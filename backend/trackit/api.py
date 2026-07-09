@@ -1,0 +1,16 @@
+from ninja import NinjaAPI
+
+from apps.core.api import router as core_router
+from apps.media.api import router as media_router
+from apps.providers.api import router as providers_router
+
+api = NinjaAPI(title="Trackit API", version="0.1.0")
+
+api.add_router("", core_router)
+api.add_router("/providers", providers_router)
+api.add_router("/media", media_router)
+
+
+@api.get("/health", auth=None)
+def health(request):
+    return {"status": "ok"}
