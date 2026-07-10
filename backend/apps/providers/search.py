@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+from django.conf import settings
+from django.core.cache import cache
 
 from .models import ProviderConfig
 
@@ -54,6 +58,10 @@ def missing_required_credentials(provider: ProviderConfig) -> str:
         if credentials.get("client_id") and credentials.get("client_secret"):
             return ""
         return "Naver client ID and client secret are required"
+    if provider_key == "national-library-korea":
+        if credentials.get("cert_key"):
+            return ""
+        return "National Library of Korea certification key is required"
     if provider_key == "igdb":
         if credentials.get("client_id") and (credentials.get("client_secret") or credentials.get("access_token")):
             return ""
@@ -81,7 +89,7 @@ def search_enabled_providers(
             continue
 
         try:
-            results.extend(search_provider(provider, query, target_types))
+            results.extend(search_provider_cached(provider, query, target_types))
         except ProviderSearchError as exc:
             problems.append(
                 ProviderSearchProblem(
@@ -121,14 +129,64 @@ def search_provider(
         return search_kakao_books(provider, query)
     if provider.provider_key == "naver-books":
         return search_naver_books(provider, query)
+    if provider.provider_key == "national-library-korea":
+        return search_national_library_korea(provider, query)
     if provider.provider_key == "igdb":
         return search_igdb(provider, query)
     raise ProviderSearchError("No search adapter implemented")
 
 
 def client(provider: ProviderConfig) -> httpx.Client:
-    timeout = float(provider.settings.get("timeout_seconds", 8))
-    return httpx.Client(timeout=timeout, follow_redirects=True)
+    try:
+        timeout = float(provider.settings.get("timeout_seconds", 8))
+    except (TypeError, ValueError):
+        timeout = 8
+    timeout = max(2, min(timeout, 30))
+    return httpx.Client(timeout=timeout, follow_redirects=False)
+
+
+def _cache_key(namespace: str, *parts: Any) -> str:
+    payload = json.dumps(parts, ensure_ascii=True, separators=(",", ":"), sort_keys=True, default=str)
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return f"trackit:{namespace}:{digest}"
+
+
+def _cache_get(key: str) -> Any:
+    try:
+        return cache.get(key)
+    except Exception:
+        return None
+
+
+def _cache_set(key: str, value: Any, timeout: int) -> None:
+    try:
+        cache.set(key, value, timeout=timeout)
+    except Exception:
+        return
+
+
+def search_provider_cached(
+    provider: ProviderConfig,
+    query: str,
+    media_types: list[str],
+) -> list[ProviderSearchResult]:
+    key = _cache_key(
+        "provider-search",
+        provider.provider_key,
+        provider.updated_at.isoformat(),
+        query.strip().casefold(),
+        sorted(media_types),
+    )
+    cached = _cache_get(key)
+    if isinstance(cached, list):
+        return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
+    results = search_provider(provider, query, media_types)
+    _cache_set(
+        key,
+        [result.__dict__ for result in results],
+        int(getattr(settings, "TRACKIT_SEARCH_CACHE_SECONDS", 300)),
+    )
+    return results
 
 
 def max_results(provider: ProviderConfig) -> int:
@@ -266,7 +324,7 @@ def search_anilist(
                         provider_name=provider.display_name,
                         provider_id=str(item.get("id")),
                         media_type=media_type,
-                        title=title.get("userPreferred") or title.get("romaji") or title.get("english") or "Untitled",
+                        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
                         subtitle=title.get("native") or "",
                         year=(item.get("startDate") or {}).get("year"),
                         poster_url=(item.get("coverImage") or {}).get("large") or "",
@@ -278,13 +336,85 @@ def search_anilist(
     return results
 
 
-def fetch_provider_detail(provider_key: str, provider_id: str, media_type: str) -> dict[str, Any]:
+def fetch_provider_detail(
+    provider_key: str,
+    provider_id: str,
+    media_type: str,
+    *,
+    force: bool = False,
+) -> dict[str, Any]:
     provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
-    if not provider:
+    if not provider or not provider.enabled or "details" not in provider.capabilities:
         return {}
+    key = _cache_key(
+        "provider-detail",
+        provider.provider_key,
+        provider.updated_at.isoformat(),
+        provider_id,
+        media_type,
+    )
+    if not force:
+        cached = _cache_get(key)
+        if isinstance(cached, dict):
+            return cached
     if provider.provider_key == "anilist":
-        return fetch_anilist_detail(provider, provider_id, media_type)
-    return {}
+        detail = fetch_anilist_detail(provider, provider_id, media_type)
+    elif provider.provider_key == "tmdb":
+        detail = fetch_tmdb_detail(provider, provider_id, media_type)
+    elif provider.provider_key == "open-library":
+        detail = fetch_open_library_detail(provider, provider_id)
+    elif provider.provider_key == "igdb":
+        detail = fetch_igdb_detail(provider, provider_id)
+    else:
+        detail = {}
+    if detail:
+        _cache_set(
+            key,
+            detail,
+            int(getattr(settings, "TRACKIT_DETAIL_CACHE_SECONDS", 86_400)),
+        )
+    return detail
+
+
+def _tmdb_auth(provider: ProviderConfig) -> tuple[dict[str, str], dict[str, Any]]:
+    credentials = provider.get_credentials()
+    api_key = credentials.get("api_key")
+    access_token = credentials.get("access_token") or credentials.get("bearer_token")
+    if not api_key and not access_token:
+        raise ProviderSearchError("TMDB api_key or access_token is required")
+    headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
+    params: dict[str, Any] = {}
+    if api_key:
+        params["api_key"] = api_key
+    return headers, params
+
+
+def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
+    if media_type not in {"movie", "tv"} or not provider_id.isdigit():
+        return {}
+    headers, auth_params = _tmdb_auth(provider)
+    locale = str(provider.settings.get("locale", "ko-KR"))
+    params = {
+        **auth_params,
+        "language": locale,
+        "append_to_response": "aggregate_credits" if media_type == "tv" else "credits",
+    }
+    with client(provider) as http:
+        response = http.get(f"https://api.themoviedb.org/3/{media_type}/{provider_id}", params=params, headers=headers)
+        response.raise_for_status()
+        detail = response.json()
+        fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
+        if fallback_locale and fallback_locale != locale and not detail.get("overview"):
+            fallback_response = http.get(
+                f"https://api.themoviedb.org/3/{media_type}/{provider_id}",
+                params={**auth_params, "language": fallback_locale},
+                headers=headers,
+            )
+            fallback_response.raise_for_status()
+            fallback = fallback_response.json()
+            for field in ("overview", "tagline"):
+                detail[field] = detail.get(field) or fallback.get(field)
+    return detail
 
 
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
@@ -320,6 +450,20 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         seasonYear
         source
         studios(isMain: true) { nodes { name } }
+        relations {
+          edges {
+            relationType(version: 2)
+            node {
+              id
+              type
+              format
+              title { userPreferred romaji english native }
+              coverImage { large }
+              siteUrl
+              startDate { year month day }
+            }
+          }
+        }
         characters(sort: [ROLE, RELEVANCE], perPage: 6) {
           edges {
             role
@@ -355,8 +499,24 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
 
 
 def search_open_library(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
-    fields = "key,title,author_name,first_publish_year,cover_i,edition_count"
-    params = {"q": query, "limit": max_results(provider), "fields": fields}
+    fields = ",".join(
+        (
+            "key",
+            "title",
+            "author_name",
+            "first_publish_year",
+            "cover_i",
+            "edition_count",
+            "number_of_pages_median",
+            "publisher",
+            "publish_date",
+            "isbn",
+            "subject",
+            "first_sentence",
+        )
+    )
+    locale = str(provider.settings.get("locale", "en")).split("-", 1)[0]
+    params = {"q": query, "limit": max_results(provider), "fields": fields, "lang": locale}
     with client(provider) as http:
         response = http.get("https://openlibrary.org/search.json", params=params)
         response.raise_for_status()
@@ -374,12 +534,49 @@ def search_open_library(provider: ProviderConfig, query: str) -> list[ProviderSe
                 title=item.get("title") or "Untitled",
                 subtitle=authors,
                 year=item.get("first_publish_year"),
-                poster_url=f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg" if cover_id else "",
+                poster_url=f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else "",
                 external_url=f"https://openlibrary.org{key}" if key else "",
+                total=item.get("number_of_pages_median"),
                 raw=item,
             )
         )
     return results
+
+
+def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
+    key = provider_id if provider_id.startswith("/") else f"/{provider_id}"
+    if not re.fullmatch(r"/(?:works/OL\d+W|books/OL\d+M)", key):
+        return {}
+    with client(provider) as http:
+        response = http.get(f"https://openlibrary.org{key}.json")
+        response.raise_for_status()
+        record = response.json()
+        if key.startswith("/books/"):
+            return {"_edition": record}
+        editions_response = http.get(f"https://openlibrary.org{key}/editions.json", params={"limit": 50})
+        editions_response.raise_for_status()
+        editions = editions_response.json().get("entries", [])
+
+    preferred = str(provider.settings.get("locale", "en")).split("-", 1)[0]
+    language_codes = {"en": "eng", "ko": "kor", "ja": "jpn"}
+    preferred_code = language_codes.get(preferred, preferred)
+
+    def edition_rank(edition: dict[str, Any]) -> tuple[int, int, int]:
+        languages = edition.get("languages") if isinstance(edition.get("languages"), list) else []
+        codes = {
+            str(item.get("key") or "").rsplit("/", 1)[-1]
+            for item in languages
+            if isinstance(item, dict)
+        }
+        return (
+            int(preferred_code in codes),
+            int(bool(edition.get("number_of_pages"))),
+            int(bool(edition.get("covers"))),
+        )
+
+    candidates = [item for item in editions if isinstance(item, dict)]
+    edition = max(candidates, key=edition_rank, default={})
+    return {"_work": record, "_edition": edition}
 
 
 def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
@@ -454,6 +651,68 @@ def search_naver_books(provider: ProviderConfig, query: str) -> list[ProviderSea
     return results
 
 
+def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+    cert_key = provider.get_credentials().get("cert_key")
+    if not cert_key:
+        raise ProviderSearchError("National Library of Korea certification key is required")
+
+    with client(provider) as http:
+        response = http.get(
+            "https://www.nl.go.kr/seoji/SearchApi.do",
+            params={
+                "cert_key": cert_key,
+                "result_style": "json",
+                "page_no": 1,
+                "page_size": max_results(provider),
+                "title": query,
+            },
+        )
+        response.raise_for_status()
+    payload = response.json()
+    items = _national_library_items(payload)
+    results: list[ProviderSearchResult] = []
+    for item in items:
+        title = str(item.get("TITLE") or item.get("title") or "").strip()
+        if not title:
+            continue
+        isbn = str(item.get("EA_ISBN") or item.get("isbn") or "").strip()
+        control_no = str(item.get("CONTROL_NO") or item.get("control_no") or "").strip()
+        cover = str(item.get("TITLE_URL") or item.get("title_url") or "").strip()
+        publish_date = str(item.get("PUBLISH_PREDATE") or item.get("publish_predate") or "").strip()
+        results.append(
+            ProviderSearchResult(
+                provider_key=provider.provider_key,
+                provider_name=provider.display_name,
+                provider_id=isbn or control_no or title,
+                media_type="book",
+                title=title,
+                subtitle=str(item.get("AUTHOR") or item.get("author") or "").strip(),
+                year=year_from_naver_date(publish_date.replace("-", "")),
+                poster_url=cover if cover.startswith(("http://", "https://")) else "",
+                external_url="https://www.nl.go.kr/seoji/",
+                total=first_positive_int(item.get("PAGE") or item.get("page"), 0) or None,
+                raw=item,
+            )
+        )
+    return results
+
+
+def _national_library_items(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if not isinstance(payload, dict):
+        return []
+    for key in ("docs", "items", "data", "result", "results"):
+        value = payload.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+        if isinstance(value, dict):
+            nested = _national_library_items(value)
+            if nested:
+                return nested
+    return []
+
+
 def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
@@ -505,7 +764,70 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
     return results
 
 
+def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
+    if not provider_id.isdigit():
+        return {}
+    credentials = provider.get_credentials()
+    client_id = credentials.get("client_id")
+    client_secret = credentials.get("client_secret")
+    access_token = credentials.get("access_token")
+    if not client_id:
+        raise ProviderSearchError("IGDB client_id is required")
+    if not access_token:
+        if not client_secret:
+            raise ProviderSearchError("IGDB client_secret or access_token is required")
+        access_token = fetch_igdb_token(provider, client_id, client_secret)
+    fields = ",".join(
+        (
+            "name",
+            "summary",
+            "storyline",
+            "first_release_date",
+            "cover.image_id",
+            "artworks.image_id",
+            "screenshots.image_id",
+            "genres.name",
+            "themes.name",
+            "platforms.name",
+            "involved_companies.developer",
+            "involved_companies.publisher",
+            "involved_companies.company.name",
+            "total_rating",
+            "rating",
+            "url",
+            "game_status.status",
+            "game_type.type",
+            "collections.name",
+            "franchises.name",
+            "version_parent",
+            "version_title",
+        )
+    )
+    with client(provider) as http:
+        response = http.post(
+            "https://api.igdb.com/v4/games",
+            content=f"fields {fields}; where id = {provider_id}; limit 1;",
+            headers={
+                "Client-ID": client_id,
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/json",
+            },
+        )
+        response.raise_for_status()
+    results = response.json()
+    if not results:
+        return {}
+    detail = results[0]
+    if detail.get("first_release_date"):
+        detail["release_date_text"] = datetime.fromtimestamp(detail["first_release_date"], tz=timezone.utc).date().isoformat()
+    return detail
+
+
 def fetch_igdb_token(provider: ProviderConfig, client_id: str, client_secret: str) -> str:
+    key = _cache_key("igdb-token", client_id)
+    cached = _cache_get(key)
+    if isinstance(cached, str) and cached:
+        return cached
     with client(provider) as http:
         response = http.post(
             "https://id.twitch.tv/oauth2/token",
@@ -516,10 +838,21 @@ def fetch_igdb_token(provider: ProviderConfig, client_id: str, client_secret: st
             },
         )
         response.raise_for_status()
-    token = response.json().get("access_token")
+    payload = response.json()
+    token = payload.get("access_token")
     if not token:
         raise ProviderSearchError("IGDB token response did not include access_token")
+    expires_in = max(60, first_positive_int(payload.get("expires_in"), 3600) - 60)
+    _cache_set(key, token, expires_in)
     return token
+
+
+def first_positive_int(value: Any, default: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
 
 
 def year_from_iso_date(value: str | None) -> int | None:

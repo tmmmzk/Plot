@@ -11,7 +11,6 @@ dist/
 coverage/
 
 backend/staticfiles/
-media/
+/media/
 
 .DS_Store
-

@@ -16,6 +16,13 @@ def env_csv(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def env_int(name: str, default: int, minimum: int = 0) -> int:
+    try:
+        return max(int(os.getenv(name, default)), minimum)
+    except (TypeError, ValueError):
+        return default
+
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "trackit-dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_csv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
@@ -80,6 +87,20 @@ DATABASES = {
     }
 }
 
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "TIMEOUT": 300,
+        "KEY_PREFIX": "trackit",
+        "OPTIONS": {
+            "socket_connect_timeout": 2,
+            "socket_timeout": 2,
+        },
+    }
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -91,6 +112,8 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = os.getenv("TZ", "UTC")
 USE_I18N = True
 USE_TZ = True
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1_048_576
+FILE_UPLOAD_MAX_MEMORY_SIZE = 1_048_576
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -117,11 +140,24 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = env_bool("DJANGO_SESSION_COOKIE_SECURE", False)
 CSRF_COOKIE_SECURE = env_bool("DJANGO_CSRF_COOKIE_SECURE", False)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+X_FRAME_OPTIONS = "DENY"
+SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
+SECURE_HSTS_SECONDS = env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+SECURE_HSTS_PRELOAD = env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)
 
 TRACKIT_ALLOW_REGISTRATION = env_bool("TRACKIT_ALLOW_REGISTRATION", False)
 TRACKIT_CREDENTIAL_SECRET = os.getenv("TRACKIT_CREDENTIAL_SECRET", SECRET_KEY)
+TRACKIT_SEARCH_CACHE_SECONDS = env_int("TRACKIT_SEARCH_CACHE_SECONDS", 300, 1)
+TRACKIT_DETAIL_CACHE_SECONDS = env_int("TRACKIT_DETAIL_CACHE_SECONDS", 86_400, 1)
+TRACKIT_METADATA_REFRESH_SECONDS = env_int("TRACKIT_METADATA_REFRESH_SECONDS", 604_800, 60)
+TRACKIT_METADATA_RETRY_SECONDS = env_int("TRACKIT_METADATA_RETRY_SECONDS", 300, 30)
+TRACKIT_LOGIN_ATTEMPTS = env_int("TRACKIT_LOGIN_ATTEMPTS", 5, 1)
+TRACKIT_LOGIN_LOCK_SECONDS = env_int("TRACKIT_LOGIN_LOCK_SECONDS", 300, 1)
+TRACKIT_SEARCH_REQUESTS_PER_MINUTE = env_int("TRACKIT_SEARCH_REQUESTS_PER_MINUTE", 30, 1)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_TASK_TRACK_STARTED = True

@@ -1,16 +1,31 @@
 import type {
   AddLibraryPayload,
+  CatalogDetail,
   LibraryItem,
+  MediaStructure,
   MediaType,
   Provider,
   ProviderPatch,
   SearchResponse,
   SearchResult,
   TrackingPatch,
-  User
+  User,
+  UserPreferences,
+  UserPreferencesPatch
 } from "./types";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const requestTimeoutMs = 30_000;
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 function getCookie(name: string): string {
   const value = document.cookie
@@ -21,7 +36,10 @@ function getCookie(name: string): string {
 
 async function ensureCsrf(): Promise<void> {
   if (!getCookie("csrftoken")) {
-    await fetch("/api/auth/csrf", { credentials: "include" });
+    const response = await fetch("/api/auth/csrf", { credentials: "include" });
+    if (!response.ok || !getCookie("csrftoken")) {
+      throw new ApiError("보안 토큰을 준비하지 못했습니다", response.status);
+    }
   }
 }
 
@@ -38,12 +56,27 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, {
-    ...options,
-    method,
-    headers,
-    credentials: "include"
-  });
+  const timeoutController = options.signal ? null : new AbortController();
+  const timeout = timeoutController ? window.setTimeout(() => timeoutController.abort(), requestTimeoutMs) : null;
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...options,
+      method,
+      headers,
+      signal: options.signal ?? timeoutController?.signal,
+      credentials: "include"
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError("요청 시간이 초과되었습니다", 408);
+    }
+    throw error;
+  } finally {
+    if (timeout !== null) {
+      window.clearTimeout(timeout);
+    }
+  }
 
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
@@ -54,7 +87,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     } catch {
       message = text || message;
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   if (response.status === 204) {
@@ -86,6 +119,31 @@ export function logout(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
 }
 
+export function updateProfile(username: string): Promise<User> {
+  return apiFetch<User>("/api/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ username })
+  });
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+  });
+}
+
+export function getPreferences(): Promise<UserPreferences> {
+  return apiFetch<UserPreferences>("/api/auth/preferences");
+}
+
+export function updatePreferences(patch: UserPreferencesPatch): Promise<UserPreferences> {
+  return apiFetch<UserPreferences>("/api/auth/preferences", {
+    method: "PATCH",
+    body: JSON.stringify(patch)
+  });
+}
+
 export function listProviders(): Promise<Provider[]> {
   return apiFetch<Provider[]>("/api/providers");
 }
@@ -111,12 +169,34 @@ export function getLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}`);
 }
 
+export function getLibraryStructure(entryId: number, group = ""): Promise<MediaStructure> {
+  const params = new URLSearchParams();
+  if (group) {
+    params.set("group", group);
+  }
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`);
+}
+
+export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
+}
+
 export function searchMedia(query: string, mediaType: MediaType | ""): Promise<SearchResponse> {
   const params = new URLSearchParams({ query });
   if (mediaType) {
     params.set("media_type", mediaType);
   }
   return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`);
+}
+
+export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">): Promise<CatalogDetail> {
+  const params = new URLSearchParams({
+    provider_key: result.provider_key,
+    provider_id: result.provider_id,
+    media_type: result.media_type
+  });
+  return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`);
 }
 
 export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> {
@@ -128,6 +208,13 @@ export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> {
 
 export function createLibraryTracking(entryId: number, patch: TrackingPatch): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/trackings`, {
+    method: "POST",
+    body: JSON.stringify(patch)
+  });
+}
+
+export function createMediaTracking(mediaId: number, patch: TrackingPatch): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/items/${mediaId}/trackings`, {
     method: "POST",
     body: JSON.stringify(patch)
   });

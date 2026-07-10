@@ -6,6 +6,39 @@ export type User = {
   is_superuser: boolean;
 };
 
+export type UserPreferences = {
+  date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
+  time_format: "24h" | "12h";
+  week_starts_on: "monday" | "sunday" | "saturday";
+  locale: "ko-KR" | "en-US" | "ja-JP";
+  set_finished_on_complete: boolean;
+  set_started_on_progress: boolean;
+  library_grouping: "status" | "none";
+  duplicate_display: "latest" | "all";
+  avatar_data_url: string;
+  home_sections: HomeSectionPreference[];
+};
+
+export type UserPreferencesPatch = Partial<UserPreferences>;
+
+export type HomeSectionKey =
+  | "in_progress"
+  | "planned"
+  | "recent"
+  | "completed"
+  | "highly_rated"
+  | "movie"
+  | "tv"
+  | "anime"
+  | "manga"
+  | "game"
+  | "book";
+
+export type HomeSectionPreference = {
+  key: HomeSectionKey;
+  limit: number;
+};
+
 export type Provider = {
   provider_key: string;
   display_name: string;
@@ -42,6 +75,12 @@ export type SearchResult = {
   external_url: string;
   total: number | null;
   raw: Record<string, unknown>;
+  metadata: MediaMetadata;
+};
+
+export type CatalogDetail = {
+  raw: Record<string, unknown>;
+  metadata: MediaMetadata;
 };
 
 export type SearchProblem = {
@@ -63,6 +102,33 @@ export type CharacterCredit = {
   voice_actor_image_url: string;
 };
 
+export type MediaMetadata = {
+  description: string;
+  backdrop_url: string;
+  genres: string[];
+  media_format: string;
+  media_status: string;
+  source: string;
+  studios: string[];
+  average_score: number | null;
+  duration_minutes: number | null;
+  season: string;
+  season_year: number | null;
+  characters: CharacterCredit[];
+  release_date: string;
+  end_date: string;
+  creators: string[];
+  publishers: string[];
+  platforms: string[];
+  language: string;
+  isbn: string;
+  episode_count: number | null;
+  chapter_count: number | null;
+  volume_count: number | null;
+  page_count: number | null;
+  progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+};
+
 export type LibraryItem = {
   id: number;
   media_id: number;
@@ -76,6 +142,8 @@ export type LibraryItem = {
   repeats: number;
   started_on: string | null;
   finished_on: string | null;
+  started_on_unknown: boolean;
+  finished_on_unknown: boolean;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -84,18 +152,47 @@ export type LibraryItem = {
   external_url: string;
   provider: string;
   provider_id: string;
+} & MediaMetadata;
+
+export type StructureGroup = {
+  id: string;
+  title: string;
+  number: number | null;
+  item_count: number | null;
+  release_date: string;
+  poster_url: string;
+};
+
+export type StructureItem = {
+  id: string;
+  number: number | null;
+  title: string;
+  subtitle: string;
   description: string;
-  backdrop_url: string;
-  genres: string[];
-  media_format: string;
-  media_status: string;
-  source: string;
-  studios: string[];
-  average_score: number | null;
+  release_date: string;
+  image_url: string;
+  external_url: string;
   duration_minutes: number | null;
-  season: string;
-  season_year: number | null;
-  characters: CharacterCredit[];
+};
+
+export type RelatedMedia = {
+  id: string;
+  title: string;
+  subtitle: string;
+  relation: string;
+  media_type: string;
+  poster_url: string;
+  external_url: string;
+  release_year: number | null;
+};
+
+export type MediaStructure = {
+  kind: "none" | "episodes" | "editions" | "series";
+  provider: string;
+  selected_group: string;
+  groups: StructureGroup[];
+  items: StructureItem[];
+  related: RelatedMedia[];
 };
 
 export type TrackingFields = {
@@ -106,9 +203,11 @@ export type TrackingFields = {
   repeats: number;
   started_on: string | null;
   finished_on: string | null;
+  started_on_unknown: boolean;
+  finished_on_unknown: boolean;
   notes: string;
 };
 
-export type AddLibraryPayload = SearchResult & TrackingFields;
+export type AddLibraryPayload = Omit<SearchResult, "metadata"> & TrackingFields;
 
 export type TrackingPatch = Partial<TrackingFields>;

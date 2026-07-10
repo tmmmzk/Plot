@@ -13,10 +13,14 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY . /app
-RUN chmod +x /app/entrypoint.sh
+RUN groupadd --system trackit \
+    && useradd --system --gid trackit --home-dir /app --shell /usr/sbin/nologin trackit \
+    && chmod +x /app/entrypoint.sh \
+    && chown -R trackit:trackit /app
+
+USER trackit
 
 EXPOSE 8000
 
 ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["gunicorn", "trackit.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
-

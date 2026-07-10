@@ -1,0 +1,109 @@
+import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { ReactNode } from "react";
+
+type ChartDatum = {
+  key: string;
+  name: string;
+  value: number;
+};
+
+type ChartSeries = {
+  key: string;
+  label: string;
+  color: string;
+};
+
+type ChartRow = Record<string, string | number>;
+
+type StatsChartsProps = {
+  mediaRatio: ChartDatum[];
+  mediaSeries: ChartSeries[];
+  mediaStatus: ChartRow[];
+  progressRatio: ChartDatum[];
+  scoreDistribution: ChartRow[];
+  statusSeries: ChartSeries[];
+};
+
+const chartTooltipStyle = {
+  border: "none",
+  borderRadius: 12,
+  boxShadow: "0 12px 30px rgba(0, 0, 0, 0.08)",
+  fontSize: 12,
+  fontWeight: 500
+};
+
+export default function StatsCharts({
+  mediaRatio,
+  mediaSeries,
+  mediaStatus,
+  progressRatio,
+  scoreDistribution,
+  statusSeries
+}: StatsChartsProps) {
+  return (
+    <>
+      <div className="statsDonutGrid">
+        <StatsPanel title="미디어 비율"><DonutChart data={mediaRatio} series={mediaSeries} /></StatsPanel>
+        <StatsPanel title="진행 상황"><DonutChart data={progressRatio} series={statusSeries} /></StatsPanel>
+      </div>
+
+      <div className="statsBarGrid">
+        <StatsPanel title="미디어 타입">
+          <div className="statsBarChart">
+            <ResponsiveContainer height="100%" width="100%">
+              <BarChart data={mediaStatus} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
+                <XAxis axisLine={false} dataKey="name" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
+                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 14 }} />
+                {statusSeries.map((series) => (
+                  <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </StatsPanel>
+
+        <StatsPanel title="점수 분포">
+          <div className="statsBarChart">
+            <ResponsiveContainer height="100%" width="100%">
+              <BarChart data={scoreDistribution} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
+                <XAxis axisLine={false} dataKey="score" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
+                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 14 }} />
+                {mediaSeries.map((series) => (
+                  <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </StatsPanel>
+      </div>
+    </>
+  );
+}
+
+function StatsPanel({ children, title }: { children: ReactNode; title: string }) {
+  return <section className="statsPanel"><h2>{title}</h2>{children}</section>;
+}
+
+function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[] }) {
+  if (!data.length) {
+    return <div className="notice">표시할 데이터가 없어요</div>;
+  }
+  const colors = Object.fromEntries(series.map((item) => [item.key, item.color]));
+  return (
+    <div className="statsDonutChart">
+      <ResponsiveContainer height="100%" width="100%">
+        <PieChart>
+          <Pie data={data} dataKey="value" innerRadius="55%" nameKey="name" outerRadius="82%" paddingAngle={2} stroke="none">
+            {data.map((entry) => <Cell fill={colors[entry.key] ?? "#cccccc"} key={entry.key} />)}
+          </Pie>
+          <Tooltip contentStyle={chartTooltipStyle} />
+          <Legend iconType="circle" layout="vertical" verticalAlign="middle" wrapperStyle={{ fontSize: 12 }} />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

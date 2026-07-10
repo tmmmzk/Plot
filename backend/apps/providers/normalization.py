@@ -1,0 +1,362 @@
+from __future__ import annotations
+
+import re
+from html import unescape
+from typing import Any
+
+
+PROGRESS_UNITS = {
+    "movie": "item",
+    "tv": "episode",
+    "anime": "episode",
+    "manga": "chapter",
+    "comic": "issue",
+    "game": "hour",
+    "book": "page",
+    "boardgame": "play",
+}
+
+
+def clean_text(value: Any) -> str:
+    if isinstance(value, dict):
+        value = value.get("value") or ""
+    if not value:
+        return ""
+    text = unescape(str(value))
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</p\s*>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", "", text)
+    lines = [line.strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def first_int(*values: Any) -> int | None:
+    for value in values:
+        if value in (None, "") or isinstance(value, bool):
+            continue
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            continue
+        if parsed >= 0:
+            return parsed
+    return None
+
+
+def first_float(*values: Any) -> float | None:
+    for value in values:
+        if value in (None, "") or isinstance(value, bool):
+            continue
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def string_list(value: Any, *, limit: int = 30) -> list[str]:
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    result: list[str] = []
+    for item in value:
+        if isinstance(item, str):
+            label = item.strip()
+        elif isinstance(item, dict):
+            label = str(item.get("name") or item.get("title") or "").strip()
+        else:
+            label = ""
+        if label and label not in result:
+            result.append(label)
+        if len(result) >= limit:
+            break
+    return result
+
+
+def fuzzy_date(value: Any) -> str:
+    if isinstance(value, dict):
+        year = first_int(value.get("year"))
+        month = first_int(value.get("month"))
+        day = first_int(value.get("day"))
+        if not year:
+            return ""
+        if not month:
+            return str(year)
+        if not day:
+            return f"{year:04d}-{month:02d}"
+        return f"{year:04d}-{month:02d}-{day:02d}"
+    return str(value or "").strip()
+
+
+def api_date(value: Any) -> str:
+    text = str(value or "").strip()
+    compact = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", text)
+    if compact:
+        return f"{compact.group(1)}-{compact.group(2)}-{compact.group(3)}"
+    iso = re.match(r"^(\d{4}-\d{2}-\d{2})", text)
+    return iso.group(1) if iso else text
+
+
+def tmdb_image_url(path: Any, size: str = "w1280") -> str:
+    value = str(path or "").strip()
+    if not value:
+        return ""
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"https://image.tmdb.org/t/p/{size}{value}"
+
+
+def igdb_image_url(value: Any, size: str = "screenshot_big") -> str:
+    if isinstance(value, dict):
+        image_id = str(value.get("image_id") or "").strip()
+    else:
+        image_id = str(value or "").strip()
+    if not image_id:
+        return ""
+    return f"https://images.igdb.com/igdb/image/upload/t_{size}/{image_id}.jpg"
+
+
+def _name(value: Any) -> str:
+    if not isinstance(value, dict):
+        return ""
+    return str(value.get("userPreferred") or value.get("full") or value.get("native") or "").strip()
+
+
+def _image(value: Any) -> str:
+    if not isinstance(value, dict):
+        return ""
+    return str(value.get("extraLarge") or value.get("large") or value.get("medium") or "").strip()
+
+
+def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, str]]:
+    connection = raw.get("characters") if isinstance(raw.get("characters"), dict) else {}
+    edges = connection.get("edges") if isinstance(connection.get("edges"), list) else []
+    characters: list[dict[str, str]] = []
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        node = edge.get("node") if isinstance(edge.get("node"), dict) else {}
+        voice_actors = edge.get("voiceActors") if isinstance(edge.get("voiceActors"), list) else []
+        voice_actor = voice_actors[0] if voice_actors and isinstance(voice_actors[0], dict) else {}
+        name = _name(node.get("name"))
+        if not name:
+            continue
+        characters.append(
+            {
+                "name": name,
+                "role": str(edge.get("role") or ""),
+                "image_url": _image(node.get("image")),
+                "voice_actor_name": _name(voice_actor.get("name")),
+                "voice_actor_image_url": _image(voice_actor.get("image")),
+            }
+        )
+    return characters[:12]
+
+
+def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, str]]:
+    credits_key = "aggregate_credits" if media_type == "tv" else "credits"
+    credits = raw.get(credits_key) if isinstance(raw.get(credits_key), dict) else {}
+    cast = credits.get("cast") if isinstance(credits.get("cast"), list) else []
+    characters: list[dict[str, str]] = []
+    for person in cast[:12]:
+        if not isinstance(person, dict) or not person.get("name"):
+            continue
+        roles = person.get("roles") if isinstance(person.get("roles"), list) else []
+        role = str(person.get("character") or (roles[0].get("character") if roles and isinstance(roles[0], dict) else ""))
+        characters.append(
+            {
+                "name": role or str(person["name"]),
+                "role": "MAIN" if len(characters) < 4 else "SUPPORTING",
+                "image_url": tmdb_image_url(person.get("profile_path"), "w342"),
+                "voice_actor_name": str(person["name"]),
+                "voice_actor_image_url": "",
+            }
+        )
+    return characters
+
+
+def _open_library_language(edition: dict[str, Any]) -> str:
+    languages = edition.get("languages") if isinstance(edition.get("languages"), list) else []
+    if not languages or not isinstance(languages[0], dict):
+        return ""
+    return str(languages[0].get("key") or "").rsplit("/", 1)[-1]
+
+
+def _split_people(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return string_list(value)
+    if not isinstance(value, str):
+        return []
+    return [item.strip() for item in re.split(r"[|^,]", value) if item.strip()]
+
+
+def normalize_metadata(
+    provider_key: str,
+    media_type: str,
+    raw: dict[str, Any] | None,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    metadata = metadata if isinstance(metadata, dict) else {}
+    normalized: dict[str, Any] = {
+        "description": clean_text(metadata.get("description")),
+        "backdrop_url": str(metadata.get("backdrop_url") or ""),
+        "genres": string_list(metadata.get("genres")),
+        "media_format": str(metadata.get("format") or ""),
+        "media_status": str(metadata.get("status") or ""),
+        "source": str(metadata.get("source") or ""),
+        "studios": string_list(metadata.get("studios")),
+        "average_score": first_float(metadata.get("average_score")),
+        "duration_minutes": first_int(metadata.get("duration_minutes")),
+        "season": str(metadata.get("season") or ""),
+        "season_year": first_int(metadata.get("season_year")),
+        "characters": [],
+        "release_date": str(metadata.get("release_date") or ""),
+        "end_date": str(metadata.get("end_date") or ""),
+        "creators": string_list(metadata.get("creators")),
+        "publishers": string_list(metadata.get("publishers")),
+        "platforms": string_list(metadata.get("platforms")),
+        "language": str(metadata.get("language") or ""),
+        "isbn": str(metadata.get("isbn") or ""),
+        "episode_count": first_int(metadata.get("episode_count")),
+        "chapter_count": first_int(metadata.get("chapter_count")),
+        "volume_count": first_int(metadata.get("volume_count")),
+        "page_count": first_int(metadata.get("page_count")),
+        "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
+    }
+
+    if provider_key == "anilist":
+        studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
+        normalized.update(
+            description=clean_text(raw.get("description")) or normalized["description"],
+            backdrop_url=str(raw.get("bannerImage") or normalized["backdrop_url"]),
+            genres=string_list(raw.get("genres")) or normalized["genres"],
+            media_format=str(raw.get("format") or normalized["media_format"]),
+            media_status=str(raw.get("status") or normalized["media_status"]),
+            source=str(raw.get("source") or normalized["source"]),
+            studios=string_list(studios.get("nodes")) or normalized["studios"],
+            average_score=first_float(raw.get("averageScore"), raw.get("meanScore"), normalized["average_score"]),
+            duration_minutes=first_int(raw.get("duration"), normalized["duration_minutes"]),
+            season=str(raw.get("season") or normalized["season"]),
+            season_year=first_int(raw.get("seasonYear"), normalized["season_year"]),
+            characters=_anilist_characters(raw),
+            release_date=fuzzy_date(raw.get("startDate")) or normalized["release_date"],
+            end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
+            episode_count=first_int(raw.get("episodes"), normalized["episode_count"]),
+            chapter_count=first_int(raw.get("chapters"), normalized["chapter_count"]),
+            volume_count=first_int(raw.get("volumes"), normalized["volume_count"]),
+        )
+    elif provider_key == "tmdb":
+        production_companies = raw.get("production_companies")
+        creators = string_list(raw.get("created_by"))
+        if media_type == "movie":
+            credits = raw.get("credits") if isinstance(raw.get("credits"), dict) else {}
+            crew = credits.get("crew") if isinstance(credits.get("crew"), list) else []
+            creators = [str(person.get("name")) for person in crew if isinstance(person, dict) and person.get("job") == "Director" and person.get("name")]
+        runtime_values = raw.get("episode_run_time") if isinstance(raw.get("episode_run_time"), list) else []
+        normalized.update(
+            description=clean_text(raw.get("overview")) or normalized["description"],
+            backdrop_url=tmdb_image_url(raw.get("backdrop_path")) or normalized["backdrop_url"],
+            genres=string_list(raw.get("genres")) or normalized["genres"],
+            media_format="MOVIE" if media_type == "movie" else "TV",
+            media_status=str(raw.get("status") or normalized["media_status"]),
+            studios=string_list(production_companies) or normalized["studios"],
+            average_score=first_float(raw.get("vote_average"), normalized["average_score"]),
+            duration_minutes=first_int(raw.get("runtime"), runtime_values[0] if runtime_values else None, normalized["duration_minutes"]),
+            characters=_tmdb_characters(raw, media_type),
+            release_date=fuzzy_date(raw.get("release_date") or raw.get("first_air_date")) or normalized["release_date"],
+            end_date=fuzzy_date(raw.get("last_air_date")) or normalized["end_date"],
+            creators=creators or normalized["creators"],
+            episode_count=first_int(raw.get("number_of_episodes"), normalized["episode_count"]),
+            language=str(raw.get("original_language") or normalized["language"]),
+        )
+    elif provider_key == "open-library":
+        work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
+        edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
+        first_sentence = work.get("first_sentence") or raw.get("first_sentence")
+        description = work.get("description") or raw.get("description") or first_sentence
+        publishers = string_list(edition.get("publishers")) or string_list(raw.get("publisher"))
+        isbn_values = edition.get("isbn_13") or edition.get("isbn_10") or raw.get("isbn") or []
+        normalized.update(
+            description=clean_text(description) or normalized["description"],
+            genres=string_list(work.get("subjects"), limit=12) or string_list(raw.get("subject"), limit=12) or normalized["genres"],
+            media_format=str(edition.get("physical_format") or normalized["media_format"]),
+            creators=string_list(raw.get("author_name")) or normalized["creators"],
+            publishers=publishers or normalized["publishers"],
+            language=_open_library_language(edition) or normalized["language"],
+            isbn=str(isbn_values[0] if isinstance(isbn_values, list) and isbn_values else isbn_values or normalized["isbn"]),
+            release_date=fuzzy_date(edition.get("publish_date") or work.get("first_publish_date") or raw.get("first_publish_year")) or normalized["release_date"],
+            page_count=first_int(edition.get("number_of_pages"), raw.get("number_of_pages_median"), raw.get("number_of_pages"), normalized["page_count"]),
+        )
+    elif provider_key == "kakao-books":
+        normalized.update(
+            description=clean_text(raw.get("contents")) or normalized["description"],
+            media_status=str(raw.get("status") or normalized["media_status"]),
+            creators=_split_people(raw.get("authors")) or normalized["creators"],
+            publishers=string_list(raw.get("publisher")) or normalized["publishers"],
+            isbn=str(raw.get("isbn") or normalized["isbn"]),
+            release_date=api_date(raw.get("datetime")) or normalized["release_date"],
+        )
+    elif provider_key == "naver-books":
+        normalized.update(
+            description=clean_text(raw.get("description")) or normalized["description"],
+            creators=_split_people(clean_text(raw.get("author"))) or normalized["creators"],
+            publishers=string_list(clean_text(raw.get("publisher"))) or normalized["publishers"],
+            isbn=str(raw.get("isbn") or normalized["isbn"]),
+            release_date=api_date(raw.get("pubdate")) or normalized["release_date"],
+        )
+    elif provider_key == "national-library-korea":
+        normalized.update(
+            media_format=str(raw.get("FORM") or normalized["media_format"]),
+            creators=_split_people(str(raw.get("AUTHOR") or "")) or normalized["creators"],
+            publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
+            isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
+            release_date=api_date(raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
+            page_count=first_int(raw.get("PAGE"), normalized["page_count"]),
+        )
+    elif provider_key == "igdb":
+        companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
+        developers: list[str] = []
+        publishers: list[str] = []
+        for relation in companies:
+            if not isinstance(relation, dict):
+                continue
+            company = relation.get("company") if isinstance(relation.get("company"), dict) else {}
+            name = str(company.get("name") or "").strip()
+            if name and relation.get("developer"):
+                developers.append(name)
+            if name and relation.get("publisher"):
+                publishers.append(name)
+        artwork = next(iter(raw.get("artworks") or raw.get("screenshots") or []), {})
+        normalized.update(
+            description=clean_text(raw.get("summary") or raw.get("storyline")) or normalized["description"],
+            backdrop_url=igdb_image_url(artwork) or normalized["backdrop_url"],
+            genres=string_list(raw.get("genres")) or normalized["genres"],
+            media_format=str((raw.get("game_type") or {}).get("type") if isinstance(raw.get("game_type"), dict) else raw.get("game_type") or normalized["media_format"]),
+            media_status=str((raw.get("game_status") or {}).get("status") if isinstance(raw.get("game_status"), dict) else raw.get("game_status") or normalized["media_status"]),
+            studios=developers or normalized["studios"],
+            publishers=publishers or normalized["publishers"],
+            average_score=first_float(raw.get("total_rating"), raw.get("rating"), normalized["average_score"]),
+            release_date=fuzzy_date(raw.get("release_date_text")) or normalized["release_date"],
+            platforms=string_list(raw.get("platforms")) or normalized["platforms"],
+        )
+    else:
+        normalized.update(
+            description=clean_text(raw.get("description") or raw.get("overview") or raw.get("summary")) or normalized["description"],
+            genres=string_list(raw.get("genres")) or normalized["genres"],
+        )
+
+    return normalized
+
+
+def canonical_total(media_type: str, normalized: dict[str, Any]) -> int | None:
+    if media_type in {"anime", "tv"}:
+        return first_int(normalized.get("episode_count"))
+    if media_type == "manga":
+        return first_int(normalized.get("chapter_count"))
+    if media_type == "book":
+        return first_int(normalized.get("page_count"))
+    if media_type == "movie":
+        return 1
+    return None

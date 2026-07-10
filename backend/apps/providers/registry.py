@@ -36,14 +36,14 @@ BUILTIN_PROVIDERS = (
         key="kakao-books",
         display_name="Kakao Books",
         media_types=("book",),
-        capabilities=("search", "details"),
+        capabilities=("search", "metadata"),
         default_settings={"locale": "ko-KR"},
     ),
     ProviderDefinition(
         key="naver-books",
         display_name="Naver Books",
         media_types=("book",),
-        capabilities=("search", "details"),
+        capabilities=("search", "metadata"),
         default_settings={"locale": "ko-KR"},
     ),
     ProviderDefinition(
@@ -53,9 +53,15 @@ BUILTIN_PROVIDERS = (
         capabilities=("search", "details", "covers"),
         default_settings={"locale": "en"},
     ),
+    ProviderDefinition(
+        key="national-library-korea",
+        display_name="국립중앙도서관",
+        media_types=("book",),
+        capabilities=("search", "metadata"),
+        default_settings={"locale": "ko-KR"},
+    ),
 )
 
 
 def provider_definition(provider_key: str) -> ProviderDefinition | None:
     return next((item for item in BUILTIN_PROVIDERS if item.key == provider_key), None)
-

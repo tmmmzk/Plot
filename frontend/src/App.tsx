@@ -1,25 +1,104 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  type DragEndEvent,
+  useSensor,
+  useSensors
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  sortableKeyboardCoordinates,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy
+} from "@dnd-kit/sortable";
+import { CSS as DndCss } from "@dnd-kit/utilities";
+import {
   faCalendarDays,
+  faArrowUpRightFromSquare,
+  faArrowRightFromBracket,
+  faBookmark,
+  faCamera,
+  faChartSimple,
+  faCheck,
   faCircleNotch,
+  faCircleInfo,
+  faCircleQuestion,
+  faChevronRight,
+  faEye,
+  faEyeSlash,
+  faGear,
+  faGripVertical,
   faHourglassHalf,
   faHouse,
+  faKey,
   faMagnifyingGlass,
   faPenToSquare,
+  faPause,
+  faPlay,
   faPlus,
-  faStar
+  faRotate,
+  faSliders,
+  faStar,
+  faTrashCan,
+  faUser,
+  faXmark
 } from "@fortawesome/free-solid-svg-icons";
-import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { addToLibrary, getLibraryItem, getMe, listLibrary, login as loginUser, register, searchMedia, updateLibraryItem } from "./api";
-import type { CharacterCredit, LibraryItem, MediaType, SearchResult } from "./types";
+import {
+  ApiError,
+  changePassword,
+  getCatalogDetail,
+  getLibraryStructure,
+  getPreferences,
+  getLibraryItem,
+  getMe,
+  healthcheckProvider,
+  listLibrary,
+  listProviders,
+  login as loginUser,
+  logout,
+  register,
+  refreshLibraryItem,
+  searchMedia,
+  updatePreferences,
+  updateProfile,
+  updateProvider
+} from "./api";
+import { DialogFrame } from "./DialogFrame";
+import type {
+  CharacterCredit,
+  HomeSectionKey,
+  HomeSectionPreference,
+  LibraryItem,
+  MediaMetadata,
+  MediaStructure,
+  MediaType,
+  Provider,
+  ProviderPatch,
+  SearchResult,
+  User,
+  UserPreferences,
+  UserPreferencesPatch
+} from "./types";
+import { DragScrollRail } from "./DragScrollRail";
+import { AddTrackingDialog, TrackingEditDialog } from "./TrackingDialogs";
+
+const StatsCharts = lazy(() => import("./StatsCharts"));
 
 type Screen =
   | { kind: "home" }
   | { kind: "category"; mediaType: MediaType }
   | { kind: "detail"; entryId: number }
-  | { kind: "search"; query: string; mediaType: MediaType | "" };
+  | { kind: "catalog"; result: SearchResult }
+  | { kind: "search"; query: string; mediaType: MediaType | "" }
+  | { kind: "stats" }
+  | { kind: "settings" };
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
 const mediaTypes: Array<{ value: MediaType; label: string }> = [
@@ -40,6 +119,37 @@ const statusLabels: Record<TrackingStatus, string> = {
 };
 
 const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
+
+const defaultPreferences: UserPreferences = {
+  date_format: "yyyy-mm-dd",
+  time_format: "24h",
+  week_starts_on: "monday",
+  locale: "ko-KR",
+  set_finished_on_complete: true,
+  set_started_on_progress: true,
+  library_grouping: "status",
+  duplicate_display: "latest",
+  avatar_data_url: "",
+  home_sections: [
+    { key: "in_progress", limit: 12 },
+    { key: "planned", limit: 12 },
+    { key: "recent", limit: 12 }
+  ]
+};
+
+const homeSectionOptions: Array<{ key: HomeSectionKey; label: string }> = [
+  { key: "in_progress", label: "진행 중" },
+  { key: "planned", label: "계획됨" },
+  { key: "recent", label: "최근 업데이트" },
+  { key: "completed", label: "최근 완료" },
+  { key: "highly_rated", label: "높은 점수" },
+  { key: "movie", label: "영화" },
+  { key: "tv", label: "TV" },
+  { key: "anime", label: "애니메이션" },
+  { key: "manga", label: "만화" },
+  { key: "game", label: "게임" },
+  { key: "book", label: "도서" }
+];
 
 const mediaFormatLabels: Record<string, string> = {
   TV: "TV 시리즈",
@@ -81,7 +191,26 @@ const providerNames: Record<string, string> = {
   igdb: "IGDB",
   "kakao-books": "Kakao Books",
   "naver-books": "Naver Books",
-  "open-library": "Open Library"
+  "open-library": "Open Library",
+  "national-library-korea": "국립중앙도서관"
+};
+
+const providerCredentialFields: Record<string, Array<{ key: string; label: string }>> = {
+  tmdb: [
+    { key: "api_key", label: "API 키" },
+    { key: "access_token", label: "액세스 토큰" }
+  ],
+  igdb: [
+    { key: "client_id", label: "Client ID" },
+    { key: "client_secret", label: "Client Secret" },
+    { key: "access_token", label: "액세스 토큰" }
+  ],
+  "kakao-books": [{ key: "rest_api_key", label: "REST API 키" }],
+  "naver-books": [
+    { key: "client_id", label: "Client ID" },
+    { key: "client_secret", label: "Client Secret" }
+  ],
+  "national-library-korea": [{ key: "cert_key", label: "인증키" }]
 };
 
 const characterRoleLabels: Record<string, string> = {
@@ -90,23 +219,61 @@ const characterRoleLabels: Record<string, string> = {
   BACKGROUND: "Background"
 };
 
+const emptyMediaMetadata: MediaMetadata = {
+  description: "",
+  backdrop_url: "",
+  genres: [],
+  media_format: "",
+  media_status: "",
+  source: "",
+  studios: [],
+  average_score: null,
+  duration_minutes: null,
+  season: "",
+  season_year: null,
+  characters: [],
+  release_date: "",
+  end_date: "",
+  creators: [],
+  publishers: [],
+  platforms: [],
+  language: "",
+  isbn: "",
+  episode_count: null,
+  chapter_count: null,
+  volume_count: null,
+  page_count: null,
+  progress_unit: "item"
+};
+
 function App() {
   const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe });
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: listLibrary, enabled: !!meQuery.data });
+  const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, enabled: !!meQuery.data });
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
 
   if (meQuery.isLoading) {
     return <BootScreen />;
   }
 
-  if (meQuery.error || !meQuery.data) {
+  if (meQuery.error && (!(meQuery.error instanceof ApiError) || meQuery.error.status !== 401)) {
+    return <ServiceErrorScreen message={meQuery.error.message} onRetry={() => meQuery.refetch()} />;
+  }
+
+  if (!meQuery.data) {
     return <AuthScreen />;
   }
 
-  const library = libraryQuery.data ?? [];
+  const allLibraryEntries = libraryQuery.data ?? [];
+  const library = getLatestEntriesByMedia(allLibraryEntries);
+  const preferences = preferencesQuery.data ?? defaultPreferences;
   const counts = getMediaCounts(library);
   const openDetail = (entryId: number) => setScreen({ kind: "detail", entryId });
-  const detailMediaType = screen.kind === "detail" ? library.find((item) => item.id === screen.entryId)?.media_type : "";
+  const detailMediaType = screen.kind === "detail"
+    ? allLibraryEntries.find((item) => item.id === screen.entryId)?.media_type
+    : screen.kind === "catalog"
+      ? screen.result.media_type
+      : "";
   const activeSearchMediaType =
     screen.kind === "category"
       ? screen.mediaType
@@ -118,51 +285,133 @@ function App() {
 
   return (
     <div className="appShell">
-      <aside className="sidebar" aria-label="Trackit navigation">
+      <aside className="sidebar" aria-label="Trackit 탐색">
         <button className="brandButton" onClick={() => setScreen({ kind: "home" })} type="button">
           Trackit
         </button>
 
-        <nav className="navBlock" aria-label="주요 화면">
-          <button className={screen.kind === "home" ? "navRow active" : "navRow"} onClick={() => setScreen({ kind: "home" })} type="button">
-            <FontAwesomeIcon icon={faHouse} />
-            <span>홈</span>
+        <nav className="sidebarNav" aria-label="라이브러리">
+          <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => setScreen({ kind: "home" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
           </button>
+          <div className="categoryNav">
+            {mediaTypes.map((type) => (
+              <button
+                className={screen.kind === "category" && screen.mediaType === type.value ? "navItem active" : "navItem"}
+                key={type.value}
+                onClick={() => setScreen({ kind: "category", mediaType: type.value })}
+                type="button"
+              >
+                <span>{type.label}</span>
+                <span className="navCount">{counts[type.value] ?? 0}</span>
+              </button>
+            ))}
+          </div>
         </nav>
-
-        <nav className="navBlock categoryBlock" aria-label="카테고리">
-          {mediaTypes.map((type) => (
-            <button
-              className={screen.kind === "category" && screen.mediaType === type.value ? "navRow categoryRow active" : "navRow categoryRow"}
-              key={type.value}
-              onClick={() => setScreen({ kind: "category", mediaType: type.value })}
-              type="button"
-            >
-              <span>{type.label}</span>
-              <em>{counts[type.value] ?? 0}</em>
-            </button>
-          ))}
+        <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
+          <button className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => setScreen({ kind: "stats" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
+          </button>
+          <button className={screen.kind === "settings" ? "navItem active" : "navItem"} onClick={() => setScreen({ kind: "settings" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faGear} /><span className="utilityNavText">설정</span></span>
+          </button>
+          <SidebarProfile
+            avatar={preferences.avatar_data_url}
+            username={meQuery.data.username}
+            onOpenSettings={() => setScreen({ kind: "settings" })}
+          />
         </nav>
       </aside>
 
-      <main className={screen.kind === "detail" ? "workspace detailWorkspace" : "workspace"}>
+      <main className="workspace">
         <TopSearchBar
           activeMediaType={activeSearchMediaType}
           initialQuery={screen.kind === "search" ? screen.query : ""}
           onSearch={(query, mediaType) => setScreen({ kind: "search", query, mediaType })}
         />
-        <div className={screen.kind === "detail" ? "screenFrame detailFrame" : "screenFrame"}>
-          {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} onOpenDetail={openDetail} />}
+        <div className="screenFrame">
+          {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} onOpenDetail={openDetail} />}
           {screen.kind === "category" && (
-            <CategoryScreen library={library} loading={libraryQuery.isLoading} mediaType={screen.mediaType} onOpenDetail={openDetail} />
+            <CategoryScreen library={allLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
           )}
           {screen.kind === "search" && (
-            <SearchScreen library={library} mediaType={screen.mediaType} query={screen.query} onOpenDetail={openDetail} />
+            <SearchScreen
+              library={library}
+              mediaType={screen.mediaType}
+              preferences={preferences}
+              query={screen.query}
+              onOpenCatalog={(result) => setScreen({ kind: "catalog", result })}
+              onOpenDetail={openDetail}
+            />
           )}
-          {screen.kind === "detail" && <DetailScreen entryId={screen.entryId} />}
+          {screen.kind === "catalog" && (
+            <CatalogDetailScreen
+              library={library}
+              preferences={preferences}
+              result={screen.result}
+              onOpenDetail={openDetail}
+            />
+          )}
+          {screen.kind === "detail" && (
+            <DetailScreen
+              entryId={screen.entryId}
+              preferences={preferences}
+              onEntryChanged={(nextEntryId) => setScreen({ kind: "detail", entryId: nextEntryId })}
+            />
+          )}
+          {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={allLibraryEntries} />}
+          {screen.kind === "settings" && <SettingsScreen preferences={preferences} user={meQuery.data} />}
         </div>
       </main>
     </div>
+  );
+}
+
+function SidebarProfile({ avatar, onOpenSettings, username }: { avatar: string; onOpenSettings: () => void; username: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      queryClient.clear();
+      queryClient.setQueryData(["me"], null);
+    }
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  return (
+    <div className="sidebarProfile" ref={rootRef}>
+      <button aria-expanded={open} className="profileTrigger" onClick={() => setOpen((value) => !value)} type="button">
+        <UserAvatar avatar={avatar} username={username} />
+        <span className="profileTriggerName">{username}</span>
+        <FontAwesomeIcon className={open ? "profileChevron open" : "profileChevron"} icon={faChevronRight} />
+      </button>
+      {open && (
+        <div className="profileFlyout">
+          <div className="profileFlyoutIdentity"><UserAvatar avatar={avatar} username={username} /><strong>{username}</strong></div>
+          <button onClick={() => { setOpen(false); onOpenSettings(); }} type="button"><FontAwesomeIcon icon={faGear} />설정</button>
+          <button className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} type="button"><FontAwesomeIcon icon={faArrowRightFromBracket} />로그아웃</button>
+          {logoutMutation.error && <span className="profileMenuError">{logoutMutation.error.message}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserAvatar({ avatar, username }: { avatar: string; username: string }) {
+  return (
+    <span className="userAvatar">
+      {avatar ? <img alt="" src={avatar} /> : username ? <span>{username.slice(0, 1).toUpperCase()}</span> : <FontAwesomeIcon icon={faUser} />}
+    </span>
   );
 }
 
@@ -197,8 +446,8 @@ function TopSearchBar({
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
-    <section className="topSearchShell">
-      <form className="topSearchBar" role="search" onSubmit={submit}>
+    <div className="searchOverlay">
+      <form className="searchBar" role="search" onSubmit={submit}>
         <FontAwesomeIcon icon={faMagnifyingGlass} />
         <input
           aria-label="작품 검색"
@@ -207,20 +456,16 @@ function TopSearchBar({
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
-          aria-label="검색 범위"
+          aria-label="미디어 종류"
           className="searchScope"
           value={mediaType}
           onChange={(event) => setMediaType(event.target.value as MediaType | "")}
         >
           <option value="">전체</option>
-          {mediaTypes.map((type) => (
-            <option key={type.value} value={type.value}>
-              {type.label}
-            </option>
-          ))}
+          {mediaTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
       </form>
-    </section>
+    </div>
   );
 }
 
@@ -228,6 +473,18 @@ function BootScreen() {
   return (
     <main className="bootScreen">
       <FontAwesomeIcon icon={faCircleNotch} spin />
+    </main>
+  );
+}
+
+function ServiceErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <main className="bootScreen">
+      <section className="authPanel serviceErrorPanel">
+        <h1>Trackit</h1>
+        <Notice tone="danger">{message}</Notice>
+        <button className="primaryButton" onClick={onRetry} type="button">다시 시도</button>
+      </section>
     </main>
   );
 }
@@ -299,22 +556,155 @@ function AuthScreen() {
   );
 }
 
-function HomeScreen({ library, loading, onOpenDetail }: { library: LibraryItem[]; loading: boolean; onOpenDetail: (entryId: number) => void }) {
-  const inProgress = library.filter((item) => item.status === "in_progress");
-  const planned = library.filter((item) => item.status === "planned");
-  const recent = [...library].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at)).slice(0, 12);
+function HomeScreen({
+  library,
+  loading,
+  onOpenDetail,
+  preferences
+}: {
+  library: LibraryItem[];
+  loading: boolean;
+  onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
+}) {
+  const queryClient = useQueryClient();
+  const [customizing, setCustomizing] = useState(false);
+  const sections = preferences.home_sections ?? defaultPreferences.home_sections;
+  const preferencesMutation = useMutation({
+    mutationFn: (homeSections: HomeSectionPreference[]) => updatePreferences({ home_sections: homeSections }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["preferences"], updated);
+      setCustomizing(false);
+    }
+  });
 
   return (
-    <section className="pageFlow homeScreen">
-      <PageHeading title="홈" />
+    <section className="pageScreen homeScreen">
+      <PageHeading
+        actions={<button aria-label="홈 구성 편집" className="pageHeadingAction" onClick={() => setCustomizing(true)} title="홈 구성 편집" type="button"><FontAwesomeIcon icon={faSliders} /></button>}
+        title="홈"
+      />
       {loading && <Notice>라이브러리를 불러오는 중입니다</Notice>}
       {!loading && !library.length && <Notice>아무런 항목도 없어요</Notice>}
-      {!loading && !!inProgress.length && (
-        <PosterShelf emptyLabel="" items={inProgress} loading={false} title="시청 중" onOpenDetail={onOpenDetail} />
+      {!loading && !!library.length && sections.map((section) => (
+        <PosterShelf
+          emptyLabel="항목이 없습니다"
+          items={getHomeSectionItems(library, section).slice(0, section.limit)}
+          key={section.key}
+          loading={false}
+          preferences={preferences}
+          title={getHomeSectionLabel(section.key)}
+          onOpenDetail={onOpenDetail}
+        />
+      ))}
+      {customizing && (
+        <HomeLayoutDialog
+          error={preferencesMutation.error?.message}
+          initialSections={sections}
+          pending={preferencesMutation.isPending}
+          onClose={() => setCustomizing(false)}
+          onSave={(next) => preferencesMutation.mutate(next)}
+        />
       )}
-      {!loading && !!planned.length && <PosterShelf emptyLabel="" items={planned} loading={false} title="계획됨" onOpenDetail={onOpenDetail} />}
-      {!loading && !!recent.length && <PosterShelf emptyLabel="" items={recent} loading={false} title="최근 업데이트" onOpenDetail={onOpenDetail} />}
     </section>
+  );
+}
+
+function HomeLayoutDialog({
+  error,
+  initialSections,
+  onClose,
+  onSave,
+  pending
+}: {
+  error?: string;
+  initialSections: HomeSectionPreference[];
+  onClose: () => void;
+  onSave: (sections: HomeSectionPreference[]) => void;
+  pending: boolean;
+}) {
+  const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+  const available = homeSectionOptions.filter((option) => !sections.some((section) => section.key === option.key));
+  const [nextKey, setNextKey] = useState<HomeSectionKey | "">(available[0]?.key ?? "");
+
+  useEffect(() => {
+    if (nextKey && available.some((option) => option.key === nextKey)) return;
+    setNextKey(available[0]?.key ?? "");
+  }, [available, nextKey]);
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    setSections((current) => {
+      const source = current.findIndex((item) => item.key === active.id);
+      const target = current.findIndex((item) => item.key === over.id);
+      return source < 0 || target < 0 ? current : arrayMove(current, source, target);
+    });
+  };
+
+  return (
+    <DialogFrame className="homeLayoutDialog" onClose={onClose} title="홈 구성">
+      <DndContext collisionDetection={closestCenter} sensors={sensors} onDragEnd={handleDragEnd}>
+        <SortableContext items={sections.map((section) => section.key)} strategy={verticalListSortingStrategy}>
+          <div className="homeLayoutRows">
+            {sections.map((section) => (
+              <SortableHomeSection
+                key={section.key}
+                section={section}
+                onLimitChange={(limit) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, limit } : item))}
+                onRemove={() => setSections((current) => current.filter((item) => item.key !== section.key))}
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+      <div className="homeLayoutAdd">
+        <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={!available.length} onChange={(event) => setNextKey(event.target.value as HomeSectionKey)} value={nextKey}>
+          {available.length ? available.map((option) => <option key={option.key} value={option.key}>{option.label}</option>) : <option>추가할 섹션 없음</option>}
+        </select></label>
+        <button disabled={!nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</button>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <button className="saveButton homeLayoutSave" disabled={pending} onClick={() => onSave(sections)} type="button">저장</button>
+    </DialogFrame>
+  );
+}
+
+function SortableHomeSection({
+  onLimitChange,
+  onRemove,
+  section
+}: {
+  onLimitChange: (limit: number) => void;
+  onRemove: () => void;
+  section: HomeSectionPreference;
+}) {
+  const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: section.key });
+  return (
+    <article
+      className={`homeLayoutRow${isDragging ? " dragging" : ""}`}
+      ref={setNodeRef}
+      style={{ transform: DndCss.Transform.toString(transform), transition }}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        aria-label={`${getHomeSectionLabel(section.key)} 순서 이동`}
+        className="homeLayoutHandle"
+        title="순서 변경"
+        type="button"
+      >
+        <FontAwesomeIcon icon={faGripVertical} />
+      </button>
+      <strong>{getHomeSectionLabel(section.key)}</strong>
+      <label className="homeLayoutLimit"><span>표시 개수</span><input max={30} min={1} onChange={(event) => onLimitChange(clampNumber(Number(event.target.value), 1, 30))} type="number" value={section.limit} /></label>
+      <div className="homeLayoutRowActions">
+        <button aria-label="홈에서 제거" onClick={onRemove} title="홈에서 제거" type="button"><FontAwesomeIcon icon={faXmark} /></button>
+      </div>
+    </article>
   );
 }
 
@@ -322,30 +712,73 @@ function CategoryScreen({
   library,
   loading,
   mediaType,
-  onOpenDetail
+  onOpenDetail,
+  preferences
 }: {
   library: LibraryItem[];
   loading: boolean;
   mediaType: MediaType;
   onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
 }) {
-  const filtered = library.filter((item) => item.media_type === mediaType);
-  const groups = statusOrder
-    .map((status) => ({
-      status,
-      title: statusLabels[status],
-      items: filtered.filter((item) => item.status === status)
-    }))
-    .filter((group) => group.items.length);
+  const queryClient = useQueryClient();
+  const [sortBy, setSortBy] = useState<"recent" | "title" | "release" | "progress">("recent");
+  const grouping = preferences.library_grouping ?? "status";
+  const duplicateDisplay = preferences.duplicate_display ?? "latest";
+  const allOfType = library.filter((item) => item.media_type === mediaType);
+  const uniqueOfType = getLatestEntriesByMedia(allOfType);
+  const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
+    .sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title, preferences.locale);
+      if (sortBy === "release") return (b.release_year ?? 0) - (a.release_year ?? 0) || a.title.localeCompare(b.title);
+      if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
+      return dateTime(b.updated_at) - dateTime(a.updated_at);
+    });
+  const trackingNumbers = getTrackingNumbers(allOfType);
+  const preferenceMutation = useMutation({
+    mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
+    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+  });
+  const grouped = statusOrder
+    .map((status) => ({ status, items: visible.filter((item) => item.status === status) }))
+    .filter((group) => group.items.length > 0);
 
   return (
-    <section className="pageFlow">
-      <PageHeading subtitle={`${filtered.length}개 항목`} title={getMediaTypeLabel(mediaType)} />
+    <section className="pageScreen">
+      <PageHeading
+        actions={(
+          <div className="categoryControls">
+            <label><span className="srOnly">목록 구성</span><select aria-label="목록 구성" value={grouping} onChange={(event) => preferenceMutation.mutate({ library_grouping: event.target.value as UserPreferences["library_grouping"] })}><option value="status">상태별 보기</option><option value="none">한 번에 보기</option></select></label>
+            <label><span className="srOnly">회차 표시</span><select aria-label="회차 표시" value={duplicateDisplay} onChange={(event) => preferenceMutation.mutate({ duplicate_display: event.target.value as UserPreferences["duplicate_display"] })}><option value="latest">최근 기록만</option><option value="all">모든 회차</option></select></label>
+            <label><span className="srOnly">정렬</span><select aria-label="정렬" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)}><option value="recent">최근 수정순</option><option value="title">제목순</option><option value="release">출시일순</option><option value="progress">진행률순</option></select></label>
+          </div>
+        )}
+        subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
+        title={getMediaTypeLabel(mediaType)}
+      />
       {loading && <Notice>라이브러리를 불러오는 중입니다.</Notice>}
-      {!loading && !filtered.length && <Notice>아직 항목이 없습니다</Notice>}
-      {groups.map((group) => (
-        <PosterShelf emptyLabel="" items={group.items} key={group.status} loading={false} title={group.title} onOpenDetail={onOpenDetail} />
+      {!loading && !allOfType.length && <Notice>아직 항목이 없습니다</Notice>}
+      {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
+        <PosterShelf
+          emptyLabel=""
+          items={group.items}
+          key={group.status}
+          loading={false}
+          preferences={preferences}
+          title={getStatusLabel(group.status)}
+          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          onOpenDetail={onOpenDetail}
+        />
       ))}
+      {!loading && !!visible.length && grouping === "none" && (
+        <PosterGrid
+          items={visible}
+          preferences={preferences}
+          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          onOpenDetail={onOpenDetail}
+        />
+      )}
+      {preferenceMutation.error && <Notice tone="danger">{preferenceMutation.error.message}</Notice>}
     </section>
   );
 }
@@ -354,45 +787,30 @@ function SearchScreen({
   query,
   mediaType,
   library,
+  onOpenCatalog,
+  preferences,
   onOpenDetail
 }: {
   query: string;
   mediaType: MediaType | "";
   library: LibraryItem[];
+  onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
 }) {
-  const queryClient = useQueryClient();
+  const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   const searchQuery = useQuery({
     queryKey: ["search", query, mediaType],
     queryFn: () => searchMedia(query, mediaType),
-    enabled: !!query
-  });
-
-  const addMutation = useMutation({
-    mutationFn: (result: SearchResult) =>
-      addToLibrary({
-        ...result,
-        status: "planned",
-        progress: 0,
-        total: result.total,
-        score: null,
-        repeats: 1,
-        started_on: null,
-        finished_on: null,
-        notes: ""
-      }),
-    onSuccess: (entry) => {
-      queryClient.invalidateQueries({ queryKey: ["library"] });
-      queryClient.setQueryData(["library", entry.id], entry);
-      onOpenDetail(entry.id);
-    }
+    enabled: !!query,
+    staleTime: 5 * 60 * 1000
   });
 
   const results = searchQuery.data?.results ?? [];
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
-    <section className="pageFlow searchScreen">
+    <section className="pageScreen searchResultsScreen">
       <PageHeading subtitle={`${scopeLabel} 검색 · ${results.length}개 결과`} title={query} />
       {searchQuery.isLoading && <Notice>검색 중입니다</Notice>}
       {searchQuery.error && <Notice tone="danger">{searchQuery.error.message}</Notice>}
@@ -401,37 +819,34 @@ function SearchScreen({
       )}
       {!searchQuery.isLoading && !searchQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
       {!!results.length && (
-        <div className="searchPageGrid">
+        <div className="searchGrid">
           {results.map((result) => {
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
+            const openResult = () => existing ? onOpenDetail(existing.id) : onOpenCatalog(result);
             return (
-              <article className="searchResultCard" key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}>
+              <article className="searchCard" key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}>
                 <button
-                  className="searchCardPoster"
-                  onClick={() => {
-                    if (existing) {
-                      onOpenDetail(existing.id);
-                    }
-                  }}
+                  className="searchPoster"
+                  aria-label={`${result.title} 상세 보기`}
+                  onClick={openResult}
                   type="button"
                 >
                   {result.poster_url ? <img alt="" loading="lazy" src={result.poster_url} /> : <span>{getMediaTypeLabel(result.media_type)}</span>}
                 </button>
-                <div className="searchCardCopy">
-                  <strong>{result.title}</strong>
-                  <span>{[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}</span>
-                </div>
+                <button className="searchResultTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
+                <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
+                  {[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
+                </span>
                 <button
-                  className="searchCardAction"
-                  disabled={addMutation.isPending}
+                  className="searchAction"
                   onClick={() => {
                     if (existing) {
                       onOpenDetail(existing.id);
                       return;
                     }
-                    addMutation.mutate(result);
+                    setAddingResult(result);
                   }}
                   type="button"
                 >
@@ -443,19 +858,614 @@ function SearchScreen({
           })}
         </div>
       )}
-      {addMutation.error && <Notice tone="danger">{addMutation.error.message}</Notice>}
+      {addingResult && (
+        <AddTrackingDialog
+          preferences={preferences}
+          result={addingResult}
+          onAdded={(entry) => onOpenDetail(entry.id)}
+          onClose={() => setAddingResult(null)}
+        />
+      )}
     </section>
   );
 }
 
-function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+function CatalogDetailScreen({
+  library,
+  onOpenDetail,
+  preferences,
+  result
+}: {
+  library: LibraryItem[];
+  onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
+  result: SearchResult;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [synopsisOpen, setSynopsisOpen] = useState(false);
+  const detailQuery = useQuery({
+    queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type],
+    queryFn: () => getCatalogDetail(result),
+    staleTime: 24 * 60 * 60 * 1000
+  });
+  const existing = library.find(
+    (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
+  );
+  const metadata = mergeMediaMetadata(result.metadata, detailQuery.data?.metadata);
+  const rows = getCatalogDetailRows(result, metadata);
+
   return (
-    <header className="pageHeading">
-      <div>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
+    <section className="detailScreen catalogDetailScreen">
+      <MediaHero
+        actions={(
+          <button className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id) : setAdding(true)} type="button">
+            {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />추가</>}
+          </button>
+        )}
+        metadata={metadata}
+        originalTitle={result.subtitle}
+        posterUrl={result.poster_url}
+        title={result.title}
+        onReadMore={() => setSynopsisOpen(true)}
+      />
+      <div className="catalogDetailBody">
+        {detailQuery.isLoading && <Notice>상세 정보를 불러오는 중입니다</Notice>}
+        {detailQuery.error && <Notice tone="danger">{detailQuery.error.message}</Notice>}
+        <section className="factsSection detailSection">
+          <h2>상세</h2>
+          <dl className="factList">
+            {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            <div>
+              <dt>공급자</dt>
+              <dd>{result.external_url ? <a href={result.external_url} rel="noreferrer" target="_blank">{result.provider_name}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : result.provider_name}</dd>
+            </div>
+          </dl>
+        </section>
+        {!!metadata.characters.length && <CharacterSection characters={metadata.characters} />}
+      </div>
+      {synopsisOpen && <SynopsisDialog description={metadata.description} title={result.title} onClose={() => setSynopsisOpen(false)} />}
+      {adding && (
+        <AddTrackingDialog
+          preferences={preferences}
+          result={result}
+          onAdded={(entry) => onOpenDetail(entry.id)}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </section>
+  );
+}
+
+function MediaHero({
+  actions,
+  metadata,
+  onReadMore,
+  originalTitle,
+  posterUrl,
+  title
+}: {
+  actions?: ReactNode;
+  metadata: MediaMetadata;
+  onReadMore: () => void;
+  originalTitle: string;
+  posterUrl: string;
+  title: string;
+}) {
+  const hasBackdrop = Boolean(metadata.backdrop_url);
+  return (
+    <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
+      {hasBackdrop && <div className="heroMedia" aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
+      <div className="heroContent">
+        <div className="heroPoster">
+          {posterUrl ? <img alt="" src={posterUrl} /> : <span>이미지 없음</span>}
+        </div>
+        <div className="heroCopy">
+          <h1>{title}</h1>
+          {originalTitle && <p className="originalTitle">{originalTitle}</p>}
+          {!!metadata.genres.length && <div className="genreList">{metadata.genres.slice(0, 5).map((genre) => <span key={genre}>{genre}</span>)}</div>}
+          {metadata.description && (
+            <>
+              <p className="synopsisPreview">{metadata.description}</p>
+              {metadata.description.length > 120 && <button className="readMoreButton" onClick={onReadMore} type="button">더보기</button>}
+            </>
+          )}
+        </div>
+        {actions && <div className="heroActions">{actions}</div>}
       </div>
     </header>
+  );
+}
+
+const statsMediaColors: Record<string, string> = {
+  movie: "#55616d",
+  tv: "#6d7985",
+  anime: "#84909a",
+  manga: "#9ca6ae",
+  game: "#b1b8be",
+  book: "#c7cccf"
+};
+
+const statsStatusColors: Record<TrackingStatus, string> = {
+  planned: "#b7aa91",
+  in_progress: "#778a9c",
+  completed: "#7d9182",
+  paused: "#a4a4a4",
+  dropped: "#a68383"
+};
+
+function StatsScreen({ library, preferences, trackingEntries }: { library: LibraryItem[]; preferences: UserPreferences; trackingEntries: LibraryItem[] }) {
+  const completed = library.filter((item) => item.status === "completed").length;
+  const scored = library.filter((item) => item.score !== null);
+  const averageScore = scored.length ? scored.reduce((sum, item) => sum + (item.score ?? 0), 0) / scored.length : 0;
+  const mediaRatio = mediaTypes
+    .map((type) => ({ key: type.value, name: type.label, value: library.filter((item) => item.media_type === type.value).length }))
+    .filter((entry) => entry.value > 0);
+  const progressRatio = statusOrder
+    .map((status) => ({ key: status, name: statusLabels[status], value: library.filter((item) => item.status === status).length }))
+    .filter((entry) => entry.value > 0);
+  const mediaStatus = mediaTypes.map((type) => ({
+    name: type.label,
+    ...Object.fromEntries(statusOrder.map((status) => [status, library.filter((item) => item.media_type === type.value && item.status === status).length]))
+  }));
+  const scoreDistribution = Array.from({ length: 11 }, (_, score) => ({
+    score: String(score),
+    ...Object.fromEntries(
+      mediaTypes.map((type) => [
+        type.value,
+        scored.filter((item) => item.media_type === type.value && Math.round(item.score ?? 0) === score).length
+      ])
+    )
+  }));
+  const ranking = [...scored].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const timeline = buildActivityTimeline(trackingEntries);
+  const timelineGroups = groupTimelineByDate(timeline);
+  const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
+  const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
+
+  return (
+    <section className="pageScreen utilityPage statsScreen statsPage">
+      <PageHeading title="통계" />
+      <div className="statsCards">
+        <StatCard label="전체 항목" value={String(library.length)} />
+        <StatCard label="완료" value={`${completed} / ${library.length}`} />
+        <StatCard label="평균 점수" value={scored.length ? `${averageScore.toFixed(1)} / 10` : "- / 10"} />
+      </div>
+
+      <Suspense fallback={<div aria-label="통계 차트 불러오는 중" className="statsChartsLoading"><FontAwesomeIcon icon={faCircleNotch} spin /></div>}>
+        <StatsCharts
+          mediaRatio={mediaRatio}
+          mediaSeries={mediaSeries}
+          mediaStatus={mediaStatus}
+          progressRatio={progressRatio}
+          scoreDistribution={scoreDistribution}
+          statusSeries={statusSeries}
+        />
+      </Suspense>
+
+      <StatsPanel title="점수 랭킹">
+        {!ranking.length && <Notice>점수가 등록된 항목이 없어요</Notice>}
+        <div className="statsRankingList">
+          {ranking.map((item, index) => (
+            <article className="statsRankingRow" key={item.id}>
+              <span>{index + 1}</span>
+              <img alt="" src={item.poster_url} />
+              <div><strong>{item.title}</strong><em>{getMediaTypeLabel(item.media_type)}</em></div>
+              <b>{item.score?.toFixed(1)}</b>
+            </article>
+          ))}
+        </div>
+      </StatsPanel>
+
+      <StatsPanel title="활동 타임라인">
+        {!timeline.length && <Notice>기록된 활동이 없어요</Notice>}
+        {timelineGroups.map((group) => (
+          <section className="statsTimelineGroup" key={group.key}>
+            <h3>{formatDate(group.key, preferences)}</h3>
+            <div className="statsTimeline">
+              {group.items.map((event) => (
+                <article className="statsTimelineItem" key={event.key}>
+                  <span style={{ background: statsStatusColors[event.item.status as TrackingStatus] ?? "#a4a4a4" }} />
+                  <span className="statsTimelinePoster">{event.item.poster_url ? <img alt="" loading="lazy" src={event.item.poster_url} /> : <span>{getMediaTypeLabel(event.item.media_type).slice(0, 2)}</span>}</span>
+                  <time>{event.label}</time>
+                  <div><strong>{event.item.title}</strong><em>{event.description}</em></div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </StatsPanel>
+    </section>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return <article className="statCard"><span>{label}</span><strong>{value}</strong></article>;
+}
+
+function StatsPanel({ children, title }: { children: ReactNode; title: string }) {
+  return <section className="statsPanel"><h2>{title}</h2>{children}</section>;
+}
+
+function SettingsScreen({ preferences, user }: { preferences: UserPreferences; user: User }) {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"account" | "general" | "providers" | "about">("account");
+  const [username, setUsername] = useState(user.username);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [avatarError, setAvatarError] = useState("");
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const providersQuery = useQuery({ queryKey: ["providers"], queryFn: listProviders, enabled: user.is_staff });
+  const profileMutation = useMutation({
+    mutationFn: () => updateProfile(username.trim()),
+    onSuccess: (updated) => queryClient.setQueryData(["me"], updated)
+  });
+  const passwordMutation = useMutation({
+    mutationFn: () => changePassword(currentPassword, newPassword),
+    onSuccess: () => {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    }
+  });
+  const preferencesMutation = useMutation({
+    mutationFn: updatePreferences,
+    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) => updateProvider(providerKey, patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["providers"] })
+  });
+  const healthMutation = useMutation({
+    mutationFn: healthcheckProvider,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["providers"] })
+  });
+
+  useEffect(() => setUsername(user.username), [user.username]);
+
+  const submitProfile = (event: FormEvent) => {
+    event.preventDefault();
+    if (username.trim() && username.trim() !== user.username) {
+      profileMutation.mutate();
+    }
+  };
+  const submitPassword = (event: FormEvent) => {
+    event.preventDefault();
+    if (newPassword && newPassword === confirmPassword) {
+      passwordMutation.mutate();
+    }
+  };
+  const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);
+  const selectAvatar = async (file?: File) => {
+    if (!file) return;
+    setAvatarError("");
+    try {
+      patchPreferences({ avatar_data_url: await resizeAvatarImage(file) });
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다");
+    }
+  };
+
+  return (
+    <section className="pageScreen utilityPage utilityScreen settingsPage">
+      <PageHeading title="설정" />
+      <div className="settingsLayout">
+        <nav aria-label="설정 분류" className="settingsTabs">
+          <button className={activeTab === "account" ? "active" : ""} onClick={() => setActiveTab("account")} type="button">계정</button>
+          <button className={activeTab === "general" ? "active" : ""} onClick={() => setActiveTab("general")} type="button">일반</button>
+          {user.is_staff && <button className={activeTab === "providers" ? "active" : ""} onClick={() => setActiveTab("providers")} type="button">제공자</button>}
+          <button className={activeTab === "about" ? "active" : ""} onClick={() => setActiveTab("about")} type="button">About</button>
+        </nav>
+
+        <div className="settingsContent">
+          {activeTab === "account" && (
+            <div className="settingsTabPanel">
+              <section className="settingsSection accountSettings">
+                <div className="settingsSectionHeading"><h2>프로필</h2></div>
+                <div className="avatarEditor">
+                  <UserAvatar avatar={preferences.avatar_data_url} username={user.username} />
+                  <div className="avatarActions">
+                    <input accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void selectAvatar(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={avatarInputRef} type="file" />
+                    <button onClick={() => avatarInputRef.current?.click()} type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</button>
+                    {preferences.avatar_data_url && <button className="avatarRemove" onClick={() => patchPreferences({ avatar_data_url: "" })} type="button">삭제</button>}
+                  </div>
+                </div>
+                <form className="settingsInlineForm" onSubmit={submitProfile}>
+                  <label><span>이름</span><input autoComplete="username" onChange={(event) => setUsername(event.target.value)} required value={username} /></label>
+                  <button disabled={profileMutation.isPending || username.trim() === user.username} type="submit">변경</button>
+                </form>
+                {profileMutation.error && <Notice tone="danger">{profileMutation.error.message}</Notice>}
+                {profileMutation.isSuccess && <Notice>이름을 변경했습니다</Notice>}
+                {avatarError && <Notice tone="danger">{avatarError}</Notice>}
+              </section>
+              <section className="settingsSection">
+                <div className="settingsSectionHeading"><h2>비밀번호</h2></div>
+                <form className="passwordChangeForm" onSubmit={submitPassword}>
+                  <PasswordField autoComplete="current-password" label="현재 비밀번호" onChange={setCurrentPassword} value={currentPassword} />
+                  <PasswordField autoComplete="new-password" label="새 비밀번호" onChange={setNewPassword} value={newPassword} />
+                  <PasswordField autoComplete="new-password" label="새 비밀번호 확인" onChange={setConfirmPassword} value={confirmPassword} />
+                  <button disabled={passwordMutation.isPending || !newPassword || newPassword !== confirmPassword} type="submit">변경</button>
+                </form>
+                {newPassword && confirmPassword && newPassword !== confirmPassword && <Notice tone="danger">새 비밀번호가 일치하지 않습니다</Notice>}
+                {passwordMutation.error && <Notice tone="danger">{passwordMutation.error.message}</Notice>}
+                {passwordMutation.isSuccess && <Notice>비밀번호를 변경했습니다</Notice>}
+              </section>
+            </div>
+          )}
+
+          {activeTab === "general" && (
+            <div className="settingsTabPanel">
+              <section className="settingsSection">
+                <div className="settingsSectionHeading"><h2>표시</h2></div>
+                <div className="settingsRows">
+                  <SettingsSelectRow
+                    label="날짜 형식"
+                    value={preferences.date_format}
+                    onChange={(value) => patchPreferences({ date_format: value as UserPreferences["date_format"] })}
+                    options={[["yyyy-mm-dd", "YYYY-MM-DD"], ["yyyy.mm.dd", "YYYY.MM.DD"], ["dd/mm/yyyy", "DD/MM/YYYY"], ["mm/dd/yyyy", "MM/DD/YYYY"]]}
+                  />
+                  <SettingsSelectRow
+                    label="시간 형식"
+                    value={preferences.time_format}
+                    onChange={(value) => patchPreferences({ time_format: value as UserPreferences["time_format"] })}
+                    options={[["24h", "24시간"], ["12h", "12시간"]]}
+                  />
+                  <SettingsSelectRow
+                    label="한 주 시작"
+                    value={preferences.week_starts_on}
+                    onChange={(value) => patchPreferences({ week_starts_on: value as UserPreferences["week_starts_on"] })}
+                    options={[["monday", "월요일"], ["sunday", "일요일"], ["saturday", "토요일"]]}
+                  />
+                  <SettingsSelectRow
+                    label="지역"
+                    value={preferences.locale}
+                    onChange={(value) => patchPreferences({ locale: value as UserPreferences["locale"] })}
+                    options={[["ko-KR", "대한민국"], ["en-US", "미국"], ["ja-JP", "일본"]]}
+                  />
+                </div>
+                {preferencesMutation.error && <Notice tone="danger">{preferencesMutation.error.message}</Notice>}
+              </section>
+              <section className="settingsSection">
+                <div className="settingsSectionHeading"><h2>기록</h2></div>
+                <div className="settingsRows">
+                  <SettingsToggleRow
+                    checked={preferences.set_finished_on_complete}
+                    label="완료할 때 종료 날짜 입력"
+                    onChange={(checked) => patchPreferences({ set_finished_on_complete: checked })}
+                  />
+                  <SettingsToggleRow
+                    checked={preferences.set_started_on_progress}
+                    label="진행을 시작할 때 시작 날짜 입력"
+                    onChange={(checked) => patchPreferences({ set_started_on_progress: checked })}
+                  />
+                </div>
+              </section>
+            </div>
+          )}
+
+          {activeTab === "providers" && user.is_staff && (
+            <section className="providerSettings">
+              <div className="providerHeading"><h2>제공자</h2></div>
+              {providersQuery.isLoading && <Notice>불러오는 중...</Notice>}
+              {providersQuery.error && <Notice tone="danger">{providersQuery.error.message}</Notice>}
+              <div className="providerList">
+                {[...(providersQuery.data ?? [])].sort((a, b) => a.priority - b.priority).map((provider) => (
+                  <ProviderSettingsRow
+                    key={provider.provider_key}
+                    pending={updateMutation.isPending || healthMutation.isPending}
+                    provider={provider}
+                    onHealthcheck={() => healthMutation.mutate(provider.provider_key)}
+                    onUpdate={(patch) => updateMutation.mutate({ providerKey: provider.provider_key, patch })}
+                  />
+                ))}
+              </div>
+              {(updateMutation.error || healthMutation.error) && (
+                <Notice tone="danger">{updateMutation.error?.message ?? healthMutation.error?.message ?? "제공자 설정을 저장하지 못했습니다"}</Notice>
+              )}
+            </section>
+          )}
+
+          {activeTab === "about" && <AboutSettings />}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PasswordField({ autoComplete, label, onChange, value }: { autoComplete: string; label: string; onChange: (value: string) => void; value: string }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <label className="passwordField">
+      <span>{label}</span>
+      <span className="passwordInput">
+        <input autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} required type={visible ? "text" : "password"} value={value} />
+        <button aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"} onClick={() => setVisible((current) => !current)} title={visible ? "숨기기" : "보기"} type="button"><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} /></button>
+      </span>
+    </label>
+  );
+}
+
+function AboutSettings() {
+  return (
+    <div className="settingsTabPanel aboutSettings">
+      <section className="settingsSection aboutIntro">
+        <FontAwesomeIcon icon={faCircleInfo} />
+        <div><h2>Trackit</h2><p>개인 미디어 기록을 관리하는 비공식 트래커입니다.</p><span>Copyright © 2026 Trackit contributors.</span></div>
+      </section>
+      <section className="settingsSection">
+        <div className="settingsSectionHeading"><h2>데이터 제공자</h2></div>
+        <div className="aboutCredits">
+          <a href="https://www.themoviedb.org" rel="noreferrer" target="_blank"><strong>TMDB</strong><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></a>
+          <a href="https://anilist.co" rel="noreferrer" target="_blank"><strong>AniList</strong><span>비공식 연동이며 AniList의 승인이나 보증을 의미하지 않습니다. API 이용은 AniList 이용약관을 따릅니다.</span></a>
+          <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><strong>IGDB</strong><span>게임 메타데이터와 이미지는 IGDB.com에서 제공됩니다.</span></a>
+          <a href="https://openlibrary.org" rel="noreferrer" target="_blank"><strong>Open Library</strong><span>Internet Archive의 Open Library 공개 서지 데이터를 사용합니다.</span></a>
+          <a href="https://developers.kakao.com/docs/latest/ko/daum-search/dev-guide#search-book" rel="noreferrer" target="_blank"><strong>Kakao Books</strong><span>도서 검색 결과는 Kakao Developers API를 통해 제공됩니다.</span></a>
+          <a href="https://developers.naver.com/docs/serviceapi/search/book/book.md" rel="noreferrer" target="_blank"><strong>Naver Books</strong><span>도서 검색 결과는 NAVER Developers API를 통해 제공됩니다.</span></a>
+          <a href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank"><strong>국립중앙도서관</strong><span>인증키가 설정된 경우 ISBN 서지정보 Open API를 사용합니다.</span></a>
+        </div>
+      </section>
+      <section className="settingsSection">
+        <div className="settingsSectionHeading"><h2>오픈소스</h2></div>
+        <div className="openSourceCredits">
+          <span><strong>React, TanStack Query, dnd kit, Recharts</strong><em>MIT License</em></span>
+          <span><strong>Font Awesome Free</strong><em>Icons CC BY 4.0 · Code MIT</em></span>
+          <span><strong>Pretendard</strong><em>SIL Open Font License 1.1</em></span>
+        </div>
+      </section>
+      <p className="aboutLegal">작품명, 설명, 포스터와 인물 이미지를 포함한 외부 콘텐츠의 권리는 각 권리자에게 있으며, Trackit은 해당 콘텐츠의 소유권을 주장하지 않습니다.</p>
+    </div>
+  );
+}
+
+function SettingsSelectRow({
+  label,
+  onChange,
+  options,
+  value
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  options: Array<[string, string]>;
+  value: string;
+}) {
+  return (
+    <label className="settingsRow">
+      <strong>{label}</strong>
+      <select onChange={(event) => onChange(event.target.value)} value={value}>
+        {options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function SettingsToggleRow({
+  checked,
+  label,
+  onChange
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="settingsRow toggleSettingsRow">
+      <strong>{label}</strong>
+      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" />
+      <span aria-hidden="true" className="settingsToggle" />
+    </label>
+  );
+}
+
+function ProviderSettingsRow({
+  pending,
+  provider,
+  onHealthcheck,
+  onUpdate
+}: {
+  pending: boolean;
+  provider: Provider;
+  onHealthcheck: () => void;
+  onUpdate: (patch: ProviderPatch) => void;
+}) {
+  const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
+  const credentialFields = providerCredentialFields[provider.provider_key] ?? [];
+  const [priority, setPriority] = useState(String(provider.priority));
+  const [locale, setLocale] = useState(currentLocale);
+  const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => setPriority(String(provider.priority)), [provider.priority]);
+  useEffect(() => setLocale(currentLocale), [currentLocale]);
+
+  const commitPriority = () => {
+    const next = Math.max(0, Number(priority) || 0);
+    if (next !== provider.priority) {
+      onUpdate({ priority: next });
+    }
+  };
+  const commitLocale = () => {
+    if (locale !== currentLocale) {
+      onUpdate({ settings: { ...provider.settings, locale } });
+    }
+  };
+  const hasCredentialChanges = credentialFields.some((field) => credentials[field.key]?.trim());
+  const submitCredentials = (event: FormEvent) => {
+    event.preventDefault();
+    const updates = Object.fromEntries(
+      credentialFields
+        .map((field) => [field.key, credentials[field.key]?.trim() ?? ""])
+        .filter(([, value]) => value)
+    );
+    if (Object.keys(updates).length) {
+      onUpdate({ credentials: updates });
+      setCredentials({});
+    }
+  };
+
+  return (
+    <article className={provider.enabled ? "providerRow" : "providerRow providerDisabled"}>
+      <header>
+        <div className="providerIdentity">
+          <strong>{provider.display_name}</strong>
+          <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}{credentialFields.length ? ` · ${provider.credentials_configured ? "연결됨" : "연결 필요"}` : ""}</span>
+        </div>
+        <div className="providerHeaderActions">
+          <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}</span>
+          <button aria-label="제공자 상태 확인" className="providerIconButton" disabled={pending} onClick={onHealthcheck} title="상태 확인" type="button"><FontAwesomeIcon icon={faRotate} /></button>
+          <button className="providerManageButton" onClick={() => setExpanded((value) => !value)} type="button"><FontAwesomeIcon icon={faKey} />{expanded ? "닫기" : "설정"}</button>
+          <label className="providerToggle">
+            <input aria-label={`${provider.display_name} ${provider.enabled ? "비활성화" : "활성화"}`} checked={provider.enabled} disabled={pending} onChange={(event) => onUpdate({ enabled: event.target.checked })} type="checkbox" />
+            <span aria-hidden="true" />
+          </label>
+        </div>
+      </header>
+      {expanded && (
+        <div className="providerDetails">
+          <div className="providerControls">
+            <label><span>검색 순서</span><input disabled={pending} min="0" onBlur={commitPriority} onChange={(event) => setPriority(event.target.value)} type="number" value={priority} /></label>
+            <label><span>결과 언어</span><input disabled={pending} onBlur={commitLocale} onChange={(event) => setLocale(event.target.value)} placeholder="기본값" value={locale} /></label>
+          </div>
+          {provider.provider_key === "national-library-korea" && (
+            <a className="providerHelpLink" href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank">
+              인증키 발급 안내<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+            </a>
+          )}
+          {!!credentialFields.length && (
+            <form className="providerCredentials" onSubmit={submitCredentials}>
+              <div className="providerCredentialFields">
+                {credentialFields.map((field) => (
+                  <label key={field.key}>
+                    <span>{field.label}</span>
+                    <input
+                      autoComplete="new-password"
+                      disabled={pending}
+                      onChange={(event) => setCredentials((current) => ({ ...current, [field.key]: event.target.value }))}
+                      placeholder={provider.credentials_configured ? "변경하지 않음" : ""}
+                      type="password"
+                      value={credentials[field.key] ?? ""}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="providerCredentialActions">
+                {provider.credentials_configured && (
+                  <button disabled={pending} onClick={() => onUpdate({ clear_credentials: true })} type="button">
+                    <FontAwesomeIcon icon={faTrashCan} />연결 해제
+                  </button>
+                )}
+                <button disabled={pending || !hasCredentialChanges} type="submit"><FontAwesomeIcon icon={faKey} />저장</button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function PageHeading({ actions, title, subtitle }: { actions?: ReactNode; title: string; subtitle?: string }) {
+  return (
+    <header className="pageHeading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{actions}</header>
   );
 }
 
@@ -464,54 +1474,157 @@ function PosterShelf({
   items,
   loading,
   emptyLabel,
-  onOpenDetail
+  onOpenDetail,
+  preferences,
+  showStatusMetadata = false,
+  trackingNumbers
 }: {
   title: string;
   items: LibraryItem[];
   loading: boolean;
   emptyLabel: string;
   onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
+  showStatusMetadata?: boolean;
+  trackingNumbers?: Map<number, number>;
 }) {
   return (
     <section className="posterShelf">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {loading && <Notice>불러오는 중입니다.</Notice>}
       {!loading && !items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!loading && !!items.length && (
-        <div className="posterRail">
+        <DragScrollRail className="posterRail" itemCount={items.length} label={title || "작품 목록"}>
           {items.map((item) => (
-            <PosterCard item={item} key={item.id} onOpen={() => onOpenDetail(item.id)} />
+            <PosterCard item={item} key={item.id} preferences={preferences} showStatusMetadata={showStatusMetadata} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
           ))}
-        </div>
+        </DragScrollRail>
       )}
     </section>
   );
 }
 
-function PosterCard({ item, onOpen }: { item: LibraryItem; onOpen: () => void }) {
+function PosterGrid({
+  items,
+  onOpenDetail,
+  preferences,
+  trackingNumbers
+}: {
+  items: LibraryItem[];
+  onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
+  trackingNumbers?: Map<number, number>;
+}) {
+  return (
+    <div className="posterGrid" role="list">
+      {items.map((item) => (
+        <PosterCard
+          item={item}
+          key={item.id}
+          preferences={preferences}
+          showStatusMetadata
+          trackingNumber={trackingNumbers?.get(item.id)}
+          onOpen={() => onOpenDetail(item.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PosterCard({
+  item,
+  onOpen,
+  preferences,
+  showStatusMetadata,
+  trackingNumber
+}: {
+  item: LibraryItem;
+  onOpen: () => void;
+  preferences: UserPreferences;
+  showStatusMetadata: boolean;
+  trackingNumber?: number;
+}) {
   const progress = getProgressPercent(item);
+  const posterDate = getPosterDate(item, preferences);
 
   return (
     <button className="posterCard" onClick={onOpen} type="button">
-      <span className="posterImage">
-        {item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}
-        {progress > 0 && (
+      <span className="posterArtwork">
+        {item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}
+        {showStatusMetadata && (
+          <span className="posterStatusMetadata">
+            <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}><FontAwesomeIcon icon={getStatusIcon(item.status)} /></span>
+            {posterDate && <time>{posterDate}</time>}
+          </span>
+        )}
+        {item.status !== "completed" && progress > 0 && (
           <span className="posterProgress" aria-hidden="true">
             <span style={{ width: `${progress}%` }} />
           </span>
         )}
       </span>
-      <span className="posterTitle">{item.title}</span>
-      <span className="posterMeta">{getShortProgress(item)}</span>
+      <strong>{item.title}</strong>
+      <span className="posterSummary">
+        {trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
+        {item.status === "completed" ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</> : getShortProgress(item)}
+      </span>
     </button>
   );
 }
 
-function DetailScreen({ entryId }: { entryId: number }) {
+function DetailScreen({ entryId, onEntryChanged, preferences }: { entryId: number; onEntryChanged: (nextEntryId: number) => void; preferences: UserPreferences }) {
+  const queryClient = useQueryClient();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
-  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: () => getLibraryItem(entryId) });
+  const [creatingRecord, setCreatingRecord] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const [deletedEntryIds, setDeletedEntryIds] = useState<Set<number>>(() => new Set());
+  const [deletedCurrent, setDeletedCurrent] = useState(false);
+  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: () => getLibraryItem(entryId), enabled: !deletedCurrent });
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: listLibrary });
+  const baseStructureQuery = useQuery({
+    queryKey: ["media-structure", itemQuery.data?.media_id, "base"],
+    queryFn: () => getLibraryStructure(entryId),
+    enabled: !!itemQuery.data,
+    staleTime: 24 * 60 * 60 * 1000,
+    gcTime: 7 * 24 * 60 * 60 * 1000
+  });
+  const effectiveGroup = selectedGroup || baseStructureQuery.data?.selected_group || "";
+  const seasonStructureQuery = useQuery({
+    queryKey: ["media-structure", itemQuery.data?.media_id, "group", effectiveGroup],
+    queryFn: () => getLibraryStructure(entryId, effectiveGroup),
+    enabled: !!itemQuery.data && !!effectiveGroup && effectiveGroup !== baseStructureQuery.data?.selected_group,
+    placeholderData: (previous) => previous,
+    staleTime: 24 * 60 * 60 * 1000,
+    gcTime: 7 * 24 * 60 * 60 * 1000
+  });
+  const structure = useMemo(() => {
+    const base = baseStructureQuery.data;
+    if (!base) return undefined;
+    const selected = effectiveGroup === base.selected_group ? undefined : seasonStructureQuery.data;
+    if (!selected) return base;
+    return {
+      ...base,
+      ...selected,
+      groups: base.groups,
+      related: base.related.length ? base.related : selected.related
+    };
+  }, [baseStructureQuery.data, effectiveGroup, seasonStructureQuery.data]);
+  const refreshMutation = useMutation({
+    mutationFn: () => refreshLibraryItem(entryId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["library", entryId], updated);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
+      queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
+      setSelectedGroup("");
+    }
+  });
+
+  useEffect(() => {
+    setSelectedGroup("");
+    setDeletedEntryIds(new Set());
+    setDeletedCurrent(false);
+  }, [entryId]);
 
   const item = itemQuery.data;
   const related = useMemo(() => {
@@ -519,16 +1632,16 @@ function DetailScreen({ entryId }: { entryId: number }) {
       return [];
     }
     const all = libraryQuery.data ?? [];
-    const entries = all.filter((entry) => entry.media_id === item.media_id);
-    if (!entries.some((entry) => entry.id === item.id)) {
+    const entries = all.filter((entry) => entry.media_id === item.media_id && !deletedEntryIds.has(entry.id));
+    if (!deletedEntryIds.has(item.id) && !entries.some((entry) => entry.id === item.id)) {
       entries.push(item);
     }
     return sortTrackingEntries(entries);
-  }, [item, libraryQuery.data]);
+  }, [deletedEntryIds, item, libraryQuery.data]);
 
   if (itemQuery.isLoading) {
     return (
-      <section className="pageFlow">
+      <section className="pageScreen">
         <Notice>상세 정보를 불러오는 중입니다.</Notice>
       </section>
     );
@@ -536,65 +1649,64 @@ function DetailScreen({ entryId }: { entryId: number }) {
 
   if (itemQuery.error || !item) {
     return (
-      <section className="pageFlow">
+      <section className="pageScreen">
         <Notice tone="danger">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice>
       </section>
     );
   }
 
-  const heroImage = item.backdrop_url || item.poster_url;
-  const latest = [...related].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at))[0] ?? item;
+  const latest = [...related].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at))[0] ?? null;
   const detailRows = getDetailRows(item);
   const characters = item.characters ?? [];
-  const heroStyle = heroImage
-    ? ({
-        "--hero-image": `url(${JSON.stringify(heroImage)})`
-      } as CSSProperties)
-    : undefined;
-
+  const handleDeleted = (deletedEntryId: number) => {
+    const remaining = related.filter((entry) => entry.id !== deletedEntryId);
+    setDeletedEntryIds((current) => new Set(current).add(deletedEntryId));
+    if (deletedEntryId === entryId && remaining.length) {
+      onEntryChanged(remaining[0].id);
+    } else if (deletedEntryId === entryId) {
+      setDeletedCurrent(true);
+    }
+  };
   return (
     <section className="detailScreen">
-      <div className="detailHero" style={heroStyle}>
-        <div className="detailCopy">
-          <h1>{item.title}</h1>
-          {item.original_title && <p>{item.original_title}</p>}
-          {!!item.genres.length && (
-            <div className="chipList">
-              {item.genres.slice(0, 5).map((genre) => (
-                <span key={genre}>{genre}</span>
-              ))}
-            </div>
-          )}
-          {item.description && (
-            <div className="synopsisBlock">
-              <p className="synopsis">{item.description}</p>
-              {item.description.length > 120 && (
-                <button className="textButton" onClick={() => setSynopsisOpen(true)} type="button">
-                  더보기
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      <MediaHero
+        actions={(
+          <>
+            {latest && <StatusControls entry={latest} onEdit={() => setEditingEntry(latest)} />}
+            {isRefreshableProvider(item.provider) && (
+              <button aria-label="작품 정보 새로 고침" className="metadataRefreshButton" disabled={refreshMutation.isPending} onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침" type="button">
+                <FontAwesomeIcon icon={faRotate} spin={refreshMutation.isPending} />
+              </button>
+            )}
+          </>
+        )}
+        metadata={item}
+        originalTitle={item.original_title}
+        posterUrl={item.poster_url}
+        title={item.title}
+        onReadMore={() => setSynopsisOpen(true)}
+      />
 
-        <StatusControls entry={latest} onEdit={() => setEditingEntry(latest)} />
-      </div>
+      {refreshMutation.error && <div className="detailRefreshNotice"><Notice tone="danger">{refreshMutation.error.message}</Notice></div>}
 
-      <div className="detailGrid">
-        <section className="recordsSection">
-          <h2>시청 기록</h2>
-          <div className="recordGrid">
+      <div className={characters.length ? "detailBody" : "detailBody detailBodyNoCharacters"}>
+        <section className="recordsSection detailSection">
+          <div className="detailSectionHeading">
+            <h2>{getRecordSectionLabel(item.media_type)}</h2>
+            <button aria-label="기록 추가" onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} /></button>
+          </div>
+          <DragScrollRail className="recordRail" itemCount={related.length} label="시청 기록">
             {related.map((entry) => (
               <article className="recordCard" key={entry.id}>
-                <div className="recordHeader">
-                  <strong>{getStatusLabel(entry.status)}</strong>
-                  <button className="recordEditButton" aria-label="시청 기록 수정" onClick={() => setEditingEntry(entry)} type="button">
+                <header>
+                  <strong>{getStatusLabel(entry.status)}{entry.repeats > 1 ? ` · ${entry.repeats}회차` : ""}</strong>
+                  <button aria-label="시청 기록 수정" onClick={() => setEditingEntry(entry)} type="button">
                     <FontAwesomeIcon icon={faPenToSquare} />
                   </button>
-                </div>
+                </header>
                 <span>
                   <FontAwesomeIcon icon={faCalendarDays} />
-                  {formatDateRange(entry.started_on, entry.finished_on)}
+                  {formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}
                 </span>
                 {entry.status === "completed" ? (
                   <span>
@@ -609,10 +1721,11 @@ function DetailScreen({ entryId }: { entryId: number }) {
                 )}
               </article>
             ))}
-          </div>
+          </DragScrollRail>
+          {!related.length && <Notice>아직 기록이 없습니다</Notice>}
         </section>
 
-        <section className="factsSection">
+        <section className="factsSection detailSection">
           <h2>상세</h2>
           <dl className="factList">
             {detailRows.map(([label, value]) => (
@@ -621,151 +1734,139 @@ function DetailScreen({ entryId }: { entryId: number }) {
                 <dd>{value}</dd>
               </div>
             ))}
+            <div>
+              <dt>공급자</dt>
+              <dd>{item.external_url ? <a href={item.external_url} rel="noreferrer" target="_blank">{providerNames[item.provider] ?? item.provider}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : providerNames[item.provider] ?? item.provider}</dd>
+            </div>
           </dl>
         </section>
 
-        <CharacterSection characters={characters} />
+        <ScoreSection item={item} personalScore={latest?.score ?? null} />
+
+        {!!characters.length && <CharacterSection characters={characters} />}
       </div>
+      <DetailStructureSection
+        error={baseStructureQuery.error?.message ?? seasonStructureQuery.error?.message}
+        fetching={seasonStructureQuery.isFetching}
+        loading={baseStructureQuery.isLoading}
+        preferences={preferences}
+        selectedGroup={effectiveGroup}
+        structure={structure}
+        onSelectGroup={setSelectedGroup}
+      />
       {synopsisOpen && <SynopsisDialog description={item.description} title={item.title} onClose={() => setSynopsisOpen(false)} />}
-      {editingEntry && <TrackingEditDialog entry={editingEntry} onClose={() => setEditingEntry(null)} />}
+      {editingEntry && <TrackingEditDialog entry={editingEntry} preferences={preferences} onClose={() => setEditingEntry(null)} onDeleted={handleDeleted} />}
+      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? item} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={(updated) => { setDeletedCurrent(false); onEntryChanged(updated.id); }} />}
+    </section>
+  );
+}
+
+function DetailStructureSection({
+  error,
+  fetching,
+  loading,
+  onSelectGroup,
+  preferences,
+  selectedGroup,
+  structure
+}: {
+  error?: string;
+  fetching: boolean;
+  loading: boolean;
+  onSelectGroup: (group: string) => void;
+  preferences: UserPreferences;
+  selectedGroup: string;
+  structure?: MediaStructure;
+}) {
+  const [visibleCount, setVisibleCount] = useState(24);
+  useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);
+
+  if (loading && !structure) {
+    return <section className="detailStructureSection"><Notice>작품 구성을 불러오는 중입니다</Notice></section>;
+  }
+  if (error && !structure) {
+    return <section className="detailStructureSection"><Notice tone="danger">{error}</Notice></section>;
+  }
+  if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) {
+    return null;
+  }
+
+  const itemLabel = structure.kind === "episodes" ? "에피소드" : structure.kind === "editions" ? "판본" : "작품 구성";
+  const visibleItems = structure.items.slice(0, visibleCount);
+  return (
+    <section className={`detailStructureSection structure-${structure.kind}`}>
+      {(!!structure.groups.length || !!structure.items.length) && (
+        <div className="structureBlock">
+          <div className="structureHeading">
+            <h2>{itemLabel}{fetching && <FontAwesomeIcon className="structureLoadingIcon" icon={faCircleNotch} spin />}</h2>
+            {!!structure.groups.length && (
+              <select aria-label="시즌 선택" onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
+                {structure.groups.map((group) => <option key={group.id} value={group.id}>{group.title}{group.item_count !== null ? ` · ${group.item_count}` : ""}</option>)}
+              </select>
+            )}
+          </div>
+          {!!visibleItems.length && <div className="structureItemList">
+            {visibleItems.map((item) => (
+              <article className="structureItem" key={item.id}>
+                {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}
+                <span className="structureNumber">{item.number ?? "-"}</span>
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>{[item.subtitle, item.release_date ? formatLooseDate(item.release_date, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ")}</span>
+                  {item.description && <p>{item.description}</p>}
+                </div>
+                {item.external_url && <a aria-label={`${item.title} 원본 열기`} href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
+              </article>
+            ))}
+          </div>}
+          {!visibleItems.length && <p className="structureEmpty">아직 공개된 항목이 없습니다</p>}
+          {visibleCount < structure.items.length && <button className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</button>}
+        </div>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      {!!structure.related.length && (
+        <div className="structureBlock">
+          <div className="structureHeading"><h2>추천 및 연관 작품</h2></div>
+          <DragScrollRail className="relatedMediaRail" itemCount={structure.related.length} label="추천 및 연관 작품">
+            {structure.related.map((related) => (
+              <a className="relatedMediaCard" href={related.external_url || undefined} key={`${related.media_type}:${related.id}`} rel="noreferrer" target="_blank">
+                <span>{related.poster_url ? <img alt="" loading="lazy" src={related.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(related.media_type).slice(0, 2)}</span>}</span>
+                <strong>{related.title}</strong>
+                <em>{[getRelationLabel(related.relation), related.release_year].filter(Boolean).join(" · ")}</em>
+              </a>
+            ))}
+          </DragScrollRail>
+        </div>
+      )}
     </section>
   );
 }
 
 function StatusControls({ entry, onEdit }: { entry: LibraryItem; onEdit: () => void }) {
   return (
-    <div className="statusControls" aria-label="최근 시청 기록">
-      <button className={`statusEditButton status-${entry.status}`} onClick={onEdit} type="button">
-        <span>{getStatusLabel(entry.status)}</span>
-        <FontAwesomeIcon icon={faPenToSquare} />
-      </button>
-    </div>
-  );
-}
-
-function TrackingEditDialog({ entry, onClose }: { entry: LibraryItem; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const maxProgress = entry.total ?? undefined;
-  const [status, setStatus] = useState<TrackingStatus>((entry.status as TrackingStatus) ?? "planned");
-  const [progress, setProgress] = useState(String(entry.progress));
-  const [score, setScore] = useState(entry.score === null ? "" : String(entry.score));
-  const [startedOn, setStartedOn] = useState(entry.started_on ?? "");
-  const [finishedOn, setFinishedOn] = useState(entry.finished_on ?? "");
-  const [notes, setNotes] = useState(entry.notes ?? "");
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      updateLibraryItem(entry.id, {
-        status,
-        progress: clampNumber(Number(progress || 0), 0, maxProgress),
-        score: score === "" ? null : clampNumber(Number(score), 0, 10),
-        started_on: startedOn || null,
-        finished_on: finishedOn || null,
-        notes
-      }),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["library", updated.id], updated);
-      queryClient.invalidateQueries({ queryKey: ["library"] });
-      onClose();
-    }
-  });
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    mutation.mutate();
-  };
-
-  return (
-    <div className="modalBackdrop" role="presentation" onClick={onClose}>
-      <section className="trackingDialog" aria-modal="true" role="dialog" onClick={(event) => event.stopPropagation()}>
-        <header>
-          <h2>기록 편집</h2>
-          <button onClick={onClose} type="button">
-            닫기
-          </button>
-        </header>
-        <form className="trackingForm" onSubmit={submit}>
-          <label className="trackingStatusField">
-            상태
-            <select value={status} onChange={(event) => setStatus(event.target.value as TrackingStatus)}>
-              {statusOrder.map((option) => (
-                <option key={option} value={option}>
-                  {getStatusLabel(option)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="trackingProgressField">
-            진행 상황
-            <input
-              max={maxProgress}
-              min={0}
-              type="number"
-              value={progress}
-              onChange={(event) => setProgress(event.target.value)}
-            />
-          </label>
-          <label className="trackingScoreField">
-            점수
-            <input
-              max={10}
-              min={0}
-              placeholder="0 - 10"
-              step="0.1"
-              type="number"
-              value={score}
-              onChange={(event) => setScore(event.target.value)}
-            />
-          </label>
-          <label>
-            시작 날짜
-            <input type="date" value={startedOn} onChange={(event) => setStartedOn(event.target.value)} />
-          </label>
-          <label>
-            종료 날짜
-            <input type="date" value={finishedOn} onChange={(event) => setFinishedOn(event.target.value)} />
-          </label>
-          <label className="notesField">
-            노트
-            <textarea rows={5} value={notes} onChange={(event) => setNotes(event.target.value)} />
-          </label>
-          {mutation.error && <Notice tone="danger">{mutation.error.message}</Notice>}
-          <button className="primaryButton" disabled={mutation.isPending} type="submit">
-            저장
-          </button>
-        </form>
-      </section>
-    </div>
+    <button aria-label="최근 시청 기록 수정" className={`heroStatus status-${entry.status}`} onClick={onEdit} type="button">
+      {getStatusLabel(entry.status)}<FontAwesomeIcon icon={faPenToSquare} />
+    </button>
   );
 }
 
 function SynopsisDialog({ title, description, onClose }: { title: string; description: string; onClose: () => void }) {
   return (
-    <div className="modalBackdrop" role="presentation" onClick={onClose}>
-      <section className="synopsisDialog" aria-modal="true" role="dialog" onClick={(event) => event.stopPropagation()}>
-        <header>
-          <h2>{title}</h2>
-          <button onClick={onClose} type="button">
-            닫기
-          </button>
-        </header>
-        <p>{description}</p>
-      </section>
-    </div>
+    <DialogFrame className="synopsisDialog" title={title} onClose={onClose}><p>{description}</p></DialogFrame>
   );
 }
 
 function CharacterSection({ characters }: { characters: CharacterCredit[] }) {
   return (
-    <section className="characterSection">
+    <section className="charactersSection detailSection">
       <h2>캐릭터</h2>
       {!characters.length && <Notice>캐릭터 정보가 없습니다</Notice>}
       {!!characters.length && (
-        <div className="characterList">
+        <div className="characterGrid">
           {characters.map((character) => (
             <article className="characterItem" key={`${character.name}:${character.voice_actor_name}`}>
               <Avatar imageUrl={character.image_url} label={character.name} />
-              <div className="characterCopy">
+              <div>
                 <strong>{character.name}</strong>
                 <span>{characterRoleLabels[character.role] ?? character.role}</span>
                 {character.voice_actor_name && <em>VA: {character.voice_actor_name}</em>}
@@ -778,9 +1879,35 @@ function CharacterSection({ characters }: { characters: CharacterCredit[] }) {
   );
 }
 
+function ScoreSection({ item, personalScore }: { item: LibraryItem; personalScore: number | null }) {
+  const communityScore = item.average_score === null
+    ? null
+    : item.average_score > 10
+      ? item.average_score / 10
+      : item.average_score;
+  const source = providerNames[item.provider] ?? item.provider;
+  return (
+    <section className="scoreSection detailSection">
+      <h2>점수</h2>
+      <div className="scoreCards">
+        <article>
+          <span>{source} 점수</span>
+          <strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong>
+          <em>/ 10</em>
+        </article>
+        <article>
+          <span>내 점수</span>
+          <strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong>
+          <em>/ 10</em>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 function Avatar({ imageUrl, label }: { imageUrl: string; label: string }) {
   return (
-    <span className="avatarImage">
+    <span className="characterImage">
       {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
     </span>
   );
@@ -797,6 +1924,74 @@ function getMediaCounts(library: LibraryItem[]) {
   }, {});
 }
 
+function getHomeSectionItems(library: LibraryItem[], section: HomeSectionPreference) {
+  const byUpdated = (items: LibraryItem[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
+  if (section.key === "in_progress" || section.key === "planned" || section.key === "completed") {
+    return byUpdated(library.filter((item) => item.status === section.key));
+  }
+  if (section.key === "recent") {
+    return byUpdated(library);
+  }
+  if (section.key === "highly_rated") {
+    return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
+  }
+  return byUpdated(library.filter((item) => item.media_type === section.key));
+}
+
+function getHomeSectionLabel(key: HomeSectionKey) {
+  return homeSectionOptions.find((option) => option.key === key)?.label ?? key;
+}
+
+function getLatestEntriesByMedia(entries: LibraryItem[]) {
+  const latestByMedia = new Map<number, LibraryItem>();
+  entries.forEach((entry) => {
+    const current = latestByMedia.get(entry.media_id);
+    if (!current || dateTime(entry.updated_at) > dateTime(current.updated_at)) {
+      latestByMedia.set(entry.media_id, entry);
+    }
+  });
+  return [...latestByMedia.values()];
+}
+
+function getTrackingNumbers(entries: LibraryItem[]) {
+  const numbers = new Map<number, number>();
+  const grouped = new Map<number, LibraryItem[]>();
+  entries.forEach((entry) => grouped.set(entry.media_id, [...(grouped.get(entry.media_id) ?? []), entry]));
+  grouped.forEach((items) => {
+    items
+      .sort((a, b) => dateTime(a.started_on ?? a.created_at) - dateTime(b.started_on ?? b.created_at) || a.id - b.id)
+      .forEach((item, index) => numbers.set(item.id, Math.max(item.repeats, index + 1)));
+  });
+  return numbers;
+}
+
+function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>): MediaMetadata {
+  const merged = { ...emptyMediaMetadata, ...(base ?? {}) };
+  if (!detail) return merged;
+  const textKeys: Array<keyof MediaMetadata> = [
+    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit"
+  ];
+  const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "characters", "creators", "publishers", "platforms"];
+  textKeys.forEach((key) => {
+    if (detail[key]) (merged[key] as MediaMetadata[typeof key]) = detail[key] as MediaMetadata[typeof key];
+  });
+  listKeys.forEach((key) => {
+    const value = detail[key];
+    if (Array.isArray(value) && value.length) (merged[key] as unknown[]) = value;
+  });
+  const numberKeys: Array<keyof MediaMetadata> = [
+    "average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count"
+  ];
+  numberKeys.forEach((key) => {
+    if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number;
+  });
+  return merged;
+}
+
+function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) {
+  return getDetailRows({ ...metadata, media_type: result.media_type, release_year: result.year, total: result.total });
+}
+
 function getMediaTypeLabel(mediaType: string) {
   return mediaTypes.find((type) => type.value === mediaType)?.label ?? mediaType;
 }
@@ -805,21 +2000,79 @@ function getStatusLabel(status: string) {
   return statusLabels[status as TrackingStatus] ?? status;
 }
 
-function getProgressUnit(mediaType: string) {
-  if (mediaType === "anime" || mediaType === "tv") {
-    return "에피소드";
+function getStatusIcon(status: string) {
+  return {
+    planned: faBookmark,
+    in_progress: faPlay,
+    completed: faCheck,
+    paused: faPause,
+    dropped: faXmark
+  }[status] ?? faCircleQuestion;
+}
+
+function getPosterDate(item: LibraryItem, preferences: UserPreferences) {
+  if (item.status === "completed") {
+    return item.finished_on_unknown ? "날짜 미상" : formatDate(item.finished_on ?? item.updated_at, preferences);
   }
-  if (mediaType === "manga") {
-    return "챕터";
+  if (item.status === "in_progress") {
+    return item.started_on_unknown ? "날짜 미상" : formatDate(item.started_on ?? item.updated_at, preferences);
   }
-  if (mediaType === "book") {
-    return "페이지";
+  if (item.started_on_unknown || item.finished_on_unknown) {
+    return "날짜 미상";
   }
-  return "진행";
+  return formatDate(item.started_on ?? item.created_at, preferences);
+}
+
+function isRefreshableProvider(provider: string) {
+  return ["anilist", "tmdb", "open-library", "igdb"].includes(provider);
+}
+
+function getRelationLabel(relation: string) {
+  const labels: Record<string, string> = {
+    ADAPTATION: "각색",
+    ALTERNATIVE: "대체 버전",
+    CHARACTER: "캐릭터",
+    COMPILATION: "합본",
+    CONTAINS: "수록",
+    FRANCHISE: "프랜차이즈",
+    OTHER: "연관 작품",
+    PARENT: "상위 작품",
+    PREQUEL: "이전 작품",
+    SEQUEL: "후속 작품",
+    SIDE_STORY: "외전",
+    SOURCE: "원작",
+    SPIN_OFF: "스핀오프",
+    SUMMARY: "요약판"
+  };
+  return labels[relation] ?? relation.replace(/_/g, " ");
+}
+
+function getProgressUnit(item: Pick<LibraryItem, "media_type" | "progress_unit">) {
+  const fallbackUnits: Record<string, LibraryItem["progress_unit"]> = {
+    movie: "item",
+    tv: "episode",
+    anime: "episode",
+    manga: "chapter",
+    game: "hour",
+    book: "page",
+    comic: "issue",
+    boardgame: "play"
+  };
+  const unit = item.progress_unit || fallbackUnits[item.media_type] || "item";
+  const labels: Record<LibraryItem["progress_unit"], string> = {
+    item: "회",
+    episode: "에피소드",
+    chapter: "챕터",
+    issue: "권",
+    hour: "시간",
+    page: "페이지",
+    play: "회"
+  };
+  return labels[unit];
 }
 
 function getProgressText(item: LibraryItem) {
-  const unit = getProgressUnit(item.media_type);
+  const unit = getProgressUnit(item);
   if (item.total !== null) {
     return `${unit} ${item.progress} / ${item.total}`;
   }
@@ -827,10 +2080,17 @@ function getProgressText(item: LibraryItem) {
 }
 
 function getRecordProgressText(item: LibraryItem) {
+  const unit = getProgressUnit(item);
   if (item.total !== null) {
-    return `${item.progress} / ${item.total}`;
+    return `${unit} ${item.progress} / ${item.total}`;
   }
-  return `${item.progress}`;
+  return `${unit} ${item.progress}`;
+}
+
+function getRecordSectionLabel(mediaType: string) {
+  if (mediaType === "book") return "독서 기록";
+  if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록";
+  return "시청 기록";
 }
 
 function getShortProgress(item: LibraryItem) {
@@ -838,7 +2098,7 @@ function getShortProgress(item: LibraryItem) {
     return statusLabels.planned;
   }
   if (item.status === "completed") {
-    return item.score !== null ? `완료 · ${item.score}` : "완료";
+    return "완료";
   }
   return getProgressText(item);
 }
@@ -858,20 +2118,56 @@ function clampNumber(value: number, min: number, max?: number) {
   return Math.min(Math.max(value, min), upper);
 }
 
-function getDetailRows(item: LibraryItem): Array<[string, string]> {
-  const rows: Array<[string, string]> = [
-    ["타입", getMediaTypeLabel(item.media_type)],
-    ["방영 시작일", item.release_year ? `${item.release_year}` : ""],
-    ["시즌", item.season_year ? `${item.season_year} ${getSeasonLabel(item.season)}`.trim() : getSeasonLabel(item.season)],
-    ["방영 상태", mediaStatusLabels[item.media_status] ?? ""],
-    ["형식", mediaFormatLabels[item.media_format] ?? ""],
-    ["원작", sourceLabels[item.source] ?? ""],
-    ["에피소드", item.total !== null ? `${item.total}` : ""],
-    ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
-    ["제작사", item.studios.slice(0, 3).join(", ")],
-    ["평균 점수", item.average_score !== null ? `${item.average_score}` : ""],
-    ["공급자", providerNames[item.provider] ?? item.provider]
-  ];
+function getDetailRows(item: MediaMetadata & { media_type: string; release_year: number | null; total: number | null }): Array<[string, string]> {
+  const common: Array<[string, string]> = [["타입", getMediaTypeLabel(item.media_type)]];
+  let rows: Array<[string, string]> = [];
+
+  if (item.media_type === "book") {
+    rows = [
+      ["저자", item.creators.join(", ")],
+      ["출판사", item.publishers.join(", ")],
+      ["출간일", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["페이지", item.page_count !== null ? `${item.page_count}` : item.total !== null ? `${item.total}` : ""],
+      ["ISBN", item.isbn],
+      ["언어", item.language],
+      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format]
+    ];
+  } else if (item.media_type === "game") {
+    rows = [
+      ["출시일", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["플랫폼", item.platforms.join(", ")],
+      ["개발사", item.studios.join(", ")],
+      ["배급사", item.publishers.join(", ")],
+      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
+      ["평균 점수", item.average_score !== null ? `${item.average_score}` : ""]
+    ];
+  } else if (item.media_type === "movie") {
+    rows = [
+      ["개봉일", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["감독", item.creators.join(", ")],
+      ["상태", mediaStatusLabels[item.media_status] ?? item.media_status],
+      ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
+      ["제작사", item.studios.slice(0, 3).join(", ")],
+      ["평균 점수", item.average_score !== null ? `${item.average_score}` : ""]
+    ];
+  } else {
+    rows = [
+      ["방영 시작일", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["방영 종료일", item.end_date],
+      ["시즌", item.season_year ? `${item.season_year} ${getSeasonLabel(item.season)}`.trim() : getSeasonLabel(item.season)],
+      ["방영 상태", mediaStatusLabels[item.media_status] ?? item.media_status],
+      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
+      ["원작", sourceLabels[item.source] ?? item.source],
+      ["에피소드", item.episode_count !== null ? `${item.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
+      ["챕터", item.chapter_count !== null ? `${item.chapter_count}` : ""],
+      ["권", item.volume_count !== null ? `${item.volume_count}` : ""],
+      ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
+      ["제작사", item.studios.slice(0, 3).join(", ")],
+      ["평균 점수", item.average_score !== null ? `${item.average_score}` : ""]
+    ];
+  }
+
+  rows = [...common, ...rows];
   return rows.filter(([, value]) => value);
 }
 
@@ -885,23 +2181,38 @@ function getSeasonLabel(season: string) {
   return labels[season] ?? "";
 }
 
-function formatDate(value: string | null) {
+function formatDate(value: string | null, preferences: UserPreferences) {
   if (!value) {
     return "";
   }
-  const date = new Date(value);
+  const date = calendarDate(value);
   if (Number.isNaN(date.getTime())) {
     return value;
   }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
+  if (preferences.date_format === "yyyy.mm.dd") {
+    return `${year}.${month}.${day}`;
+  }
+  if (preferences.date_format === "dd/mm/yyyy") {
+    return `${day}/${month}/${year}`;
+  }
+  if (preferences.date_format === "mm/dd/yyyy") {
+    return `${month}/${day}/${year}`;
+  }
   return `${year}-${month}-${day}`;
 }
 
-function formatDateRange(startedOn: string | null, finishedOn: string | null) {
-  const started = formatDate(startedOn);
-  const finished = formatDate(finishedOn);
+function formatDateRange(
+  startedOn: string | null,
+  finishedOn: string | null,
+  preferences: UserPreferences,
+  startedUnknown = false,
+  finishedUnknown = false
+) {
+  const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences);
+  const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
   if (started && finished) {
     return `${started} ~ ${finished}`;
   }
@@ -914,6 +2225,121 @@ function formatDateRange(startedOn: string | null, finishedOn: string | null) {
   return "날짜 없음";
 }
 
+function formatLooseDate(value: string, preferences: UserPreferences) {
+  const parsed = calendarDate(value);
+  return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences);
+}
+
+function calendarDate(value: string) {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
+  return new Date(value);
+}
+
+type ActivityEvent = {
+  key: string;
+  date: string;
+  label: string;
+  description: string;
+  item: LibraryItem;
+  sortValue: number;
+};
+
+function buildActivityTimeline(items: LibraryItem[]): ActivityEvent[] {
+  const events: ActivityEvent[] = [];
+  items.forEach((item) => {
+    const createdDate = datePart(item.created_at);
+    if (createdDate) {
+      events.push({
+        key: `${item.id}:created`,
+        date: createdDate,
+        label: "기록 추가",
+        description: `${getMediaTypeLabel(item.media_type)} 기록을 추가함`,
+        item,
+        sortValue: dateTime(item.created_at)
+      });
+    }
+    if (item.started_on && !item.started_on_unknown) {
+      events.push({
+        key: `${item.id}:started:${item.started_on}`,
+        date: item.started_on,
+        label: "시작",
+        description: `${item.repeats > 1 ? `${item.repeats}회차 · ` : ""}${getRecordProgressText(item)}`,
+        item,
+        sortValue: dateTime(`${item.started_on}T12:00:00`)
+      });
+    }
+    if (item.finished_on && !item.finished_on_unknown) {
+      events.push({
+        key: `${item.id}:finished:${item.finished_on}`,
+        date: item.finished_on,
+        label: "완료",
+        description: `${item.repeats > 1 ? `${item.repeats}회차 · ` : ""}${item.score === null ? "점수 없음" : `점수 ${item.score}`}`,
+        item,
+        sortValue: dateTime(`${item.finished_on}T18:00:00`)
+      });
+    }
+  });
+  return events.sort((a, b) => b.sortValue - a.sortValue || b.key.localeCompare(a.key));
+}
+
+function groupTimelineByDate(events: ActivityEvent[]) {
+  const groups = new Map<string, ActivityEvent[]>();
+  events.forEach((event) => groups.set(event.date, [...(groups.get(event.date) ?? []), event]));
+  return [...groups.entries()].map(([key, items]) => ({ key, items }));
+}
+
+function datePart(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function resizeAvatarImage(file: File) {
+  if (!new Set(["image/png", "image/jpeg", "image/webp"]).has(file.type)) {
+    throw new Error("PNG, JPEG, WebP 이미지만 사용할 수 있습니다");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("10MB 이하 이미지를 선택해 주세요");
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await image.decode();
+    const size = 256;
+    const sourceSize = Math.min(image.naturalWidth, image.naturalHeight);
+    const sourceX = (image.naturalWidth - sourceSize) / 2;
+    const sourceY = (image.naturalHeight - sourceSize) / 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("이미지를 처리하지 못했습니다");
+    context.drawImage(image, sourceX, sourceY, sourceSize, sourceSize, 0, 0, size, size);
+    const result = canvas.toDataURL("image/webp", 0.84);
+    if (!result || result.length > 530_000) throw new Error("프로필 사진 용량을 줄이지 못했습니다");
+    return result;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function getProviderHealthLabel(status: Provider["last_health_status"]) {
+  return {
+    healthy: "정상",
+    unhealthy: "오류",
+    disabled: "비활성",
+    unknown: "미확인"
+  }[status];
+}
+
 function dateTime(value: string | null) {
   if (!value) {
     return 0;
@@ -924,11 +2350,11 @@ function dateTime(value: string | null) {
 
 function sortTrackingEntries(entries: LibraryItem[]) {
   return [...entries].sort((a, b) => {
-    const repeats = Math.max(a.repeats, 1) - Math.max(b.repeats, 1);
-    if (repeats !== 0) {
-      return repeats;
+    const updated = dateTime(b.updated_at) - dateTime(a.updated_at);
+    if (updated !== 0) {
+      return updated;
     }
-    return dateTime(a.created_at) - dateTime(b.created_at);
+    return dateTime(b.created_at) - dateTime(a.created_at);
   });
 }
 

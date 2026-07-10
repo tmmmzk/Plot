@@ -1,0 +1,588 @@
+import json
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import Client, SimpleTestCase, TestCase
+
+from .models import ProviderConfig
+from .normalization import canonical_total, normalize_metadata
+from .search import (
+    ProviderSearchResult,
+    fetch_igdb_detail,
+    fetch_open_library_detail,
+    fetch_tmdb_detail,
+    missing_required_credentials,
+    search_anilist,
+    search_kakao_books,
+    search_national_library_korea,
+    search_naver_books,
+    search_provider_cached,
+)
+from .structure import (
+    fetch_anilist_structure,
+    fetch_igdb_structure,
+    fetch_open_library_structure,
+    fetch_tmdb_structure,
+)
+
+
+class StubResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def json(self):
+        return self.payload
+
+    def raise_for_status(self):
+        return None
+
+
+class StubClient:
+    def __init__(self, *payloads):
+        self.responses = [StubResponse(payload) for payload in payloads]
+        self.calls = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+    def get(self, url, **kwargs):
+        self.calls.append(("GET", url, kwargs))
+        return self.responses.pop(0)
+
+    def post(self, url, **kwargs):
+        self.calls.append(("POST", url, kwargs))
+        return self.responses.pop(0)
+
+
+class ProviderNormalizationTests(SimpleTestCase):
+    def test_anilist_progress_and_details(self):
+        normalized = normalize_metadata(
+            "anilist",
+            "anime",
+            {
+                "episodes": 24,
+                "duration": 23,
+                "description": "Story",
+                "startDate": {"year": 2024, "month": 1, "day": 2},
+                "endDate": {"year": 2024, "month": 6, "day": 18},
+                "genres": ["Drama"],
+                "studios": {"nodes": [{"name": "Studio"}]},
+                "averageScore": 82,
+            },
+        )
+        self.assertEqual(normalized["episode_count"], 24)
+        self.assertEqual(normalized["progress_unit"], "episode")
+        self.assertEqual(normalized["release_date"], "2024-01-02")
+        self.assertEqual(normalized["studios"], ["Studio"])
+        self.assertEqual(canonical_total("anime", normalized), 24)
+
+    def test_tmdb_tv_progress_credits_and_runtime(self):
+        normalized = normalize_metadata(
+            "tmdb",
+            "tv",
+            {
+                "number_of_episodes": 18,
+                "episode_run_time": [52],
+                "genres": [{"name": "Drama"}],
+                "created_by": [{"name": "Creator"}],
+                "production_companies": [{"name": "Network Studio"}],
+                "aggregate_credits": {
+                    "cast": [{"name": "Actor", "roles": [{"character": "Lead"}], "profile_path": "/actor.jpg"}]
+                },
+                "first_air_date": "2020-03-04",
+            },
+        )
+        self.assertEqual(normalized["episode_count"], 18)
+        self.assertEqual(normalized["duration_minutes"], 52)
+        self.assertEqual(normalized["creators"], ["Creator"])
+        self.assertEqual(normalized["characters"][0]["name"], "Lead")
+
+    def test_open_library_edition_pages_take_priority(self):
+        normalized = normalize_metadata(
+            "open-library",
+            "book",
+            {
+                "author_name": ["Author"],
+                "number_of_pages_median": 300,
+                "_work": {"description": {"value": "Book description"}, "subjects": ["Fantasy"]},
+                "_edition": {
+                    "number_of_pages": 321,
+                    "publishers": ["Publisher"],
+                    "publish_date": "2022-05-01",
+                    "isbn_13": ["9780000000001"],
+                    "languages": [{"key": "/languages/eng"}],
+                },
+            },
+        )
+        self.assertEqual(normalized["page_count"], 321)
+        self.assertEqual(normalized["progress_unit"], "page")
+        self.assertEqual(normalized["publishers"], ["Publisher"])
+        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(canonical_total("book", normalized), 321)
+
+    def test_korean_book_providers_expose_available_metadata_without_inventing_pages(self):
+        kakao = normalize_metadata(
+            "kakao-books",
+            "book",
+            {
+                "contents": "Intro",
+                "authors": ["Writer"],
+                "publisher": "Press",
+                "isbn": "123 456",
+                "datetime": "2024-01-02T00:00:00.000+09:00",
+            },
+        )
+        naver = normalize_metadata(
+            "naver-books",
+            "book",
+            {
+                "description": "Intro",
+                "author": "Writer^Editor",
+                "publisher": "Press",
+                "isbn": "456",
+                "pubdate": "20240103",
+            },
+        )
+        self.assertIsNone(kakao["page_count"])
+        self.assertIsNone(naver["page_count"])
+        self.assertEqual(kakao["creators"], ["Writer"])
+        self.assertEqual(naver["creators"], ["Writer", "Editor"])
+        self.assertEqual(kakao["release_date"], "2024-01-02")
+        self.assertEqual(naver["release_date"], "2024-01-03")
+
+    def test_national_library_metadata_uses_official_book_fields(self):
+        normalized = normalize_metadata(
+            "national-library-korea",
+            "book",
+            {
+                "AUTHOR": "Writer",
+                "PUBLISHER": "Press",
+                "EA_ISBN": "9780000000001",
+                "PUBLISH_PREDATE": "2024-02-03",
+                "PAGE": "312",
+            },
+        )
+        self.assertEqual(normalized["creators"], ["Writer"])
+        self.assertEqual(normalized["publishers"], ["Press"])
+        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["release_date"], "2024-02-03")
+        self.assertEqual(normalized["page_count"], 312)
+
+    def test_igdb_platforms_companies_and_artwork(self):
+        normalized = normalize_metadata(
+            "igdb",
+            "game",
+            {
+                "summary": "Game summary",
+                "platforms": [{"name": "PC"}],
+                "genres": [{"name": "RPG"}],
+                "artworks": [{"image_id": "art"}],
+                "involved_companies": [
+                    {"developer": True, "publisher": False, "company": {"name": "Developer"}},
+                    {"developer": False, "publisher": True, "company": {"name": "Publisher"}},
+                ],
+            },
+        )
+        self.assertEqual(normalized["platforms"], ["PC"])
+        self.assertEqual(normalized["studios"], ["Developer"])
+        self.assertEqual(normalized["publishers"], ["Publisher"])
+        self.assertEqual(normalized["progress_unit"], "hour")
+        self.assertIn("art", normalized["backdrop_url"])
+
+
+class ProviderCacheTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.provider = ProviderConfig.objects.create(
+            provider_key="cache-test",
+            display_name="Cache test",
+            media_types=["book"],
+            capabilities=["search"],
+        )
+
+    @patch("apps.providers.search.search_provider")
+    def test_search_results_are_cached(self, search_provider):
+        search_provider.return_value = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Cached",
+            )
+        ]
+        first = search_provider_cached(self.provider, "query", ["book"])
+        second = search_provider_cached(self.provider, "query", ["book"])
+        self.assertEqual(first[0].title, "Cached")
+        self.assertEqual(second[0].title, "Cached")
+        self.assertEqual(search_provider.call_count, 1)
+
+
+class ProviderAdapterTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def provider(self, key: str, media_types: list[str], credentials: dict | None = None):
+        provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key=key,
+            defaults={
+                "display_name": key,
+                "enabled": True,
+                "media_types": media_types,
+                "capabilities": ["search", "details"],
+                "settings": {"locale": "ko-KR", "fallback_locale": "en-US"},
+            },
+        )
+        if credentials is not None:
+            provider.set_credentials(credentials)
+            provider.save()
+        return provider
+
+    @patch("apps.providers.search.client")
+    def test_anilist_prefers_english_translated_title(self, client):
+        provider = self.provider("anilist", ["anime"])
+        client.return_value = StubClient(
+            {
+                "data": {
+                    "Page": {
+                        "media": [
+                            {
+                                "id": 1,
+                                "type": "ANIME",
+                                "title": {
+                                    "english": "English Title",
+                                    "userPreferred": "Romaji Title",
+                                    "romaji": "Romaji Title",
+                                    "native": "Native Title",
+                                },
+                                "startDate": {"year": 2024},
+                                "coverImage": {"large": "https://example.com/poster.jpg"},
+                            }
+                        ]
+                    }
+                }
+            }
+        )
+        result = search_anilist(provider, "title", ["anime"])[0]
+        self.assertEqual(result.title, "English Title")
+        self.assertEqual(result.subtitle, "Native Title")
+
+    @patch("apps.providers.search.client")
+    def test_national_library_search_maps_official_response(self, client):
+        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
+        client.return_value = StubClient(
+            {
+                "docs": [
+                    {
+                        "TITLE": "Book",
+                        "AUTHOR": "Writer",
+                        "PUBLISHER": "Press",
+                        "EA_ISBN": "9780000000001",
+                        "PUBLISH_PREDATE": "2024-02-03",
+                        "PAGE": "312",
+                        "TITLE_URL": "https://example.com/cover.jpg",
+                    }
+                ]
+            }
+        )
+        result = search_national_library_korea(provider, "Book")[0]
+        self.assertEqual(result.title, "Book")
+        self.assertEqual(result.subtitle, "Writer")
+        self.assertEqual(result.total, 312)
+        self.assertEqual(result.year, 2024)
+        self.assertEqual(stub_params := client.return_value.calls[0][2]["params"]["cert_key"], "key")
+
+    def test_keyless_and_certification_key_provider_requirements(self):
+        self.assertEqual(missing_required_credentials(self.provider("anilist", ["anime"])), "")
+        self.assertEqual(missing_required_credentials(self.provider("open-library", ["book"])), "")
+        self.assertIn("certification key", missing_required_credentials(self.provider("national-library-korea", ["book"])))
+
+    @patch("apps.providers.search.client")
+    def test_tmdb_detail_uses_series_details_and_aggregate_credits(self, client):
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        stub = StubClient({"id": 7, "overview": "Overview", "number_of_episodes": 12})
+        client.return_value = stub
+        detail = fetch_tmdb_detail(provider, "7", "tv")
+        self.assertEqual(detail["number_of_episodes"], 12)
+        self.assertTrue(stub.calls[0][1].endswith("/tv/7"))
+        self.assertEqual(stub.calls[0][2]["params"]["append_to_response"], "aggregate_credits")
+
+    @patch("apps.providers.search.client")
+    def test_open_library_detail_selects_page_count_edition(self, client):
+        provider = self.provider("open-library", ["book"])
+        stub = StubClient(
+            {"title": "Work"},
+            {
+                "entries": [
+                    {"title": "No pages", "languages": [{"key": "/languages/eng"}]},
+                    {"title": "Edition", "number_of_pages": 240, "languages": [{"key": "/languages/eng"}]},
+                ]
+            },
+        )
+        client.return_value = stub
+        detail = fetch_open_library_detail(provider, "/works/OL1W")
+        self.assertEqual(detail["_edition"]["number_of_pages"], 240)
+        self.assertTrue(stub.calls[1][1].endswith("/works/OL1W/editions.json"))
+
+    @patch("apps.providers.search.client")
+    def test_igdb_detail_requests_nested_metadata(self, client):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+        stub = StubClient([{"id": 9, "name": "Game", "first_release_date": 1_700_000_000}])
+        client.return_value = stub
+        detail = fetch_igdb_detail(provider, "9")
+        self.assertEqual(detail["name"], "Game")
+        body = stub.calls[0][2]["content"]
+        self.assertIn("genres.name", body)
+        self.assertIn("involved_companies.company.name", body)
+        self.assertIn("where id = 9", body)
+
+    @patch("apps.providers.search.client")
+    def test_kakao_and_naver_keep_official_book_metadata(self, client):
+        kakao = self.provider("kakao-books", ["book"], {"api_key": "key"})
+        naver = self.provider("naver-books", ["book"], {"client_id": "id", "client_secret": "secret"})
+        kakao_stub = StubClient(
+            {
+                "documents": [
+                    {
+                        "title": "Book",
+                        "authors": ["Author"],
+                        "publisher": "Press",
+                        "contents": "Intro",
+                        "isbn": "123",
+                    }
+                ]
+            }
+        )
+        naver_stub = StubClient(
+            {
+                "items": [
+                    {
+                        "title": "Book",
+                        "author": "Author",
+                        "publisher": "Press",
+                        "description": "Intro",
+                        "isbn": "456",
+                    }
+                ]
+            }
+        )
+        client.side_effect = [kakao_stub, naver_stub]
+        kakao_result = search_kakao_books(kakao, "Book")[0]
+        naver_result = search_naver_books(naver, "Book")[0]
+        self.assertEqual(kakao_result.raw["publisher"], "Press")
+        self.assertEqual(naver_result.raw["description"], "Intro")
+
+    @patch("apps.providers.structure.fetch_provider_detail")
+    @patch("apps.providers.structure.client")
+    def test_tmdb_structure_returns_seasons_and_real_episodes(self, client, fetch_detail):
+        provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
+        fetch_detail.return_value = {
+            "seasons": [
+                {"season_number": 0, "name": "Specials", "episode_count": 1},
+                {"season_number": 1, "name": "Season 1", "episode_count": 2},
+            ]
+        }
+        client.return_value = StubClient(
+            {
+                "episodes": [
+                    {
+                        "id": 101,
+                        "episode_number": 1,
+                        "season_number": 1,
+                        "name": "Pilot",
+                        "overview": "First episode",
+                        "air_date": "2024-01-01",
+                        "runtime": 52,
+                        "still_path": "/still.jpg",
+                    }
+                ]
+            },
+            {"results": []},
+        )
+        structure = fetch_tmdb_structure(provider, "7", "tv")
+        self.assertEqual(structure["selected_group"], "1")
+        self.assertEqual(structure["items"][0]["title"], "Pilot")
+        self.assertEqual(structure["items"][0]["subtitle"], "S01E01")
+
+    @patch("apps.providers.structure.client")
+    def test_anilist_structure_returns_relations_without_synthetic_episodes(self, client):
+        provider = self.provider("anilist", ["anime"])
+        client.return_value = StubClient(
+            {
+                "data": {
+                    "Media": {
+                        "id": 1,
+                        "siteUrl": "https://anilist.co/anime/1",
+                        "episodes": 2,
+                        "streamingEpisodes": [
+                            {
+                                "title": "Episode 1 - Start",
+                                "thumbnail": "https://example.com/1.jpg",
+                                "url": "https://stream.example/1",
+                                "site": "Stream",
+                            }
+                        ],
+                        "airingSchedule": {
+                            "pageInfo": {"hasNextPage": False},
+                            "nodes": [{"id": 11, "episode": 1, "airingAt": 1_700_000_000}],
+                        },
+                        "relations": {
+                            "edges": [
+                                {
+                                    "relationType": "SEQUEL",
+                                    "node": {
+                                        "id": 2,
+                                    "type": "ANIME",
+                                    "title": {"english": "Next in English", "userPreferred": "Next in Romaji"},
+                                        "coverImage": {"large": "https://example.com/next.jpg"},
+                                        "siteUrl": "https://anilist.co/anime/2",
+                                        "startDate": {"year": 2025, "month": 1, "day": 1},
+                                    },
+                                }
+                            ]
+                        },
+                        "recommendations": {
+                            "nodes": [
+                                {
+                                    "mediaRecommendation": {
+                                        "id": 3,
+                                        "type": "ANIME",
+                                        "title": {"english": "Recommended in English", "userPreferred": "Recommended in Romaji"},
+                                        "coverImage": {"large": "https://example.com/recommended.jpg"},
+                                        "siteUrl": "https://anilist.co/anime/3",
+                                        "startDate": {"year": 2024},
+                                    }
+                                }
+                            ]
+                        },
+                    }
+                }
+            }
+        )
+        structure = fetch_anilist_structure(provider, "1", "anime")
+        self.assertEqual(structure["kind"], "series")
+        self.assertEqual(structure["items"], [])
+        self.assertEqual(structure["related"][0]["relation"], "SEQUEL")
+        self.assertEqual(structure["related"][0]["title"], "Next in English")
+        self.assertEqual(structure["related"][1]["relation"], "추천")
+
+    @patch("apps.providers.structure.client")
+    def test_open_library_structure_returns_editions(self, client):
+        provider = self.provider("open-library", ["book"])
+        client.return_value = StubClient(
+            {
+                "entries": [
+                    {
+                        "key": "/books/OL2M",
+                        "title": "Edition",
+                        "publishers": ["Press"],
+                        "number_of_pages": 240,
+                        "publish_date": "2024",
+                        "covers": [12],
+                    }
+                ]
+            }
+        )
+        structure = fetch_open_library_structure(provider, "/works/OL1W")
+        self.assertEqual(structure["kind"], "editions")
+        self.assertEqual(structure["items"][0]["id"], "/books/OL2M")
+        self.assertIn("240페이지", structure["items"][0]["subtitle"])
+
+    @patch("apps.providers.structure.fetch_provider_detail")
+    @patch("apps.providers.structure.client")
+    def test_igdb_structure_returns_collections_and_editions(self, client, fetch_detail):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+        fetch_detail.return_value = {"id": 9, "collections": [{"id": 3}]}
+        client.return_value = StubClient(
+            [{"name": "collections", "result": [{"games": [9, 10]}]}],
+            [{"game": 9, "games": [11]}],
+            [
+                {"id": 10, "name": "Sequel", "url": "https://igdb.com/games/sequel"},
+                {"id": 11, "name": "Gold Edition", "version_title": "Gold"},
+            ],
+        )
+        structure = fetch_igdb_structure(provider, "9")
+        relations = {item["id"]: item["relation"] for item in structure["related"]}
+        self.assertEqual(relations, {"10": "시리즈", "11": "에디션"})
+
+
+class ProviderApiSecurityTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="provider-user", password="Strong-pass-123")
+        self.staff = get_user_model().objects.create_user(
+            username="provider-staff",
+            password="Strong-pass-123",
+            is_staff=True,
+        )
+        self.provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="open-library",
+            defaults={
+                "display_name": "Open Library",
+                "enabled": True,
+                "media_types": ["book"],
+                "capabilities": ["search", "details"],
+            },
+        )
+
+    def test_provider_configuration_is_staff_only(self):
+        client = Client()
+        client.force_login(self.user)
+        self.assertEqual(client.get("/api/providers").status_code, 403)
+
+        client.force_login(self.staff)
+        self.assertEqual(client.get("/api/providers").status_code, 200)
+
+    def test_provider_updates_require_csrf_and_limit_config_size(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        no_csrf = client.patch(
+            "/api/providers/open-library",
+            data=json.dumps({"settings": {"locale": "en"}}),
+            content_type="application/json",
+        )
+        self.assertEqual(no_csrf.status_code, 403)
+
+        client.get("/api/auth/csrf")
+        csrf = client.cookies["csrftoken"].value
+        too_large = client.patch(
+            "/api/providers/open-library",
+            data=json.dumps({"settings": {"value": "x" * 33_000}}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(too_large.status_code, 400)
+
+    def test_credentials_are_merged_without_being_returned_and_can_be_cleared(self):
+        self.provider.set_credentials({"api_key": "old", "access_token": "keep"})
+        self.provider.last_health_status = ProviderConfig.HealthStatus.HEALTHY
+        self.provider.save()
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        client.get("/api/auth/csrf")
+        csrf = client.cookies["csrftoken"].value
+
+        updated = client.patch(
+            "/api/providers/open-library",
+            data=json.dumps({"credentials": {"api_key": "new"}}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertNotIn("credentials", updated.json())
+        self.provider.refresh_from_db()
+        self.assertEqual(self.provider.get_credentials(), {"api_key": "new", "access_token": "keep"})
+        self.assertEqual(self.provider.last_health_status, ProviderConfig.HealthStatus.UNKNOWN)
+
+        cleared = client.patch(
+            "/api/providers/open-library",
+            data=json.dumps({"clear_credentials": True}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(cleared.status_code, 200)
+        self.provider.refresh_from_db()
+        self.assertEqual(self.provider.get_credentials(), {})

@@ -1,0 +1,812 @@
+import json
+import math
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx
+from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja import Router, Schema
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+from apps.core.models import get_user_preferences
+from apps.providers.models import ProviderConfig
+from apps.providers.normalization import canonical_total, normalize_metadata
+from apps.providers.search import ProviderSearchError, fetch_provider_detail, search_enabled_providers
+from apps.providers.structure import fetch_provider_structure
+
+from .models import MediaExternalId, MediaItem, TrackingEntry
+
+router = Router(tags=["media"])
+ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
+MAX_QUERY_LENGTH = 200
+MAX_PROGRESS = 10_000_000
+MAX_REPEATS = 10_000
+MAX_NOTES_LENGTH = 20_000
+MAX_RAW_METADATA_BYTES = 500_000
+MAX_URL_LENGTH = 2048
+http_url_validator = URLValidator(schemes=["http", "https"])
+
+
+class CharacterOut(Schema):
+    name: str
+    role: str
+    image_url: str
+    voice_actor_name: str
+    voice_actor_image_url: str
+
+
+class LibraryItemOut(Schema):
+    id: int
+    media_id: int
+    title: str
+    original_title: str
+    media_type: str
+    status: str
+    progress: int
+    total: int | None
+    score: float | None
+    repeats: int
+    started_on: date | None
+    finished_on: date | None
+    started_on_unknown: bool
+    finished_on_unknown: bool
+    notes: str
+    created_at: datetime
+    updated_at: datetime
+    release_year: int | None
+    poster_url: str
+    external_url: str
+    provider: str
+    provider_id: str
+    description: str
+    backdrop_url: str
+    genres: list[str]
+    media_format: str
+    media_status: str
+    source: str
+    studios: list[str]
+    average_score: float | None
+    duration_minutes: int | None
+    season: str
+    season_year: int | None
+    characters: list[CharacterOut]
+    release_date: str
+    end_date: str
+    creators: list[str]
+    publishers: list[str]
+    platforms: list[str]
+    language: str
+    isbn: str
+    episode_count: int | None
+    chapter_count: int | None
+    volume_count: int | None
+    page_count: int | None
+    progress_unit: str
+
+
+class SearchResultOut(Schema):
+    provider_key: str
+    provider_name: str
+    provider_id: str
+    media_type: str
+    title: str
+    subtitle: str
+    year: int | None
+    poster_url: str
+    external_url: str
+    total: int | None
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class SearchProblemOut(Schema):
+    provider_key: str
+    provider_name: str
+    message: str
+
+
+class SearchResponseOut(Schema):
+    results: list[SearchResultOut]
+    problems: list[SearchProblemOut]
+
+
+class CatalogDetailOut(Schema):
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class StructureGroupOut(Schema):
+    id: str
+    title: str
+    number: int | None
+    item_count: int | None
+    release_date: str
+    poster_url: str
+
+
+class StructureItemOut(Schema):
+    id: str
+    number: int | None
+    title: str
+    subtitle: str
+    description: str
+    release_date: str
+    image_url: str
+    external_url: str
+    duration_minutes: int | None
+
+
+class RelatedMediaOut(Schema):
+    id: str
+    title: str
+    subtitle: str
+    relation: str
+    media_type: str
+    poster_url: str
+    external_url: str
+    release_year: int | None
+
+
+class MediaStructureOut(Schema):
+    kind: str
+    provider: str
+    selected_group: str
+    groups: list[StructureGroupOut]
+    items: list[StructureItemOut]
+    related: list[RelatedMediaOut]
+
+
+class DeleteResponseOut(Schema):
+    ok: bool
+
+
+class AddLibraryItemIn(Schema):
+    provider_key: str
+    provider_id: str
+    media_type: str
+    title: str
+    subtitle: str = ""
+    year: int | None = None
+    poster_url: str = ""
+    external_url: str = ""
+    total: int | None = None
+    raw: dict[str, Any] | None = None
+    status: str = TrackingEntry.Status.PLANNED
+    progress: int = 0
+    score: float | None = None
+    repeats: int = 1
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool = False
+    finished_on_unknown: bool = False
+    notes: str = ""
+
+
+class TrackingEntryCreateIn(Schema):
+    status: str = TrackingEntry.Status.PLANNED
+    progress: int = 0
+    total: int | None = None
+    score: float | None = None
+    repeats: int = 1
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool = False
+    finished_on_unknown: bool = False
+    notes: str = ""
+
+
+class TrackingEntryPatchIn(Schema):
+    status: str | None = None
+    progress: int | None = None
+    total: int | None = None
+    score: float | None = None
+    repeats: int | None = None
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool | None = None
+    finished_on_unknown: bool | None = None
+    notes: str | None = None
+
+
+def first_int(*values: Any) -> int | None:
+    for value in values:
+        if value in (None, ""):
+            continue
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def metadata_from_media(media: MediaItem) -> dict[str, Any]:
+    metadata = media.metadata or {}
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
+
+
+def metadata_age_seconds(value: Any) -> float | None:
+    if not value:
+        return None
+    try:
+        timestamp = datetime.fromisoformat(str(value))
+        if timezone.is_naive(timestamp):
+            timestamp = timezone.make_aware(timestamp)
+    except (TypeError, ValueError):
+        return None
+    return (timezone.now() - timestamp).total_seconds()
+
+
+def needs_detail_enrichment(media: MediaItem) -> bool:
+    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb"}:
+        return False
+    if not media.primary_provider_id:
+        return False
+    metadata = media.metadata or {}
+    failed_age = metadata_age_seconds(metadata.get("detail_refresh_failed_at"))
+    retry_after = int(getattr(settings, "TRACKIT_METADATA_RETRY_SECONDS", 300))
+    if failed_age is not None and failed_age < retry_after:
+        return False
+    refreshed_age = metadata_age_seconds(metadata.get("detail_refreshed_at"))
+    if refreshed_age is None:
+        return True
+    max_age = int(getattr(settings, "TRACKIT_METADATA_REFRESH_SECONDS", 604_800))
+    return refreshed_age >= max_age
+
+
+def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
+    if not detail:
+        return
+    metadata = media.metadata or {}
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    merged_raw = {**raw, **detail}
+    metadata["raw"] = merged_raw
+    metadata["detail_refreshed_at"] = timezone.now().isoformat()
+    metadata.pop("detail_refresh_failed_at", None)
+    metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
+    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw)
+    metadata["normalized"] = normalized
+
+    poster_url = ""
+    original_title = ""
+    title = ""
+    if media.primary_provider == "anilist":
+        cover = detail.get("coverImage") if isinstance(detail.get("coverImage"), dict) else {}
+        poster_url = str(cover.get("extraLarge") or cover.get("large") or "")
+        titles = detail.get("title") if isinstance(detail.get("title"), dict) else {}
+        title = str(titles.get("english") or titles.get("userPreferred") or titles.get("romaji") or "")
+        original_title = str(titles.get("native") or "")
+    elif media.primary_provider == "tmdb":
+        poster_path = str(detail.get("poster_path") or "")
+        poster_url = f"https://image.tmdb.org/t/p/w780{poster_path}" if poster_path else ""
+        title = str(detail.get("title") or detail.get("name") or "")
+        original_title = str(detail.get("original_title") or detail.get("original_name") or "")
+    elif media.primary_provider == "open-library":
+        work = detail.get("_work") if isinstance(detail.get("_work"), dict) else {}
+        edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
+        covers = edition.get("covers") or work.get("covers") or []
+        if isinstance(covers, list) and covers:
+            poster_url = f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg"
+        title = str(edition.get("title") or work.get("title") or "")
+        original_title = str(edition.get("subtitle") or "")
+    elif media.primary_provider == "igdb":
+        cover = detail.get("cover") if isinstance(detail.get("cover"), dict) else {}
+        image_id = str(cover.get("image_id") or "")
+        poster_url = f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
+        title = str(detail.get("name") or "")
+
+    update_fields = ["metadata", "updated_at"]
+    if poster_url:
+        media.poster_url = poster_url
+        update_fields.append("poster_url")
+    if title:
+        media.title = title
+        update_fields.append("title")
+    if original_title:
+        media.original_title = original_title
+        update_fields.append("original_title")
+    release_date = str(normalized.get("release_date") or "")
+    release_year = first_int(release_date[:4])
+    if release_year:
+        media.release_year = release_year
+        update_fields.append("release_year")
+    media.metadata = metadata
+    media.save(update_fields=list(dict.fromkeys(update_fields)))
+
+
+def enrich_media_for_detail(media: MediaItem) -> None:
+    if not needs_detail_enrichment(media):
+        return
+    try:
+        detail = fetch_provider_detail(media.primary_provider, media.primary_provider_id, media.media_type)
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+        mark_detail_refresh_failed(media)
+        return
+    if not detail:
+        mark_detail_refresh_failed(media)
+        return
+    update_media_from_detail(media, detail)
+
+
+def mark_detail_refresh_failed(media: MediaItem) -> None:
+    metadata = media.metadata or {}
+    metadata["detail_refresh_failed_at"] = timezone.now().isoformat()
+    media.metadata = metadata
+    media.save(update_fields=["metadata"])
+
+
+def sync_entry_total(entry: TrackingEntry) -> None:
+    if entry.total is not None:
+        return
+    total = canonical_total(entry.media.media_type, metadata_from_media(entry.media))
+    if total is not None:
+        entry.total = total
+        entry.progress = normalize_progress(entry.progress, total)
+        entry.save(update_fields=["total", "progress", "updated_at"])
+
+
+def entry_payload(entry: TrackingEntry) -> dict:
+    media = entry.media
+    metadata = media.metadata or {}
+    media_metadata = metadata_from_media(media)
+    return {
+        "id": entry.id,
+        "media_id": entry.media_id,
+        "title": media.title,
+        "original_title": media.original_title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "progress": entry.progress,
+        "total": entry.total,
+        "score": float(entry.score) if entry.score is not None else None,
+        "repeats": max(entry.repeats, 1),
+        "started_on": entry.started_on,
+        "finished_on": entry.finished_on,
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "notes": entry.notes,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+        "release_year": media.release_year,
+        "poster_url": media.poster_url,
+        "external_url": str(metadata.get("external_url") or ""),
+        "provider": media.primary_provider,
+        "provider_id": media.primary_provider_id,
+        **media_metadata,
+    }
+
+
+def validate_status(status: str) -> str:
+    allowed = {choice for choice, _ in TrackingEntry.Status.choices}
+    if status not in allowed:
+        raise HttpError(400, "Invalid tracking status")
+    return status
+
+
+def normalize_score(score: float | None) -> Decimal | None:
+    if score is None:
+        return None
+    if not math.isfinite(score) or score < 0 or score > 10:
+        raise HttpError(400, "Score must be between 0 and 10")
+    return Decimal(str(score)).quantize(Decimal("0.1"))
+
+
+def normalize_progress(progress: int, total: int | None) -> int:
+    value = min(max(progress, 0), MAX_PROGRESS)
+    if total is not None:
+        return min(value, total)
+    return value
+
+
+def normalize_total(total: int | None) -> int | None:
+    if total is None:
+        return None
+    if total < 0 or total > MAX_PROGRESS:
+        raise HttpError(400, f"Total must be between 0 and {MAX_PROGRESS}")
+    return total
+
+
+def normalize_notes(notes: str) -> str:
+    if len(notes) > MAX_NOTES_LENGTH:
+        raise HttpError(400, f"Notes cannot exceed {MAX_NOTES_LENGTH} characters")
+    return notes
+
+
+def normalize_optional_url(value: str, label: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    if len(value) > MAX_URL_LENGTH:
+        raise HttpError(400, f"{label} is too long")
+    try:
+        http_url_validator(value)
+    except ValidationError as exc:
+        raise HttpError(400, f"Invalid {label.lower()}") from exc
+    return value
+
+
+def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
+    if started_on and finished_on and started_on > finished_on:
+        raise HttpError(400, "Start date cannot be after finish date")
+
+
+def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dict[str, Any]]:
+    if payload.media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(400, "Invalid media type")
+    provider = ProviderConfig.objects.filter(provider_key=payload.provider_key, enabled=True).first()
+    if not provider or payload.media_type not in provider.media_types:
+        raise HttpError(400, "Provider does not support this media type")
+    provider_id = payload.provider_id.strip()
+    title = payload.title.strip()
+    subtitle = payload.subtitle.strip()
+    if not provider_id or len(provider_id) > 120:
+        raise HttpError(400, "Invalid provider item ID")
+    if not title or len(title) > 255 or len(subtitle) > 255:
+        raise HttpError(400, "Invalid media title")
+    if payload.year is not None and not 1 <= payload.year <= 9999:
+        raise HttpError(400, "Invalid release year")
+    poster_url = normalize_optional_url(payload.poster_url, "Poster URL")
+    external_url = normalize_optional_url(payload.external_url, "External URL")
+    try:
+        raw_size = len(json.dumps(payload.raw or {}, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise HttpError(400, "Invalid provider metadata") from exc
+    if raw_size > MAX_RAW_METADATA_BYTES:
+        raise HttpError(400, "Provider metadata is too large")
+    return provider, {
+        "provider_id": provider_id,
+        "title": title,
+        "subtitle": subtitle,
+        "poster_url": poster_url,
+        "external_url": external_url,
+    }
+
+
+def enforce_search_rate_limit(user_id: int) -> None:
+    key = f"media-search-rate:{user_id}"
+    try:
+        if cache.add(key, 1, timeout=60):
+            return
+        requests = cache.incr(key)
+        if requests > settings.TRACKIT_SEARCH_REQUESTS_PER_MINUTE:
+            raise HttpError(429, "Search rate limit exceeded")
+    except HttpError:
+        raise
+    except Exception:
+        return
+
+
+def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn | AddLibraryItemIn) -> TrackingEntry:
+    total = normalize_total(payload.total)
+    status = validate_status(payload.status)
+    started_on = payload.started_on
+    finished_on = payload.finished_on
+    started_on_unknown = payload.started_on_unknown
+    finished_on_unknown = payload.finished_on_unknown
+    if started_on_unknown:
+        started_on = None
+    if finished_on_unknown:
+        finished_on = None
+    preferences = get_user_preferences(user)
+    if (
+        status == TrackingEntry.Status.IN_PROGRESS
+        and preferences.set_started_on_progress
+        and started_on is None
+        and not started_on_unknown
+    ):
+        started_on = timezone.localdate()
+    if (
+        status == TrackingEntry.Status.COMPLETED
+        and preferences.set_finished_on_complete
+        and finished_on is None
+        and not finished_on_unknown
+    ):
+        finished_on = timezone.localdate()
+    validate_date_range(started_on, finished_on)
+    progress = normalize_progress(payload.progress, total)
+    if status == TrackingEntry.Status.COMPLETED and total is not None:
+        progress = total
+    return TrackingEntry.objects.create(
+        user=user,
+        media=media,
+        status=status,
+        progress=progress,
+        total=total,
+        score=normalize_score(payload.score),
+        repeats=min(max(payload.repeats, 1), MAX_REPEATS),
+        started_on=started_on,
+        finished_on=finished_on,
+        started_on_unknown=started_on_unknown,
+        finished_on_unknown=finished_on_unknown,
+        notes=normalize_notes(payload.notes),
+    )
+
+
+@router.get("/library", response=list[LibraryItemOut], auth=django_auth)
+def library(request):
+    entries = (
+        TrackingEntry.objects.filter(user=request.user)
+        .select_related("media")
+        .order_by("media__title")
+    )
+    return [entry_payload(entry) for entry in entries]
+
+
+@router.get("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
+def library_detail(request, entry_id: int):
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    enrich_media_for_detail(entry.media)
+    sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=django_auth)
+def library_structure(request, entry_id: int, group: str = ""):
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    metadata = entry.media.metadata or {}
+    revision = str(metadata.get("detail_refreshed_at") or "")
+    try:
+        return fetch_provider_structure(
+            entry.media.primary_provider,
+            entry.media.primary_provider_id,
+            entry.media.media_type,
+            group=group[:40],
+            cache_revision=revision,
+        )
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
+
+
+@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def refresh_library_item(request, entry_id: int):
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    media = entry.media
+    previous_total = canonical_total(media.media_type, metadata_from_media(media))
+    try:
+        detail = fetch_provider_detail(
+            media.primary_provider,
+            media.primary_provider_id,
+            media.media_type,
+            force=True,
+        )
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
+    if not detail:
+        raise HttpError(400, "이 제공자는 작품 정보 새로 고침을 지원하지 않습니다")
+    update_media_from_detail(media, detail)
+    next_total = canonical_total(media.media_type, metadata_from_media(media))
+    if next_total is not None:
+        user_entries = TrackingEntry.objects.select_for_update().filter(user=request.user, media=media)
+        for user_entry in user_entries:
+            if user_entry.total is not None and user_entry.total != previous_total:
+                continue
+            user_entry.total = next_total
+            user_entry.progress = (
+                next_total
+                if user_entry.status == TrackingEntry.Status.COMPLETED
+                else normalize_progress(user_entry.progress, next_total)
+            )
+            user_entry.save(update_fields=["total", "progress", "updated_at"])
+        entry.refresh_from_db()
+    sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.get("/search", response=SearchResponseOut, auth=django_auth)
+def search(request, query: str, media_type: str | None = None):
+    query = query.strip()
+    if not query or len(query) > MAX_QUERY_LENGTH:
+        raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
+    if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(400, "Invalid media type")
+    enforce_search_rate_limit(request.user.id)
+    results, problems = search_enabled_providers(query, media_type)
+    return {
+        "results": [
+            {
+                **result.__dict__,
+                "metadata": normalize_metadata(result.provider_key, result.media_type, result.raw),
+            }
+            for result in results
+        ],
+        "problems": [problem.__dict__ for problem in problems],
+    }
+
+
+@router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
+def catalog_detail(request, provider_key: str, provider_id: str, media_type: str):
+    if media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(400, "Invalid media type")
+    provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
+    if not provider or media_type not in provider.media_types:
+        raise HttpError(404, "Provider item not found")
+    try:
+        raw = fetch_provider_detail(provider_key, provider_id[:120], media_type)
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
+    return {
+        "raw": raw,
+        "metadata": normalize_metadata(provider_key, media_type, raw),
+    }
+
+
+@router.post("/library", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def add_to_library(request, payload: AddLibraryItemIn):
+    _, values = validate_add_payload(payload)
+    raw = payload.raw or {}
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
+    media, created = MediaItem.objects.get_or_create(
+        primary_provider=payload.provider_key,
+        primary_provider_id=values["provider_id"],
+        media_type=payload.media_type,
+        defaults={
+            "title": values["title"],
+            "original_title": values["subtitle"],
+            "release_year": payload.year,
+            "poster_url": values["poster_url"],
+            "metadata": {
+                "external_url": values["external_url"],
+                "raw": raw,
+                "normalized": normalized,
+            },
+        },
+    )
+    existing_metadata = media.metadata or {}
+    existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
+    existing_normalized = (
+        existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
+    )
+    effective_raw = raw if created or not existing_raw else existing_raw
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized)
+    next_metadata = {
+        **existing_metadata,
+        "external_url": existing_metadata.get("external_url") or values["external_url"],
+        "raw": effective_raw,
+        "normalized": normalized,
+    }
+    update_fields: list[str] = []
+    if media.metadata != next_metadata:
+        media.metadata = next_metadata
+        update_fields.append("metadata")
+    if not media.title:
+        media.title = values["title"]
+        update_fields.append("title")
+    if not media.original_title and values["subtitle"]:
+        media.original_title = values["subtitle"]
+        update_fields.append("original_title")
+    if media.release_year is None and payload.year is not None:
+        media.release_year = payload.year
+        update_fields.append("release_year")
+    if not media.poster_url and values["poster_url"]:
+        media.poster_url = values["poster_url"]
+        update_fields.append("poster_url")
+    if update_fields:
+        media.save(update_fields=[*update_fields, "updated_at"])
+    MediaExternalId.objects.get_or_create(
+        media=media,
+        provider=payload.provider_key,
+        provider_id=values["provider_id"],
+        media_type=payload.media_type,
+    )
+    entry = create_tracking_entry(request.user, media, payload)
+    sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.post("/library/{entry_id}/trackings", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreateIn):
+    source_entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    entry = create_tracking_entry(request.user, source_entry.media, payload)
+    sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.post("/items/{media_id}/trackings", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn):
+    media = get_object_or_404(MediaItem.objects.select_for_update(), id=media_id)
+    entry = create_tracking_entry(request.user, media, payload)
+    sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.patch("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    payload_data = payload.dict(exclude_unset=True)
+    previous_status = entry.status
+    if "status" in payload_data:
+        entry.status = validate_status(payload_data["status"])
+    if "progress" in payload_data:
+        entry.progress = normalize_progress(payload_data["progress"], entry.total)
+    if "total" in payload_data:
+        entry.total = normalize_total(payload_data["total"])
+    if "score" in payload_data:
+        entry.score = normalize_score(payload_data["score"])
+    if "repeats" in payload_data:
+        entry.repeats = min(max(payload_data["repeats"], 1), MAX_REPEATS)
+    if "started_on" in payload_data:
+        entry.started_on = payload_data["started_on"]
+        if entry.started_on is not None:
+            entry.started_on_unknown = False
+    if "finished_on" in payload_data:
+        entry.finished_on = payload_data["finished_on"]
+        if entry.finished_on is not None:
+            entry.finished_on_unknown = False
+    if "started_on_unknown" in payload_data:
+        entry.started_on_unknown = payload_data["started_on_unknown"]
+        if entry.started_on_unknown:
+            entry.started_on = None
+    if "finished_on_unknown" in payload_data:
+        entry.finished_on_unknown = payload_data["finished_on_unknown"]
+        if entry.finished_on_unknown:
+            entry.finished_on = None
+    if "notes" in payload_data:
+        entry.notes = normalize_notes(payload_data["notes"])
+    if entry.status != previous_status:
+        preferences = get_user_preferences(request.user)
+        if (
+            entry.status == TrackingEntry.Status.IN_PROGRESS
+            and preferences.set_started_on_progress
+            and entry.started_on is None
+            and not entry.started_on_unknown
+        ):
+            entry.started_on = timezone.localdate()
+        if (
+            entry.status == TrackingEntry.Status.COMPLETED
+            and preferences.set_finished_on_complete
+            and entry.finished_on is None
+            and not entry.finished_on_unknown
+        ):
+            entry.finished_on = timezone.localdate()
+    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None:
+        entry.progress = entry.total
+    entry.progress = normalize_progress(entry.progress, entry.total)
+    validate_date_range(entry.started_on, entry.finished_on)
+    entry.save()
+    return entry_payload(entry)
+
+
+@router.delete("/library/{entry_id}", response=DeleteResponseOut, auth=django_auth)
+@transaction.atomic
+def delete_library_item(request, entry_id: int):
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update(),
+        id=entry_id,
+        user=request.user,
+    )
+    entry.delete()
+    return {"ok": True}

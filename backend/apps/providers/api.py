@@ -1,14 +1,17 @@
+import json
 from datetime import datetime
 from typing import Any
 
+import httpx
 from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from .models import ProviderConfig
-from .search import missing_required_credentials
+from .search import ProviderSearchError, missing_required_credentials, search_provider
 
 router = Router(tags=["providers"])
+MAX_PROVIDER_CONFIG_BYTES = 32_000
 
 
 class ProviderOut(Schema):
@@ -61,8 +64,19 @@ def get_provider(provider_key: str) -> ProviderConfig:
         raise HttpError(404, "Provider not found") from exc
 
 
+def validate_config(value: dict[str, Any], label: str) -> dict[str, Any]:
+    try:
+        size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise HttpError(400, f"Invalid {label}") from exc
+    if size > MAX_PROVIDER_CONFIG_BYTES:
+        raise HttpError(400, f"{label.capitalize()} is too large")
+    return value
+
+
 @router.get("", response=list[ProviderOut], auth=django_auth)
 def list_providers(request):
+    require_staff(request)
     return [provider_payload(provider) for provider in ProviderConfig.objects.all()]
 
 
@@ -70,17 +84,34 @@ def list_providers(request):
 def update_provider(request, provider_key: str, payload: ProviderPatchIn):
     require_staff(request)
     provider = get_provider(provider_key)
+    configuration_changed = False
 
     if payload.enabled is not None:
+        configuration_changed = configuration_changed or provider.enabled != payload.enabled
         provider.enabled = payload.enabled
     if payload.priority is not None:
-        provider.priority = max(payload.priority, 0)
+        priority = min(max(payload.priority, 0), 10_000)
+        provider.priority = priority
     if payload.settings is not None:
-        provider.settings = payload.settings
+        settings = validate_config(payload.settings, "settings")
+        configuration_changed = configuration_changed or provider.settings != settings
+        provider.settings = settings
     if payload.clear_credentials:
+        configuration_changed = configuration_changed or provider.credentials_configured
         provider.set_credentials({})
     elif payload.credentials is not None:
-        provider.set_credentials(payload.credentials)
+        credentials = validate_config(payload.credentials, "credentials")
+        updates = {key: value for key, value in credentials.items() if value not in (None, "")}
+        if updates:
+            provider.set_credentials({**provider.get_credentials(), **updates})
+            configuration_changed = True
+
+    if not provider.enabled:
+        provider.mark_health(ProviderConfig.HealthStatus.DISABLED, "Provider is disabled")
+    elif configuration_changed:
+        provider.last_health_status = ProviderConfig.HealthStatus.UNKNOWN
+        provider.last_health_message = ""
+        provider.last_health_checked_at = None
 
     provider.save()
     return provider_payload(provider)
@@ -97,6 +128,13 @@ def healthcheck_provider(request, provider_key: str):
         if missing_credentials:
             provider.mark_health(ProviderConfig.HealthStatus.UNHEALTHY, missing_credentials)
         else:
-            provider.mark_health(ProviderConfig.HealthStatus.HEALTHY, "Provider is ready")
+            try:
+                media_type = next(iter(provider.media_types), "")
+                if not media_type:
+                    raise ProviderSearchError("Provider has no media types")
+                search_provider(provider, "test", [media_type])
+                provider.mark_health(ProviderConfig.HealthStatus.HEALTHY, "Connection verified")
+            except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+                provider.mark_health(ProviderConfig.HealthStatus.UNHEALTHY, f"Connection failed: {exc.__class__.__name__}")
     provider.save(update_fields=["last_health_status", "last_health_message", "last_health_checked_at"])
     return provider_payload(provider)

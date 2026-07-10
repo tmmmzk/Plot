@@ -1,0 +1,314 @@
+import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { type FormEvent, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { addToLibrary, createMediaTracking, deleteLibraryItem, updateLibraryItem } from "./api";
+import { DialogFrame } from "./DialogFrame";
+import type { LibraryItem, SearchResult, TrackingFields, UserPreferences } from "./types";
+
+type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
+
+const statuses: Array<{ value: TrackingStatus; label: string }> = [
+  { value: "in_progress", label: "진행 중" },
+  { value: "planned", label: "계획됨" },
+  { value: "completed", label: "완료" },
+  { value: "paused", label: "중단" },
+  { value: "dropped", label: "그만둠" }
+];
+
+type TrackingDraft = {
+  status: TrackingStatus;
+  progress: string;
+  total: string;
+  score: string;
+  repeats: string;
+  startedOn: string;
+  finishedOn: string;
+  startedOnUnknown: boolean;
+  finishedOnUnknown: boolean;
+  notes: string;
+};
+
+function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
+  return {
+    status: createNew || result ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
+    progress: createNew || result ? "0" : String(entry?.progress ?? 0),
+    total: String(result?.total ?? entry?.total ?? ""),
+    score: createNew || result || entry?.score === null ? "" : String(entry?.score ?? ""),
+    repeats: createNew ? String(Math.max((entry?.repeats ?? 0) + 1, 1)) : String(entry?.repeats ?? 1),
+    startedOn: createNew || result ? "" : (entry?.started_on ?? ""),
+    finishedOn: createNew || result ? "" : (entry?.finished_on ?? ""),
+    startedOnUnknown: createNew || result ? false : (entry?.started_on_unknown ?? false),
+    finishedOnUnknown: createNew || result ? false : (entry?.finished_on_unknown ?? false),
+    notes: createNew || result ? "" : (entry?.notes ?? "")
+  };
+}
+
+function toPayload(draft: TrackingDraft): TrackingFields {
+  const parsedTotal = draft.total === "" ? null : Math.max(Number(draft.total) || 0, 0);
+  return {
+    status: draft.status,
+    progress: clamp(Number(draft.progress) || 0, 0, parsedTotal ?? undefined),
+    total: parsedTotal,
+    score: draft.score === "" ? null : clamp(Number(draft.score), 0, 10),
+    repeats: Math.max(Number(draft.repeats) || 1, 1),
+    started_on: draft.startedOn || null,
+    finished_on: draft.finishedOn || null,
+    started_on_unknown: draft.startedOnUnknown,
+    finished_on_unknown: draft.finishedOnUnknown,
+    notes: draft.notes
+  };
+}
+
+function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
+  const [draft, setDraft] = useState(initial);
+  const update = <K extends keyof TrackingDraft>(key: K, value: TrackingDraft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+  const changeStatus = (status: TrackingStatus) => {
+    const today = localDateValue(new Date());
+    setDraft((current) => ({
+      ...current,
+      status,
+      startedOn:
+        status === "in_progress" && preferences.set_started_on_progress && !current.startedOn && !current.startedOnUnknown
+          ? today
+          : current.startedOn,
+      finishedOn:
+        status === "completed" && preferences.set_finished_on_complete && !current.finishedOn && !current.finishedOnUnknown
+          ? today
+          : current.finishedOn
+    }));
+  };
+  return { draft, update, changeStatus };
+}
+
+export function TrackingEditDialog({
+  createNew = false,
+  entry,
+  onClose,
+  onDeleted,
+  onSaved,
+  preferences
+}: {
+  createNew?: boolean;
+  entry: LibraryItem;
+  onClose: () => void;
+  onDeleted: (entryId: number) => void;
+  onSaved?: (entry: LibraryItem) => void;
+  preferences: UserPreferences;
+}) {
+  const queryClient = useQueryClient();
+  const form = useTrackingDraft(initialDraft(entry, createNew), preferences);
+  const mutation = useMutation({
+    mutationFn: () =>
+      createNew
+        ? createMediaTracking(entry.media_id, toPayload(form.draft))
+        : updateLibraryItem(entry.id, toPayload(form.draft)),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["library", updated.id], updated);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
+      onSaved?.(updated);
+      onClose();
+    }
+  });
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteLibraryItem(entry.id),
+    onSuccess: () => {
+      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
+      onClose();
+      onDeleted(entry.id);
+    }
+  });
+
+  return (
+    <DialogFrame className="trackingDialog" title={createNew ? "기록 추가" : "기록 편집"} onClose={onClose}>
+      <TrackingForm
+        deletePending={deleteMutation.isPending}
+        error={mutation.error?.message ?? deleteMutation.error?.message}
+        form={form}
+        mediaType={entry.media_type}
+        pending={mutation.isPending}
+        preferences={preferences}
+        showDelete={!createNew}
+        onDelete={() => deleteMutation.mutate()}
+        onSubmit={() => mutation.mutate()}
+      />
+    </DialogFrame>
+  );
+}
+
+export function AddTrackingDialog({
+  onAdded,
+  onClose,
+  preferences,
+  result
+}: {
+  onAdded: (entry: LibraryItem) => void;
+  onClose: () => void;
+  preferences: UserPreferences;
+  result: SearchResult;
+}) {
+  const queryClient = useQueryClient();
+  const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
+  const mutation = useMutation({
+    mutationFn: () => {
+      const { metadata: _metadata, ...providerResult } = result;
+      return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
+    },
+    onSuccess: (entry) => {
+      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => [...(current ?? []), entry]);
+      queryClient.setQueryData(["library", entry.id], entry);
+      onClose();
+      onAdded(entry);
+    }
+  });
+
+  return (
+    <DialogFrame className="trackingDialog" title="라이브러리에 추가" onClose={onClose}>
+      <div className="trackingMediaSummary">
+        {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
+        <div><strong>{result.title}</strong>{result.subtitle && <span>{result.subtitle}</span>}</div>
+      </div>
+      <TrackingForm
+        error={mutation.error?.message}
+        form={form}
+        mediaType={result.media_type}
+        pending={mutation.isPending}
+        preferences={preferences}
+        onSubmit={() => mutation.mutate()}
+      />
+    </DialogFrame>
+  );
+}
+
+function TrackingForm({
+  deletePending = false,
+  error,
+  form,
+  mediaType,
+  onDelete,
+  onSubmit,
+  pending,
+  preferences,
+  showDelete = false
+}: {
+  deletePending?: boolean;
+  error?: string;
+  form: ReturnType<typeof useTrackingDraft>;
+  mediaType: string;
+  onDelete?: () => void;
+  onSubmit: () => void;
+  pending: boolean;
+  preferences: UserPreferences;
+  showDelete?: boolean;
+}) {
+  const { draft, update, changeStatus } = form;
+  const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSubmit();
+  };
+
+  return (
+    <form className="trackingForm" onSubmit={submit}>
+      <label className="trackingStatusField">
+        상태
+        <select value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
+          {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <label className="trackingProgressField">
+        {progressLabel(mediaType)}
+        <span className="trackingProgressInputs">
+          <input aria-label="현재 진행량" max={maxProgress} min={0} type="number" value={draft.progress} onChange={(event) => update("progress", event.target.value)} />
+          <span aria-hidden="true">/</span>
+          <input aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} />
+        </span>
+      </label>
+      <label className="trackingScoreField">
+        점수
+        <input max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+      </label>
+      <label className="trackingRepeatField">
+        회차
+        <input min={1} type="number" value={draft.repeats} onChange={(event) => update("repeats", event.target.value)} />
+      </label>
+      <DateField
+        label="시작 날짜"
+        locale={preferences.locale}
+        unknown={draft.startedOnUnknown}
+        value={draft.startedOn}
+        onChange={(value) => { update("startedOn", value); update("startedOnUnknown", false); }}
+        onUnknown={(checked) => { update("startedOnUnknown", checked); if (checked) update("startedOn", ""); }}
+      />
+      <DateField
+        label="종료 날짜"
+        locale={preferences.locale}
+        unknown={draft.finishedOnUnknown}
+        value={draft.finishedOn}
+        onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
+        onUnknown={(checked) => { update("finishedOnUnknown", checked); if (checked) update("finishedOn", ""); }}
+      />
+      <label className="notesField">
+        노트
+        <textarea rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
+      </label>
+      {error && <p className="formError" role="alert">{error}</p>}
+      <div className="trackingActions">
+        {showDelete && (
+          <button className="deleteButton" disabled={deletePending} onClick={onDelete} type="button">
+            <FontAwesomeIcon icon={faTrashCan} />기록 삭제
+          </button>
+        )}
+        <button className="saveButton" disabled={pending} type="submit">저장</button>
+      </div>
+    </form>
+  );
+}
+
+function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
+  label: string;
+  locale: string;
+  onChange: (value: string) => void;
+  onUnknown: (checked: boolean) => void;
+  unknown: boolean;
+  value: string;
+}) {
+  return (
+    <div className="trackingDateField">
+      <span className="trackingDateLabel">{label}</span>
+      <div className="trackingDateControl">
+        <input disabled={unknown} lang={locale} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+        <label className={unknown ? "unknownDateToggle active" : "unknownDateToggle"} title={`${label} 미상`}>
+          <input checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
+          <span><FontAwesomeIcon icon={faCalendarXmark} />미상</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function progressLabel(mediaType: string) {
+  const labels: Record<string, string> = {
+    anime: "진행 에피소드",
+    tv: "진행 에피소드",
+    manga: "진행 챕터",
+    comic: "진행 이슈",
+    book: "읽은 페이지",
+    game: "플레이 시간",
+    boardgame: "플레이 횟수"
+  };
+  return labels[mediaType] ?? "진행 상황";
+}
+
+function clamp(value: number, min: number, max?: number) {
+  const safe = Number.isFinite(value) ? value : min;
+  return Math.min(Math.max(safe, min), max ?? Number.POSITIVE_INFINITY);
+}
+
+function localDateValue(date: Date) {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
