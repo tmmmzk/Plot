@@ -10,7 +10,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult
+from apps.providers.search import ProviderSearchResult, SearchCacheError, search_cache_namespace
 
 from .models import MediaItem, TrackingEntry, TrackingEvent
 
@@ -251,6 +251,59 @@ class MediaApiTests(TestCase):
         metadata = response.json()["results"][0]["metadata"]
         self.assertEqual(metadata["creators"], ["Writer"])
         self.assertEqual(metadata["page_count"], 240)
+
+    def test_search_normalizes_query_before_provider_calls(self):
+        with patch("apps.media.api.search_enabled_providers", return_value=([], [])) as search:
+            response = self.client.get(
+                "/api/media/search",
+                {"query": "  Ｆｏｏ\u3000bar ", "media_type": "book"},
+            )
+        self.assertEqual(response.status_code, 200)
+        search.assert_called_once_with(
+            "Foo bar",
+            "book",
+            cache_namespace=search_cache_namespace(self.user.id),
+        )
+
+    def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self):
+        cache.set("unrelated-cache-key", "keep", timeout=None)
+        previous_namespace = search_cache_namespace(self.user.id)
+        other_namespace = search_cache_namespace(self.other_user.id)
+
+        response = self.client.delete(
+            "/api/media/search/cache",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True})
+        self.assertNotEqual(search_cache_namespace(self.user.id), previous_namespace)
+        self.assertEqual(search_cache_namespace(self.other_user.id), other_namespace)
+        self.assertEqual(cache.get("unrelated-cache-key"), "keep")
+
+    def test_search_cache_clear_is_rate_limited_per_user(self):
+        first = self.client.delete(
+            "/api/media/search/cache",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        second = self.client.delete(
+            "/api/media/search/cache",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+
+    def test_search_cache_clear_requires_authentication(self):
+        response = Client().delete("/api/media/search/cache")
+        self.assertEqual(response.status_code, 401)
+
+    @patch("apps.media.api.invalidate_search_cache", side_effect=SearchCacheError)
+    def test_search_cache_clear_reports_cache_outage(self, invalidate):
+        response = self.client.delete(
+            "/api/media/search/cache",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 503)
 
     @patch("apps.media.api.fetch_provider_detail")
     def test_catalog_detail_returns_normalized_provider_metadata(self, fetch_detail):

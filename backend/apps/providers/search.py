@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -16,6 +17,19 @@ from .models import ProviderConfig
 
 class ProviderSearchError(Exception):
     pass
+
+
+class SearchCacheError(Exception):
+    pass
+
+
+class SearchCacheRateLimitError(Exception):
+    pass
+
+
+SHARED_SEARCH_CACHE_NAMESPACE = "shared"
+SEARCH_CACHE_USER_GENERATION_PREFIX = "provider-search:user-generation"
+SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX = "provider-search:clear-cooldown"
 
 
 @dataclass
@@ -72,7 +86,10 @@ def missing_required_credentials(provider: ProviderConfig) -> str:
 def search_enabled_providers(
     query: str,
     media_type: str | None = None,
+    *,
+    cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
 ) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem]]:
+    query = normalize_search_query(query)
     providers = ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name")
     results: list[ProviderSearchResult] = []
     problems: list[ProviderSearchProblem] = []
@@ -89,7 +106,14 @@ def search_enabled_providers(
             continue
 
         try:
-            results.extend(search_provider_cached(provider, query, target_types))
+            results.extend(
+                search_provider_cached(
+                    provider,
+                    query,
+                    target_types,
+                    cache_namespace=cache_namespace,
+                )
+            )
         except ProviderSearchError as exc:
             problems.append(
                 ProviderSearchProblem(
@@ -115,7 +139,7 @@ def search_provider(
     query: str,
     media_types: list[str],
 ) -> list[ProviderSearchResult]:
-    query = query.strip()
+    query = normalize_search_query(query)
     if not query:
         raise ProviderSearchError("Query is required")
 
@@ -165,26 +189,78 @@ def _cache_set(key: str, value: Any, timeout: int) -> None:
         return
 
 
+def normalize_search_query(query: str) -> str:
+    """Return the canonical text used both for provider calls and cache identity."""
+    return " ".join(unicodedata.normalize("NFKC", query).split())
+
+
+def _user_search_generation_key(user_id: int) -> str:
+    return f"{SEARCH_CACHE_USER_GENERATION_PREFIX}:{user_id}"
+
+
+def search_cache_namespace(user_id: int) -> str:
+    """Keep untouched users on one shared namespace and isolate manual refreshes."""
+    try:
+        generation = int(cache.get(_user_search_generation_key(user_id), 0))
+        if generation > 0:
+            return f"user:{user_id}:{generation}"
+        return SHARED_SEARCH_CACHE_NAMESPACE
+    except Exception:
+        # Search remains available when the cache service is temporarily unavailable.
+        return SHARED_SEARCH_CACHE_NAMESPACE
+
+
+def _release_search_cache_clear_cooldown(user_id: int) -> None:
+    try:
+        cache.delete(f"{SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX}:{user_id}")
+    except Exception:
+        pass
+
+
+def invalidate_search_cache(user_id: int) -> int:
+    """Move one user's searches to a fresh namespace without evicting shared data."""
+    cooldown_key = f"{SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX}:{user_id}"
+    cooldown_seconds = int(getattr(settings, "TRACKIT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS", 60))
+    try:
+        if not cache.add(cooldown_key, 1, timeout=max(60, cooldown_seconds)):
+            raise SearchCacheRateLimitError("Search cache was cleared recently")
+
+        generation_key = _user_search_generation_key(user_id)
+        cache.add(generation_key, 0, timeout=None)
+        return int(cache.incr(generation_key))
+    except SearchCacheRateLimitError:
+        raise
+    except Exception as exc:
+        _release_search_cache_clear_cooldown(user_id)
+        raise SearchCacheError("Search cache is unavailable") from exc
+
+
 def search_provider_cached(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
+    *,
+    cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
 ) -> list[ProviderSearchResult]:
+    normalized_query = normalize_search_query(query)
+    locale = str(provider.settings.get("locale", "")).strip()
     key = _cache_key(
         "provider-search",
+        cache_namespace,
         provider.provider_key,
         provider.updated_at.isoformat(),
-        query.strip().casefold(),
-        sorted(media_types),
+        normalized_query.casefold(),
+        sorted(set(media_types)),
+        locale,
     )
     cached = _cache_get(key)
     if isinstance(cached, list):
         return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
-    results = search_provider(provider, query, media_types)
+    results = search_provider(provider, normalized_query, media_types)
     _cache_set(
         key,
         [result.__dict__ for result in results],
-        int(getattr(settings, "TRACKIT_SEARCH_CACHE_SECONDS", 300)),
+        int(getattr(settings, "TRACKIT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results
 

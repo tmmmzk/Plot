@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { MediaMetadata, MediaType, SearchResult } from "./types";
 
-export type SettingsTab = "account" | "general" | "providers" | "info";
+export type SettingsTab = "account" | "general" | "providers" | "advanced" | "info";
 
 export type Screen =
   | { kind: "home" }
@@ -14,7 +14,7 @@ export type Screen =
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
-const settingsTabs = new Set<SettingsTab>(["account", "general", "providers", "info"]);
+const settingsTabs = new Set<SettingsTab>(["account", "general", "providers", "advanced", "info"]);
 
 const emptyMetadata: MediaMetadata = {
   description: "",

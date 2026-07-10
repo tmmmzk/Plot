@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from .models import ProviderConfig
 from .normalization import canonical_total, normalize_metadata
@@ -12,7 +12,10 @@ from .search import (
     fetch_igdb_detail,
     fetch_open_library_detail,
     fetch_tmdb_detail,
+    invalidate_search_cache,
     missing_required_credentials,
+    normalize_search_query,
+    search_cache_namespace,
     search_anilist,
     search_kakao_books,
     search_national_library_korea,
@@ -220,6 +223,90 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(first[0].title, "Cached")
         self.assertEqual(second[0].title, "Cached")
         self.assertEqual(search_provider.call_count, 1)
+
+    @patch("apps.providers.search.search_provider")
+    def test_search_cache_normalizes_query_but_separates_result_dimensions(self, search_provider):
+        search_provider.return_value = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Cached",
+            )
+        ]
+
+        search_provider_cached(self.provider, "  FOO\u3000bar  ", ["book"])
+        search_provider_cached(self.provider, "foo bar", ["book"])
+        self.assertEqual(search_provider.call_count, 1)
+        search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"])
+
+        search_provider_cached(self.provider, "foo bar", ["movie"])
+        self.provider.settings = {"locale": "ja-JP"}
+        search_provider_cached(self.provider, "foo bar", ["book"])
+        self.assertEqual(search_provider.call_count, 3)
+
+    @override_settings(TRACKIT_SEARCH_CACHE_SECONDS=86_400)
+    @patch("apps.providers.search._cache_set")
+    @patch("apps.providers.search.search_provider", return_value=[])
+    def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):
+        search_provider_cached(self.provider, "query", ["book"])
+        cache_set.assert_called_once_with(cache_set.call_args.args[0], [], 86_400)
+
+    @patch("apps.providers.search.search_provider")
+    def test_search_cache_invalidation_is_user_scoped(self, search_provider):
+        search_provider.return_value = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Cached",
+            )
+        ]
+        cache.set("unrelated-cache-key", "keep", timeout=None)
+        first_user_id = 101
+        other_user_id = 202
+
+        first_namespace = search_cache_namespace(first_user_id)
+        other_namespace = search_cache_namespace(other_user_id)
+        self.assertEqual(first_namespace, other_namespace)
+        search_provider_cached(
+            self.provider,
+            "query",
+            ["book"],
+            cache_namespace=first_namespace,
+        )
+        search_provider_cached(
+            self.provider,
+            "query",
+            ["book"],
+            cache_namespace=other_namespace,
+        )
+        self.assertEqual(search_provider.call_count, 1)
+
+        invalidate_search_cache(first_user_id)
+        refreshed_namespace = search_cache_namespace(first_user_id)
+        self.assertNotEqual(refreshed_namespace, other_namespace)
+        search_provider_cached(
+            self.provider,
+            "query",
+            ["book"],
+            cache_namespace=refreshed_namespace,
+        )
+        search_provider_cached(
+            self.provider,
+            "query",
+            ["book"],
+            cache_namespace=search_cache_namespace(other_user_id),
+        )
+
+        self.assertEqual(search_provider.call_count, 2)
+        self.assertEqual(search_cache_namespace(other_user_id), other_namespace)
+        self.assertEqual(cache.get("unrelated-cache-key"), "keep")
+
+    def test_search_query_normalization(self):
+        self.assertEqual(normalize_search_query("  Ｔｅｓｔ\u3000 query\n"), "Test query")
 
 
 class ProviderAdapterTests(TestCase):

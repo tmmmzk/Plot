@@ -20,7 +20,16 @@ from ninja.security import django_auth
 from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, normalize_metadata
-from apps.providers.search import ProviderSearchError, fetch_provider_detail, search_enabled_providers
+from apps.providers.search import (
+    ProviderSearchError,
+    SearchCacheError,
+    SearchCacheRateLimitError,
+    fetch_provider_detail,
+    invalidate_search_cache,
+    normalize_search_query,
+    search_cache_namespace,
+    search_enabled_providers,
+)
 from apps.providers.structure import fetch_provider_structure
 
 from .models import MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
@@ -741,13 +750,17 @@ def refresh_library_item(request, entry_id: int):
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
 def search(request, query: str, media_type: str | None = None):
-    query = query.strip()
+    query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
         raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
     if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
     enforce_search_rate_limit(request.user.id)
-    results, problems = search_enabled_providers(query, media_type)
+    results, problems = search_enabled_providers(
+        query,
+        media_type,
+        cache_namespace=search_cache_namespace(request.user.id),
+    )
     return {
         "results": [
             {
@@ -758,6 +771,17 @@ def search(request, query: str, media_type: str | None = None):
         ],
         "problems": [problem.__dict__ for problem in problems],
     }
+
+
+@router.delete("/search/cache", response=DeleteResponseOut, auth=django_auth)
+def clear_search_cache(request):
+    try:
+        invalidate_search_cache(request.user.id)
+    except SearchCacheRateLimitError as exc:
+        raise HttpError(429, "검색 캐시는 60초에 한 번만 삭제할 수 있습니다") from exc
+    except SearchCacheError as exc:
+        raise HttpError(503, "검색 캐시를 삭제하지 못했습니다") from exc
+    return {"ok": True}
 
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)

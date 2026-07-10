@@ -54,6 +54,7 @@ import {
   ApiError,
   adjustLibraryProgress,
   changePassword,
+  clearSearchCache,
   deleteAvatar,
   getCatalogDetail,
   getLibraryStructure,
@@ -75,6 +76,7 @@ import {
   updateProvider,
   uploadAvatar
 } from "./api";
+import { CLIENT_CACHE_TTL_HOURS, CLIENT_CACHE_TTL_MS, clearClientImageCaches } from "./cache";
 import { DialogFrame } from "./DialogFrame";
 import { authModeFromLocation, navigateToAuth, type SettingsTab, useScreenNavigation } from "./routing";
 import type {
@@ -854,7 +856,8 @@ function SearchScreen({
     queryKey: ["search", query, mediaType],
     queryFn: () => searchMedia(query, mediaType),
     enabled: !!query,
-    staleTime: 5 * 60 * 1000
+    staleTime: CLIENT_CACHE_TTL_MS,
+    gcTime: CLIENT_CACHE_TTL_MS
   });
 
   const results = searchQuery.data?.results ?? [];
@@ -937,7 +940,8 @@ function CatalogDetailScreen({
   const detailQuery = useQuery({
     queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type],
     queryFn: () => getCatalogDetail(result),
-    staleTime: 24 * 60 * 60 * 1000
+    staleTime: CLIENT_CACHE_TTL_MS,
+    gcTime: CLIENT_CACHE_TTL_MS
   });
   const existing = library.find(
     (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
@@ -1291,6 +1295,15 @@ function SettingsScreen({
     mutationFn: healthcheckProvider,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["providers"] })
   });
+  const cacheClearMutation = useMutation({
+    mutationFn: async () => {
+      await Promise.all([clearSearchCache(), clearClientImageCaches()]);
+    },
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ["search"] });
+      queryClient.removeQueries({ queryKey: ["catalog"] });
+    }
+  });
 
   useEffect(() => setUsername(user.username), [user.username]);
   useEffect(() => setEmail(user.email), [user.email]);
@@ -1332,6 +1345,7 @@ function SettingsScreen({
           <button className={activeTab === "account" ? "active" : ""} onClick={() => onTabChange("account")} type="button">계정</button>
           <button className={activeTab === "general" ? "active" : ""} onClick={() => onTabChange("general")} type="button">일반</button>
           {user.is_staff && <button className={activeTab === "providers" ? "active" : ""} onClick={() => onTabChange("providers")} type="button">제공자</button>}
+          <button className={activeTab === "advanced" ? "active" : ""} onClick={() => onTabChange("advanced")} type="button">고급</button>
           <button className={activeTab === "info" ? "active" : ""} onClick={() => onTabChange("info")} type="button">정보</button>
         </nav>
 
@@ -1451,6 +1465,23 @@ function SettingsScreen({
             </section>
           )}
 
+          {activeTab === "advanced" && (
+            <div className="settingsTabPanel">
+              <section className="settingsSection cacheSettings">
+                <div className="settingsSectionHeading"><h2>캐시</h2></div>
+                <div className="cacheSettingsCopy">
+                  <p>검색 결과와 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
+                  <p>캐시는 최대 {CLIENT_CACHE_TTL_HOURS}시간 뒤 자동으로 만료됩니다. 결과가 오래됐다고 느껴지면 직접 삭제할 수 있습니다.</p>
+                </div>
+                <button className="cacheClearButton" disabled={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
+                  <FontAwesomeIcon icon={faTrashCan} />{cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
+                </button>
+                {cacheClearMutation.error && <Notice tone="danger">{cacheClearMutation.error.message}</Notice>}
+                {cacheClearMutation.isSuccess && <Notice>캐시를 삭제했습니다</Notice>}
+              </section>
+            </div>
+          )}
+
           {activeTab === "info" && <InfoSettings />}
         </div>
       </div>
@@ -1479,10 +1510,12 @@ function InfoSettings() {
         <div><h2>Trackit</h2><p>개인 미디어 기록을 관리하는 비공식 트래커입니다.</p><span>Copyright © 2026 Trackit contributors.</span></div>
       </section>
       <section className="settingsSection">
-        <div className="settingsSectionHeading"><h2>라이선스 및 필수 표기</h2></div>
+        <div className="settingsSectionHeading"><h2>필수 표기</h2></div>
         <div className="aboutCredits">
           <a href="https://www.themoviedb.org" rel="noreferrer" target="_blank"><strong>TMDB</strong><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></a>
-          <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><strong>IGDB</strong><span>게임 메타데이터와 이미지는 IGDB.com에서 제공됩니다.</span></a>
+          <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><strong>IGDB</strong><span>Game metadata and images powered by IGDB.com</span></a>
+          <a href="https://anilist.co" rel="noreferrer" target="_blank"><strong>AniList</strong><span>This product uses the AniList API but is not affiliated with, endorsed by, or sponsored by AniList.</span></a>
+          <a href="https://openlibrary.org" rel="noreferrer" target="_blank"><strong>Open Library</strong><span>Data provided by Open Library (https://openlibrary.org)</span></a>
           <a href="https://fontawesome.com/license/free" rel="noreferrer" target="_blank"><strong>Font Awesome Free</strong><span>아이콘은 CC BY 4.0, 코드는 MIT License로 제공됩니다.</span></a>
         </div>
       </section>
@@ -1760,16 +1793,36 @@ function PosterCard({
         </span>
         <strong>{item.title}</strong>
       </button>
-      <div className="posterMetaRow">
+      <div
+        aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
+        className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
+        role={showQuickProgress ? "group" : undefined}
+      >
+        {showQuickProgress && (
+          <button
+            aria-label={`${item.title} 진행량 1 감소`}
+            className="posterQuickProgress"
+            disabled={progressMutation.isPending || item.progress <= 0}
+            onClick={() => progressMutation.mutate(-1)}
+            type="button"
+          >
+            −
+          </button>
+        )}
         <span className="posterSummary">
           {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
           {item.status === "completed" ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</> : getShortProgress(item)}
         </span>
         {showQuickProgress && (
-          <div className="posterQuickProgress" aria-label={`${item.title} 진행량 빠른 변경`} role="group">
-            <button aria-label={`${item.title} 진행량 1 감소`} disabled={progressMutation.isPending || item.progress <= 0} onClick={() => progressMutation.mutate(-1)} type="button">−</button>
-            <button aria-label={`${item.title} 진행량 1 증가`} disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)} onClick={() => progressMutation.mutate(1)} type="button">+</button>
-          </div>
+          <button
+            aria-label={`${item.title} 진행량 1 증가`}
+            className="posterQuickProgress"
+            disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)}
+            onClick={() => progressMutation.mutate(1)}
+            type="button"
+          >
+            +
+          </button>
         )}
       </div>
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}

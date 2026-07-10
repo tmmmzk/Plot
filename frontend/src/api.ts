@@ -209,6 +209,10 @@ export function searchMedia(query: string, mediaType: MediaType | ""): Promise<S
   return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`);
 }
 
+export function clearSearchCache(): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/media/search/cache", { method: "DELETE" });
+}
+
 export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">): Promise<CatalogDetail> {
   const params = new URLSearchParams({
     provider_key: result.provider_key,
