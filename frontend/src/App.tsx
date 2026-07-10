@@ -47,7 +47,7 @@ import {
   faUser,
   faXmark
 } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -110,6 +110,17 @@ const mediaTypes: Array<{ value: MediaType; label: string }> = [
   { value: "game", label: "게임" },
   { value: "book", label: "도서" }
 ];
+
+const mediaTypeLabels: Record<MediaType, string> = {
+  movie: "영화",
+  tv: "TV",
+  anime: "애니메이션",
+  manga: "만화",
+  game: "게임",
+  book: "도서",
+  comic: "코믹",
+  boardgame: "보드게임"
+};
 
 const statusLabels: Record<TrackingStatus, string> = {
   planned: "계획됨",
@@ -997,16 +1008,24 @@ function MediaHero({
   title: string;
 }) {
   const hasBackdrop = Boolean(metadata.backdrop_url);
+  const heroMediaRef = useRef<HTMLDivElement>(null);
+  const heroHeadingRef = useRef<HTMLDivElement>(null);
+  const backdropTone = useBackdropTone(metadata.backdrop_url, heroMediaRef, heroHeadingRef);
   return (
-    <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
-      {hasBackdrop && <div className="heroMedia" aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
+    <header
+      className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}
+      data-backdrop-tone={hasBackdrop ? backdropTone : undefined}
+    >
+      {hasBackdrop && <div className="heroMedia" ref={heroMediaRef} aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
       <div className="heroContent">
         <div className="heroPoster">
           {posterUrl ? <img alt="" src={posterUrl} /> : <span>이미지 없음</span>}
         </div>
         <div className="heroCopy">
-          <h1>{title}</h1>
-          {originalTitle && <p className="originalTitle">{originalTitle}</p>}
+          <div className="heroHeading" ref={heroHeadingRef}>
+            <h1>{title}</h1>
+            {originalTitle && <p className="originalTitle">{originalTitle}</p>}
+          </div>
           {!!metadata.genres.length && <div className="genreList">{metadata.genres.slice(0, 5).map((genre) => <span key={genre}>{genre}</span>)}</div>}
           {metadata.description && (
             <>
@@ -1019,6 +1038,135 @@ function MediaHero({
       </div>
     </header>
   );
+}
+
+type BackdropTone = "dark" | "light" | "unknown";
+
+function useBackdropTone(
+  backdropUrl: string,
+  mediaRef: RefObject<HTMLDivElement | null>,
+  headingRef: RefObject<HTMLDivElement | null>
+) {
+  const [tone, setTone] = useState<BackdropTone>("unknown");
+
+  useEffect(() => {
+    if (!backdropUrl) {
+      setTone("light");
+      return;
+    }
+
+    let active = true;
+    let animationFrame = 0;
+    const sampleImage = new Image();
+    sampleImage.crossOrigin = "anonymous";
+    sampleImage.decoding = "async";
+
+    const updateTone = () => {
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = window.requestAnimationFrame(() => {
+        if (!active) return;
+        const media = mediaRef.current;
+        const heading = headingRef.current;
+        if (!media || !heading) return;
+        try {
+          setTone(detectBackdropTone(sampleImage, media, heading));
+        } catch {
+          setTone("unknown");
+        }
+      });
+    };
+
+    setTone("unknown");
+    sampleImage.onload = updateTone;
+    sampleImage.onerror = () => active && setTone("unknown");
+    sampleImage.src = backdropUrl;
+    window.addEventListener("resize", updateTone);
+
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(animationFrame);
+      window.removeEventListener("resize", updateTone);
+      sampleImage.onload = null;
+      sampleImage.onerror = null;
+    };
+  }, [backdropUrl, headingRef, mediaRef]);
+
+  return tone;
+}
+
+function detectBackdropTone(image: HTMLImageElement, media: HTMLElement, heading: HTMLElement): BackdropTone {
+  const mediaRect = media.getBoundingClientRect();
+  const headingRect = heading.getBoundingClientRect();
+  const left = Math.max(mediaRect.left, headingRect.left);
+  const right = Math.min(mediaRect.right, headingRect.right);
+  const top = Math.max(mediaRect.top, headingRect.top);
+  const bottom = Math.min(mediaRect.bottom, headingRect.bottom);
+  const overlapWidth = right - left;
+  const overlapHeight = bottom - top;
+
+  if (overlapWidth <= 0 || overlapHeight <= 0 || overlapHeight < headingRect.height * 0.45) {
+    return "light";
+  }
+
+  const coverScale = Math.max(mediaRect.width / image.naturalWidth, mediaRect.height / image.naturalHeight);
+  const renderedWidth = image.naturalWidth * coverScale;
+  const renderedHeight = image.naturalHeight * coverScale;
+  const cropX = (renderedWidth - mediaRect.width) / 2;
+  const cropY = (renderedHeight - mediaRect.height) / 2;
+  const sourceX = (left - mediaRect.left + cropX) / coverScale;
+  const sourceY = (top - mediaRect.top + cropY) / coverScale;
+  const sourceWidth = overlapWidth / coverScale;
+  const sourceHeight = overlapHeight / coverScale;
+  const sampleWidth = 48;
+  const sampleHeight = Math.max(8, Math.round(sampleWidth * (overlapHeight / overlapWidth)));
+  const canvas = document.createElement("canvas");
+  canvas.width = sampleWidth;
+  canvas.height = sampleHeight;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return "unknown";
+
+  context.drawImage(
+    image,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    0,
+    0,
+    sampleWidth,
+    sampleHeight
+  );
+  const pixels = context.getImageData(0, 0, sampleWidth, sampleHeight).data;
+  const luminances: number[] = [];
+
+  for (let index = 0; index < pixels.length; index += 4) {
+    const sampleRow = Math.floor(index / 4 / sampleWidth);
+    const screenY = top - mediaRect.top + ((sampleRow + 0.5) / sampleHeight) * overlapHeight;
+    const verticalPosition = screenY / mediaRect.height;
+    const fade = verticalPosition <= 0.5 ? 0 : Math.min(1, (verticalPosition - 0.5) * 2);
+    const red = (pixels[index] * (1 - fade) + 249 * fade) / 255;
+    const green = (pixels[index + 1] * (1 - fade) + 249 * fade) / 255;
+    const blue = (pixels[index + 2] * (1 - fade) + 249 * fade) / 255;
+    const linear = (channel: number) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    luminances.push(0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue));
+  }
+
+  const headingArea = headingRect.width * headingRect.height;
+  const overlapArea = overlapWidth * overlapHeight;
+  const overlapRatio = headingArea > 0 ? Math.min(1, overlapArea / headingArea) : 1;
+  if (overlapRatio < 1) {
+    const pageChannel = 249 / 255;
+    const pageLinear = pageChannel <= 0.04045 ? pageChannel / 12.92 : ((pageChannel + 0.055) / 1.055) ** 2.4;
+    const outsideSampleCount = Math.round(luminances.length * ((1 - overlapRatio) / overlapRatio));
+    for (let index = 0; index < outsideSampleCount; index += 1) luminances.push(pageLinear);
+  }
+
+  const blackContrasts = luminances.map((luminance) => (luminance + 0.05) / 0.05).sort((a, b) => a - b);
+  const whiteContrasts = luminances.map((luminance) => 1.05 / (luminance + 0.05)).sort((a, b) => a - b);
+  const lowerContrastIndex = Math.floor(luminances.length * 0.1);
+  const blackLowerContrast = blackContrasts[lowerContrastIndex] ?? 1;
+  const whiteLowerContrast = whiteContrasts[lowerContrastIndex] ?? 1;
+  return whiteLowerContrast > blackLowerContrast ? "dark" : "light";
 }
 
 const statsMediaColors: Record<string, string> = {
@@ -1588,13 +1736,14 @@ function PosterCard({
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
-  const cardClassName = showQuickProgress
-    ? `posterCardSlot hasQuickProgress${progressMutation.error ? " hasProgressError" : ""}`
-    : "posterCardSlot";
-
+  const summaryText = `${item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 ? `${trackingNumber}회차 · ` : ""}${
+    item.status === "completed"
+      ? `${statusLabels.completed}${item.score !== null ? ` · ${item.score}점` : ""}`
+      : getShortProgress(item)
+  }`;
   return (
-    <article className={cardClassName}>
-      <button className="posterCard" onClick={onOpen} type="button">
+    <article className="posterCardSlot">
+      <button aria-label={`${item.title}: ${summaryText}`} className="posterCard" onClick={onOpen} type="button">
         <span className="posterArtwork">
           {item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}
           {showStatusMetadata && (
@@ -1610,21 +1759,20 @@ function PosterCard({
           )}
         </span>
         <strong>{item.title}</strong>
+      </button>
+      <div className="posterMetaRow">
         <span className="posterSummary">
           {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
           {item.status === "completed" ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</> : getShortProgress(item)}
         </span>
-      </button>
-      {showQuickProgress && (
-        <>
-          <div className="posterQuickProgress" aria-label={`${item.title} 진행량 빠른 변경`}>
-            <button aria-label="진행량 1 감소" disabled={progressMutation.isPending || item.progress <= 0} onClick={() => progressMutation.mutate(-1)} type="button">−</button>
-            <span>{item.progress}{item.total !== null ? ` / ${item.total}` : ""}</span>
-            <button aria-label="진행량 1 증가" disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)} onClick={() => progressMutation.mutate(1)} type="button">+</button>
+        {showQuickProgress && (
+          <div className="posterQuickProgress" aria-label={`${item.title} 진행량 빠른 변경`} role="group">
+            <button aria-label={`${item.title} 진행량 1 감소`} disabled={progressMutation.isPending || item.progress <= 0} onClick={() => progressMutation.mutate(-1)} type="button">−</button>
+            <button aria-label={`${item.title} 진행량 1 증가`} disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)} onClick={() => progressMutation.mutate(1)} type="button">+</button>
           </div>
-          {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
-        </>
-      )}
+        )}
+      </div>
+      {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
   );
 }
@@ -1642,6 +1790,7 @@ function DetailScreen({
 }) {
   const queryClient = useQueryClient();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState("");
@@ -1655,7 +1804,7 @@ function DetailScreen({
   const eventsQuery = useQuery({
     queryKey: ["media-events", itemQuery.data?.media_id],
     queryFn: () => listMediaEvents(itemQuery.data!.media_id),
-    enabled: !!itemQuery.data
+    enabled: !!itemQuery.data && activityOpen
   });
   const baseStructureQuery = useQuery({
     queryKey: ["media-structure", itemQuery.data?.media_id, "base"],
@@ -1700,6 +1849,7 @@ function DetailScreen({
   useEffect(() => {
     setSelectedGroup("");
     setDeletedEntryIds(new Set());
+    setActivityOpen(false);
   }, [entryId]);
 
   const item = itemQuery.data;
@@ -1772,7 +1922,10 @@ function DetailScreen({
         <section className="recordsSection detailSection">
           <div className="detailSectionHeading">
             <h2>{getRecordSectionLabel(item.media_type)}</h2>
-            {!isGame && <button aria-label="기록 추가" onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} /></button>}
+            <div className="detailHeadingActions">
+              <button className="activityHistoryButton" onClick={() => setActivityOpen(true)} type="button">활동 히스토리</button>
+              {!isGame && <button aria-label="기록 추가" onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} /></button>}
+            </div>
           </div>
           <DragScrollRail className="recordRail" itemCount={visibleRecords.length} label={getRecordSectionLabel(item.media_type)}>
             {visibleRecords.map((entry) => (
@@ -1825,13 +1978,6 @@ function DetailScreen({
 
         {!!characters.length && <CharacterSection characters={characters} />}
       </div>
-      <ActivityHistory
-        error={eventsQuery.error?.message}
-        events={eventsQuery.data ?? []}
-        item={item}
-        loading={eventsQuery.isLoading}
-        preferences={preferences}
-      />
       <DetailStructureSection
         error={baseStructureQuery.error?.message ?? seasonStructureQuery.error?.message}
         fetching={seasonStructureQuery.isFetching}
@@ -1843,6 +1989,16 @@ function DetailScreen({
         onSelectGroup={setSelectedGroup}
       />
       {synopsisOpen && <SynopsisDialog description={item.description} title={item.title} onClose={() => setSynopsisOpen(false)} />}
+      {activityOpen && (
+        <ActivityHistoryDialog
+          error={eventsQuery.error?.message}
+          events={eventsQuery.data ?? []}
+          item={item}
+          loading={eventsQuery.isLoading}
+          preferences={preferences}
+          onClose={() => setActivityOpen(false)}
+        />
+      )}
       {editingEntry && <TrackingEditDialog entry={editingEntry} preferences={preferences} onClose={() => setEditingEntry(null)} onDeleted={handleDeleted} />}
       {creatingRecord && <TrackingEditDialog createNew entry={latest ?? item} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={(updated) => onEntryChanged(updated.id)} />}
     </section>
@@ -1938,25 +2094,23 @@ function DetailStructureSection({
   );
 }
 
-function ActivityHistory({
+function ActivityHistoryDialog({
   error,
   events,
   item,
   loading,
-  preferences
+  preferences,
+  onClose
 }: {
   error?: string;
   events: TrackingEvent[];
   item: LibraryItem;
   loading: boolean;
   preferences: UserPreferences;
+  onClose: () => void;
 }) {
   return (
-    <section className="detailActivitySection">
-      <div className="detailSectionHeading">
-        <h2>활동 히스토리</h2>
-        {!!events.length && <span>{events.length}개</span>}
-      </div>
+    <DialogFrame className="activityHistoryDialog" title="활동 히스토리" onClose={onClose}>
       {loading && <Notice>활동을 불러오는 중입니다</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
       {!loading && !error && !events.length && <Notice>아직 기록된 활동이 없습니다</Notice>}
@@ -1964,7 +2118,6 @@ function ActivityHistory({
         <ol className="activityHistoryList">
           {events.map((event) => (
             <li key={event.id}>
-              <span className="activityDot" aria-hidden="true" />
               <div>
                 <strong>{activityEventText(event, item)}</strong>
                 <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.playthrough > 1 ? `${event.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
@@ -1973,7 +2126,7 @@ function ActivityHistory({
           ))}
         </ol>
       )}
-    </section>
+    </DialogFrame>
   );
 }
 
@@ -2065,15 +2218,15 @@ function ScoreSection({ item, personalScore }: { item: LibraryItem; personalScor
     <section className="scoreSection detailSection">
       <h2>점수</h2>
       <div className="scoreCards">
-        <article className="communityScoreCard">
-          <header><span>{source}</span><em>공개 평점</em></header>
-          <div><strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong><small>/ 10</small></div>
-          <span className="scoreMeter" aria-hidden="true"><span style={{ width: `${(communityScore ?? 0) * 10}%` }} /></span>
+        <article>
+          <span>{source} 점수</span>
+          <strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong>
+          <em>/ 10</em>
         </article>
-        <article className="personalScoreCard">
-          <header><span>내 점수</span><em>개인 평가</em></header>
-          <div><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></div>
-          <span className="scoreMeter" aria-hidden="true"><span style={{ width: `${(personalScore ?? 0) * 10}%` }} /></span>
+        <article>
+          <span>내 점수</span>
+          <strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong>
+          <em>/ 10</em>
         </article>
       </div>
     </section>
@@ -2168,7 +2321,7 @@ function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) {
 }
 
 function getMediaTypeLabel(mediaType: string) {
-  return mediaTypes.find((type) => type.value === mediaType)?.label ?? mediaType;
+  return mediaTypeLabels[mediaType as MediaType] ?? mediaType;
 }
 
 function getStatusLabel(status: string) {

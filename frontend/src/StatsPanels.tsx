@@ -2,17 +2,17 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 
 import type { LibraryItem, UserPreferences } from "./types";
 
-const ALL_GENRES = "__all_genres__";
+const ALL_MEDIA_TYPES = "__all_media_types__";
 
 const mediaTypeLabels: Record<string, string> = {
+  movie: "영화",
+  tv: "TV",
   anime: "애니메이션",
-  boardgame: "보드게임",
+  manga: "만화",
+  game: "게임",
   book: "도서",
   comic: "코믹",
-  game: "게임",
-  manga: "만화",
-  movie: "영화",
-  tv: "TV"
+  boardgame: "보드게임"
 };
 
 const statusLabels: Record<string, string> = {
@@ -91,19 +91,19 @@ export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
   );
 }
 
-/** A genre-filterable score ranking. Filtering happens before the ten-item cap. */
+/** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
 export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
   const headingId = useId();
-  const [selectedGenre, setSelectedGenre] = useState(ALL_GENRES);
+  const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const scoredItems = useMemo(
     () => library.filter((item) => item.score !== null && Number.isFinite(item.score)),
     [library]
   );
-  const genres = useMemo(() => collectGenres(scoredItems), [scoredItems]);
-  const genre = genres.includes(selectedGenre) ? selectedGenre : ALL_GENRES;
+  const availableMediaTypes = useMemo(() => collectMediaTypes(scoredItems), [scoredItems]);
+  const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const ranking = useMemo(
     () => scoredItems
-      .filter((item) => genre === ALL_GENRES || hasGenre(item, genre))
+      .filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType)
       .sort((left, right) => {
         const scoreDifference = (right.score ?? 0) - (left.score ?? 0);
         if (scoreDifference) return scoreDifference;
@@ -111,17 +111,18 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
         return dateDifference || left.title.localeCompare(right.title, "ko");
       })
       .slice(0, 10),
-    [genre, scoredItems]
+    [mediaType, scoredItems]
   );
 
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader
-        description="평가한 작품 중 상위 10개"
-        headingId={headingId}
-        title="점수 랭킹"
-      >
-        <GenreSelect genres={genres} onChange={setSelectedGenre} value={genre} />
+      <PanelHeader headingId={headingId} title="점수 랭킹">
+        <MediaTypeSelect
+          getMediaTypeLabel={getMediaTypeLabel}
+          mediaTypes={availableMediaTypes}
+          onChange={setSelectedMediaType}
+          value={mediaType}
+        />
       </PanelHeader>
 
       {ranking.length ? (
@@ -141,7 +142,7 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
           ))}
         </ol>
       ) : (
-        <EmptyState>{genre === ALL_GENRES ? "점수가 등록된 항목이 없어요" : "이 장르에 등록된 점수가 없어요"}</EmptyState>
+        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}</EmptyState>
       )}
     </section>
   );
@@ -154,27 +155,27 @@ export function MonthlyRecordTimeline({
   getMediaTypeLabel = defaultMediaTypeLabel
 }: MonthlyRecordTimelineProps) {
   const headingId = useId();
-  const [selectedGenre, setSelectedGenre] = useState(ALL_GENRES);
+  const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const meaningfulEntries = useMemo(() => entries.filter(isTimelineRecord), [entries]);
-  const genres = useMemo(() => collectGenres(meaningfulEntries), [meaningfulEntries]);
-  const genre = genres.includes(selectedGenre) ? selectedGenre : ALL_GENRES;
+  const availableMediaTypes = useMemo(() => collectMediaTypes(meaningfulEntries), [meaningfulEntries]);
+  const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const groups = useMemo(
     () => buildMonthlyGroups(
-      meaningfulEntries.filter((item) => genre === ALL_GENRES || hasGenre(item, genre)),
+      meaningfulEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType),
       preferences
     ),
-    [genre, meaningfulEntries, preferences]
+    [mediaType, meaningfulEntries, preferences]
   );
-  const recordCount = groups.reduce((sum, group) => sum + group.records.length, 0);
 
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader
-        description={recordCount ? `${recordCount}개의 시청·감상 기록` : "작품별 기록을 월 단위로 모아 봅니다"}
-        headingId={headingId}
-        title="월별 기록"
-      >
-        <GenreSelect genres={genres} onChange={setSelectedGenre} value={genre} />
+      <PanelHeader headingId={headingId} title="월별 기록">
+        <MediaTypeSelect
+          getMediaTypeLabel={getMediaTypeLabel}
+          mediaTypes={availableMediaTypes}
+          onChange={setSelectedMediaType}
+          value={mediaType}
+        />
       </PanelHeader>
 
       {groups.length ? (
@@ -183,7 +184,6 @@ export function MonthlyRecordTimeline({
             <section className="statsPanelsMonth" key={group.key}>
               <header className="statsPanelsMonthHeader">
                 <h3>{group.label}</h3>
-                <span>{group.records.length}</span>
               </header>
               <ol className="statsPanelsTimelineList">
                 {group.records.map(({ date, item }) => (
@@ -207,7 +207,7 @@ export function MonthlyRecordTimeline({
           ))}
         </div>
       ) : (
-        <EmptyState>{genre === ALL_GENRES ? "표시할 시청·감상 기록이 없어요" : "이 장르에 표시할 기록이 없어요"}</EmptyState>
+        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "표시할 기록이 없어요" : "이 분야에 표시할 기록이 없어요"}</EmptyState>
       )}
     </section>
   );
@@ -246,34 +246,41 @@ function SummaryCard({ label, secondaryValue, value }: { label: string; secondar
 
 function PanelHeader({
   children,
-  description,
   headingId,
   title
 }: {
   children: ReactNode;
-  description: string;
   headingId: string;
   title: string;
 }) {
   return (
     <header className="statsPanelsHeader">
-      <div>
-        <h2 id={headingId}>{title}</h2>
-        <p>{description}</p>
-      </div>
+      <h2 id={headingId}>{title}</h2>
       {children}
     </header>
   );
 }
 
-function GenreSelect({ genres, onChange, value }: { genres: string[]; onChange: (genre: string) => void; value: string }) {
+function MediaTypeSelect({
+  getMediaTypeLabel,
+  mediaTypes,
+  onChange,
+  value
+}: {
+  getMediaTypeLabel: (mediaType: string) => string;
+  mediaTypes: string[];
+  onChange: (mediaType: string) => void;
+  value: string;
+}) {
   const selectId = useId();
   return (
-    <label className="statsPanelsGenre" htmlFor={selectId}>
-      <span>장르</span>
-      <select disabled={!genres.length} id={selectId} onChange={(event) => onChange(event.target.value)} value={value}>
-        <option value={ALL_GENRES}>전체 장르</option>
-        {genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+    <label className="statsPanelsFilter" htmlFor={selectId}>
+      <span className="srOnly">분야</span>
+      <select aria-label="분야" disabled={!mediaTypes.length} id={selectId} onChange={(event) => onChange(event.target.value)} value={value}>
+        <option value={ALL_MEDIA_TYPES}>전체 분야</option>
+        {mediaTypes.map((mediaType) => (
+          <option key={mediaType} value={mediaType}>{getMediaTypeLabel(mediaType)}</option>
+        ))}
       </select>
     </label>
   );
@@ -297,18 +304,17 @@ function defaultMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType] ?? mediaType;
 }
 
-function collectGenres(items: LibraryItem[]) {
-  const labels = new Map<string, string>();
-  items.forEach((item) => item.genres.forEach((rawGenre) => {
-    const genre = rawGenre.trim();
-    if (genre && !labels.has(genre.toLocaleLowerCase())) labels.set(genre.toLocaleLowerCase(), genre);
-  }));
-  return [...labels.values()].sort((left, right) => left.localeCompare(right, "ko"));
-}
-
-function hasGenre(item: LibraryItem, genre: string) {
-  const normalizedGenre = genre.trim().toLocaleLowerCase();
-  return item.genres.some((candidate) => candidate.trim().toLocaleLowerCase() === normalizedGenre);
+function collectMediaTypes(items: LibraryItem[]) {
+  const configuredOrder = Object.keys(mediaTypeLabels);
+  const available = [...new Set(items.map((item) => item.media_type).filter(Boolean))];
+  return available.sort((left, right) => {
+    const leftIndex = configuredOrder.indexOf(left);
+    const rightIndex = configuredOrder.indexOf(right);
+    if (leftIndex >= 0 && rightIndex >= 0) return leftIndex - rightIndex;
+    if (leftIndex >= 0) return -1;
+    if (rightIndex >= 0) return 1;
+    return left.localeCompare(right, "ko");
+  });
 }
 
 function isTimelineRecord(item: LibraryItem) {
