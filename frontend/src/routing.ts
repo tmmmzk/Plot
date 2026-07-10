@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useState } from "react";
+
+import type { MediaMetadata, MediaType, SearchResult } from "./types";
+
+export type SettingsTab = "account" | "general" | "providers" | "info";
+
+export type Screen =
+  | { kind: "home" }
+  | { kind: "category"; mediaType: MediaType }
+  | { kind: "detail"; entryId: number }
+  | { kind: "catalog"; result: SearchResult }
+  | { kind: "search"; query: string; mediaType: MediaType | "" }
+  | { kind: "stats" }
+  | { kind: "settings"; tab: SettingsTab };
+
+const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
+const settingsTabs = new Set<SettingsTab>(["account", "general", "providers", "info"]);
+
+const emptyMetadata: MediaMetadata = {
+  description: "",
+  backdrop_url: "",
+  genres: [],
+  media_format: "",
+  media_status: "",
+  source: "",
+  studios: [],
+  average_score: null,
+  duration_minutes: null,
+  season: "",
+  season_year: null,
+  characters: [],
+  release_date: "",
+  end_date: "",
+  creators: [],
+  publishers: [],
+  platforms: [],
+  language: "",
+  isbn: "",
+  episode_count: null,
+  chapter_count: null,
+  volume_count: null,
+  page_count: null,
+  progress_unit: "item"
+};
+
+function mediaType(value: string | undefined): MediaType | "" {
+  return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
+}
+
+function decodeSegment(value: string | undefined) {
+  if (!value) return "";
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function screenFromLocation(): Screen {
+  const state = window.history.state as { screen?: Screen } | null;
+  if (state?.screen?.kind === "catalog") return state.screen;
+
+  const url = new URL(window.location.href);
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] === "library" && parts[1] === "entry") {
+    const entryId = Number(parts[2]);
+    if (Number.isInteger(entryId) && entryId > 0) return { kind: "detail", entryId };
+  }
+  if (parts[0] === "library") {
+    const type = mediaType(parts[1]);
+    if (type) return { kind: "category", mediaType: type };
+  }
+  if (parts[0] === "search") {
+    return {
+      kind: "search",
+      query: url.searchParams.get("query") ?? "",
+      mediaType: mediaType(url.searchParams.get("type") ?? undefined)
+    };
+  }
+  if (parts[0] === "catalog") {
+    const type = mediaType(parts[1]);
+    const providerKey = decodeSegment(parts[2]);
+    const providerId = decodeSegment(parts[3]);
+    if (type && providerKey && providerId) {
+      const parsedYear = Number(url.searchParams.get("year"));
+      return {
+        kind: "catalog",
+        result: {
+          provider_key: providerKey,
+          provider_name: url.searchParams.get("providerName") || providerKey,
+          provider_id: providerId,
+          media_type: type,
+          title: url.searchParams.get("title") || "상세 정보",
+          subtitle: url.searchParams.get("subtitle") || "",
+          year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
+          poster_url: url.searchParams.get("poster") || "",
+          external_url: url.searchParams.get("external") || "",
+          total: null,
+          raw: {},
+          metadata: emptyMetadata
+        }
+      };
+    }
+  }
+  if (parts[0] === "stats") return { kind: "stats" };
+  if (parts[0] === "settings") {
+    const tab = settingsTabs.has(parts[1] as SettingsTab) ? parts[1] as SettingsTab : "account";
+    return { kind: "settings", tab };
+  }
+  return { kind: "home" };
+}
+
+export function screenPath(screen: Screen) {
+  if (screen.kind === "home") return "/";
+  if (screen.kind === "category") return `/library/${screen.mediaType}`;
+  if (screen.kind === "detail") return `/library/entry/${screen.entryId}`;
+  if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "settings") return `/settings/${screen.tab}`;
+  if (screen.kind === "search") {
+    const params = new URLSearchParams({ query: screen.query });
+    if (screen.mediaType) params.set("type", screen.mediaType);
+    return `/search?${params.toString()}`;
+  }
+  const { result } = screen;
+  const params = new URLSearchParams();
+  if (result.title) params.set("title", result.title);
+  if (result.subtitle) params.set("subtitle", result.subtitle);
+  if (result.poster_url) params.set("poster", result.poster_url);
+  if (result.external_url) params.set("external", result.external_url);
+  if (result.provider_name) params.set("providerName", result.provider_name);
+  if (result.year) params.set("year", String(result.year));
+  const query = params.size ? `?${params.toString()}` : "";
+  return `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}${query}`;
+}
+
+export function useScreenNavigation() {
+  const [screen, setScreen] = useState<Screen>(() => screenFromLocation());
+
+  useEffect(() => {
+    const onPopState = () => setScreen(screenFromLocation());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigate = useCallback((next: Screen, replace = false) => {
+    const method = replace ? "replaceState" : "pushState";
+    window.history[method]({ screen: next }, "", screenPath(next));
+    setScreen(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  return { navigate, screen };
+}
+
+export function authModeFromLocation() {
+  return window.location.pathname === "/register" ? "register" as const : "login" as const;
+}
+
+export function navigateToAuth(mode: "login" | "register", replace = false) {
+  const path = mode === "register" ? "/register" : "/login";
+  window.history[replace ? "replaceState" : "pushState"]({}, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}

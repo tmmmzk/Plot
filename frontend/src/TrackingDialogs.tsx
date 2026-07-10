@@ -36,7 +36,9 @@ function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchRes
     progress: createNew || result ? "0" : String(entry?.progress ?? 0),
     total: String(result?.total ?? entry?.total ?? ""),
     score: createNew || result || entry?.score === null ? "" : String(entry?.score ?? ""),
-    repeats: createNew ? String(Math.max((entry?.repeats ?? 0) + 1, 1)) : String(entry?.repeats ?? 1),
+    repeats: createNew
+      ? String(Math.max((entry?.playthrough ?? entry?.repeats ?? 0) + 1, 1))
+      : String(entry?.playthrough ?? entry?.repeats ?? 1),
     startedOn: createNew || result ? "" : (entry?.started_on ?? ""),
     finishedOn: createNew || result ? "" : (entry?.finished_on ?? ""),
     startedOnUnknown: createNew || result ? false : (entry?.started_on_unknown ?? false),
@@ -109,6 +111,8 @@ export function TrackingEditDialog({
     onSuccess: (updated) => {
       queryClient.setQueryData(["library", updated.id], updated);
       queryClient.invalidateQueries({ queryKey: ["library"] });
+      queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
       onSaved?.(updated);
       onClose();
     }
@@ -117,6 +121,9 @@ export function TrackingEditDialog({
     mutationFn: () => deleteLibraryItem(entry.id),
     onSuccess: () => {
       queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
+      queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
+      queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
       onClose();
       onDeleted(entry.id);
     }
@@ -159,7 +166,9 @@ export function AddTrackingDialog({
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibraryItem[]>(["library"], (current) => [...(current ?? []), entry]);
-      queryClient.setQueryData(["library", entry.id], entry);
+      queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
+      queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
       onClose();
       onAdded(entry);
     }
@@ -205,6 +214,7 @@ function TrackingForm({
   showDelete?: boolean;
 }) {
   const { draft, update, changeStatus } = form;
+  const isGame = mediaType === "game" || mediaType === "boardgame";
   const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -221,20 +231,23 @@ function TrackingForm({
       </label>
       <label className="trackingProgressField">
         {progressLabel(mediaType)}
-        <span className="trackingProgressInputs">
+        <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
           <input aria-label="현재 진행량" max={maxProgress} min={0} type="number" value={draft.progress} onChange={(event) => update("progress", event.target.value)} />
-          <span aria-hidden="true">/</span>
-          <input aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} />
+          {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
         </span>
       </label>
-      <label className="trackingScoreField">
-        점수
-        <input max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
-      </label>
-      <label className="trackingRepeatField">
-        회차
-        <input min={1} type="number" value={draft.repeats} onChange={(event) => update("repeats", event.target.value)} />
-      </label>
+      <div className={isGame ? "trackingScoreRepeatRow scoreOnly" : "trackingScoreRepeatRow"}>
+        <label className="trackingScoreField">
+          점수
+          <input max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+        </label>
+        {!isGame && (
+          <label className="trackingRepeatField">
+            회차
+            <input aria-readonly="true" min={1} readOnly type="number" value={draft.repeats} />
+          </label>
+        )}
+      </div>
       <DateField
         label="시작 날짜"
         locale={preferences.locale}

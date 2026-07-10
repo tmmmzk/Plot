@@ -4,10 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./App";
 import { ApiError } from "./api";
-import "pretendard/dist/web/static/Pretendard-Medium.css";
-import "pretendard/dist/web/static/Pretendard-Bold.css";
+import "pretendard-jp/dist/web/static/PretendardJP-Medium.css";
+import "pretendard-jp/dist/web/static/PretendardJP-Bold.css";
 import "./styles.css";
-import "./redesign.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -8,6 +8,7 @@ import type {
   ProviderPatch,
   SearchResponse,
   SearchResult,
+  TrackingEvent,
   TrackingPatch,
   User,
   UserPreferences,
@@ -52,7 +53,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers.set("X-CSRFToken", getCookie("csrftoken"));
   }
 
-  if (options.body && !headers.has("Content-Type")) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -101,10 +102,10 @@ export function getMe(): Promise<User> {
   return apiFetch<User>("/api/auth/me");
 }
 
-export function login(username: string, password: string): Promise<User> {
+export function login(email: string, password: string): Promise<User> {
   return apiFetch<User>("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ username, password })
+    body: JSON.stringify({ email, password })
   });
 }
 
@@ -119,11 +120,21 @@ export function logout(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
 }
 
-export function updateProfile(username: string): Promise<User> {
+export function updateProfile(username: string, email: string): Promise<User> {
   return apiFetch<User>("/api/auth/profile", {
     method: "PATCH",
-    body: JSON.stringify({ username })
+    body: JSON.stringify({ username, email })
   });
+}
+
+export function uploadAvatar(file: File): Promise<UserPreferences> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<UserPreferences>("/api/auth/avatar", { method: "POST", body });
+}
+
+export function deleteAvatar(): Promise<UserPreferences> {
+  return apiFetch<UserPreferences>("/api/auth/avatar", { method: "DELETE" });
 }
 
 export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
@@ -167,6 +178,14 @@ export function listLibrary(): Promise<LibraryItem[]> {
 
 export function getLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}`);
+}
+
+export function listMediaTrackings(mediaId: number): Promise<LibraryItem[]> {
+  return apiFetch<LibraryItem[]>(`/api/media/items/${mediaId}/trackings`);
+}
+
+export function listMediaEvents(mediaId: number, limit = 100): Promise<TrackingEvent[]> {
+  return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`);
 }
 
 export function getLibraryStructure(entryId: number, group = ""): Promise<MediaStructure> {
@@ -230,5 +249,12 @@ export function updateLibraryItem(entryId: number, patch: TrackingPatch): Promis
 export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>(`/api/media/library/${entryId}`, {
     method: "DELETE"
+  });
+}
+
+export function adjustLibraryProgress(entryId: number, delta: -1 | 1): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/progress`, {
+    method: "POST",
+    body: JSON.stringify({ delta })
   });
 }

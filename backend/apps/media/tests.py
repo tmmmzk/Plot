@@ -1,14 +1,18 @@
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
 
 from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult
 
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, TrackingEntry, TrackingEvent
 
 
 class MediaApiTests(TestCase):
@@ -50,6 +54,14 @@ class MediaApiTests(TestCase):
     def add_entry(self, payload: dict):
         return self.client.post(
             "/api/media/library",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+    def post_json(self, path: str, payload: dict):
+        return self.client.post(
+            path,
             data=json.dumps(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
@@ -163,6 +175,12 @@ class MediaApiTests(TestCase):
         response = self.patch_entry({"started_on": "2025-02-02", "finished_on": "2025-01-01"})
         self.assertEqual(response.status_code, 400)
 
+    def test_tracking_patch_rejects_null_for_nonnullable_fields(self):
+        for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
+            with self.subTest(field=field):
+                response = self.patch_entry({field: None})
+                self.assertEqual(response.status_code, 400)
+
     def test_unknown_dates_are_persisted_and_block_automatic_dates(self):
         response = self.patch_entry(
             {
@@ -264,6 +282,108 @@ class MediaApiTests(TestCase):
         self.assertEqual(recreated.json()["media_id"], self.media.id)
         self.assertEqual(recreated.json()["repeats"], 2)
 
+    def test_playthrough_is_distinct_and_server_assigned(self):
+        second = self.post_json(
+            f"/api/media/items/{self.media.id}/trackings",
+            {"status": "planned", "repeats": 2, "playthrough": 99},
+        )
+        third = self.post_json(
+            f"/api/media/items/{self.media.id}/trackings",
+            {"status": "planned", "repeats": 2, "playthrough": 99},
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(third.status_code, 200)
+        self.assertEqual(second.json()["playthrough"], 2)
+        self.assertEqual(third.json()["playthrough"], 3)
+        self.assertEqual(second.json()["repeats"], 2)
+        self.assertEqual(third.json()["repeats"], 2)
+
+        response = self.client.get(f"/api/media/items/{self.media.id}/trackings")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["playthrough"] for item in response.json()], [1, 2, 3])
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                TrackingEntry.objects.create(
+                    user=self.user,
+                    media=self.media,
+                    playthrough=2,
+                )
+
+    def test_same_media_trackings_are_isolated_per_user(self):
+        TrackingEntry.objects.create(user=self.other_user, media=self.media, progress=99)
+        response = self.client.get(f"/api/media/items/{self.media.id}/trackings")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.json()], [self.entry.id])
+
+    def test_activity_events_capture_field_level_before_and_after_values(self):
+        created = self.post_json(
+            f"/api/media/items/{self.media.id}/trackings",
+            {"status": "planned", "score": 7, "progress": 1},
+        )
+        self.assertEqual(created.status_code, 200)
+        created_entry_id = created.json()["id"]
+        created_event = TrackingEvent.objects.get(entry_id=created_entry_id, kind="created")
+        self.assertIsNone(created_event.payload["from"])
+        self.assertEqual(created_event.payload["to"]["score"], 7.0)
+        self.assertEqual(created_event.payload["to"]["playthrough"], 2)
+
+        response = self.patch_entry(
+            {
+                "score": 8.5,
+                "progress": 20,
+                "status": "paused",
+                "started_on": "2025-01-02",
+                "notes": "changed",
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        events = self.client.get(f"/api/media/library/{self.entry.id}/events").json()
+        by_kind = {event["kind"]: event for event in events}
+        self.assertEqual(by_kind["score_changed"]["payload"]["from"], None)
+        self.assertEqual(by_kind["score_changed"]["payload"]["to"], 8.5)
+        self.assertEqual(by_kind["progress_changed"]["payload"]["from"], 12)
+        self.assertEqual(by_kind["progress_changed"]["payload"]["to"], 20)
+        self.assertEqual(by_kind["status_changed"]["payload"]["to"], "paused")
+        self.assertEqual(by_kind["started_on_changed"]["payload"]["to"], "2025-01-02")
+        self.assertEqual(by_kind["notes_changed"]["payload"]["to"], "changed")
+
+        media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
+        self.assertEqual({event["entry_id"] for event in media_events}, {self.entry.id, created_entry_id})
+
+        other_client = Client()
+        other_client.force_login(self.other_user)
+        self.assertEqual(other_client.get(f"/api/media/library/{self.entry.id}/events").status_code, 404)
+
+    def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
+        incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})
+        self.assertEqual(incremented.status_code, 200)
+        self.assertEqual(incremented.json()["progress"], 13)
+        event = TrackingEvent.objects.get(entry=self.entry, kind="progress_changed")
+        self.assertEqual(event.payload["source"], "progress_adjustment")
+        self.assertEqual(event.payload["requested_delta"], 1)
+        self.assertEqual(event.payload["applied_delta"], 1)
+
+        decremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": -1})
+        self.assertEqual(decremented.status_code, 200)
+        self.assertEqual(decremented.json()["progress"], 12)
+        self.assertEqual(
+            TrackingEvent.objects.filter(entry=self.entry, kind="progress_changed").count(),
+            2,
+        )
+        self.assertEqual(
+            self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 2}).status_code,
+            400,
+        )
+
+        self.entry.progress = 0
+        self.entry.save(update_fields=["progress"])
+        event_count = TrackingEvent.objects.filter(entry=self.entry).count()
+        bounded = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": -1})
+        self.assertEqual(bounded.status_code, 200)
+        self.assertEqual(bounded.json()["progress"], 0)
+        self.assertEqual(TrackingEvent.objects.filter(entry=self.entry).count(), event_count)
+
     @override_settings(TRACKIT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_search_is_rate_limited_per_user(self):
         with patch("apps.media.api.search_enabled_providers", return_value=([], [])):
@@ -281,3 +401,53 @@ class MediaApiTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
+
+
+class TrackingPlaythroughMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0006_trackingentry_unknown_dates")
+    migrate_to = ("media", "0007_tracking_playthrough_and_activity")
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        User = old_apps.get_model("auth", "User")
+        MediaItem = old_apps.get_model("media", "MediaItem")
+        TrackingEntry = old_apps.get_model("media", "TrackingEntry")
+
+        user = User.objects.create(username="migration-user")
+        media = MediaItem.objects.create(media_type="anime", title="Migration title")
+        first_created = TrackingEntry.objects.create(user=user, media=media, repeats=2)
+        second_created = TrackingEntry.objects.create(user=user, media=media, repeats=2)
+        now = timezone.now()
+        TrackingEntry.objects.filter(id=first_created.id).update(created_at=now)
+        TrackingEntry.objects.filter(id=second_created.id).update(created_at=now - timedelta(days=1))
+        self.expected_ids = [second_created.id, first_created.id]
+        self.expected_created_at = {
+            first_created.id: now,
+            second_created.id: now - timedelta(days=1),
+        }
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        self.apps = executor.loader.project_state([self.migrate_to]).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_existing_entries_receive_chronological_playthroughs_and_created_events(self):
+        TrackingEntry = self.apps.get_model("media", "TrackingEntry")
+        TrackingEvent = self.apps.get_model("media", "TrackingEvent")
+        entries = list(TrackingEntry.objects.order_by("playthrough"))
+        self.assertEqual([entry.id for entry in entries], self.expected_ids)
+        self.assertEqual([entry.playthrough for entry in entries], [1, 2])
+
+        events = list(TrackingEvent.objects.filter(kind="created").order_by("entry_id"))
+        self.assertEqual(len(events), 2)
+        for event in events:
+            self.assertEqual(event.payload["source"], "migration")
+            self.assertEqual(event.payload["to"]["playthrough"], event.entry.playthrough)
+            self.assertEqual(event.occurred_at, self.expected_created_at[event.entry_id])

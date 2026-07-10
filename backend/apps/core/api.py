@@ -1,17 +1,21 @@
 import base64
 import binascii
 import hashlib
+import io
 import re
+import warnings
 from typing import Any
 
+from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import IntegrityError, connection, transaction
 from django.middleware.csrf import get_token
-from ninja import Router, Schema
+from ninja import File, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
@@ -37,12 +41,16 @@ class RegisterIn(Schema):
 
 
 class LoginIn(Schema):
-    username: str
     password: str
+    email: str = ""
+    # Kept as a transition path for accounts created before email became the
+    # login identifier and for rolling frontend/backend deployments.
+    username: str = ""
 
 
 class ProfileUpdateIn(Schema):
-    username: str
+    username: str | None = None
+    email: str | None = None
 
 
 class PasswordChangeIn(Schema):
@@ -59,6 +67,7 @@ class PreferencesOut(Schema):
     set_started_on_progress: bool
     library_grouping: str
     duplicate_display: str
+    related_link_behavior: str
     avatar_data_url: str
     home_sections: list[dict[str, Any]]
 
@@ -72,6 +81,7 @@ class PreferencesPatchIn(Schema):
     set_started_on_progress: bool | None = None
     library_grouping: str | None = None
     duplicate_display: str | None = None
+    related_link_behavior: str | None = None
     avatar_data_url: str | None = None
     home_sections: list[dict[str, Any]] | None = None
 
@@ -89,6 +99,12 @@ HOME_SECTION_KEYS = {
     "game",
     "book",
 }
+
+AVATAR_INPUT_MAX_BYTES = 10 * 1024 * 1024
+AVATAR_INPUT_MAX_PIXELS = 40_000_000
+AVATAR_OUTPUT_SIZE = 256
+AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
+REGISTRATION_ADVISORY_LOCK_ID = 0x545241434B4954
 
 
 def validate_home_sections(value: Any) -> list[dict[str, int | str]]:
@@ -133,9 +149,33 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "set_started_on_progress": preferences.set_started_on_progress,
         "library_grouping": preferences.library_grouping,
         "duplicate_display": preferences.duplicate_display,
+        "related_link_behavior": preferences.related_link_behavior,
         "avatar_data_url": preferences.avatar_data_url,
         "home_sections": preferences.home_sections,
     }
+
+
+def normalize_email(value: str | None, *, required: bool = True) -> str:
+    email = (value or "").strip().lower()
+    if not email:
+        if required:
+            raise HttpError(400, "Email is required")
+        return ""
+    max_length = User._meta.get_field("email").max_length or 254
+    if len(email) > max_length:
+        raise HttpError(400, f"Email must be {max_length} characters or fewer")
+    try:
+        validate_email(email)
+    except ValidationError as exc:
+        raise HttpError(400, " ".join(exc.messages)) from exc
+    return email
+
+
+def email_is_taken(email: str, *, excluding_user_id: int | None = None) -> bool:
+    users = User.objects.filter(email__iexact=email)
+    if excluding_user_id is not None:
+        users = users.exclude(id=excluding_user_id)
+    return users.exists()
 
 
 def require_csrf(request) -> None:
@@ -174,6 +214,13 @@ def clear_failed_logins(key: str) -> None:
         return
 
 
+def lock_registration_bootstrap() -> None:
+    if connection.vendor != "postgresql":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [REGISTRATION_ADVISORY_LOCK_ID])
+
+
 @router.get("/auth/csrf", auth=None)
 def csrf(request):
     return {"csrfToken": get_token(request)}
@@ -187,17 +234,36 @@ def me(request):
 @router.patch("/auth/profile", response=UserOut, auth=django_auth)
 def update_profile(request, payload: ProfileUpdateIn):
     require_csrf(request)
-    username = payload.username.strip()
-    if not username:
-        raise HttpError(400, "Username is required")
+    payload_data = payload.dict(exclude_unset=True)
+    if not payload_data:
+        raise HttpError(400, "Username or email is required")
+
+    update_fields: list[str] = []
+    if "username" in payload_data:
+        username = (payload_data["username"] or "").strip()
+        if not username:
+            raise HttpError(400, "Username is required")
+        try:
+            User._meta.get_field("username").run_validators(username)
+        except ValidationError as exc:
+            raise HttpError(400, " ".join(exc.messages)) from exc
+        if User.objects.filter(username__iexact=username).exclude(id=request.user.id).exists():
+            raise HttpError(409, "Username already exists")
+        request.user.username = username
+        update_fields.append("username")
+
+    if "email" in payload_data:
+        email = normalize_email(payload_data["email"])
+        if email_is_taken(email, excluding_user_id=request.user.id):
+            raise HttpError(409, "Email already exists")
+        request.user.email = email
+        update_fields.append("email")
+
     try:
-        User._meta.get_field("username").run_validators(username)
-    except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
-    if User.objects.filter(username__iexact=username).exclude(id=request.user.id).exists():
-        raise HttpError(409, "Username already exists")
-    request.user.username = username
-    request.user.save(update_fields=["username"])
+        with transaction.atomic():
+            request.user.save(update_fields=update_fields)
+    except IntegrityError as exc:
+        raise HttpError(409, "Username or email already exists") from exc
     return user_payload(request.user)
 
 
@@ -233,6 +299,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         "locale": {value for value, _ in UserPreferences.Locale.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
+        "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
     for field, allowed in choices.items():
         if field in payload_data and payload_data[field] not in allowed:
@@ -243,7 +310,8 @@ def update_preferences(request, payload: PreferencesPatchIn):
         payload_data["avatar_data_url"] = validate_avatar_data_url(payload_data["avatar_data_url"] or "")
     for field, value in payload_data.items():
         setattr(preferences, field, value)
-    preferences.save()
+    if payload_data:
+        preferences.save(update_fields=[*payload_data.keys(), "updated_at"])
     return preferences_payload(preferences)
 
 
@@ -257,45 +325,108 @@ def validate_avatar_data_url(value: str) -> str:
         decoded = base64.b64decode(match.group(2), validate=True)
     except (binascii.Error, ValueError) as exc:
         raise HttpError(400, "Invalid avatar image") from exc
-    if len(decoded) > 400_000:
-        raise HttpError(400, "Avatar image must be smaller than 400 KB")
-    return value
+    return normalize_avatar_image(decoded)
+
+
+def normalize_avatar_image(content: bytes) -> str:
+    if not content:
+        raise HttpError(400, "Avatar image is empty")
+    if len(content) > AVATAR_INPUT_MAX_BYTES:
+        raise HttpError(400, "Avatar image must be 10 MB or smaller")
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(content)) as candidate:
+                if candidate.format not in AVATAR_FORMATS:
+                    raise HttpError(400, "Avatar must be a PNG, JPEG, or WebP image")
+                width, height = candidate.size
+                if width <= 0 or height <= 0 or width * height > AVATAR_INPUT_MAX_PIXELS:
+                    raise HttpError(400, "Avatar image dimensions are too large")
+                candidate.verify()
+
+            with Image.open(io.BytesIO(content)) as source:
+                source.seek(0)
+                source.load()
+                normalized = ImageOps.exif_transpose(source)
+                if normalized.mode not in {"RGB", "RGBA"}:
+                    normalized = normalized.convert("RGBA" if "transparency" in normalized.info else "RGB")
+                avatar = ImageOps.fit(
+                    normalized,
+                    (AVATAR_OUTPUT_SIZE, AVATAR_OUTPUT_SIZE),
+                    method=Image.Resampling.LANCZOS,
+                    centering=(0.5, 0.5),
+                )
+                output = io.BytesIO()
+                avatar.save(output, format="WEBP", quality=84, method=6)
+    except HttpError:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HttpError(400, "Avatar image could not be decoded") from exc
+
+    encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    return f"data:image/webp;base64,{encoded}"
+
+
+@router.post("/auth/avatar", response=PreferencesOut, auth=django_auth)
+def upload_avatar(request, file: File[UploadedFile]):
+    require_csrf(request)
+    if file.size and file.size > AVATAR_INPUT_MAX_BYTES:
+        raise HttpError(400, "Avatar image must be 10 MB or smaller")
+    try:
+        content = file.read(AVATAR_INPUT_MAX_BYTES + 1)
+    except OSError as exc:
+        raise HttpError(400, "Avatar image could not be read") from exc
+    preferences = get_user_preferences(request.user)
+    preferences.avatar_data_url = normalize_avatar_image(content)
+    preferences.save(update_fields=["avatar_data_url", "updated_at"])
+    return preferences_payload(preferences)
+
+
+@router.delete("/auth/avatar", response=PreferencesOut, auth=django_auth)
+def delete_avatar(request):
+    require_csrf(request)
+    preferences = get_user_preferences(request.user)
+    preferences.avatar_data_url = ""
+    preferences.save(update_fields=["avatar_data_url", "updated_at"])
+    return preferences_payload(preferences)
 
 
 @router.post("/auth/register", response=UserOut, auth=None)
 def register(request, payload: RegisterIn):
     require_csrf(request)
     username = payload.username.strip()
-    email = payload.email.strip()
+    email = normalize_email(payload.email)
     if not username:
         raise HttpError(400, "Username is required")
     try:
         User._meta.get_field("username").run_validators(username)
-        if email:
-            validate_email(email)
     except ValidationError as exc:
         raise HttpError(400, " ".join(exc.messages)) from exc
-    is_first_user = not User.objects.exists()
-
-    if not is_first_user:
-        if not settings.TRACKIT_ALLOW_REGISTRATION:
-            raise HttpError(403, "Registration is closed")
-
-    if User.objects.filter(username__iexact=username).exists():
-        raise HttpError(409, "Username already exists")
-
     try:
         validate_password(payload.password)
     except ValidationError as exc:
         raise HttpError(400, " ".join(exc.messages)) from exc
 
-    user = User.objects.create_user(
-        username=username,
-        email=email,
-        password=payload.password,
-        is_staff=is_first_user,
-        is_superuser=is_first_user,
-    )
+    try:
+        with transaction.atomic():
+            lock_registration_bootstrap()
+            is_first_user = not User.objects.exists()
+            if not is_first_user and not settings.TRACKIT_ALLOW_REGISTRATION:
+                raise HttpError(403, "Registration is closed")
+            if User.objects.filter(username__iexact=username).exists():
+                raise HttpError(409, "Username already exists")
+            if email_is_taken(email):
+                raise HttpError(409, "Email already exists")
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=payload.password,
+                is_staff=is_first_user,
+                is_superuser=is_first_user,
+            )
+    except IntegrityError as exc:
+        raise HttpError(409, "Username or email already exists") from exc
     login(request, user)
     return user_payload(user)
 
@@ -303,14 +434,35 @@ def register(request, payload: RegisterIn):
 @router.post("/auth/login", response=UserOut, auth=None)
 def login_view(request, payload: LoginIn):
     require_csrf(request)
-    username = payload.username.strip()
-    attempt_key = login_attempt_key(request, username)
+    email = payload.email.strip().lower()
+    legacy_identifier = payload.username.strip()
+    identifier = email or legacy_identifier
+    attempt_key = login_attempt_key(request, identifier)
     if login_is_limited(attempt_key):
         raise HttpError(429, "Too many login attempts. Try again later")
-    user = authenticate(request, username=username, password=payload.password)
+
+    candidate = None
+    if identifier:
+        # Treat the legacy field as an email first so a rolling frontend update
+        # can start sending an email before it changes the JSON property name.
+        candidate = User.objects.filter(email__iexact=identifier).first()
+        if candidate is None and email:
+            # A pre-email account may put its old username in the new email
+            # field during the compatibility window. Never allow this fallback
+            # once an account has claimed an email.
+            candidate = User.objects.filter(username__iexact=identifier, email="").first()
+    if candidate is not None:
+        user = authenticate(request, username=candidate.get_username(), password=payload.password)
+    elif not email and legacy_identifier:
+        user = authenticate(request, username=legacy_identifier, password=payload.password)
+    else:
+        # Match the password-hashing work performed by Django's username
+        # backend so unknown emails are not trivially distinguishable by timing.
+        User().set_password(payload.password)
+        user = None
     if user is None:
         record_failed_login(attempt_key)
-        raise HttpError(401, "Invalid username or password")
+        raise HttpError(401, "Invalid email or password")
     clear_failed_logins(attempt_key)
     login(request, user)
     return user_payload(user)

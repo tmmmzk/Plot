@@ -74,6 +74,7 @@ class TrackingEntry(models.Model):
     total = models.PositiveIntegerField(null=True, blank=True)
     score = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
     repeats = models.PositiveIntegerField(default=1)
+    playthrough = models.PositiveIntegerField(default=1, editable=False)
     started_on = models.DateField(null=True, blank=True)
     finished_on = models.DateField(null=True, blank=True)
     started_on_unknown = models.BooleanField(default=False)
@@ -87,6 +88,16 @@ class TrackingEntry(models.Model):
             models.Index(fields=["user", "status"]),
             models.Index(fields=["user", "media"]),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "media", "playthrough"],
+                name="unique_user_media_playthrough",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(playthrough__gte=1),
+                name="tracking_playthrough_gte_1",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.user} - {self.media}"
@@ -99,7 +110,13 @@ class TrackingEvent(models.Model):
     occurred_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-occurred_at"]
+        ordering = ["-occurred_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["entry", "-occurred_at"],
+                name="tracking_event_entry_time",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.kind

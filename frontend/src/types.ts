@@ -15,6 +15,7 @@ export type UserPreferences = {
   set_started_on_progress: boolean;
   library_grouping: "status" | "none";
   duplicate_display: "latest" | "all";
+  related_link_behavior: "internal" | "external";
   avatar_data_url: string;
   home_sections: HomeSectionPreference[];
 };
@@ -140,6 +141,7 @@ export type LibraryItem = {
   total: number | null;
   score: number | null;
   repeats: number;
+  playthrough: number;
   started_on: string | null;
   finished_on: string | null;
   started_on_unknown: boolean;
@@ -211,3 +213,20 @@ export type TrackingFields = {
 export type AddLibraryPayload = Omit<SearchResult, "metadata"> & TrackingFields;
 
 export type TrackingPatch = Partial<TrackingFields>;
+
+export type TrackingEvent = {
+  id: number;
+  entry_id: number;
+  media_id: number;
+  playthrough: number;
+  kind: string;
+  payload: {
+    field?: string;
+    from?: unknown;
+    to?: unknown;
+    source?: string;
+    requested_delta?: number;
+    applied_delta?: number;
+  };
+  occurred_at: string;
+};

@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
+from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
@@ -22,7 +23,7 @@ from apps.providers.normalization import canonical_total, normalize_metadata
 from apps.providers.search import ProviderSearchError, fetch_provider_detail, search_enabled_providers
 from apps.providers.structure import fetch_provider_structure
 
-from .models import MediaExternalId, MediaItem, TrackingEntry
+from .models import MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
 
 router = Router(tags=["media"])
 ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
@@ -54,6 +55,7 @@ class LibraryItemOut(Schema):
     total: int | None
     score: float | None
     repeats: int
+    playthrough: int
     started_on: date | None
     finished_on: date | None
     started_on_unknown: bool
@@ -168,6 +170,20 @@ class DeleteResponseOut(Schema):
     ok: bool
 
 
+class TrackingEventOut(Schema):
+    id: int
+    entry_id: int
+    media_id: int
+    playthrough: int
+    kind: str
+    payload: dict[str, Any]
+    occurred_at: datetime
+
+
+class ProgressAdjustmentIn(Schema):
+    delta: int
+
+
 class AddLibraryItemIn(Schema):
     provider_key: str
     provider_id: str
@@ -214,6 +230,21 @@ class TrackingEntryPatchIn(Schema):
     started_on_unknown: bool | None = None
     finished_on_unknown: bool | None = None
     notes: str | None = None
+
+
+TRACKED_ACTIVITY_FIELDS = (
+    "status",
+    "progress",
+    "total",
+    "score",
+    "repeats",
+    "started_on",
+    "finished_on",
+    "started_on_unknown",
+    "finished_on_unknown",
+    "notes",
+)
+ACTIVITY_KIND_BY_FIELD = {field: f"{field}_changed" for field in TRACKED_ACTIVITY_FIELDS}
 
 
 def first_int(*values: Any) -> int | None:
@@ -349,9 +380,11 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         return
     total = canonical_total(entry.media.media_type, metadata_from_media(entry.media))
     if total is not None:
+        before = tracking_snapshot(entry)
         entry.total = total
         entry.progress = normalize_progress(entry.progress, total)
         entry.save(update_fields=["total", "progress", "updated_at"])
+        record_change_events(entry, before, source="metadata_sync")
 
 
 def entry_payload(entry: TrackingEntry) -> dict:
@@ -369,6 +402,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
         "repeats": max(entry.repeats, 1),
+        "playthrough": entry.playthrough,
         "started_on": entry.started_on,
         "finished_on": entry.finished_on,
         "started_on_unknown": entry.started_on_unknown,
@@ -382,6 +416,86 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
         **media_metadata,
+    }
+
+
+def activity_value(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value
+
+
+def tracking_snapshot(entry: TrackingEntry) -> dict[str, Any]:
+    return {
+        "status": entry.status,
+        "progress": entry.progress,
+        "total": entry.total,
+        "score": activity_value(entry.score),
+        "repeats": entry.repeats,
+        "playthrough": entry.playthrough,
+        "started_on": activity_value(entry.started_on),
+        "finished_on": activity_value(entry.finished_on),
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "notes": entry.notes,
+    }
+
+
+def record_created_event(entry: TrackingEntry) -> None:
+    TrackingEvent.objects.create(
+        entry=entry,
+        kind="created",
+        payload={
+            "field": "tracking",
+            "from": None,
+            "to": tracking_snapshot(entry),
+            "source": "create",
+        },
+    )
+
+
+def record_change_events(
+    entry: TrackingEntry,
+    before: dict[str, Any],
+    *,
+    source: str,
+    extra_by_field: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    after = tracking_snapshot(entry)
+    events = []
+    for field in TRACKED_ACTIVITY_FIELDS:
+        if before[field] == after[field]:
+            continue
+        payload = {
+            "field": field,
+            "from": before[field],
+            "to": after[field],
+            "source": source,
+        }
+        if extra_by_field and field in extra_by_field:
+            payload.update(extra_by_field[field])
+        events.append(
+            TrackingEvent(
+                entry=entry,
+                kind=ACTIVITY_KIND_BY_FIELD[field],
+                payload=payload,
+            )
+        )
+    if events:
+        TrackingEvent.objects.bulk_create(events)
+
+
+def tracking_event_payload(event: TrackingEvent) -> dict[str, Any]:
+    return {
+        "id": event.id,
+        "entry_id": event.entry_id,
+        "media_id": event.entry.media_id,
+        "playthrough": event.entry.playthrough,
+        "kind": event.kind,
+        "payload": event.payload,
+        "occurred_at": event.occurred_at,
     }
 
 
@@ -486,6 +600,12 @@ def enforce_search_rate_limit(user_id: int) -> None:
 
 
 def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn | AddLibraryItemIn) -> TrackingEntry:
+    # A media-row lock serializes playthrough allocation for every user/media pair.
+    # The database uniqueness constraint remains the final invariant.
+    media = MediaItem.objects.select_for_update().get(id=media.id)
+    playthrough = (
+        TrackingEntry.objects.filter(user=user, media=media).aggregate(value=Max("playthrough"))["value"] or 0
+    ) + 1
     total = normalize_total(payload.total)
     status = validate_status(payload.status)
     started_on = payload.started_on
@@ -515,9 +635,10 @@ def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn
     progress = normalize_progress(payload.progress, total)
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         progress = total
-    return TrackingEntry.objects.create(
+    entry = TrackingEntry.objects.create(
         user=user,
         media=media,
+        playthrough=playthrough,
         status=status,
         progress=progress,
         total=total,
@@ -529,6 +650,8 @@ def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn
         finished_on_unknown=finished_on_unknown,
         notes=normalize_notes(payload.notes),
     )
+    record_created_event(entry)
+    return entry
 
 
 @router.get("/library", response=list[LibraryItemOut], auth=django_auth)
@@ -536,7 +659,7 @@ def library(request):
     entries = (
         TrackingEntry.objects.filter(user=request.user)
         .select_related("media")
-        .order_by("media__title")
+        .order_by("media__title", "playthrough", "id")
     )
     return [entry_payload(entry) for entry in entries]
 
@@ -602,6 +725,7 @@ def refresh_library_item(request, entry_id: int):
         for user_entry in user_entries:
             if user_entry.total is not None and user_entry.total != previous_total:
                 continue
+            before = tracking_snapshot(user_entry)
             user_entry.total = next_total
             user_entry.progress = (
                 next_total
@@ -609,6 +733,7 @@ def refresh_library_item(request, entry_id: int):
                 else normalize_progress(user_entry.progress, next_total)
             )
             user_entry.save(update_fields=["total", "progress", "updated_at"])
+            record_change_events(user_entry, before, source="metadata_refresh")
         entry.refresh_from_db()
     sync_entry_total(entry)
     return entry_payload(entry)
@@ -738,6 +863,69 @@ def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn
     return entry_payload(entry)
 
 
+@router.get("/items/{media_id}/trackings", response=list[LibraryItemOut], auth=django_auth)
+def media_trackings(request, media_id: int):
+    get_object_or_404(MediaItem, id=media_id)
+    entries = (
+        TrackingEntry.objects.filter(user=request.user, media_id=media_id)
+        .select_related("media")
+        .order_by("playthrough", "id")
+    )
+    return [entry_payload(entry) for entry in entries]
+
+
+@router.get("/library/{entry_id}/events", response=list[TrackingEventOut], auth=django_auth)
+def library_events(request, entry_id: int, limit: int = 100):
+    entry = get_object_or_404(TrackingEntry, id=entry_id, user=request.user)
+    if limit < 1 or limit > 200:
+        raise HttpError(400, "Limit must be between 1 and 200")
+    events = TrackingEvent.objects.filter(entry=entry).select_related("entry")[:limit]
+    return [tracking_event_payload(event) for event in events]
+
+
+@router.get("/items/{media_id}/events", response=list[TrackingEventOut], auth=django_auth)
+def media_events(request, media_id: int, limit: int = 100):
+    get_object_or_404(MediaItem, id=media_id)
+    if limit < 1 or limit > 200:
+        raise HttpError(400, "Limit must be between 1 and 200")
+    events = (
+        TrackingEvent.objects.filter(entry__user=request.user, entry__media_id=media_id)
+        .select_related("entry")[:limit]
+    )
+    return [tracking_event_payload(event) for event in events]
+
+
+@router.post("/library/{entry_id}/progress", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentIn):
+    if payload.delta not in {-1, 1}:
+        raise HttpError(400, "Progress delta must be either -1 or 1")
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    before = tracking_snapshot(entry)
+    next_progress = normalize_progress(entry.progress + payload.delta, entry.total)
+    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None:
+        next_progress = entry.total
+    if next_progress != entry.progress:
+        entry.progress = next_progress
+        entry.save(update_fields=["progress", "updated_at"])
+        record_change_events(
+            entry,
+            before,
+            source="progress_adjustment",
+            extra_by_field={
+                "progress": {
+                    "requested_delta": payload.delta,
+                    "applied_delta": next_progress - before["progress"],
+                }
+            },
+        )
+    return entry_payload(entry)
+
+
 @router.patch("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
 def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
@@ -746,7 +934,11 @@ def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
         id=entry_id,
         user=request.user,
     )
+    before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
+    for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
+        if field in payload_data and payload_data[field] is None:
+            raise HttpError(400, f"{field} cannot be null")
     previous_status = entry.status
     if "status" in payload_data:
         entry.status = validate_status(payload_data["status"])
@@ -797,6 +989,7 @@ def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
     entry.progress = normalize_progress(entry.progress, entry.total)
     validate_date_range(entry.started_on, entry.finished_on)
     entry.save()
+    record_change_events(entry, before, source="patch")
     return entry_payload(entry)
 
 

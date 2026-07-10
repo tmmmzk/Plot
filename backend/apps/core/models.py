@@ -39,6 +39,10 @@ class UserPreferences(models.Model):
         LATEST = "latest", "Latest tracking only"
         ALL = "all", "All trackings"
 
+    class RelatedLinkBehavior(models.TextChoices):
+        INTERNAL = "internal", "Open inside Trackit"
+        EXTERNAL = "external", "Open the provider page"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         related_name="trackit_preferences",
@@ -59,6 +63,11 @@ class UserPreferences(models.Model):
         max_length=10,
         choices=DuplicateDisplay.choices,
         default=DuplicateDisplay.LATEST,
+    )
+    related_link_behavior = models.CharField(
+        max_length=10,
+        choices=RelatedLinkBehavior.choices,
+        default=RelatedLinkBehavior.INTERNAL,
     )
     avatar_data_url = models.TextField(blank=True)
     home_sections = models.JSONField(default=default_home_sections, blank=True)
