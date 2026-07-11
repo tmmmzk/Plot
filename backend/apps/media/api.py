@@ -60,7 +60,7 @@ class LibraryItemOut(Schema):
     original_title: str
     media_type: str
     status: str
-    progress: int
+    progress: float
     total: int | None
     score: float | None
     repeats: int
@@ -100,6 +100,10 @@ class LibraryItemOut(Schema):
     chapter_count: int | None
     volume_count: int | None
     page_count: int | None
+    time_to_beat_hastily_hours: float | None
+    time_to_beat_normally_hours: float | None
+    time_to_beat_completely_hours: float | None
+    time_to_beat_count: int | None
     progress_unit: str
 
 
@@ -205,7 +209,7 @@ class AddLibraryItemIn(Schema):
     total: int | None = None
     raw: dict[str, Any] | None = None
     status: str = TrackingEntry.Status.PLANNED
-    progress: int = 0
+    progress: float = 0
     score: float | None = None
     repeats: int = 1
     started_on: date | None = None
@@ -217,7 +221,7 @@ class AddLibraryItemIn(Schema):
 
 class TrackingEntryCreateIn(Schema):
     status: str = TrackingEntry.Status.PLANNED
-    progress: int = 0
+    progress: float = 0
     total: int | None = None
     score: float | None = None
     repeats: int = 1
@@ -230,7 +234,7 @@ class TrackingEntryCreateIn(Schema):
 
 class TrackingEntryPatchIn(Schema):
     status: str | None = None
-    progress: int | None = None
+    progress: float | None = None
     total: int | None = None
     score: float | None = None
     repeats: int | None = None
@@ -407,7 +411,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "original_title": media.original_title,
         "media_type": media.media_type,
         "status": entry.status,
-        "progress": entry.progress,
+        "progress": activity_value(entry.progress),
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
         "repeats": max(entry.repeats, 1),
@@ -439,7 +443,7 @@ def activity_value(value: Any) -> Any:
 def tracking_snapshot(entry: TrackingEntry) -> dict[str, Any]:
     return {
         "status": entry.status,
-        "progress": entry.progress,
+        "progress": activity_value(entry.progress),
         "total": entry.total,
         "score": activity_value(entry.score),
         "repeats": entry.repeats,
@@ -523,10 +527,13 @@ def normalize_score(score: float | None) -> Decimal | None:
     return Decimal(str(score)).quantize(Decimal("0.1"))
 
 
-def normalize_progress(progress: int, total: int | None) -> int:
-    value = min(max(progress, 0), MAX_PROGRESS)
+def normalize_progress(progress: float | Decimal, total: int | None) -> Decimal:
+    if not math.isfinite(float(progress)):
+        raise HttpError(400, "Progress must be a finite number")
+    value = Decimal(str(progress)).quantize(Decimal("0.1"))
+    value = min(max(value, Decimal("0")), Decimal(MAX_PROGRESS))
     if total is not None:
-        return min(value, total)
+        return min(value, Decimal(total))
     return value
 
 
@@ -955,7 +962,7 @@ def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentI
             extra_by_field={
                 "progress": {
                     "requested_delta": payload.delta,
-                    "applied_delta": next_progress - before["progress"],
+                    "applied_delta": float(next_progress) - float(before["progress"]),
                 }
             },
         )

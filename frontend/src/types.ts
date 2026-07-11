@@ -127,6 +127,10 @@ export type MediaMetadata = {
   chapter_count: number | null;
   volume_count: number | null;
   page_count: number | null;
+  time_to_beat_hastily_hours: number | null;
+  time_to_beat_normally_hours: number | null;
+  time_to_beat_completely_hours: number | null;
+  time_to_beat_count: number | null;
   progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
 };
 

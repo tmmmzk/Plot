@@ -1,6 +1,6 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type ReactNode, useEffect, useId } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 let openDialogCount = 0;
@@ -17,12 +17,33 @@ export function DialogFrame({
   title: string;
 }) {
   const titleId = useId();
+  const [closing, setClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const closeRequestedRef = useRef(false);
+
+  const finishClose = useCallback(() => {
+    if (!closeRequestedRef.current) return;
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
+    onClose();
+  }, [onClose]);
+
+  const requestClose = useCallback(() => {
+    if (closeRequestedRef.current) return;
+    closeRequestedRef.current = true;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(finishClose, 240);
+  }, [finishClose]);
 
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && requestClose();
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [requestClose]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
 
   useEffect(() => {
     openDialogCount += 1;
@@ -42,7 +63,14 @@ export function DialogFrame({
   }, []);
 
   return createPortal(
-    <div className="modalBackdrop" role="presentation" onMouseDown={onClose}>
+    <div
+      className={`modalBackdrop${closing ? " closing" : ""}`}
+      role="presentation"
+      onAnimationEnd={(event) => {
+        if (closing && event.currentTarget === event.target) finishClose();
+      }}
+      onMouseDown={requestClose}
+    >
       <section
         aria-labelledby={titleId}
         aria-modal="true"
@@ -52,7 +80,7 @@ export function DialogFrame({
       >
         <header className="dialogHeader">
           <h2 id={titleId}>{title}</h2>
-          <button aria-label="닫기" className="dialogClose" onClick={onClose} type="button">
+          <button aria-label="닫기" className="dialogClose" onClick={requestClose} type="button">
             <FontAwesomeIcon icon={faXmark} />
           </button>
         </header>

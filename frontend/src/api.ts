@@ -72,7 +72,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError("요청 시간이 초과되었습니다", 408);
     }
-    throw error;
+    throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0);
   } finally {
     if (timeout !== null) {
       window.clearTimeout(timeout);

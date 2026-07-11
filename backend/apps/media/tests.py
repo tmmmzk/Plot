@@ -450,6 +450,20 @@ class MediaApiTests(TestCase):
         self.assertEqual(bounded.json()["progress"], 0)
         self.assertEqual(TrackingEvent.objects.filter(entry=self.entry).count(), event_count)
 
+    def test_game_playtime_accepts_one_decimal_place(self):
+        game = MediaItem.objects.create(media_type="game", title="A Game")
+        entry = TrackingEntry.objects.create(user=self.user, media=game, status="in_progress", progress=0)
+        response = self.client.patch(
+            f"/api/media/library/{entry.id}",
+            data=json.dumps({"progress": 12.5}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["progress"], 12.5)
+        entry.refresh_from_db()
+        self.assertEqual(str(entry.progress), "12.5")
+
     @override_settings(TRACKIT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_search_is_rate_limited_per_user(self):
         with patch("apps.media.api.search_enabled_providers", return_value=([], [])):

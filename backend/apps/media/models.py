@@ -70,7 +70,7 @@ class TrackingEntry(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLANNED)
-    progress = models.PositiveIntegerField(default=0)
+    progress = models.DecimalField(default=0, max_digits=10, decimal_places=1)
     total = models.PositiveIntegerField(null=True, blank=True)
     score = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
     repeats = models.PositiveIntegerField(default=1)

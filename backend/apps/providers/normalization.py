@@ -54,6 +54,13 @@ def first_float(*values: Any) -> float | None:
     return None
 
 
+def seconds_to_hours(value: Any) -> float | None:
+    seconds = first_float(value)
+    if seconds is None:
+        return None
+    return round(seconds / 3600, 1)
+
+
 def string_list(value: Any, *, limit: int = 30) -> list[str]:
     if isinstance(value, str):
         value = [value]
@@ -223,6 +230,10 @@ def normalize_metadata(
         "chapter_count": first_int(metadata.get("chapter_count")),
         "volume_count": first_int(metadata.get("volume_count")),
         "page_count": first_int(metadata.get("page_count")),
+        "time_to_beat_hastily_hours": first_float(metadata.get("time_to_beat_hastily_hours")),
+        "time_to_beat_normally_hours": first_float(metadata.get("time_to_beat_normally_hours")),
+        "time_to_beat_completely_hours": first_float(metadata.get("time_to_beat_completely_hours")),
+        "time_to_beat_count": first_int(metadata.get("time_to_beat_count")),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
 
@@ -317,6 +328,7 @@ def normalize_metadata(
         )
     elif provider_key == "igdb":
         companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
+        time_to_beat = raw.get("_time_to_beat") if isinstance(raw.get("_time_to_beat"), dict) else {}
         developers: list[str] = []
         publishers: list[str] = []
         for relation in companies:
@@ -340,6 +352,10 @@ def normalize_metadata(
             average_score=first_float(raw.get("total_rating"), raw.get("rating"), normalized["average_score"]),
             release_date=fuzzy_date(raw.get("release_date_text")) or normalized["release_date"],
             platforms=string_list(raw.get("platforms")) or normalized["platforms"],
+            time_to_beat_hastily_hours=seconds_to_hours(time_to_beat.get("hastily")) or normalized["time_to_beat_hastily_hours"],
+            time_to_beat_normally_hours=seconds_to_hours(time_to_beat.get("normally")) or normalized["time_to_beat_normally_hours"],
+            time_to_beat_completely_hours=seconds_to_hours(time_to_beat.get("completely")) or normalized["time_to_beat_completely_hours"],
+            time_to_beat_count=first_int(time_to_beat.get("count"), normalized["time_to_beat_count"]),
         )
     else:
         normalized.update(

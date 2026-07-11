@@ -159,11 +159,11 @@ def normalize_email(value: str | None, *, required: bool = True) -> str:
     email = (value or "").strip().lower()
     if not email:
         if required:
-            raise HttpError(400, "Email is required")
+            raise HttpError(400, "이메일을 입력해 주세요")
         return ""
     max_length = User._meta.get_field("email").max_length or 254
     if len(email) > max_length:
-        raise HttpError(400, f"Email must be {max_length} characters or fewer")
+        raise HttpError(400, f"이메일은 {max_length}자 이하로 입력해 주세요")
     try:
         validate_email(email)
     except ValidationError as exc:
@@ -181,7 +181,7 @@ def email_is_taken(email: str, *, excluding_user_id: int | None = None) -> bool:
 def require_csrf(request) -> None:
     response = check_csrf(request)
     if response is not None:
-        raise HttpError(403, "CSRF verification failed")
+        raise HttpError(403, "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요")
 
 
 def login_attempt_key(request, username: str) -> str:
@@ -236,26 +236,26 @@ def update_profile(request, payload: ProfileUpdateIn):
     require_csrf(request)
     payload_data = payload.dict(exclude_unset=True)
     if not payload_data:
-        raise HttpError(400, "Username or email is required")
+        raise HttpError(400, "사용자 이름 또는 이메일을 입력해 주세요")
 
     update_fields: list[str] = []
     if "username" in payload_data:
         username = (payload_data["username"] or "").strip()
         if not username:
-            raise HttpError(400, "Username is required")
+            raise HttpError(400, "사용자 이름을 입력해 주세요")
         try:
             User._meta.get_field("username").run_validators(username)
         except ValidationError as exc:
             raise HttpError(400, " ".join(exc.messages)) from exc
         if User.objects.filter(username__iexact=username).exclude(id=request.user.id).exists():
-            raise HttpError(409, "Username already exists")
+            raise HttpError(409, "이미 사용 중인 사용자 이름입니다")
         request.user.username = username
         update_fields.append("username")
 
     if "email" in payload_data:
         email = normalize_email(payload_data["email"])
         if email_is_taken(email, excluding_user_id=request.user.id):
-            raise HttpError(409, "Email already exists")
+            raise HttpError(409, "이미 등록된 이메일입니다")
         request.user.email = email
         update_fields.append("email")
 
@@ -263,7 +263,7 @@ def update_profile(request, payload: ProfileUpdateIn):
         with transaction.atomic():
             request.user.save(update_fields=update_fields)
     except IntegrityError as exc:
-        raise HttpError(409, "Username or email already exists") from exc
+        raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
     return user_payload(request.user)
 
 
@@ -271,7 +271,7 @@ def update_profile(request, payload: ProfileUpdateIn):
 def change_password(request, payload: PasswordChangeIn):
     require_csrf(request)
     if not request.user.check_password(payload.current_password):
-        raise HttpError(400, "Current password is incorrect")
+        raise HttpError(400, "현재 비밀번호가 올바르지 않습니다")
     try:
         validate_password(payload.new_password, user=request.user)
     except ValidationError as exc:
@@ -398,7 +398,7 @@ def register(request, payload: RegisterIn):
     username = payload.username.strip()
     email = normalize_email(payload.email)
     if not username:
-        raise HttpError(400, "Username is required")
+        raise HttpError(400, "사용자 이름을 입력해 주세요")
     try:
         User._meta.get_field("username").run_validators(username)
     except ValidationError as exc:
@@ -413,11 +413,11 @@ def register(request, payload: RegisterIn):
             lock_registration_bootstrap()
             is_first_user = not User.objects.exists()
             if not is_first_user and not settings.TRACKIT_ALLOW_REGISTRATION:
-                raise HttpError(403, "Registration is closed")
+                raise HttpError(403, "현재는 새 계정을 만들 수 없습니다")
             if User.objects.filter(username__iexact=username).exists():
-                raise HttpError(409, "Username already exists")
+                raise HttpError(409, "이미 사용 중인 사용자 이름입니다")
             if email_is_taken(email):
-                raise HttpError(409, "Email already exists")
+                raise HttpError(409, "이미 등록된 이메일입니다")
             user = User.objects.create_user(
                 username=username,
                 email=email,
@@ -426,7 +426,7 @@ def register(request, payload: RegisterIn):
                 is_superuser=is_first_user,
             )
     except IntegrityError as exc:
-        raise HttpError(409, "Username or email already exists") from exc
+        raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
     login(request, user)
     return user_payload(user)
 
@@ -439,7 +439,7 @@ def login_view(request, payload: LoginIn):
     identifier = email or legacy_identifier
     attempt_key = login_attempt_key(request, identifier)
     if login_is_limited(attempt_key):
-        raise HttpError(429, "Too many login attempts. Try again later")
+        raise HttpError(429, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
 
     candidate = None
     if identifier:
@@ -462,7 +462,7 @@ def login_view(request, payload: LoginIn):
         user = None
     if user is None:
         record_failed_login(attempt_key)
-        raise HttpError(401, "Invalid email or password")
+        raise HttpError(401, "이메일 또는 비밀번호가 올바르지 않습니다")
     clear_failed_logins(attempt_key)
     login(request, user)
     return user_payload(user)

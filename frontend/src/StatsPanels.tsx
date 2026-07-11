@@ -399,7 +399,9 @@ function timestamp(value: string) {
 
 function getRecordSummary(item: LibraryItem, getMediaTypeLabel: (mediaType: string) => string) {
   const details = [getMediaTypeLabel(item.media_type), statusLabels[item.status] ?? item.status];
-  if (item.status !== "completed" && (item.progress > 0 || item.total !== null)) {
+  if (item.media_type === "game" && item.progress > 0) {
+    details.push(`${Number.isInteger(item.progress) ? item.progress.toFixed(0) : item.progress.toFixed(1)} 시간`);
+  } else if (item.status !== "completed" && (item.progress > 0 || item.total !== null)) {
     const progress = item.total === null ? String(item.progress) : `${item.progress} / ${item.total}`;
     details.push(`${progress} ${progressUnitLabels[item.progress_unit]}`);
   }

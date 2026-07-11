@@ -424,6 +424,7 @@ def fetch_provider_detail(
         return {}
     key = _cache_key(
         "provider-detail",
+        "v2",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -879,21 +880,31 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "version_title",
         )
     )
+    headers = {
+        "Client-ID": client_id,
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+    }
     with client(provider) as http:
         response = http.post(
             "https://api.igdb.com/v4/games",
             content=f"fields {fields}; where id = {provider_id}; limit 1;",
-            headers={
-                "Client-ID": client_id,
-                "Authorization": f"Bearer {access_token}",
-                "Accept": "application/json",
-            },
+            headers=headers,
         )
         response.raise_for_status()
+        time_response = http.post(
+            "https://api.igdb.com/v4/game_time_to_beats",
+            content=f"fields hastily,normally,completely,count; where game_id = {provider_id}; limit 1;",
+            headers=headers,
+        )
+        time_response.raise_for_status()
     results = response.json()
     if not results:
         return {}
     detail = results[0]
+    time_results = time_response.json()
+    if time_results:
+        detail["_time_to_beat"] = time_results[0]
     if detail.get("first_release_date"):
         detail["release_date_text"] = datetime.fromtimestamp(detail["first_release_date"], tz=timezone.utc).date().isoformat()
     return detail

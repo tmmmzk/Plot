@@ -40,6 +40,10 @@ const emptyMetadata: MediaMetadata = {
   chapter_count: null,
   volume_count: null,
   page_count: null,
+  time_to_beat_hastily_hours: null,
+  time_to_beat_normally_hours: null,
+  time_to_beat_completely_hours: null,
+  time_to_beat_count: null,
   progress_unit: "item"
 };
 

@@ -32,11 +32,15 @@ import {
   faChevronRight,
   faEye,
   faEyeSlash,
+  faFilm,
+  faGamepad,
   faGear,
   faGripVertical,
   faHourglassHalf,
   faHouse,
   faKey,
+  faBook,
+  faBookOpen,
   faMagnifyingGlass,
   faPenToSquare,
   faPause,
@@ -46,7 +50,9 @@ import {
   faSliders,
   faStar,
   faTrashCan,
+  faTv,
   faUser,
+  faWandMagicSparkles,
   faXmark
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -103,17 +109,27 @@ import { DragScrollRail } from "./DragScrollRail";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
 import { AddTrackingDialog, TrackingEditDialog } from "./TrackingDialogs";
 
+const numberFlowTransformTiming = {
+  duration: 480,
+  easing: "linear(0, 0.192 10%, 0.476 20%, 0.693 30%, 0.831 40%, 0.91 50%, 0.955 60%, 0.978 70%, 0.99 80%, 0.997 90%, 1)"
+} as const;
+
+const numberFlowOpacityTiming = {
+  duration: 160,
+  easing: "cubic-bezier(0.2, 0, 0, 1)"
+} as const;
+
 const StatsCharts = lazy(() => import("./StatsCharts"));
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
-const mediaTypes: Array<{ value: MediaType; label: string }> = [
-  { value: "movie", label: "영화" },
-  { value: "tv", label: "TV" },
-  { value: "anime", label: "애니메이션" },
-  { value: "manga", label: "만화" },
-  { value: "game", label: "게임" },
-  { value: "book", label: "도서" }
+const mediaTypes: Array<{ value: MediaType; label: string; icon: typeof faHouse }> = [
+  { value: "movie", label: "영화", icon: faFilm },
+  { value: "tv", label: "TV", icon: faTv },
+  { value: "anime", label: "애니메이션", icon: faWandMagicSparkles },
+  { value: "manga", label: "만화", icon: faBookOpen },
+  { value: "game", label: "게임", icon: faGamepad },
+  { value: "book", label: "도서", icon: faBook }
 ];
 
 const mediaTypeLabels: Record<MediaType, string> = {
@@ -261,6 +277,10 @@ const emptyMediaMetadata: MediaMetadata = {
   chapter_count: null,
   volume_count: null,
   page_count: null,
+  time_to_beat_hastily_hours: null,
+  time_to_beat_normally_hours: null,
+  time_to_beat_completely_hours: null,
+  time_to_beat_count: null,
   progress_unit: "item"
 };
 
@@ -332,7 +352,7 @@ function App() {
                 onClick={() => navigate({ kind: "category", mediaType: type.value })}
                 type="button"
               >
-                <span>{type.label}</span>
+                <span className="navLabel"><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
                 <span className="navCount">{counts[type.value] ?? 0}</span>
               </button>
             ))}
@@ -528,6 +548,46 @@ function ServiceErrorScreen({ message, onRetry }: { message: string; onRetry: ()
   );
 }
 
+const authPosterSources = Array.from(
+  { length: 33 },
+  (_, index) => `/assets/auth-posters/poster-${String(index + 1).padStart(2, "0")}.webp`
+);
+
+const shuffledAuthPosterSources = [...authPosterSources];
+
+for (let index = shuffledAuthPosterSources.length - 1; index > 0; index -= 1) {
+  const swapIndex = Math.floor(Math.random() * (index + 1));
+  [shuffledAuthPosterSources[index], shuffledAuthPosterSources[swapIndex]] = [
+    shuffledAuthPosterSources[swapIndex],
+    shuffledAuthPosterSources[index]
+  ];
+}
+
+const authPosterColumns = Array.from({ length: 10 }, (_, columnIndex) =>
+  Array.from(
+    { length: 6 },
+    (_, rowIndex) => shuffledAuthPosterSources[(columnIndex + rowIndex * 10) % shuffledAuthPosterSources.length]
+  )
+);
+
+function AuthPosterWall() {
+  return (
+    <div aria-hidden="true" className="authPosterWall">
+      {authPosterColumns.map((posters, columnIndex) => (
+        <div className="authPosterColumn" key={columnIndex}>
+          <div className="authPosterSet">
+            {posters.map((src, posterIndex) => (
+              <span className="authPosterTile" key={posterIndex}>
+                <img alt="" decoding="async" src={src} />
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AuthScreen() {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"login" | "register">(() => authModeFromLocation());
@@ -563,19 +623,10 @@ function AuthScreen() {
 
   return (
     <main className="authScreen">
+      <AuthPosterWall />
       <section className="authPanel">
         <div className="authTitle">
-          <h1>Trackit</h1>
-          <p>보던 것과 볼 것을 한 곳에 정리합니다.</p>
-        </div>
-
-        <div className="segmentedControl">
-          <button className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")} type="button">
-            로그인
-          </button>
-          <button className={mode === "register" ? "active" : ""} onClick={() => changeMode("register")} type="button">
-            가입
-          </button>
+          <h1>{mode === "login" ? "로그인" : "계정 만들기"}</h1>
         </div>
 
         <form className="formStack" onSubmit={submit}>
@@ -606,6 +657,13 @@ function AuthScreen() {
             {mode === "login" ? "로그인" : "계정 만들기"}
           </button>
         </form>
+
+        <p className="authModePrompt">
+          {mode === "login" ? "처음이신가요?" : "이미 계정이 있나요?"}
+          <button onClick={() => changeMode(mode === "login" ? "register" : "login")} type="button">
+            {mode === "login" ? "계정 만들기" : "로그인"}
+          </button>
+        </p>
       </section>
     </main>
   );
@@ -779,7 +837,17 @@ function SortableHomeSection({
         <FontAwesomeIcon icon={faGripVertical} />
       </button>
       <strong>{getHomeSectionLabel(section.key)}</strong>
-      <label className="homeLayoutLimit"><span>표시 개수</span><input max={30} min={1} onChange={(event) => onLimitChange(clampNumber(Number(event.target.value), 1, 30))} type="number" value={section.limit} /></label>
+      <label className="homeLayoutLimit">
+        <input
+          aria-label={`${getHomeSectionLabel(section.key)} 표시 개수`}
+          max={30}
+          min={1}
+          onChange={(event) => onLimitChange(clampNumber(Number(event.target.value), 1, 30))}
+          type="number"
+          value={section.limit}
+        />
+        <span aria-hidden="true">개</span>
+      </label>
       <div className="homeLayoutRowActions">
         <button aria-label="홈에서 제거" onClick={onRemove} title="홈에서 제거" type="button"><FontAwesomeIcon icon={faXmark} /></button>
       </div>
@@ -842,6 +910,7 @@ function CategoryScreen({
           emptyLabel=""
           items={group.items}
           key={group.status}
+          layout="grid"
           loading={false}
           preferences={preferences}
           title={getStatusLabel(group.status)}
@@ -997,6 +1066,7 @@ function CatalogDetailScreen({
       <div className="catalogDetailBody">
         {detailQuery.isLoading && <Notice>상세 정보를 불러오는 중입니다</Notice>}
         {detailQuery.error && <Notice tone="danger">{detailQuery.error.message}</Notice>}
+        {result.media_type === "game" && <GameTimeToBeatSection metadata={metadata} />}
         <section className="factsSection detailSection">
           <h2>상세</h2>
           <dl className="factList">
@@ -1575,6 +1645,7 @@ function PosterShelf({
   items,
   loading,
   emptyLabel,
+  layout = "rail",
   onOpenDetail,
   preferences,
   quickProgress = false,
@@ -1585,6 +1656,7 @@ function PosterShelf({
   items: LibraryItem[];
   loading: boolean;
   emptyLabel: string;
+  layout?: "grid" | "rail";
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
@@ -1597,11 +1669,15 @@ function PosterShelf({
       {loading && <Notice>불러오는 중입니다.</Notice>}
       {!loading && !items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!loading && !!items.length && (
-        <DragScrollRail className="posterRail" itemCount={items.length} label={title || "작품 목록"}>
-          {items.map((item) => (
-            <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showStatusMetadata={showStatusMetadata} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
-          ))}
-        </DragScrollRail>
+        layout === "grid"
+          ? <PosterGrid items={items} preferences={preferences} showStatusMetadata={showStatusMetadata} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
+          : (
+              <DragScrollRail className="posterRail" itemCount={items.length} label={title || "작품 목록"}>
+                {items.map((item) => (
+                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showStatusMetadata={showStatusMetadata} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                ))}
+              </DragScrollRail>
+            )
       )}
     </section>
   );
@@ -1611,11 +1687,13 @@ function PosterGrid({
   items,
   onOpenDetail,
   preferences,
+  showStatusMetadata = true,
   trackingNumbers
 }: {
   items: LibraryItem[];
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
+  showStatusMetadata?: boolean;
   trackingNumbers?: Map<number, number>;
 }) {
   return (
@@ -1626,7 +1704,7 @@ function PosterGrid({
           key={item.id}
           preferences={preferences}
           quickProgress={false}
-          showStatusMetadata
+          showStatusMetadata={showStatusMetadata}
           trackingNumber={trackingNumbers?.get(item.id)}
           onOpen={() => onOpenDetail(item.id)}
         />
@@ -1663,9 +1741,10 @@ function PosterCard({
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
+  const completedPlaytime = item.media_type === "game" && item.progress > 0 ? ` · ${formatHours(item.progress)}` : "";
   const summaryText = `${item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 ? `${trackingNumber}회차 · ` : ""}${
     item.status === "completed"
-      ? `${statusLabels.completed}${item.score !== null ? ` · ${item.score}점` : ""}`
+      ? `${statusLabels.completed}${completedPlaytime}${item.score !== null ? ` · ${item.score}점` : ""}`
       : getShortProgress(item)
   }`;
   return (
@@ -1681,7 +1760,7 @@ function PosterCard({
           )}
           {item.status !== "completed" && (progress > 0 || showQuickProgress) && (
             <span className="posterProgress" aria-hidden="true">
-              <span style={{ width: `${progress}%` }} />
+              <span style={{ transform: `scaleX(${progress / 100})` }} />
             </span>
           )}
         </span>
@@ -1706,7 +1785,7 @@ function PosterCard({
         <span className="posterSummary">
           {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
           {item.status === "completed"
-            ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</>
+            ? <>{statusLabels.completed}{completedPlaytime}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</>
             : showQuickProgress
               ? <PosterProgressValue item={item} />
               : getShortProgress(item)}
@@ -1732,11 +1811,25 @@ function PosterProgressValue({ item }: { item: LibraryItem }) {
   return (
     <span className="posterProgressValue">
       <span>{getProgressUnit(item)}</span>
-      <NumberFlow format={{ useGrouping: false }} value={item.progress} willChange />
+      <NumberFlow
+        format={{ maximumFractionDigits: item.media_type === "game" ? 1 : 0, useGrouping: false }}
+        isolate
+        opacityTiming={numberFlowOpacityTiming}
+        spinTiming={numberFlowTransformTiming}
+        transformTiming={numberFlowTransformTiming}
+        value={item.progress}
+        willChange
+      />
       {item.total !== null && (
         <>
           <span>/</span>
-          <NumberFlow format={{ useGrouping: false }} value={item.total} />
+          <NumberFlow
+            format={{ useGrouping: false }}
+            opacityTiming={numberFlowOpacityTiming}
+            spinTiming={numberFlowTransformTiming}
+            transformTiming={numberFlowTransformTiming}
+            value={item.total}
+          />
         </>
       )}
     </span>
@@ -1851,6 +1944,7 @@ function DetailScreen({
   const isGame = item.media_type === "game" || item.media_type === "boardgame";
   const visibleRecords = isGame ? (latest ? [latest] : []) : related;
   const detailRows = getDetailRows(item);
+  const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item);
   const characters = item.characters ?? [];
   const handleDeleted = (deletedEntryId: number) => {
     const remaining = related.filter((entry) => entry.id !== deletedEntryId);
@@ -1885,7 +1979,7 @@ function DetailScreen({
 
       {refreshMutation.error && <div className="detailRefreshNotice"><Notice tone="danger">{refreshMutation.error.message}</Notice></div>}
 
-      <div className={characters.length ? "detailBody" : "detailBody detailBodyNoCharacters"}>
+      <div className={`${characters.length ? "detailBody" : "detailBody detailBodyNoCharacters"}${item.media_type === "game" ? " isGameDetail" : ""}${hasTimeToBeat ? " hasTimeToBeat" : ""}`}>
         <section className="recordsSection detailSection">
           <div className="detailSectionHeading">
             <h2>{getRecordSectionLabel(item.media_type)}</h2>
@@ -1895,28 +1989,29 @@ function DetailScreen({
             </div>
           </div>
           <DragScrollRail className="recordRail" itemCount={visibleRecords.length} label={getRecordSectionLabel(item.media_type)}>
-            {visibleRecords.map((entry) => (
+            {visibleRecords.map((entry) => isGame ? (
+              <article className="recordCard gameRecordCard" key={entry.id}>
+                <header>
+                  <strong>{getStatusLabel(entry.status)}</strong>
+                  <button aria-label="플레이 기록 수정" onClick={() => setEditingEntry(entry)} type="button"><FontAwesomeIcon icon={faPenToSquare} /></button>
+                </header>
+                <p className="gamePlaytimeValue"><strong>{formatHourValue(entry.progress)}</strong><small>시간 플레이</small></p>
+                <div className="gameRecordFoot">
+                  <span><FontAwesomeIcon icon={faCalendarDays} />{formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}</span>
+                  <span><FontAwesomeIcon icon={faStar} />{entry.score !== null ? `${entry.score}점` : "평점 없음"}</span>
+                </div>
+              </article>
+            ) : (
               <article className="recordCard" key={entry.id}>
                 <header>
-                  <strong>{getStatusLabel(entry.status)}{!isGame && entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}</strong>
-                  <button aria-label="시청 기록 수정" onClick={() => setEditingEntry(entry)} type="button">
-                    <FontAwesomeIcon icon={faPenToSquare} />
-                  </button>
+                  <strong>{getStatusLabel(entry.status)}{entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}</strong>
+                  <button aria-label="시청 기록 수정" onClick={() => setEditingEntry(entry)} type="button"><FontAwesomeIcon icon={faPenToSquare} /></button>
                 </header>
-                <span>
-                  <FontAwesomeIcon icon={faCalendarDays} />
-                  {formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}
-                </span>
+                <span><FontAwesomeIcon icon={faCalendarDays} />{formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}</span>
                 {entry.status === "completed" ? (
-                  <span>
-                    <FontAwesomeIcon icon={faStar} />
-                    {entry.score !== null ? entry.score : "점수 없음"}
-                  </span>
+                  <span><FontAwesomeIcon icon={faStar} />{entry.score !== null ? entry.score : "점수 없음"}</span>
                 ) : (
-                  <span>
-                    <FontAwesomeIcon icon={faHourglassHalf} />
-                    {getRecordProgressText(entry)}
-                  </span>
+                  <span><FontAwesomeIcon icon={faHourglassHalf} />{getRecordProgressText(entry)}</span>
                 )}
               </article>
             ))}
@@ -1924,6 +2019,8 @@ function DetailScreen({
           {trackingsQuery.error && <Notice tone="danger">{trackingsQuery.error.message}</Notice>}
           {!visibleRecords.length && <Notice>아직 기록이 없습니다</Notice>}
         </section>
+
+        {hasTimeToBeat && <GameTimeToBeatSection metadata={item} />}
 
         <section className="factsSection detailSection">
           <h2>상세</h2>
@@ -2055,6 +2152,43 @@ function DetailStructureSection({
           </DragScrollRail>
         </div>
       )}
+    </section>
+  );
+}
+
+function hasGameTimeToBeat(metadata: MediaMetadata) {
+  return [
+    metadata.time_to_beat_hastily_hours,
+    metadata.time_to_beat_normally_hours,
+    metadata.time_to_beat_completely_hours
+  ].some((value) => value !== null);
+}
+
+function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
+  const metrics: Array<readonly [string, number | null]> = [
+    ["메인 스토리", metadata.time_to_beat_hastily_hours],
+    ["메인 + 부가", metadata.time_to_beat_normally_hours],
+    ["100% 완료", metadata.time_to_beat_completely_hours]
+  ];
+  const availableMetrics = metrics.filter((metric): metric is readonly [string, number] => metric[1] !== null);
+  if (!availableMetrics.length) return null;
+
+  return (
+    <section className="timeToBeatSection detailSection">
+      <div className="detailSectionHeading">
+        <h2>예상 플레이타임</h2>
+        <span className="timeToBeatSource">
+          IGDB{metadata.time_to_beat_count !== null ? ` · ${metadata.time_to_beat_count.toLocaleString("ko-KR")}개 기록` : ""}
+        </span>
+      </div>
+      <div className={`timeToBeatGrid metricCount${availableMetrics.length}`}>
+        {availableMetrics.map(([label, hours]) => (
+          <article className="timeToBeatCard" key={label}>
+            <span>{label}</span>
+            <p><strong>{formatHourValue(hours)}</strong><small>시간</small></p>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
@@ -2222,9 +2356,15 @@ function HeroScoreSummary({ item, personalScore }: { item: LibraryItem; personal
       : item.average_score;
   const source = providerNames[item.provider] ?? item.provider;
   return (
-    <div aria-label="점수" className="heroScores">
-      <span><em>{source}</em><strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong><small>/ 10</small></span>
-      <span><em>내 점수</em><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
+    <div aria-label="점수 및 기록" className="heroScores">
+      <span className="heroScoreCard">
+        <em>{source} 평점</em>
+        <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong><small>/ 10</small></span>
+      </span>
+      <span className="heroScoreCard personal">
+        <em>내 평점</em>
+        <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
+      </span>
     </div>
   );
 }
@@ -2304,7 +2444,8 @@ function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<Medi
     if (Array.isArray(value) && value.length) (merged[key] as unknown[]) = value;
   });
   const numberKeys: Array<keyof MediaMetadata> = [
-    "average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count"
+    "average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count",
+    "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count"
   ];
   numberKeys.forEach((key) => {
     if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number;
@@ -2414,6 +2555,9 @@ function getProgressUnit(item: Pick<LibraryItem, "media_type" | "progress_unit">
 
 function getProgressText(item: LibraryItem) {
   const unit = getProgressUnit(item);
+  if (item.media_type === "game" && item.total === null) {
+    return formatHours(item.progress);
+  }
   if (item.total !== null) {
     return `${unit} ${item.progress} / ${item.total}`;
   }
@@ -2459,7 +2603,15 @@ function clampNumber(value: number, min: number, max?: number) {
   return Math.min(Math.max(value, min), upper);
 }
 
-function getDetailRows(item: MediaMetadata & { media_type: string; release_year: number | null; total: number | null }): Array<[string, string]> {
+function formatHourValue(hours: number) {
+  return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1);
+}
+
+function formatHours(hours: number) {
+  return `${formatHourValue(hours)}시간`;
+}
+
+function getDetailRows(item: MediaMetadata & { media_type: string; release_year: number | null; total: number | null; progress?: number }): Array<[string, string]> {
   const common: Array<[string, string]> = [["타입", getMediaTypeLabel(item.media_type)]];
   let rows: Array<[string, string]> = [];
 

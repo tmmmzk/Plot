@@ -184,6 +184,12 @@ class ProviderNormalizationTests(SimpleTestCase):
                 "platforms": [{"name": "PC"}],
                 "genres": [{"name": "RPG"}],
                 "artworks": [{"image_id": "art"}],
+                "_time_to_beat": {
+                    "hastily": 36_000,
+                    "normally": 54_000,
+                    "completely": 72_000,
+                    "count": 120,
+                },
                 "involved_companies": [
                     {"developer": True, "publisher": False, "company": {"name": "Developer"}},
                     {"developer": False, "publisher": True, "company": {"name": "Publisher"}},
@@ -194,6 +200,10 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["studios"], ["Developer"])
         self.assertEqual(normalized["publishers"], ["Publisher"])
         self.assertEqual(normalized["progress_unit"], "hour")
+        self.assertEqual(normalized["time_to_beat_hastily_hours"], 10.0)
+        self.assertEqual(normalized["time_to_beat_normally_hours"], 15.0)
+        self.assertEqual(normalized["time_to_beat_completely_hours"], 20.0)
+        self.assertEqual(normalized["time_to_beat_count"], 120)
         self.assertIn("art", normalized["backdrop_url"])
 
 
@@ -418,14 +428,20 @@ class ProviderAdapterTests(TestCase):
     @patch("apps.providers.search.client")
     def test_igdb_detail_requests_nested_metadata(self, client):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
-        stub = StubClient([{"id": 9, "name": "Game", "first_release_date": 1_700_000_000}])
+        stub = StubClient(
+            [{"id": 9, "name": "Game", "first_release_date": 1_700_000_000}],
+            [{"game_id": 9, "hastily": 36_000, "normally": 54_000, "completely": 72_000, "count": 120}],
+        )
         client.return_value = stub
         detail = fetch_igdb_detail(provider, "9")
         self.assertEqual(detail["name"], "Game")
+        self.assertEqual(detail["_time_to_beat"]["normally"], 54_000)
         body = stub.calls[0][2]["content"]
         self.assertIn("genres.name", body)
         self.assertIn("involved_companies.company.name", body)
         self.assertIn("where id = 9", body)
+        self.assertEqual(stub.calls[1][1], "https://api.igdb.com/v4/game_time_to_beats")
+        self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
 
     @patch("apps.providers.search.client")
     def test_kakao_and_naver_keep_official_book_metadata(self, client):

@@ -232,7 +232,16 @@ function TrackingForm({
       <label className="trackingProgressField">
         {progressLabel(mediaType)}
         <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
-          <input aria-label="현재 진행량" max={maxProgress} min={0} type="number" value={draft.progress} onChange={(event) => update("progress", event.target.value)} />
+          <input
+            aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
+            inputMode={mediaType === "game" ? "decimal" : "numeric"}
+            max={maxProgress}
+            min={0}
+            step={mediaType === "game" ? "0.1" : "1"}
+            type="number"
+            value={draft.progress}
+            onChange={(event) => update("progress", event.target.value)}
+          />
           {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
         </span>
       </label>
