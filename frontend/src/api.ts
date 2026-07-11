@@ -188,6 +188,10 @@ export function listMediaEvents(mediaId: number, limit = 100): Promise<TrackingE
   return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`);
 }
 
+export function deleteTrackingEvent(eventId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/media/events/${eventId}`, { method: "DELETE" });
+}
+
 export function getLibraryStructure(entryId: number, group = ""): Promise<MediaStructure> {
   const params = new URLSearchParams();
   if (group) {

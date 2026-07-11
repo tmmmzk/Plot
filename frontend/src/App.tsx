@@ -28,6 +28,7 @@ import {
   faCircleNotch,
   faCircleInfo,
   faCircleQuestion,
+  faChevronDown,
   faChevronRight,
   faEye,
   faEyeSlash,
@@ -57,6 +58,7 @@ import {
   changePassword,
   clearSearchCache,
   deleteAvatar,
+  deleteTrackingEvent,
   getCatalogDetail,
   getLibraryStructure,
   getPreferences,
@@ -2072,6 +2074,13 @@ function ActivityHistoryDialog({
   preferences: UserPreferences;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
+    onSuccess: (_, eventId) => {
+      queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
+    }
+  });
   return (
     <DialogFrame className="activityHistoryDialog" title="활동 히스토리" onClose={onClose}>
       {loading && <Notice>활동을 불러오는 중입니다</Notice>}
@@ -2085,10 +2094,19 @@ function ActivityHistoryDialog({
                 <strong>{activityEventText(event, item)}</strong>
                 <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.playthrough > 1 ? `${event.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
+              <button
+                aria-label={`${activityEventText(event, item)} 삭제`}
+                disabled={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(event.id)}
+                type="button"
+              >
+                <FontAwesomeIcon icon={faTrashCan} />
+              </button>
             </li>
           ))}
         </ol>
       )}
+      {deleteMutation.error && <Notice tone="danger">{deleteMutation.error.message}</Notice>}
     </DialogFrame>
   );
 }
@@ -2148,22 +2166,48 @@ function SynopsisDialog({ title, description, onClose }: { title: string; descri
 }
 
 function CharacterSection({ characters }: { characters: CharacterCredit[] }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [hasMore, setHasMore] = useState(false);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const update = () => setHasMore(grid.scrollTop + grid.clientHeight < grid.scrollHeight - 2);
+    const animationFrame = window.requestAnimationFrame(update);
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(grid);
+    return () => {
+      window.cancelAnimationFrame(animationFrame);
+      resizeObserver.disconnect();
+    };
+  }, [characters.length]);
+
   return (
     <section className="charactersSection detailSection">
       <h2>캐릭터</h2>
       {!characters.length && <Notice>캐릭터 정보가 없습니다</Notice>}
       {!!characters.length && (
-        <div className="characterGrid">
-          {characters.map((character) => (
-            <article className="characterItem" key={`${character.name}:${character.voice_actor_name}`}>
-              <Avatar imageUrl={character.image_url} label={character.name} />
-              <div>
-                <strong>{character.name}</strong>
-                <span>{characterRoleLabels[character.role] ?? character.role}</span>
-                {character.voice_actor_name && <em>VA: {character.voice_actor_name}</em>}
-              </div>
-            </article>
-          ))}
+        <div className={`characterGridFrame${hasMore ? " hasMore" : ""}`}>
+          <div
+            className="characterGrid"
+            ref={gridRef}
+            onScroll={(event) => {
+              const grid = event.currentTarget;
+              setHasMore(grid.scrollTop + grid.clientHeight < grid.scrollHeight - 2);
+            }}
+          >
+            {characters.map((character) => (
+              <article className="characterItem" key={`${character.name}:${character.voice_actor_name}`}>
+                <Avatar imageUrl={character.image_url} label={character.name} />
+                <div>
+                  <strong>{character.name}</strong>
+                  <span>{characterRoleLabels[character.role] ?? character.role}</span>
+                  {character.voice_actor_name && <em>VA: {character.voice_actor_name}</em>}
+                </div>
+              </article>
+            ))}
+          </div>
+          {hasMore && <span className="characterScrollHint" aria-hidden="true">아래로 스크롤<FontAwesomeIcon icon={faChevronDown} /></span>}
         </div>
       )}
     </section>

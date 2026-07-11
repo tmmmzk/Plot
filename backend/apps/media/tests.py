@@ -408,6 +408,19 @@ class MediaApiTests(TestCase):
         other_client.force_login(self.other_user)
         self.assertEqual(other_client.get(f"/api/media/library/{self.entry.id}/events").status_code, 404)
 
+        event_to_delete = by_kind["notes_changed"]
+        self.assertEqual(
+            other_client.delete(f"/api/media/events/{event_to_delete['id']}").status_code,
+            404,
+        )
+        deleted = self.client.delete(
+            f"/api/media/events/{event_to_delete['id']}",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(deleted.json(), {"ok": True})
+        self.assertFalse(TrackingEvent.objects.filter(id=event_to_delete["id"]).exists())
+
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})
         self.assertEqual(incremented.status_code, 200)

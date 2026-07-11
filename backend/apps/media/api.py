@@ -919,6 +919,18 @@ def media_events(request, media_id: int, limit: int = 100):
     return [tracking_event_payload(event) for event in events]
 
 
+@router.delete("/events/{event_id}", response=DeleteResponseOut, auth=django_auth)
+@transaction.atomic
+def delete_tracking_event(request, event_id: int):
+    event = get_object_or_404(
+        TrackingEvent.objects.select_for_update(),
+        id=event_id,
+        entry__user=request.user,
+    )
+    event.delete()
+    return {"ok": True}
+
+
 @router.post("/library/{entry_id}/progress", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
 def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentIn):

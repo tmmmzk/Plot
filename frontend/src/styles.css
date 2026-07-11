@@ -2026,7 +2026,7 @@ img {
 .detailBody {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  grid-template-areas: "records facts" "characters characters";
+  grid-template-areas: "records characters" "facts characters";
   gap: 28px 38px;
   align-items: start;
   align-content: start;
@@ -2034,7 +2034,7 @@ img {
 }
 
 .detailBodyNoCharacters {
-  grid-template-areas: "records facts";
+  grid-template-areas: "records records" "facts facts";
 }
 
 .catalogDetailBody {
@@ -2257,7 +2257,9 @@ img {
 
 .activityHistoryList li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
   align-items: start;
+  gap: 12px;
   min-height: 56px;
   padding: 12px 15px;
   border-radius: 14px;
@@ -2267,6 +2269,10 @@ img {
 .activityHistoryList li > div { display: grid; gap: 5px; min-width: 0; }
 .activityHistoryList strong { color: var(--black); font-size: 13px; font-weight: 700; line-height: 1.35; }
 .activityHistoryList li > div > span { color: var(--muted); font-size: 11px; font-weight: 500; }
+.activityHistoryList li > button { display: grid; width: 32px; height: 32px; padding: 0; place-items: center; border: 0; border-radius: 9999px; background: transparent; color: var(--muted); }
+.activityHistoryList li > button:hover:not(:disabled) { background: #dddddd; color: #982f2a; }
+.activityHistoryList li > button:disabled { opacity: 0.4; }
+.activityHistoryList li > button svg { width: 12px; }
 
 .structureBlock {
   display: grid;
@@ -2472,6 +2478,11 @@ img {
   font-weight: 500;
 }
 
+.characterGridFrame {
+  position: relative;
+  min-width: 0;
+}
+
 .characterGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2484,6 +2495,35 @@ img {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
+
+.characterGridFrame.hasMore::after {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 0;
+  height: 58px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(to bottom, rgba(249, 249, 249, 0), var(--background));
+}
+
+.characterScrollHint {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.characterScrollHint svg { width: 10px; }
 
 .characterItem {
   display: grid;
@@ -3097,7 +3137,7 @@ img {
 
 @media (max-width: 960px) {
   :root { --sidebar-width: 190px; }
-  .detailBody { grid-template-columns: 1fr; grid-template-areas: "records" "facts" "characters"; }
+  .detailBody { grid-template-columns: 1fr; grid-template-areas: "records" "characters" "facts"; }
   .detailBodyNoCharacters { grid-template-areas: "records" "facts"; }
   .characterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .heroContent { grid-template-columns: 160px minmax(0, 1fr); grid-template-areas: "poster copy" "poster actions"; }
