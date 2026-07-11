@@ -1832,7 +1832,7 @@ img {
 }
 
 .detailHero.hasBackdrop .heroContent {
-  padding-top: 74px;
+  padding-top: calc(var(--hero-media-height) * 0.54 + 18px);
 }
 
 .heroPoster {
@@ -3148,7 +3148,7 @@ img {
   .searchPoster { height: 68vw; max-height: 310px; }
   .detailHero { --hero-media-height: clamp(150px, 42vw, 230px); }
   .heroContent { grid-template-columns: 116px minmax(0, 1fr); grid-template-areas: "poster copy" "actions actions"; gap: 18px; padding: 94px 22px 24px; }
-  .detailHero.hasBackdrop .heroContent { padding-top: 74px; }
+  .detailHero.hasBackdrop .heroContent { padding-top: calc(var(--hero-media-height) * 0.58 + 18px); }
   .heroPoster { height: 174px; }
   .heroCopy { padding-top: 6px; }
   .heroCopy h1 { font-size: 28px; }
