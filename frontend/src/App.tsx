@@ -16,6 +16,7 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
+import NumberFlow from "@number-flow/react";
 import {
   faCalendarDays,
   faArrowUpRightFromSquare,
@@ -47,7 +48,7 @@ import {
   faUser,
   faXmark
 } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -622,6 +623,29 @@ function HomeScreen({
   const queryClient = useQueryClient();
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
+  const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
+  const sectionItems = useMemo(() => {
+    const result = new Map<HomeSectionKey, LibraryItem[]>();
+
+    sections.forEach((section) => {
+      const sortedItems = getHomeSectionItems(library, section);
+      const itemById = new Map(sortedItems.map((item) => [item.id, item]));
+      const stableIds = (sectionOrderRef.current.get(section.key) ?? []).filter((id) => itemById.has(id));
+      const seenIds = new Set(stableIds);
+
+      sortedItems.forEach((item) => {
+        if (!seenIds.has(item.id)) {
+          stableIds.push(item.id);
+          seenIds.add(item.id);
+        }
+      });
+
+      sectionOrderRef.current.set(section.key, stableIds);
+      result.set(section.key, stableIds.map((id) => itemById.get(id)).filter((item): item is LibraryItem => Boolean(item)));
+    });
+
+    return result;
+  }, [library, sections]);
   const preferencesMutation = useMutation({
     mutationFn: (homeSections: HomeSectionPreference[]) => updatePreferences({ home_sections: homeSections }),
     onSuccess: (updated) => {
@@ -641,7 +665,7 @@ function HomeScreen({
       {!loading && !!library.length && sections.map((section) => (
         <PosterShelf
           emptyLabel="항목이 없습니다"
-          items={getHomeSectionItems(library, section).slice(0, section.limit)}
+          items={(sectionItems.get(section.key) ?? []).slice(0, section.limit)}
           key={section.key}
           loading={false}
           preferences={preferences}
@@ -1002,6 +1026,7 @@ function MediaHero({
   onReadMore,
   originalTitle,
   posterUrl,
+  scoreSummary,
   title
 }: {
   actions?: ReactNode;
@@ -1009,24 +1034,19 @@ function MediaHero({
   onReadMore: () => void;
   originalTitle: string;
   posterUrl: string;
+  scoreSummary?: ReactNode;
   title: string;
 }) {
   const hasBackdrop = Boolean(metadata.backdrop_url);
-  const heroMediaRef = useRef<HTMLDivElement>(null);
-  const heroHeadingRef = useRef<HTMLDivElement>(null);
-  const backdropTone = useBackdropTone(metadata.backdrop_url, heroMediaRef, heroHeadingRef);
   return (
-    <header
-      className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}
-      data-backdrop-tone={hasBackdrop ? backdropTone : undefined}
-    >
-      {hasBackdrop && <div className="heroMedia" ref={heroMediaRef} aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
+    <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
+      {hasBackdrop && <div className="heroMedia" aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
       <div className="heroContent">
         <div className="heroPoster">
           {posterUrl ? <img alt="" src={posterUrl} /> : <span>이미지 없음</span>}
         </div>
         <div className="heroCopy">
-          <div className="heroHeading" ref={heroHeadingRef}>
+          <div className="heroHeading">
             <h1>{title}</h1>
             {originalTitle && <p className="originalTitle">{originalTitle}</p>}
           </div>
@@ -1037,140 +1057,12 @@ function MediaHero({
               {metadata.description.length > 120 && <button className="readMoreButton" onClick={onReadMore} type="button">더보기</button>}
             </>
           )}
+          {scoreSummary}
         </div>
         {actions && <div className="heroActions">{actions}</div>}
       </div>
     </header>
   );
-}
-
-type BackdropTone = "dark" | "light" | "unknown";
-
-function useBackdropTone(
-  backdropUrl: string,
-  mediaRef: RefObject<HTMLDivElement | null>,
-  headingRef: RefObject<HTMLDivElement | null>
-) {
-  const [tone, setTone] = useState<BackdropTone>("unknown");
-
-  useEffect(() => {
-    if (!backdropUrl) {
-      setTone("light");
-      return;
-    }
-
-    let active = true;
-    let animationFrame = 0;
-    const sampleImage = new Image();
-    sampleImage.crossOrigin = "anonymous";
-    sampleImage.decoding = "async";
-
-    const updateTone = () => {
-      window.cancelAnimationFrame(animationFrame);
-      animationFrame = window.requestAnimationFrame(() => {
-        if (!active) return;
-        const media = mediaRef.current;
-        const heading = headingRef.current;
-        if (!media || !heading) return;
-        try {
-          setTone(detectBackdropTone(sampleImage, media, heading));
-        } catch {
-          setTone("unknown");
-        }
-      });
-    };
-
-    setTone("unknown");
-    sampleImage.onload = updateTone;
-    sampleImage.onerror = () => active && setTone("unknown");
-    sampleImage.src = backdropUrl;
-    window.addEventListener("resize", updateTone);
-
-    return () => {
-      active = false;
-      window.cancelAnimationFrame(animationFrame);
-      window.removeEventListener("resize", updateTone);
-      sampleImage.onload = null;
-      sampleImage.onerror = null;
-    };
-  }, [backdropUrl, headingRef, mediaRef]);
-
-  return tone;
-}
-
-function detectBackdropTone(image: HTMLImageElement, media: HTMLElement, heading: HTMLElement): BackdropTone {
-  const mediaRect = media.getBoundingClientRect();
-  const headingRect = heading.getBoundingClientRect();
-  const left = Math.max(mediaRect.left, headingRect.left);
-  const right = Math.min(mediaRect.right, headingRect.right);
-  const top = Math.max(mediaRect.top, headingRect.top);
-  const bottom = Math.min(mediaRect.bottom, headingRect.bottom);
-  const overlapWidth = right - left;
-  const overlapHeight = bottom - top;
-
-  if (overlapWidth <= 0 || overlapHeight <= 0 || overlapHeight < headingRect.height * 0.45) {
-    return "light";
-  }
-
-  const coverScale = Math.max(mediaRect.width / image.naturalWidth, mediaRect.height / image.naturalHeight);
-  const renderedWidth = image.naturalWidth * coverScale;
-  const renderedHeight = image.naturalHeight * coverScale;
-  const cropX = (renderedWidth - mediaRect.width) / 2;
-  const cropY = (renderedHeight - mediaRect.height) / 2;
-  const sourceX = (left - mediaRect.left + cropX) / coverScale;
-  const sourceY = (top - mediaRect.top + cropY) / coverScale;
-  const sourceWidth = overlapWidth / coverScale;
-  const sourceHeight = overlapHeight / coverScale;
-  const sampleWidth = 48;
-  const sampleHeight = Math.max(8, Math.round(sampleWidth * (overlapHeight / overlapWidth)));
-  const canvas = document.createElement("canvas");
-  canvas.width = sampleWidth;
-  canvas.height = sampleHeight;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return "unknown";
-
-  context.drawImage(
-    image,
-    sourceX,
-    sourceY,
-    sourceWidth,
-    sourceHeight,
-    0,
-    0,
-    sampleWidth,
-    sampleHeight
-  );
-  const pixels = context.getImageData(0, 0, sampleWidth, sampleHeight).data;
-  const luminances: number[] = [];
-
-  for (let index = 0; index < pixels.length; index += 4) {
-    const sampleRow = Math.floor(index / 4 / sampleWidth);
-    const screenY = top - mediaRect.top + ((sampleRow + 0.5) / sampleHeight) * overlapHeight;
-    const verticalPosition = screenY / mediaRect.height;
-    const fade = verticalPosition <= 0.5 ? 0 : Math.min(1, (verticalPosition - 0.5) * 2);
-    const red = (pixels[index] * (1 - fade) + 249 * fade) / 255;
-    const green = (pixels[index + 1] * (1 - fade) + 249 * fade) / 255;
-    const blue = (pixels[index + 2] * (1 - fade) + 249 * fade) / 255;
-    const linear = (channel: number) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    luminances.push(0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue));
-  }
-
-  const headingArea = headingRect.width * headingRect.height;
-  const overlapArea = overlapWidth * overlapHeight;
-  const overlapRatio = headingArea > 0 ? Math.min(1, overlapArea / headingArea) : 1;
-  if (overlapRatio < 1) {
-    const pageChannel = 249 / 255;
-    const pageLinear = pageChannel <= 0.04045 ? pageChannel / 12.92 : ((pageChannel + 0.055) / 1.055) ** 2.4;
-    const outsideSampleCount = Math.round(luminances.length * ((1 - overlapRatio) / overlapRatio));
-    for (let index = 0; index < outsideSampleCount; index += 1) luminances.push(pageLinear);
-  }
-
-  const blackContrasts = luminances.map((luminance) => (luminance + 0.05) / 0.05).sort((a, b) => a - b);
-  const whiteContrasts = luminances.map((luminance) => 1.05 / (luminance + 0.05)).sort((a, b) => a - b);
-  const lowerContrastIndex = Math.floor(luminances.length * 0.1);
-  const blackLowerContrast = blackContrasts[lowerContrastIndex] ?? 1;
-  const whiteLowerContrast = whiteContrasts[lowerContrastIndex] ?? 1;
-  return whiteLowerContrast > blackLowerContrast ? "dark" : "light";
 }
 
 const statsMediaColors: Record<string, string> = {
@@ -1785,7 +1677,7 @@ function PosterCard({
               {posterDate && <time>{posterDate}</time>}
             </span>
           )}
-          {item.status !== "completed" && progress > 0 && (
+          {item.status !== "completed" && (progress > 0 || showQuickProgress) && (
             <span className="posterProgress" aria-hidden="true">
               <span style={{ width: `${progress}%` }} />
             </span>
@@ -1811,7 +1703,11 @@ function PosterCard({
         )}
         <span className="posterSummary">
           {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
-          {item.status === "completed" ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</> : getShortProgress(item)}
+          {item.status === "completed"
+            ? <>{statusLabels.completed}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</>
+            : showQuickProgress
+              ? <PosterProgressValue item={item} />
+              : getShortProgress(item)}
         </span>
         {showQuickProgress && (
           <button
@@ -1827,6 +1723,21 @@ function PosterCard({
       </div>
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
+  );
+}
+
+function PosterProgressValue({ item }: { item: LibraryItem }) {
+  return (
+    <span className="posterProgressValue">
+      <span>{getProgressUnit(item)}</span>
+      <NumberFlow format={{ useGrouping: false }} value={item.progress} willChange />
+      {item.total !== null && (
+        <>
+          <span>/</span>
+          <NumberFlow format={{ useGrouping: false }} value={item.total} />
+        </>
+      )}
+    </span>
   );
 }
 
@@ -1965,6 +1876,7 @@ function DetailScreen({
         metadata={item}
         originalTitle={item.original_title}
         posterUrl={item.poster_url}
+        scoreSummary={<HeroScoreSummary item={item} personalScore={latest?.score ?? null} />}
         title={item.title}
         onReadMore={() => setSynopsisOpen(true)}
       />
@@ -2026,8 +1938,6 @@ function DetailScreen({
             </div>
           </dl>
         </section>
-
-        <ScoreSection item={item} personalScore={latest?.score ?? null} />
 
         {!!characters.length && <CharacterSection characters={characters} />}
       </div>
@@ -2260,7 +2170,7 @@ function CharacterSection({ characters }: { characters: CharacterCredit[] }) {
   );
 }
 
-function ScoreSection({ item, personalScore }: { item: LibraryItem; personalScore: number | null }) {
+function HeroScoreSummary({ item, personalScore }: { item: LibraryItem; personalScore: number | null }) {
   const communityScore = item.average_score === null
     ? null
     : item.average_score > 10
@@ -2268,21 +2178,10 @@ function ScoreSection({ item, personalScore }: { item: LibraryItem; personalScor
       : item.average_score;
   const source = providerNames[item.provider] ?? item.provider;
   return (
-    <section className="scoreSection detailSection">
-      <h2>점수</h2>
-      <div className="scoreCards">
-        <article>
-          <span>{source} 점수</span>
-          <strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong>
-          <em>/ 10</em>
-        </article>
-        <article>
-          <span>내 점수</span>
-          <strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong>
-          <em>/ 10</em>
-        </article>
-      </div>
-    </section>
+    <div aria-label="점수" className="heroScores">
+      <span><em>{source}</em><strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong><small>/ 10</small></span>
+      <span><em>내 점수</em><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
+    </div>
   );
 }
 
