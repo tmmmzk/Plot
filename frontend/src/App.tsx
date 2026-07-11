@@ -2122,7 +2122,7 @@ function activityEventText(event: TrackingEvent, item: LibraryItem) {
   }
   if (event.kind === "progress_changed") {
     const unit = getProgressUnit(item);
-    if (item.media_type === "tv" || item.media_type === "anime") return `에피소드를 ${to}까지 봤어요`;
+    if (item.media_type === "tv" || item.media_type === "anime") return `에피소드 ${to}까지 봤어요`;
     if (item.media_type === "manga" || item.media_type === "comic") return `${unit} ${to}까지 읽었어요`;
     if (item.media_type === "book") return `${to}페이지까지 읽었어요`;
     if (item.media_type === "game") return `플레이 시간을 ${to}시간으로 변경했어요`;
