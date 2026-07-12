@@ -2183,7 +2183,6 @@ function DetailScreen({
                     <span className="recordStatusBadge" data-status={entry.status}>{getStatusLabel(entry.status)}</span>
                   </header>
                   <div className="gameRecordMetric">
-                    <span className="gameRecordMetricLabel">플레이 시간</span>
                     <p className="gamePlaytimeValue"><strong>{formatHourValue(entry.progress)}</strong><small>시간</small></p>
                   </div>
                   <div className="gameRecordFoot">

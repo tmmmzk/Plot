@@ -6,7 +6,7 @@
   --detail-card-radius: 18px;
   --detail-media-radius: 14px;
   --detail-control-radius: 12px;
-  --detail-card-min-height: 144px;
+  --detail-card-min-height: 112px;
   --detail-card-surface: rgba(255, 255, 255, 0.88);
   --detail-font-display: 32px;
   --detail-font-copy: 16px;
@@ -646,13 +646,6 @@ button.heroScoreCard.personal:focus-visible {
   align-content: end;
   gap: var(--space-half);
   min-width: 0;
-}
-
-.gameRecordMetricLabel {
-  color: var(--muted);
-  font-size: var(--detail-font-label);
-  font-weight: 550;
-  line-height: 1;
 }
 
 .gamePlaytimeValue {
