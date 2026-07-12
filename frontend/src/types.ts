@@ -6,6 +6,28 @@ export type User = {
   is_superuser: boolean;
 };
 
+export type LoginResult = User | { requires_two_factor: true };
+
+export type Passkey = {
+  id: number;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  backed_up: boolean;
+};
+
+export type SecurityStatus = {
+  totp_enabled: boolean;
+  recovery_codes_remaining: number;
+  passkeys: Passkey[];
+};
+
+export type TotpSetup = {
+  secret: string;
+  provisioning_uri: string;
+  qr_code_data_url: string;
+};
+
 export type UserPreferences = {
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";

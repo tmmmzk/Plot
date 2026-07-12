@@ -530,6 +530,39 @@
   text-underline-offset: 3px;
 }
 
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.authDivider::before,
+.authDivider::after {
+  flex: 1;
+  height: 1px;
+  background: #d9dbe0;
+  content: "";
+}
+.passkeyLoginButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  border: 1px solid #d3d5db;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.passkeyLoginButton:hover:not(:disabled) {
+  border-color: #b9bdc6;
+  background: #eceef1;
+}
+
 .serviceErrorPanel {
   color: var(--text);
   font-size: 14px;

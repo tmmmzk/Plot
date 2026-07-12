@@ -1,7 +1,11 @@
 import base64
 import io
 import json
+from datetime import datetime, timedelta, timezone as datetime_timezone
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import pyotp
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -13,7 +17,13 @@ from django.utils import timezone
 
 from apps.media.models import MediaItem, TrackingEntry
 
-from .models import UserPreferences
+from .models import PasskeyCredential, UserPreferences, UserSecurity
+from .security import (
+    TotpVerificationResult,
+    encrypt_secret,
+    matching_totp_timecode,
+    verify_totp_for_security,
+)
 
 
 def make_image_bytes(image_format: str = "PNG", size: tuple[int, int] = (480, 320)) -> bytes:
@@ -250,6 +260,166 @@ class LoginThrottleTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["username"], "legacy-user")
+
+
+class AccountSecurityApiTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="secure-user",
+            email="secure@example.com",
+            password="Strong-pass-123",
+        )
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+        self.refresh_csrf()
+
+    def refresh_csrf(self):
+        self.client.get("/api/auth/csrf")
+        self.csrf = self.client.cookies["csrftoken"].value
+
+    def post(self, path: str, payload: dict | None = None):
+        return self.client.post(
+            path,
+            data=json.dumps(payload or {}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+    def test_totp_setup_forces_second_factor_and_consumes_recovery_code(self):
+        setup = self.post("/api/auth/security/totp/setup", {"current_password": "Strong-pass-123"})
+        self.assertEqual(setup.status_code, 200)
+        self.assertTrue(setup.json()["qr_code_data_url"].startswith("data:image/png;base64,"))
+        self.assertEqual(self.post("/api/auth/security/totp/confirm", {"code": "000000"}).status_code, 400)
+
+        secret = setup.json()["secret"]
+        confirmation_code = pyotp.TOTP(secret).now()
+        confirmed = self.post("/api/auth/security/totp/confirm", {"code": confirmation_code})
+        self.assertEqual(confirmed.status_code, 200)
+        recovery_codes = confirmed.json()["recovery_codes"]
+        self.assertEqual(len(recovery_codes), 8)
+        self.assertEqual(self.client.get("/api/auth/security").json()["recovery_codes_remaining"], 8)
+
+        self.client.post("/api/auth/logout", HTTP_X_CSRFTOKEN=self.csrf)
+        self.refresh_csrf()
+        password_login = self.post(
+            "/api/auth/login",
+            {"email": self.user.email, "password": "Strong-pass-123"},
+        )
+        self.assertEqual(password_login.status_code, 200)
+        self.assertEqual(password_login.json(), {"requires_two_factor": True})
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+        for _ in range(6):
+            reused = self.post("/api/auth/two-factor", {"code": confirmation_code})
+            self.assertEqual(reused.status_code, 409)
+            self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
+
+        completed = self.post("/api/auth/two-factor", {"code": recovery_codes[0]})
+        self.assertEqual(completed.status_code, 200)
+        self.assertTrue(completed.json()["used_recovery_code"])
+        self.assertEqual(self.client.get("/api/auth/security").json()["recovery_codes_remaining"], 7)
+
+    def test_passkey_registration_and_passwordless_login_flow(self):
+        wrong_password = self.post(
+            "/api/auth/security/passkeys/register/options",
+            {"current_password": "wrong"},
+        )
+        self.assertEqual(wrong_password.status_code, 400)
+        options = self.post(
+            "/api/auth/security/passkeys/register/options",
+            {"current_password": "Strong-pass-123"},
+        )
+        self.assertEqual(options.status_code, 200)
+        self.assertEqual(options.json()["authenticatorSelection"]["residentKey"], "required")
+
+        verification = SimpleNamespace(
+            credential_id=b"credential-id",
+            credential_public_key=b"public-key",
+            sign_count=0,
+            credential_device_type=SimpleNamespace(value="multi_device"),
+            credential_backed_up=True,
+        )
+        with patch("apps.core.security_api.verify_registration_response", return_value=verification):
+            registered = self.post(
+                "/api/auth/security/passkeys/register",
+                {
+                    "name": "테스트 패스키",
+                    "credential": {"id": "ignored", "response": {"transports": ["internal"]}},
+                },
+            )
+        self.assertEqual(registered.status_code, 200)
+        passkey = PasskeyCredential.objects.get(user=self.user)
+        self.assertEqual(passkey.name, "테스트 패스키")
+
+        login_client = Client(enforce_csrf_checks=True)
+        login_client.get("/api/auth/csrf")
+        csrf = login_client.cookies["csrftoken"].value
+        login_options = login_client.post(
+            "/api/auth/passkeys/login/options",
+            data="{}",
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(login_options.status_code, 200)
+        encoded_id = base64.urlsafe_b64encode(b"credential-id").rstrip(b"=").decode("ascii")
+        authentication = SimpleNamespace(
+            new_sign_count=1,
+            credential_device_type=SimpleNamespace(value="multi_device"),
+            credential_backed_up=True,
+        )
+        with patch("apps.core.security_api.verify_authentication_response", return_value=authentication):
+            logged_in = login_client.post(
+                "/api/auth/passkeys/login",
+                data=json.dumps({"credential": {"id": encoded_id, "rawId": encoded_id}}),
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=csrf,
+            )
+        self.assertEqual(logged_in.status_code, 200)
+        self.assertEqual(logged_in.json()["email"], self.user.email)
+        passkey.refresh_from_db()
+        self.assertEqual(passkey.sign_count, 1)
+        self.assertIsNotNone(passkey.last_used_at)
+
+        deleted = self.client.delete(
+            f"/api/auth/security/passkeys/{passkey.id}",
+            data=json.dumps({"current_password": "Strong-pass-123"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(deleted.json()["passkeys"], [])
+
+
+class TotpVerificationTests(TestCase):
+    def test_previous_window_setup_records_the_matched_window_and_current_code_remains_valid(self):
+        user = get_user_model().objects.create_user(
+            username="totp-boundary-user",
+            email="totp-boundary@example.com",
+            password="Strong-pass-123",
+        )
+        secret = pyotp.random_base32()
+        reference = datetime(2026, 1, 1, 0, 0, 1, tzinfo=datetime_timezone.utc)
+        totp = pyotp.TOTP(secret)
+        current_timecode = totp.timecode(reference)
+        previous_code = totp.at(reference - timedelta(seconds=totp.interval))
+        matched_timecode = matching_totp_timecode(secret, previous_code, at_time=reference)
+
+        self.assertEqual(matched_timecode, current_timecode - 1)
+        security = UserSecurity.objects.create(
+            user=user,
+            totp_secret_encrypted=encrypt_secret(secret),
+            totp_confirmed_at=timezone.now(),
+            totp_last_used_timecode=matched_timecode,
+        )
+        current_code = totp.at(reference)
+        self.assertEqual(
+            verify_totp_for_security(security, current_code, at_time=reference),
+            TotpVerificationResult.VALID,
+        )
+        self.assertEqual(
+            verify_totp_for_security(security, current_code, at_time=reference),
+            TotpVerificationResult.REUSED,
+        )
 
 
 @override_settings(TRACKIT_ALLOW_REGISTRATION=True)

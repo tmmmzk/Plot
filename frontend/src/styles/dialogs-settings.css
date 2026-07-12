@@ -470,11 +470,11 @@
 }
 
 .passwordChangeForm button {
-  justify-self: start;
+  justify-self: end;
   width: auto;
   min-width: 92px;
-  min-height: 46px;
-  padding: 0 18px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 0;
   border-radius: 14px;
   background: var(--text);
@@ -579,6 +579,208 @@
   margin-right: 7px;
 }
 .avatarActions .avatarRemove {
+  color: var(--danger-text);
+}
+
+.securitySettings {
+  gap: 16px;
+}
+.settingsSectionHeadingCopy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.securityBadge {
+  align-self: flex-start;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #e4f4e8;
+  color: #23713a;
+  font-size: 11px;
+  font-weight: 700;
+}
+.credentialUsername {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.settingsDescription,
+.settingsMuted,
+.totpSetup p,
+.recoveryCodes p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.securityActionForm,
+.passkeyAddForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.securityActionForm.compact {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.securityActionForm label,
+.passkeyAddForm label,
+.totpSetup label {
+  display: grid;
+  gap: 7px;
+}
+.securityActionForm label > span,
+.passkeyAddForm label > span,
+.totpSetup label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.securityActionForm input,
+.passkeyAddForm input,
+.totpSetup input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.securityActionForm > button,
+.securityButtons button,
+.passkeyAddForm > button,
+.totpSetup button,
+.recoveryCodes > button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.passkeyAddForm > button svg {
+  margin-right: 8px;
+}
+.securityButtons {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.securityButtons .dangerButton {
+  background: #f8e8e8;
+  color: var(--danger-text);
+}
+.totpSetup {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.totpSetup > img {
+  display: block;
+  width: 180px;
+  height: 180px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+}
+.totpSetup > div {
+  display: grid;
+  gap: 12px;
+}
+.totpSetup code {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 12px;
+}
+.totpSetup button {
+  justify-self: start;
+}
+.recoveryCodes {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.recoveryCodesCopy {
+  display: grid;
+  gap: 4px;
+}
+.recoveryCodesCopy > strong {
+  font-size: 14px;
+}
+.recoveryCodesList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 18px;
+}
+.recoveryCodes code {
+  font-size: 13px;
+}
+.recoveryCodes > button {
+  justify-self: end;
+}
+.passkeyAddForm {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.passkeyList {
+  display: grid;
+  gap: 8px;
+}
+.passkeyRow {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 40px;
+  gap: 12px;
+  align-items: center;
+  min-height: 62px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+.passkeyIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--accent-strong);
+}
+.passkeyRow > div {
+  display: grid;
+  gap: 3px;
+}
+.passkeyRow strong {
+  font-size: 14px;
+}
+.passkeyRow div span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.passkeyRow > button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+}
+.passkeyRow > button:hover:not(:disabled) {
+  background: #f8e8e8;
   color: var(--danger-text);
 }
 

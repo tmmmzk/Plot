@@ -1,3 +1,5 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
 
@@ -8,6 +10,10 @@ def default_home_sections() -> list[dict[str, object]]:
         {"key": "planned", "limit": 12},
         {"key": "recent", "limit": 12},
     ]
+
+
+def default_webauthn_user_handle() -> str:
+    return secrets.token_hex(32)
 
 
 class UserPreferences(models.Model):
@@ -80,3 +86,57 @@ class UserPreferences(models.Model):
 def get_user_preferences(user) -> UserPreferences:
     preferences, _ = UserPreferences.objects.get_or_create(user=user)
     return preferences
+
+
+class UserSecurity(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name="trackit_security",
+        on_delete=models.CASCADE,
+    )
+    webauthn_user_handle = models.CharField(
+        max_length=64,
+        unique=True,
+        default=default_webauthn_user_handle,
+        editable=False,
+    )
+    totp_secret_encrypted = models.TextField(blank=True)
+    totp_confirmed_at = models.DateTimeField(null=True, blank=True)
+    totp_last_used_timecode = models.BigIntegerField(default=-1)
+    recovery_code_hashes = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def totp_enabled(self) -> bool:
+        return bool(self.totp_secret_encrypted and self.totp_confirmed_at)
+
+    def __str__(self) -> str:
+        return f"Security settings for {self.user}"
+
+
+class PasskeyCredential(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="trackit_passkeys",
+        on_delete=models.CASCADE,
+    )
+    credential_id = models.BinaryField(unique=True, editable=False)
+    public_key = models.BinaryField(editable=False)
+    sign_count = models.BigIntegerField(default=0)
+    name = models.CharField(max_length=80)
+    transports = models.JSONField(default=list, blank=True)
+    device_type = models.CharField(max_length=32, blank=True)
+    backed_up = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.name} for {self.user}"
+
+
+def get_user_security(user) -> UserSecurity:
+    security, _ = UserSecurity.objects.get_or_create(user=user)
+    return security

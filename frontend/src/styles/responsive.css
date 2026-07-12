@@ -444,6 +444,22 @@
     align-items: center;
     flex-direction: row;
   }
+
+  .securityActionForm,
+  .securityActionForm.compact,
+  .passkeyAddForm,
+  .totpSetup {
+    grid-template-columns: 1fr;
+  }
+
+  .totpSetup > img {
+    width: 160px;
+    height: 160px;
+  }
+
+  .recoveryCodesList {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 520px) {

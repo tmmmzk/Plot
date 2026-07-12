@@ -21,6 +21,7 @@ from ninja.security import django_auth
 from ninja.utils import check_csrf
 
 from .models import UserPreferences, get_user_preferences
+from .security import begin_two_factor_login, totp_is_enabled
 
 router = Router(tags=["auth"])
 User = get_user_model()
@@ -431,7 +432,7 @@ def register(request, payload: RegisterIn):
     return user_payload(user)
 
 
-@router.post("/auth/login", response=UserOut, auth=None)
+@router.post("/auth/login", auth=None)
 def login_view(request, payload: LoginIn):
     require_csrf(request)
     email = payload.email.strip().lower()
@@ -464,6 +465,9 @@ def login_view(request, payload: LoginIn):
         record_failed_login(attempt_key)
         raise HttpError(401, "이메일 또는 비밀번호가 올바르지 않습니다")
     clear_failed_logins(attempt_key)
+    if totp_is_enabled(user):
+        begin_two_factor_login(request, user)
+        return {"requires_two_factor": True}
     login(request, user)
     return user_payload(user)
 

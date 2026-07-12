@@ -1,0 +1,85 @@
+type JsonObject = Record<string, unknown>;
+
+function decodeBase64Url(value: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const binary = window.atob(value.replace(/-/g, "+").replace(/_/g, "/") + padding);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes.buffer;
+}
+
+function encodeBase64Url(value: ArrayBuffer): string {
+  const bytes = new Uint8Array(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function ensurePasskeySupport() {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    throw new Error("이 브라우저에서는 패스키를 사용할 수 없습니다");
+  }
+}
+
+export async function createPasskey(options: JsonObject): Promise<JsonObject> {
+  ensurePasskeySupport();
+  const user = options.user as JsonObject;
+  const excludeCredentials = (options.excludeCredentials as JsonObject[] | undefined) ?? [];
+  const publicKey = {
+    ...options,
+    challenge: decodeBase64Url(String(options.challenge)),
+    user: { ...user, id: decodeBase64Url(String(user.id)) },
+    excludeCredentials: excludeCredentials.map((credential) => ({
+      ...credential,
+      id: decodeBase64Url(String(credential.id))
+    }))
+  } as PublicKeyCredentialCreationOptions;
+  const credential = await navigator.credentials.create({ publicKey });
+  if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAttestationResponse)) {
+    throw new Error("패스키 등록이 취소되었거나 응답이 올바르지 않습니다");
+  }
+  return {
+    id: credential.id,
+    rawId: encodeBase64Url(credential.rawId),
+    type: credential.type,
+    authenticatorAttachment: credential.authenticatorAttachment,
+    clientExtensionResults: credential.getClientExtensionResults(),
+    response: {
+      attestationObject: encodeBase64Url(credential.response.attestationObject),
+      clientDataJSON: encodeBase64Url(credential.response.clientDataJSON),
+      transports: credential.response.getTransports()
+    }
+  };
+}
+
+export async function authenticateWithPasskey(options: JsonObject): Promise<JsonObject> {
+  ensurePasskeySupport();
+  const allowCredentials = (options.allowCredentials as JsonObject[] | undefined) ?? [];
+  const publicKey = {
+    ...options,
+    challenge: decodeBase64Url(String(options.challenge)),
+    allowCredentials: allowCredentials.map((credential) => ({
+      ...credential,
+      id: decodeBase64Url(String(credential.id))
+    }))
+  } as PublicKeyCredentialRequestOptions;
+  const credential = await navigator.credentials.get({ publicKey });
+  if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAssertionResponse)) {
+    throw new Error("패스키 로그인이 취소되었거나 응답이 올바르지 않습니다");
+  }
+  return {
+    id: credential.id,
+    rawId: encodeBase64Url(credential.rawId),
+    type: credential.type,
+    authenticatorAttachment: credential.authenticatorAttachment,
+    clientExtensionResults: credential.getClientExtensionResults(),
+    response: {
+      authenticatorData: encodeBase64Url(credential.response.authenticatorData),
+      clientDataJSON: encodeBase64Url(credential.response.clientDataJSON),
+      signature: encodeBase64Url(credential.response.signature),
+      userHandle: credential.response.userHandle ? encodeBase64Url(credential.response.userHandle) : null
+    }
+  };
+}

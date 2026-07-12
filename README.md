@@ -26,6 +26,23 @@ Open:
 The first registered user becomes staff and superuser. After that,
 registration is closed unless `TRACKIT_ALLOW_REGISTRATION=true`.
 
+## Account security
+
+Account settings support authenticator-app 2FA (TOTP), one-time recovery
+codes, and passwordless passkeys. TOTP secrets are encrypted with
+`TRACKIT_CREDENTIAL_SECRET`; keep that value stable and backed up.
+
+Passkeys work on `localhost` during development. For a production deployment,
+serve the app over HTTPS and set both values to the public address:
+
+```dotenv
+TRACKIT_WEBAUTHN_RP_ID=trackit.example.com
+TRACKIT_WEBAUTHN_ORIGIN=https://trackit.example.com
+```
+
+The relying-party ID is a hostname without a scheme or port. The origin must
+include the scheme and any non-default port.
+
 ## Provider Settings
 
 Seeded providers:
