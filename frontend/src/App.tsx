@@ -456,7 +456,6 @@ function SidebarProfile({ avatar, username }: { avatar: string; username: string
       </button>
       {open && (
         <div className="profileFlyout">
-          <div className="profileFlyoutIdentity"><UserAvatar avatar={avatar} username={username} /><strong>{username}</strong></div>
           <button className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} type="button"><FontAwesomeIcon icon={faArrowRightFromBracket} />로그아웃</button>
           {logoutMutation.error && <span className="profileMenuError">{logoutMutation.error.message}</span>}
         </div>

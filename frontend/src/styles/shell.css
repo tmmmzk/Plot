@@ -135,20 +135,6 @@
     both;
 }
 
-.profileFlyoutIdentity {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  padding: 8px 9px 12px;
-}
-
-.profileFlyoutIdentity strong {
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .profileFlyout > button {
   display: flex;
   align-items: center;
