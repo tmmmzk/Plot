@@ -109,6 +109,42 @@ class MediaApiTests(TestCase):
         response = other_client.get(f"/api/media/library/{self.entry.id}")
         self.assertEqual(response.status_code, 404)
 
+    @patch("apps.media.api.fetch_provider_detail", return_value={})
+    def test_library_item_can_be_opened_by_stable_slug(self, fetch_detail):
+        second = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            playthrough=2,
+            status="completed",
+        )
+
+        response = self.client.get(f"/api/media/library/by-slug/book/{self.media.slug}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["id"], second.id)
+        self.assertEqual(response.json()["slug"], "a-book")
+
+        other_client = Client()
+        other_client.force_login(self.other_user)
+        self.assertEqual(
+            other_client.get(f"/api/media/library/by-slug/book/{self.media.slug}").status_code,
+            404,
+        )
+
+    def test_media_slugs_are_readable_and_unique_within_a_media_type(self):
+        same_title = MediaItem.objects.create(
+            media_type="book",
+            title="A Book",
+            release_year=2024,
+            primary_provider="open-library",
+            primary_provider_id="/works/OL2W",
+        )
+        other_type = MediaItem.objects.create(media_type="movie", title="A Book")
+
+        self.assertEqual(self.media.slug, "a-book")
+        self.assertEqual(same_title.slug, "a-book-2024")
+        self.assertEqual(other_type.slug, "a-book")
+
     def test_existing_shared_media_is_not_overwritten_by_add_payload(self):
         response = self.add_entry(
             {

@@ -137,6 +137,7 @@ export type MediaMetadata = {
 export type LibraryItem = {
   id: number;
   media_id: number;
+  slug: string;
   title: string;
   original_title: string;
   media_type: string;

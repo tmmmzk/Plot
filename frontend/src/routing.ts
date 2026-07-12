@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { MediaMetadata, MediaType, SearchResult } from "./types";
+import type { LibraryItem, MediaMetadata, MediaType, SearchResult } from "./types";
 
 export type SettingsTab = "account" | "general" | "providers" | "advanced" | "info";
 
 export type Screen =
   | { kind: "home" }
   | { kind: "category"; mediaType: MediaType }
-  | { kind: "detail"; entryId: number }
+  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string }
   | { kind: "catalog"; result: SearchResult }
   | { kind: "search"; query: string; mediaType: MediaType | "" }
   | { kind: "stats" }
@@ -60,6 +60,25 @@ function decodeSegment(value: string | undefined) {
   }
 }
 
+function titleSlug(value: string) {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "") || "detail";
+}
+
+export function detailScreenForItem(
+  item: Pick<LibraryItem, "id" | "media_type" | "slug">
+): Screen {
+  return {
+    kind: "detail",
+    entryId: item.id,
+    mediaType: item.media_type as MediaType,
+    slug: item.slug
+  };
+}
+
 export function screenFromLocation(): Screen {
   const state = window.history.state as { screen?: Screen } | null;
   if (state?.screen?.kind === "catalog") return state.screen;
@@ -72,6 +91,8 @@ export function screenFromLocation(): Screen {
   }
   if (parts[0] === "library") {
     const type = mediaType(parts[1]);
+    const slug = decodeSegment(parts[2]);
+    if (type && slug) return { kind: "detail", mediaType: type, slug };
     if (type) return { kind: "category", mediaType: type };
   }
   if (parts[0] === "search") {
@@ -87,6 +108,7 @@ export function screenFromLocation(): Screen {
     const providerId = decodeSegment(parts[3]);
     if (type && providerKey && providerId) {
       const parsedYear = Number(url.searchParams.get("year"));
+      const pathTitle = decodeSegment(parts[4]);
       return {
         kind: "catalog",
         result: {
@@ -94,7 +116,7 @@ export function screenFromLocation(): Screen {
           provider_name: url.searchParams.get("providerName") || providerKey,
           provider_id: providerId,
           media_type: type,
-          title: url.searchParams.get("title") || "상세 정보",
+          title: pathTitle.replace(/-/g, " ") || url.searchParams.get("title") || "상세 정보",
           subtitle: url.searchParams.get("subtitle") || "",
           year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
           poster_url: url.searchParams.get("poster") || "",
@@ -106,6 +128,12 @@ export function screenFromLocation(): Screen {
       };
     }
   }
+  const rootType = mediaType(parts[0]);
+  if (rootType) {
+    const slug = decodeSegment(parts[1]);
+    if (slug) return { kind: "detail", mediaType: rootType, slug };
+    return { kind: "category", mediaType: rootType };
+  }
   if (parts[0] === "stats") return { kind: "stats" };
   if (parts[0] === "settings") {
     const tab = settingsTabs.has(parts[1] as SettingsTab) ? parts[1] as SettingsTab : "account";
@@ -116,8 +144,13 @@ export function screenFromLocation(): Screen {
 
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
-  if (screen.kind === "category") return `/library/${screen.mediaType}`;
-  if (screen.kind === "detail") return `/library/entry/${screen.entryId}`;
+  if (screen.kind === "category") return `/${screen.mediaType}`;
+  if (screen.kind === "detail") {
+    if (screen.mediaType && screen.slug) {
+      return `/${screen.mediaType}/${encodeURIComponent(screen.slug)}`;
+    }
+    return `/library/entry/${screen.entryId}`;
+  }
   if (screen.kind === "stats") return "/stats";
   if (screen.kind === "settings") return `/settings/${screen.tab}`;
   if (screen.kind === "search") {
@@ -126,15 +159,7 @@ export function screenPath(screen: Screen) {
     return `/search?${params.toString()}`;
   }
   const { result } = screen;
-  const params = new URLSearchParams();
-  if (result.title) params.set("title", result.title);
-  if (result.subtitle) params.set("subtitle", result.subtitle);
-  if (result.poster_url) params.set("poster", result.poster_url);
-  if (result.external_url) params.set("external", result.external_url);
-  if (result.provider_name) params.set("providerName", result.provider_name);
-  if (result.year) params.set("year", String(result.year));
-  const query = params.size ? `?${params.toString()}` : "";
-  return `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}${query}`;
+  return `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
 }
 
 export function useScreenNavigation() {

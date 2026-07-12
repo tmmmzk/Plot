@@ -1,5 +1,38 @@
 from django.conf import settings
 from django.db import models
+from django.utils.text import slugify
+
+
+def next_media_slug(instance: "MediaItem") -> str:
+    base = slugify(instance.title, allow_unicode=True)[:220].strip("-")
+    if not base:
+        base = slugify(
+            f"{instance.primary_provider}-{instance.primary_provider_id}",
+            allow_unicode=True,
+        )[:220].strip("-") or "untitled"
+
+    suffixes = [""]
+    if instance.release_year:
+        suffixes.append(f"-{instance.release_year}")
+    if instance.primary_provider:
+        suffixes.append(f"-{slugify(instance.primary_provider)}")
+    provider_id = slugify(instance.primary_provider_id, allow_unicode=True)[:40]
+    if instance.primary_provider and provider_id:
+        suffixes.append(f"-{slugify(instance.primary_provider)}-{provider_id}")
+
+    existing = MediaItem.objects.filter(media_type=instance.media_type).exclude(pk=instance.pk)
+    for suffix in suffixes:
+        candidate = f"{base}{suffix}"[:280].strip("-")
+        if candidate and not existing.filter(slug=candidate).exists():
+            return candidate
+
+    index = 2
+    while True:
+        suffix = f"-{index}"
+        candidate = f"{base[:280 - len(suffix)]}{suffix}".strip("-")
+        if not existing.filter(slug=candidate).exists():
+            return candidate
+        index += 1
 
 
 class MediaItem(models.Model):
@@ -15,6 +48,7 @@ class MediaItem(models.Model):
 
     media_type = models.CharField(max_length=20, choices=MediaType.choices)
     title = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=280, allow_unicode=True)
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)
@@ -31,6 +65,10 @@ class MediaItem(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
+                fields=["media_type", "slug"],
+                name="unique_media_type_slug",
+            ),
+            models.UniqueConstraint(
                 fields=["primary_provider", "primary_provider_id", "media_type"],
                 name="unique_primary_provider_item",
                 condition=~models.Q(primary_provider="") & ~models.Q(primary_provider_id=""),
@@ -39,6 +77,11 @@ class MediaItem(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = next_media_slug(self)
+        return super().save(*args, **kwargs)
 
 
 class MediaExternalId(models.Model):

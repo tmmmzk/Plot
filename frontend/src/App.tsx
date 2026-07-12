@@ -86,7 +86,7 @@ import {
 } from "./api";
 import { CLIENT_CACHE_TTL_HOURS, CLIENT_CACHE_TTL_MS, clearClientImageCaches } from "./cache";
 import { DialogFrame } from "./DialogFrame";
-import { authModeFromLocation, navigateToAuth, type SettingsTab, useScreenNavigation } from "./routing";
+import { authModeFromLocation, detailScreenForItem, navigateToAuth, type SettingsTab, useScreenNavigation } from "./routing";
 import type {
   CharacterCredit,
   HomeSectionKey,
@@ -288,6 +288,20 @@ function App() {
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: listLibrary, enabled: !!meQuery.data });
   const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, enabled: !!meQuery.data });
   const { navigate, screen } = useScreenNavigation();
+  const allLibraryEntries = libraryQuery.data ?? [];
+  const library = getLatestEntriesByMedia(allLibraryEntries);
+  const catalogExisting = screen.kind === "catalog"
+    ? library.find(
+      (item) => item.provider === screen.result.provider_key
+        && item.provider_id === screen.result.provider_id
+        && item.media_type === screen.result.media_type
+    )
+    : undefined;
+  const detailEntry = screen.kind === "detail"
+    ? screen.entryId
+      ? allLibraryEntries.find((item) => item.id === screen.entryId)
+      : library.find((item) => item.media_type === screen.mediaType && item.slug === screen.slug)
+    : undefined;
 
   useEffect(() => {
     if (meQuery.data && (window.location.pathname === "/login" || window.location.pathname === "/register")) {
@@ -301,6 +315,26 @@ function App() {
     }
   }, [meQuery.data, navigate, screen]);
 
+  useEffect(() => {
+    if (screen.kind !== "detail" || !detailEntry || !libraryQuery.data) return;
+    if (screen.entryId && screen.slug && !window.location.pathname.startsWith("/library/")) return;
+    navigate(detailScreenForItem(detailEntry), true);
+  }, [detailEntry, libraryQuery.data, navigate, screen]);
+
+  useEffect(() => {
+    if (screen.kind === "category" && window.location.pathname.startsWith("/library/")) {
+      navigate(screen, true);
+    }
+  }, [navigate, screen]);
+
+  useEffect(() => {
+    if (screen.kind === "catalog" && catalogExisting) {
+      navigate(detailScreenForItem(catalogExisting), true);
+    } else if (screen.kind === "catalog" && window.location.pathname.startsWith("/catalog/")) {
+      navigate(screen, true);
+    }
+  }, [catalogExisting, navigate, screen]);
+
   if (meQuery.isLoading) {
     return <BootScreen />;
   }
@@ -313,13 +347,26 @@ function App() {
     return <AuthScreen />;
   }
 
-  const allLibraryEntries = libraryQuery.data ?? [];
-  const library = getLatestEntriesByMedia(allLibraryEntries);
   const preferences = preferencesQuery.data ?? defaultPreferences;
   const counts = getMediaCounts(library);
-  const openDetail = (entryId: number) => navigate({ kind: "detail", entryId });
+  const openDetail = (entryId: number, entry?: LibraryItem) => {
+    const target = entry ?? allLibraryEntries.find((item) => item.id === entryId);
+    navigate(target ? detailScreenForItem(target) : { kind: "detail", entryId });
+  };
+  const openCatalog = (result: SearchResult) => {
+    const existing = library.find(
+      (item) => item.provider === result.provider_key
+        && item.provider_id === result.provider_id
+        && item.media_type === result.media_type
+    );
+    if (existing) {
+      openDetail(existing.id, existing);
+      return;
+    }
+    navigate({ kind: "catalog", result });
+  };
   const detailMediaType = screen.kind === "detail"
-    ? allLibraryEntries.find((item) => item.id === screen.entryId)?.media_type
+    ? detailEntry?.media_type ?? screen.mediaType
     : screen.kind === "catalog"
       ? screen.result.media_type
       : "";
@@ -388,11 +435,11 @@ function App() {
               mediaType={screen.mediaType}
               preferences={preferences}
               query={screen.query}
-              onOpenCatalog={(result) => navigate({ kind: "catalog", result })}
+              onOpenCatalog={openCatalog}
               onOpenDetail={openDetail}
             />
           )}
-          {screen.kind === "catalog" && (
+          {screen.kind === "catalog" && !catalogExisting && (
             <CatalogDetailScreen
               library={library}
               preferences={preferences}
@@ -400,14 +447,26 @@ function App() {
               onOpenDetail={openDetail}
             />
           )}
-          {screen.kind === "detail" && (
+          {screen.kind === "detail" && detailEntry && (
             <DetailScreen
-              entryId={screen.entryId}
+              entryId={detailEntry.id}
               preferences={preferences}
-              onOpenCatalog={(result) => navigate({ kind: "catalog", result })}
-              onEntryChanged={(nextEntryId) => nextEntryId === null
+              onOpenCatalog={openCatalog}
+              onEntryChanged={(nextEntry) => nextEntry === null
                 ? navigate({ kind: "home" }, true)
-                : navigate({ kind: "detail", entryId: nextEntryId }, true)}
+                : navigate(detailScreenForItem(nextEntry), true)}
+            />
+          )}
+          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <Notice>상세 정보를 불러오는 중입니다.</Notice>}
+          {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice tone="danger">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
+          {screen.kind === "catalog" && catalogExisting && (
+            <DetailScreen
+              entryId={catalogExisting.id}
+              preferences={preferences}
+              onOpenCatalog={openCatalog}
+              onEntryChanged={(nextEntry) => nextEntry === null
+                ? navigate({ kind: "home" }, true)
+                : navigate(detailScreenForItem(nextEntry), true)}
             />
           )}
           {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={allLibraryEntries} />}
@@ -941,7 +1000,7 @@ function SearchScreen({
   mediaType: MediaType | "";
   library: LibraryItem[];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryItem) => void;
   preferences: UserPreferences;
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
@@ -971,7 +1030,7 @@ function SearchScreen({
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
-            const openResult = () => existing ? onOpenDetail(existing.id) : onOpenCatalog(result);
+            const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (
               <article className="searchCard" key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}>
                 <button
@@ -990,7 +1049,7 @@ function SearchScreen({
                   className="searchAction"
                   onClick={() => {
                     if (existing) {
-                      onOpenDetail(existing.id);
+                      onOpenDetail(existing.id, existing);
                       return;
                     }
                     setAddingResult(result);
@@ -1009,7 +1068,7 @@ function SearchScreen({
         <AddTrackingDialog
           preferences={preferences}
           result={addingResult}
-          onAdded={(entry) => onOpenDetail(entry.id)}
+          onAdded={(entry) => onOpenDetail(entry.id, entry)}
           onClose={() => setAddingResult(null)}
         />
       )}
@@ -1024,7 +1083,7 @@ function CatalogDetailScreen({
   result
 }: {
   library: LibraryItem[];
-  onOpenDetail: (entryId: number) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryItem) => void;
   preferences: UserPreferences;
   result: SearchResult;
 }) {
@@ -1052,7 +1111,7 @@ function CatalogDetailScreen({
     <section className="detailScreen catalogDetailScreen">
       <MediaHero
         actions={(
-          <button className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id) : setAdding(true)} type="button">
+          <button className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} type="button">
             {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />추가</>}
           </button>
         )}
@@ -1089,7 +1148,7 @@ function CatalogDetailScreen({
         <AddTrackingDialog
           preferences={preferences}
           result={enrichedResult}
-          onAdded={(entry) => onOpenDetail(entry.id)}
+          onAdded={(entry) => onOpenDetail(entry.id, entry)}
           onClose={() => setAdding(false)}
         />
       )}
@@ -1956,7 +2015,7 @@ function DetailScreen({
   preferences
 }: {
   entryId: number;
-  onEntryChanged: (nextEntryId: number | null) => void;
+  onEntryChanged: (nextEntry: LibraryItem | null) => void;
   onOpenCatalog: (result: SearchResult) => void;
   preferences: UserPreferences;
 }) {
@@ -2072,7 +2131,7 @@ function DetailScreen({
     const remaining = related.filter((entry) => entry.id !== deletedEntryId);
     setDeletedEntryIds((current) => new Set(current).add(deletedEntryId));
     if (deletedEntryId === entryId && remaining.length) {
-      onEntryChanged(remaining[0].id);
+      onEntryChanged(remaining[0]);
     } else if (deletedEntryId === entryId) {
       queryClient.removeQueries({ exact: true, queryKey: ["library", entryId] });
       onEntryChanged(null);
@@ -2195,7 +2254,7 @@ function DetailScreen({
         />
       )}
       {editingEntry && <TrackingEditDialog entry={editingEntry} initialFocus={editingFocus} preferences={preferences} onClose={closeTrackingEditor} onDeleted={handleDeleted} />}
-      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? item} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={(updated) => onEntryChanged(updated.id)} />}
+      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? item} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={onEntryChanged} />}
     </section>
   );
 }

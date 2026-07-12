@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Max
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
@@ -56,6 +57,7 @@ class CharacterOut(Schema):
 class LibraryItemOut(Schema):
     id: int
     media_id: int
+    slug: str
     title: str
     original_title: str
     media_type: str
@@ -407,6 +409,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
     return {
         "id": entry.id,
         "media_id": entry.media_id,
+        "slug": media.slug,
         "title": media.title,
         "original_title": media.original_title,
         "media_type": media.media_type,
@@ -678,6 +681,27 @@ def library(request):
         .order_by("media__title", "playthrough", "id")
     )
     return [entry_payload(entry) for entry in entries]
+
+
+@router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
+def library_detail_by_slug(request, media_type: str, slug: str):
+    if media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(404, "Library item not found")
+    entry = (
+        TrackingEntry.objects.select_related("media")
+        .filter(
+            media__media_type=media_type,
+            media__slug=slug[:280],
+            user=request.user,
+        )
+        .order_by("-playthrough", "-id")
+        .first()
+    )
+    if entry is None:
+        raise Http404("Library item not found")
+    enrich_media_for_detail(entry.media)
+    sync_entry_total(entry)
+    return entry_payload(entry)
 
 
 @router.get("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
