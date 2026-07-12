@@ -6,11 +6,13 @@ import { createPortal } from "react-dom";
 let openDialogCount = 0;
 
 export function DialogFrame({
+  backdropClassName = "",
   children,
   className,
   onClose,
   title
 }: {
+  backdropClassName?: string;
   children: ReactNode;
   className: string;
   onClose: () => void;
@@ -64,7 +66,7 @@ export function DialogFrame({
 
   return createPortal(
     <div
-      className={`modalBackdrop${closing ? " closing" : ""}`}
+      className={`modalBackdrop${backdropClassName ? ` ${backdropClassName}` : ""}${closing ? " closing" : ""}`}
       role="presentation"
       onAnimationEnd={(event) => {
         if (closing && event.currentTarget === event.target) finishClose();

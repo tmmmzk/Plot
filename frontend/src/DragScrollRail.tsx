@@ -1,3 +1,5 @@
+import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 type DragState = {
@@ -6,18 +8,46 @@ type DragState = {
   startScrollLeft: number;
 };
 
-export function DragScrollRail({ children, className, itemCount, label }: { children: ReactNode; className: string; itemCount: number; label: string }) {
+export function DragScrollRail({
+  actions,
+  children,
+  className,
+  heading,
+  headingClassName = "",
+  itemCount,
+  label
+}: {
+  actions?: ReactNode;
+  children: ReactNode;
+  className: string;
+  heading?: ReactNode;
+  headingClassName?: string;
+  itemCount: number;
+  label: string;
+}) {
   const railRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
   const [edges, setEdges] = useState({ left: false, right: false });
   const [dragging, setDragging] = useState(false);
+  const [scrollable, setScrollable] = useState(false);
 
   const updateEdges = () => {
     const rail = railRef.current;
     if (!rail) return;
     const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    setScrollable(maxScroll > 2);
     setEdges({ left: rail.scrollLeft > 2, right: rail.scrollLeft < maxScroll - 2 });
+  };
+
+  const moveByItem = (direction: -1 | 1) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const firstItem = rail.firstElementChild as HTMLElement | null;
+    const styles = window.getComputedStyle(rail);
+    const gap = Number.parseFloat(styles.columnGap || styles.gap) || 0;
+    const distance = firstItem ? firstItem.getBoundingClientRect().width + gap : rail.clientWidth * 0.8;
+    rail.scrollBy({ behavior: "smooth", left: direction * distance });
   };
 
   useEffect(() => {
@@ -61,26 +91,42 @@ export function DragScrollRail({ children, className, itemCount, label }: { chil
   };
 
   return (
-    <div className={`dragRailFrame${edges.left ? " canScrollLeft" : ""}${edges.right ? " canScrollRight" : ""}`}>
-      <div
-        aria-label={label}
-        className={`dragRail ${className}${dragging ? " dragging" : ""}`}
-        onClickCapture={(event) => {
-          if (!suppressClickRef.current) return;
-          event.preventDefault();
-          event.stopPropagation();
-          suppressClickRef.current = false;
-        }}
-        onPointerCancel={endDrag}
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onScroll={updateEdges}
-        ref={railRef}
-        role="region"
-        tabIndex={0}
-      >
-        {children}
+    <div className="dragRailGroup">
+      {(heading || actions || scrollable) && (
+        <div className={`dragRailHeader${headingClassName ? ` ${headingClassName}` : ""}`}>
+          {heading && <div className="dragRailHeading">{heading}</div>}
+          <div className="dragRailHeaderActions">
+            {actions}
+            {scrollable && (
+              <div aria-label={`${label} 이동`} className="dragRailControls" role="group">
+                <button aria-label={`${label} 이전`} disabled={!edges.left} onClick={() => moveByItem(-1)} type="button"><FontAwesomeIcon icon={faChevronLeft} /></button>
+                <button aria-label={`${label} 다음`} disabled={!edges.right} onClick={() => moveByItem(1)} type="button"><FontAwesomeIcon icon={faChevronRight} /></button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <div className={`dragRailFrame${edges.left ? " canScrollLeft" : ""}${edges.right ? " canScrollRight" : ""}`}>
+        <div
+          aria-label={label}
+          className={`dragRail ${className}${dragging ? " dragging" : ""}`}
+          onClickCapture={(event) => {
+            if (!suppressClickRef.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            suppressClickRef.current = false;
+          }}
+          onPointerCancel={endDrag}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onScroll={updateEdges}
+          ref={railRef}
+          role="region"
+          tabIndex={0}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

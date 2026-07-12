@@ -89,6 +89,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
 export function TrackingEditDialog({
   createNew = false,
   entry,
+  initialFocus = null,
   onClose,
   onDeleted,
   onSaved,
@@ -96,6 +97,7 @@ export function TrackingEditDialog({
 }: {
   createNew?: boolean;
   entry: LibraryItem;
+  initialFocus?: "score" | null;
   onClose: () => void;
   onDeleted: (entryId: number) => void;
   onSaved?: (entry: LibraryItem) => void;
@@ -135,6 +137,7 @@ export function TrackingEditDialog({
         deletePending={deleteMutation.isPending}
         error={mutation.error?.message ?? deleteMutation.error?.message}
         form={form}
+        initialFocus={initialFocus}
         mediaType={entry.media_type}
         pending={mutation.isPending}
         preferences={preferences}
@@ -196,6 +199,7 @@ function TrackingForm({
   deletePending = false,
   error,
   form,
+  initialFocus = null,
   mediaType,
   onDelete,
   onSubmit,
@@ -206,6 +210,7 @@ function TrackingForm({
   deletePending?: boolean;
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
+  initialFocus?: "score" | null;
   mediaType: string;
   onDelete?: () => void;
   onSubmit: () => void;
@@ -248,7 +253,7 @@ function TrackingForm({
       <div className={isGame ? "trackingScoreRepeatRow scoreOnly" : "trackingScoreRepeatRow"}>
         <label className="trackingScoreField">
           점수
-          <input max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+          <input autoFocus={initialFocus === "score"} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
         </label>
         {!isGame && (
           <label className="trackingRepeatField">

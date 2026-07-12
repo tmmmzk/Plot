@@ -15,24 +15,6 @@ const mediaTypeLabels: Record<string, string> = {
   boardgame: "보드게임"
 };
 
-const statusLabels: Record<string, string> = {
-  completed: "완료",
-  dropped: "그만둠",
-  in_progress: "진행 중",
-  paused: "중단",
-  planned: "계획됨"
-};
-
-const progressUnitLabels: Record<LibraryItem["progress_unit"], string> = {
-  chapter: "챕터",
-  episode: "에피소드",
-  hour: "시간",
-  issue: "권",
-  item: "개",
-  page: "페이지",
-  play: "회"
-};
-
 export type StatsDatePreferences = Pick<UserPreferences, "date_format" | "locale">;
 
 export type StatsSummaryCardsProps = {
@@ -148,7 +130,7 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
   );
 }
 
-/** One row per tracking record, grouped by its most relevant calendar month. */
+/** Completed tracking records grouped strictly by their known completion month. */
 export function MonthlyRecordTimeline({
   entries,
   preferences,
@@ -156,15 +138,15 @@ export function MonthlyRecordTimeline({
 }: MonthlyRecordTimelineProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
-  const meaningfulEntries = useMemo(() => entries.filter(isTimelineRecord), [entries]);
-  const availableMediaTypes = useMemo(() => collectMediaTypes(meaningfulEntries), [meaningfulEntries]);
+  const completedEntries = useMemo(() => entries.filter(isCompletedTimelineRecord), [entries]);
+  const availableMediaTypes = useMemo(() => collectMediaTypes(completedEntries), [completedEntries]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const groups = useMemo(
     () => buildMonthlyGroups(
-      meaningfulEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType),
+      completedEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType),
       preferences
     ),
-    [mediaType, meaningfulEntries, preferences]
+    [completedEntries, mediaType, preferences]
   );
 
   return (
@@ -179,27 +161,34 @@ export function MonthlyRecordTimeline({
       </PanelHeader>
 
       {groups.length ? (
-        <div className="statsPanelsMonths">
-          {groups.map((group) => (
-            <section className="statsPanelsMonth" key={group.key}>
-              <header className="statsPanelsMonthHeader">
+        <div className="statsCompletedTimeline">
+          {groups.map((group, index) => (
+            <section
+              aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
+              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}`}
+              key={group.key}
+            >
+              <header className="statsCompletedMonthHeader">
+                <span aria-hidden="true" className="statsCompletedTimelineMarker" />
                 <h3>{group.label}</h3>
               </header>
-              <ol className="statsPanelsTimelineList">
+              <ol className="statsCompletedRecordGrid">
                 {group.records.map(({ date, item }) => (
-                  <li className="statsPanelsTimelineRow" key={item.id}>
-                    <span aria-hidden="true" className="statsPanelsTimelineMarker" data-status={item.status} />
+                  <li className="statsCompletedRecordCard" key={item.id}>
                     <Poster item={item} />
-                    <div className="statsPanelsTimelineCopy">
-                      <div>
+                    <div className="statsCompletedRecordCopy">
+                      <div className="statsCompletedRecordIdentity">
                         <strong title={item.title}>{item.title}</strong>
                         <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
                       </div>
-                      <span>{getRecordSummary(item, getMediaTypeLabel)}</span>
+                      <span
+                        aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
+                        className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
+                      >
+                        <span aria-hidden="true">★</span>
+                        {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
+                      </span>
                     </div>
-                    {item.score !== null && Number.isFinite(item.score) && (
-                      <b aria-label={`${item.score.toFixed(1)}점`} className="statsPanelsTimelineScore">{item.score.toFixed(1)}</b>
-                    )}
                   </li>
                 ))}
               </ol>
@@ -207,7 +196,7 @@ export function MonthlyRecordTimeline({
           ))}
         </div>
       ) : (
-        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "표시할 기록이 없어요" : "이 분야에 표시할 기록이 없어요"}</EmptyState>
+        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "완료일이 등록된 완료 기록이 없어요" : "이 분야에는 완료일이 등록된 기록이 없어요"}</EmptyState>
       )}
     </section>
   );
@@ -317,8 +306,8 @@ function collectMediaTypes(items: LibraryItem[]) {
   });
 }
 
-function isTimelineRecord(item: LibraryItem) {
-  return item.status !== "planned" || item.progress > 0 || Boolean(item.started_on) || Boolean(item.finished_on);
+function isCompletedTimelineRecord(item: LibraryItem) {
+  return item.status === "completed" && !item.finished_on_unknown && Boolean(item.finished_on);
 }
 
 function buildMonthlyGroups(items: LibraryItem[], preferences: StatsDatePreferences): MonthlyRecordGroup[] {
@@ -345,14 +334,8 @@ function buildMonthlyGroups(items: LibraryItem[], preferences: StatsDatePreferen
 }
 
 function getRecordDate(item: LibraryItem) {
-  const candidates = item.status === "completed"
-    ? [item.finished_on_unknown ? null : item.finished_on, item.started_on_unknown ? null : item.started_on, item.created_at, item.updated_at]
-    : [item.started_on_unknown ? null : item.started_on, item.finished_on_unknown ? null : item.finished_on, item.created_at, item.updated_at];
-  for (const candidate of candidates) {
-    const parts = candidate ? parseCalendarParts(candidate) : null;
-    if (parts) return parts;
-  }
-  return null;
+  if (item.status !== "completed" || item.finished_on_unknown || !item.finished_on) return null;
+  return parseCalendarParts(item.finished_on);
 }
 
 function parseCalendarParts(value: string): CalendarParts | null {
@@ -395,15 +378,4 @@ function calendarPartsToIso(date: CalendarParts) {
 function timestamp(value: string) {
   const parsed = new Date(value).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-function getRecordSummary(item: LibraryItem, getMediaTypeLabel: (mediaType: string) => string) {
-  const details = [getMediaTypeLabel(item.media_type), statusLabels[item.status] ?? item.status];
-  if (item.media_type === "game" && item.progress > 0) {
-    details.push(`${Number.isInteger(item.progress) ? item.progress.toFixed(0) : item.progress.toFixed(1)} 시간`);
-  } else if (item.status !== "completed" && (item.progress > 0 || item.total !== null)) {
-    const progress = item.total === null ? String(item.progress) : `${item.progress} / ${item.total}`;
-    details.push(`${progress} ${progressUnitLabels[item.progress_unit]}`);
-  }
-  return details.join(" · ");
 }
