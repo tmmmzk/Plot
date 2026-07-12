@@ -802,6 +802,11 @@ button.heroScoreCard.personal:focus-visible {
   user-select: none;
 }
 
+.dragRail img,
+.dragRail a {
+  -webkit-user-drag: none;
+}
+
 .dragRail::-webkit-scrollbar {
   display: none;
 }

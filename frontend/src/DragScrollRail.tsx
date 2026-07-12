@@ -116,6 +116,7 @@ export function DragScrollRail({
             event.stopPropagation();
             suppressClickRef.current = false;
           }}
+          onDragStartCapture={(event) => event.preventDefault()}
           onPointerCancel={endDrag}
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
