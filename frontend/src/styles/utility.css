@@ -1,0 +1,606 @@
+/* Utility pages, settings foundations, providers, and authentication. */
+
+.utilityPage {
+  width: min(1180px, 100%);
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.statsPage,
+.settingsPage {
+  gap: 30px;
+}
+
+.statsChartsLoading {
+  display: grid;
+  min-height: 320px;
+  place-items: center;
+  color: var(--muted);
+}
+
+.statsDonutGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.statsPanel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.statsPanel h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.statsDonutChart {
+  width: 100%;
+  height: 280px;
+}
+
+.statsBarChart {
+  width: 100%;
+  height: 330px;
+}
+
+.recharts-wrapper,
+.recharts-default-tooltip {
+  font-family: inherit;
+}
+
+.settingsSection {
+  display: grid;
+  gap: 18px;
+  padding: 24px 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.settingsLayout {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  min-width: 0;
+}
+
+.settingsTabs {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: transparent;
+}
+
+.settingsTabs button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.settingsTabs button:hover {
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--text);
+}
+
+.settingsTabs button.active {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settingsContent,
+.settingsTabPanel {
+  min-width: 0;
+}
+
+.settingsTabPanel {
+  display: grid;
+  gap: 18px;
+}
+
+.settingsSectionHeading,
+.providerHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settingsSectionHeading h2,
+.providerHeading h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.passwordChangeForm label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.passwordChangeForm label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.passwordChangeForm input,
+.settingsRow select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  outline: 0;
+}
+
+.settingsRows {
+  display: grid;
+  gap: 4px;
+}
+
+.settingsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 58px;
+}
+
+.settingsRow > strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settingsRow select {
+  width: min(220px, 46%);
+}
+
+.toggleSettingsRow {
+  position: relative;
+  cursor: pointer;
+}
+
+.toggleSettingsRow input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.settingsToggle {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #d4d4d4;
+  transition: background-color var(--motion-hover) var(--ease-ui);
+}
+
+.settingsToggle::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  content: "";
+  transform: translateX(0);
+  transition: transform var(--motion-control) var(--ease-spring-smooth);
+}
+
+.toggleSettingsRow input:checked + .settingsToggle {
+  background: var(--text);
+}
+
+.toggleSettingsRow input:checked + .settingsToggle::after {
+  transform: translateX(20px);
+}
+
+.providerSettings {
+  display: grid;
+  gap: 20px;
+}
+
+.providerDisabled {
+  opacity: 0.62;
+}
+
+.providerRow header strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.providerIdentity span,
+.providerControls label > span,
+.providerCredentialFields label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.providerControls label {
+  display: grid;
+  gap: 7px;
+}
+
+.providerControls input,
+.providerCredentialFields input {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  outline: 0;
+}
+
+.providerCredentials {
+  display: grid;
+  gap: 12px;
+}
+
+.providerCredentialFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.providerCredentialFields label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.providerCredentialActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.providerToggle {
+  position: relative;
+  flex: 0 0 48px;
+  cursor: pointer;
+}
+
+.providerToggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.providerToggle > span {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #d4d4d4;
+  transition: background-color var(--motion-hover) var(--ease-ui);
+}
+
+.providerToggle > span::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  content: "";
+  transform: translateX(0);
+  transition: transform var(--motion-control) var(--ease-spring-smooth);
+}
+
+.providerToggle input:checked + span {
+  background: var(--text);
+}
+
+.providerToggle input:checked + span::after {
+  transform: translateX(20px);
+}
+
+.providerCredentialActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.authScreen,
+.bootScreen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px;
+  background: var(--background);
+}
+
+.authScreen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #080b12;
+}
+
+.authScreen::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      circle at center,
+      rgba(5, 7, 13, 0.48) 0%,
+      rgba(5, 7, 13, 0.7) 72%
+    ),
+    linear-gradient(180deg, rgba(5, 7, 13, 0.52), rgba(5, 7, 13, 0.76));
+  content: "";
+}
+
+.authPosterWall {
+  position: fixed;
+  inset: -16vh -16vw;
+  z-index: -2;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  min-width: 1540px;
+  overflow: hidden;
+  filter: brightness(0.72) saturate(0.82);
+  transform: rotate(-1.5deg) scale(1.04);
+  pointer-events: none;
+}
+
+.authPosterColumn {
+  flex: 0 0 clamp(140px, 11vw, 190px);
+  height: 128vh;
+  overflow: hidden;
+}
+
+.authPosterSet {
+  display: grid;
+  gap: 14px;
+}
+
+.authPosterColumn:nth-child(3n + 2) .authPosterSet {
+  transform: translateY(-6%);
+}
+.authPosterColumn:nth-child(3n) .authPosterSet {
+  transform: translateY(-12%);
+}
+
+.authPosterTile {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #151922;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+}
+
+.authPosterTile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bootScreen {
+  color: var(--muted);
+  font-size: 26px;
+}
+
+.authPanel {
+  display: grid;
+  gap: 30px;
+  width: min(420px, 100%);
+  padding: 32px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 30px 80px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+}
+
+.authScreen .authPanel {
+  gap: 30px;
+  width: min(440px, 100%);
+  padding: 38px 40px 34px;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: 24px;
+  background: rgba(248, 248, 247, 0.96);
+  color: var(--text);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(18px) saturate(105%);
+  -webkit-backdrop-filter: blur(18px) saturate(105%);
+}
+
+.authScreen .authTitle h1 {
+  color: var(--text);
+  font-size: 30px;
+  letter-spacing: -0.025em;
+}
+
+.authScreen .formStack {
+  gap: 16px;
+}
+
+.authScreen .formStack label {
+  color: var(--muted);
+}
+
+.authScreen .formStack input {
+  min-height: 50px;
+  border: 1px solid #d3d5db;
+  background: #e8e9ed;
+  color: var(--text);
+  box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
+}
+
+.authScreen .formStack input:hover {
+  border-color: #c5c8d0;
+  background: #e3e5e9;
+}
+
+.authScreen .formStack input:focus {
+  background: var(--control-focus);
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 0 0 3px rgba(77, 99, 216, 0.12);
+}
+
+.authScreen .primaryButton {
+  margin-top: 4px;
+  background: var(--text);
+  color: #ffffff;
+}
+
+.authScreen .primaryButton:hover:not(:disabled) {
+  background: #2a2a28;
+}
+
+.authScreen .notice.danger {
+  color: var(--danger-text);
+}
+
+.authModePrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.authModePrompt button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.authModePrompt button:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.serviceErrorPanel {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.serviceErrorPanel h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.authTitle h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.authTitle p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.formStack {
+  display: grid;
+  gap: 18px;
+}
+
+.formStack label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.formStack input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  outline: 0;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow:
+    inset 0 0 0 1px rgba(23, 23, 22, 0.075),
+    0 4px 14px rgba(44, 49, 66, 0.035);
+  transition: box-shadow var(--motion-hover) var(--ease-ui);
+}
+
+.formStack input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--text);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}

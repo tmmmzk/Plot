@@ -1,0 +1,551 @@
+/* Responsive overrides, ordered from widest to narrowest viewport. */
+
+@media (max-width: 1380px) {
+  .detailPrimary.hasTimeToBeat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1200px) {
+  .statsCompletedRecordGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --sidebar-width: 224px;
+  }
+  .detailScreen {
+    --detail-page-gutter: var(--space-4);
+  }
+  .pageScreen {
+    padding-inline: 38px;
+  }
+  .heroContent {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .structureItemList {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1080px) {
+  .libraryDetailBody,
+  .catalogDetailBody.hasTimeToBeat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalogDetailBody.hasTimeToBeat > .detailAside {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 204px;
+  }
+  .heroContent {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .statsBarGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    align-items: center;
+    height: auto;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+  }
+
+  .utilityPage {
+    width: 100%;
+  }
+
+  .settingsLayout {
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .statsDonutGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .statsBarChart {
+    height: 300px;
+  }
+
+  .passwordChangeForm button {
+    grid-column: 1 / -1;
+  }
+
+  .recordsSection,
+  .factsSection {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --sidebar-width: 0px;
+  }
+  .detailScreen {
+    --detail-page-gutter: var(--space-3);
+    --detail-font-copy: 15px;
+    --detail-font-display: 28px;
+  }
+  .sidebar {
+    position: sticky;
+    z-index: 100;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: 100%;
+    min-height: 0;
+    padding: 12px 14px;
+  }
+  .brandButton {
+    margin: 0 14px 0 0;
+    font-size: 22px;
+  }
+  .sidebarNav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .sidebarUtilityNav {
+    display: flex;
+    gap: 4px;
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .sidebarUtilityNav .navItem {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+  .utilityNavText {
+    display: none;
+  }
+  .sidebarProfile {
+    margin: 0;
+  }
+  .profileTrigger {
+    width: 44px;
+    min-height: 40px;
+    padding: 0;
+    place-items: center;
+  }
+  .profileTrigger .userAvatar {
+    width: 34px;
+    height: 34px;
+  }
+  .profileTriggerName,
+  .profileChevron {
+    display: none;
+  }
+  .profileFlyout {
+    position: fixed;
+    top: 66px;
+    right: 14px;
+    bottom: auto;
+    left: auto;
+  }
+  .categoryNav {
+    display: flex;
+    gap: 6px;
+  }
+  .navItem {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .workspace {
+    margin-left: 0;
+  }
+  .searchOverlay {
+    top: 64px;
+  }
+  .searchBar {
+    top: 10px;
+    width: calc(100% - 28px);
+  }
+  .pageScreen {
+    gap: 32px;
+    padding: 94px 22px 60px;
+  }
+  .pageHeading h1 {
+    font-size: 32px;
+  }
+  .posterCardSlot {
+    flex-basis: 158px;
+  }
+  .posterArtwork {
+    height: 237px;
+  }
+  .posterGrid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 28px 16px;
+  }
+  .posterGrid .posterCard {
+    width: 100%;
+  }
+  .searchGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 14px;
+  }
+  .searchCard {
+    width: 100%;
+  }
+  .searchPoster {
+    height: 68vw;
+    max-height: 310px;
+  }
+  .detailHero {
+    --hero-media-height: clamp(150px, 42vw, 230px);
+  }
+  .heroContent {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-10) var(--detail-page-gutter) var(--space-3);
+  }
+  .detailHero.hasBackdrop .heroContent {
+    padding-top: calc(var(--hero-media-height) * 0.58 + 18px);
+  }
+  .heroCopy {
+    padding-top: 6px;
+  }
+  .heroStatus {
+    min-width: 126px;
+    margin-top: 0;
+  }
+  .heroFooter {
+    gap: 12px;
+  }
+  .heroActions {
+    margin-left: 0;
+  }
+  .detailBody {
+    padding-top: 24px;
+  }
+  .detailStructureSection {
+    padding-top: 38px;
+  }
+  .trackingForm {
+    grid-template-columns: 1fr;
+  }
+  .notesField,
+  .formError,
+  .trackingActions {
+    grid-column: auto;
+  }
+  .trackingActions {
+    grid-template-columns: 1fr;
+  }
+  .modalBackdrop {
+    align-items: end;
+    padding: 12px;
+  }
+  .dialogPanel {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    padding: 26px 20px 22px;
+  }
+  .dialogClose {
+    top: 18px;
+    right: 18px;
+  }
+  .mediaGalleryDialog .dialogClose {
+    top: 10px;
+    right: 10px;
+  }
+  .mediaGalleryArrow {
+    width: 38px;
+    height: 38px;
+  }
+  .mediaGalleryArrow.isPrevious {
+    left: 8px;
+  }
+  .mediaGalleryArrow.isNext {
+    right: 8px;
+  }
+  .homeLayoutHandle {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .homeLayoutRow > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .homeLayoutLimit {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .homeLayoutRowActions {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .providerRow header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .providerHeaderActions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .providerToggle {
+    margin-left: auto;
+  }
+  .settingsProfileForm {
+    grid-template-columns: 1fr;
+  }
+  .settingsProfileForm > button {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 700px) {
+  .statsPanelsSummary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .statsPanelsSummaryCard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 76px;
+    padding: 18px 20px;
+  }
+
+  .statsPanelsSummaryCard strong {
+    font-size: 24px;
+  }
+
+  .statsPanelsPanel {
+    padding: 20px;
+  }
+
+  .statsPanelsFilter select {
+    min-width: 128px;
+    height: 40px;
+  }
+
+  .statsPanelsRankingRow {
+    grid-template-columns: 22px 42px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .statsPanelsPoster {
+    width: 42px;
+    height: 54px;
+  }
+
+  .statsPanelsScore {
+    font-size: 16px;
+  }
+
+  .statsCompletedTimeline {
+    gap: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .statsCompletedTimeline::before {
+    left: 6px;
+    transform: none;
+  }
+
+  .statsCompletedTimelineEvent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .statsCompletedTimelineEvent.isRight .statsCompletedMonthHeader,
+  .statsCompletedTimelineEvent.isRight .statsCompletedRecordGrid {
+    grid-column: 1;
+  }
+
+  .statsCompletedTimelineEvent.isLeft .statsCompletedMonthHeader {
+    flex-direction: row;
+  }
+
+  .statsCompletedTimelineEvent.isLeft .statsCompletedTimelineMarker,
+  .statsCompletedTimelineEvent.isRight .statsCompletedTimelineMarker {
+    right: auto;
+    left: -23px;
+  }
+
+  .statsCompletedRecordCard {
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-height: 112px;
+  }
+
+  .statsCompletedRecordCard .statsPanelsPoster {
+    width: 56px;
+    height: var(--space-10);
+  }
+
+  .statsCompletedRecordCopy {
+    min-height: var(--space-10);
+  }
+}
+
+@media (max-width: 640px) {
+  .authScreen,
+  .bootScreen {
+    padding: 18px;
+  }
+
+  .authPanel {
+    gap: 26px;
+    padding: 26px;
+    border-radius: 24px;
+  }
+
+  .authScreen .authPanel {
+    gap: 26px;
+    padding: 30px 24px 26px;
+    border-radius: 20px;
+  }
+
+  .settingsLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .settingsTabs {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  }
+
+  .settingsTabs button {
+    padding-inline: 8px;
+    text-align: center;
+  }
+
+  .passwordChangeForm button {
+    grid-column: auto;
+  }
+
+  .settingsRow,
+  .settingsSectionHeading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .settingsRow select {
+    width: 100%;
+  }
+
+  .toggleSettingsRow {
+    align-items: center;
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 520px) {
+  .detailScreen {
+    --detail-card-min-height: 112px;
+    --detail-font-label: 11px;
+    --detail-font-metric: 20px;
+  }
+
+  .timeToBeatCard {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .timeToBeatCard p {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 460px) {
+  .detailScreen {
+    --detail-page-gutter: var(--space-2);
+  }
+  .searchBar {
+    grid-template-columns: 18px minmax(92px, 1fr) auto;
+    gap: 7px;
+    padding-inline: 13px 8px;
+  }
+  .searchScope {
+    max-width: 92px;
+    padding: 0 26px 0 4px;
+    background-position: right 5px center;
+    font-size: 12px;
+  }
+  .pageScreen {
+    padding-inline: 16px;
+  }
+  .heroContent {
+    grid-template-columns: 102px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .pageHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .categoryControls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .categoryControls label {
+    flex: 1 1 120px;
+  }
+  .categoryControls select {
+    width: 100%;
+    min-width: 0;
+  }
+  .structureHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .structureHeading select {
+    width: 100%;
+  }
+  .structureItem {
+    grid-template-columns: 34px minmax(0, 1fr) 34px;
+  }
+  .structureItem > img {
+    display: none;
+  }
+  .structure-editions .structureItem {
+    grid-template-columns: 34px minmax(0, 1fr) 34px;
+  }
+  .homeLayoutRow {
+    padding-inline: 10px;
+  }
+  .homeLayoutLimit {
+    grid-template-columns: auto 56px;
+  }
+  .homeLayoutAdd {
+    grid-template-columns: 1fr;
+  }
+  .homeLayoutAdd button {
+    justify-content: center;
+  }
+  .providerHeaderActions {
+    gap: 7px;
+  }
+  .providerHealthState {
+    width: 100%;
+  }
+  .providerControls,
+  .aboutCredits {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
