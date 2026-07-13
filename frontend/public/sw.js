@@ -1,7 +1,7 @@
-const IMAGE_CACHE = "plot-images-v1";
-const IMAGE_META_CACHE = "plot-image-meta-v1";
+const IMAGE_CACHE = "plot-images-v2";
+const IMAGE_META_CACHE = "plot-image-meta-v2";
 const CACHE_MARKERS = ["-images-", "-image-meta-"];
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const META_PATH = "/__plot-image-cache-meta__";
 
 self.addEventListener("install", () => self.skipWaiting());

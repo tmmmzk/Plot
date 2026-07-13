@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from typing import Any, Literal
+
+from django.conf import settings
+
+CacheState = Literal["upcoming", "active", "stable", "static"]
+
+UPCOMING_STATUSES = {
+    "NOT_YET_RELEASED",
+    "PLANNED",
+    "PILOT",
+    "UPCOMING",
+}
+ACTIVE_STATUSES = {
+    "IN_PRODUCTION",
+    "ONGOING",
+    "RELEASING",
+    "RETURNING_SERIES",
+}
+STABLE_STATUSES = {
+    "CANCELED",
+    "CANCELLED",
+    "ENDED",
+    "FINISHED",
+    "RELEASED",
+}
+STATIC_MEDIA_TYPES = {"book", "manga", "comic"}
+
+
+def _status(value: Any) -> str:
+    return str(value or "").strip().upper().replace(" ", "_").replace("-", "_")
+
+
+def _date(value: Any) -> date | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def classify_media_state(provider_key: str, media_type: str, payload: dict[str, Any] | None) -> CacheState:
+    payload = payload or {}
+    status = _status(payload.get("status") or payload.get("media_status"))
+    if status in UPCOMING_STATUSES:
+        return "upcoming"
+    if status in ACTIVE_STATUSES:
+        return "active"
+    if status in STABLE_STATUSES:
+        return "stable"
+    if media_type in STATIC_MEDIA_TYPES or provider_key in {
+        "kakao-books",
+        "naver-books",
+        "national-library-korea",
+        "open-library",
+    }:
+        return "static"
+
+    release_value = payload.get("release_date") or payload.get("first_air_date")
+    release_date = _date(release_value)
+    if release_date and release_date > date.today():
+        return "upcoming"
+    if media_type == "movie" and release_date and release_date <= date.today():
+        return "stable"
+    if media_type in {"game", "boardgame"}:
+        timestamp = payload.get("first_release_date")
+        if timestamp:
+            try:
+                released = datetime.fromtimestamp(int(timestamp), tz=timezone.utc).date()
+                return "upcoming" if released > date.today() else "stable"
+            except (TypeError, ValueError, OSError):
+                pass
+    return "active"
+
+
+def cache_ttl(state: CacheState, *, structure: bool = False) -> int:
+    setting = {
+        "upcoming": "PLOT_CACHE_UPCOMING_SECONDS",
+        "active": "PLOT_CACHE_ACTIVE_SECONDS",
+        "stable": "PLOT_STRUCTURE_STABLE_CACHE_SECONDS" if structure else "PLOT_DETAIL_STABLE_CACHE_SECONDS",
+        "static": "PLOT_STATIC_CACHE_SECONDS",
+    }[state]
+    defaults = {
+        "upcoming": 3_600,
+        "active": 21_600,
+        "stable": 31_536_000 if structure else 15_552_000,
+        "static": 31_536_000,
+    }
+    return int(getattr(settings, setting, defaults[state]))
+
+
+def detail_cache_ttl(provider_key: str, media_type: str, payload: dict[str, Any]) -> int:
+    return cache_ttl(classify_media_state(provider_key, media_type, payload))
+
+
+def structure_cache_ttl(
+    provider_key: str,
+    media_type: str,
+    group: str,
+    structure: dict[str, Any],
+    detail: dict[str, Any] | None = None,
+) -> int:
+    if media_type == "tv" and group:
+        selected = next((item for item in structure.get("groups", []) if str(item.get("id")) == group), None)
+        items = structure.get("items", [])
+        expected = selected.get("item_count") if isinstance(selected, dict) else None
+        release_dates = [_date(item.get("release_date")) for item in items if isinstance(item, dict)]
+        known_dates = [value for value in release_dates if value is not None]
+        if any(value > date.today() for value in known_dates):
+            return cache_ttl("upcoming", structure=True)
+        if expected is not None and int(expected) > 0 and len(items) >= int(expected) and len(known_dates) >= int(expected):
+            return cache_ttl("stable", structure=True)
+    state = classify_media_state(provider_key, media_type, detail)
+    return cache_ttl(state, structure=True)
+
+
+def metadata_refresh_ttl(provider_key: str, media_type: str, payload: dict[str, Any]) -> int:
+    state = classify_media_state(provider_key, media_type, payload)
+    setting = {
+        "upcoming": "PLOT_METADATA_UPCOMING_REFRESH_SECONDS",
+        "active": "PLOT_METADATA_ACTIVE_REFRESH_SECONDS",
+        "stable": "PLOT_METADATA_STABLE_REFRESH_SECONDS",
+        "static": "PLOT_METADATA_STATIC_REFRESH_SECONDS",
+    }[state]
+    defaults = {
+        "upcoming": 21_600,
+        "active": 86_400,
+        "stable": 15_552_000,
+        "static": 31_536_000,
+    }
+    return int(getattr(settings, setting, defaults[state]))

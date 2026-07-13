@@ -30,6 +30,20 @@ def clean_text(value: Any) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def clean_localized_title(value: Any, original_value: Any = "") -> str:
+    title = str(value or "").strip()
+    original = str(original_value or "").strip()
+    if not title:
+        return original
+    if original:
+        suffix = re.search(rf"\s+-\s+{re.escape(original)}\s*$", title, flags=re.IGNORECASE)
+        if suffix and suffix.start() > 0:
+            title = title[: suffix.start()].strip()
+    if len(title) >= 2 and title[0] == title[-1] and title[0] in {"'", '"'}:
+        title = title[1:-1].strip()
+    return title or original
+
+
 def first_int(*values: Any) -> int | None:
     for value in values:
         if value in (None, "") or isinstance(value, bool):

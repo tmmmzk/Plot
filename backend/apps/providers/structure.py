@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
-from django.conf import settings
-
+from .cache_policy import structure_cache_ttl
 from .models import ProviderConfig
 from .search import (
     ProviderSearchError,
@@ -45,6 +44,7 @@ def fetch_provider_structure(
 
     key = _cache_key(
         "provider-structure",
+        "v3",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -68,10 +68,13 @@ def fetch_provider_structure(
     else:
         structure = empty_structure(provider.provider_key)
 
+    # Structure adapters that need details have already refreshed them above.
+    # Read the cached copy here so a forced structure refresh never doubles the provider call.
+    detail = fetch_provider_detail(provider.provider_key, provider_id, media_type)
     _cache_set(
         key,
         structure,
-        int(getattr(settings, "PLOT_DETAIL_CACHE_SECONDS", 86_400)),
+        structure_cache_ttl(provider.provider_key, media_type, group, structure, detail),
     )
     return structure
 
@@ -124,6 +127,11 @@ def fetch_tmdb_structure(
             "item_count": _int_or_none(item.get("episode_count")),
             "release_date": str(item.get("air_date") or ""),
             "poster_url": _tmdb_image(item.get("poster_path"), "w342"),
+            "description": str(item.get("overview") or ""),
+            "end_date": "",
+            "media_status": "",
+            "average_score": _float_or_none(item.get("vote_average")),
+            "duration_minutes": None,
         }
         for item in seasons
         if item.get("season_number") is not None
@@ -144,6 +152,24 @@ def fetch_tmdb_structure(
             )
             response.raise_for_status()
             season_detail = response.json()
+            selected_group = next((item for item in groups if item["id"] == selected), None)
+            localized_overview = str(
+                season_detail.get("overview")
+                or (selected_group or {}).get("description")
+                or detail.get("overview")
+                or ""
+            )
+            fallback_locale = str(provider.settings.get("fallback_locale", "en-US"))
+            if fallback_locale and fallback_locale != locale and not localized_overview:
+                fallback_response = http.get(
+                    f"https://api.themoviedb.org/3/tv/{provider_id}/season/{selected}",
+                    params={**auth_params, "language": fallback_locale},
+                    headers=headers,
+                )
+                fallback_response.raise_for_status()
+                fallback = fallback_response.json()
+                localized_overview = str(fallback.get("overview") or "")
+            season_detail["overview"] = localized_overview
         for episode in season_detail.get("episodes", []):
             if not isinstance(episode, dict):
                 continue
@@ -169,6 +195,33 @@ def fetch_tmdb_structure(
                     "duration_minutes": _int_or_none(episode.get("runtime")),
                 }
             )
+
+        episode_dates = sorted(str(item.get("release_date")) for item in items if item.get("release_date"))
+        episode_runtimes = [item["duration_minutes"] for item in items if item.get("duration_minutes") is not None]
+        expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
+        today = date.today().isoformat()
+        known_released = [value for value in episode_dates if value <= today]
+        if not known_released:
+            season_status = "NOT_YET_RELEASED"
+        elif expected_count > 0 and len(items) >= expected_count and len(known_released) >= expected_count:
+            season_status = "FINISHED"
+        else:
+            season_status = "RELEASING"
+        for item in groups:
+            if item["id"] != selected:
+                continue
+            item.update(
+                title=str(season_detail.get("name") or item["title"]),
+                item_count=expected_count,
+                release_date=str(season_detail.get("air_date") or item["release_date"]),
+                poster_url=_tmdb_image(season_detail.get("poster_path"), "w342") or item["poster_url"],
+                description=str(season_detail.get("overview") or item["description"]),
+                end_date=episode_dates[-1] if episode_dates and season_status == "FINISHED" else "",
+                media_status=season_status,
+                average_score=_float_or_none(season_detail.get("vote_average")) or item["average_score"],
+                duration_minutes=round(sum(episode_runtimes) / len(episode_runtimes)) if episode_runtimes else None,
+            )
+            break
 
     result = empty_structure(provider.provider_key, "episodes")
     with client(provider) as http:
@@ -527,5 +580,12 @@ def _text_value(value: Any) -> str:
 def _int_or_none(value: Any) -> int | None:
     try:
         return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _float_or_none(value: Any) -> float | None:
+    try:
+        return float(value) if value not in (None, "") else None
     except (TypeError, ValueError):
         return None

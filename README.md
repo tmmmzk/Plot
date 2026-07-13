@@ -65,6 +65,26 @@ Search is implemented for:
 - Naver Books with `{"client_id":"...","client_secret":"..."}`
 - IGDB with `{"client_id":"...","client_secret":"..."}` or an existing `access_token`
 
+## Cache policy
+
+Provider responses are cached in Redis according to how likely they are to change:
+
+- upcoming media: 1 hour
+- airing or otherwise active media: 6 hours
+- completed details: 180 days
+- completed season structures and static catalog data: 1 year
+- search results: 24 hours
+
+Stored library metadata is refreshed on a separate schedule: 6 hours for
+upcoming media, 24 hours for active media, 180 days for completed media, and
+1 year for static book/comic data. Every cache entry still has an expiry, and
+the manual metadata refresh action bypasses provider caches.
+
+All durations can be overridden with the `PLOT_CACHE_*`,
+`PLOT_DETAIL_STABLE_CACHE_SECONDS`, `PLOT_STRUCTURE_STABLE_CACHE_SECONDS`,
+`PLOT_STATIC_CACHE_SECONDS`, and `PLOT_METADATA_*_REFRESH_SECONDS` environment
+variables documented in `.env.example`.
+
 ## Development
 
 Backend:

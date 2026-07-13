@@ -12,7 +12,9 @@ import httpx
 from django.conf import settings
 from django.core.cache import cache
 
+from .cache_policy import detail_cache_ttl
 from .models import ProviderConfig
+from .normalization import clean_localized_title
 
 
 class ProviderSearchError(Exception):
@@ -306,6 +308,7 @@ def search_tmdb(
                 date_value = item.get("release_date") if media_type == "movie" else item.get("first_air_date")
                 title = item.get("title") if media_type == "movie" else item.get("name")
                 original_title = item.get("original_title") if media_type == "movie" else item.get("original_name")
+                title = clean_localized_title(title, original_title)
                 poster_path = item.get("poster_path") or ""
                 results.append(
                     ProviderSearchResult(
@@ -448,7 +451,7 @@ def fetch_provider_detail(
         _cache_set(
             key,
             detail,
-            int(getattr(settings, "PLOT_DETAIL_CACHE_SECONDS", 86_400)),
+            detail_cache_ttl(provider.provider_key, media_type, detail),
         )
     return detail
 

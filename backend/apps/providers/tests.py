@@ -5,8 +5,9 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
+from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refresh_ttl, structure_cache_ttl
 from .models import ProviderConfig
-from .normalization import canonical_total, normalize_metadata
+from .normalization import canonical_total, clean_localized_title, normalize_metadata
 from .search import (
     ProviderSearchResult,
     fetch_igdb_detail,
@@ -62,6 +63,10 @@ class StubClient:
 
 
 class ProviderNormalizationTests(SimpleTestCase):
+    def test_tmdb_localized_title_drops_duplicate_original_suffix(self):
+        self.assertEqual(clean_localized_title("'세브란스: 단절' - Severance", "Severance"), "세브란스: 단절")
+        self.assertEqual(clean_localized_title("Spider-Man: Homecoming", "Spider-Man: Homecoming"), "Spider-Man: Homecoming")
+
     def test_anilist_progress_and_details(self):
         normalized = normalize_metadata(
             "anilist",
@@ -205,6 +210,47 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["time_to_beat_completely_hours"], 20.0)
         self.assertEqual(normalized["time_to_beat_count"], 120)
         self.assertIn("art", normalized["backdrop_url"])
+
+
+class ProviderCachePolicyTests(SimpleTestCase):
+    @override_settings(
+        PLOT_CACHE_ACTIVE_SECONDS=21_600,
+        PLOT_CACHE_UPCOMING_SECONDS=3_600,
+        PLOT_DETAIL_STABLE_CACHE_SECONDS=15_552_000,
+        PLOT_STRUCTURE_STABLE_CACHE_SECONDS=31_536_000,
+        PLOT_STATIC_CACHE_SECONDS=31_536_000,
+        PLOT_METADATA_ACTIVE_REFRESH_SECONDS=86_400,
+        PLOT_METADATA_STABLE_REFRESH_SECONDS=15_552_000,
+    )
+    def test_cache_policy_tracks_media_lifecycle(self):
+        self.assertEqual(classify_media_state("tmdb", "tv", {"status": "Returning Series"}), "active")
+        self.assertEqual(classify_media_state("tmdb", "tv", {"status": "Ended"}), "stable")
+        self.assertEqual(classify_media_state("anilist", "anime", {"status": "NOT_YET_RELEASED"}), "upcoming")
+        self.assertEqual(classify_media_state("open-library", "book", {}), "static")
+        self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Returning Series"}), 21_600)
+        self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
+        self.assertEqual(metadata_refresh_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
+
+    @override_settings(
+        PLOT_CACHE_ACTIVE_SECONDS=21_600,
+        PLOT_STRUCTURE_STABLE_CACHE_SECONDS=31_536_000,
+    )
+    def test_finished_season_is_long_lived_even_while_show_is_active(self):
+        structure = {
+            "groups": [{"id": "1", "item_count": 2}],
+            "items": [
+                {"release_date": "2020-01-01"},
+                {"release_date": "2020-01-08"},
+            ],
+        }
+        ttl = structure_cache_ttl(
+            "tmdb",
+            "tv",
+            "1",
+            structure,
+            {"status": "Returning Series"},
+        )
+        self.assertEqual(ttl, 31_536_000)
 
 
 class ProviderCacheTests(TestCase):
@@ -484,6 +530,7 @@ class ProviderAdapterTests(TestCase):
     def test_tmdb_structure_returns_seasons_and_real_episodes(self, client, fetch_detail):
         provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
         fetch_detail.return_value = {
+            "overview": "한국어 시리즈 줄거리",
             "seasons": [
                 {"season_number": 0, "name": "Specials", "episode_count": 1},
                 {"season_number": 1, "name": "Season 1", "episode_count": 2},
@@ -491,6 +538,12 @@ class ProviderAdapterTests(TestCase):
         }
         client.return_value = StubClient(
             {
+                "name": "두 번째 시즌",
+                "overview": "",
+                "air_date": "2024-01-01",
+                "episode_count": 2,
+                "poster_path": "/season.jpg",
+                "vote_average": 8.4,
                 "episodes": [
                     {
                         "id": 101,
@@ -510,6 +563,12 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(structure["selected_group"], "1")
         self.assertEqual(structure["items"][0]["title"], "Pilot")
         self.assertEqual(structure["items"][0]["subtitle"], "S01E01")
+        selected = next(group for group in structure["groups"] if group["id"] == "1")
+        self.assertEqual(selected["title"], "두 번째 시즌")
+        self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
+        self.assertEqual(selected["average_score"], 8.4)
+        self.assertEqual(selected["duration_minutes"], 52)
+        self.assertEqual(selected["media_status"], "RELEASING")
 
     @patch("apps.providers.structure.client")
     def test_anilist_structure_returns_relations_without_synthetic_episodes(self, client):
