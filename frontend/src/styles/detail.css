@@ -122,16 +122,12 @@
   font-size: 11px;
   font-weight: 600;
   opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 160ms var(--ease-ui),
-    transform 160ms var(--ease-ui);
+  transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
 .mediaGalleryTrigger:hover .mediaGalleryTriggerHint,
 .mediaGalleryTrigger:focus-visible .mediaGalleryTriggerHint {
   opacity: 1;
-  transform: translateY(0);
 }
 
 .heroPoster img {
@@ -1357,9 +1353,6 @@ button.heroScoreCard.personal:focus-visible {
 
 .mediaGalleryArrow:hover {
   background: rgba(0, 0, 0, 0.78);
-}
-.mediaGalleryArrow:active {
-  transform: translateY(-50%) scale(0.985);
 }
 .mediaGalleryArrow.isPrevious {
   left: 14px;

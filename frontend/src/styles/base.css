@@ -45,6 +45,16 @@
   --motion-control: 220ms;
   --motion-surface: 340ms;
   --motion-progress: 480ms;
+  --button-height: 44px;
+  --button-height-compact: 40px;
+  --button-height-large: 48px;
+  --button-padding-inline: 16px;
+  --button-padding-inline-compact: 14px;
+  --button-padding-inline-large: 18px;
+  --button-radius: 14px;
+  --button-radius-compact: 13px;
+  --button-radius-large: 15px;
+  --button-content-gap: 8px;
   --ease-ui: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-spring-smooth: linear(
@@ -98,19 +108,18 @@ textarea {
 }
 
 button {
+  appearance: none;
   cursor: pointer;
   transition:
     background-color var(--motion-hover) var(--ease-ui),
     border-color var(--motion-hover) var(--ease-ui),
     color var(--motion-hover) var(--ease-ui),
     opacity var(--motion-hover) var(--ease-ui),
-    box-shadow var(--motion-control) var(--ease-ui),
-    transform var(--motion-control) var(--ease-spring-smooth);
+    box-shadow var(--motion-control) var(--ease-ui);
 }
 
-button:active {
-  opacity: 0.9;
-  transform: scale(0.985);
+button:active:not(:disabled) {
+  opacity: 0.78;
 }
 
 button:disabled,
@@ -147,8 +156,4 @@ img {
 
 .notice.danger {
   color: var(--danger-text);
-}
-
-.primaryButton:hover {
-  opacity: 0.86;
 }

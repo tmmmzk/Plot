@@ -1,0 +1,49 @@
+/* Shared sizing and interaction for standard text action buttons. */
+
+.actionButton.actionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--button-content-gap);
+  min-height: var(--button-height);
+  padding: 0 var(--button-padding-inline);
+  border-radius: var(--button-radius);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+
+.actionButton.actionButtonLarge {
+  min-height: var(--button-height-large);
+  padding-inline: var(--button-padding-inline-large);
+  border-radius: var(--button-radius-large);
+}
+
+.actionButton.actionButtonCompact {
+  min-height: var(--button-height-compact);
+  padding-inline: var(--button-padding-inline-compact);
+  border-radius: var(--button-radius-compact);
+  font-size: 13px;
+}
+
+.actionButton.actionButton:hover:not(:disabled) {
+  opacity: 0.86;
+}
+
+.actionButton.actionButton:active:not(:disabled) {
+  opacity: 0.78;
+}
+
+.actionButton.actionButton > svg {
+  margin: 0;
+}
+
+.providerCredentialActions .actionButton {
+  border-radius: 9999px;
+}
+
+.actionButton.providerIconButton {
+  width: var(--button-height-compact);
+  padding-inline: 0;
+}

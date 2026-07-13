@@ -37,9 +37,6 @@
   font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
-  transition:
-    color var(--motion-hover) var(--ease-ui),
-    opacity var(--motion-hover) var(--ease-ui);
 }
 
 .sidebarNav,
@@ -180,9 +177,6 @@
   font-size: 14px;
   font-weight: 450;
   text-align: left;
-  transition:
-    background-color var(--motion-hover) var(--ease-ui),
-    color var(--motion-hover) var(--ease-ui);
 }
 
 .navItem:hover,
