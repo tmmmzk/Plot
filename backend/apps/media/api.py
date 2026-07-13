@@ -1100,6 +1100,50 @@ def sync_parent_status_to_active_season(parent: TrackingEntry, status: str) -> N
     set_synced_status(active, status, source="parent_status_sync")
 
 
+def active_tv_season_for_progress(parent: TrackingEntry, delta: int) -> TrackingEntry | None:
+    """Return the season that a TV parent's quick progress control should update."""
+    seasons = latest_tv_season_entries(parent.user, parent.media)
+    ordered = [seasons[number] for number in sorted(seasons)]
+    eligible = [
+        entry
+        for entry in ordered
+        if entry.status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}
+    ]
+    if delta < 0:
+        eligible = [entry for entry in eligible if entry.progress > 0]
+
+    for status in (
+        TrackingEntry.Status.IN_PROGRESS,
+        TrackingEntry.Status.PAUSED,
+        TrackingEntry.Status.PLANNED,
+    ):
+        active = next((entry for entry in eligible if entry.status == status), None)
+        if active is not None:
+            return active
+
+    if delta < 0:
+        return None
+
+    released_numbers = released_tv_season_numbers(parent.media)
+    next_group = next(
+        (
+            group
+            for group in sorted(tv_season_groups(parent.media), key=lambda item: first_int(item.get("number")) or 0)
+            if first_int(group.get("number")) in released_numbers
+            and first_int(group.get("number")) not in seasons
+        ),
+        None,
+    )
+    if next_group is None:
+        return None
+    return create_synced_season_entry(
+        parent,
+        next_group,
+        TrackingEntry.Status.IN_PROGRESS,
+        source="parent_progress_adjustment",
+    )
+
+
 def apply_parent_tv_completion(parent: TrackingEntry, status: str) -> int:
     if parent.media.media_type != MediaItem.MediaType.TV or parent.season_number is not None:
         return 0
@@ -1604,16 +1648,23 @@ def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentI
         id=entry_id,
         user=request.user,
     )
-    before = tracking_snapshot(entry)
-    next_progress = normalize_progress(entry.progress + payload.delta, entry.total)
-    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None:
-        next_progress = entry.total
-    if next_progress != entry.progress:
-        entry.progress = next_progress
-        entry.save(update_fields=["progress", "updated_at"])
-        reconcile_episode_watches_with_progress(entry, before["progress"], next_progress)
+    target = entry
+    is_tv_parent = entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
+    if is_tv_parent:
+        target = active_tv_season_for_progress(entry, payload.delta)
+        if target is None:
+            return entry_payload(entry)
+
+    before = tracking_snapshot(target)
+    next_progress = normalize_progress(target.progress + payload.delta, target.total)
+    if target.status == TrackingEntry.Status.COMPLETED and target.total is not None:
+        next_progress = target.total
+    if next_progress != target.progress:
+        target.progress = next_progress
+        target.save(update_fields=["progress", "updated_at"])
+        reconcile_episode_watches_with_progress(target, before["progress"], next_progress)
         record_change_events(
-            entry,
+            target,
             before,
             source="progress_adjustment",
             extra_by_field={
@@ -1623,8 +1674,10 @@ def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentI
                 }
             },
         )
-        if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is not None:
-            sync_entry_from_episode_watches(entry, source="progress_adjustment", resume=True)
+        if target.media.media_type == MediaItem.MediaType.TV and target.season_number is not None:
+            sync_entry_from_episode_watches(target, source="progress_adjustment", resume=True)
+    if is_tv_parent:
+        entry.refresh_from_db()
     return entry_payload(entry)
 
 

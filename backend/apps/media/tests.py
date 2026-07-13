@@ -645,6 +645,50 @@ class MediaApiTests(TestCase):
         self.assertEqual(parent.status, "completed")
         self.assertEqual(float(parent.progress), 2)
 
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_parent_tv_progress_updates_active_season_with_request_time(self, fetch_structure):
+        fetch_structure.return_value = {
+            "groups": [
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 3, "poster_url": "", "release_date": "2020-01-01"},
+            ]
+        }
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Parent Progress TV",
+            primary_provider="tmdb",
+            primary_provider_id="parent-progress-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", total=3)
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="in_progress",
+            total=3,
+        )
+
+        requested_at = timezone.now()
+        incremented = self.post_json(f"/api/media/library/{parent.id}/progress", {"delta": 1})
+        completed_at = timezone.now()
+
+        self.assertEqual(incremented.status_code, 200)
+        self.assertEqual(incremented.json()["id"], parent.id)
+        self.assertEqual(incremented.json()["progress"], 1)
+        season.refresh_from_db()
+        self.assertEqual(float(season.progress), 1)
+        first_watch = season.episode_watches.get(episode_number=1)
+        self.assertFalse(first_watch.watched_at_unknown)
+        self.assertGreaterEqual(first_watch.watched_at, requested_at)
+        self.assertLessEqual(first_watch.watched_at, completed_at)
+
+        decremented = self.post_json(f"/api/media/library/{parent.id}/progress", {"delta": -1})
+        self.assertEqual(decremented.status_code, 200)
+        self.assertEqual(decremented.json()["progress"], 0)
+        season.refresh_from_db()
+        self.assertEqual(float(season.progress), 0)
+        self.assertFalse(season.episode_watches.exists())
+
     def test_completing_season_creates_unknown_date_episode_history(self):
         tv = MediaItem.objects.create(media_type="tv", title="Completed Episode TV")
         parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
