@@ -26,6 +26,26 @@ Open:
 The first registered user becomes staff and superuser. After that,
 registration is closed unless `PLOT_ALLOW_REGISTRATION=true`.
 
+## Releases
+
+Pushes and pull requests for `develop` and `main` build the AMD64 images for
+validation only. They do not publish images to GHCR or use the self-hosted ARM64
+runner.
+
+To publish a release, tag the release commit on `main` with a semantic version:
+
+```bash
+git switch main
+git pull --ff-only
+git tag -a v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+The tag workflow builds native AMD64 and ARM64 images, publishes a combined
+multi-architecture image to GHCR, and creates a GitHub Release. It publishes
+`1.0.0`, `1.0`, `1`, `latest`, and commit SHA image tags. The application also
+shows `1.0.0` under Settings > Information.
+
 ## Account security
 
 Account settings support authenticator-app 2FA (TOTP), one-time recovery

@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - develop
+    tags:
+      - "v*.*.*"
   pull_request:
     branches:
       - main
@@ -13,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: container-images-${{ github.ref }}
@@ -23,9 +24,69 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  prepare:
+    name: Prepare build version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+      release-major: ${{ steps.version.outputs.release-major }}
+      release-minor: ${{ steps.version.outputs.release-minor }}
+    steps:
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          ref_tag="$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_.-]+/-/g; s/^[.-]+//; s/[.-]+$//')"
+          if [[ -z "$ref_tag" ]]; then
+            ref_tag="manual"
+          fi
+
+          release="false"
+          release_major=""
+          release_minor=""
+          version="${ref_tag}-${GITHUB_SHA::7}"
+
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "Release tags must use the vMAJOR.MINOR.PATCH format." >&2
+              exit 1
+            fi
+            release="true"
+            release_major="${BASH_REMATCH[1]}"
+            release_minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            version="${GITHUB_REF_NAME#v}"
+          fi
+
+          {
+            echo "version=${version}"
+            echo "release=${release}"
+            echo "release-major=${release_major}"
+            echo "release-minor=${release_minor}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out release history
+        if: steps.version.outputs.release == 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify release commit is on main
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Release tags must point to a commit on main." >&2
+            exit 1
+          fi
+
   build-amd64:
     name: Build AMD64 images
+    needs: prepare
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -43,7 +104,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
+        if: needs.prepare.outputs.release == 'true'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
@@ -58,8 +119,10 @@ jobs:
         with:
           context: ./backend
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.images.outputs.backend }}:${{ github.sha }}-amd64
+          push: ${{ needs.prepare.outputs.release == 'true' }}
+          tags: ${{ steps.images.outputs.backend }}:${{ github.run_id }}-${{ github.run_attempt }}-amd64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-amd64
           cache-to: type=gha,mode=max,scope=backend-amd64
 
@@ -68,18 +131,24 @@ jobs:
         with:
           context: ./frontend
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.images.outputs.frontend }}:${{ github.sha }}-amd64
+          push: ${{ needs.prepare.outputs.release == 'true' }}
+          tags: ${{ steps.images.outputs.frontend }}:${{ github.run_id }}-${{ github.run_attempt }}-amd64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-amd64
           cache-to: type=gha,mode=max,scope=frontend-amd64
 
   build-arm64:
     name: Build ARM64 images
-    if: github.event_name != 'pull_request'
+    if: needs.prepare.outputs.release == 'true'
+    needs: prepare
     runs-on:
       - self-hosted
       - linux
       - ARM64
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -112,7 +181,9 @@ jobs:
           context: ./backend
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.images.outputs.backend }}:${{ github.sha }}-arm64
+          tags: ${{ steps.images.outputs.backend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-arm64
           cache-to: type=gha,mode=max,scope=backend-arm64
 
@@ -122,33 +193,34 @@ jobs:
           context: ./frontend
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.images.outputs.frontend }}:${{ github.sha }}-arm64
+          tags: ${{ steps.images.outputs.frontend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-arm64
           cache-to: type=gha,mode=max,scope=frontend-arm64
 
   publish-manifests:
     name: Publish multi-architecture images
-    if: github.event_name != 'pull_request'
+    if: needs.prepare.outputs.release == 'true'
     needs:
+      - prepare
       - build-amd64
       - build-arm64
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: Prepare image names and tag
+      - name: Prepare image names
         id: images
         shell: bash
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           repository="${GITHUB_REPOSITORY#*/}"
           repository="${repository,,}"
-          ref_tag="$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_.-]+/-/g; s/^[.-]+//; s/[.-]+$//')"
-          if [[ -z "$ref_tag" ]]; then
-            ref_tag="manual"
-          fi
           {
             echo "backend=${REGISTRY}/${owner}/${repository}-backend"
             echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
-            echo "ref-tag=${ref_tag}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
@@ -165,19 +237,47 @@ jobs:
         env:
           BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
           FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
-          REF_TAG: ${{ steps.images.outputs.ref-tag }}
+          RELEASE_MAJOR: ${{ needs.prepare.outputs.release-major }}
+          RELEASE_MINOR: ${{ needs.prepare.outputs.release-minor }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
             tags=(
               --tag "${image}:${GITHUB_SHA}"
-              --tag "${image}:${REF_TAG}"
+              --tag "${image}:${VERSION}"
+              --tag "${image}:${RELEASE_MINOR}"
+              --tag "${image}:${RELEASE_MAJOR}"
+              --tag "${image}:latest"
             )
-            if [[ "$GITHUB_REF_NAME" == "main" ]]; then
-              tags+=(--tag "${image}:latest")
-            fi
             docker buildx imagetools create \
               "${tags[@]}" \
-              "${image}:${GITHUB_SHA}-amd64" \
-              "${image}:${GITHUB_SHA}-arm64"
+              "${image}:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-amd64" \
+              "${image}:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-arm64"
           done
+
+  create-release:
+    name: Create GitHub release
+    if: needs.prepare.outputs.release == 'true'
+    needs:
+      - prepare
+      - publish-manifests
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --generate-notes \
+            --title "Plot ${VERSION}"
