@@ -1057,7 +1057,7 @@ button.heroScoreCard.personal:focus-visible {
 
 .structureItem {
   display: grid;
-  grid-template-columns: 120px 34px minmax(0, 1fr) 34px;
+  grid-template-columns: 120px 34px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   min-width: 0;
@@ -1122,14 +1122,48 @@ button.heroScoreCard.personal:focus-visible {
   -webkit-line-clamp: 2;
 }
 
-.structureItem > a {
+.episodeWatchSummary {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.structureItem > .structureItemActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.structureIconButton {
   display: grid;
   width: 34px;
   height: 34px;
+  padding: 0;
   place-items: center;
+  border: 0;
   border-radius: 12px;
   background: var(--soft);
   color: var(--black);
+  text-decoration: none;
+}
+
+.structureIconButton.isTracked {
+  background: var(--black);
+  color: #ffffff;
+}
+
+.structureIconButton svg {
+  width: 13px;
 }
 
 .structure-editions .structureItem {
@@ -1139,6 +1173,257 @@ button.heroScoreCard.personal:focus-visible {
 .structure-editions .structureItem > img {
   width: 68px;
   height: 96px;
+}
+
+.episodeWatchDialog {
+  width: min(650px, 100%);
+}
+
+.episodeWatchMediaSummary {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+
+.episodeWatchMediaSummary > img,
+.episodeWatchImagePlaceholder {
+  display: grid;
+  width: 112px;
+  height: 64px;
+  place-items: center;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.episodeWatchMediaSummary > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.episodeWatchMediaSummary strong,
+.episodeWatchMediaSummary span,
+.episodeWatchMediaSummary em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episodeWatchMediaSummary strong {
+  color: var(--black);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.episodeWatchMediaSummary span,
+.episodeWatchMediaSummary em {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.episodeWatchAddForm {
+  margin: 0;
+}
+
+.episodeWatchSection {
+  border-radius: 18px;
+}
+
+.episodeWatchSectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.episodeWatchSectionHeading h3 {
+  margin: 0;
+}
+
+.episodeWatchSectionHeading h3 {
+  color: var(--black);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.episodeWatchSectionHeading > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.episodeWatchSectionHeading > span {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border-radius: 9999px;
+  background: #ffffff;
+}
+
+.episodeWatchAddControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.episodeWatchDateTimeFields {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.episodeWatchDateField,
+.episodeWatchTimeField {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.episodeWatchDateField > span,
+.episodeWatchTimeField > span {
+  padding: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.episodeWatchDateField input,
+.episodeWatchTimeField select {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: var(--soft);
+  color: var(--black);
+  font: inherit;
+  font-size: 13px;
+}
+
+.episodeWatchTimeField > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.episodeWatchTimeField select {
+  width: auto;
+  min-width: 62px;
+  padding-inline: 10px 28px;
+}
+
+.episodeWatchTimeField > div > span {
+  color: var(--black);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.episodeWatchAddForm .primaryButton {
+  gap: 7px;
+  height: 46px;
+  min-height: 46px;
+}
+
+.episodeWatchEmpty {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.episodeWatchHistorySection {
+  margin-bottom: 14px;
+}
+
+.episodeWatchHistoryList {
+  display: grid;
+  gap: 8px;
+  max-height: 310px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.episodeWatchHistoryList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+
+.episodeWatchHistoryInfo {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.episodeWatchHistoryInfo strong {
+  overflow: hidden;
+  color: var(--black);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episodeWatchHistoryInfo span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.episodeWatchHistoryActions {
+  display: flex;
+  gap: 5px;
+}
+
+.episodeWatchHistoryActions > button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.episodeWatchHistoryActions > button:last-child:hover:not(:disabled) {
+  color: var(--danger-text);
+}
+
+.episodeWatchHistoryActions > button:disabled,
+.episodeWatchAddForm button:disabled {
+  opacity: 0.4;
+}
+
+.episodeWatchHistoryList svg {
+  width: 12px;
 }
 
 .structureMoreButton {

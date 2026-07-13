@@ -534,13 +534,34 @@
     width: 100%;
   }
   .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
   }
   .structureItem > img {
     display: none;
   }
   .structure-editions .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .structureItem > .structureItemActions {
+    flex-direction: column;
+  }
+  .episodeWatchMediaSummary {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+  .episodeWatchMediaSummary > img,
+  .episodeWatchImagePlaceholder {
+    width: 82px;
+    height: 54px;
+  }
+  .episodeWatchAddControls,
+  .episodeWatchDateTimeFields {
+    grid-template-columns: 1fr;
+  }
+  .episodeWatchAddControls .primaryButton {
+    width: 100%;
+  }
+  .episodeWatchHistoryList li {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .homeLayoutRow {
     padding-inline: 10px;

@@ -492,6 +492,33 @@
   white-space: nowrap;
 }
 
+.posterSeasonStatuses {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.posterSeasonStatuses span {
+  padding: 4px 7px;
+  border-radius: 9999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.posterSeasonStatuses span[data-status="in_progress"] {
+  color: var(--black);
+}
+
+.posterSeasonStatuses span[data-status="completed"] {
+  background: var(--black);
+  color: #ffffff;
+}
+
 .posterProgressValue {
   display: inline-flex;
   align-items: baseline;
