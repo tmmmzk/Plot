@@ -492,31 +492,40 @@
   white-space: nowrap;
 }
 
-.posterSeasonStatuses {
+.posterCardTitle {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 4px;
-  margin-top: 7px;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  height: 19px;
+  margin-top: 12px;
+  overflow: hidden;
 }
 
-.posterSeasonStatuses span {
-  padding: 4px 7px;
+.posterCardTitle > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--black);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.posterSeasonBadge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
   border-radius: 9999px;
   background: var(--soft);
   color: var(--muted);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
-}
-
-.posterSeasonStatuses span[data-status="in_progress"] {
-  color: var(--black);
-}
-
-.posterSeasonStatuses span[data-status="completed"] {
-  background: var(--black);
-  color: #ffffff;
 }
 
 .posterProgressValue {
@@ -563,6 +572,7 @@
 
 .posterCard {
   display: grid;
+  align-content: start;
   flex: 0 0 190px;
   gap: 0;
   justify-items: center;
@@ -633,18 +643,6 @@
   transform-origin: left center;
   transition: transform var(--motion-progress) var(--ease-spring-smooth);
   will-change: transform;
-}
-
-.posterCard > strong {
-  max-width: 100%;
-  margin-top: 12px;
-  overflow: hidden;
-  color: var(--black);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .posterSummary svg {

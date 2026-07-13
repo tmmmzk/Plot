@@ -1257,7 +1257,7 @@ function TVSeasonCard({
           {(showStatusIcon && tracking || posterDate) && <span className="posterStatusMetadata">{showStatusIcon && tracking && <span className={`posterStatusIcon status-${tracking.status}`} title={getStatusLabel(tracking.status)}><FontAwesomeIcon icon={getStatusIcon(tracking.status)} /></span>}{posterDate && <time>{posterDate}</time>}</span>}
           {tracking && tracking.status !== "completed" && progress > 0 && <span className="posterProgress" aria-hidden="true"><span style={{ transform: `scaleX(${progress / 100})` }} /></span>}
         </span>
-        <strong>{title}</strong>
+        <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
       </button>
       <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} trackingNumber={trackingNumber} /> : summary}</span></div>
     </article>
@@ -2363,12 +2363,18 @@ function PosterCard({
     onSuccess: (updated) => {
       queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
       queryClient.setQueryData(["library", updated.id], updated);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
   const summaryText = getPosterSummaryText(item, trackingNumber);
+  const lastSeason = seasonTrackings?.length ? seasonTrackings[seasonTrackings.length - 1] : undefined;
+  const currentSeason = seasonTrackings?.find((season) => season.status === "in_progress")
+    ?? seasonTrackings?.find((season) => season.status === "paused")
+    ?? seasonTrackings?.find((season) => season.status === "planned")
+    ?? lastSeason;
   return (
     <article className="posterCardSlot">
       <button aria-label={`${item.title}: ${summaryText}`} className="posterCard" onClick={onOpen} type="button">
@@ -2386,7 +2392,10 @@ function PosterCard({
             </span>
           )}
         </span>
-        <strong>{item.title}</strong>
+        <PosterCardTitle
+          badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
+          title={item.title}
+        />
       </button>
       <div
         aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
@@ -2419,15 +2428,17 @@ function PosterCard({
           </button>
         )}
       </div>
-      {item.media_type === "tv" && item.season_number === null && !!seasonTrackings?.length && (
-        <div className="posterSeasonStatuses" aria-label={`${item.title} 시즌 상태`}>
-          {seasonTrackings.map((season) => (
-            <span data-status={season.status} key={season.id}>시즌 {season.season_number} {getStatusLabel(season.status)}</span>
-          ))}
-        </div>
-      )}
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
+  );
+}
+
+function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
+  return (
+    <span className="posterCardTitle">
+      <strong>{title}</strong>
+      {badge && <span className="posterSeasonBadge">{badge}</span>}
+    </span>
   );
 }
 
