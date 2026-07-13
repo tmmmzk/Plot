@@ -158,6 +158,17 @@
     display: flex;
     gap: 6px;
   }
+  .categoryNavGroup {
+    display: flex;
+    gap: 6px;
+  }
+  .categoryNav .navSubItem {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .navSubItem .navBranch {
+    display: none;
+  }
   .navItem {
     flex: 0 0 auto;
     width: auto;

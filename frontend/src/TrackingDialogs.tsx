@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { addToLibrary, createMediaTracking, deleteLibraryItem, updateLibraryItem } from "./api";
+import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "./api";
 import { DialogFrame } from "./DialogFrame";
 import type { LibraryItem, SearchResult, TrackingFields, UserPreferences } from "./types";
 
@@ -93,6 +93,7 @@ export function TrackingEditDialog({
   onClose,
   onDeleted,
   onSaved,
+  parentEntryId,
   preferences
 }: {
   createNew?: boolean;
@@ -101,6 +102,7 @@ export function TrackingEditDialog({
   onClose: () => void;
   onDeleted: (entryId: number) => void;
   onSaved?: (entry: LibraryItem) => void;
+  parentEntryId?: number;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
@@ -108,7 +110,9 @@ export function TrackingEditDialog({
   const mutation = useMutation({
     mutationFn: () =>
       createNew
-        ? createMediaTracking(entry.media_id, toPayload(form.draft))
+        ? entry.season_number !== null && parentEntryId
+          ? createTVSeasonTracking(parentEntryId, entry.season_number, toPayload(form.draft))
+          : createLibraryTracking(entry.id, toPayload(form.draft))
         : updateLibraryItem(entry.id, toPayload(form.draft)),
     onSuccess: (updated) => {
       queryClient.setQueryData(["library", updated.id], updated);
@@ -169,6 +173,7 @@ export function AddTrackingDialog({
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibraryItem[]>(["library"], (current) => [...(current ?? []), entry]);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });

@@ -163,6 +163,11 @@
   gap: 3px;
 }
 
+.categoryNavGroup {
+  display: grid;
+  gap: 3px;
+}
+
 .navItem {
   display: flex;
   align-items: center;
@@ -191,6 +196,21 @@
 
 .categoryNav .navItem {
   padding-left: 12px;
+}
+
+.categoryNav .navSubItem {
+  min-height: 36px;
+  padding-left: 38px;
+  font-size: 13px;
+}
+
+.navBranch {
+  width: 10px;
+  height: 10px;
+  margin-left: -15px;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
 }
 
 .navLabel {
@@ -635,6 +655,7 @@
 
 .posterStatusMetadata time {
   max-width: calc(100% - 38px);
+  margin-left: auto;
   padding: 0 10px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.82);

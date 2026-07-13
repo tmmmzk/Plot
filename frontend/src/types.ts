@@ -35,6 +35,7 @@ export type UserPreferences = {
   locale: "ko-KR" | "en-US" | "ja-JP";
   set_finished_on_complete: boolean;
   set_started_on_progress: boolean;
+  complete_all_tv_seasons: boolean;
   library_grouping: "status" | "none";
   duplicate_display: "latest" | "all";
   related_link_behavior: "internal" | "external";
@@ -181,6 +182,10 @@ export type LibraryItem = {
   external_url: string;
   provider: string;
   provider_id: string;
+  season_number: number | null;
+  season_title: string;
+  season_poster_url: string;
+  synced_season_count?: number;
 } & MediaMetadata;
 
 export type StructureGroup = {
@@ -190,6 +195,11 @@ export type StructureGroup = {
   item_count: number | null;
   release_date: string;
   poster_url: string;
+  description: string;
+  end_date: string;
+  media_status: string;
+  average_score: number | null;
+  duration_minutes: number | null;
 };
 
 export type StructureItem = {

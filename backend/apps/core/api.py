@@ -66,6 +66,7 @@ class PreferencesOut(Schema):
     locale: str
     set_finished_on_complete: bool
     set_started_on_progress: bool
+    complete_all_tv_seasons: bool
     library_grouping: str
     duplicate_display: str
     related_link_behavior: str
@@ -80,6 +81,7 @@ class PreferencesPatchIn(Schema):
     locale: str | None = None
     set_finished_on_complete: bool | None = None
     set_started_on_progress: bool | None = None
+    complete_all_tv_seasons: bool | None = None
     library_grouping: str | None = None
     duplicate_display: str | None = None
     related_link_behavior: str | None = None
@@ -148,6 +150,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "locale": preferences.locale,
         "set_finished_on_complete": preferences.set_finished_on_complete,
         "set_started_on_progress": preferences.set_started_on_progress,
+        "complete_all_tv_seasons": preferences.complete_all_tv_seasons,
         "library_grouping": preferences.library_grouping,
         "duplicate_display": preferences.duplicate_display,
         "related_link_behavior": preferences.related_link_behavior,

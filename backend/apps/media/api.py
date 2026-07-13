@@ -19,8 +19,9 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.core.models import get_user_preferences
+from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total, normalize_metadata
+from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata
 from apps.providers.search import (
     ProviderSearchError,
     SearchCacheError,
@@ -79,6 +80,9 @@ class LibraryItemOut(Schema):
     external_url: str
     provider: str
     provider_id: str
+    season_number: int | None
+    season_title: str
+    season_poster_url: str
     description: str
     backdrop_url: str
     genres: list[str]
@@ -107,6 +111,7 @@ class LibraryItemOut(Schema):
     time_to_beat_completely_hours: float | None
     time_to_beat_count: int | None
     progress_unit: str
+    synced_season_count: int = 0
 
 
 class SearchResultOut(Schema):
@@ -147,6 +152,11 @@ class StructureGroupOut(Schema):
     item_count: int | None
     release_date: str
     poster_url: str
+    description: str = ""
+    end_date: str = ""
+    media_status: str = ""
+    average_score: float | None = None
+    duration_minutes: int | None = None
 
 
 class StructureItemOut(Schema):
@@ -305,7 +315,9 @@ def needs_detail_enrichment(media: MediaItem) -> bool:
     refreshed_age = metadata_age_seconds(metadata.get("detail_refreshed_at"))
     if refreshed_age is None:
         return True
-    max_age = int(getattr(settings, "PLOT_METADATA_REFRESH_SECONDS", 604_800))
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    max_age = metadata_refresh_ttl(media.primary_provider, media.media_type, {**raw, **normalized})
     return refreshed_age >= max_age
 
 
@@ -334,8 +346,8 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     elif media.primary_provider == "tmdb":
         poster_path = str(detail.get("poster_path") or "")
         poster_url = f"https://image.tmdb.org/t/p/w780{poster_path}" if poster_path else ""
-        title = str(detail.get("title") or detail.get("name") or "")
         original_title = str(detail.get("original_title") or detail.get("original_name") or "")
+        title = clean_localized_title(detail.get("title") or detail.get("name"), original_title)
     elif media.primary_provider == "open-library":
         work = detail.get("_work") if isinstance(detail.get("_work"), dict) else {}
         edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
@@ -391,6 +403,8 @@ def mark_detail_refresh_failed(media: MediaItem) -> None:
 
 
 def sync_entry_total(entry: TrackingEntry) -> None:
+    if entry.season_number is not None:
+        return
     if entry.total is not None:
         return
     total = canonical_total(entry.media.media_type, metadata_from_media(entry.media))
@@ -410,7 +424,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "id": entry.id,
         "media_id": entry.media_id,
         "slug": media.slug,
-        "title": media.title,
+        "title": clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
         "original_title": media.original_title,
         "media_type": media.media_type,
         "status": entry.status,
@@ -431,6 +445,9 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
+        "season_number": entry.season_number,
+        "season_title": entry.season_title,
+        "season_poster_url": entry.season_poster_url,
         **media_metadata,
     }
 
@@ -618,14 +635,23 @@ def enforce_search_rate_limit(user_id: int) -> None:
         return
 
 
-def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn | AddLibraryItemIn) -> TrackingEntry:
+def create_tracking_entry(
+    user,
+    media: MediaItem,
+    payload: TrackingEntryCreateIn | AddLibraryItemIn,
+    *,
+    season_number: int | None = None,
+    season_title: str = "",
+    season_poster_url: str = "",
+    season_total: int | None = None,
+) -> TrackingEntry:
     # A media-row lock serializes playthrough allocation for every user/media pair.
     # The database uniqueness constraint remains the final invariant.
     media = MediaItem.objects.select_for_update().get(id=media.id)
     playthrough = (
-        TrackingEntry.objects.filter(user=user, media=media).aggregate(value=Max("playthrough"))["value"] or 0
+        TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
     ) + 1
-    total = normalize_total(payload.total)
+    total = normalize_total(season_total if season_number is not None else payload.total)
     status = validate_status(payload.status)
     started_on = payload.started_on
     finished_on = payload.finished_on
@@ -657,6 +683,9 @@ def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn
     entry = TrackingEntry.objects.create(
         user=user,
         media=media,
+        season_number=season_number,
+        season_title=season_title[:255],
+        season_poster_url=season_poster_url,
         playthrough=playthrough,
         status=status,
         progress=progress,
@@ -671,6 +700,127 @@ def create_tracking_entry(user, media: MediaItem, payload: TrackingEntryCreateIn
     )
     record_created_event(entry)
     return entry
+
+
+def tv_season_groups(media: MediaItem) -> list[dict[str, Any]]:
+    metadata = media.metadata or {}
+    revision = str(metadata.get("detail_refreshed_at") or "")
+    try:
+        structure = fetch_provider_structure(
+            media.primary_provider,
+            media.primary_provider_id,
+            media.media_type,
+            cache_revision=revision,
+        )
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+        return []
+    groups = structure.get("groups", [])
+    return [group for group in groups if isinstance(group, dict) and (first_int(group.get("number")) or 0) > 0]
+
+
+def set_synced_status(entry: TrackingEntry, status: str, *, source: str) -> None:
+    if entry.status == status:
+        return
+    before = tracking_snapshot(entry)
+    entry.status = status
+    preferences = get_user_preferences(entry.user)
+    if (
+        status == TrackingEntry.Status.IN_PROGRESS
+        and preferences.set_started_on_progress
+        and entry.started_on is None
+        and not entry.started_on_unknown
+    ):
+        entry.started_on = timezone.localdate()
+    if (
+        status == TrackingEntry.Status.COMPLETED
+        and preferences.set_finished_on_complete
+        and entry.finished_on is None
+        and not entry.finished_on_unknown
+    ):
+        entry.finished_on = timezone.localdate()
+    if status == TrackingEntry.Status.COMPLETED and entry.total is not None:
+        entry.progress = entry.total
+    entry.save(update_fields=["status", "progress", "started_on", "finished_on", "updated_at"])
+    record_change_events(entry, before, source=source)
+
+
+def create_synced_season_entry(
+    parent: TrackingEntry,
+    group: dict[str, Any],
+    status: str,
+    *,
+    source: str,
+) -> TrackingEntry:
+    season_number = first_int(group.get("number"))
+    if season_number is None:
+        raise ValueError("Season number is required")
+    entry = create_tracking_entry(
+        parent.user,
+        parent.media,
+        TrackingEntryCreateIn(status=status),
+        season_number=season_number,
+        season_title=str(group.get("title") or f"시즌 {season_number}"),
+        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
+        season_total=first_int(group.get("item_count")),
+    )
+    event = entry.events.filter(kind="created").order_by("-id").first()
+    if event is not None:
+        event.payload = {**event.payload, "source": source}
+        event.save(update_fields=["payload"])
+    return entry
+
+
+def apply_parent_tv_completion(parent: TrackingEntry, status: str) -> int:
+    if parent.media.media_type != MediaItem.MediaType.TV or parent.season_number is not None:
+        return 0
+    preferences = get_user_preferences(parent.user)
+    if status != TrackingEntry.Status.COMPLETED or not preferences.complete_all_tv_seasons:
+        return 0
+
+    groups = tv_season_groups(parent.media)
+    today = timezone.localdate().isoformat()
+    targets = [
+        group
+        for group in groups
+        if (
+            (group.get("release_date") and str(group["release_date"]) <= today)
+            or (not group.get("release_date") and (first_int(group.get("item_count")) or 0) > 0)
+        )
+    ]
+
+    synced_count = 0
+    for group in targets:
+        season_number = first_int(group.get("number"))
+        existing = (
+            TrackingEntry.objects.select_for_update()
+            .filter(user=parent.user, media=parent.media, season_number=season_number)
+            .order_by("-playthrough", "-id")
+            .first()
+        )
+        if existing is None:
+            create_synced_season_entry(parent, group, status, source="parent_status_sync")
+            synced_count += 1
+        elif existing.status != status:
+            set_synced_status(existing, status, source="parent_status_sync")
+            synced_count += 1
+    return synced_count
+
+
+def create_initial_tv_season(parent: TrackingEntry, payload: AddLibraryItemIn) -> None:
+    if parent.media.media_type != MediaItem.MediaType.TV:
+        return
+    group = next((item for item in tv_season_groups(parent.media) if first_int(item.get("number")) == 1), None)
+    if group is None:
+        return
+    create_tracking_entry(
+        parent.user,
+        parent.media,
+        payload,
+        season_number=1,
+        season_title=str(group.get("title") or "시즌 1"),
+        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
+        season_total=first_int(group.get("item_count")),
+    )
 
 
 @router.get("/library", response=list[LibraryItemOut], auth=django_auth)
@@ -693,6 +843,7 @@ def library_detail_by_slug(request, media_type: str, slug: str):
             media__media_type=media_type,
             media__slug=slug[:280],
             user=request.user,
+            season_number__isnull=True,
         )
         .order_by("-playthrough", "-id")
         .first()
@@ -761,7 +912,11 @@ def refresh_library_item(request, entry_id: int):
     update_media_from_detail(media, detail)
     next_total = canonical_total(media.media_type, metadata_from_media(media))
     if next_total is not None:
-        user_entries = TrackingEntry.objects.select_for_update().filter(user=request.user, media=media)
+        user_entries = TrackingEntry.objects.select_for_update().filter(
+            user=request.user,
+            media=media,
+            season_number__isnull=True,
+        )
         for user_entry in user_entries:
             if user_entry.total is not None and user_entry.total != previous_total:
                 continue
@@ -893,6 +1048,7 @@ def add_to_library(request, payload: AddLibraryItemIn):
     )
     entry = create_tracking_entry(request.user, media, payload)
     sync_entry_total(entry)
+    create_initial_tv_season(entry, payload)
     return entry_payload(entry)
 
 
@@ -904,8 +1060,57 @@ def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreate
         id=entry_id,
         user=request.user,
     )
-    entry = create_tracking_entry(request.user, source_entry.media, payload)
+    entry = create_tracking_entry(
+        request.user,
+        source_entry.media,
+        payload,
+        season_number=source_entry.season_number,
+        season_title=source_entry.season_title,
+        season_poster_url=source_entry.season_poster_url,
+        season_total=source_entry.total,
+    )
     sync_entry_total(entry)
+    return entry_payload(entry)
+
+
+@router.post("/library/{entry_id}/seasons/{season_number}/trackings", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def create_tv_season_tracking(request, entry_id: int, season_number: int, payload: TrackingEntryCreateIn):
+    parent_entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+        season_number__isnull=True,
+        media__media_type=MediaItem.MediaType.TV,
+    )
+    if season_number < 0:
+        raise HttpError(400, "Invalid season number")
+    metadata = parent_entry.media.metadata or {}
+    revision = str(metadata.get("detail_refreshed_at") or "")
+    try:
+        structure = fetch_provider_structure(
+            parent_entry.media.primary_provider,
+            parent_entry.media.primary_provider_id,
+            parent_entry.media.media_type,
+            cache_revision=revision,
+        )
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "시즌 정보를 불러오지 못했습니다") from exc
+    group = next(
+        (item for item in structure.get("groups", []) if str(item.get("id")) == str(season_number)),
+        None,
+    )
+    if group is None:
+        raise HttpError(404, "시즌을 찾지 못했습니다")
+    entry = create_tracking_entry(
+        request.user,
+        parent_entry.media,
+        payload,
+        season_number=season_number,
+        season_title=str(group.get("title") or f"시즌 {season_number}"),
+        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
+        season_total=first_int(group.get("item_count")),
+    )
     return entry_payload(entry)
 
 
@@ -1057,7 +1262,10 @@ def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
     validate_date_range(entry.started_on, entry.finished_on)
     entry.save()
     record_change_events(entry, before, source="patch")
-    return entry_payload(entry)
+    synced_season_count = 0
+    if entry.status != previous_status:
+        synced_season_count = apply_parent_tv_completion(entry, entry.status)
+    return {**entry_payload(entry), "synced_season_count": synced_season_count}
 
 
 @router.delete("/library/{entry_id}", response=DeleteResponseOut, auth=django_auth)

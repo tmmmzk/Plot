@@ -67,6 +67,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.json()["library_grouping"], "status")
         self.assertEqual(response.json()["duplicate_display"], "latest")
         self.assertEqual(response.json()["related_link_behavior"], "internal")
+        self.assertFalse(response.json()["complete_all_tv_seasons"])
         self.assertEqual(response.json()["avatar_data_url"], "")
         self.assertEqual(response.json()["home_sections"][0]["key"], "in_progress")
 
@@ -79,6 +80,7 @@ class UserSettingsApiTests(TestCase):
                 "week_starts_on": "sunday",
                 "locale": "ja-JP",
                 "set_finished_on_complete": False,
+                "complete_all_tv_seasons": True,
                 "library_grouping": "none",
                 "duplicate_display": "all",
                 "related_link_behavior": "external",
@@ -90,6 +92,7 @@ class UserSettingsApiTests(TestCase):
         preferences = UserPreferences.objects.get(user=self.user)
         self.assertEqual(preferences.date_format, "yyyy.mm.dd")
         self.assertFalse(preferences.set_finished_on_complete)
+        self.assertTrue(preferences.complete_all_tv_seasons)
         self.assertEqual(preferences.library_grouping, "none")
         self.assertEqual(preferences.duplicate_display, "all")
         self.assertEqual(preferences.related_link_behavior, "external")

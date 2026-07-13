@@ -312,6 +312,13 @@ export function createLibraryTracking(entryId: number, patch: TrackingPatch): Pr
   });
 }
 
+export function createTVSeasonTracking(entryId: number, seasonNumber: number, patch: TrackingPatch): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/seasons/${seasonNumber}/trackings`, {
+    method: "POST",
+    body: JSON.stringify(patch)
+  });
+}
+
 export function createMediaTracking(mediaId: number, patch: TrackingPatch): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/items/${mediaId}/trackings`, {
     method: "POST",

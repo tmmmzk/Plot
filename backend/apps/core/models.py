@@ -60,6 +60,7 @@ class UserPreferences(models.Model):
     locale = models.CharField(max_length=10, choices=Locale.choices, default=Locale.KOREAN)
     set_finished_on_complete = models.BooleanField(default=True)
     set_started_on_progress = models.BooleanField(default=True)
+    complete_all_tv_seasons = models.BooleanField(default=False)
     library_grouping = models.CharField(
         max_length=10,
         choices=LibraryGrouping.choices,

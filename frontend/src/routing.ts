@@ -7,7 +7,8 @@ export type SettingsTab = "account" | "general" | "providers" | "advanced" | "in
 export type Screen =
   | { kind: "home" }
   | { kind: "category"; mediaType: MediaType }
-  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string }
+  | { kind: "tv-series" }
+  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult }
   | { kind: "search"; query: string; mediaType: MediaType | "" }
   | { kind: "stats" }
@@ -70,7 +71,7 @@ function titleSlug(value: string) {
 
 export function detailScreenForItem(
   item: Pick<LibraryItem, "id" | "media_type" | "slug">
-): Screen {
+): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",
     entryId: item.id,
@@ -85,6 +86,9 @@ export function screenFromLocation(): Screen {
 
   const url = new URL(window.location.href);
   const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
+    return { kind: "tv-series" };
+  }
   if (parts[0] === "library" && parts[1] === "entry") {
     const entryId = Number(parts[2]);
     if (Number.isInteger(entryId) && entryId > 0) return { kind: "detail", entryId };
@@ -94,6 +98,14 @@ export function screenFromLocation(): Screen {
     const slug = decodeSegment(parts[2]);
     if (type && slug) return { kind: "detail", mediaType: type, slug };
     if (type) return { kind: "category", mediaType: type };
+  }
+  if (parts[0] === "tv" && parts[2] === "season" && parts[1] && parts[3]) {
+    return {
+      kind: "detail",
+      mediaType: "tv",
+      slug: decodeSegment(parts[1]),
+      season: decodeSegment(parts[3])
+    };
   }
   if (parts[0] === "search") {
     return {
@@ -145,8 +157,12 @@ export function screenFromLocation(): Screen {
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
   if (screen.kind === "category") return `/${screen.mediaType}`;
+  if (screen.kind === "tv-series") return "/tv/series";
   if (screen.kind === "detail") {
     if (screen.mediaType && screen.slug) {
+      if (screen.mediaType === "tv" && screen.season) {
+        return `/tv/${encodeURIComponent(screen.slug)}/season/${encodeURIComponent(screen.season)}`;
+      }
       return `/${screen.mediaType}/${encodeURIComponent(screen.slug)}`;
     }
     return `/library/entry/${screen.entryId}`;
