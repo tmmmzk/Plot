@@ -45,6 +45,13 @@ export type UserPreferences = {
 
 export type UserPreferencesPatch = Partial<UserPreferences>;
 
+export type DataImportResult = {
+  media_count: number;
+  tracking_count: number;
+  episode_watch_count: number;
+  event_count: number;
+};
+
 export type HomeSectionKey =
   | "in_progress"
   | "planned"

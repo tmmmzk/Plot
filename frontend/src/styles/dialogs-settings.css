@@ -858,6 +858,17 @@
   font-weight: 500;
   line-height: 1.55;
 }
+.dataTransferActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dataTransferActions .actionButton {
+  border: 0;
+  background: var(--soft);
+  color: var(--black);
+  font-size: 13px;
+}
 .cacheClearButton {
   display: inline-flex;
   align-items: center;

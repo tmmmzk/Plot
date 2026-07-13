@@ -29,6 +29,7 @@ import {
   faCircleQuestion,
   faChevronLeft,
   faChevronRight,
+  faDownload,
   faEye,
   faEyeSlash,
   faFilm,
@@ -50,6 +51,7 @@ import {
   faStar,
   faTrashCan,
   faTv,
+  faUpload,
   faUser,
   faWandMagicSparkles,
   faXmark
@@ -70,6 +72,7 @@ import {
   deletePasskey,
   deleteTrackingEvent,
   disableTotp,
+  exportUserData,
   getCatalogDetail,
   getLibraryStructure,
   getPreferences,
@@ -77,6 +80,7 @@ import {
   getMe,
   getSecurityStatus,
   healthcheckProvider,
+  importUserData,
   listLibrary,
   listEpisodeWatches,
   listMediaEvents,
@@ -1665,6 +1669,7 @@ function SettingsScreen({
   user: User;
 }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [username, setUsername] = useState(user.username);
   const [email, setEmail] = useState(user.email);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -1672,6 +1677,7 @@ function SettingsScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const dataImportInputRef = useRef<HTMLInputElement>(null);
   const providersQuery = useQuery({ queryKey: ["providers"], queryFn: listProviders, enabled: user.is_staff });
   const profileMutation = useMutation({
     mutationFn: () => updateProfile(username.trim(), email.trim()),
@@ -1725,6 +1731,27 @@ function SettingsScreen({
       queryClient.removeQueries({ queryKey: ["media-structure"] });
     }
   });
+  const dataExportMutation = useMutation({
+    mutationFn: exportUserData,
+    onSuccess: ({ blob, filename }) => {
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast("데이터 백업 파일을 만들었습니다");
+    }
+  });
+  const dataImportMutation = useMutation({
+    mutationFn: importUserData,
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries();
+      showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);
+    }
+  });
 
   useEffect(() => setUsername(user.username), [user.username]);
   useEffect(() => setEmail(user.email), [user.email]);
@@ -1756,6 +1783,14 @@ function SettingsScreen({
     } catch (error) {
       setAvatarError(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다");
     }
+  };
+  const selectDataImport = (file?: File) => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("백업 파일은 25MB 이하만 불러올 수 있습니다", "error");
+      return;
+    }
+    dataImportMutation.mutate(file);
   };
 
   return (
@@ -1899,6 +1934,24 @@ function SettingsScreen({
 
           {activeTab === "advanced" && (
             <div className="settingsTabPanel">
+              <section className="settingsSection dataTransferSettings">
+                <div className="settingsSectionHeading"><h2>데이터</h2></div>
+                <div className="cacheSettingsCopy dataTransferCopy">
+                  <p>라이브러리, 시즌·에피소드 기록, 활동 이력과 표시 설정을 JSON 파일로 보관할 수 있습니다.</p>
+                  <p>불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안 설정은 포함되지 않습니다.</p>
+                </div>
+                <div className="dataTransferActions">
+                  <button className="actionButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataExportMutation.mutate()} type="button">
+                    <FontAwesomeIcon icon={faDownload} />{dataExportMutation.isPending ? "내보내는 중" : "데이터 내보내기"}
+                  </button>
+                  <input accept="application/json,.json" hidden onChange={(event) => { selectDataImport(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={dataImportInputRef} type="file" />
+                  <button className="actionButton dataImportButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataImportInputRef.current?.click()} type="button">
+                    <FontAwesomeIcon icon={faUpload} />{dataImportMutation.isPending ? "불러오는 중" : "데이터 불러오기"}
+                  </button>
+                </div>
+                {dataExportMutation.error && <Notice tone="danger">{dataExportMutation.error.message}</Notice>}
+                {dataImportMutation.error && <Notice tone="danger">{dataImportMutation.error.message}</Notice>}
+              </section>
               <section className="settingsSection cacheSettings">
                 <div className="settingsSectionHeading"><h2>캐시</h2></div>
                 <div className="cacheSettingsCopy">

@@ -2,6 +2,7 @@ import base64
 import binascii
 import hashlib
 import io
+import json
 import re
 import warnings
 from typing import Any
@@ -12,14 +13,18 @@ from django.contrib.auth import authenticate, get_user_model, login, logout, upd
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import validate_email
 from django.db import IntegrityError, connection, transaction
+from django.http import HttpResponse
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from ninja import File, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
 
+from .data_transfer import export_user_data, import_user_data
 from .models import UserPreferences, get_user_preferences
 from .security import begin_two_factor_login, totp_is_enabled
 
@@ -89,6 +94,13 @@ class PreferencesPatchIn(Schema):
     home_sections: list[dict[str, Any]] | None = None
 
 
+class DataImportOut(Schema):
+    media_count: int
+    tracking_count: int
+    episode_watch_count: int
+    event_count: int
+
+
 HOME_SECTION_KEYS = {
     "in_progress",
     "planned",
@@ -107,6 +119,7 @@ AVATAR_INPUT_MAX_BYTES = 10 * 1024 * 1024
 AVATAR_INPUT_MAX_PIXELS = 40_000_000
 AVATAR_OUTPUT_SIZE = 256
 AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
+DATA_IMPORT_MAX_BYTES = 25 * 1024 * 1024
 REGISTRATION_ADVISORY_LOCK_ID = 0x545241434B4954
 
 
@@ -394,6 +407,37 @@ def delete_avatar(request):
     preferences.avatar_data_url = ""
     preferences.save(update_fields=["avatar_data_url", "updated_at"])
     return preferences_payload(preferences)
+
+
+@router.get("/auth/data/export", auth=django_auth)
+def export_data(request):
+    content = json.dumps(export_user_data(request.user), cls=DjangoJSONEncoder, ensure_ascii=False, indent=2)
+    response = HttpResponse(content, content_type="application/json; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="plot-backup-{timezone.localdate().isoformat()}.json"'
+    return response
+
+
+@router.post("/auth/data/import", response=DataImportOut, auth=django_auth)
+def import_data(request, file: File[UploadedFile]):
+    require_csrf(request)
+    if file.size and file.size > DATA_IMPORT_MAX_BYTES:
+        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+    try:
+        content = file.read(DATA_IMPORT_MAX_BYTES + 1)
+    except OSError as exc:
+        raise HttpError(400, "백업 파일을 읽지 못했습니다") from exc
+    if len(content) > DATA_IMPORT_MAX_BYTES:
+        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+    try:
+        payload = json.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다") from exc
+    return import_user_data(
+        request.user,
+        payload,
+        validate_home_sections=validate_home_sections,
+        validate_avatar=validate_avatar_data_url,
+    )
 
 
 @router.post("/auth/register", response=UserOut, auth=None)

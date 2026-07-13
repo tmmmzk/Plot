@@ -15,9 +15,9 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from apps.media.models import MediaItem, TrackingEntry
+from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 
-from .models import PasskeyCredential, UserPreferences, UserSecurity
+from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
     TotpVerificationResult,
     encrypt_secret,
@@ -124,6 +124,164 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Changed-pass-456"))
+
+    def test_user_data_can_be_exported_imported_and_reimported(self):
+        preferences = get_user_preferences(self.user)
+        preferences.locale = "ja-JP"
+        preferences.home_sections = [{"key": "recent", "limit": 8}]
+        preferences.save(update_fields=["locale", "home_sections", "updated_at"])
+        media = MediaItem.objects.create(
+            media_type="tv",
+            title="Backup TV",
+            primary_provider="tmdb",
+            primary_provider_id="backup-tv",
+            metadata={"overview": "backup"},
+        )
+        entry = TrackingEntry.objects.create(
+            user=self.user,
+            media=media,
+            season_number=1,
+            season_title="시즌 1",
+            status="in_progress",
+            progress=2,
+            total=8,
+            notes="keep this",
+        )
+        watched_at = timezone.now() - timedelta(days=2)
+        EpisodeWatch.objects.create(
+            entry=entry,
+            episode_number=2,
+            provider_episode_id="episode-2",
+            watched_at=watched_at,
+        )
+        event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"from": 1, "to": 2})
+        occurred_at = timezone.now() - timedelta(days=1)
+        TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=occurred_at)
+
+        exported = self.client.get("/api/auth/data/export")
+
+        self.assertEqual(exported.status_code, 200)
+        self.assertIn("attachment;", exported["Content-Disposition"])
+        payload = json.loads(exported.content)
+        self.assertEqual(payload["format"], "plot-data-export")
+        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertEqual(len(payload["media"]), 1)
+        self.assertEqual(len(payload["trackings"]), 1)
+        self.assertNotIn("email", payload)
+        self.assertNotIn("password", exported.content.decode("utf-8"))
+
+        imported_user = get_user_model().objects.create_user(
+            username="import-user",
+            email="import@example.com",
+            password="Strong-pass-123",
+        )
+        imported_client = Client(enforce_csrf_checks=True)
+        imported_client.force_login(imported_user)
+        imported_client.get("/api/auth/csrf")
+        csrf = imported_client.cookies["csrftoken"].value
+        untouched_media = MediaItem.objects.create(media_type="movie", title="Untouched movie")
+        untouched_entry = TrackingEntry.objects.create(
+            user=imported_user,
+            media=untouched_media,
+            status="planned",
+        )
+
+        def upload_export():
+            return imported_client.post(
+                "/api/auth/data/import",
+                data={
+                    "file": SimpleUploadedFile(
+                        "plot-backup.json",
+                        exported.content,
+                        content_type="application/json",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=csrf,
+            )
+
+        imported = upload_export()
+
+        self.assertEqual(imported.status_code, 200)
+        self.assertEqual(
+            imported.json(),
+            {"media_count": 1, "tracking_count": 1, "episode_watch_count": 1, "event_count": 1},
+        )
+        imported_entry = TrackingEntry.objects.get(user=imported_user, media=media, season_number=1)
+        self.assertEqual(imported_entry.status, "in_progress")
+        self.assertEqual(imported_entry.notes, "keep this")
+        imported_watch = imported_entry.episode_watches.get()
+        self.assertEqual(imported_watch.episode_number, 2)
+        self.assertEqual(imported_watch.watched_at, watched_at)
+        imported_event = imported_entry.events.get()
+        self.assertEqual(imported_event.payload, {"from": 1, "to": 2})
+        self.assertEqual(imported_event.occurred_at, occurred_at)
+        imported_preferences = get_user_preferences(imported_user)
+        self.assertEqual(imported_preferences.locale, "ja-JP")
+        self.assertEqual(imported_preferences.home_sections, [{"key": "recent", "limit": 8}])
+        self.assertTrue(TrackingEntry.objects.filter(pk=untouched_entry.pk, status="planned").exists())
+
+        reimported = upload_export()
+        self.assertEqual(reimported.status_code, 200)
+        self.assertEqual(TrackingEntry.objects.filter(user=imported_user, media=media).count(), 1)
+        imported_entry.refresh_from_db()
+        self.assertEqual(imported_entry.episode_watches.count(), 1)
+        self.assertEqual(imported_entry.events.count(), 1)
+
+    def test_user_data_import_rejects_invalid_or_untrusted_files(self):
+        invalid = SimpleUploadedFile("invalid.json", b"not-json", content_type="application/json")
+        response = self.client.post(
+            "/api/auth/data/import",
+            data={"file": invalid},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 400)
+
+        wrong_format = SimpleUploadedFile(
+            "wrong.json",
+            json.dumps({"format": "other", "version": 1, "preferences": {}, "media": [], "trackings": []}).encode(),
+            content_type="application/json",
+        )
+        response = self.client.post(
+            "/api/auth/data/import",
+            data={"file": wrong_format},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 400)
+
+        invalid_value = SimpleUploadedFile(
+            "invalid-value.json",
+            json.dumps(
+                {
+                    "format": "plot-data-export",
+                    "version": 1,
+                    "preferences": {},
+                    "media": [
+                        {
+                            "ref": "media-1",
+                            "media_type": "movie",
+                            "title": "Invalid value",
+                            "external_ids": [],
+                        }
+                    ],
+                    "trackings": [
+                        {
+                            "media_ref": "media-1",
+                            "status": "planned",
+                            "playthrough": 1,
+                            "started_on": [],
+                        }
+                    ],
+                }
+            ).encode(),
+            content_type="application/json",
+        )
+        response = self.client.post(
+            "/api/auth/data/import",
+            data={"file": invalid_value},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 400)
 
     def test_profile_email_is_required_when_changed_and_unique_case_insensitively(self):
         get_user_model().objects.create_user(
