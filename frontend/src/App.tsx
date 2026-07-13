@@ -140,6 +140,7 @@ const numberFlowOpacityTiming = {
 } as const;
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
+const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -2134,10 +2135,11 @@ function PasswordField({ autoComplete, label, name, onChange, value }: { autoCom
 }
 
 function InfoSettings() {
+  const versionLabel = APP_VERSION === "development" ? "개발 빌드" : `버전 ${APP_VERSION}`;
   return (
     <div className="settingsTabPanel aboutSettings">
       <section className="settingsSection aboutIntro">
-        <div><h2>Plot</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p></div>
+        <div><h2>Plot</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p><span>{versionLabel}</span></div>
       </section>
       <section className="settingsSection">
         <div className="settingsSectionHeading"><h2>저작권 고지 사항</h2></div>

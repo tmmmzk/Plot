@@ -1,7 +1,12 @@
 FROM python:3.12-slim
 
+ARG APP_VERSION=development
+
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+
+LABEL org.opencontainers.image.title="Plot backend"
+LABEL org.opencontainers.image.version="${APP_VERSION}"
 
 WORKDIR /app
 
