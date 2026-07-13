@@ -118,6 +118,7 @@ import type {
 import { DragScrollRail } from "./DragScrollRail";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
 import { AddTrackingDialog, TrackingEditDialog } from "./TrackingDialogs";
+import { useToast } from "./Toast";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -1900,6 +1901,7 @@ function SettingsScreen({
 
 function SecuritySettingsPanel({ username }: { username: string }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const securityQuery = useQuery({ queryKey: ["security"], queryFn: getSecurityStatus });
   const [totpPassword, setTotpPassword] = useState("");
   const [passkeyPassword, setPasskeyPassword] = useState("");
@@ -1921,6 +1923,7 @@ function SecuritySettingsPanel({ username }: { username: string }) {
       setSetup(null);
       setSetupCode("");
       await queryClient.invalidateQueries({ queryKey: ["security"] });
+      showToast("2단계 인증을 설정했습니다");
     }
   });
   const disableMutation = useMutation({
@@ -1930,6 +1933,7 @@ function SecuritySettingsPanel({ username }: { username: string }) {
       setTotpPassword("");
       setActionCode("");
       setRecoveryCodes([]);
+      showToast("2단계 인증을 해제했습니다");
     }
   });
   const recoveryMutation = useMutation({
@@ -1939,6 +1943,7 @@ function SecuritySettingsPanel({ username }: { username: string }) {
       setTotpPassword("");
       setActionCode("");
       await queryClient.invalidateQueries({ queryKey: ["security"] });
+      showToast("복구 코드를 새로 발급했습니다");
     }
   });
   const passkeyMutation = useMutation({
@@ -1947,6 +1952,7 @@ function SecuritySettingsPanel({ username }: { username: string }) {
       setPasskeyPassword("");
       setPasskeyName("");
       await queryClient.invalidateQueries({ queryKey: ["security"] });
+      showToast("패스키를 추가했습니다");
     }
   });
   const passkeyDeleteMutation = useMutation({
@@ -1954,6 +1960,7 @@ function SecuritySettingsPanel({ username }: { username: string }) {
     onSuccess: (status) => {
       updateSecurity(status);
       setPasskeyPassword("");
+      showToast("패스키를 삭제했습니다");
     }
   });
   const status = securityQuery.data;

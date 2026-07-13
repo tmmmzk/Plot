@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "./api";
 import { DialogFrame } from "./DialogFrame";
+import { useToast } from "./Toast";
 import type { LibraryItem, SearchResult, TrackingFields, UserPreferences } from "./types";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
@@ -106,6 +107,7 @@ export function TrackingEditDialog({
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const form = useTrackingDraft(initialDraft(entry, createNew), preferences);
   const mutation = useMutation({
     mutationFn: () =>
@@ -119,6 +121,9 @@ export function TrackingEditDialog({
       queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
+      if ((updated.synced_season_count ?? 0) > 0) {
+        showToast(`공개된 시즌 ${updated.synced_season_count}개를 일괄 완료했습니다`);
+      }
       onSaved?.(updated);
       onClose();
     }
