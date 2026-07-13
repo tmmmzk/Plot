@@ -2142,13 +2142,22 @@ function InfoSettings() {
         <div><h2>Plot</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p><span>{versionLabel}</span></div>
       </section>
       <section className="settingsSection">
-        <div className="settingsSectionHeading"><h2>저작권 고지 사항</h2></div>
+        <div className="settingsSectionHeading"><h2>데이터 제공자</h2></div>
         <div className="aboutCredits">
-          <a href="https://www.themoviedb.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img alt="The Movie Database" src="/assets/logo-tmdb.svg" /></span><span className="aboutCreditCopy">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></a>
-          <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img alt="IGDB" src="/assets/logo-igdb.svg" /></span><span className="aboutCreditCopy">Game metadata and images powered by IGDB.com</span></a>
-          <a href="https://anilist.co" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img alt="AniList" src="/assets/logo-anilist.svg" /></span><span className="aboutCreditCopy">This product uses the AniList API but is not affiliated with, endorsed by, or sponsored by AniList.</span></a>
-          <a href="https://openlibrary.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img alt="Open Library" src="/assets/logo-open-library.svg" /></span><span className="aboutCreditCopy">Data provided by Open Library (https://openlibrary.org)</span></a>
-          <a href="https://fontawesome.com/license/free" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img alt="Font Awesome" src="/assets/logo-font-awesome.svg" /></span><span className="aboutCreditCopy">아이콘은 CC BY 4.0, 폰트는 SIL OFL 1.1, 코드는 MIT License로 제공됩니다.</span></a>
+          <a href="https://www.themoviedb.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoTmdb" alt="The Movie Database" src="/assets/logo-tmdb.svg" /></span><span className="aboutCreditCopy">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></a>
+          <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoIgdb" alt="IGDB" src="/assets/logo-igdb.svg" /></span><span className="aboutCreditCopy">Game metadata and images powered by IGDB.com</span></a>
+          <a href="https://anilist.co" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoAnilist" alt="AniList" src="/assets/logo-anilist.svg" /></span><span className="aboutCreditCopy">This product uses the AniList API but is not affiliated with, endorsed by, or sponsored by AniList.</span></a>
+          <a href="https://openlibrary.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoOpenLibrary" alt="Open Library" src="/assets/logo-open-library.svg" /></span><span className="aboutCreditCopy">Data provided by Open Library (https://openlibrary.org)</span></a>
+          <a href="https://developers.kakao.com/docs/latest/ko/daum-search/dev-guide#search-book" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">Kakao Books</strong></span><span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 Kakao 검색 API를 통해 제공됩니다.</span></a>
+          <a href="https://developers.naver.com/docs/serviceapi/search/book/book.md" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">NAVER Books</strong></span><span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 NAVER 검색 API를 통해 제공됩니다.</span></a>
+          <a href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">국립중앙도서관</strong></span><span className="aboutCreditCopy">도서 데이터는 국립중앙도서관 Open API를 통해 제공됩니다.</span></a>
+        </div>
+      </section>
+      <section className="settingsSection">
+        <div className="settingsSectionHeading"><h2>오픈소스 라이선스</h2></div>
+        <div className="aboutCredits">
+          <a href="/licenses/pretendard-jp-OFL-1.1.txt" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">Pretendard JP</strong></span><span className="aboutCreditCopy">Copyright © 2021 Kil Hyung-jin. SIL Open Font License 1.1에 따라 제공됩니다.</span></a>
+          <a href="/licenses/font-awesome-free.txt" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoFontAwesome" alt="Font Awesome" src="/assets/logo-font-awesome.svg" /></span><span className="aboutCreditCopy">Font Awesome Free SVG 아이콘은 CC BY 4.0, 관련 코드는 MIT License에 따라 제공됩니다.</span></a>
         </div>
       </section>
     </div>

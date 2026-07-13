@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc && vite build",
+    "licenses": "node scripts/generate-third-party-notices.mjs",
+    "build": "npm run licenses && tsc && vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

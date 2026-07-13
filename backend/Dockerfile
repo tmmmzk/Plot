@@ -14,10 +14,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential libpq-dev curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt /app/requirements.txt
+COPY requirements.txt requirements-license-tools.txt /app/
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY . /app
+RUN python -m venv /tmp/license-tools \
+    && /tmp/license-tools/bin/pip install --no-cache-dir -r /app/requirements-license-tools.txt \
+    && /tmp/license-tools/bin/python /app/scripts/generate-third-party-notices.py --python /usr/local/bin/python \
+    && rm -rf /tmp/license-tools
 RUN groupadd --system plot \
     && useradd --system --gid plot --home-dir /app --shell /usr/sbin/nologin plot \
     && chmod +x /app/entrypoint.sh \
