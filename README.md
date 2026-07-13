@@ -28,9 +28,9 @@ registration is closed unless `PLOT_ALLOW_REGISTRATION=true`.
 
 ## Releases
 
-Pushes and pull requests for `develop` and `main` build the AMD64 images for
-validation only. They do not publish images to GHCR or use the self-hosted ARM64
-runner.
+Pull requests targeting `main` build the AMD64 images for validation only. They
+do not publish images to GHCR or use the self-hosted ARM64 runner. Regular
+pushes to `develop` and `main` do not start this workflow.
 
 To publish a release, tag the release commit on `main` with a semantic version:
 
