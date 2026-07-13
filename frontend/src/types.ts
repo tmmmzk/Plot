@@ -214,6 +214,18 @@ export type StructureItem = {
   duration_minutes: number | null;
 };
 
+export type EpisodeWatch = {
+  id: number;
+  entry_id: number;
+  playthrough: number;
+  season_number: number;
+  episode_number: number;
+  provider_episode_id: string;
+  watched_at: string | null;
+  watched_at_unknown: boolean;
+  created_at: string;
+};
+
 export type RelatedMedia = {
   id: string;
   title: string;

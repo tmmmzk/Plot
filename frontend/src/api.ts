@@ -1,6 +1,7 @@
 import type {
   AddLibraryPayload,
   CatalogDetail,
+  EpisodeWatch,
   LibraryItem,
   MediaStructure,
   MediaType,
@@ -271,6 +272,38 @@ export function getLibraryStructure(entryId: number, group = ""): Promise<MediaS
   }
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`);
+}
+
+export function listEpisodeWatches(entryId: number, seasonNumber: number): Promise<EpisodeWatch[]> {
+  return apiFetch<EpisodeWatch[]>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`);
+}
+
+export function createEpisodeWatch(
+  entryId: number,
+  seasonNumber: number,
+  episodeNumber: number,
+  providerEpisodeId: string,
+  watchedAt: string
+): Promise<EpisodeWatch> {
+  return apiFetch<EpisodeWatch>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`, {
+    method: "POST",
+    body: JSON.stringify({
+      episode_number: episodeNumber,
+      provider_episode_id: providerEpisodeId,
+      watched_at: watchedAt
+    })
+  });
+}
+
+export function updateEpisodeWatch(watchId: number, watchedAt: string | null): Promise<EpisodeWatch> {
+  return apiFetch<EpisodeWatch>(`/api/media/episode-watches/${watchId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ watched_at: watchedAt, watched_at_unknown: watchedAt === null })
+  });
+}
+
+export function deleteEpisodeWatch(watchId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/media/episode-watches/${watchId}`, { method: "DELETE" });
 }
 
 export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {

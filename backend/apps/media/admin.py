@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
+from .models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
 
 
 class MediaExternalIdInline(admin.TabularInline):
@@ -28,3 +28,9 @@ class TrackingEventAdmin(admin.ModelAdmin):
     list_display = ("entry", "kind", "occurred_at")
     list_filter = ("kind",)
 
+
+@admin.register(EpisodeWatch)
+class EpisodeWatchAdmin(admin.ModelAdmin):
+    list_display = ("entry", "episode_number", "watched_at")
+    list_filter = ("entry__media__media_type",)
+    search_fields = ("entry__user__username", "entry__media__title", "provider_episode_id")

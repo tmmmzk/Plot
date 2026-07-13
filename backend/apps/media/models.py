@@ -156,6 +156,38 @@ class TrackingEntry(models.Model):
         return f"{self.user} - {self.media}"
 
 
+class EpisodeWatch(models.Model):
+    entry = models.ForeignKey(TrackingEntry, related_name="episode_watches", on_delete=models.CASCADE)
+    episode_number = models.PositiveIntegerField()
+    provider_episode_id = models.CharField(max_length=120, blank=True)
+    watched_at = models.DateTimeField(null=True, blank=True)
+    watched_at_unknown = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-watched_at", "-id"]
+        indexes = [
+            models.Index(fields=["entry", "episode_number"], name="media_episode_entry_num_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(episode_number__gte=1),
+                name="episode_watch_number_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(watched_at_unknown=True, watched_at__isnull=True)
+                    | models.Q(watched_at_unknown=False, watched_at__isnull=False)
+                ),
+                name="episode_watch_date_state_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.entry} - E{self.episode_number}"
+
+
 class TrackingEvent(models.Model):
     entry = models.ForeignKey(TrackingEntry, related_name="events", on_delete=models.CASCADE)
     kind = models.CharField(max_length=80)

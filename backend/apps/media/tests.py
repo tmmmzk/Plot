@@ -13,7 +13,7 @@ from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult, SearchCacheError, search_cache_namespace
 
-from .models import MediaItem, TrackingEntry, TrackingEvent
+from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 
 
 class MediaApiTests(TestCase):
@@ -304,7 +304,8 @@ class MediaApiTests(TestCase):
 
         parent.refresh_from_db()
         self.assertEqual(parent.playthrough, 1)
-        self.assertEqual(parent.progress, 3)
+        self.assertEqual(parent.status, "completed")
+        self.assertEqual(parent.progress, 8)
         self.assertEqual(
             TrackingEntry.objects.filter(user=self.user, media=tv, season_number=2).count(),
             2,
@@ -351,10 +352,13 @@ class MediaApiTests(TestCase):
         self.assertEqual(season.status, "in_progress")
         self.assertEqual(float(season.progress), 3)
         self.assertEqual(season.total, 8)
+        initial_watches = list(season.episode_watches.order_by("episode_number"))
+        self.assertEqual([watch.episode_number for watch in initial_watches], [1, 2, 3])
+        self.assertTrue(all(watch.watched_at_unknown for watch in initial_watches))
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number=2).exists())
 
     @patch("apps.media.api.fetch_provider_structure")
-    def test_tv_parent_status_is_independent_after_initial_season_creation(self, fetch_structure):
+    def test_tv_parent_status_syncs_to_active_season_except_manual_completion(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
             title="Status TV",
@@ -386,7 +390,7 @@ class MediaApiTests(TestCase):
         )
         self.assertEqual(started.status_code, 200)
         season_one.refresh_from_db()
-        self.assertEqual(season_one.status, "planned")
+        self.assertEqual(season_one.status, "in_progress")
 
         completed = self.client.patch(
             f"/api/media/library/{parent.id}",
@@ -396,8 +400,65 @@ class MediaApiTests(TestCase):
         )
         self.assertEqual(completed.status_code, 200)
         season_one.refresh_from_db()
-        self.assertEqual(season_one.status, "planned")
+        self.assertEqual(season_one.status, "in_progress")
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=2).exists())
+
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_current_season_status_drives_parent_status(self, fetch_structure):
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Aggregate Status TV",
+            primary_provider="tmdb",
+            primary_provider_id="aggregate-status-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress", progress=8, total=16)
+        TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="completed",
+            progress=8,
+            total=8,
+        )
+        season_two = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=2,
+            season_title="시즌 2",
+            status="planned",
+            total=8,
+        )
+        fetch_structure.return_value = {
+            "groups": [
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+            ]
+        }
+
+        for status in ("paused", "dropped", "planned"):
+            response = self.client.patch(
+                f"/api/media/library/{season_two.id}",
+                data=json.dumps({"status": status}),
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+            self.assertEqual(response.status_code, 200)
+            parent.refresh_from_db()
+            self.assertEqual(parent.status, status)
+
+        resumed = self.client.patch(
+            f"/api/media/library/{season_two.id}",
+            data=json.dumps({"status": "in_progress", "progress": 1}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(resumed.status_code, 200)
+        parent.refresh_from_db()
+        self.assertEqual(parent.status, "in_progress")
+        self.assertEqual(float(parent.progress), 9)
+        watch = season_two.episode_watches.get(episode_number=1)
+        self.assertFalse(watch.watched_at_unknown)
 
     @patch("apps.media.api.fetch_provider_structure")
     def test_tv_parent_completion_can_complete_all_released_seasons(self, fetch_structure):
@@ -435,6 +496,267 @@ class MediaApiTests(TestCase):
         self.assertTrue(all(entry.progress == entry.total for entry in released))
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=3).exists())
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=4).exists())
+
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_resuming_completed_parent_starts_next_released_season(self, fetch_structure):
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Next Season TV",
+            primary_provider="tmdb",
+            primary_provider_id="next-season-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=16)
+        season_one = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="completed",
+            progress=8,
+            total=8,
+        )
+        fetch_structure.return_value = {
+            "groups": [
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+            ]
+        }
+
+        resumed = self.client.patch(
+            f"/api/media/library/{parent.id}",
+            data=json.dumps({"status": "in_progress"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(resumed.status_code, 200)
+        season_one.refresh_from_db()
+        self.assertEqual(season_one.status, "completed")
+        season_two = TrackingEntry.objects.get(user=self.user, media=tv, season_number=2)
+        self.assertEqual(season_two.status, "in_progress")
+        self.assertEqual(season_two.total, 8)
+
+    def test_episode_watches_preserve_rewatches_and_sync_season_progress(self):
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Episode TV",
+            primary_provider="tmdb",
+            primary_provider_id="episode-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="planned",
+            total=3,
+        )
+        path = f"/api/media/library/{parent.id}/seasons/1/episode-watches"
+
+        first = self.post_json(
+            path,
+            {"episode_number": 1, "provider_episode_id": "ep-1", "watched_at": "2026-07-10T20:00:00+09:00"},
+        )
+        repeated = self.post_json(
+            path,
+            {"episode_number": 1, "provider_episode_id": "ep-1", "watched_at": "2026-07-11T21:00:00+09:00"},
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(repeated.status_code, 200)
+        season.refresh_from_db()
+        self.assertEqual(float(season.progress), 1)
+        self.assertEqual(season.status, "in_progress")
+        history = self.client.get(path)
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(len(history.json()), 2)
+        self.assertEqual([watch["episode_number"] for watch in history.json()], [1, 1])
+
+        finale = self.post_json(
+            path,
+            {"episode_number": 3, "provider_episode_id": "ep-3", "watched_at": "2026-07-12T22:00:00+09:00"},
+        )
+        self.assertEqual(finale.status_code, 200)
+        season.refresh_from_db()
+        self.assertEqual(float(season.progress), 3)
+        self.assertEqual(season.status, "completed")
+        self.assertEqual(season.episode_watches.count(), 4)
+        self.assertTrue(
+            season.episode_watches.get(episode_number=2).watched_at_unknown
+        )
+
+        deleted = self.client.delete(
+            f"/api/media/episode-watches/{finale.json()['id']}",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(deleted.status_code, 200)
+        season.refresh_from_db()
+        self.assertEqual(float(season.progress), 2)
+        self.assertEqual(season.status, "in_progress")
+
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
+        fetch_structure.return_value = {
+            "groups": [
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 2, "poster_url": "", "release_date": "2020-01-01"},
+            ]
+        }
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Automatic Episode TV",
+            primary_provider="tmdb",
+            primary_provider_id="automatic-episode-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned", total=2)
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="in_progress",
+            total=2,
+        )
+
+        incremented = self.post_json(f"/api/media/library/{season.id}/progress", {"delta": 1})
+
+        self.assertEqual(incremented.status_code, 200)
+        first_watch = season.episode_watches.get(episode_number=1)
+        self.assertFalse(first_watch.watched_at_unknown)
+        self.assertIsNotNone(first_watch.watched_at)
+        parent.refresh_from_db()
+        self.assertEqual(parent.status, "in_progress")
+        self.assertEqual(float(parent.progress), 1)
+
+        completed = self.client.patch(
+            f"/api/media/library/{season.id}",
+            data=json.dumps({"progress": 2}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(completed.status_code, 200)
+        season.refresh_from_db()
+        second_watch = season.episode_watches.get(episode_number=2)
+        self.assertFalse(second_watch.watched_at_unknown)
+        self.assertIsNotNone(second_watch.watched_at)
+        self.assertEqual(season.status, "completed")
+        parent.refresh_from_db()
+        self.assertEqual(parent.status, "completed")
+        self.assertEqual(float(parent.progress), 2)
+
+    def test_completing_season_creates_unknown_date_episode_history(self):
+        tv = MediaItem.objects.create(media_type="tv", title="Completed Episode TV")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="in_progress")
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            season_title="시즌 1",
+            status="in_progress",
+            progress=2,
+            total=4,
+        )
+
+        completed = self.client.patch(
+            f"/api/media/library/{season.id}",
+            data=json.dumps({"status": "completed", "progress": 2}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(completed.status_code, 200)
+        watches = list(season.episode_watches.order_by("episode_number"))
+        self.assertEqual([watch.episode_number for watch in watches], [1, 2, 3, 4])
+        self.assertTrue(all(watch.watched_at is None for watch in watches))
+        self.assertTrue(all(watch.watched_at_unknown for watch in watches))
+
+        recorded = self.post_json(
+            f"/api/media/library/{parent.id}/seasons/1/episode-watches",
+            {"episode_number": 2, "watched_at": "2026-07-13T20:00:00+09:00"},
+        )
+        self.assertEqual(recorded.status_code, 200)
+        self.assertFalse(recorded.json()["watched_at_unknown"])
+        self.assertEqual(season.episode_watches.count(), 4)
+        episode_two = season.episode_watches.get(episode_number=2)
+        self.assertFalse(episode_two.watched_at_unknown)
+        self.assertIsNotNone(episode_two.watched_at)
+
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_first_episode_watch_creates_season_tracking_and_is_user_scoped(self, fetch_structure):
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="New Season TV",
+            primary_provider="tmdb",
+            primary_provider_id="new-season-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="planned")
+        fetch_structure.return_value = {
+            "groups": [
+                {"number": 2, "title": "두 번째 시즌", "poster_url": "", "item_count": 8},
+            ]
+        }
+        path = f"/api/media/library/{parent.id}/seasons/2/episode-watches"
+
+        created = self.post_json(path, {"episode_number": 2, "watched_at": "2026-07-12T20:00:00+09:00"})
+
+        self.assertEqual(created.status_code, 200)
+        season = TrackingEntry.objects.get(user=self.user, media=tv, season_number=2)
+        self.assertEqual(season.season_title, "두 번째 시즌")
+        self.assertEqual(season.total, 8)
+        self.assertEqual(float(season.progress), 2)
+        self.assertEqual(created.json()["entry_id"], season.id)
+
+        other_client = Client()
+        other_client.force_login(self.other_user)
+        other_client.get("/api/auth/csrf")
+        other_csrf = other_client.cookies["csrftoken"].value
+        self.assertEqual(other_client.get(path).status_code, 404)
+        self.assertEqual(
+            other_client.patch(
+                f"/api/media/episode-watches/{created.json()['id']}",
+                data=json.dumps({"watched_at": "2026-07-13T20:00:00+09:00"}),
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=other_csrf,
+            ).status_code,
+            404,
+        )
+
+    def test_episode_watch_date_can_be_edited(self):
+        tv = MediaItem.objects.create(media_type="tv", title="Edit TV")
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            season_number=1,
+            status="in_progress",
+        )
+        watch = EpisodeWatch.objects.create(
+            entry=season,
+            episode_number=1,
+            watched_at=timezone.now(),
+        )
+
+        response = self.client.patch(
+            f"/api/media/episode-watches/{watch.id}",
+            data=json.dumps({"watched_at": "2026-07-01T19:30:00+09:00"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        watch.refresh_from_db()
+        self.assertEqual(timezone.localtime(watch.watched_at).strftime("%Y-%m-%d %H:%M"), "2026-07-01 19:30")
+
+        cleared = self.client.patch(
+            f"/api/media/episode-watches/{watch.id}",
+            data=json.dumps({"watched_at": None, "watched_at_unknown": True}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(cleared.status_code, 200)
+        watch.refresh_from_db()
+        self.assertTrue(watch.watched_at_unknown)
+        self.assertIsNone(watch.watched_at)
 
     @patch("apps.media.api.fetch_provider_detail")
     def test_metadata_refresh_forces_provider_fetch(self, fetch_detail):
