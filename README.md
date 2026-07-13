@@ -1,4 +1,4 @@
-# Trackit
+# Plot
 
 Self-hosted media tracker scaffold with Django, PostgreSQL, Redis/Celery, and React/Vite.
 
@@ -24,20 +24,20 @@ Open:
 - API health: http://localhost:8080/api/health
 
 The first registered user becomes staff and superuser. After that,
-registration is closed unless `TRACKIT_ALLOW_REGISTRATION=true`.
+registration is closed unless `PLOT_ALLOW_REGISTRATION=true`.
 
 ## Account security
 
 Account settings support authenticator-app 2FA (TOTP), one-time recovery
 codes, and passwordless passkeys. TOTP secrets are encrypted with
-`TRACKIT_CREDENTIAL_SECRET`; keep that value stable and backed up.
+`PLOT_CREDENTIAL_SECRET`; keep that value stable and backed up.
 
 Passkeys work on `localhost` during development. For a production deployment,
 serve the app over HTTPS and set both values to the public address:
 
 ```dotenv
-TRACKIT_WEBAUTHN_RP_ID=trackit.example.com
-TRACKIT_WEBAUTHN_ORIGIN=https://trackit.example.com
+PLOT_WEBAUTHN_RP_ID=plot.example.com
+PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
 ```
 
 The relying-party ID is a hostname without a scheme or port. The origin must

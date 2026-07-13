@@ -17,10 +17,10 @@ from django.utils import timezone
 from .models import UserSecurity
 
 
-PENDING_TWO_FACTOR_SESSION_KEY = "trackit_pending_two_factor"
-PENDING_TOTP_SETUP_SESSION_KEY = "trackit_pending_totp_setup"
-PASSKEY_REGISTRATION_SESSION_KEY = "trackit_passkey_registration"
-PASSKEY_LOGIN_SESSION_KEY = "trackit_passkey_login"
+PENDING_TWO_FACTOR_SESSION_KEY = "plot_pending_two_factor"
+PENDING_TOTP_SETUP_SESSION_KEY = "plot_pending_totp_setup"
+PASSKEY_REGISTRATION_SESSION_KEY = "plot_passkey_registration"
+PASSKEY_LOGIN_SESSION_KEY = "plot_passkey_login"
 RECOVERY_CODE_COUNT = 8
 
 
@@ -38,7 +38,7 @@ class SecondFactorVerification:
 
 
 def _fernet() -> Fernet:
-    digest = hashlib.sha256(settings.TRACKIT_CREDENTIAL_SECRET.encode("utf-8")).digest()
+    digest = hashlib.sha256(settings.PLOT_CREDENTIAL_SECRET.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
@@ -65,7 +65,7 @@ def normalize_security_code(value: str) -> str:
 
 def totp_is_enabled(user) -> bool:
     try:
-        return user.trackit_security.totp_enabled
+        return user.plot_security.totp_enabled
     except UserSecurity.DoesNotExist:
         return False
 
@@ -88,7 +88,7 @@ def get_timed_session_value(request, key: str, *, consume: bool = False) -> dict
         request.session.pop(key, None)
         return None
     age = int(timezone.now().timestamp()) - issued_at
-    if age < 0 or age > settings.TRACKIT_AUTH_CHALLENGE_SECONDS:
+    if age < 0 or age > settings.PLOT_AUTH_CHALLENGE_SECONDS:
         request.session.pop(key, None)
         return None
     if consume:

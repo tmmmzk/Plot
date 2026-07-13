@@ -256,7 +256,7 @@ class ProviderCacheTests(TestCase):
         search_provider_cached(self.provider, "foo bar", ["book"])
         self.assertEqual(search_provider.call_count, 3)
 
-    @override_settings(TRACKIT_SEARCH_CACHE_SECONDS=86_400)
+    @override_settings(PLOT_SEARCH_CACHE_SECONDS=86_400)
     @patch("apps.providers.search._cache_set")
     @patch("apps.providers.search.search_provider", return_value=[])
     def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):

@@ -193,13 +193,13 @@ def login_attempt_key(request, username: str) -> str:
 
 def login_is_limited(key: str) -> bool:
     try:
-        return int(cache.get(key, 0)) >= settings.TRACKIT_LOGIN_ATTEMPTS
+        return int(cache.get(key, 0)) >= settings.PLOT_LOGIN_ATTEMPTS
     except Exception:
         return False
 
 
 def record_failed_login(key: str) -> None:
-    timeout = settings.TRACKIT_LOGIN_LOCK_SECONDS
+    timeout = settings.PLOT_LOGIN_LOCK_SECONDS
     try:
         if not cache.add(key, 1, timeout=timeout):
             cache.incr(key)
@@ -413,7 +413,7 @@ def register(request, payload: RegisterIn):
         with transaction.atomic():
             lock_registration_bootstrap()
             is_first_user = not User.objects.exists()
-            if not is_first_user and not settings.TRACKIT_ALLOW_REGISTRATION:
+            if not is_first_user and not settings.PLOT_ALLOW_REGISTRATION:
                 raise HttpError(403, "현재는 새 계정을 만들 수 없습니다")
             if User.objects.filter(username__iexact=username).exists():
                 raise HttpError(409, "이미 사용 중인 사용자 이름입니다")

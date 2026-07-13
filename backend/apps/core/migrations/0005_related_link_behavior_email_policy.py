@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import migrations, models
 
 
-EMAIL_INDEX_NAME = "trackit_auth_user_email_ci_unique"
+EMAIL_INDEX_NAME = "plot_auth_user_email_ci_unique"
 
 
 def get_user_model(apps):
@@ -53,7 +53,7 @@ class Migration(migrations.Migration):
             name="related_link_behavior",
             field=models.CharField(
                 choices=[
-                    ("internal", "Open inside Trackit"),
+                    ("internal", "Open inside Plot"),
                     ("external", "Open the provider page"),
                 ],
                 default="internal",

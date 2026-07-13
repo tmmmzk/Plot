@@ -2,9 +2,9 @@ import os
 
 from celery import Celery
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "trackit.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plot.settings")
 
-app = Celery("trackit")
+app = Celery("plot")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 

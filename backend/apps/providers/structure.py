@@ -71,7 +71,7 @@ def fetch_provider_structure(
     _cache_set(
         key,
         structure,
-        int(getattr(settings, "TRACKIT_DETAIL_CACHE_SECONDS", 86_400)),
+        int(getattr(settings, "PLOT_DETAIL_CACHE_SECONDS", 86_400)),
     )
     return structure
 

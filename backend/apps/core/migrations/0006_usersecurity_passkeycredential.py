@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
                 ("totp_last_used_timecode", models.BigIntegerField(default=-1)),
                 ("recovery_code_hashes", models.JSONField(blank=True, default=list)),
                 ("updated_at", models.DateTimeField(auto_now=True)),
-                ("user", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="trackit_security", to=settings.AUTH_USER_MODEL)),
+                ("user", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="plot_security", to=settings.AUTH_USER_MODEL)),
             ],
         ),
         migrations.CreateModel(
@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
                 ("backed_up", models.BooleanField(default=False)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
                 ("last_used_at", models.DateTimeField(blank=True, null=True)),
-                ("user", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="trackit_passkeys", to=settings.AUTH_USER_MODEL)),
+                ("user", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="plot_passkeys", to=settings.AUTH_USER_MODEL)),
             ],
             options={"ordering": ["-created_at", "-id"]},
         ),

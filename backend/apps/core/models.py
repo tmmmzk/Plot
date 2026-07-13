@@ -46,12 +46,12 @@ class UserPreferences(models.Model):
         ALL = "all", "All trackings"
 
     class RelatedLinkBehavior(models.TextChoices):
-        INTERNAL = "internal", "Open inside Trackit"
+        INTERNAL = "internal", "Open inside Plot"
         EXTERNAL = "external", "Open the provider page"
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        related_name="trackit_preferences",
+        related_name="plot_preferences",
         on_delete=models.CASCADE,
     )
     date_format = models.CharField(max_length=20, choices=DateFormat.choices, default=DateFormat.ISO)
@@ -91,7 +91,7 @@ def get_user_preferences(user) -> UserPreferences:
 class UserSecurity(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        related_name="trackit_security",
+        related_name="plot_security",
         on_delete=models.CASCADE,
     )
     webauthn_user_handle = models.CharField(
@@ -117,7 +117,7 @@ class UserSecurity(models.Model):
 class PasskeyCredential(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        related_name="trackit_passkeys",
+        related_name="plot_passkeys",
         on_delete=models.CASCADE,
     )
     credential_id = models.BinaryField(unique=True, editable=False)

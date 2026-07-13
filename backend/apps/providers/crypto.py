@@ -8,7 +8,7 @@ from django.conf import settings
 
 
 def fernet() -> Fernet:
-    digest = hashlib.sha256(settings.TRACKIT_CREDENTIAL_SECRET.encode("utf-8")).digest()
+    digest = hashlib.sha256(settings.PLOT_CREDENTIAL_SECRET.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 

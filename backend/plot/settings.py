@@ -23,7 +23,7 @@ def env_int(name: str, default: int, minimum: int = 0) -> int:
         return default
 
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "trackit-dev-insecure-change-me")
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "plot-dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_csv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
 CSRF_TRUSTED_ORIGINS = env_csv(
@@ -56,7 +56,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "trackit.urls"
+ROOT_URLCONF = "plot.urls"
 
 TEMPLATES = [
     {
@@ -74,14 +74,14 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "trackit.wsgi.application"
+WSGI_APPLICATION = "plot.wsgi.application"
 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "trackit"),
-        "USER": os.getenv("POSTGRES_USER", "trackit"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "trackit"),
+        "NAME": os.getenv("POSTGRES_DB", "plot"),
+        "USER": os.getenv("POSTGRES_USER", "plot"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "plot"),
         "HOST": os.getenv("POSTGRES_HOST", "db"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
@@ -93,7 +93,7 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": REDIS_URL,
         "TIMEOUT": 300,
-        "KEY_PREFIX": "trackit",
+        "KEY_PREFIX": "plot",
         "OPTIONS": {
             "socket_connect_timeout": 2,
             "socket_timeout": 2,
@@ -148,24 +148,24 @@ SECURE_HSTS_SECONDS = env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)
 
-TRACKIT_ALLOW_REGISTRATION = env_bool("TRACKIT_ALLOW_REGISTRATION", False)
-TRACKIT_CREDENTIAL_SECRET = os.getenv("TRACKIT_CREDENTIAL_SECRET", SECRET_KEY)
-TRACKIT_SEARCH_CACHE_SECONDS = env_int("TRACKIT_SEARCH_CACHE_SECONDS", 86_400, 1)
-TRACKIT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS = env_int(
-    "TRACKIT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS",
+PLOT_ALLOW_REGISTRATION = env_bool("PLOT_ALLOW_REGISTRATION", False)
+PLOT_CREDENTIAL_SECRET = os.getenv("PLOT_CREDENTIAL_SECRET", SECRET_KEY)
+PLOT_SEARCH_CACHE_SECONDS = env_int("PLOT_SEARCH_CACHE_SECONDS", 86_400, 1)
+PLOT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS = env_int(
+    "PLOT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS",
     60,
     60,
 )
-TRACKIT_DETAIL_CACHE_SECONDS = env_int("TRACKIT_DETAIL_CACHE_SECONDS", 86_400, 1)
-TRACKIT_METADATA_REFRESH_SECONDS = env_int("TRACKIT_METADATA_REFRESH_SECONDS", 604_800, 60)
-TRACKIT_METADATA_RETRY_SECONDS = env_int("TRACKIT_METADATA_RETRY_SECONDS", 300, 30)
-TRACKIT_LOGIN_ATTEMPTS = env_int("TRACKIT_LOGIN_ATTEMPTS", 5, 1)
-TRACKIT_LOGIN_LOCK_SECONDS = env_int("TRACKIT_LOGIN_LOCK_SECONDS", 300, 1)
-TRACKIT_AUTH_CHALLENGE_SECONDS = env_int("TRACKIT_AUTH_CHALLENGE_SECONDS", 300, 60)
-TRACKIT_WEBAUTHN_RP_ID = os.getenv("TRACKIT_WEBAUTHN_RP_ID", "").strip()
-TRACKIT_WEBAUTHN_ORIGIN = os.getenv("TRACKIT_WEBAUTHN_ORIGIN", "").strip()
-TRACKIT_WEBAUTHN_RP_NAME = os.getenv("TRACKIT_WEBAUTHN_RP_NAME", "Trackit").strip() or "Trackit"
-TRACKIT_SEARCH_REQUESTS_PER_MINUTE = env_int("TRACKIT_SEARCH_REQUESTS_PER_MINUTE", 30, 1)
+PLOT_DETAIL_CACHE_SECONDS = env_int("PLOT_DETAIL_CACHE_SECONDS", 86_400, 1)
+PLOT_METADATA_REFRESH_SECONDS = env_int("PLOT_METADATA_REFRESH_SECONDS", 604_800, 60)
+PLOT_METADATA_RETRY_SECONDS = env_int("PLOT_METADATA_RETRY_SECONDS", 300, 30)
+PLOT_LOGIN_ATTEMPTS = env_int("PLOT_LOGIN_ATTEMPTS", 5, 1)
+PLOT_LOGIN_LOCK_SECONDS = env_int("PLOT_LOGIN_LOCK_SECONDS", 300, 1)
+PLOT_AUTH_CHALLENGE_SECONDS = env_int("PLOT_AUTH_CHALLENGE_SECONDS", 300, 60)
+PLOT_WEBAUTHN_RP_ID = os.getenv("PLOT_WEBAUTHN_RP_ID", "").strip()
+PLOT_WEBAUTHN_ORIGIN = os.getenv("PLOT_WEBAUTHN_ORIGIN", "").strip()
+PLOT_WEBAUTHN_RP_NAME = os.getenv("PLOT_WEBAUTHN_RP_NAME", "Plot").strip() or "Plot"
+PLOT_SEARCH_REQUESTS_PER_MINUTE = env_int("PLOT_SEARCH_REQUESTS_PER_MINUTE", 30, 1)
 
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL

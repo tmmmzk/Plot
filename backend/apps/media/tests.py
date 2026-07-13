@@ -92,7 +92,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(self.entry.total, 321)
         self.assertIn("detail_refreshed_at", self.entry.media.metadata)
 
-    @override_settings(TRACKIT_METADATA_RETRY_SECONDS=300)
+    @override_settings(PLOT_METADATA_RETRY_SECONDS=300)
     @patch("apps.media.api.fetch_provider_detail", return_value={})
     def test_failed_detail_refresh_uses_retry_cooldown(self, fetch_detail):
         first = self.client.get(f"/api/media/library/{self.entry.id}")
@@ -500,7 +500,7 @@ class MediaApiTests(TestCase):
         entry.refresh_from_db()
         self.assertEqual(str(entry.progress), "12.5")
 
-    @override_settings(TRACKIT_SEARCH_REQUESTS_PER_MINUTE=1)
+    @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_search_is_rate_limited_per_user(self):
         with patch("apps.media.api.search_enabled_providers", return_value=([], [])):
             first = self.client.get("/api/media/search", {"query": "first", "media_type": "book"})

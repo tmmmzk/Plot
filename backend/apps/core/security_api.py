@@ -115,7 +115,7 @@ def security_payload(user) -> dict[str, Any]:
     return {
         "totp_enabled": bool(security and security.totp_enabled),
         "recovery_codes_remaining": len(security.recovery_code_hashes) if security and security.totp_enabled else 0,
-        "passkeys": [passkey_payload(passkey) for passkey in user.trackit_passkeys.all()],
+        "passkeys": [passkey_payload(passkey) for passkey in user.plot_passkeys.all()],
     }
 
 
@@ -127,8 +127,8 @@ def require_current_password(user, password: str) -> None:
 def webauthn_context(request) -> tuple[str, str]:
     request_origin = f"{request.scheme}://{request.get_host()}"
     host = urlsplit(f"//{request.get_host()}").hostname or ""
-    rp_id = settings.TRACKIT_WEBAUTHN_RP_ID or host
-    origin = settings.TRACKIT_WEBAUTHN_ORIGIN or request_origin
+    rp_id = settings.PLOT_WEBAUTHN_RP_ID or host
+    origin = settings.PLOT_WEBAUTHN_ORIGIN or request_origin
     if not rp_id or not origin:
         raise HttpError(500, "패스키 도메인 설정이 올바르지 않습니다")
     return rp_id, origin
@@ -167,7 +167,7 @@ def start_totp_setup(request, payload: PasswordIn):
     label = request.user.email or request.user.get_username()
     provisioning_uri = pyotp.TOTP(secret).provisioning_uri(
         name=label,
-        issuer_name=settings.TRACKIT_WEBAUTHN_RP_NAME,
+        issuer_name=settings.PLOT_WEBAUTHN_RP_NAME,
     )
     put_timed_session_value(
         request,
@@ -247,10 +247,10 @@ def passkey_registration_options(request, payload: PasswordIn):
     require_current_password(request.user, payload.current_password)
     security = get_user_security(request.user)
     rp_id, origin = webauthn_context(request)
-    passkeys = list(request.user.trackit_passkeys.all())
+    passkeys = list(request.user.plot_passkeys.all())
     options = generate_registration_options(
         rp_id=rp_id,
-        rp_name=settings.TRACKIT_WEBAUTHN_RP_NAME,
+        rp_name=settings.PLOT_WEBAUTHN_RP_NAME,
         user_id=bytes.fromhex(security.webauthn_user_handle),
         user_name=request.user.email or request.user.get_username(),
         user_display_name=request.user.get_username(),

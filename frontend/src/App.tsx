@@ -392,9 +392,9 @@ function App() {
 
   return (
     <div className="appShell">
-      <aside className="sidebar" aria-label="Trackit 탐색">
+      <aside className="sidebar" aria-label="Plot 탐색">
         <button className="brandButton" onClick={() => navigate({ kind: "home" })} type="button">
-          Trackit
+          Plot
         </button>
 
         <nav className="sidebarNav" aria-label="라이브러리">
@@ -608,7 +608,7 @@ function ServiceErrorScreen({ message, onRetry }: { message: string; onRetry: ()
   return (
     <main className="bootScreen">
       <section className="authPanel serviceErrorPanel">
-        <h1>Trackit</h1>
+        <h1>Plot</h1>
         <Notice tone="danger">{message}</Notice>
         <button className="actionButton actionButtonLarge primaryButton" onClick={onRetry} type="button">다시 시도</button>
       </section>
@@ -1604,7 +1604,7 @@ function SettingsScreen({
                     label="추천·연관 작품 열기"
                     value={preferences.related_link_behavior}
                     onChange={(value) => patchPreferences({ related_link_behavior: value as UserPreferences["related_link_behavior"] })}
-                    options={[["internal", "Trackit에서 열기"], ["external", "원본 사이트에서 열기"]]}
+                    options={[["internal", "Plot에서 열기"], ["external", "원본 사이트에서 열기"]]}
                   />
                 </div>
                 {preferencesMutation.error && <Notice tone="danger">{preferencesMutation.error.message}</Notice>}
@@ -1822,7 +1822,7 @@ function InfoSettings() {
   return (
     <div className="settingsTabPanel aboutSettings">
       <section className="settingsSection aboutIntro">
-        <div><h2>Trackit</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p></div>
+        <div><h2>Plot</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p></div>
       </section>
       <section className="settingsSection">
         <div className="settingsSectionHeading"><h2>저작권 고지 사항</h2></div>

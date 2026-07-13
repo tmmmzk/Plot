@@ -299,13 +299,13 @@ def needs_detail_enrichment(media: MediaItem) -> bool:
         return False
     metadata = media.metadata or {}
     failed_age = metadata_age_seconds(metadata.get("detail_refresh_failed_at"))
-    retry_after = int(getattr(settings, "TRACKIT_METADATA_RETRY_SECONDS", 300))
+    retry_after = int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300))
     if failed_age is not None and failed_age < retry_after:
         return False
     refreshed_age = metadata_age_seconds(metadata.get("detail_refreshed_at"))
     if refreshed_age is None:
         return True
-    max_age = int(getattr(settings, "TRACKIT_METADATA_REFRESH_SECONDS", 604_800))
+    max_age = int(getattr(settings, "PLOT_METADATA_REFRESH_SECONDS", 604_800))
     return refreshed_age >= max_age
 
 
@@ -610,7 +610,7 @@ def enforce_search_rate_limit(user_id: int) -> None:
         if cache.add(key, 1, timeout=60):
             return
         requests = cache.incr(key)
-        if requests > settings.TRACKIT_SEARCH_REQUESTS_PER_MINUTE:
+        if requests > settings.PLOT_SEARCH_REQUESTS_PER_MINUTE:
             raise HttpError(429, "Search rate limit exceeded")
     except HttpError:
         raise

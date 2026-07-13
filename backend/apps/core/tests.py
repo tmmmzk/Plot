@@ -215,7 +215,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.json()["finished_on"], timezone.localdate().isoformat())
 
 
-@override_settings(TRACKIT_LOGIN_ATTEMPTS=2, TRACKIT_LOGIN_LOCK_SECONDS=60)
+@override_settings(PLOT_LOGIN_ATTEMPTS=2, PLOT_LOGIN_LOCK_SECONDS=60)
 class LoginThrottleTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -422,7 +422,7 @@ class TotpVerificationTests(TestCase):
         )
 
 
-@override_settings(TRACKIT_ALLOW_REGISTRATION=True)
+@override_settings(PLOT_ALLOW_REGISTRATION=True)
 class RegistrationAndLogoutTests(TestCase):
     def setUp(self):
         self.existing = get_user_model().objects.create_user(

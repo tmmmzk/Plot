@@ -172,7 +172,7 @@ def client(provider: ProviderConfig) -> httpx.Client:
 def _cache_key(namespace: str, *parts: Any) -> str:
     payload = json.dumps(parts, ensure_ascii=True, separators=(",", ":"), sort_keys=True, default=str)
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-    return f"trackit:{namespace}:{digest}"
+    return f"plot:{namespace}:{digest}"
 
 
 def _cache_get(key: str) -> Any:
@@ -220,7 +220,7 @@ def _release_search_cache_clear_cooldown(user_id: int) -> None:
 def invalidate_search_cache(user_id: int) -> int:
     """Move one user's searches to a fresh namespace without evicting shared data."""
     cooldown_key = f"{SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX}:{user_id}"
-    cooldown_seconds = int(getattr(settings, "TRACKIT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS", 60))
+    cooldown_seconds = int(getattr(settings, "PLOT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS", 60))
     try:
         if not cache.add(cooldown_key, 1, timeout=max(60, cooldown_seconds)):
             raise SearchCacheRateLimitError("Search cache was cleared recently")
@@ -260,7 +260,7 @@ def search_provider_cached(
     _cache_set(
         key,
         [result.__dict__ for result in results],
-        int(getattr(settings, "TRACKIT_SEARCH_CACHE_SECONDS", 86_400)),
+        int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results
 
@@ -448,7 +448,7 @@ def fetch_provider_detail(
         _cache_set(
             key,
             detail,
-            int(getattr(settings, "TRACKIT_DETAIL_CACHE_SECONDS", 86_400)),
+            int(getattr(settings, "PLOT_DETAIL_CACHE_SECONDS", 86_400)),
         )
     return detail
 

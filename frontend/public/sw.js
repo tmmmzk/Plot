@@ -1,8 +1,8 @@
-const IMAGE_CACHE = "trackit-images-v1";
-const IMAGE_META_CACHE = "trackit-image-meta-v1";
-const CACHE_PREFIXES = ["trackit-images-", "trackit-image-meta-"];
+const IMAGE_CACHE = "plot-images-v1";
+const IMAGE_META_CACHE = "plot-image-meta-v1";
+const CACHE_MARKERS = ["-images-", "-image-meta-"];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const META_PATH = "/__trackit-image-cache-meta__";
+const META_PATH = "/__plot-image-cache-meta__";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -10,7 +10,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
     await Promise.all(names.map((name) => (
-      CACHE_PREFIXES.some((prefix) => name.startsWith(prefix))
+      CACHE_MARKERS.some((marker) => name.includes(marker))
       && name !== IMAGE_CACHE
       && name !== IMAGE_META_CACHE
         ? caches.delete(name)
