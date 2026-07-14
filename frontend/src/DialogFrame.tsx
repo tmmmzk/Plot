@@ -3,6 +3,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { IconButton } from "./ui";
+
 let openDialogCount = 0;
 
 export function DialogFrame({
@@ -82,9 +84,9 @@ export function DialogFrame({
       >
         <header className="dialogHeader">
           <h2 id={titleId}>{title}</h2>
-          <button aria-label="닫기" className="dialogClose" onClick={requestClose} type="button">
+          <IconButton className="dialogClose" label="닫기" onClick={requestClose}>
             <FontAwesomeIcon icon={faXmark} />
-          </button>
+          </IconButton>
         </header>
         {children}
       </section>

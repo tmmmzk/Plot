@@ -57,7 +57,7 @@ import {
   faXmark
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   ApiError,
@@ -128,6 +128,7 @@ import { DragScrollRail } from "./DragScrollRail";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
 import { AddTrackingDialog, TrackingEditDialog } from "./TrackingDialogs";
 import { useToast } from "./Toast";
+import { ActionButton, FormField, IconButton, Notice, PageHeading, SettingsSection, Switch } from "./ui";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -141,6 +142,8 @@ const numberFlowOpacityTiming = {
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
+const providerUpdateMutationKey = ["provider", "update"] as const;
+const providerHealthMutationKey = ["provider", "health"] as const;
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -505,8 +508,8 @@ function App() {
                 : navigate(detailScreenForItem(nextEntry), true)}
             />
           )}
-          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <Notice>상세 정보를 불러오는 중입니다.</Notice>}
-          {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice tone="danger">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
+          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <Notice state="loading">상세 정보를 불러오는 중입니다.</Notice>}
+          {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
           {screen.kind === "catalog" && catalogExisting && (
             <DetailScreen
               entryId={catalogExisting.id}
@@ -647,8 +650,8 @@ function ServiceErrorScreen({ message, onRetry }: { message: string; onRetry: ()
     <main className="bootScreen">
       <section className="authPanel serviceErrorPanel">
         <h1>Plot</h1>
-        <Notice tone="danger">{message}</Notice>
-        <button className="actionButton actionButtonLarge primaryButton" onClick={onRetry} type="button">다시 시도</button>
+        <Notice state="error">{message}</Notice>
+        <ActionButton className="primaryButton" onClick={onRetry} size="large" type="button">다시 시도</ActionButton>
       </section>
     </main>
   );
@@ -757,45 +760,47 @@ function AuthScreen() {
 
         <form className="formStack" onSubmit={submit}>
           {twoFactorRequired ? (
-            <label>
-              인증 코드
-              <input autoComplete="one-time-code" autoFocus name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
-            </label>
+            <FormField label="인증 코드">{(controlId) =>
+              <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
+            }
+            </FormField>
           ) : <>
           {mode === "register" && (
-            <label>
-              사용자 이름
-              <input autoComplete="username" name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
-            </label>
+            <FormField label="사용자 이름">{(controlId) =>
+              <input autoComplete="username" className="formControl" id={controlId} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
+            }
+            </FormField>
           )}
-          <label>
-            이메일
-            <input autoComplete={mode === "login" ? "username webauthn" : "email"} inputMode="email" name={mode === "login" ? "username" : "email"} required type={mode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
-          </label>
-          <label>
-            비밀번호
+          <FormField label="이메일">{(controlId) =>
+            <input autoComplete={mode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" name={mode === "login" ? "username" : "email"} required type={mode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
+          }
+          </FormField>
+          <FormField label="비밀번호">{(controlId) =>
             <input
               autoComplete={mode === "login" ? "current-password" : "new-password"}
+              className="formControl"
+              id={controlId}
               name="password"
               required
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-          </label>
+          }
+          </FormField>
           </>}
 
-          {(twoFactorMutation.error || authMutation.error) && <Notice tone="danger">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
+          {(twoFactorMutation.error || authMutation.error) && <Notice state="error">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
 
-          <button className="actionButton actionButtonLarge primaryButton" disabled={authMutation.isPending || twoFactorMutation.isPending} type="submit">
+          <ActionButton className="primaryButton" disabled={authMutation.isPending || twoFactorMutation.isPending} size="large" type="submit">
             {twoFactorRequired ? "확인" : mode === "login" ? "로그인" : "계정 만들기"}
-          </button>
+          </ActionButton>
         </form>
 
         {!twoFactorRequired && mode === "login" && <>
           <div className="authDivider"><span>또는</span></div>
-          <button className="actionButton actionButtonLarge passkeyLoginButton" disabled={passkeyMutation.isPending} onClick={() => passkeyMutation.mutate()} type="button"><FontAwesomeIcon icon={faKey} />패스키로 로그인</button>
-          {passkeyMutation.error && <Notice tone="danger">{passkeyMutation.error.message}</Notice>}
+          <ActionButton className="passkeyLoginButton" disabled={passkeyMutation.isPending} onClick={() => passkeyMutation.mutate()} size="large" type="button"><FontAwesomeIcon icon={faKey} />패스키로 로그인</ActionButton>
+          {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 
         {twoFactorRequired ? <p className="authModePrompt"><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : <p className="authModePrompt">
@@ -873,10 +878,10 @@ function HomeScreen({
   return (
     <section className="pageScreen homeScreen">
       <PageHeading
-        actions={<button aria-label="홈 구성 편집" className="pageHeadingAction" onClick={() => setCustomizing(true)} title="홈 구성 편집" type="button"><FontAwesomeIcon icon={faSliders} /></button>}
+        actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => setCustomizing(true)} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"
       />
-      {loading && <Notice>라이브러리를 불러오는 중입니다</Notice>}
+      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다</Notice>}
       {!loading && !library.length && <Notice>아무런 항목도 없어요</Notice>}
       {!loading && !!library.length && sections.map((section) => (
         <PosterShelf
@@ -959,10 +964,10 @@ function HomeLayoutDialog({
         <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={!available.length} onChange={(event) => setNextKey(event.target.value as HomeSectionKey)} value={nextKey}>
           {available.length ? available.map((option) => <option key={option.key} value={option.key}>{option.label}</option>) : <option>추가할 섹션 없음</option>}
         </select></label>
-        <button className="actionButton" disabled={!nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</button>
+        <ActionButton disabled={!nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
       </div>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <button className="actionButton actionButtonLarge saveButton homeLayoutSave" disabled={pending} onClick={() => onSave(sections)} type="button">저장</button>
+      {error && <Notice state="error">{error}</Notice>}
+      <ActionButton className="saveButton homeLayoutSave" disabled={pending} onClick={() => onSave(sections)} size="large" type="button">저장</ActionButton>
     </DialogFrame>
   );
 }
@@ -983,16 +988,15 @@ function SortableHomeSection({
       ref={setNodeRef}
       style={{ transform: DndCss.Transform.toString(transform), transition }}
     >
-      <button
+      <IconButton
         {...attributes}
         {...listeners}
-        aria-label={`${getHomeSectionLabel(section.key)} 순서 이동`}
         className="homeLayoutHandle"
+        label={`${getHomeSectionLabel(section.key)} 순서 이동`}
         title="순서 변경"
-        type="button"
       >
         <FontAwesomeIcon icon={faGripVertical} />
-      </button>
+      </IconButton>
       <strong>{getHomeSectionLabel(section.key)}</strong>
       <label className="homeLayoutLimit">
         <input
@@ -1006,7 +1010,7 @@ function SortableHomeSection({
         <span aria-hidden="true">개</span>
       </label>
       <div className="homeLayoutRowActions">
-        <button aria-label="홈에서 제거" onClick={onRemove} title="홈에서 제거" type="button"><FontAwesomeIcon icon={faXmark} /></button>
+        <IconButton label="홈에서 제거" onClick={onRemove} title="홈에서 제거"><FontAwesomeIcon icon={faXmark} /></IconButton>
       </div>
     </article>
   );
@@ -1078,7 +1082,7 @@ function CategoryScreen({
         subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
         title={getMediaTypeLabel(mediaType)}
       />
-      {loading && <Notice>라이브러리를 불러오는 중입니다.</Notice>}
+      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다.</Notice>}
       {!loading && !allOfType.length && <Notice>아직 항목이 없습니다</Notice>}
       {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
         <PosterShelf
@@ -1102,7 +1106,7 @@ function CategoryScreen({
           onOpenDetail={onOpenDetail}
         />
       )}
-      {preferenceMutation.error && <Notice tone="danger">{preferenceMutation.error.message}</Notice>}
+      {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
     </section>
   );
 }
@@ -1187,9 +1191,9 @@ function TVSeriesScreen({
         subtitle={loadingStructures ? "시리즈 정보를 확인하는 중" : `${visibleSeriesCount}개 작품 · ${seasonCount}개 시즌`}
         title="TV 시리즈"
       />
-      {loading && <Notice>라이브러리를 불러오는 중입니다.</Notice>}
-      {!loading && loadingStructures && <Notice>TV 시즌 정보를 불러오는 중입니다.</Notice>}
-      {structureError && <Notice tone="danger">{structureError.message}</Notice>}
+      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다.</Notice>}
+      {!loading && loadingStructures && <Notice state="loading">TV 시즌 정보를 불러오는 중입니다.</Notice>}
+      {structureError && <Notice state="error">{structureError.message}</Notice>}
       {!loading && !loadingStructures && !structureError && !visibleSeriesCount && <Notice>표시할 TV 시리즈가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
         <section className="posterShelf" key={section.key}>
@@ -1226,7 +1230,7 @@ function TVSeriesScreen({
           ))}
         </div>
       )}
-      {preferenceMutation.error && <Notice tone="danger">{preferenceMutation.error.message}</Notice>}
+      {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
     </section>
   );
 }
@@ -1299,10 +1303,10 @@ function SearchScreen({
   return (
     <section className="pageScreen searchResultsScreen">
       <PageHeading subtitle={`${scopeLabel} 검색 · ${results.length}개 결과`} title={query} />
-      {searchQuery.isLoading && <Notice>검색 중입니다</Notice>}
-      {searchQuery.error && <Notice tone="danger">{searchQuery.error.message}</Notice>}
+      {searchQuery.isLoading && <Notice state="loading">검색 중입니다</Notice>}
+      {searchQuery.error && <Notice state="error">{searchQuery.error.message}</Notice>}
       {!!searchQuery.data?.problems.length && (
-        <Notice>{searchQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>
+        <Notice state="warning">{searchQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>
       )}
       {!searchQuery.isLoading && !searchQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
       {!!results.length && (
@@ -1326,8 +1330,8 @@ function SearchScreen({
                 <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
                   {[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
                 </span>
-                <button
-                  className="actionButton actionButtonCompact searchAction"
+                <ActionButton
+                  className="searchAction"
                   onClick={() => {
                     if (existing) {
                       onOpenDetail(existing.id, existing);
@@ -1335,11 +1339,12 @@ function SearchScreen({
                     }
                     setAddingResult(result);
                   }}
+                  size="compact"
                   type="button"
                 >
                   {!existing && <FontAwesomeIcon icon={faPlus} />}
                   {existing ? "열기" : "추가"}
-                </button>
+                </ActionButton>
               </article>
             );
           })}
@@ -1392,9 +1397,9 @@ function CatalogDetailScreen({
     <section className="detailScreen catalogDetailScreen">
       <MediaHero
         actions={(
-          <button className="actionButton actionButtonLarge catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} type="button">
+          <ActionButton className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
             {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />추가</>}
-          </button>
+          </ActionButton>
         )}
         metadata={metadata}
         originalTitle={result.subtitle}
@@ -1404,8 +1409,8 @@ function CatalogDetailScreen({
       />
       {(detailQuery.isLoading || detailQuery.error) && (
         <div className="detailStateNotice">
-          {detailQuery.isLoading && <Notice>상세 정보를 불러오는 중입니다</Notice>}
-          {detailQuery.error && <Notice tone="danger">{detailQuery.error.message}</Notice>}
+          {detailQuery.isLoading && <Notice state="loading">상세 정보를 불러오는 중입니다</Notice>}
+          {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
         </div>
       )}
       <div className={`detailBody catalogDetailBody${hasTimeToBeat ? " hasTimeToBeat" : ""}`} data-testid="detail-layout">
@@ -1562,12 +1567,12 @@ function MediaGalleryDialog({
         <img alt={activeSlide.alt} src={activeSlide.url} />
         {hasMultipleSlides && (
           <>
-            <button aria-label="이전 이미지" className="mediaGalleryArrow isPrevious" onClick={() => move(-1)} type="button">
+            <IconButton className="mediaGalleryArrow isPrevious" label="이전 이미지" onClick={() => move(-1)}>
               <FontAwesomeIcon icon={faChevronLeft} />
-            </button>
-            <button aria-label="다음 이미지" className="mediaGalleryArrow isNext" onClick={() => move(1)} type="button">
+            </IconButton>
+            <IconButton className="mediaGalleryArrow isNext" label="다음 이미지" onClick={() => move(1)}>
               <FontAwesomeIcon icon={faChevronRight} />
-            </button>
+            </IconButton>
           </>
         )}
       </div>
@@ -1707,11 +1712,37 @@ function SettingsScreen({
     mutationFn: deleteAvatar,
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });
+  const updateProviderCache = (updated: Provider) => {
+    queryClient.setQueryData<Provider[]>(["providers"], (providers) => providers?.map((provider) => (
+      provider.provider_key === updated.provider_key ? updated : provider
+    )));
+  };
   const updateMutation = useMutation({
+    mutationKey: providerUpdateMutationKey,
     mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) => updateProvider(providerKey, patch),
-    onSuccess: async () => {
+    onMutate: async ({ providerKey, patch }) => {
+      const enabled = patch.enabled;
+      if (enabled === undefined) return undefined;
+      await queryClient.cancelQueries({ queryKey: ["providers"] });
+      const previousProviders = queryClient.getQueryData<Provider[]>(["providers"]);
+      const previousProvider = previousProviders?.find((provider) => provider.provider_key === providerKey);
+      queryClient.setQueryData<Provider[]>(["providers"], (providers) => providers?.map((provider) => (
+        provider.provider_key === providerKey ? { ...provider, enabled } : provider
+      )));
+      return { previousProvider };
+    },
+    onError: (error, { providerKey }, context) => {
+      const previousProvider = context?.previousProvider;
+      if (previousProvider) {
+        queryClient.setQueryData<Provider[]>(["providers"], (providers) => providers?.map((provider) => (
+          provider.provider_key === providerKey ? previousProvider : provider
+        )));
+      }
+      showToast(error.message || "제공자 설정을 저장하지 못했습니다", "error");
+    },
+    onSuccess: async (updated) => {
+      updateProviderCache(updated);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["providers"] }),
         queryClient.invalidateQueries({ queryKey: ["search"] }),
         queryClient.invalidateQueries({ queryKey: ["catalog"] }),
         queryClient.invalidateQueries({ queryKey: ["media-structure"] })
@@ -1719,9 +1750,23 @@ function SettingsScreen({
     }
   });
   const healthMutation = useMutation({
+    mutationKey: providerHealthMutationKey,
     mutationFn: healthcheckProvider,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["providers"] })
+    onError: (error) => showToast(error.message || "제공자 상태를 확인하지 못했습니다", "error"),
+    onSuccess: updateProviderCache
   });
+  const pendingProviderUpdateKeys = useMutationState<string>({
+    filters: { exact: true, mutationKey: providerUpdateMutationKey, status: "pending" },
+    select: (mutation) => (mutation.state.variables as { providerKey: string }).providerKey
+  });
+  const pendingProviderHealthKeys = useMutationState<string>({
+    filters: { exact: true, mutationKey: providerHealthMutationKey, status: "pending" },
+    select: (mutation) => mutation.state.variables as string
+  });
+  const pendingProviderKeys = useMemo(
+    () => new Set([...pendingProviderUpdateKeys, ...pendingProviderHealthKeys]),
+    [pendingProviderHealthKeys, pendingProviderUpdateKeys]
+  );
   const cacheClearMutation = useMutation({
     mutationFn: async () => {
       await Promise.all([clearSearchCache(), clearClientImageCaches()]);
@@ -1809,47 +1854,44 @@ function SettingsScreen({
         <div className="settingsContent">
           {activeTab === "account" && (
             <div className="settingsTabPanel">
-              <section className="settingsSection accountSettings">
-                <div className="settingsSectionHeading"><h2>프로필</h2></div>
+              <SettingsSection className="accountSettings" title="프로필">
                 <div className="avatarEditor">
                   <UserAvatar avatar={preferences.avatar_data_url} username={user.username} />
                   <div className="avatarActions">
                     <input accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void selectAvatar(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={avatarInputRef} type="file" />
-                    <button className="actionButton actionButtonCompact" disabled={avatarMutation.isPending} onClick={() => avatarInputRef.current?.click()} type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</button>
-                    {preferences.avatar_data_url && <button className="actionButton actionButtonCompact avatarRemove" disabled={avatarDeleteMutation.isPending} onClick={() => avatarDeleteMutation.mutate()} type="button">삭제</button>}
+                    <ActionButton disabled={avatarMutation.isPending} onClick={() => avatarInputRef.current?.click()} size="compact" type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</ActionButton>
+                    {preferences.avatar_data_url && <ActionButton className="avatarRemove" disabled={avatarDeleteMutation.isPending} onClick={() => avatarDeleteMutation.mutate()} size="compact" type="button">삭제</ActionButton>}
                   </div>
                 </div>
                 <form className="settingsProfileForm" onSubmit={submitProfile}>
-                  <label><span>이름</span><input autoComplete="username" name="username" onChange={(event) => setUsername(event.target.value)} required value={username} /></label>
-                  <label><span>이메일</span><input autoComplete="email" name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} /></label>
-                  <button className="actionButton" disabled={profileMutation.isPending || !email.trim() || (username.trim() === user.username && email.trim() === user.email)} type="submit">변경</button>
+                  <FormField label="이름">{(controlId) => <input autoComplete="username" className="formControl" id={controlId} name="username" onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
+                  <FormField label="이메일">{(controlId) => <input autoComplete="email" className="formControl" id={controlId} name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
+                  <ActionButton disabled={profileMutation.isPending || !email.trim() || (username.trim() === user.username && email.trim() === user.email)} type="submit">변경</ActionButton>
                 </form>
-                {profileMutation.error && <Notice tone="danger">{profileMutation.error.message}</Notice>}
-                {profileMutation.isSuccess && <Notice>프로필을 변경했습니다</Notice>}
-                {avatarError && <Notice tone="danger">{avatarError}</Notice>}
-                {avatarDeleteMutation.error && <Notice tone="danger">{avatarDeleteMutation.error.message}</Notice>}
-              </section>
-              <section className="settingsSection">
-                <div className="settingsSectionHeading"><h2>비밀번호</h2></div>
+                {profileMutation.error && <Notice state="error">{profileMutation.error.message}</Notice>}
+                {profileMutation.isSuccess && <Notice state="success">프로필을 변경했습니다</Notice>}
+                {avatarError && <Notice state="error">{avatarError}</Notice>}
+                {avatarDeleteMutation.error && <Notice state="error">{avatarDeleteMutation.error.message}</Notice>}
+              </SettingsSection>
+              <SettingsSection title="비밀번호">
                 <form className="passwordChangeForm" onSubmit={submitPassword}>
                   <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={user.email || user.username} />
                   <PasswordField autoComplete="current-password" label="현재 비밀번호" name="current-password" onChange={setCurrentPassword} value={currentPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호" name="new-password" onChange={setNewPassword} value={newPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호 확인" name="new-password-confirmation" onChange={setConfirmPassword} value={confirmPassword} />
-                  <button className="actionButton" disabled={passwordMutation.isPending || !newPassword || newPassword !== confirmPassword} type="submit">변경</button>
+                  <ActionButton disabled={passwordMutation.isPending || !newPassword || newPassword !== confirmPassword} type="submit">변경</ActionButton>
                 </form>
-                {newPassword && confirmPassword && newPassword !== confirmPassword && <Notice tone="danger">새 비밀번호가 일치하지 않습니다</Notice>}
-                {passwordMutation.error && <Notice tone="danger">{passwordMutation.error.message}</Notice>}
-                {passwordMutation.isSuccess && <Notice>비밀번호를 변경했습니다</Notice>}
-              </section>
+                {newPassword && confirmPassword && newPassword !== confirmPassword && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
+                {passwordMutation.error && <Notice state="error">{passwordMutation.error.message}</Notice>}
+                {passwordMutation.isSuccess && <Notice state="success">비밀번호를 변경했습니다</Notice>}
+              </SettingsSection>
               <SecuritySettingsPanel username={user.email || user.username} />
             </div>
           )}
 
           {activeTab === "general" && (
             <div className="settingsTabPanel">
-              <section className="settingsSection">
-                <div className="settingsSectionHeading"><h2>표시</h2></div>
+              <SettingsSection title="표시">
                 <div className="settingsRows">
                   <SettingsSelectRow
                     label="날짜 형식"
@@ -1882,14 +1924,9 @@ function SettingsScreen({
                     options={[["internal", "Plot에서 열기"], ["external", "원본 사이트에서 열기"]]}
                   />
                 </div>
-                {preferencesMutation.error && <Notice tone="danger">{preferencesMutation.error.message}</Notice>}
-              </section>
-              <section className="settingsSection">
-                <div className="settingsSectionHeading">
-                  <div className="settingsSectionHeadingCopy">
-                    <h2>기록</h2>
-                  </div>
-                </div>
+                {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
+              </SettingsSection>
+              <SettingsSection title="기록">
                 <div className="settingsRows">
                   <SettingsToggleRow
                     checked={preferences.set_finished_on_complete}
@@ -1907,64 +1944,59 @@ function SettingsScreen({
                     onChange={(checked) => patchPreferences({ complete_all_tv_seasons: checked })}
                   />
                 </div>
-              </section>
+              </SettingsSection>
             </div>
           )}
 
           {activeTab === "providers" && user.is_staff && (
             <section className="providerSettings">
               <div className="providerHeading"><h2>제공자</h2></div>
-              {providersQuery.isLoading && <Notice>불러오는 중...</Notice>}
-              {providersQuery.error && <Notice tone="danger">{providersQuery.error.message}</Notice>}
+              {providersQuery.isLoading && <Notice state="loading">불러오는 중...</Notice>}
+              {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
               <div className="providerList">
                 {[...(providersQuery.data ?? [])].sort((a, b) => a.priority - b.priority).map((provider) => (
                   <ProviderSettingsRow
                     key={provider.provider_key}
-                    pending={updateMutation.isPending || healthMutation.isPending}
+                    pending={pendingProviderKeys.has(provider.provider_key)}
                     provider={provider}
                     onHealthcheck={() => healthMutation.mutate(provider.provider_key)}
                     onUpdate={(patch) => updateMutation.mutate({ providerKey: provider.provider_key, patch })}
                   />
                 ))}
               </div>
-              {(updateMutation.error || healthMutation.error) && (
-                <Notice tone="danger">{updateMutation.error?.message ?? healthMutation.error?.message ?? "제공자 설정을 저장하지 못했습니다"}</Notice>
-              )}
             </section>
           )}
 
           {activeTab === "advanced" && (
             <div className="settingsTabPanel">
-              <section className="settingsSection dataTransferSettings">
-                <div className="settingsSectionHeading"><h2>데이터</h2></div>
+              <SettingsSection className="dataTransferSettings" title="데이터">
                 <div className="cacheSettingsCopy dataTransferCopy">
                   <p>라이브러리, 시즌·에피소드 기록, 활동 이력과 표시 설정을 JSON 파일로 보관할 수 있습니다.</p>
                   <p>불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안 설정은 포함되지 않습니다.</p>
                 </div>
                 <div className="dataTransferActions">
-                  <button className="actionButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataExportMutation.mutate()} type="button">
+                  <ActionButton disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataExportMutation.mutate()} type="button">
                     <FontAwesomeIcon icon={faDownload} />{dataExportMutation.isPending ? "내보내는 중" : "데이터 내보내기"}
-                  </button>
+                  </ActionButton>
                   <input accept="application/json,.json" hidden onChange={(event) => { selectDataImport(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={dataImportInputRef} type="file" />
-                  <button className="actionButton dataImportButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataImportInputRef.current?.click()} type="button">
+                  <ActionButton className="dataImportButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataImportInputRef.current?.click()} type="button">
                     <FontAwesomeIcon icon={faUpload} />{dataImportMutation.isPending ? "불러오는 중" : "데이터 불러오기"}
-                  </button>
+                  </ActionButton>
                 </div>
-                {dataExportMutation.error && <Notice tone="danger">{dataExportMutation.error.message}</Notice>}
-                {dataImportMutation.error && <Notice tone="danger">{dataImportMutation.error.message}</Notice>}
-              </section>
-              <section className="settingsSection cacheSettings">
-                <div className="settingsSectionHeading"><h2>캐시</h2></div>
+                {dataExportMutation.error && <Notice state="error">{dataExportMutation.error.message}</Notice>}
+                {dataImportMutation.error && <Notice state="error">{dataImportMutation.error.message}</Notice>}
+              </SettingsSection>
+              <SettingsSection className="cacheSettings" title="캐시">
                 <div className="cacheSettingsCopy">
                   <p>검색 결과와 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
                   <p>검색은 24시간, 방영 중 작품은 약 6시간, 완결 작품과 시즌은 장기 보관합니다. 결과가 오래됐다고 느껴지면 직접 삭제할 수 있습니다.</p>
                 </div>
-                <button className="actionButton cacheClearButton" disabled={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
+                <ActionButton className="cacheClearButton" disabled={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
                   <FontAwesomeIcon icon={faTrashCan} />{cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
-                </button>
-                {cacheClearMutation.error && <Notice tone="danger">{cacheClearMutation.error.message}</Notice>}
-                {cacheClearMutation.isSuccess && <Notice>캐시를 삭제했습니다</Notice>}
-              </section>
+                </ActionButton>
+                {cacheClearMutation.error && <Notice state="error">{cacheClearMutation.error.message}</Notice>}
+                {cacheClearMutation.isSuccess && <Notice state="success">캐시를 삭제했습니다</Notice>}
+              </SettingsSection>
             </div>
           )}
 
@@ -2049,21 +2081,22 @@ function SecuritySettingsPanel({ username }: { username: string }) {
 
   return (
     <>
-      <section className="settingsSection securitySettings">
-        <div className="settingsSectionHeading">
-          <div className="settingsSectionHeadingCopy"><h2>2단계 인증</h2><p className="settingsDescription">인증 앱에서 생성되는 일회용 코드로 계정을 한 번 더 보호합니다.</p></div>
-          {status?.totp_enabled && <span className="securityBadge">사용 중</span>}
-        </div>
+      <SettingsSection
+        className="securitySettings"
+        description="인증 앱에서 생성되는 일회용 코드로 계정을 한 번 더 보호합니다."
+        headingActions={status?.totp_enabled && <span className="securityBadge">사용 중</span>}
+        title="2단계 인증"
+      >
         {securityQuery.isLoading ? <span className="settingsMuted">보안 설정을 불러오는 중…</span> : status?.totp_enabled ? (
           <>
             <p className="settingsMuted">남은 복구 코드 {status.recovery_codes_remaining}개</p>
             <form className="securityActionForm" onSubmit={(event) => event.preventDefault()}>
               <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-              <label><span>현재 비밀번호</span><input autoComplete="current-password" name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} /></label>
-              <label><span>인증 또는 복구 코드</span><input autoComplete="one-time-code" name="one-time-code" onChange={(event) => setActionCode(event.target.value)} value={actionCode} /></label>
+              <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} />}</FormField>
+              <FormField label="인증 또는 복구 코드">{(controlId) => <input autoComplete="one-time-code" className="formControl" id={controlId} name="one-time-code" onChange={(event) => setActionCode(event.target.value)} value={actionCode} />}</FormField>
               <div className="securityButtons">
-                <button className="actionButton" disabled={!totpPassword || !actionCode || recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()} type="button">복구 코드 재발급</button>
-                <button className="actionButton dangerButton" disabled={!totpPassword || !actionCode || disableMutation.isPending} onClick={() => disableMutation.mutate()} type="button">2FA 끄기</button>
+                <ActionButton disabled={!totpPassword || !actionCode || recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()} type="button">복구 코드 재발급</ActionButton>
+                <ActionButton className="dangerButton" disabled={!totpPassword || !actionCode || disableMutation.isPending} onClick={() => disableMutation.mutate()} type="button">2FA 끄기</ActionButton>
               </div>
             </form>
           </>
@@ -2073,15 +2106,15 @@ function SecuritySettingsPanel({ username }: { username: string }) {
             <div>
               <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
               <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
-              <label><span>인증 코드</span><input autoComplete="one-time-code" autoFocus inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} /></label>
-              <button className="actionButton" disabled={!setupCode || confirmMutation.isPending} onClick={() => confirmMutation.mutate()} type="button">설정 완료</button>
+              <FormField label="인증 코드">{(controlId) => <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
+              <ActionButton disabled={!setupCode || confirmMutation.isPending} onClick={() => confirmMutation.mutate()} type="button">설정 완료</ActionButton>
             </div>
           </div>
         ) : (
           <form className="securityActionForm compact" onSubmit={(event) => { event.preventDefault(); startMutation.mutate(); }}>
             <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-            <label><span>현재 비밀번호</span><input autoComplete="current-password" name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} /></label>
-            <button className="actionButton" disabled={!totpPassword || startMutation.isPending} type="submit">인증 앱 설정</button>
+            <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} />}</FormField>
+            <ActionButton disabled={!totpPassword || startMutation.isPending} type="submit">인증 앱 설정</ActionButton>
           </form>
         )}
         {!!recoveryCodes.length && (
@@ -2091,32 +2124,31 @@ function SecuritySettingsPanel({ username }: { username: string }) {
               <p>각 코드는 한 번만 사용할 수 있으며, 이 화면을 닫으면 다시 볼 수 없습니다.</p>
             </div>
             <div className="recoveryCodesList">{recoveryCodes.map((code) => <code key={code}>{code}</code>)}</div>
-            <button className="actionButton" onClick={() => setRecoveryCodes([])} type="button">보관 완료</button>
+            <ActionButton onClick={() => setRecoveryCodes([])} type="button">보관 완료</ActionButton>
           </div>
         )}
-        {totpError && <Notice tone="danger">{totpError.message}</Notice>}
-      </section>
+        {totpError && <Notice state="error">{totpError.message}</Notice>}
+      </SettingsSection>
 
-      <section className="settingsSection securitySettings">
-        <div className="settingsSectionHeading"><div className="settingsSectionHeadingCopy"><h2>패스키</h2><p className="settingsDescription">지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다.</p></div></div>
+      <SettingsSection className="securitySettings" description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다." title="패스키">
         <form className="passkeyAddForm" onSubmit={(event) => { event.preventDefault(); passkeyMutation.mutate(); }}>
           <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-          <label><span>패스키 이름</span><input autoComplete="off" maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="1Password" value={passkeyName} /></label>
-          <label><span>현재 비밀번호</span><input autoComplete="current-password" name="password" onChange={(event) => setPasskeyPassword(event.target.value)} type="password" value={passkeyPassword} /></label>
-          <button className="actionButton" disabled={!passkeyPassword || passkeyMutation.isPending} type="submit"><FontAwesomeIcon icon={faKey} />패스키 추가</button>
+          <FormField label="패스키 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="1Password" value={passkeyName} />}</FormField>
+          <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setPasskeyPassword(event.target.value)} type="password" value={passkeyPassword} />}</FormField>
+          <ActionButton disabled={!passkeyPassword || passkeyMutation.isPending} type="submit"><FontAwesomeIcon icon={faKey} />패스키 추가</ActionButton>
         </form>
         <div className="passkeyList">
           {status?.passkeys.map((passkey) => (
             <div className="passkeyRow" key={passkey.id}>
               <span className="passkeyIcon"><FontAwesomeIcon icon={faKey} /></span>
               <div><strong>{passkey.name}</strong><span>{new Date(passkey.created_at).toLocaleDateString()} 등록{passkey.last_used_at ? ` · 최근 사용 ${new Date(passkey.last_used_at).toLocaleDateString()}` : ""}</span></div>
-              <button aria-label={`${passkey.name} 삭제`} disabled={!passkeyPassword || passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(passkey.id)} type="button"><FontAwesomeIcon icon={faTrashCan} /></button>
+              <IconButton label={`${passkey.name} 삭제`} disabled={!passkeyPassword || passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(passkey.id)}><FontAwesomeIcon icon={faTrashCan} /></IconButton>
             </div>
           ))}
           {status && !status.passkeys.length && <span className="settingsMuted">등록된 패스키가 없습니다.</span>}
         </div>
-        {passkeyError && <Notice tone="danger">{passkeyError.message}</Notice>}
-      </section>
+        {passkeyError && <Notice state="error">{passkeyError.message}</Notice>}
+      </SettingsSection>
     </>
   );
 }
@@ -2124,13 +2156,13 @@ function SecuritySettingsPanel({ username }: { username: string }) {
 function PasswordField({ autoComplete, label, name, onChange, value }: { autoComplete: string; label: string; name: string; onChange: (value: string) => void; value: string }) {
   const [visible, setVisible] = useState(false);
   return (
-    <label className="passwordField">
-      <span>{label}</span>
+    <FormField className="passwordField" label={label}>{(controlId) =>
       <span className="passwordInput">
-        <input autoComplete={autoComplete} name={name} onChange={(event) => onChange(event.target.value)} required type={visible ? "text" : "password"} value={value} />
-        <button aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"} onClick={() => setVisible((current) => !current)} title={visible ? "숨기기" : "보기"} type="button"><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} /></button>
+        <input autoComplete={autoComplete} className="formControl" id={controlId} name={name} onChange={(event) => onChange(event.target.value)} required type={visible ? "text" : "password"} value={value} />
+        <IconButton label={visible ? "비밀번호 숨기기" : "비밀번호 보기"} onClick={() => setVisible((current) => !current)} title={visible ? "숨기기" : "보기"}><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} /></IconButton>
       </span>
-    </label>
+    }
+    </FormField>
   );
 }
 
@@ -2138,11 +2170,10 @@ function InfoSettings() {
   const versionLabel = APP_VERSION === "development" ? "개발 빌드" : `버전 ${APP_VERSION}`;
   return (
     <div className="settingsTabPanel aboutSettings">
-      <section className="settingsSection aboutIntro">
+      <SettingsSection className="aboutIntro">
         <div><h2>Plot</h2><p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p><span>{versionLabel}</span></div>
-      </section>
-      <section className="settingsSection">
-        <div className="settingsSectionHeading"><h2>데이터 제공자</h2></div>
+      </SettingsSection>
+      <SettingsSection title="데이터 제공자">
         <div className="aboutCredits">
           <a href="https://www.themoviedb.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoTmdb" alt="The Movie Database" src="/assets/logo-tmdb.svg" /></span><span className="aboutCreditCopy">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></a>
           <a href="https://www.igdb.com" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoIgdb" alt="IGDB" src="/assets/logo-igdb.svg" /></span><span className="aboutCreditCopy">Game metadata and images powered by IGDB.com</span></a>
@@ -2152,14 +2183,13 @@ function InfoSettings() {
           <a href="https://developers.naver.com/docs/serviceapi/search/book/book.md" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">NAVER Books</strong></span><span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 NAVER 검색 API를 통해 제공됩니다.</span></a>
           <a href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">국립중앙도서관</strong></span><span className="aboutCreditCopy">도서 데이터는 국립중앙도서관 Open API를 통해 제공됩니다.</span></a>
         </div>
-      </section>
-      <section className="settingsSection">
-        <div className="settingsSectionHeading"><h2>오픈소스 라이선스</h2></div>
+      </SettingsSection>
+      <SettingsSection title="오픈소스 라이선스">
         <div className="aboutCredits">
           <a href="/licenses/pretendard-jp-OFL-1.1.txt" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">Pretendard JP</strong></span><span className="aboutCreditCopy">Copyright © 2021 Kil Hyung-jin. SIL Open Font License 1.1에 따라 제공됩니다.</span></a>
           <a href="/licenses/font-awesome-free.txt" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoFontAwesome" alt="Font Awesome" src="/assets/logo-font-awesome.svg" /></span><span className="aboutCreditCopy">Font Awesome Free SVG 아이콘은 CC BY 4.0, 관련 코드는 MIT License에 따라 제공됩니다.</span></a>
         </div>
-      </section>
+      </SettingsSection>
     </div>
   );
 }
@@ -2195,11 +2225,10 @@ function SettingsToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="settingsRow toggleSettingsRow">
+    <div className="settingsRow toggleSettingsRow">
       <strong>{label}</strong>
-      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" />
-      <span aria-hidden="true" className="settingsToggle" />
-    </label>
+      <Switch checked={checked} label={label} onChange={(event) => onChange(event.target.checked)} />
+    </div>
   );
 }
 
@@ -2250,7 +2279,7 @@ function ProviderSettingsRow({
   };
 
   return (
-    <article className={provider.enabled ? "providerRow" : "providerRow providerDisabled"}>
+    <article aria-busy={pending} className="providerRow">
       <header>
         <div className="providerIdentity">
           <strong>{provider.display_name}</strong>
@@ -2258,19 +2287,22 @@ function ProviderSettingsRow({
         </div>
         <div className="providerHeaderActions">
           <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}</span>
-          <button aria-label="제공자 상태 확인" className="actionButton actionButtonCompact providerIconButton" disabled={pending} onClick={onHealthcheck} title="상태 확인" type="button"><FontAwesomeIcon icon={faRotate} /></button>
-          <button className="actionButton actionButtonCompact providerManageButton" onClick={() => setExpanded((value) => !value)} type="button"><FontAwesomeIcon icon={faKey} />{expanded ? "닫기" : "설정"}</button>
-          <label className="providerToggle">
-            <input aria-label={`${provider.display_name} ${provider.enabled ? "비활성화" : "활성화"}`} checked={provider.enabled} disabled={pending} onChange={(event) => onUpdate({ enabled: event.target.checked })} type="checkbox" />
-            <span aria-hidden="true" />
-          </label>
+          <IconButton className="providerIconButton" disabled={pending} label="제공자 상태 확인" onClick={onHealthcheck} title="상태 확인"><FontAwesomeIcon icon={faRotate} /></IconButton>
+          <ActionButton className="providerManageButton" onClick={() => setExpanded((value) => !value)} size="compact" type="button"><FontAwesomeIcon icon={faKey} />{expanded ? "닫기" : "설정"}</ActionButton>
+          <Switch
+            checked={provider.enabled}
+            className="providerToggle"
+            disabled={pending}
+            label={`${provider.display_name} 활성화`}
+            onChange={(event) => onUpdate({ enabled: event.target.checked })}
+          />
         </div>
       </header>
       {expanded && (
         <div className="providerDetails">
           <div className="providerControls">
-            <label><span>검색 순서</span><input disabled={pending} min="0" onBlur={commitPriority} onChange={(event) => setPriority(event.target.value)} type="number" value={priority} /></label>
-            <label><span>결과 언어</span><input disabled={pending} onBlur={commitLocale} onChange={(event) => setLocale(event.target.value)} placeholder="기본값" value={locale} /></label>
+            <FormField label="검색 순서">{(controlId) => <input className="formControl" disabled={pending} id={controlId} min="0" onBlur={commitPriority} onChange={(event) => setPriority(event.target.value)} type="number" value={priority} />}</FormField>
+            <FormField label="결과 언어">{(controlId) => <input className="formControl" disabled={pending} id={controlId} onBlur={commitLocale} onChange={(event) => setLocale(event.target.value)} placeholder="기본값" value={locale} />}</FormField>
           </div>
           {provider.provider_key === "national-library-korea" && (
             <a className="providerHelpLink" href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank">
@@ -2281,38 +2313,34 @@ function ProviderSettingsRow({
             <form className="providerCredentials" onSubmit={submitCredentials}>
               <div className="providerCredentialFields">
                 {credentialFields.map((field) => (
-                  <label key={field.key}>
-                    <span>{field.label}</span>
+                  <FormField key={field.key} label={field.label}>{(controlId) =>
                     <input
                       autoComplete="new-password"
+                      className="formControl"
                       disabled={pending}
+                      id={controlId}
                       onChange={(event) => setCredentials((current) => ({ ...current, [field.key]: event.target.value }))}
                       placeholder={provider.credentials_configured ? "변경하지 않음" : ""}
                       type="password"
                       value={credentials[field.key] ?? ""}
                     />
-                  </label>
+                  }
+                  </FormField>
                 ))}
               </div>
               <div className="providerCredentialActions">
                 {provider.credentials_configured && (
-                  <button className="actionButton actionButtonCompact" disabled={pending} onClick={() => onUpdate({ clear_credentials: true })} type="button">
+                  <ActionButton disabled={pending} onClick={() => onUpdate({ clear_credentials: true })} size="compact" type="button">
                     <FontAwesomeIcon icon={faTrashCan} />연결 해제
-                  </button>
+                  </ActionButton>
                 )}
-                <button className="actionButton actionButtonCompact" disabled={pending || !hasCredentialChanges} type="submit"><FontAwesomeIcon icon={faKey} />저장</button>
+                <ActionButton disabled={pending || !hasCredentialChanges} size="compact" type="submit"><FontAwesomeIcon icon={faKey} />저장</ActionButton>
               </div>
             </form>
           )}
         </div>
       )}
     </article>
-  );
-}
-
-function PageHeading({ actions, title, subtitle }: { actions?: ReactNode; title: string; subtitle?: string }) {
-  return (
-    <header className="pageHeading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{actions}</header>
   );
 }
 
@@ -2347,7 +2375,7 @@ function PosterShelf({
   return (
     <section className="posterShelf">
       {showStandaloneTitle && <h2>{title}</h2>}
-      {loading && <Notice>불러오는 중입니다.</Notice>}
+      {loading && <Notice state="loading">불러오는 중입니다.</Notice>}
       {!loading && !items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!loading && !!items.length && (
         layout === "grid"
@@ -2657,7 +2685,7 @@ function DetailScreen({
   if (itemQuery.isLoading) {
     return (
       <section className="pageScreen">
-        <Notice>상세 정보를 불러오는 중입니다.</Notice>
+        <Notice state="loading">상세 정보를 불러오는 중입니다.</Notice>
       </section>
     );
   }
@@ -2665,7 +2693,7 @@ function DetailScreen({
   if (itemQuery.error || !item) {
     return (
       <section className="pageScreen">
-        <Notice tone="danger">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice>
+        <Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice>
       </section>
     );
   }
@@ -2719,11 +2747,11 @@ function DetailScreen({
           <>
             {latest
               ? <StatusControls entry={latest} onEdit={() => openTrackingEditor(latest)} />
-              : isSeasonDetail && <button className="actionButton" onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} />기록 추가</button>}
+              : isSeasonDetail && <ActionButton onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>}
             {isRefreshableProvider(item.provider) && (
-              <button aria-label="작품 정보 새로 고침" className="metadataRefreshButton" disabled={refreshMutation.isPending} onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침" type="button">
+              <IconButton className="metadataRefreshButton" disabled={refreshMutation.isPending} label="작품 정보 새로 고침" onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침">
                 <FontAwesomeIcon icon={faRotate} spin={refreshMutation.isPending} />
-              </button>
+              </IconButton>
             )}
           </>
         )}
@@ -2735,7 +2763,7 @@ function DetailScreen({
         onReadMore={() => setSynopsisOpen(true)}
       />
 
-      {refreshMutation.error && <div className="detailRefreshNotice"><Notice tone="danger">{refreshMutation.error.message}</Notice></div>}
+      {refreshMutation.error && <div className="detailRefreshNotice"><Notice state="error">{refreshMutation.error.message}</Notice></div>}
 
       <div className={`detailBody libraryDetailBody${isGame ? " isGameDetail" : ""}${hasTimeToBeat ? " hasTimeToBeat" : ""}`} data-testid="detail-layout">
         <div className={`detailPrimary${hasTimeToBeat ? " hasTimeToBeat" : ""}`}>
@@ -2744,7 +2772,7 @@ function DetailScreen({
               actions={(
                 <div className="detailHeadingActions">
                   <button className="activityHistoryButton" onClick={() => setActivityOpen(true)} type="button">활동 히스토리</button>
-                  {!isGame && <button aria-label="기록 추가" onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} /></button>}
+                  {!isGame && <IconButton label="기록 추가" onClick={() => setCreatingRecord(true)}><FontAwesomeIcon icon={faPlus} /></IconButton>}
                 </div>
               )}
               className="recordRail"
@@ -2781,7 +2809,7 @@ function DetailScreen({
                 </article>
               ))}
             </DragScrollRail>
-            {trackingsQuery.error && <Notice tone="danger">{trackingsQuery.error.message}</Notice>}
+            {trackingsQuery.error && <Notice state="error">{trackingsQuery.error.message}</Notice>}
             {!visibleRecords.length && <div className="emptyRecordsNotice"><Notice>아직 기록이 없습니다</Notice></div>}
           </section>
 
@@ -2885,10 +2913,10 @@ function DetailStructureSection({
   useEffect(() => setSelectedEpisode(null), [seasonNumber]);
 
   if (loading && !structure) {
-    return <section className="detailStructureSection"><Notice>작품 구성을 불러오는 중입니다</Notice></section>;
+    return <section className="detailStructureSection"><Notice state="loading">작품 구성을 불러오는 중입니다</Notice></section>;
   }
   if (error && !structure) {
-    return <section className="detailStructureSection"><Notice tone="danger">{error}</Notice></section>;
+    return <section className="detailStructureSection"><Notice state="error">{error}</Notice></section>;
   }
   if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) {
     return null;
@@ -2916,7 +2944,7 @@ function DetailStructureSection({
             </DragScrollRail>
           </div>
         )}
-        {error && <Notice tone="danger">{error}</Notice>}
+        {error && <Notice state="error">{error}</Notice>}
         {!!structure.related.length && (
           <RelatedMediaRail preferences={preferences} related={structure.related} provider={structure.provider} onOpenRelated={onOpenRelated} />
         )}
@@ -2961,15 +2989,14 @@ function DetailStructureSection({
                   </div>
                   <div className="structureItemActions">
                     {seasonDetail && structureItem.number !== null && (
-                      <button
-                        aria-label={`${structureItem.title} 시청 기록`}
+                      <IconButton
                         className={`structureIconButton${watches.length ? " isTracked" : ""}`}
+                        label={`${structureItem.title} 시청 기록`}
                         onClick={() => setSelectedEpisode(structureItem)}
                         title="시청 기록"
-                        type="button"
                       >
                         <FontAwesomeIcon icon={watches.length ? faEye : faPlus} />
-                      </button>
+                      </IconButton>
                     )}
                     {structureItem.external_url && <a aria-label={`${structureItem.title} 원본 열기`} className="structureIconButton" href={structureItem.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
                   </div>
@@ -2978,10 +3005,10 @@ function DetailStructureSection({
             })}
           </div>}
           {!visibleItems.length && <p className="structureEmpty">아직 공개된 항목이 없습니다</p>}
-          {visibleCount < structure.items.length && <button className="actionButton structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</button>}
+          {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
         </div>
       )}
-      {error && <Notice tone="danger">{error}</Notice>}
+      {error && <Notice state="error">{error}</Notice>}
       {!!structure.related.length && (
         <RelatedMediaRail preferences={preferences} related={structure.related} provider={structure.provider} onOpenRelated={onOpenRelated} />
       )}
@@ -3075,8 +3102,8 @@ function EpisodeWatchDialog({
         </div>
       </div>
 
-      {loading && <Notice>시청 기록을 불러오는 중입니다</Notice>}
-      {error && <Notice tone="danger">{error}</Notice>}
+      {loading && <Notice state="loading">시청 기록을 불러오는 중입니다</Notice>}
+      {error && <Notice state="error">{error}</Notice>}
       {!loading && !error && !sortedWatches.length && <p className="episodeWatchEmpty">시청 시각을 선택해 첫 기록을 추가해 보세요.</p>}
       {!!sortedWatches.length && (
         <section className="episodeWatchSection episodeWatchHistorySection">
@@ -3092,7 +3119,7 @@ function EpisodeWatchDialog({
                   <span>{watch.playthrough > 1 ? `${watch.playthrough}회차 기록` : "첫 회차 기록"}</span>
                 </div>
                 <div className="episodeWatchHistoryActions">
-                  <button aria-label="시청 기록 삭제" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(watch.id)} title="시청 기록 삭제" type="button"><FontAwesomeIcon icon={faTrashCan} /></button>
+                  <IconButton disabled={deleteMutation.isPending} label="시청 기록 삭제" onClick={() => deleteMutation.mutate(watch.id)} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
                 </div>
               </li>
           ))}
@@ -3110,10 +3137,10 @@ function EpisodeWatchDialog({
         <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
         <div className="episodeWatchAddControls">
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <button className="primaryButton" disabled={createMutation.isPending || !isCompleteWatchDateTime(watchedAt)} type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</button>
+          <ActionButton className="primaryButton" disabled={createMutation.isPending || !isCompleteWatchDateTime(watchedAt)} type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
         </div>
       </form>
-      {mutationError && <Notice tone="danger">{mutationError}</Notice>}
+      {mutationError && <Notice state="error">{mutationError}</Notice>}
     </DialogFrame>
   );
 }
@@ -3287,8 +3314,8 @@ function ActivityHistoryDialog({
   });
   return (
     <DialogFrame className="activityHistoryDialog" title="활동 히스토리" onClose={onClose}>
-      {loading && <Notice>활동을 불러오는 중입니다</Notice>}
-      {error && <Notice tone="danger">{error}</Notice>}
+      {loading && <Notice state="loading">활동을 불러오는 중입니다</Notice>}
+      {error && <Notice state="error">{error}</Notice>}
       {!loading && !error && !events.length && <Notice>아직 기록된 활동이 없습니다</Notice>}
       {!!events.length && (
         <ol className="activityHistoryList">
@@ -3298,19 +3325,18 @@ function ActivityHistoryDialog({
                 <strong>{activityEventText(event, item)}</strong>
                 <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.playthrough > 1 ? `${event.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
-              <button
-                aria-label={`${activityEventText(event, item)} 삭제`}
+              <IconButton
                 disabled={deleteMutation.isPending}
+                label={`${activityEventText(event, item)} 삭제`}
                 onClick={() => deleteMutation.mutate(event.id)}
-                type="button"
               >
                 <FontAwesomeIcon icon={faTrashCan} />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ol>
       )}
-      {deleteMutation.error && <Notice tone="danger">{deleteMutation.error.message}</Notice>}
+      {deleteMutation.error && <Notice state="error">{deleteMutation.error.message}</Notice>}
     </DialogFrame>
   );
 }
@@ -3430,10 +3456,6 @@ function Avatar({ imageUrl, label }: { imageUrl: string; label: string }) {
       {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
     </span>
   );
-}
-
-function Notice({ children, tone = "default" }: { children: string; tone?: "default" | "danger" }) {
-  return <div className={tone === "danger" ? "notice danger" : "notice"}>{children}</div>;
 }
 
 function getMediaCounts(library: LibraryItem[]) {

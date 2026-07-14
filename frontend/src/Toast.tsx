@@ -2,6 +2,8 @@ import { faCheck, faCircleExclamation, faXmark } from "@fortawesome/free-solid-s
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
+import { IconButton } from "./ui";
+
 type ToastTone = "success" | "error";
 
 type ToastItem = {
@@ -57,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span className="toastIcon"><FontAwesomeIcon icon={toast.tone === "error" ? faCircleExclamation : faCheck} /></span>
             <p>{toast.message}</p>
-            <button aria-label="알림 닫기" onClick={() => dismissToast(toast.id)} type="button"><FontAwesomeIcon icon={faXmark} /></button>
+            <IconButton label="알림 닫기" onClick={() => dismissToast(toast.id)}><FontAwesomeIcon icon={faXmark} /></IconButton>
           </div>
         ))}
       </div>

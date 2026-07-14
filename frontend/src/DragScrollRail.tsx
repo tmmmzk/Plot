@@ -2,6 +2,8 @@ import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { IconButton } from "./ui";
+
 type DragState = {
   pointerId: number;
   startX: number;
@@ -99,8 +101,8 @@ export function DragScrollRail({
             {actions}
             {scrollable && (
               <div aria-label={`${label} 이동`} className="dragRailControls" role="group">
-                <button aria-label={`${label} 이전`} disabled={!edges.left} onClick={() => moveByItem(-1)} type="button"><FontAwesomeIcon icon={faChevronLeft} /></button>
-                <button aria-label={`${label} 다음`} disabled={!edges.right} onClick={() => moveByItem(1)} type="button"><FontAwesomeIcon icon={faChevronRight} /></button>
+                <IconButton disabled={!edges.left} label={`${label} 이전`} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
+                <IconButton disabled={!edges.right} label={`${label} 다음`} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
               </div>
             )}
           </div>

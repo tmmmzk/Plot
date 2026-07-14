@@ -187,7 +187,7 @@
   bottom: var(--space-3);
   left: 50%;
   width: 2px;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--line);
   content: "";
   transform: translateX(-50%);
@@ -234,7 +234,7 @@
   width: 10px;
   height: 10px;
   border: 2px solid var(--panel);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--accent);
   box-sizing: border-box;
   transform: translateY(-50%);

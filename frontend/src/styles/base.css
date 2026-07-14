@@ -1,4 +1,4 @@
-/* Design tokens, reset, and shared UI primitives. */
+/* Design tokens and reset. */
 
 :root {
   --space-half: 4px;
@@ -22,6 +22,10 @@
   --accent-strong: #4055ca;
   --danger-text: #982f2a;
   --danger-fill: #f2d9d7;
+  --success-text: #23713a;
+  --success-fill: #e4f4e8;
+  --warning-text: #74591d;
+  --warning-fill: #f3ead7;
   --black: #171716;
   --background: #f8f8f7;
   --soft: #efefed;
@@ -36,8 +40,12 @@
   --rail-control-gap: var(--space-1);
   --rail-control-size: var(--space-4);
   --rail-peek: var(--space-6);
+  --radius-control: 14px;
   --radius: 18px;
   --radius-large: 24px;
+  --radius-pill: 9999px;
+  --radius-circle: 50%;
+  --focus-ring: color-mix(in srgb, var(--accent) 72%, transparent);
   --shadow-float: 0 24px 64px rgba(27, 27, 24, 0.14);
   --shadow-soft: 0 10px 34px rgba(27, 27, 24, 0.08);
   --sidebar-width: 244px;
@@ -51,7 +59,7 @@
   --button-padding-inline: 16px;
   --button-padding-inline-compact: 14px;
   --button-padding-inline-large: 18px;
-  --button-radius: 14px;
+  --button-radius: var(--radius-control);
   --button-radius-compact: 13px;
   --button-radius-large: 15px;
   --button-content-gap: 8px;
@@ -138,22 +146,7 @@ img {
 }
 
 .posterCard:focus-visible,
-.brandButton:focus-visible,
-.primaryButton:focus-visible {
+.brandButton:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-}
-
-.notice {
-  width: fit-content;
-  max-width: 100%;
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.notice.danger {
-  color: var(--danger-text);
 }

@@ -1,12 +1,13 @@
 /* Shared sizing and interaction for standard text action buttons. */
 
-.actionButton.actionButton {
+.actionButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--button-content-gap);
   min-height: var(--button-height);
   padding: 0 var(--button-padding-inline);
+  border: 0;
   border-radius: var(--button-radius);
   font-size: 14px;
   font-weight: 600;
@@ -14,36 +15,171 @@
   text-align: center;
 }
 
-.actionButton.actionButtonLarge {
+.actionButtonLarge {
   min-height: var(--button-height-large);
   padding-inline: var(--button-padding-inline-large);
   border-radius: var(--button-radius-large);
 }
 
-.actionButton.actionButtonCompact {
+.actionButtonCompact {
   min-height: var(--button-height-compact);
   padding-inline: var(--button-padding-inline-compact);
   border-radius: var(--button-radius-compact);
   font-size: 13px;
 }
 
-.actionButton.actionButton:hover:not(:disabled) {
+.actionButton:hover:not(:disabled) {
   opacity: 0.86;
 }
 
-.actionButton.actionButton:active:not(:disabled) {
-  opacity: 0.78;
+.actionButton:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.actionButton.actionButton > svg {
+/* Shared structure for accessible icon-only controls. Feature styles own their size and surface. */
+
+.iconButton {
+  display: inline-grid;
+  padding: 0;
+  place-items: center;
+  border: 0;
+}
+
+/* Native form elements keep their semantics while sharing the same control contract. */
+
+.formField {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.formFieldGroup {
   margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.providerCredentialActions .actionButton {
-  border-radius: 9999px;
+.formFieldGroup > .formFieldLabel {
+  padding: 0;
 }
 
-.actionButton.providerIconButton {
-  width: var(--button-height-compact);
-  padding-inline: 0;
+.formFieldLabel {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.formControl {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    box-shadow var(--motion-hover) var(--ease-ui);
+}
+
+.formControl:focus {
+  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
+}
+
+textarea.formControl {
+  min-height: 120px;
+  padding: 14px;
+  resize: vertical;
+}
+
+/* Shared feedback states. */
+
+.notice {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.notice-error {
+  color: var(--danger-text);
+}
+
+.notice-success {
+  color: var(--success-text);
+}
+
+.notice-warning {
+  color: var(--warning-text);
+}
+
+/* One switch implementation replaces the settings and provider-specific copies. */
+
+.switchControl {
+  position: relative;
+  display: block;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.switchControl input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.switchTrack {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: #d4d4d4;
+  transition: background-color var(--motion-hover) var(--ease-ui);
+}
+
+.switchTrack::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-circle);
+  background: var(--panel);
+  content: "";
+  transform: translateX(0);
+  transition: transform var(--motion-control) var(--ease-spring-smooth);
+}
+
+.switchControl input:checked + .switchTrack {
+  background: var(--text);
+}
+
+.switchControl input:checked + .switchTrack::after {
+  transform: translateX(20px);
+}
+
+.switchControl input:focus-visible + .switchTrack {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.switchControl input:disabled + .switchTrack {
+  cursor: not-allowed;
 }

@@ -33,7 +33,7 @@
 .trackingDialog header button {
   min-height: 36px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--text);
   color: #ffffff;
   font-size: 13px;
@@ -133,56 +133,30 @@
   gap: 18px 16px;
 }
 
-.trackingForm label {
-  display: grid;
+.trackingForm .formField {
   gap: 8px;
-  min-width: 0;
-  color: var(--muted);
+}
+
+.trackingForm .formFieldLabel {
   font-size: 13px;
   font-weight: 700;
 }
-.trackingForm label > span {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
 
-.trackingForm input,
-.trackingForm select,
-.trackingForm textarea {
-  width: 100%;
+.trackingForm .formControl {
   max-width: 100%;
-  min-height: 42px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
+  height: 48px;
   background: var(--control);
   color: var(--black);
   font-size: 15px;
-  font-weight: 400;
-  box-shadow: inset 0 0 0 1px transparent;
-  transition:
-    box-shadow var(--motion-hover) var(--ease-ui),
-    background-color var(--motion-hover) var(--ease-ui);
 }
 
-.trackingForm input:focus,
-.trackingForm select:focus,
-.trackingForm textarea:focus {
+.trackingForm .formControl:focus {
   background: var(--control-focus);
-  box-shadow: inset 0 0 0 1.5px
-    color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
 }
 
-.trackingForm input,
-.trackingForm select {
-  height: 48px;
-  padding: 0 14px;
-}
-.trackingForm textarea {
+.trackingForm textarea.formControl {
   min-height: 120px;
-  padding: 14px;
-  resize: vertical;
 }
 
 .trackingMediaSummary {
@@ -437,27 +411,17 @@
   font-weight: 500;
 }
 .homeLayoutAdd select {
-  height: 46px;
+  height: var(--button-height);
   background-color: var(--soft);
 }
 
 .homeLayoutAdd button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
   background: var(--soft);
   color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .homeLayoutSave {
   width: 100%;
-  min-height: 48px;
   margin-top: 16px;
 }
 
@@ -473,14 +437,8 @@
   justify-self: end;
   width: auto;
   min-width: 92px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
   background: var(--text);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .settingsProfileForm {
@@ -490,37 +448,9 @@
   gap: 12px;
 }
 
-.settingsProfileForm label {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-.settingsProfileForm label > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.settingsProfileForm input {
-  width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
-  background: var(--bg);
-  color: var(--black);
-  font-size: 14px;
-  font-weight: 400;
-}
 .settingsProfileForm > button {
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
   background: var(--black);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .passwordInput {
@@ -566,17 +496,8 @@
   gap: 8px;
 }
 .avatarActions button {
-  min-height: 40px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 14px;
   background: var(--soft);
   color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
-}
-.avatarActions button svg {
-  margin-right: 7px;
 }
 .avatarActions .avatarRemove {
   color: var(--danger-text);
@@ -593,9 +514,9 @@
 .securityBadge {
   align-self: flex-start;
   padding: 5px 9px;
-  border-radius: 999px;
-  background: #e4f4e8;
-  color: #23713a;
+  border-radius: var(--radius-pill);
+  background: var(--success-fill);
+  color: var(--success-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -628,48 +549,13 @@
 .securityActionForm.compact {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.securityActionForm label,
-.passkeyAddForm label,
-.totpSetup label {
-  display: grid;
-  gap: 7px;
-}
-.securityActionForm label > span,
-.passkeyAddForm label > span,
-.totpSetup label > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.securityActionForm input,
-.passkeyAddForm input,
-.totpSetup input {
-  width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-}
 .securityActionForm > button,
 .securityButtons button,
 .passkeyAddForm > button,
 .totpSetup button,
 .recoveryCodes > button {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
   background: var(--text);
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-.passkeyAddForm > button svg {
-  margin-right: 8px;
 }
 .securityButtons {
   grid-column: 1 / -1;
@@ -885,28 +771,13 @@
   gap: 8px;
 }
 .dataTransferActions .actionButton {
-  border: 0;
   background: var(--soft);
   color: var(--black);
-  font-size: 13px;
 }
 .cacheClearButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   justify-self: start;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
   background: var(--soft);
   color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
-}
-.cacheClearButton:disabled {
-  opacity: 0.55;
 }
 .cacheClearButton svg {
   width: 13px;
@@ -968,7 +839,7 @@
 .providerHealthState i {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: #a4a4a4;
 }
 
@@ -984,23 +855,14 @@
 
 .providerIconButton,
 .providerManageButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 14px;
   background: var(--soft);
   color: var(--black);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .providerIconButton {
-  width: 38px;
-  padding: 0;
+  width: var(--button-height-compact);
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
 }
 
 .providerDetails {
@@ -1097,7 +959,6 @@
 
 .trackingActions .saveButton,
 .deleteButton {
-  min-height: 46px;
   margin-top: 0;
 }
 
@@ -1106,15 +967,6 @@
 }
 
 .deleteButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
   background: var(--danger-fill);
   color: var(--danger-text);
-  font-size: 14px;
-  font-weight: 600;
 }
