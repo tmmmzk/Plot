@@ -159,7 +159,7 @@ docker compose start
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -174,6 +174,31 @@ npm run build
 cd ..
 docker compose exec -T backend python manage.py test --keepdb
 ```
+
+## 의존성 업데이트
+
+배포와 CI는 잠금 파일에 기록된 정확한 버전을 설치합니다. `package-lock.json`, `backend/requirements.txt`, `backend/requirements-license-tools.txt`는 직접 편집하지 않습니다.
+
+프론트엔드 의존성을 허용된 버전 범위 안에서 갱신하려면 다음 명령을 실행합니다.
+
+```bash
+cd frontend
+npm update
+npm ci
+npm run build
+```
+
+패키지를 추가하거나 버전 범위를 바꿀 때는 `npm install <패키지>@<버전>`으로 `package.json`과 `package-lock.json`을 함께 갱신합니다. Docker와 CI는 `npm ci`를 사용하므로 두 파일이 일치하지 않으면 빌드가 실패합니다.
+
+백엔드의 직접 의존성 범위는 `backend/requirements.in`과 `backend/requirements-license-tools.in`에서 관리합니다. 범위를 수정하거나 현재 범위 안의 최신 버전으로 모두 갱신한 뒤 저장소 루트에서 다음 명령을 실행합니다.
+
+```bash
+./backend/scripts/update-requirements.sh --upgrade
+docker compose build backend
+docker compose run --rm --no-deps --entrypoint python backend manage.py test
+```
+
+업데이트 스크립트는 Python 3.12 컨테이너에서 직접·전이 의존성의 버전과 해시를 다시 잠그고, 백엔드 서드파티 고지도 함께 갱신합니다. 일부 의존성만 추가하거나 범위를 조정하면서 나머지 잠금 버전을 유지하려면 `--upgrade` 없이 실행합니다.
 
 ## 릴리스
 
