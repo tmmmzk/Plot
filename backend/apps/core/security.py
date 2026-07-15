@@ -24,6 +24,7 @@ PASSKEY_LOGIN_SESSION_KEY = "plot_passkey_login"
 PASSKEY_SUDO_SESSION_KEY = "plot_passkey_sudo"
 SECURITY_SUDO_SESSION_KEY = "plot_security_sudo"
 RECOVERY_CODE_COUNT = 8
+SECURITY_SUDO_SECONDS = 300
 
 
 class TotpVerificationResult(str, Enum):
@@ -167,7 +168,7 @@ def security_sudo_context(request) -> dict[str, Any] | None:
     value = get_timed_session_value(
         request,
         SECURITY_SUDO_SESSION_KEY,
-        max_age_seconds=settings.PLOT_SUDO_MODE_SECONDS,
+        max_age_seconds=SECURITY_SUDO_SECONDS,
     )
     if value is None or value.get("user_id") != request.user.pk:
         request.session.pop(SECURITY_SUDO_SESSION_KEY, None)
@@ -180,7 +181,7 @@ def security_sudo_expires_at(request) -> datetime | None:
     if value is None:
         return None
     return datetime.fromtimestamp(
-        int(value["issued_at"]) + settings.PLOT_SUDO_MODE_SECONDS,
+        int(value["issued_at"]) + SECURITY_SUDO_SECONDS,
         tz=datetime_timezone.utc,
     )
 

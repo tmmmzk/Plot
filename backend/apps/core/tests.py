@@ -463,7 +463,6 @@ class AccountSecurityApiTests(TestCase):
             {"current_password": "Strong-pass-123"},
         )
 
-    @override_settings(PLOT_SUDO_MODE_SECONDS=300)
     def test_sensitive_actions_require_recent_authentication_and_sudo_expires(self):
         status = self.client.get("/api/auth/security")
         self.assertEqual(status.status_code, 200)
