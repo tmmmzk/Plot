@@ -96,6 +96,7 @@ import {
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS, clearClientImageCaches, mediaClientCacheTtl } from "./cache";
 import { DialogFrame } from "./DialogFrame";
 import { authModeFromLocation, detailScreenForItem, navigateToAuth, type SettingsTab, useScreenNavigation } from "./routing";
+import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import type {
   CharacterCredit,
   EpisodeWatch,
@@ -1677,12 +1678,21 @@ function SettingsScreen({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarError, setAvatarError] = useState("");
+  const [profileReauthOpen, setProfileReauthOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const dataImportInputRef = useRef<HTMLInputElement>(null);
   const providersQuery = useQuery({ queryKey: ["providers"], queryFn: listProviders, enabled: user.is_staff });
   const profileMutation = useMutation({
     mutationFn: () => updateProfile(username.trim(), email.trim()),
-    onSuccess: (updated) => queryClient.setQueryData(["me"], updated)
+    onSuccess: (updated) => {
+      setProfileReauthOpen(false);
+      queryClient.setQueryData(["me"], updated);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 403 && email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+        setProfileReauthOpen(true);
+      }
+    }
   });
   const passwordMutation = useMutation({
     mutationFn: () => changePassword(currentPassword, newPassword),
@@ -2007,6 +2017,20 @@ function SettingsScreen({
           {activeTab === "info" && <InfoSettings />}
         </div>
       </div>
+      {profileReauthOpen && (
+        <SecurityReauthDialog
+          description="이메일을 변경하기 전에"
+          onAuthenticated={() => {
+            setProfileReauthOpen(false);
+            profileMutation.mutate();
+          }}
+          onClose={() => {
+            setProfileReauthOpen(false);
+            profileMutation.reset();
+          }}
+          username={user.email || user.username}
+        />
+      )}
     </section>
   );
 }

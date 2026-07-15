@@ -26,7 +26,12 @@ from ninja.utils import check_csrf
 
 from .data_transfer import export_user_data, import_user_data
 from .models import UserPreferences, get_user_preferences
-from .security import begin_two_factor_login, clear_security_sudo, totp_is_enabled
+from .security import (
+    begin_two_factor_login,
+    clear_security_sudo,
+    security_sudo_expires_at,
+    totp_is_enabled,
+)
 
 router = Router(tags=["auth"])
 User = get_user_model()
@@ -271,6 +276,9 @@ def update_profile(request, payload: ProfileUpdateIn):
 
     if "email" in payload_data:
         email = normalize_email(payload_data["email"])
+        email_changed = email != (request.user.email or "").strip().lower()
+        if email_changed and security_sudo_expires_at(request) is None:
+            raise HttpError(403, "이메일을 변경하려면 보안 인증이 필요합니다")
         if email_is_taken(email, excluding_user_id=request.user.id):
             raise HttpError(409, "이미 등록된 이메일입니다")
         request.user.email = email

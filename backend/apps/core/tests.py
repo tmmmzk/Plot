@@ -112,12 +112,16 @@ class UserSettingsApiTests(TestCase):
 
         response = self.patch(
             "/api/auth/profile",
-            {"username": "renamed-user", "email": "  Renamed@Example.COM  "},
+            {"username": "renamed-user", "email": "settings@example.com"},
         )
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "renamed-user")
-        self.assertEqual(self.user.email, "renamed@example.com")
+
+        response = self.patch("/api/auth/profile", {"email": "  Renamed@Example.COM  "})
+        self.assertEqual(response.status_code, 403)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "settings@example.com")
 
         response = self.post(
             "/api/auth/security/sudo",
@@ -125,6 +129,11 @@ class UserSettingsApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIsNotNone(response.json()["sudo_mode_expires_at"])
+
+        response = self.patch("/api/auth/profile", {"email": "  Renamed@Example.COM  "})
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "renamed@example.com")
 
         response = self.post(
             "/api/auth/change-password",
@@ -301,6 +310,10 @@ class UserSettingsApiTests(TestCase):
         )
 
         self.assertEqual(self.patch("/api/auth/profile", {"email": ""}).status_code, 400)
+        self.assertEqual(
+            self.post("/api/auth/security/sudo", {"current_password": "Initial-pass-123"}).status_code,
+            200,
+        )
         self.assertEqual(self.patch("/api/auth/profile", {"email": "OWNER@EXAMPLE.COM"}).status_code, 409)
         overlong_email = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 62}"
         self.assertEqual(len(overlong_email), 255)

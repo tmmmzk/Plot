@@ -8,14 +8,13 @@ import {
   confirmTotpSetup,
   deletePasskey,
   disableTotp,
-  enterSecuritySudo,
-  enterSecuritySudoWithPasskey,
   getSecurityStatus,
   regenerateRecoveryCodes,
   registerPasskey,
   startTotpSetup
 } from "./securityApi";
 import { DialogFrame } from "./DialogFrame";
+import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "./Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "./types";
 import { ActionButton, FormField, IconButton, Notice, SettingsSection } from "./ui";
@@ -31,8 +30,6 @@ type SecurityDialog =
   | SecurityAction
   | { kind: "reauth"; action: SecurityAction }
   | { kind: "recovery-codes"; codes: string[] };
-
-type ReauthMethod = "credentials" | "passkey";
 
 function sudoModeIsActive(status?: SecurityStatus) {
   if (!status?.sudo_mode_expires_at) return false;
@@ -65,20 +62,12 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
   const { showToast } = useToast();
   const securityQuery = useQuery({ queryKey: ["security"], queryFn: getSecurityStatus });
   const [dialog, setDialog] = useState<SecurityDialog | null>(null);
-  const [reauthMethod, setReauthMethod] = useState<ReauthMethod>("credentials");
-  const [reauthPassword, setReauthPassword] = useState("");
-  const [reauthCode, setReauthCode] = useState("");
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [setupCode, setSetupCode] = useState("");
   const [passkeyName, setPasskeyName] = useState("");
 
   const updateSecurity = (status: SecurityStatus) => queryClient.setQueryData(["security"], status);
-  const promptForSecurity = (action: SecurityAction) => {
-    setReauthMethod("credentials");
-    setReauthPassword("");
-    setReauthCode("");
-    setDialog({ kind: "reauth", action });
-  };
+  const promptForSecurity = (action: SecurityAction) => setDialog({ kind: "reauth", action });
 
   const startMutation = useMutation({
     mutationFn: startTotpSetup,
@@ -172,32 +161,16 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
     setDialog(action);
   };
 
-  const sudoMutation = useMutation({
-    mutationFn: ({ action, method, password, code }: { action: SecurityAction; method: ReauthMethod; password?: string; code?: string }) =>
-      method === "credentials"
-        ? enterSecuritySudo({ current_password: password, code })
-        : enterSecuritySudoWithPasskey(),
-    onSuccess: (status, variables) => {
-      updateSecurity(status);
-      setReauthPassword("");
-      setReauthCode("");
-      openAuthorizedAction(variables.action);
-    }
-  });
-
   const requestAction = (action: SecurityAction) => {
     if (sudoModeAuthorizesAction(securityQuery.data)) openAuthorizedAction(action);
     else promptForSecurity(action);
   };
 
   const closeDialog = () => {
-    sudoMutation.reset();
     setDialog(null);
     setSetup(null);
     setSetupCode("");
     setPasskeyName("");
-    setReauthPassword("");
-    setReauthCode("");
   };
 
   const status = securityQuery.data;
@@ -248,56 +221,18 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
         </div>
       </SettingsSection>
 
-      {dialog && (
+      {dialog?.kind === "reauth" && (
+        <SecurityReauthDialog
+          description="민감한 보안 설정을 변경하기 전에"
+          onAuthenticated={() => openAuthorizedAction(dialog.action)}
+          onClose={closeDialog}
+          username={username}
+        />
+      )}
+
+      {dialog && dialog.kind !== "reauth" && (
         <DialogFrame className="securityDialog" onClose={closeDialog} title={dialogTitle(dialog)}>
           <div className="securityDialogStage" key={dialog.kind}>
-            {dialog.kind === "reauth" && (
-              <form className="securityDialogForm" onSubmit={(event) => {
-                event.preventDefault();
-                if (reauthMethod === "passkey") {
-                  sudoMutation.mutate({ action: dialog.action, method: "passkey" });
-                  return;
-                }
-                if (reauthPassword && (!status?.totp_enabled || reauthCode)) {
-                  sudoMutation.mutate({
-                    action: dialog.action,
-                    method: "credentials",
-                    password: reauthPassword,
-                    code: status?.totp_enabled ? reauthCode : undefined
-                  });
-                }
-              }}>
-                <p className="securityDialogCopy">
-                  민감한 보안 설정을 변경하기 전에 {status?.totp_enabled ? "현재 비밀번호와 인증 앱 또는 복구 코드를 모두 입력해 주세요." : "현재 비밀번호를 입력해 주세요."}
-                  {!!status?.passkeys.length && " 또는 등록된 패스키로 인증할 수 있습니다."}
-                </p>
-                {!!status?.passkeys.length && (
-                  <div aria-label="인증 방법" className="securityAuthMethods" role="group">
-                    <button aria-pressed={reauthMethod === "credentials"} onClick={() => { setReauthMethod("credentials"); sudoMutation.reset(); }} type="button">{status?.totp_enabled ? "비밀번호 + 2FA" : "비밀번호"}</button>
-                    <button aria-pressed={reauthMethod === "passkey"} onClick={() => { setReauthMethod("passkey"); sudoMutation.reset(); }} type="button">패스키</button>
-                  </div>
-                )}
-                {reauthMethod === "credentials" ? (
-                  <>
-                    <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-                    <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" autoFocus className="formControl" id={controlId} name="password" onChange={(event) => setReauthPassword(event.target.value)} required type="password" value={reauthPassword} />}</FormField>
-                    {status?.totp_enabled && (
-                      <FormField label="인증 앱 또는 복구 코드">{(controlId) => <input autoComplete="one-time-code" className="formControl" id={controlId} name="one-time-code" onChange={(event) => setReauthCode(event.target.value)} required value={reauthCode} />}</FormField>
-                    )}
-                  </>
-                ) : (
-                  <p className="securityDialogCopy">브라우저의 안내에 따라 등록된 패스키를 사용해 주세요.</p>
-                )}
-                {sudoMutation.error && <Notice state="error">{sudoMutation.error.message}</Notice>}
-                <div className="securityDialogActions">
-                  <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="primaryButton" disabled={sudoMutation.isPending || (reauthMethod === "credentials" && (!reauthPassword || Boolean(status?.totp_enabled && !reauthCode)))} type="submit">
-                    {sudoMutation.isPending ? "확인하는 중" : reauthMethod === "passkey" ? "패스키로 인증" : "계속"}
-                  </ActionButton>
-                </div>
-              </form>
-            )}
-
             {dialog.kind === "totp-setup" && (
               startMutation.isPending || !setup ? (
                 <Notice state={startMutation.error ? "error" : "loading"}>{startMutation.error?.message ?? "인증 앱 설정을 준비하는 중입니다"}</Notice>
