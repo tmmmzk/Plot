@@ -292,7 +292,7 @@ def change_password(request, payload: PasswordChangeIn):
     try:
         validate_password(payload.new_password, user=request.user)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise HttpError(400, "\n".join(exc.messages)) from exc
     request.user.set_password(payload.new_password)
     request.user.save(update_fields=["password"])
     update_session_auth_hash(request, request.user)
@@ -454,7 +454,7 @@ def register(request, payload: RegisterIn):
     try:
         validate_password(payload.password)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise HttpError(400, "\n".join(exc.messages)) from exc
 
     try:
         with transaction.atomic():

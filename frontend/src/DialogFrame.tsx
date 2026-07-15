@@ -1,4 +1,4 @@
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,12 +11,16 @@ export function DialogFrame({
   backdropClassName = "",
   children,
   className,
+  backLabel = "뒤로가기",
+  onBack,
   onClose,
   title
 }: {
   backdropClassName?: string;
   children: ReactNode;
   className: string;
+  backLabel?: string;
+  onBack?: () => void;
   onClose: () => void;
   title: string;
 }) {
@@ -38,6 +42,11 @@ export function DialogFrame({
     setClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, 240);
   }, [finishClose]);
+
+  const requestBack = useCallback(() => {
+    if (closeRequestedRef.current) return;
+    onBack?.();
+  }, [onBack]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && requestClose();
@@ -80,9 +89,18 @@ export function DialogFrame({
         aria-modal="true"
         className={`dialogPanel ${className}`}
         role="dialog"
+        onClick={(event) => {
+          const target = event.target;
+          if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
+        }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="dialogHeader">
+          {onBack && (
+            <IconButton className="dialogBack" label={backLabel} onClick={requestBack}>
+              <FontAwesomeIcon icon={faArrowLeft} />
+            </IconButton>
+          )}
           <h2 id={titleId}>{title}</h2>
           <IconButton className="dialogClose" label="닫기" onClick={requestClose}>
             <FontAwesomeIcon icon={faXmark} />

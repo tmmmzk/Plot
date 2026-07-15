@@ -113,6 +113,7 @@ textarea.formControl {
 
 .notice-error {
   color: var(--danger-text);
+  white-space: pre-line;
 }
 
 .notice-success {

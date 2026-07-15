@@ -456,6 +456,57 @@
     flex-direction: row;
   }
 
+  .managedUserRow {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .managedUserAvatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .managedUserRow > .actionButton,
+  .managedUserProtected {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .managedUserFormGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .managedUserActorPassword {
+    grid-column: auto;
+  }
+
+  .managedUserDialogIdentity {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .managedUserDialogBadges {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .managedUserSettingRow {
+    gap: 16px;
+  }
+
+  .managedUserRoleSelect {
+    flex-basis: 140px;
+    width: 140px;
+  }
+
+  .managedUserDialogFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .managedUserPasswordTrigger {
+    align-self: flex-start;
+  }
+
   .securityActionForm,
   .securityActionForm.compact,
   .passkeyAddForm,

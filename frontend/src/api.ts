@@ -7,6 +7,9 @@ import type {
   MediaStructure,
   MediaType,
   LoginResult,
+  ManagedUser,
+  ManagedUserCreate,
+  ManagedUserUpdate,
   Passkey,
   Provider,
   ProviderPatch,
@@ -164,6 +167,40 @@ export function changePassword(currentPassword: string, newPassword: string): Pr
   return apiFetch<{ ok: boolean }>("/api/auth/change-password", {
     method: "POST",
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+  });
+}
+
+export function listManagedUsers(): Promise<ManagedUser[]> {
+  return apiFetch<ManagedUser[]>("/api/admin/users");
+}
+
+export function createManagedUser(payload: ManagedUserCreate): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>("/api/admin/users", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateManagedUser(userId: number, payload: ManagedUserUpdate): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>(`/api/admin/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetManagedUserPassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string,
+  resetSecurity: boolean
+): Promise<{ ok: boolean; security_reset: boolean }> {
+  return apiFetch<{ ok: boolean; security_reset: boolean }>(`/api/admin/users/${userId}/reset-password`, {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+      reset_security: resetSecurity
+    })
   });
 }
 

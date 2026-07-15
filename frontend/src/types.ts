@@ -8,6 +8,32 @@ export type User = {
 
 export type LoginResult = User | { requires_two_factor: true };
 
+export type ManagedUserRole = "owner" | "admin" | "user";
+
+export type ManagedUser = {
+  id: number;
+  username: string;
+  email: string;
+  avatar_data_url: string;
+  role: ManagedUserRole;
+  is_active: boolean;
+  last_login: string | null;
+};
+
+export type ManagedUserCreate = {
+  username: string;
+  email: string;
+  password: string;
+  current_password: string;
+  role: Exclude<ManagedUserRole, "owner">;
+};
+
+export type ManagedUserUpdate = {
+  current_password: string;
+  is_active?: boolean;
+  role?: Exclude<ManagedUserRole, "owner">;
+};
+
 export type Passkey = {
   id: number;
   name: string;

@@ -141,6 +141,7 @@ const numberFlowOpacityTiming = {
 } as const;
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
+const AdminUsersPanel = lazy(() => import("./AdminUsers"));
 const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
 const providerUpdateMutationKey = ["provider", "update"] as const;
 const providerHealthMutationKey = ["provider", "health"] as const;
@@ -338,7 +339,7 @@ function App() {
   }, [meQuery.data, navigate]);
 
   useEffect(() => {
-    if (meQuery.data && screen.kind === "settings" && screen.tab === "providers" && !meQuery.data.is_staff) {
+    if (meQuery.data && screen.kind === "settings" && ["providers", "users"].includes(screen.tab) && !meQuery.data.is_staff) {
       navigate({ kind: "settings", tab: "account" }, true);
     }
   }, [meQuery.data, navigate, screen]);
@@ -1846,6 +1847,7 @@ function SettingsScreen({
         <nav aria-label="설정 분류" className="settingsTabs">
           <button className={activeTab === "account" ? "active" : ""} onClick={() => onTabChange("account")} type="button">계정</button>
           <button className={activeTab === "general" ? "active" : ""} onClick={() => onTabChange("general")} type="button">일반</button>
+          {user.is_staff && <button className={activeTab === "users" ? "active" : ""} onClick={() => onTabChange("users")} type="button">사용자</button>}
           {user.is_staff && <button className={activeTab === "providers" ? "active" : ""} onClick={() => onTabChange("providers")} type="button">제공자</button>}
           <button className={activeTab === "advanced" ? "active" : ""} onClick={() => onTabChange("advanced")} type="button">고급</button>
           <button className={activeTab === "info" ? "active" : ""} onClick={() => onTabChange("info")} type="button">정보</button>
@@ -1946,6 +1948,12 @@ function SettingsScreen({
                 </div>
               </SettingsSection>
             </div>
+          )}
+
+          {activeTab === "users" && user.is_staff && (
+            <Suspense fallback={<Notice state="loading">사용자 관리 화면을 불러오는 중입니다</Notice>}>
+              <AdminUsersPanel currentUser={user} />
+            </Suspense>
           )}
 
           {activeTab === "providers" && user.is_staff && (
