@@ -10,20 +10,17 @@ import type {
   ManagedUser,
   ManagedUserCreate,
   ManagedUserUpdate,
-  Passkey,
   Provider,
   ProviderPatch,
   SearchResponse,
   SearchResult,
   TrackingEvent,
   TrackingPatch,
-  SecurityStatus,
-  TotpSetup,
   User,
   UserPreferences,
   UserPreferencesPatch
 } from "./types";
-import { authenticateWithPasskey, createPasskey } from "./passkeys";
+import { authenticateWithPasskey } from "./passkeys";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const requestTimeoutMs = 30_000;
@@ -201,57 +198,6 @@ export function resetManagedUserPassword(
       new_password: newPassword,
       reset_security: resetSecurity
     })
-  });
-}
-
-export function getSecurityStatus(): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>("/api/auth/security");
-}
-
-export function startTotpSetup(currentPassword: string): Promise<TotpSetup> {
-  return apiFetch<TotpSetup>("/api/auth/security/totp/setup", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword })
-  });
-}
-
-export function confirmTotpSetup(code: string): Promise<{ recovery_codes: string[] }> {
-  return apiFetch<{ recovery_codes: string[] }>("/api/auth/security/totp/confirm", {
-    method: "POST",
-    body: JSON.stringify({ code })
-  });
-}
-
-export function disableTotp(currentPassword: string, code: string): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>("/api/auth/security/totp/disable", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword, code })
-  });
-}
-
-export function regenerateRecoveryCodes(currentPassword: string, code: string): Promise<{ recovery_codes: string[] }> {
-  return apiFetch<{ recovery_codes: string[] }>("/api/auth/security/totp/recovery-codes", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword, code })
-  });
-}
-
-export async function registerPasskey(currentPassword: string, name: string): Promise<Passkey> {
-  const options = await apiFetch<Record<string, unknown>>("/api/auth/security/passkeys/register/options", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword })
-  });
-  const credential = await createPasskey(options);
-  return apiFetch<Passkey>("/api/auth/security/passkeys/register", {
-    method: "POST",
-    body: JSON.stringify({ name, credential })
-  });
-}
-
-export function deletePasskey(passkeyId: number, currentPassword: string): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>(`/api/auth/security/passkeys/${passkeyId}`, {
-    method: "DELETE",
-    body: JSON.stringify({ current_password: currentPassword })
   });
 }
 

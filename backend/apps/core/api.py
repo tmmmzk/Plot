@@ -26,7 +26,7 @@ from ninja.utils import check_csrf
 
 from .data_transfer import export_user_data, import_user_data
 from .models import UserPreferences, get_user_preferences
-from .security import begin_two_factor_login, totp_is_enabled
+from .security import begin_two_factor_login, clear_security_sudo, totp_is_enabled
 
 router = Router(tags=["auth"])
 User = get_user_model()
@@ -296,6 +296,7 @@ def change_password(request, payload: PasswordChangeIn):
     request.user.set_password(payload.new_password)
     request.user.save(update_fields=["password"])
     update_session_auth_hash(request, request.user)
+    clear_security_sudo(request)
     return {"ok": True}
 
 
@@ -491,21 +492,14 @@ def login_view(request, payload: LoginIn):
 
     candidate = None
     if identifier:
-        # Treat the legacy field as an email first so a rolling frontend update
-        # can start sending an email before it changes the JSON property name.
         candidate = User.objects.filter(email__iexact=identifier).first()
         if candidate is None and email:
-            # A pre-email account may put its old username in the new email
-            # field during the compatibility window. Never allow this fallback
-            # once an account has claimed an email.
             candidate = User.objects.filter(username__iexact=identifier, email="").first()
     if candidate is not None:
         user = authenticate(request, username=candidate.get_username(), password=payload.password)
     elif not email and legacy_identifier:
         user = authenticate(request, username=legacy_identifier, password=payload.password)
     else:
-        # Match the password-hashing work performed by Django's username
-        # backend so unknown emails are not trivially distinguishable by timing.
         User().set_password(payload.password)
         user = None
     if user is None:

@@ -46,6 +46,7 @@ export type SecurityStatus = {
   totp_enabled: boolean;
   recovery_codes_remaining: number;
   passkeys: Passkey[];
+  sudo_mode_expires_at: string | null;
 };
 
 export type TotpSetup = {

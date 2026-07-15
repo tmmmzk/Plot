@@ -65,20 +65,16 @@ import {
   changePassword,
   clearSearchCache,
   completeTwoFactorLogin,
-  confirmTotpSetup,
   createEpisodeWatch,
   deleteAvatar,
   deleteEpisodeWatch,
-  deletePasskey,
   deleteTrackingEvent,
-  disableTotp,
   exportUserData,
   getCatalogDetail,
   getLibraryStructure,
   getPreferences,
   getLibraryItem,
   getMe,
-  getSecurityStatus,
   healthcheckProvider,
   importUserData,
   listLibrary,
@@ -89,12 +85,9 @@ import {
   login as loginUser,
   loginWithPasskey,
   logout,
-  regenerateRecoveryCodes,
   register,
-  registerPasskey,
   refreshLibraryItem,
   searchMedia,
-  startTotpSetup,
   updatePreferences,
   updateProfile,
   updateProvider,
@@ -116,9 +109,7 @@ import type {
   ProviderPatch,
   RelatedMedia,
   SearchResult,
-  SecurityStatus,
   StructureItem,
-  TotpSetup,
   TrackingEvent,
   User,
   UserPreferences,
@@ -142,6 +133,9 @@ const numberFlowOpacityTiming = {
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 const AdminUsersPanel = lazy(() => import("./AdminUsers"));
+const SecuritySettingsPanel = lazy(() =>
+  import("./SecuritySettings").then((module) => ({ default: module.SecuritySettingsPanel }))
+);
 const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
 const providerUpdateMutationKey = ["provider", "update"] as const;
 const providerHealthMutationKey = ["provider", "health"] as const;
@@ -1887,7 +1881,9 @@ function SettingsScreen({
                 {passwordMutation.error && <Notice state="error">{passwordMutation.error.message}</Notice>}
                 {passwordMutation.isSuccess && <Notice state="success">비밀번호를 변경했습니다</Notice>}
               </SettingsSection>
-              <SecuritySettingsPanel username={user.email || user.username} />
+              <Suspense fallback={<Notice state="loading">보안 설정 화면을 불러오는 중입니다</Notice>}>
+                <SecuritySettingsPanel username={user.email || user.username} />
+              </Suspense>
             </div>
           )}
 
@@ -2012,152 +2008,6 @@ function SettingsScreen({
         </div>
       </div>
     </section>
-  );
-}
-
-function SecuritySettingsPanel({ username }: { username: string }) {
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
-  const securityQuery = useQuery({ queryKey: ["security"], queryFn: getSecurityStatus });
-  const [totpPassword, setTotpPassword] = useState("");
-  const [passkeyPassword, setPasskeyPassword] = useState("");
-  const [setup, setSetup] = useState<TotpSetup | null>(null);
-  const [setupCode, setSetupCode] = useState("");
-  const [actionCode, setActionCode] = useState("");
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
-  const [passkeyName, setPasskeyName] = useState("");
-
-  const updateSecurity = (status: SecurityStatus) => queryClient.setQueryData(["security"], status);
-  const startMutation = useMutation({
-    mutationFn: () => startTotpSetup(totpPassword),
-    onSuccess: (value) => { setSetup(value); setTotpPassword(""); setSetupCode(""); setRecoveryCodes([]); }
-  });
-  const confirmMutation = useMutation({
-    mutationFn: () => confirmTotpSetup(setupCode),
-    onSuccess: async (value) => {
-      setRecoveryCodes(value.recovery_codes);
-      setSetup(null);
-      setSetupCode("");
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
-      showToast("2단계 인증을 설정했습니다");
-    }
-  });
-  const disableMutation = useMutation({
-    mutationFn: () => disableTotp(totpPassword, actionCode),
-    onSuccess: (status) => {
-      updateSecurity(status);
-      setTotpPassword("");
-      setActionCode("");
-      setRecoveryCodes([]);
-      showToast("2단계 인증을 해제했습니다");
-    }
-  });
-  const recoveryMutation = useMutation({
-    mutationFn: () => regenerateRecoveryCodes(totpPassword, actionCode),
-    onSuccess: async (value) => {
-      setRecoveryCodes(value.recovery_codes);
-      setTotpPassword("");
-      setActionCode("");
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
-      showToast("복구 코드를 새로 발급했습니다");
-    }
-  });
-  const passkeyMutation = useMutation({
-    mutationFn: () => registerPasskey(passkeyPassword, passkeyName),
-    onSuccess: async () => {
-      setPasskeyPassword("");
-      setPasskeyName("");
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
-      showToast("패스키를 추가했습니다");
-    }
-  });
-  const passkeyDeleteMutation = useMutation({
-    mutationFn: (passkeyId: number) => deletePasskey(passkeyId, passkeyPassword),
-    onSuccess: (status) => {
-      updateSecurity(status);
-      setPasskeyPassword("");
-      showToast("패스키를 삭제했습니다");
-    }
-  });
-  const status = securityQuery.data;
-  const totpError = startMutation.error
-    ?? confirmMutation.error
-    ?? disableMutation.error
-    ?? recoveryMutation.error
-    ?? securityQuery.error;
-  const passkeyError = passkeyMutation.error ?? passkeyDeleteMutation.error;
-
-  return (
-    <>
-      <SettingsSection
-        className="securitySettings"
-        description="인증 앱에서 생성되는 일회용 코드로 계정을 한 번 더 보호합니다."
-        headingActions={status?.totp_enabled && <span className="securityBadge">사용 중</span>}
-        title="2단계 인증"
-      >
-        {securityQuery.isLoading ? <span className="settingsMuted">보안 설정을 불러오는 중…</span> : status?.totp_enabled ? (
-          <>
-            <p className="settingsMuted">남은 복구 코드 {status.recovery_codes_remaining}개</p>
-            <form className="securityActionForm" onSubmit={(event) => event.preventDefault()}>
-              <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-              <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} />}</FormField>
-              <FormField label="인증 또는 복구 코드">{(controlId) => <input autoComplete="one-time-code" className="formControl" id={controlId} name="one-time-code" onChange={(event) => setActionCode(event.target.value)} value={actionCode} />}</FormField>
-              <div className="securityButtons">
-                <ActionButton disabled={!totpPassword || !actionCode || recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()} type="button">복구 코드 재발급</ActionButton>
-                <ActionButton className="dangerButton" disabled={!totpPassword || !actionCode || disableMutation.isPending} onClick={() => disableMutation.mutate()} type="button">2FA 끄기</ActionButton>
-              </div>
-            </form>
-          </>
-        ) : setup ? (
-          <div className="totpSetup">
-            <img alt="인증 앱 등록용 QR 코드" src={setup.qr_code_data_url} />
-            <div>
-              <p>QR 코드를 인증 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.</p>
-              <code>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
-              <FormField label="인증 코드">{(controlId) => <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} inputMode="numeric" name="one-time-code" onChange={(event) => setSetupCode(event.target.value)} value={setupCode} />}</FormField>
-              <ActionButton disabled={!setupCode || confirmMutation.isPending} onClick={() => confirmMutation.mutate()} type="button">설정 완료</ActionButton>
-            </div>
-          </div>
-        ) : (
-          <form className="securityActionForm compact" onSubmit={(event) => { event.preventDefault(); startMutation.mutate(); }}>
-            <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-            <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setTotpPassword(event.target.value)} type="password" value={totpPassword} />}</FormField>
-            <ActionButton disabled={!totpPassword || startMutation.isPending} type="submit">인증 앱 설정</ActionButton>
-          </form>
-        )}
-        {!!recoveryCodes.length && (
-          <div className="recoveryCodes">
-            <div className="recoveryCodesCopy">
-              <strong>복구 코드를 안전한 곳에 보관하세요.</strong>
-              <p>각 코드는 한 번만 사용할 수 있으며, 이 화면을 닫으면 다시 볼 수 없습니다.</p>
-            </div>
-            <div className="recoveryCodesList">{recoveryCodes.map((code) => <code key={code}>{code}</code>)}</div>
-            <ActionButton onClick={() => setRecoveryCodes([])} type="button">보관 완료</ActionButton>
-          </div>
-        )}
-        {totpError && <Notice state="error">{totpError.message}</Notice>}
-      </SettingsSection>
-
-      <SettingsSection className="securitySettings" description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다." title="패스키">
-        <form className="passkeyAddForm" onSubmit={(event) => { event.preventDefault(); passkeyMutation.mutate(); }}>
-          <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-          <FormField label="패스키 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} maxLength={80} name="passkey-name" onChange={(event) => setPasskeyName(event.target.value)} placeholder="1Password" value={passkeyName} />}</FormField>
-          <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} name="password" onChange={(event) => setPasskeyPassword(event.target.value)} type="password" value={passkeyPassword} />}</FormField>
-          <ActionButton disabled={!passkeyPassword || passkeyMutation.isPending} type="submit"><FontAwesomeIcon icon={faKey} />패스키 추가</ActionButton>
-        </form>
-        <div className="passkeyList">
-          {status?.passkeys.map((passkey) => (
-            <div className="passkeyRow" key={passkey.id}>
-              <span className="passkeyIcon"><FontAwesomeIcon icon={faKey} /></span>
-              <div><strong>{passkey.name}</strong><span>{new Date(passkey.created_at).toLocaleDateString()} 등록{passkey.last_used_at ? ` · 최근 사용 ${new Date(passkey.last_used_at).toLocaleDateString()}` : ""}</span></div>
-              <IconButton label={`${passkey.name} 삭제`} disabled={!passkeyPassword || passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(passkey.id)}><FontAwesomeIcon icon={faTrashCan} /></IconButton>
-            </div>
-          ))}
-          {status && !status.passkeys.length && <span className="settingsMuted">등록된 패스키가 없습니다.</span>}
-        </div>
-        {passkeyError && <Notice state="error">{passkeyError.message}</Notice>}
-      </SettingsSection>
-    </>
   );
 }
 

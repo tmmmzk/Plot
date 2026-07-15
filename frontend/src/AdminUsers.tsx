@@ -79,7 +79,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
     onSuccess: (updated) => {
       queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
       setSelectedUser(null);
-      showToast(`${updated.username} 계정을 변경했습니다`);
+      showToast(`${updated.username} 계정 설정을 변경했습니다`);
     }
   });
   const passwordMutation = useMutation({
@@ -364,15 +364,15 @@ function ManagedUserEditForm({
       <div className="managedUserSettingsList">
         {currentUser.is_superuser && (
           <div className="managedUserSettingRow">
-            <div><strong>역할</strong><span>관리자는 사용자와 전역 제공자 설정을 관리할 수 있습니다.</span></div>
+            <div><strong>역할</strong></div>
             <select aria-label="역할" className="formControl managedUserRoleSelect" onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
               <option value="user">사용자</option>
               <option value="admin">관리자</option>
             </select>
           </div>
         )}
-        <div className={`managedUserSettingRow${active ? "" : " isWarning"}`}>
-          <div><strong>계정 활성화</strong><span>끄면 데이터는 유지되지만 로그인할 수 없습니다.</span></div>
+        <div className="managedUserSettingRow">
+          <div><strong>계정 활성화</strong></div>
           <Switch checked={active} label={`${target.username} 계정 활성화`} onChange={(event) => setActive(event.target.checked)} />
         </div>
       </div>
@@ -430,7 +430,7 @@ function ManagedUserPasswordForm({
       </div>
 
       <div className="managedUserSettingRow">
-        <div><strong>추가 인증 수단도 초기화</strong><span>TOTP, 복구 코드와 등록된 패스키를 모두 삭제합니다.</span></div>
+        <div><strong>추가 인증 수단 초기화</strong><span>TOTP, 복구 코드와 등록된 패스키를 모두 삭제합니다.</span></div>
         <Switch checked={resetSecurity} label={`${target.username} 추가 인증 수단 초기화`} onChange={(event) => setResetSecurity(event.target.checked)} />
       </div>
 

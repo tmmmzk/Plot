@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pyotp
 from PIL import Image
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection, transaction
@@ -19,6 +20,7 @@ from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEv
 
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
+    SECURITY_SUDO_SESSION_KEY,
     TotpVerificationResult,
     encrypt_secret,
     matching_totp_timecode,
@@ -118,12 +120,20 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(self.user.email, "renamed@example.com")
 
         response = self.post(
+            "/api/auth/security/sudo",
+            {"current_password": "Initial-pass-123"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNotNone(response.json()["sudo_mode_expires_at"])
+
+        response = self.post(
             "/api/auth/change-password",
             {"current_password": "Initial-pass-123", "new_password": "Changed-pass-456"},
         )
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Changed-pass-456"))
+        self.assertIsNone(self.client.get("/api/auth/security").json()["sudo_mode_expires_at"])
 
     def test_user_data_can_be_exported_imported_and_reimported(self):
         preferences = get_user_preferences(self.user)
@@ -432,6 +442,7 @@ class AccountSecurityApiTests(TestCase):
         )
         self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(self.user)
+        cache.clear()
         self.refresh_csrf()
 
     def refresh_csrf(self):
@@ -446,8 +457,128 @@ class AccountSecurityApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
+    def enter_sudo_with_password(self):
+        return self.post(
+            "/api/auth/security/sudo",
+            {"current_password": "Strong-pass-123"},
+        )
+
+    @override_settings(PLOT_SUDO_MODE_SECONDS=300)
+    def test_sensitive_actions_require_recent_authentication_and_sudo_expires(self):
+        status = self.client.get("/api/auth/security")
+        self.assertEqual(status.status_code, 200)
+        self.assertIsNone(status.json()["sudo_mode_expires_at"])
+        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 403)
+
+        old_session_key = self.client.session.session_key
+        self.assertEqual(
+            self.post("/api/auth/security/sudo", {"current_password": "wrong"}).status_code,
+            400,
+        )
+        authenticated = self.enter_sudo_with_password()
+        self.assertEqual(authenticated.status_code, 200)
+        self.assertIsNotNone(authenticated.json()["sudo_mode_expires_at"])
+        self.assertNotEqual(self.client.session.session_key, old_session_key)
+        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 200)
+
+        session = self.client.session
+        sudo_state = session[SECURITY_SUDO_SESSION_KEY]
+        sudo_state["issued_at"] -= 301
+        session[SECURITY_SUDO_SESSION_KEY] = sudo_state
+        session.save()
+        self.assertEqual(self.post("/api/auth/security/totp/setup").status_code, 403)
+        self.assertIsNone(self.client.get("/api/auth/security").json()["sudo_mode_expires_at"])
+
+    def test_enabled_totp_requires_password_and_second_factor_and_cannot_reuse_totp(self):
+        secret = pyotp.random_base32()
+        security = UserSecurity.objects.create(
+            user=self.user,
+            totp_secret_encrypted=encrypt_secret(secret),
+            totp_confirmed_at=timezone.now(),
+        )
+        code = pyotp.TOTP(secret).now()
+        self.assertEqual(
+            self.post(
+                "/api/auth/security/sudo",
+                {"current_password": "Strong-pass-123"},
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.post("/api/auth/security/sudo", {"code": code}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.post(
+                "/api/auth/security/sudo",
+                {"current_password": "wrong", "code": code},
+            ).status_code,
+            400,
+        )
+        authenticated = self.post(
+            "/api/auth/security/sudo",
+            {"current_password": "Strong-pass-123", "code": code},
+        )
+        self.assertEqual(authenticated.status_code, 200)
+
+        session = self.client.session
+        session.pop(SECURITY_SUDO_SESSION_KEY, None)
+        session.save()
+        reused = self.post(
+            "/api/auth/security/sudo",
+            {"current_password": "Strong-pass-123", "code": code},
+        )
+        self.assertEqual(reused.status_code, 409)
+        self.assertIn("이미 사용한 인증 코드", reused.json()["detail"])
+
+        security.refresh_from_db()
+        security.recovery_code_hashes = [make_password("ABCDE12345")]
+        security.save(update_fields=["recovery_code_hashes", "updated_at"])
+        recovered = self.post(
+            "/api/auth/security/sudo",
+            {"current_password": "Strong-pass-123", "code": "ABCDE-12345"},
+        )
+        self.assertEqual(recovered.status_code, 200)
+        security.refresh_from_db()
+        self.assertEqual(security.recovery_code_hashes, [])
+
+    def test_passkey_sudo_can_authorize_its_own_deletion(self):
+        passkey = PasskeyCredential.objects.create(
+            user=self.user,
+            credential_id=b"sudo-credential",
+            public_key=b"public-key",
+            name="삭제할 패스키",
+        )
+        encoded = base64.urlsafe_b64encode(bytes(passkey.credential_id)).rstrip(b"=").decode("ascii")
+
+        options = self.post("/api/auth/security/sudo/passkeys/options")
+        self.assertEqual(options.status_code, 200)
+        self.assertEqual(
+            [credential["id"] for credential in options.json()["allowCredentials"]],
+            [encoded],
+        )
+        verification = SimpleNamespace(
+            new_sign_count=1,
+            credential_device_type=SimpleNamespace(value="multi_device"),
+            credential_backed_up=True,
+        )
+        with patch("apps.core.security_api.verify_authentication_response", return_value=verification):
+            authenticated = self.post(
+                "/api/auth/security/sudo/passkeys",
+                {"credential": {"id": encoded, "rawId": encoded}},
+            )
+        self.assertEqual(authenticated.status_code, 200)
+
+        deleted = self.client.delete(
+            f"/api/auth/security/passkeys/{passkey.id}",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(self.post("/api/auth/security/sudo/passkeys/options").status_code, 400)
+
     def test_totp_setup_forces_second_factor_and_consumes_recovery_code(self):
-        setup = self.post("/api/auth/security/totp/setup", {"current_password": "Strong-pass-123"})
+        self.assertEqual(self.enter_sudo_with_password().status_code, 200)
+        setup = self.post("/api/auth/security/totp/setup")
         self.assertEqual(setup.status_code, 200)
         self.assertTrue(setup.json()["qr_code_data_url"].startswith("data:image/png;base64,"))
         self.assertEqual(self.post("/api/auth/security/totp/confirm", {"code": "000000"}).status_code, 400)
@@ -481,15 +612,10 @@ class AccountSecurityApiTests(TestCase):
         self.assertEqual(self.client.get("/api/auth/security").json()["recovery_codes_remaining"], 7)
 
     def test_passkey_registration_and_passwordless_login_flow(self):
-        wrong_password = self.post(
-            "/api/auth/security/passkeys/register/options",
-            {"current_password": "wrong"},
-        )
-        self.assertEqual(wrong_password.status_code, 400)
-        options = self.post(
-            "/api/auth/security/passkeys/register/options",
-            {"current_password": "Strong-pass-123"},
-        )
+        unauthorized = self.post("/api/auth/security/passkeys/register/options")
+        self.assertEqual(unauthorized.status_code, 403)
+        self.assertEqual(self.enter_sudo_with_password().status_code, 200)
+        options = self.post("/api/auth/security/passkeys/register/options")
         self.assertEqual(options.status_code, 200)
         self.assertEqual(options.json()["authenticatorSelection"]["residentKey"], "required")
 
@@ -543,8 +669,6 @@ class AccountSecurityApiTests(TestCase):
 
         deleted = self.client.delete(
             f"/api/auth/security/passkeys/{passkey.id}",
-            data=json.dumps({"current_password": "Strong-pass-123"}),
-            content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(deleted.status_code, 200)

@@ -507,9 +507,6 @@
     align-self: flex-start;
   }
 
-  .securityActionForm,
-  .securityActionForm.compact,
-  .passkeyAddForm,
   .totpSetup {
     grid-template-columns: 1fr;
   }
