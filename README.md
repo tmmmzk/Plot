@@ -126,7 +126,7 @@ docker compose exec backend python manage.py recover_account <사용자 이름 �
 docker compose ps
 
 # 로그 확인
-docker compose logs -f backend worker frontend
+docker compose logs -f backend frontend
 
 # 최신 코드 반영
 git pull --ff-only
