@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
@@ -32,6 +32,19 @@ def make_image_bytes(image_format: str = "PNG", size: tuple[int, int] = (480, 32
     output = io.BytesIO()
     Image.new("RGB", size, (37, 112, 186)).save(output, format=image_format)
     return output.getvalue()
+
+
+class HealthApiTests(TestCase):
+    def test_health_reflects_database_availability(self):
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+        with patch("plot.api.connection.cursor", side_effect=DatabaseError("unavailable")):
+            response = self.client.get("/api/health")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
 
 
 class UserSettingsApiTests(TestCase):

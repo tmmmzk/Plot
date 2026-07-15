@@ -1,3 +1,5 @@
+from django.db import DatabaseError, connection
+from django.http import JsonResponse
 from ninja import NinjaAPI
 
 from apps.core.admin_api import router as admin_router
@@ -17,4 +19,9 @@ api.add_router("/media", media_router)
 
 @api.get("/health", auth=None)
 def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        return JsonResponse({"status": "unavailable"}, status=503)
     return {"status": "ok"}
