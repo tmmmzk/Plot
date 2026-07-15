@@ -97,7 +97,7 @@
   height: auto;
   overflow: hidden;
   border-radius: 18px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
 }
 
 .mediaGalleryTrigger {
@@ -203,7 +203,7 @@
 }
 
 .genreList .genreOverflow {
-  background: var(--soft);
+  background: var(--surface-muted);
   color: var(--muted);
 }
 
@@ -475,7 +475,7 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: var(--detail-control-radius);
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -628,7 +628,7 @@ button.heroScoreCard.personal:focus-visible {
   min-height: 24px;
   padding: var(--space-half) var(--space-1);
   border-radius: var(--radius-pill);
-  background: var(--soft);
+  background: var(--surface-muted);
   color: var(--text);
   font-size: var(--detail-font-label);
   font-weight: 650;
@@ -741,7 +741,7 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -950,7 +950,7 @@ button.heroScoreCard.personal:focus-visible {
   min-height: 56px;
   padding: 12px 15px;
   border-radius: 16px;
-  background: var(--soft);
+  background: var(--surface-muted);
 }
 
 .activityHistoryList li > div {
@@ -1033,7 +1033,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: 14px;
   outline: 0;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
   font-size: 14px;
   font-weight: 500;
@@ -1063,7 +1063,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 68px;
   object-fit: cover;
   border-radius: 12px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
 }
 
 .structureNumber {
@@ -1142,7 +1142,7 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: 12px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
   text-decoration: none;
 }
@@ -1177,7 +1177,7 @@ button.heroScoreCard.personal:focus-visible {
   margin-bottom: 20px;
   padding: 12px;
   border-radius: 18px;
-  background: var(--soft);
+  background: var(--surface-muted);
 }
 
 .episodeWatchMediaSummary > img,
@@ -1188,7 +1188,7 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   object-fit: cover;
   border-radius: 12px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
@@ -1303,7 +1303,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: 14px;
   outline: 0;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
   font: inherit;
   font-size: 13px;
@@ -1356,7 +1356,7 @@ button.heroScoreCard.personal:focus-visible {
   min-height: 62px;
   padding: 11px 12px;
   border-radius: 14px;
-  background: var(--soft);
+  background: var(--surface-muted);
 }
 
 .episodeWatchHistoryInfo {
@@ -1393,7 +1393,7 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: 12px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--muted);
 }
 
@@ -1412,7 +1412,7 @@ button.heroScoreCard.personal:focus-visible {
 
 .structureMoreButton {
   justify-self: center;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -1444,7 +1444,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 225px;
   overflow: hidden;
   border-radius: 16px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
 }
 
 .relatedMediaCard img,
@@ -1507,7 +1507,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 86px;
   overflow: hidden;
   border-radius: var(--detail-media-radius);
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
 }
 
 .characterImage img {

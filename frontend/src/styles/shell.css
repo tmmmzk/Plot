@@ -359,7 +359,7 @@
   place-items: center;
   border: 0;
   border-radius: 14px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -377,7 +377,7 @@
   border: 0;
   border-radius: 14px;
   outline: 0;
-  background-color: var(--soft);
+  background-color: var(--control);
   color: var(--black);
   font-size: 14px;
   font-weight: 500;
@@ -521,7 +521,7 @@
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: var(--radius-pill);
-  background: var(--soft);
+  background: var(--surface-muted);
   color: var(--muted);
   font-size: 10px;
   font-weight: 600;
@@ -592,7 +592,7 @@
   height: 285px;
   overflow: hidden;
   border-radius: 17px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
   transition: box-shadow var(--motion-control) var(--ease-ui);
 }
 
@@ -717,7 +717,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 17px;
-  background: var(--panel-soft);
+  background: var(--media-placeholder);
 }
 
 .searchPoster img {

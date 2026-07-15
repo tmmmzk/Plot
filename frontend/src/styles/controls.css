@@ -80,7 +80,7 @@
   border: 0;
   border-radius: var(--radius-control);
   outline: 0;
-  background: var(--bg);
+  background: var(--control);
   color: var(--text);
   font-size: 14px;
   font-weight: 400;

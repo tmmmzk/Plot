@@ -12,9 +12,12 @@
   --space-10: 80px;
   --space-12: 96px;
 
-  --bg: #f5f5f4;
+  /* Page and static content surfaces. */
+  --background: #f8f8f7;
   --panel: #ffffff;
-  --panel-soft: #ececea;
+  --surface-subtle: #f5f5f4;
+  --surface-muted: #efefed;
+  --media-placeholder: #ececea;
   --text: #171716;
   --muted: #73736f;
   --line: #ddddda;
@@ -27,8 +30,7 @@
   --warning-text: #74591d;
   --warning-fill: #f3ead7;
   --black: #171716;
-  --background: #f8f8f7;
-  --soft: #efefed;
+  /* Interactive control surfaces. */
   --control: #f1f2f4;
   --control-focus: #f7f8fa;
   --control-disabled: #e8e9ed;
@@ -79,7 +81,7 @@
     1
   );
   color: var(--text);
-  background: var(--bg);
+  background: var(--background);
   font-family:
     "Pretendard JP Variable",
     "Pretendard JP",
@@ -104,7 +106,7 @@ body {
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
-  background: var(--bg);
+  background: var(--background);
 }
 
 button,

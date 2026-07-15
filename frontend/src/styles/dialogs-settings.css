@@ -53,9 +53,6 @@
 }
 
 .dialogPanel {
-  --bg: var(--control);
-  --soft: var(--control);
-  --panel-soft: var(--control-disabled);
   position: relative;
   width: min(720px, 100%);
   max-height: calc(100dvh - 48px);
@@ -66,6 +63,10 @@
   box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
   transform-origin: center;
   animation: dialogReveal var(--motion-surface) var(--ease-spring-smooth) both;
+}
+
+.dialogPanel:focus {
+  outline: 0;
 }
 
 .modalBackdrop.closing {
@@ -104,7 +105,7 @@
   place-items: center;
   border: 0;
   border-radius: 13px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -117,7 +118,7 @@
   place-items: center;
   border: 0;
   border-radius: 13px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -306,7 +307,7 @@
   min-height: 64px;
   padding: 10px 12px;
   border-radius: 18px;
-  background: var(--soft);
+  background: var(--surface-muted);
   box-shadow: none;
   transition:
     box-shadow var(--motion-control) var(--ease-ui),
@@ -431,11 +432,11 @@
 }
 .homeLayoutAdd select {
   height: var(--button-height);
-  background-color: var(--soft);
+  background-color: var(--control);
 }
 
 .homeLayoutAdd button {
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
@@ -502,7 +503,7 @@
   gap: 14px;
   padding: 14px 16px;
   border-radius: 18px;
-  background: var(--control);
+  background: var(--surface-subtle);
 }
 
 .managedUserDialogIdentity > div:nth-child(2) {
@@ -691,7 +692,7 @@
   gap: 8px;
 }
 .avatarActions button {
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 .avatarActions .avatarRemove {
@@ -793,7 +794,7 @@
   gap: 10px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--soft);
+  background: var(--surface-muted);
 }
 .recoveryCodesCopy {
   display: grid;
@@ -828,7 +829,7 @@
   min-height: 62px;
   padding: 8px 10px;
   border-radius: 16px;
-  background: var(--bg);
+  background: var(--surface-subtle);
 }
 .passkeyIcon {
   display: grid;
@@ -900,7 +901,7 @@
   gap: 4px;
   padding: var(--space-2);
   border-radius: 18px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
   text-decoration: none;
 }
@@ -966,12 +967,12 @@
   gap: 8px;
 }
 .dataTransferActions .actionButton {
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 .cacheClearButton {
   justify-self: start;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 .cacheClearButton svg {
@@ -1050,7 +1051,7 @@
 
 .providerIconButton,
 .providerManageButton {
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
 }
 
