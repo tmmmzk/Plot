@@ -100,6 +100,7 @@ CACHES = {
         },
     }
 }
+SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -144,7 +145,7 @@ SESSION_COOKIE_SECURE = env_bool("DJANGO_SESSION_COOKIE_SECURE", False)
 CSRF_COOKIE_SECURE = env_bool("DJANGO_CSRF_COOKIE_SECURE", False)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
 SECURE_HSTS_SECONDS = env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
@@ -176,3 +177,32 @@ PLOT_WEBAUTHN_RP_ID = os.getenv("PLOT_WEBAUTHN_RP_ID", "").strip()
 PLOT_WEBAUTHN_ORIGIN = os.getenv("PLOT_WEBAUTHN_ORIGIN", "").strip()
 PLOT_WEBAUTHN_RP_NAME = os.getenv("PLOT_WEBAUTHN_RP_NAME", "Plot").strip() or "Plot"
 PLOT_SEARCH_REQUESTS_PER_MINUTE = env_int("PLOT_SEARCH_REQUESTS_PER_MINUTE", 30, 1)
+PLOT_IMAGE_ROOT = Path(os.getenv("PLOT_IMAGE_ROOT", BASE_DIR / "image-data"))
+PLOT_IMAGE_ALLOWED_HOSTS = env_csv(
+    "PLOT_IMAGE_ALLOWED_HOSTS",
+    ",".join(
+        (
+            "image.tmdb.org",
+            "s4.anilist.co",
+            "images.igdb.com",
+            "covers.openlibrary.org",
+            "search1.kakaocdn.net",
+            "search2.kakaocdn.net",
+            "shopping-phinf.pstatic.net",
+            "nl.go.kr",
+            "*.nl.go.kr",
+        )
+    ),
+)
+PLOT_IMAGE_PROXY_CACHE_SECONDS = env_int("PLOT_IMAGE_PROXY_CACHE_SECONDS", 2_592_000, 300)
+PLOT_IMAGE_BROWSER_CACHE_SECONDS = env_int("PLOT_IMAGE_BROWSER_CACHE_SECONDS", 604_800, 60)
+PLOT_IMAGE_PROXY_CACHE_MAX_BYTES = env_int("PLOT_IMAGE_PROXY_CACHE_MAX_BYTES", 2_147_483_648, 1_048_576)
+PLOT_IMAGE_DOWNLOAD_MAX_BYTES = env_int("PLOT_IMAGE_DOWNLOAD_MAX_BYTES", 15_728_640, 65_536)
+PLOT_IMAGE_DOWNLOAD_MAX_PIXELS = env_int("PLOT_IMAGE_DOWNLOAD_MAX_PIXELS", 50_000_000, 1_000_000)
+PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS = env_int("PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS", 15, 1)
+PLOT_IMAGE_UPSTREAM_MAX_CONNECTIONS = env_int("PLOT_IMAGE_UPSTREAM_MAX_CONNECTIONS", 32, 4)
+PLOT_IMAGE_UPSTREAM_KEEPALIVE_CONNECTIONS = env_int(
+    "PLOT_IMAGE_UPSTREAM_KEEPALIVE_CONNECTIONS",
+    16,
+    2,
+)

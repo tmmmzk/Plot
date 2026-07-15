@@ -407,8 +407,8 @@ export function SettingsScreen({
               </SettingsSection>
               <SettingsSection className="cacheSettings" title="캐시">
                 <div className="cacheSettingsCopy">
-                  <p>검색 결과와 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
-                  <p>검색은 24시간, 방영 중 작품은 약 6시간, 완결 작품과 시즌은 장기 보관합니다. 결과가 오래됐다고 느껴지면 직접 삭제할 수 있습니다.</p>
+                  <p>검색 결과와 검색 중 불러온 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
+                  <p>삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다. 서버의 공용 임시 이미지 캐시는 관리자 계정에서만 함께 삭제됩니다.</p>
                 </div>
                 <ActionButton className="cacheClearButton" disabled={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
                   <FontAwesomeIcon icon={faTrashCan} />{cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}

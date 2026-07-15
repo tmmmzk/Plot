@@ -59,6 +59,15 @@ services:
       PLOT_WEBAUTHN_ORIGIN: ${PLOT_WEBAUTHN_ORIGIN:-}
       PLOT_WEBAUTHN_RP_NAME: ${PLOT_WEBAUTHN_RP_NAME:-Plot}
       PLOT_SEARCH_REQUESTS_PER_MINUTE: ${PLOT_SEARCH_REQUESTS_PER_MINUTE:-30}
+      PLOT_IMAGE_ALLOWED_HOSTS: ${PLOT_IMAGE_ALLOWED_HOSTS:-image.tmdb.org,s4.anilist.co,images.igdb.com,covers.openlibrary.org,search1.kakaocdn.net,search2.kakaocdn.net,shopping-phinf.pstatic.net,nl.go.kr,*.nl.go.kr}
+      PLOT_IMAGE_PROXY_CACHE_SECONDS: ${PLOT_IMAGE_PROXY_CACHE_SECONDS:-2592000}
+      PLOT_IMAGE_BROWSER_CACHE_SECONDS: ${PLOT_IMAGE_BROWSER_CACHE_SECONDS:-604800}
+      PLOT_IMAGE_PROXY_CACHE_MAX_BYTES: ${PLOT_IMAGE_PROXY_CACHE_MAX_BYTES:-2147483648}
+      PLOT_IMAGE_DOWNLOAD_MAX_BYTES: ${PLOT_IMAGE_DOWNLOAD_MAX_BYTES:-15728640}
+      PLOT_IMAGE_DOWNLOAD_MAX_PIXELS: ${PLOT_IMAGE_DOWNLOAD_MAX_PIXELS:-50000000}
+      PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS: ${PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS:-15}
+      PLOT_IMAGE_UPSTREAM_MAX_CONNECTIONS: ${PLOT_IMAGE_UPSTREAM_MAX_CONNECTIONS:-32}
+      PLOT_IMAGE_UPSTREAM_KEEPALIVE_CONNECTIONS: ${PLOT_IMAGE_UPSTREAM_KEEPALIVE_CONNECTIONS:-16}
       DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-false}
       DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-false}
       DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
@@ -72,6 +81,8 @@ services:
         condition: service_healthy
     expose:
       - "8000"
+    volumes:
+      - image_data:/app/image-data
     ports:
       - "127.0.0.1:${PLOT_BACKEND_PORT:-8000}:8000"
     healthcheck:
@@ -88,6 +99,9 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    volumes:
+      - image_data:/app/image-data:ro
 
 volumes:
   postgres_data:
+  image_data:

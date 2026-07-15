@@ -24,6 +24,7 @@ RUN python -m venv /tmp/license-tools \
     && rm -rf /tmp/license-tools
 RUN groupadd --system plot \
     && useradd --system --gid plot --home-dir /app --shell /usr/sbin/nologin plot \
+    && mkdir -p /app/image-data \
     && chmod +x /app/entrypoint.sh \
     && chown -R plot:plot /app
 
@@ -32,4 +33,4 @@ USER plot
 EXPOSE 8000
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["gunicorn", "plot.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+CMD ["gunicorn", "plot.wsgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "3", "--threads", "8", "--timeout", "60"]

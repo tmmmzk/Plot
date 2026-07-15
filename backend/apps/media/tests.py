@@ -16,6 +16,7 @@ from apps.providers.search import ProviderSearchResult, SearchCacheError, search
 from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 
 
+@override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
 class MediaApiTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -854,7 +855,8 @@ class MediaApiTests(TestCase):
             cache_namespace=search_cache_namespace(self.user.id),
         )
 
-    def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self):
+    @patch("apps.media.api.clear_proxy_image_cache")
+    def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self, clear_images):
         cache.set("unrelated-cache-key", "keep", timeout=None)
         previous_namespace = search_cache_namespace(self.user.id)
         other_namespace = search_cache_namespace(self.other_user.id)
@@ -869,6 +871,20 @@ class MediaApiTests(TestCase):
         self.assertNotEqual(search_cache_namespace(self.user.id), previous_namespace)
         self.assertEqual(search_cache_namespace(self.other_user.id), other_namespace)
         self.assertEqual(cache.get("unrelated-cache-key"), "keep")
+        clear_images.assert_not_called()
+
+    @patch("apps.media.api.clear_proxy_image_cache")
+    def test_staff_can_clear_shared_image_cache(self, clear_images):
+        self.user.is_staff = True
+        self.user.save(update_fields=["is_staff"])
+
+        response = self.client.delete(
+            "/api/media/search/cache",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        clear_images.assert_called_once_with()
 
     def test_search_cache_clear_is_rate_limited_per_user(self):
         first = self.client.delete(

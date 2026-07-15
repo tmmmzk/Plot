@@ -1,0 +1,629 @@
+from __future__ import annotations
+
+import atexit
+import fcntl
+import hashlib
+import io
+import ipaddress
+import logging
+import os
+import shutil
+import tempfile
+import threading
+import time
+import warnings
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterator
+from urllib.parse import quote, urlsplit, urlunsplit
+
+import httpx
+from PIL import Image, UnidentifiedImageError
+from django.conf import settings
+from django.core import signing
+from django.http import FileResponse, HttpRequest, HttpResponse
+from django.views.decorators.http import require_GET
+
+from apps.providers.normalization import normalize_metadata
+
+from .models import MediaItem, TrackingEntry
+
+logger = logging.getLogger(__name__)
+
+IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
+IMAGE_PROXY_PREFIX = "/images/proxy/"
+IMAGE_URL_FIELDS = {
+    "backdrop_url",
+    "image_url",
+    "poster_url",
+    "season_poster_url",
+    "voice_actor_image_url",
+}
+CONTENT_TYPES = {
+    "image/jpeg": (".jpg", {"JPEG"}),
+    "image/png": (".png", {"PNG"}),
+    "image/webp": (".webp", {"WEBP"}),
+    "image/gif": (".gif", {"GIF"}),
+    "image/avif": (".avif", {"AVIF"}),
+}
+EXTENSION_CONTENT_TYPES = {extension: content_type for content_type, (extension, _) in CONTENT_TYPES.items()}
+VALID_EXTENSIONS = tuple(EXTENSION_CONTENT_TYPES)
+UPSTREAM_HEADERS = {
+    "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.8",
+    "User-Agent": "Plot-Image-Proxy/1.0",
+}
+_upstream_client: httpx.Client | None = None
+_upstream_client_lock = threading.Lock()
+
+
+class ImageSourceError(ValueError):
+    pass
+
+
+class ImageFetchError(RuntimeError):
+    pass
+
+
+class ImageCacheError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class DownloadedImage:
+    content: bytes
+    content_type: str
+    extension: str
+
+
+@dataclass(frozen=True)
+class StoredImage:
+    path: Path
+    content_type: str
+    matches_source: bool = True
+    stale: bool = False
+
+
+def _image_root() -> Path:
+    return Path(settings.PLOT_IMAGE_ROOT)
+
+
+def _source_digest(source_url: str) -> str:
+    return hashlib.sha256(source_url.encode("utf-8")).hexdigest()
+
+
+def source_revision(source_url: str) -> str:
+    return _source_digest(source_url)[:20] if source_url else ""
+
+
+def _image_signer() -> signing.Signer:
+    return signing.Signer(salt=IMAGE_SIGNING_SALT)
+
+
+def public_image_url(source_url: Any) -> str:
+    source = str(source_url or "").strip()
+    if not source:
+        return ""
+    if (source.startswith("/") and not source.startswith("//")) or source.startswith("data:image/"):
+        return source
+    parsed = urlsplit(source)
+    if parsed.scheme not in {"http", "https"}:
+        return ""
+    token = _image_signer().sign_object(source, compress=True)
+    return f"{IMAGE_PROXY_PREFIX}{token}"
+
+
+def public_image_payload(value: Any) -> Any:
+    if isinstance(value, list):
+        return [public_image_payload(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result: dict[str, Any] = {}
+    for key, item in value.items():
+        if key in IMAGE_URL_FIELDS and isinstance(item, str):
+            result[key] = public_image_url(item)
+        else:
+            result[key] = public_image_payload(item)
+    return result
+
+
+def unwrap_proxy_image_url(value: str) -> str:
+    source = str(value or "").strip()
+    path = urlsplit(source).path
+    if not path.startswith(IMAGE_PROXY_PREFIX):
+        return source
+    token = path.removeprefix(IMAGE_PROXY_PREFIX)
+    try:
+        decoded = _image_signer().unsign_object(token)
+    except signing.BadSignature:
+        return ""
+    return decoded.strip() if isinstance(decoded, str) else ""
+
+
+def media_image_url(media_id: int, kind: str, source_url: str) -> str:
+    source = unwrap_proxy_image_url(source_url)
+    revision = source_revision(source)
+    if not revision or kind not in {"poster", "backdrop"}:
+        return ""
+    return f"/images/media/{media_id}/{kind}/{revision}"
+
+
+def season_image_url(media_id: int, season_number: int | None, source_url: str) -> str:
+    source = unwrap_proxy_image_url(source_url)
+    revision = source_revision(source)
+    if season_number is None or not revision:
+        return ""
+    return f"/images/media/{media_id}/season/{season_number}/{revision}"
+
+
+def normalize_remote_image_url(source_url: str) -> str:
+    source = unwrap_proxy_image_url(source_url)
+    try:
+        parsed = urlsplit(source)
+        port = parsed.port
+    except ValueError as exc:
+        raise ImageSourceError("Invalid image URL") from exc
+    hostname = (parsed.hostname or "").rstrip(".").lower()
+    if (
+        parsed.scheme != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or port not in (None, 443)
+    ):
+        raise ImageSourceError("Only standard HTTPS image URLs are allowed")
+    if hostname == "localhost" or hostname.endswith((".localhost", ".local")):
+        raise ImageSourceError("Local image hosts are not allowed")
+    try:
+        ipaddress.ip_address(hostname)
+    except ValueError:
+        pass
+    else:
+        raise ImageSourceError("IP image hosts are not allowed")
+
+    exact_hosts: set[str] = set()
+    wildcard_hosts: set[str] = set()
+    for value in settings.PLOT_IMAGE_ALLOWED_HOSTS:
+        allowed = str(value).strip().lower().rstrip(".")
+        if not allowed:
+            continue
+        if allowed.startswith("*."):
+            wildcard_hosts.add(allowed.removeprefix("*."))
+        else:
+            exact_hosts.add(allowed)
+    if hostname not in exact_hosts and not any(hostname.endswith(f".{allowed}") for allowed in wildcard_hosts):
+        raise ImageSourceError("Image host is not allowed")
+
+    return urlunsplit(("https", hostname, parsed.path or "/", parsed.query, ""))
+
+
+def _normalize_content_type(value: str) -> str:
+    content_type = value.split(";", 1)[0].strip().lower()
+    return "image/jpeg" if content_type == "image/jpg" else content_type
+
+
+def _validate_downloaded_image(content: bytes, content_type: str) -> tuple[str, str]:
+    normalized_type = _normalize_content_type(content_type)
+    definition = CONTENT_TYPES.get(normalized_type)
+    if definition is None:
+        raise ImageFetchError("Unsupported image content type")
+    extension, expected_formats = definition
+    if normalized_type == "image/avif":
+        if len(content) < 16 or content[4:8] != b"ftyp" or content[8:12] not in {b"avif", b"avis"}:
+            raise ImageFetchError("Invalid AVIF image")
+        return normalized_type, extension
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(content)) as candidate:
+                width, height = candidate.size
+                if width <= 0 or height <= 0 or width * height > settings.PLOT_IMAGE_DOWNLOAD_MAX_PIXELS:
+                    raise ImageFetchError("Image dimensions are too large")
+                if (candidate.format or "").upper() not in expected_formats:
+                    raise ImageFetchError("Image format does not match its content type")
+                candidate.verify()
+    except ImageFetchError:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ImageFetchError("Invalid image data") from exc
+    return normalized_type, extension
+
+
+def _get_upstream_client() -> httpx.Client:
+    global _upstream_client
+    if _upstream_client is not None:
+        return _upstream_client
+    with _upstream_client_lock:
+        if _upstream_client is None:
+            _upstream_client = httpx.Client(
+                follow_redirects=False,
+                headers=UPSTREAM_HEADERS,
+                limits=httpx.Limits(
+                    max_connections=settings.PLOT_IMAGE_UPSTREAM_MAX_CONNECTIONS,
+                    max_keepalive_connections=settings.PLOT_IMAGE_UPSTREAM_KEEPALIVE_CONNECTIONS,
+                    keepalive_expiry=30,
+                ),
+            )
+            atexit.register(_upstream_client.close)
+    return _upstream_client
+
+
+def _download_remote_image(source_url: str) -> DownloadedImage:
+    source = normalize_remote_image_url(source_url)
+    timeout_seconds = settings.PLOT_IMAGE_DOWNLOAD_TIMEOUT_SECONDS
+    timeout = httpx.Timeout(timeout_seconds, connect=min(timeout_seconds, 5))
+    try:
+        client = _get_upstream_client()
+        with client.stream("GET", source, timeout=timeout) as response:
+            if response.status_code != 200:
+                raise ImageFetchError(f"Upstream image returned {response.status_code}")
+            declared_length = response.headers.get("content-length")
+            if declared_length:
+                try:
+                    if int(declared_length) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
+                        raise ImageFetchError("Image response is too large")
+                except ValueError:
+                    raise ImageFetchError("Invalid image content length") from None
+            content = bytearray()
+            for chunk in response.iter_bytes():
+                content.extend(chunk)
+                if len(content) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
+                    raise ImageFetchError("Image response is too large")
+            content_type, extension = _validate_downloaded_image(
+                bytes(content),
+                response.headers.get("content-type", ""),
+            )
+    except ImageFetchError:
+        raise
+    except httpx.HTTPError as exc:
+        raise ImageFetchError("Could not fetch upstream image") from exc
+    return DownloadedImage(bytes(content), content_type, extension)
+
+
+def _content_type_for_path(path: Path) -> str:
+    try:
+        return EXTENSION_CONTENT_TYPES[path.suffix.lower()]
+    except KeyError as exc:
+        raise ImageCacheError("Unsupported cached image extension") from exc
+
+
+def _matching_files(directory: Path, stem: str) -> list[Path]:
+    if not directory.exists():
+        return []
+    matches = [path for path in directory.glob(f"{stem}.*") if path.is_file() and path.suffix in VALID_EXTENSIONS]
+    return sorted(matches, key=lambda path: path.stat().st_mtime, reverse=True)
+
+
+@contextmanager
+def _file_lock(name: str) -> Iterator[None]:
+    lock_directory = _image_root() / ".locks"
+    lock_directory.mkdir(parents=True, exist_ok=True)
+    lock_name = hashlib.sha256(name.encode("utf-8")).hexdigest()
+    with (lock_directory / f"{lock_name}.lock").open("a+b") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write(directory: Path, stem: str, image: DownloadedImage) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{stem}{image.extension}"
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".plot-image-", dir=directory)
+    try:
+        with os.fdopen(descriptor, "wb") as temporary:
+            temporary.write(image.content)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.chmod(temporary_name, 0o644)
+        os.replace(temporary_name, target)
+        for previous in _matching_files(directory, stem):
+            if previous != target:
+                previous.unlink(missing_ok=True)
+    except Exception:
+        try:
+            os.close(descriptor)
+        except OSError:
+            pass
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+    return target
+
+
+def _atomic_copy(source: Path, directory: Path, stem: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{stem}{source.suffix}"
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".plot-image-", dir=directory)
+    os.close(descriptor)
+    try:
+        shutil.copyfile(source, temporary_name)
+        os.chmod(temporary_name, 0o644)
+        os.replace(temporary_name, target)
+        for previous in _matching_files(directory, stem):
+            if previous != target:
+                previous.unlink(missing_ok=True)
+    except Exception:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+    return target
+
+
+def _proxy_cache_file(source_url: str) -> Path | None:
+    try:
+        source = normalize_remote_image_url(source_url)
+    except ImageSourceError:
+        return None
+    digest = _source_digest(source)
+    matches = _matching_files(_image_root() / "cache" / digest[:2], digest)
+    return matches[0] if matches else None
+
+
+def _get_proxy_image(source_url: str) -> StoredImage:
+    source = normalize_remote_image_url(source_url)
+    digest = _source_digest(source)
+    directory = _image_root() / "cache" / digest[:2]
+    existing = _matching_files(directory, digest)
+    if existing and time.time() - existing[0].stat().st_mtime < settings.PLOT_IMAGE_PROXY_CACHE_SECONDS:
+        return StoredImage(existing[0], _content_type_for_path(existing[0]))
+
+    with _file_lock(f"proxy:{digest}"):
+        existing = _matching_files(directory, digest)
+        if existing and time.time() - existing[0].stat().st_mtime < settings.PLOT_IMAGE_PROXY_CACHE_SECONDS:
+            return StoredImage(existing[0], _content_type_for_path(existing[0]))
+        try:
+            downloaded = _download_remote_image(source)
+            path = _atomic_write(directory, digest, downloaded)
+            _maybe_prune_proxy_cache()
+            return StoredImage(path, downloaded.content_type)
+        except (ImageFetchError, OSError):
+            if existing:
+                return StoredImage(existing[0], _content_type_for_path(existing[0]), stale=True)
+            raise
+
+
+def _persistent_directory(media_id: int) -> Path:
+    return _image_root() / "permanent" / "media" / str(media_id)
+
+
+def _persistent_stem(kind: str, source_url: str) -> str:
+    return f"{kind}-{source_revision(source_url)}"
+
+
+def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:
+    source = unwrap_proxy_image_url(source_url)
+    if not source or kind not in {"poster", "backdrop"}:
+        return False
+    cached = _proxy_cache_file(source)
+    if cached is None:
+        return False
+    stem = _persistent_stem(kind, source)
+    try:
+        with _file_lock(f"permanent:{media_id}:{kind}"):
+            if _matching_files(_persistent_directory(media_id), stem):
+                return True
+            _atomic_copy(cached, _persistent_directory(media_id), stem)
+        return True
+    except OSError:
+        logger.warning("Could not promote cached %s image for media %s", kind, media_id)
+        return False
+
+
+def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> None:
+    promote_media_image(media_id, "poster", poster_url)
+    promote_media_image(media_id, "backdrop", backdrop_url)
+
+
+def _get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredImage:
+    source = normalize_remote_image_url(source_url)
+    directory = _persistent_directory(media_id)
+    stem = _persistent_stem(kind, source)
+    existing = _matching_files(directory, stem)
+    if existing:
+        return StoredImage(existing[0], _content_type_for_path(existing[0]))
+
+    with _file_lock(f"permanent:{media_id}:{kind}"):
+        existing = _matching_files(directory, stem)
+        if existing:
+            return StoredImage(existing[0], _content_type_for_path(existing[0]))
+        cached = _proxy_cache_file(source)
+        if cached is not None:
+            path = _atomic_copy(cached, directory, stem)
+            return StoredImage(path, _content_type_for_path(path))
+        try:
+            downloaded = _download_remote_image(source)
+            path = _atomic_write(directory, stem, downloaded)
+            return StoredImage(path, downloaded.content_type)
+        except (ImageFetchError, OSError):
+            fallback = sorted(
+                (
+                    path
+                    for path in directory.glob(f"{kind}-*.*")
+                    if path.is_file() and path.suffix in VALID_EXTENSIONS
+                ),
+                key=lambda path: path.stat().st_mtime,
+                reverse=True,
+            )
+            if fallback:
+                return StoredImage(
+                    fallback[0],
+                    _content_type_for_path(fallback[0]),
+                    matches_source=False,
+                    stale=True,
+                )
+            raise
+
+
+def _proxy_cache_files() -> list[Path]:
+    cache_directory = _image_root() / "cache"
+    if not cache_directory.exists():
+        return []
+    return [path for path in cache_directory.rglob("*") if path.is_file() and path.suffix in VALID_EXTENSIONS]
+
+
+def _maybe_prune_proxy_cache() -> None:
+    cache_directory = _image_root() / "cache"
+    marker = cache_directory / ".last-prune"
+    if marker.exists() and time.time() - marker.stat().st_mtime < 600:
+        return
+    with _file_lock("proxy-cache-prune"):
+        if marker.exists() and time.time() - marker.stat().st_mtime < 600:
+            return
+        cache_directory.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+        files = _proxy_cache_files()
+        expiry = time.time() - settings.PLOT_IMAGE_PROXY_CACHE_SECONDS
+        for path in files:
+            if path.stat().st_mtime < expiry:
+                path.unlink(missing_ok=True)
+        files = sorted(_proxy_cache_files(), key=lambda path: path.stat().st_mtime)
+        total = sum(path.stat().st_size for path in files)
+        target = int(settings.PLOT_IMAGE_PROXY_CACHE_MAX_BYTES * 0.9)
+        for path in files:
+            if total <= settings.PLOT_IMAGE_PROXY_CACHE_MAX_BYTES:
+                break
+            size = path.stat().st_size
+            path.unlink(missing_ok=True)
+            total -= size
+            if total <= target:
+                break
+
+
+def clear_proxy_image_cache() -> None:
+    cache_directory = _image_root() / "cache"
+    try:
+        with _file_lock("proxy-cache-clear"):
+            if cache_directory.exists():
+                shutil.rmtree(cache_directory)
+            cache_directory.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ImageCacheError("Could not clear image cache") from exc
+
+
+def _unauthorized() -> HttpResponse:
+    response = HttpResponse(status=401)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _not_found() -> HttpResponse:
+    response = HttpResponse(status=404)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _unavailable() -> HttpResponse:
+    response = HttpResponse(status=502)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _serve_image(request: HttpRequest, image: StoredImage, *, permanent: bool) -> HttpResponse:
+    stat = image.path.stat()
+    if request.META.get("HTTP_X_PLOT_IMAGE_ACCEL") == "1":
+        try:
+            relative_path = image.path.resolve().relative_to(_image_root().resolve())
+        except ValueError as exc:
+            raise ImageCacheError("Image path is outside the configured image root") from exc
+        if stat.st_mode & 0o044 != 0o044:
+            image.path.chmod(stat.st_mode | 0o044)
+            stat = image.path.stat()
+        response = HttpResponse(content_type=image.content_type)
+        response["X-Accel-Redirect"] = f"/_protected_images/{quote(relative_path.as_posix(), safe='/')}"
+    else:
+        response = FileResponse(image.path.open("rb"), content_type=image.content_type)
+    if permanent and image.matches_source:
+        response["Cache-Control"] = "private, max-age=31536000, immutable"
+    elif image.stale:
+        response["Cache-Control"] = "private, max-age=300"
+    else:
+        response["Cache-Control"] = f"private, max-age={settings.PLOT_IMAGE_BROWSER_CACHE_SECONDS}"
+    response["Content-Length"] = str(stat.st_size)
+    response["Cross-Origin-Resource-Policy"] = "same-origin"
+    etag = hashlib.sha256(f"{image.path.name}:{stat.st_size}:{stat.st_mtime_ns}".encode()).hexdigest()
+    response["ETag"] = f'"{etag}"'
+    response["Vary"] = "Cookie"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _media_metadata(media: MediaItem) -> dict[str, Any]:
+    metadata = media.metadata or {}
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
+
+
+@require_GET
+def proxy_image(request: HttpRequest, token: str) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    try:
+        source = _image_signer().unsign_object(token)
+        if not isinstance(source, str):
+            return _not_found()
+        image = _get_proxy_image(source)
+    except (signing.BadSignature, ImageSourceError):
+        return _not_found()
+    except (ImageFetchError, ImageCacheError, OSError):
+        return _unavailable()
+    return _serve_image(request, image, permanent=False)
+
+
+@require_GET
+def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    media = (
+        MediaItem.objects.filter(id=media_id, tracking_entries__user=request.user)
+        .distinct()
+        .first()
+    )
+    if media is None or kind not in {"poster", "backdrop"}:
+        return _not_found()
+    source = media.poster_url if kind == "poster" else str(_media_metadata(media).get("backdrop_url") or "")
+    source = unwrap_proxy_image_url(source)
+    if not source or source_revision(source) != revision:
+        return _not_found()
+    try:
+        image = _get_persistent_image(media.id, kind, source)
+    except ImageSourceError:
+        return _not_found()
+    except (ImageFetchError, ImageCacheError, OSError):
+        return _unavailable()
+    return _serve_image(request, image, permanent=True)
+
+
+@require_GET
+def media_season_image(
+    request: HttpRequest,
+    media_id: int,
+    season_number: int,
+    revision: str,
+) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    entry = (
+        TrackingEntry.objects.filter(
+            user=request.user,
+            media_id=media_id,
+            season_number=season_number,
+        )
+        .exclude(season_poster_url="")
+        .order_by("-updated_at", "-id")
+        .first()
+    )
+    if entry is None:
+        return _not_found()
+    source = unwrap_proxy_image_url(entry.season_poster_url)
+    if not source or source_revision(source) != revision:
+        return _not_found()
+    try:
+        image = _get_persistent_image(media_id, f"season-{season_number}", source)
+    except ImageSourceError:
+        return _not_found()
+    except (ImageFetchError, ImageCacheError, OSError):
+        return _unavailable()
+    return _serve_image(request, image, permanent=True)

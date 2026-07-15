@@ -3,6 +3,7 @@ import math
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from django.conf import settings
@@ -34,6 +35,19 @@ from apps.providers.search import (
 )
 from apps.providers.structure import fetch_provider_structure
 
+from .images import (
+    IMAGE_PROXY_PREFIX,
+    ImageCacheError,
+    ImageSourceError,
+    clear_proxy_image_cache,
+    media_image_url,
+    normalize_remote_image_url,
+    promote_media_images,
+    public_image_payload,
+    public_image_url,
+    season_image_url,
+    unwrap_proxy_image_url,
+)
 from .models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
 
 router = Router(tags=["media"])
@@ -443,7 +457,14 @@ def sync_entry_total(entry: TrackingEntry) -> None:
 def entry_payload(entry: TrackingEntry) -> dict:
     media = entry.media
     metadata = media.metadata or {}
-    media_metadata = metadata_from_media(media)
+    source_metadata = metadata_from_media(media)
+    media_metadata = public_image_payload(source_metadata)
+    if source_metadata.get("backdrop_url"):
+        media_metadata["backdrop_url"] = media_image_url(
+            media.id,
+            "backdrop",
+            str(source_metadata["backdrop_url"]),
+        )
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -465,13 +486,13 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "created_at": entry.created_at,
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
-        "poster_url": media.poster_url,
+        "poster_url": media_image_url(media.id, "poster", media.poster_url),
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
         "season_number": entry.season_number,
         "season_title": entry.season_title,
-        "season_poster_url": entry.season_poster_url,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         **media_metadata,
     }
 
@@ -608,6 +629,21 @@ def normalize_optional_url(value: str, label: str) -> str:
     return value
 
 
+def normalize_optional_image_url(value: str, label: str) -> str:
+    original = value.strip()
+    proxy_path = urlsplit(original).path.startswith(IMAGE_PROXY_PREFIX)
+    source = unwrap_proxy_image_url(original)
+    if proxy_path and not source:
+        raise HttpError(400, f"Invalid {label.lower()}")
+    source = normalize_optional_url(source, label)
+    if not source:
+        return ""
+    try:
+        return normalize_remote_image_url(source)
+    except ImageSourceError as exc:
+        raise HttpError(400, f"Invalid {label.lower()}") from exc
+
+
 def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
     if started_on and finished_on and started_on > finished_on:
         raise HttpError(400, "Start date cannot be after finish date")
@@ -628,7 +664,7 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
         raise HttpError(400, "Invalid media title")
     if payload.year is not None and not 1 <= payload.year <= 9999:
         raise HttpError(400, "Invalid release year")
-    poster_url = normalize_optional_url(payload.poster_url, "Poster URL")
+    poster_url = normalize_optional_image_url(payload.poster_url, "Poster URL")
     external_url = normalize_optional_url(payload.external_url, "External URL")
     try:
         raw_size = len(json.dumps(payload.raw or {}, ensure_ascii=False, allow_nan=False).encode("utf-8"))
@@ -1251,7 +1287,7 @@ def library_structure(request, entry_id: int, group: str = ""):
     metadata = entry.media.metadata or {}
     revision = str(metadata.get("detail_refreshed_at") or "")
     try:
-        return fetch_provider_structure(
+        structure = fetch_provider_structure(
             entry.media.primary_provider,
             entry.media.primary_provider_id,
             entry.media.media_type,
@@ -1260,6 +1296,7 @@ def library_structure(request, entry_id: int, group: str = ""):
         )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
+    return public_image_payload(structure)
 
 
 @router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
@@ -1325,7 +1362,10 @@ def search(request, query: str, media_type: str | None = None):
         "results": [
             {
                 **result.__dict__,
-                "metadata": normalize_metadata(result.provider_key, result.media_type, result.raw),
+                "poster_url": public_image_url(result.poster_url),
+                "metadata": public_image_payload(
+                    normalize_metadata(result.provider_key, result.media_type, result.raw)
+                ),
             }
             for result in results
         ],
@@ -1337,10 +1377,14 @@ def search(request, query: str, media_type: str | None = None):
 def clear_search_cache(request):
     try:
         invalidate_search_cache(request.user.id)
+        if request.user.is_staff:
+            clear_proxy_image_cache()
     except SearchCacheRateLimitError as exc:
         raise HttpError(429, "검색 캐시는 60초에 한 번만 삭제할 수 있습니다") from exc
     except SearchCacheError as exc:
         raise HttpError(503, "검색 캐시를 삭제하지 못했습니다") from exc
+    except ImageCacheError as exc:
+        raise HttpError(503, "이미지 캐시를 삭제하지 못했습니다") from exc
     return {"ok": True}
 
 
@@ -1357,7 +1401,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
     return {
         "raw": raw,
-        "metadata": normalize_metadata(provider_key, media_type, raw),
+        "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
     }
 
 
@@ -1423,6 +1467,15 @@ def add_to_library(request, payload: AddLibraryItemIn):
     entry = create_tracking_entry(request.user, media, payload)
     sync_entry_total(entry)
     create_initial_tv_season(entry, payload)
+    poster_source = media.poster_url
+    backdrop_source = str(metadata_from_media(media).get("backdrop_url") or "")
+    transaction.on_commit(
+        lambda media_id=media.id, poster=poster_source, backdrop=backdrop_source: promote_media_images(
+            media_id,
+            poster,
+            backdrop,
+        )
+    )
     return entry_payload(entry)
 
 
