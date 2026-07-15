@@ -1,38 +1,173 @@
 # Plot
 
-Self-hosted media tracker scaffold with Django, PostgreSQL, Redis/Celery, and React/Vite.
+영화, TV 시리즈, 애니메이션, 만화, 게임, 도서를 한곳에서 검색하고 감상 기록을 관리하는 개인용 셀프 호스팅 미디어 트래커입니다.
 
-## Stack
+## 주요 기능
 
-- Backend: Django, Django Ninja, session auth, CSRF
-- Frontend: React, Vite, TypeScript, TanStack Query
-- Database: PostgreSQL
-- Worker: Celery with Redis
-- Runtime: Docker Compose
+- 작품 검색과 라이브러리 추가
+- 상태, 진행도, 평점, 반복 횟수, 시작일·종료일, 메모 기록
+- TV 시즌·에피소드별 감상 기록과 감상 시각 관리
+- 홈 화면 섹션 구성, 통계, 프로필 이미지와 표시 설정
+- 사용자별 JSON 데이터 내보내기·불러오기
+- 소유자·관리자·일반 사용자 역할과 사용자 관리
+- 인증 앱(TOTP), 복구 코드, 패스키 지원
+- 제공자별 활성화, 우선순위, 자격 증명, 연결 상태 관리
 
-## Run
+## 빠른 시작
+
+### 요구 사항
+
+- Docker Engine
+- Docker Compose 플러그인
+
+### 실행
 
 ```bash
+git clone https://github.com/tmmmzk/Plot.git
+cd Plot
 cp .env.example .env
+```
+
+`.env`의 다음 세 값을 각각 충분히 긴 임의 문자열로 교체합니다.
+
+```dotenv
+DJANGO_SECRET_KEY=replace-with-a-long-random-value
+PLOT_CREDENTIAL_SECRET=replace-with-another-long-random-value
+POSTGRES_PASSWORD=replace-with-a-strong-database-password
+```
+
+키가 필요하면 `openssl rand -hex 32`로 생성할 수 있습니다. `PLOT_CREDENTIAL_SECRET`은 저장된 제공자 자격 증명과 TOTP 비밀값을 복호화하는 데 사용되므로 설치 후 변경하지 말고 안전하게 백업해야 합니다.
+
+```bash
 docker compose up -d --build
 ```
 
-Open:
+브라우저에서 <http://localhost:8080>을 엽니다. 최초로 가입한 계정이 소유자가 되며, 그 뒤에는 기본적으로 공개 회원가입이 닫힙니다.
 
-- App: http://localhost:8080
-- Admin: http://localhost:8080/admin/
-- API health: http://localhost:8080/api/health
+상태 확인:
 
-The first registered user becomes staff and superuser. After that,
-registration is closed unless `PLOT_ALLOW_REGISTRATION=true`.
+```bash
+curl http://localhost:8080/api/health
+docker compose ps
+```
 
-## Releases
+## 사용자와 권한
 
-Pull requests targeting `main` build the AMD64 images for validation only. They
-do not publish images to GHCR or use the self-hosted ARM64 runner. Regular
-pushes to `develop` and `main` do not start this workflow.
+| 역할 | 권한 |
+| --- | --- |
+| 소유자 | 모든 사용자 관리, 관리자 지정·해제, 전역 제공자 설정 관리 |
+| 관리자 | 일반 사용자 생성·활성화·비밀번호 재설정, 전역 제공자 설정 관리 |
+| 일반 사용자 | 자신의 라이브러리, 프로필, 표시 설정, 보안 수단 관리 |
 
-To publish a release, tag the release commit on `main` with a semantic version:
+소유자 계정은 다른 계정에서 수정할 수 없고, 관리자는 다른 관리자나 소유자를 변경할 수 없습니다. 사용자 생성, 역할·활성 상태 변경, 비밀번호 재설정에는 작업을 수행하는 관리자의 현재 비밀번호를 다시 확인합니다.
+
+공개 가입이 필요한 경우에만 `.env`에 `PLOT_ALLOW_REGISTRATION=true`를 추가합니다.
+
+## 제공자 설정
+
+전역 제공자 설정은 `설정 > 제공자`에서 소유자와 관리자가 변경할 수 있습니다. 자격 증명은 암호화되어 저장되며 설정 화면이나 API 응답에 원문으로 다시 노출되지 않습니다.
+
+| 제공자 | 미디어 | 필요한 자격 증명 |
+| --- | --- | --- |
+| TMDB | 영화, TV | API 키 또는 액세스 토큰 |
+| AniList | 애니메이션, 만화 | 없음 |
+| IGDB | 게임 | Client ID와 Client Secret 또는 액세스 토큰 |
+| Kakao Books | 도서 | REST API 키 |
+| Naver Books | 도서 | Client ID와 Client Secret |
+| Open Library | 도서 | 없음 |
+| 국립중앙도서관 | 도서 | 인증키 |
+
+제공자는 개별적으로 끄거나 우선순위를 변경할 수 있으며, 새로고침 버튼으로 현재 연결 상태를 확인할 수 있습니다.
+
+## 데이터 백업과 복원
+
+`설정 > 고급 > 데이터`에서 현재 사용자의 라이브러리, 시즌·에피소드 기록, 활동 이력, 프로필 이미지와 표시 설정을 JSON 파일로 내보낼 수 있습니다. 불러오기는 같은 작품과 회차를 파일 내용으로 갱신하고, 파일에 없는 기존 기록은 유지합니다. 파일 크기는 25MB 이하만 지원합니다.
+
+사용자 비밀번호, TOTP·패스키 같은 보안 설정, 제공자 자격 증명은 JSON 백업에 포함되지 않습니다. 서버 전체를 복구하려면 PostgreSQL 데이터와 `.env`도 별도로 백업해야 합니다.
+
+PostgreSQL 덤프 예시:
+
+```bash
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > plot-db.sql
+```
+
+## HTTPS와 계정 보안
+
+인터넷에 공개할 때는 리버스 프록시에서 HTTPS를 적용하고 `.env`에 공개 주소를 설정합니다.
+
+```dotenv
+DJANGO_ALLOWED_HOSTS=plot.example.com,localhost,127.0.0.1,backend
+DJANGO_CSRF_TRUSTED_ORIGINS=https://plot.example.com
+DJANGO_SESSION_COOKIE_SECURE=true
+DJANGO_CSRF_COOKIE_SECURE=true
+DJANGO_SECURE_SSL_REDIRECT=true
+PLOT_WEBAUTHN_RP_ID=plot.example.com
+PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
+```
+
+`PLOT_WEBAUTHN_RP_ID`에는 스킴과 포트가 없는 호스트 이름을, `PLOT_WEBAUTHN_ORIGIN`에는 스킴과 비표준 포트를 포함한 전체 출처를 입력합니다. 패스키는 로컬 개발 환경의 `localhost`에서는 HTTPS 없이도 사용할 수 있습니다.
+
+비밀번호는 10자 이상 128자 이하이며 Django의 사용자 정보 유사성, 흔한 비밀번호, 숫자로만 된 비밀번호 검사도 적용됩니다. 로그인과 관리자 재인증의 연속 실패에는 시도 제한이 적용됩니다.
+
+## 운영
+
+```bash
+# 상태 확인
+docker compose ps
+
+# 로그 확인
+docker compose logs -f backend worker frontend
+
+# 최신 코드 반영
+git pull --ff-only
+docker compose up -d --build
+
+# 중지와 재시작
+docker compose stop
+docker compose start
+```
+
+백엔드 컨테이너가 시작될 때 데이터베이스 마이그레이션과 정적 파일 수집을 자동으로 수행합니다. `docker compose down -v`는 PostgreSQL 볼륨까지 삭제하므로 데이터를 지우려는 경우가 아니면 사용하지 마세요.
+
+## 캐시 정책
+
+외부 API 호출을 줄이기 위해 Redis에 검색 결과와 제공자 응답을 저장합니다.
+
+| 데이터 | 기본 유지 시간 |
+| --- | --- |
+| 검색 결과 | 24시간 |
+| 공개 예정 작품 | 1시간 |
+| 방영·연재 중 작품 | 6시간 |
+| 완결 작품 상세 정보 | 180일 |
+| 완결 시즌 구조와 정적 카탈로그 | 1년 |
+
+라이브러리에 저장된 메타데이터는 별도 주기로 갱신합니다. 직접 메타데이터를 새로고침하면 제공자 캐시를 우회하고, `설정 > 고급 > 캐시`에서는 검색 및 이미지 캐시를 지울 수 있습니다.
+
+## 개발과 검사
+
+전체 개발 환경은 Docker Compose로 실행할 수 있습니다. 프론트엔드를 Vite 개발 서버로 실행할 때는 먼저 백엔드 스택을 실행한 뒤 다음 명령을 사용합니다.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+검사 명령:
+
+```bash
+# 프론트엔드 타입 검사, 서드파티 고지 생성, 프로덕션 빌드
+cd frontend
+npm run build
+
+# 백엔드 테스트
+cd ..
+docker compose exec -T backend python manage.py test --keepdb
+```
+
+## 릴리스
+
+`main` 대상 Pull Request에서는 AMD64 이미지만 빌드해 검증하고 게시하지 않습니다. 릴리스는 `main`에 포함된 커밋에 `vMAJOR.MINOR.PATCH` 형식의 태그를 붙여 만듭니다.
 
 ```bash
 git switch main
@@ -41,87 +176,11 @@ git tag -a v1.0.0 -m "v1.0.0"
 git push origin v1.0.0
 ```
 
-The tag workflow builds native AMD64 and ARM64 images, publishes a combined
-multi-architecture image to GHCR, and creates a GitHub Release. It publishes
-`1.0.0`, `1.0`, `1`, `latest`, and commit SHA image tags. The application also
-shows `1.0.0` under Settings > Information.
+태그 워크플로는 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다.
 
-## Account security
+## 서드파티 고지
 
-Account settings support authenticator-app 2FA (TOTP), one-time recovery
-codes, and passwordless passkeys. TOTP secrets are encrypted with
-`PLOT_CREDENTIAL_SECRET`; keep that value stable and backed up.
+사용 중인 라이브러리와 폰트의 저작권·라이선스 고지는 앱의 `설정 > 정보`와 다음 파일에서 확인할 수 있습니다.
 
-Passkeys work on `localhost` during development. For a production deployment,
-serve the app over HTTPS and set both values to the public address:
-
-```dotenv
-PLOT_WEBAUTHN_RP_ID=plot.example.com
-PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
-```
-
-The relying-party ID is a hostname without a scheme or port. The origin must
-include the scheme and any non-default port.
-
-## Provider Settings
-
-Seeded providers:
-
-- TMDB
-- AniList
-- IGDB
-- Kakao Books
-- Naver Books
-- Open Library
-
-Providers are enabled by default. They can be disabled, prioritized,
-health-checked, and given encrypted credentials from Settings or Django admin.
-
-Search is implemented for:
-
-- AniList and Open Library without credentials
-- TMDB with `{"api_key":"..."}` or `{"access_token":"..."}`
-- Kakao Books with `{"api_key":"..."}`
-- Naver Books with `{"client_id":"...","client_secret":"..."}`
-- IGDB with `{"client_id":"...","client_secret":"..."}` or an existing `access_token`
-
-## Cache policy
-
-Provider responses are cached in Redis according to how likely they are to change:
-
-- upcoming media: 1 hour
-- airing or otherwise active media: 6 hours
-- completed details: 180 days
-- completed season structures and static catalog data: 1 year
-- search results: 24 hours
-
-Stored library metadata is refreshed on a separate schedule: 6 hours for
-upcoming media, 24 hours for active media, 180 days for completed media, and
-1 year for static book/comic data. Every cache entry still has an expiry, and
-the manual metadata refresh action bypasses provider caches.
-
-All durations can be overridden with the `PLOT_CACHE_*`,
-`PLOT_DETAIL_STABLE_CACHE_SECONDS`, `PLOT_STRUCTURE_STABLE_CACHE_SECONDS`,
-`PLOT_STATIC_CACHE_SECONDS`, and `PLOT_METADATA_*_REFRESH_SECONDS` environment
-variables documented in `.env.example`.
-
-## Development
-
-Backend:
-
-```bash
-cd backend
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
-```
-
-Frontend:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
+- [백엔드 서드파티 고지](backend/licenses/THIRD-PARTY-NOTICES.txt)
+- [프론트엔드 서드파티 고지](frontend/public/licenses/THIRD-PARTY-NOTICES.txt)
