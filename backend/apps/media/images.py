@@ -7,6 +7,7 @@ import io
 import ipaddress
 import logging
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -33,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
 IMAGE_PROXY_PREFIX = "/images/proxy/"
+AUTH_POSTER_PREFIX = "/images/auth-posters/"
+TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
+TMDB_POSTER_PATH_PATTERN = re.compile(r"^/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 IMAGE_URL_FIELDS = {
     "backdrop_url",
     "image_url",
@@ -154,6 +158,21 @@ def season_image_url(media_id: int, season_number: int | None, source_url: str) 
     if season_number is None or not revision:
         return ""
     return f"/images/media/{media_id}/season/{season_number}/{revision}"
+
+
+def auth_poster_source_url(poster_path: str) -> str:
+    normalized = str(poster_path or "").strip()
+    if not TMDB_POSTER_PATH_PATTERN.fullmatch(normalized):
+        raise ImageSourceError("Invalid TMDB poster path")
+    return f"{TMDB_AUTH_POSTER_BASE_URL}{normalized}"
+
+
+def auth_poster_image_url(poster_path: str) -> str:
+    return f"{AUTH_POSTER_PREFIX}{auth_poster_revision(poster_path)}"
+
+
+def auth_poster_revision(poster_path: str) -> str:
+    return source_revision(auth_poster_source_url(poster_path))
 
 
 def normalize_remote_image_url(source_url: str) -> str:
@@ -388,6 +407,10 @@ def _persistent_directory(media_id: int) -> Path:
     return _image_root() / "permanent" / "media" / str(media_id)
 
 
+def _auth_poster_directory() -> Path:
+    return _image_root() / "permanent" / "auth-posters"
+
+
 def _persistent_stem(kind: str, source_url: str) -> str:
     return f"{kind}-{source_revision(source_url)}"
 
@@ -456,6 +479,48 @@ def _get_persistent_image(media_id: int, kind: str, source_url: str) -> StoredIm
             raise
 
 
+def _get_auth_poster_image(poster_path: str) -> StoredImage:
+    source = auth_poster_source_url(poster_path)
+    revision = source_revision(source)
+    directory = _auth_poster_directory()
+    existing = _matching_files(directory, revision)
+    if existing:
+        return StoredImage(existing[0], _content_type_for_path(existing[0]))
+
+    with _file_lock(f"auth-poster:{revision}"):
+        existing = _matching_files(directory, revision)
+        if existing:
+            return StoredImage(existing[0], _content_type_for_path(existing[0]))
+        cached = _proxy_cache_file(source)
+        if cached is not None:
+            path = _atomic_copy(cached, directory, revision)
+            return StoredImage(path, _content_type_for_path(path))
+        downloaded = _download_remote_image(source)
+        path = _atomic_write(directory, revision, downloaded)
+        return StoredImage(path, downloaded.content_type)
+
+
+def cache_auth_poster(poster_path: str) -> None:
+    _get_auth_poster_image(poster_path)
+
+
+def prune_auth_poster_cache(active_poster_paths: list[str]) -> None:
+    active_revisions = {
+        source_revision(auth_poster_source_url(poster_path))
+        for poster_path in active_poster_paths
+    }
+    directory = _auth_poster_directory()
+    if not directory.exists():
+        return
+    try:
+        with _file_lock("auth-poster-prune"):
+            for path in directory.iterdir():
+                if path.is_file() and path.suffix in VALID_EXTENSIONS and path.stem not in active_revisions:
+                    path.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("Could not prune authentication poster cache: %s", exc.__class__.__name__)
+
+
 def _proxy_cache_files() -> list[Path]:
     cache_directory = _image_root() / "cache"
     if not cache_directory.exists():
@@ -520,7 +585,13 @@ def _unavailable() -> HttpResponse:
     return response
 
 
-def _serve_image(request: HttpRequest, image: StoredImage, *, permanent: bool) -> HttpResponse:
+def _serve_image(
+    request: HttpRequest,
+    image: StoredImage,
+    *,
+    permanent: bool,
+    public: bool = False,
+) -> HttpResponse:
     stat = image.path.stat()
     if request.META.get("HTTP_X_PLOT_IMAGE_ACCEL") == "1":
         try:
@@ -534,7 +605,9 @@ def _serve_image(request: HttpRequest, image: StoredImage, *, permanent: bool) -
         response["X-Accel-Redirect"] = f"/_protected_images/{quote(relative_path.as_posix(), safe='/')}"
     else:
         response = FileResponse(image.path.open("rb"), content_type=image.content_type)
-    if permanent and image.matches_source:
+    if public and permanent and image.matches_source:
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif permanent and image.matches_source:
         response["Cache-Control"] = "private, max-age=31536000, immutable"
     elif image.stale:
         response["Cache-Control"] = "private, max-age=300"
@@ -544,7 +617,8 @@ def _serve_image(request: HttpRequest, image: StoredImage, *, permanent: bool) -
     response["Cross-Origin-Resource-Policy"] = "same-origin"
     etag = hashlib.sha256(f"{image.path.name}:{stat.st_size}:{stat.st_mtime_ns}".encode()).hexdigest()
     response["ETag"] = f'"{etag}"'
-    response["Vary"] = "Cookie"
+    if not public:
+        response["Vary"] = "Cookie"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -570,6 +644,27 @@ def proxy_image(request: HttpRequest, token: str) -> HttpResponse:
     except (ImageFetchError, ImageCacheError, OSError):
         return _unavailable()
     return _serve_image(request, image, permanent=False)
+
+
+@require_GET
+def auth_poster_image(request: HttpRequest, revision: str) -> HttpResponse:
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return _not_found()
+
+    from apps.core.models import AuthPoster
+
+    selected = AuthPoster.objects.only("poster_path", "revision").filter(revision=revision).first()
+    if selected is None:
+        return _not_found()
+    try:
+        if auth_poster_revision(selected.poster_path) != revision:
+            return _not_found()
+        image = _get_auth_poster_image(selected.poster_path)
+    except ImageSourceError:
+        return _not_found()
+    except (ImageFetchError, ImageCacheError, OSError):
+        return _unavailable()
+    return _serve_image(request, image, permanent=True, public=True)
 
 
 @require_GET

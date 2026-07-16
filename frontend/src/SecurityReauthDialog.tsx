@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { DialogFrame } from "./DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "./securityApi";
 import type { SecurityStatus } from "./types";
-import { ActionButton, FormField, Notice } from "./ui";
+import { ActionButton, FormField, Notice, SegmentedControl } from "./ui";
 
 type ReauthMethod = "credentials" | "passkey";
 
@@ -60,10 +60,15 @@ export function SecurityReauthDialog({
               {!!status?.passkeys.length && " 또는 등록된 패스키로 인증할 수 있습니다."}
             </p>
             {!!status?.passkeys.length && (
-              <div aria-label="인증 방법" className="securityAuthMethods" role="group">
-                <button aria-pressed={method === "credentials"} onClick={() => selectMethod("credentials")} type="button">{status.totp_enabled ? "비밀번호 + 2FA" : "비밀번호"}</button>
-                <button aria-pressed={method === "passkey"} onClick={() => selectMethod("passkey")} type="button">패스키</button>
-              </div>
+              <SegmentedControl
+                ariaLabel="인증 방법"
+                onChange={selectMethod}
+                options={[
+                  { label: status.totp_enabled ? "비밀번호 + 2FA" : "비밀번호", value: "credentials" },
+                  { label: "패스키", value: "passkey" }
+                ]}
+                value={method}
+              />
             )}
             {method === "credentials" ? (
               <>

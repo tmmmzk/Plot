@@ -1,14 +1,16 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleNotch, faKey } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   completeTwoFactorLogin,
+  getAuthPosterManifest,
   login as loginUser,
   loginWithPasskey,
   register
 } from "./api";
+import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "./cache";
 import { authModeFromLocation, navigateToAuth } from "./routing";
 import type { User } from "./types";
 import { ActionButton, FormField, Notice } from "./ui";
@@ -32,37 +34,71 @@ export function ServiceErrorScreen({ message, onRetry }: { message: string; onRe
   );
 }
 
-const authPosterSources = Array.from(
-  { length: 33 },
-  (_, index) => `/assets/auth-posters/poster-${String(index + 1).padStart(2, "0")}.webp`
-);
+const AUTH_POSTER_COLUMN_COUNT = 10;
+const AUTH_POSTER_ROWS_PER_COLUMN = 6;
+const AUTH_POSTER_HEIGHT_RATIO = 1.5;
+const EMPTY_AUTH_POSTERS: string[] = [];
 
-const shuffledAuthPosterSources = [...authPosterSources];
+// Choose the row offset that keeps repeated posters as far apart as possible in the wall.
+function posterRowStride(sourceCount: number) {
+  if (sourceCount <= 1) return 1;
 
-for (let index = shuffledAuthPosterSources.length - 1; index > 0; index -= 1) {
-  const swapIndex = Math.floor(Math.random() * (index + 1));
-  [shuffledAuthPosterSources[index], shuffledAuthPosterSources[swapIndex]] = [
-    shuffledAuthPosterSources[swapIndex],
-    shuffledAuthPosterSources[index]
-  ];
+  let bestStride = 1;
+  let bestNearestDistance = -1;
+  for (let stride = 1; stride < sourceCount; stride += 1) {
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (let rowOffset = -(AUTH_POSTER_ROWS_PER_COLUMN - 1); rowOffset < AUTH_POSTER_ROWS_PER_COLUMN; rowOffset += 1) {
+      for (let columnOffset = -(AUTH_POSTER_COLUMN_COUNT - 1); columnOffset < AUTH_POSTER_COLUMN_COUNT; columnOffset += 1) {
+        if ((!rowOffset && !columnOffset) || (columnOffset + rowOffset * stride) % sourceCount !== 0) continue;
+        const distance = columnOffset ** 2 + (rowOffset * AUTH_POSTER_HEIGHT_RATIO) ** 2;
+        nearestDistance = Math.min(nearestDistance, distance);
+      }
+    }
+    if (nearestDistance > bestNearestDistance) {
+      bestNearestDistance = nearestDistance;
+      bestStride = stride;
+    }
+  }
+  return bestStride;
 }
 
-const authPosterColumns = Array.from({ length: 10 }, (_, columnIndex) =>
-  Array.from(
-    { length: 6 },
-    (_, rowIndex) => shuffledAuthPosterSources[(columnIndex + rowIndex * 10) % shuffledAuthPosterSources.length]
-  )
-);
+function AuthPosterWall({ sources }: { sources: string[] }) {
+  const uniqueSources = useMemo(() => [...new Set(sources)], [sources]);
+  const columns = useMemo(() => {
+    if (!uniqueSources.length) return [];
+    const shuffled = [...uniqueSources];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    const rowStride = posterRowStride(shuffled.length);
+    return Array.from({ length: AUTH_POSTER_COLUMN_COUNT }, (_, columnIndex) =>
+      Array.from({ length: AUTH_POSTER_ROWS_PER_COLUMN }, (_, rowIndex) => {
+        const src = shuffled[(columnIndex + rowIndex * rowStride) % shuffled.length];
+        const eager = rowIndex === 0 && columnIndex < 6;
+        return { eager, src };
+      })
+    );
+  }, [uniqueSources]);
 
-function AuthPosterWall() {
   return (
-    <div aria-hidden="true" className="authPosterWall">
-      {authPosterColumns.map((posters, columnIndex) => (
+    <div
+      aria-hidden="true"
+      className={`authPosterWall${columns.length ? "" : " isEmpty"}${uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN ? " isSparse" : ""}`}
+    >
+      {columns.map((posters, columnIndex) => (
         <div className="authPosterColumn" key={columnIndex}>
           <div className="authPosterSet">
-            {posters.map((src, posterIndex) => (
+            {posters.map(({ eager, src }, posterIndex) => (
               <span className="authPosterTile" key={posterIndex}>
-                <img alt="" decoding="async" src={src} />
+                <img
+                  alt=""
+                  decoding="async"
+                  fetchPriority={eager ? "high" : "auto"}
+                  loading={eager ? "eager" : "lazy"}
+                  onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
+                  src={src}
+                />
               </span>
             ))}
           </div>
@@ -74,6 +110,11 @@ function AuthPosterWall() {
 
 export function AuthScreen() {
   const queryClient = useQueryClient();
+  const authPostersQuery = useQuery({
+    queryKey: ["auth-posters", "public"],
+    queryFn: getAuthPosterManifest,
+    staleTime: AUTH_POSTER_MANIFEST_CACHE_TTL_MS
+  });
   const [mode, setMode] = useState<"login" | "register">(() => authModeFromLocation());
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -126,7 +167,7 @@ export function AuthScreen() {
 
   return (
     <main className="authScreen">
-      <AuthPosterWall />
+      <AuthPosterWall sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
       <section className="authPanel">
         <div className="authTitle">
           <h1>{twoFactorRequired ? "인증 코드" : mode === "login" ? "로그인" : "계정 만들기"}</h1>

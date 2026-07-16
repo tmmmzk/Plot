@@ -387,6 +387,25 @@
   pointer-events: none;
 }
 
+.authPosterWall.isEmpty {
+  inset: 0;
+  min-width: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(108, 119, 151, 0.34), transparent 36%),
+    radial-gradient(circle at 82% 72%, rgba(77, 91, 123, 0.3), transparent 38%),
+    linear-gradient(145deg, #121722, #070a10 72%);
+  filter: none;
+  transform: none;
+}
+
+.authPosterWall.isSparse {
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.authPosterWall.isSparse .authPosterSet {
+  gap: clamp(24px, 4vh, 40px);
+}
+
 .authPosterColumn {
   flex: 0 0 clamp(140px, 11vw, 190px);
   height: 128vh;

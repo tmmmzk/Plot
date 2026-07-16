@@ -119,6 +119,19 @@ export type ProviderPatch = {
   clear_credentials?: boolean;
 };
 
+export type AuthPoster = {
+  tmdb_id: number;
+  media_type: "movie" | "tv";
+  title: string;
+  year: number | null;
+  poster_path: string;
+  image_url: string;
+};
+
+export type AuthPosterManifest = {
+  posters: string[];
+};
+
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
 
 export type SearchResult = {

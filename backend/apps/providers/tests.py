@@ -1,6 +1,7 @@
 import json
 from unittest.mock import patch
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
@@ -16,6 +17,8 @@ from .search import (
     invalidate_search_cache,
     missing_required_credentials,
     normalize_search_query,
+    popular_tmdb,
+    popular_tmdb_cached,
     search_cache_namespace,
     search_anilist,
     search_kakao_books,
@@ -44,7 +47,7 @@ class StubResponse:
 
 class StubClient:
     def __init__(self, *payloads):
-        self.responses = [StubResponse(payload) for payload in payloads]
+        self.responses = [payload if isinstance(payload, BaseException) else StubResponse(payload) for payload in payloads]
         self.calls = []
 
     def __enter__(self):
@@ -55,7 +58,10 @@ class StubClient:
 
     def get(self, url, **kwargs):
         self.calls.append(("GET", url, kwargs))
-        return self.responses.pop(0)
+        response = self.responses.pop(0)
+        if isinstance(response, BaseException):
+            raise response
+        return response
 
     def post(self, url, **kwargs):
         self.calls.append(("POST", url, kwargs))
@@ -280,6 +286,70 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second[0].title, "Cached")
         self.assertEqual(search_provider.call_count, 1)
 
+    @patch("apps.providers.search.popular_tmdb")
+    def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
+        popular.return_value = [
+            ProviderSearchResult(
+                provider_key="tmdb",
+                provider_name="TMDB",
+                provider_id="1",
+                media_type="movie",
+                title="Popular",
+            )
+        ]
+
+        first = popular_tmdb_cached(self.provider, ["movie"], limit=30)
+        second = popular_tmdb_cached(self.provider, ["movie"], limit=30)
+
+        self.assertEqual(first[0].title, "Popular")
+        self.assertEqual(second[0].title, "Popular")
+        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
+
+    @patch("apps.providers.search._cache_get")
+    @patch("apps.providers.search.popular_tmdb", side_effect=httpx.ReadTimeout("timed out"))
+    def test_tmdb_popular_uses_stale_results_when_upstream_times_out(self, popular, cache_get):
+        cache_get.side_effect = [
+            None,
+            [
+                ProviderSearchResult(
+                    provider_key="tmdb",
+                    provider_name="TMDB",
+                    provider_id="1",
+                    media_type="movie",
+                    title="Stale popular",
+                ).__dict__
+            ],
+        ]
+
+        results = popular_tmdb_cached(self.provider, ["movie"], limit=30)
+
+        self.assertEqual(results[0].title, "Stale popular")
+        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
+
+    @patch("apps.providers.search._cache_get")
+    @patch("apps.providers.search.popular_tmdb")
+    def test_tmdb_popular_uses_stale_results_for_retryable_upstream_status(self, popular, cache_get):
+        request = httpx.Request("GET", "https://api.themoviedb.org/3/movie/popular")
+        response = httpx.Response(503, request=request)
+        popular.side_effect = httpx.HTTPStatusError("unavailable", request=request, response=response)
+        cache_get.side_effect = [
+            None,
+            [
+                ProviderSearchResult(
+                    provider_key="tmdb",
+                    provider_name="TMDB",
+                    provider_id="1",
+                    media_type="movie",
+                    title="Stale popular",
+                ).__dict__
+            ],
+        ]
+
+        results = popular_tmdb_cached(self.provider, ["movie"], limit=30)
+
+        self.assertEqual(results[0].title, "Stale popular")
+        popular.assert_called_once_with(self.provider, ["movie"], limit=30)
+
     @patch("apps.providers.search.search_provider")
     def test_search_cache_normalizes_query_but_separates_result_dimensions(self, search_provider):
         search_provider.return_value = [
@@ -384,6 +454,45 @@ class ProviderAdapterTests(TestCase):
             provider.set_credentials(credentials)
             provider.save()
         return provider
+
+    @patch("apps.providers.search.client")
+    def test_tmdb_popular_balances_movie_and_tv_and_skips_unsafe_items(self, client):
+        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
+        http = StubClient(
+            {
+                "results": [
+                    {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
+                    {"id": 2, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2025-01-02"},
+                ]
+            },
+            {
+                "results": [
+                    {"id": 3, "name": "No Poster", "poster_path": None},
+                    {"id": 4, "name": "TV", "poster_path": "/tv.jpg", "first_air_date": "2024-04-05"},
+                ]
+            },
+        )
+        client.return_value = http
+
+        results = popular_tmdb(provider, ["movie", "tv"], limit=2)
+
+        self.assertEqual([(item.media_type, item.title) for item in results], [("movie", "Movie"), ("tv", "TV")])
+        self.assertEqual([call[1] for call in http.calls], ["https://api.themoviedb.org/3/movie/popular", "https://api.themoviedb.org/3/tv/popular"])
+        self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
+
+    @patch("apps.providers.search.client")
+    def test_tmdb_popular_retries_a_transient_timeout(self, client):
+        provider = self.provider("tmdb", ["movie"], {"api_key": "key"})
+        http = StubClient(
+            httpx.ReadTimeout("timed out"),
+            {"results": [{"id": 2, "title": "Movie", "poster_path": "/movie.jpg"}]},
+        )
+        client.return_value = http
+
+        results = popular_tmdb(provider, ["movie"], limit=1)
+
+        self.assertEqual(results[0].title, "Movie")
+        self.assertEqual(len(http.calls), 2)
 
     @patch("apps.providers.search.client")
     def test_anilist_prefers_english_translated_title(self, client):

@@ -267,6 +267,9 @@
     max-height: calc(100dvh - 24px);
     padding: 26px 20px 22px;
   }
+  .authPosterPickerDialog {
+    height: min(720px, calc(100dvh - 24px));
+  }
   .dialogClose {
     top: 18px;
     right: 18px;
@@ -404,6 +407,26 @@
   }
 }
 
+@media (max-width: 900px) {
+  .authPosterManageBar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .authPosterManageActions {
+    width: 100%;
+  }
+
+  .authPosterManageActions .actionButton {
+    flex: 1;
+  }
+
+  .authPosterSelectedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
   .authScreen,
   .bootScreen {
@@ -420,6 +443,48 @@
     gap: 26px;
     padding: 30px 24px 26px;
     border-radius: 20px;
+  }
+
+  .authPosterSelectionSummary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .authPosterSelectedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  }
+
+  .authPosterManageToggle,
+  .authPosterSourceSwitch {
+    width: 100%;
+  }
+
+  .authPosterSearchForm {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .authPosterSearchForm input {
+    grid-column: 1 / -1;
+  }
+
+  .authPosterPickerGrid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+
+  .authPosterDialogActions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .authPosterDialogActions > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    width: 100%;
+  }
+
+  .authPosterPopularActions .primaryButton {
+    grid-column: 1 / -1;
   }
 
   .settingsLayout {

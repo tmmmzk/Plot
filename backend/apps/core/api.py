@@ -16,16 +16,19 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import validate_email
 from django.db import IntegrityError, connection, transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
+from django.utils.cache import get_conditional_response
 from ninja import File, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
 
 from .data_transfer import export_user_data, import_user_data
-from .models import UserPreferences, get_user_preferences
+from apps.media.images import ImageSourceError, auth_poster_image_url
+
+from .models import AuthPoster, UserPreferences, get_user_preferences
 from .security import (
     begin_two_factor_login,
     clear_security_sudo,
@@ -246,6 +249,22 @@ def lock_registration_bootstrap() -> None:
 @router.get("/auth/csrf", auth=None)
 def csrf(request):
     return {"csrfToken": get_token(request)}
+
+
+@router.get("/auth/posters", auth=None)
+def auth_posters(request):
+    poster_urls: list[str] = []
+    for poster in AuthPoster.objects.only("poster_path").order_by("position"):
+        try:
+            poster_urls.append(auth_poster_image_url(poster.poster_path))
+        except ImageSourceError:
+            continue
+    etag = f'"{hashlib.sha256("|".join(poster_urls).encode()).hexdigest()}"'
+    response = JsonResponse({"posters": poster_urls})
+    response["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    response["ETag"] = etag
+    response["X-Content-Type-Options"] = "nosniff"
+    return get_conditional_response(request, etag=etag, response=response)
 
 
 @router.get("/auth/me", response=UserOut, auth=django_auth)

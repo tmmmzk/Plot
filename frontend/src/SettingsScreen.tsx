@@ -40,6 +40,7 @@ import { useToast } from "./Toast";
 import { ActionButton, FormField, IconButton, Notice, PageHeading, SettingsSection, Switch } from "./ui";
 
 const AdminUsersPanel = lazy(() => import("./AdminUsers"));
+const AuthPosterSettingsPanel = lazy(() => import("./AuthPosterSettings"));
 const SecuritySettingsPanel = lazy(() =>
   import("./SecuritySettings").then((module) => ({ default: module.SecuritySettingsPanel }))
 );
@@ -358,6 +359,11 @@ export function SettingsScreen({
                   />
                 </div>
               </SettingsSection>
+              {user.is_staff && (
+                <Suspense fallback={<Notice state="loading">로그인 포스터 설정을 불러오는 중입니다</Notice>}>
+                  <AuthPosterSettingsPanel />
+                </Suspense>
+              )}
             </div>
           )}
 

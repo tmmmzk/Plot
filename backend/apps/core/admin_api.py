@@ -1,14 +1,38 @@
 import hashlib
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
+
+from apps.media.images import (
+    ImageCacheError,
+    ImageFetchError,
+    ImageSourceError,
+    auth_poster_image_url,
+    auth_poster_revision,
+    auth_poster_source_url,
+    cache_auth_poster,
+    prune_auth_poster_cache,
+    public_image_url,
+)
+from apps.providers.models import ProviderConfig
+from apps.providers.search import (
+    ProviderSearchError,
+    missing_required_credentials,
+    normalize_search_query,
+    popular_tmdb_cached,
+    search_provider_cached,
+)
 
 from .api import (
     clear_failed_logins,
@@ -18,12 +42,15 @@ from .api import (
     record_failed_login,
     require_csrf,
 )
-from .models import UserSecurity
+from .models import AuthPoster, UserSecurity
 
 
 router = Router(tags=["admin"])
 User = get_user_model()
 logger = logging.getLogger(__name__)
+MAX_AUTH_POSTERS = 30
+MAX_AUTH_POSTER_QUERY_LENGTH = 200
+AUTH_POSTER_CACHE_WORKERS = 12
 
 
 class ManagedUserOut(Schema):
@@ -54,6 +81,27 @@ class ManagedUserPasswordResetIn(Schema):
     current_password: str
     new_password: str
     reset_security: bool = False
+
+
+class AuthPosterOut(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None
+    poster_path: str
+    image_url: str
+
+
+class AuthPosterSelectionIn(Schema):
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: int | None = None
+    poster_path: str
+
+
+class AuthPostersUpdateIn(Schema):
+    posters: list[AuthPosterSelectionIn]
 
 
 def managed_user_role(user) -> str:
@@ -134,6 +182,190 @@ def validate_new_password(password: str, user) -> None:
         validate_password(password, user=user)
     except ValidationError as exc:
         raise HttpError(400, "\n".join(exc.messages)) from exc
+
+
+def auth_poster_payload(poster: AuthPoster | AuthPosterSelectionIn) -> dict[str, Any]:
+    return {
+        "tmdb_id": poster.tmdb_id,
+        "media_type": poster.media_type,
+        "title": poster.title,
+        "year": poster.year,
+        "poster_path": poster.poster_path,
+        "image_url": auth_poster_image_url(poster.poster_path),
+    }
+
+
+def auth_poster_search_payload(result) -> dict[str, Any] | None:
+    if result.media_type not in {AuthPoster.MediaType.MOVIE, AuthPoster.MediaType.TV}:
+        return None
+    try:
+        tmdb_id = int(result.provider_id)
+        poster_path = str(result.raw.get("poster_path") or "").strip()
+        source_url = auth_poster_source_url(poster_path)
+    except (AttributeError, TypeError, ValueError, ImageSourceError):
+        return None
+    if tmdb_id <= 0:
+        return None
+    return {
+        "tmdb_id": tmdb_id,
+        "media_type": result.media_type,
+        "title": result.title,
+        "year": result.year,
+        "poster_path": poster_path,
+        "image_url": public_image_url(source_url),
+    }
+
+
+def get_tmdb_provider() -> ProviderConfig:
+    provider = ProviderConfig.objects.filter(provider_key="tmdb", enabled=True).first()
+    if provider is None:
+        raise HttpError(409, "TMDB 제공자를 먼저 활성화해 주세요")
+    missing = missing_required_credentials(provider)
+    if missing:
+        raise HttpError(409, "TMDB API 키 또는 액세스 토큰을 먼저 설정해 주세요")
+    return provider
+
+
+def enforce_auth_poster_search_rate_limit(user_id: int) -> None:
+    key = f"auth-poster-search-rate:{user_id}"
+    try:
+        if cache.add(key, 1, timeout=60):
+            return
+        if cache.incr(key) > 30:
+            raise HttpError(429, "포스터 검색 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요")
+    except HttpError:
+        raise
+    except Exception:
+        return
+
+
+def validate_auth_poster_selection(payload: AuthPostersUpdateIn) -> list[AuthPosterSelectionIn]:
+    if len(payload.posters) > MAX_AUTH_POSTERS:
+        raise HttpError(400, f"로그인 포스터는 최대 {MAX_AUTH_POSTERS}장까지 선택할 수 있습니다")
+
+    validated: list[AuthPosterSelectionIn] = []
+    seen: set[tuple[str, int]] = set()
+    for poster in payload.posters:
+        title = poster.title.strip()
+        key = (poster.media_type, poster.tmdb_id)
+        if poster.media_type not in {AuthPoster.MediaType.MOVIE, AuthPoster.MediaType.TV}:
+            raise HttpError(400, "영화와 TV 포스터만 선택할 수 있습니다")
+        if poster.tmdb_id <= 0 or key in seen:
+            raise HttpError(400, "중복되거나 올바르지 않은 TMDB 작품입니다")
+        if not title or len(title) > 255:
+            raise HttpError(400, "포스터 제목이 올바르지 않습니다")
+        if poster.year is not None and not 1 <= poster.year <= 9999:
+            raise HttpError(400, "포스터 연도가 올바르지 않습니다")
+        try:
+            auth_poster_source_url(poster.poster_path)
+        except ImageSourceError as exc:
+            raise HttpError(400, "TMDB 포스터 경로가 올바르지 않습니다") from exc
+        seen.add(key)
+        validated.append(
+            AuthPosterSelectionIn(
+                tmdb_id=poster.tmdb_id,
+                media_type=poster.media_type,
+                title=title,
+                year=poster.year,
+                poster_path=poster.poster_path.strip(),
+            )
+        )
+    return validated
+
+
+def warm_auth_poster_cache(posters: list[AuthPosterSelectionIn]) -> None:
+    if not posters:
+        return
+    try:
+        with ThreadPoolExecutor(max_workers=min(AUTH_POSTER_CACHE_WORKERS, len(posters))) as executor:
+            list(executor.map(lambda poster: cache_auth_poster(poster.poster_path), posters))
+    except (ImageFetchError, ImageCacheError, ImageSourceError, OSError) as exc:
+        prune_auth_poster_cache(list(AuthPoster.objects.values_list("poster_path", flat=True)))
+        raise HttpError(502, "TMDB 포스터를 서버에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요") from exc
+
+
+@router.get("/auth-posters", response=list[AuthPosterOut], auth=django_auth)
+def list_auth_posters(request):
+    require_admin(request.user)
+    return [auth_poster_payload(poster) for poster in AuthPoster.objects.all()]
+
+
+@router.get("/auth-posters/search", response=list[AuthPosterOut], auth=django_auth)
+def search_auth_posters(request, query: str, media_type: str | None = None):
+    require_admin(request.user)
+    normalized_query = normalize_search_query(query)
+    if not normalized_query or len(normalized_query) > MAX_AUTH_POSTER_QUERY_LENGTH:
+        raise HttpError(400, f"검색어는 1자 이상 {MAX_AUTH_POSTER_QUERY_LENGTH}자 이하로 입력해 주세요")
+    if media_type is not None and media_type not in {"movie", "tv"}:
+        raise HttpError(400, "영화 또는 TV만 검색할 수 있습니다")
+    enforce_auth_poster_search_rate_limit(request.user.id)
+    provider = get_tmdb_provider()
+    try:
+        results = search_provider_cached(
+            provider,
+            normalized_query,
+            [media_type] if media_type else ["movie", "tv"],
+            cache_namespace="auth-posters",
+        )
+    except ProviderSearchError as exc:
+        raise HttpError(400, str(exc)) from exc
+    except httpx.TimeoutException as exc:
+        logger.warning("TMDB authentication poster search timed out actor_id=%s", request.user.id)
+        raise HttpError(504, "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요") from exc
+    except httpx.HTTPError as exc:
+        raise HttpError(502, "TMDB 검색 서버에 연결하지 못했습니다") from exc
+
+    return [payload for result in results if (payload := auth_poster_search_payload(result)) is not None]
+
+
+@router.get("/auth-posters/ranking", response=list[AuthPosterOut], auth=django_auth)
+def rank_auth_posters(request):
+    require_admin(request.user)
+    enforce_auth_poster_search_rate_limit(request.user.id)
+    provider = get_tmdb_provider()
+    try:
+        results = popular_tmdb_cached(
+            provider,
+            ["movie", "tv"],
+            limit=MAX_AUTH_POSTERS,
+        )
+    except ProviderSearchError as exc:
+        raise HttpError(400, str(exc)) from exc
+    except httpx.TimeoutException as exc:
+        logger.warning("TMDB authentication poster ranking timed out actor_id=%s", request.user.id)
+        raise HttpError(504, "TMDB 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요") from exc
+    except httpx.HTTPError as exc:
+        raise HttpError(502, "TMDB 인기 순위를 불러오지 못했습니다") from exc
+    return [payload for result in results if (payload := auth_poster_search_payload(result)) is not None]
+
+
+@router.put("/auth-posters", response=list[AuthPosterOut], auth=django_auth)
+def update_auth_posters(request, payload: AuthPostersUpdateIn):
+    require_csrf(request)
+    require_admin(request.user)
+    posters = validate_auth_poster_selection(payload)
+    warm_auth_poster_cache(posters)
+
+    with transaction.atomic():
+        AuthPoster.objects.all().delete()
+        AuthPoster.objects.bulk_create(
+            [
+                AuthPoster(
+                    tmdb_id=poster.tmdb_id,
+                    media_type=poster.media_type,
+                    title=poster.title,
+                    year=poster.year,
+                    poster_path=poster.poster_path,
+                    revision=auth_poster_revision(poster.poster_path),
+                    position=position,
+                )
+                for position, poster in enumerate(posters)
+            ]
+        )
+        transaction.on_commit(lambda: prune_auth_poster_cache([poster.poster_path for poster in posters]))
+
+    logger.info("Authentication posters updated actor_id=%s count=%s", request.user.id, len(posters))
+    return [auth_poster_payload(poster) for poster in AuthPoster.objects.all()]
 
 
 @router.get("/users", response=list[ManagedUserOut], auth=django_auth)

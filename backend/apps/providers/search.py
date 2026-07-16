@@ -32,6 +32,9 @@ class SearchCacheRateLimitError(Exception):
 SHARED_SEARCH_CACHE_NAMESPACE = "shared"
 SEARCH_CACHE_USER_GENERATION_PREFIX = "provider-search:user-generation"
 SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX = "provider-search:clear-cooldown"
+TMDB_REQUEST_ATTEMPTS = 2
+TMDB_POPULAR_CACHE_SECONDS = 3_600
+TMDB_POPULAR_STALE_SECONDS = 604_800
 
 
 @dataclass
@@ -280,11 +283,7 @@ def search_tmdb(
     query: str,
     media_types: list[str],
 ) -> list[ProviderSearchResult]:
-    credentials = provider.get_credentials()
-    api_key = credentials.get("api_key")
-    access_token = credentials.get("access_token") or credentials.get("bearer_token")
-    if not api_key and not access_token:
-        raise ProviderSearchError("TMDB api_key or access_token is required")
+    api_key, access_token = _tmdb_credentials(provider)
 
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     locale = str(provider.settings.get("locale", "ko-KR"))
@@ -302,28 +301,170 @@ def search_tmdb(
             }
             if api_key:
                 params["api_key"] = api_key
-            response = http.get(f"https://api.themoviedb.org/3/search/{media_type}", params=params, headers=headers)
-            response.raise_for_status()
+            response = _tmdb_get(
+                http,
+                f"https://api.themoviedb.org/3/search/{media_type}",
+                params=params,
+                headers=headers,
+            )
             for item in response.json().get("results", [])[: max_results(provider)]:
-                date_value = item.get("release_date") if media_type == "movie" else item.get("first_air_date")
-                title = item.get("title") if media_type == "movie" else item.get("name")
-                original_title = item.get("original_title") if media_type == "movie" else item.get("original_name")
-                title = clean_localized_title(title, original_title)
-                poster_path = item.get("poster_path") or ""
-                results.append(
-                    ProviderSearchResult(
-                        provider_key=provider.provider_key,
-                        provider_name=provider.display_name,
-                        provider_id=str(item.get("id")),
-                        media_type=media_type,
-                        title=title or original_title or "Untitled",
-                        subtitle=original_title or "",
-                        year=year_from_iso_date(date_value),
-                        poster_url=f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else "",
-                        external_url=f"https://www.themoviedb.org/{media_type}/{item.get('id')}",
-                        raw=item,
-                    )
+                results.append(_tmdb_search_result(provider, media_type, item))
+    return results
+
+
+def _tmdb_credentials(provider: ProviderConfig) -> tuple[str | None, str | None]:
+    credentials = provider.get_credentials()
+    api_key = credentials.get("api_key")
+    access_token = credentials.get("access_token") or credentials.get("bearer_token")
+    if not api_key and not access_token:
+        raise ProviderSearchError("TMDB api_key or access_token is required")
+    return api_key, access_token
+
+
+def _tmdb_get(
+    http: httpx.Client,
+    url: str,
+    *,
+    params: dict[str, Any],
+    headers: dict[str, str],
+) -> httpx.Response:
+    last_transport_error: httpx.TransportError | None = None
+    for attempt in range(TMDB_REQUEST_ATTEMPTS):
+        try:
+            response = http.get(url, params=params, headers=headers)
+            status_code = int(getattr(response, "status_code", 200))
+            if status_code in {500, 502, 503, 504} and attempt + 1 < TMDB_REQUEST_ATTEMPTS:
+                continue
+            response.raise_for_status()
+            return response
+        except httpx.TransportError as exc:
+            last_transport_error = exc
+            if attempt + 1 >= TMDB_REQUEST_ATTEMPTS:
+                raise
+    assert last_transport_error is not None
+    raise last_transport_error
+
+
+def _tmdb_search_result(
+    provider: ProviderConfig,
+    media_type: str,
+    item: dict[str, Any],
+) -> ProviderSearchResult:
+    date_value = item.get("release_date") if media_type == "movie" else item.get("first_air_date")
+    title = item.get("title") if media_type == "movie" else item.get("name")
+    original_title = item.get("original_title") if media_type == "movie" else item.get("original_name")
+    title = clean_localized_title(title, original_title)
+    poster_path = item.get("poster_path") or ""
+    return ProviderSearchResult(
+        provider_key=provider.provider_key,
+        provider_name=provider.display_name,
+        provider_id=str(item.get("id")),
+        media_type=media_type,
+        title=title or original_title or "Untitled",
+        subtitle=original_title or "",
+        year=year_from_iso_date(date_value),
+        poster_url=f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else "",
+        external_url=f"https://www.themoviedb.org/{media_type}/{item.get('id')}",
+        raw=item,
+    )
+
+
+def popular_tmdb(
+    provider: ProviderConfig,
+    media_types: list[str],
+    *,
+    limit: int = 30,
+) -> list[ProviderSearchResult]:
+    requested_types = list(dict.fromkeys(item for item in media_types if item in {"movie", "tv"}))
+    if not requested_types:
+        raise ProviderSearchError("Movie or TV media type is required")
+    limit = max(1, min(int(limit), 30))
+    api_key, access_token = _tmdb_credentials(provider)
+    headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
+    locale = str(provider.settings.get("locale", "ko-KR"))
+    base_quota, remainder = divmod(limit, len(requested_types))
+    quotas = {
+        media_type: base_quota + (1 if index < remainder else 0)
+        for index, media_type in enumerate(requested_types)
+    }
+    ranked: dict[str, list[ProviderSearchResult]] = {media_type: [] for media_type in requested_types}
+
+    with client(provider) as http:
+        for media_type in requested_types:
+            seen_ids: set[str] = set()
+            page = 1
+            while len(ranked[media_type]) < quotas[media_type] and page <= 5:
+                params: dict[str, Any] = {"language": locale, "page": page}
+                if api_key:
+                    params["api_key"] = api_key
+                response = _tmdb_get(
+                    http,
+                    f"https://api.themoviedb.org/3/{media_type}/popular",
+                    params=params,
+                    headers=headers,
                 )
+                items = response.json().get("results", [])
+                if not isinstance(items, list) or not items:
+                    break
+                for item in items:
+                    if not isinstance(item, dict) or item.get("adult") is True or not item.get("poster_path"):
+                        continue
+                    result = _tmdb_search_result(provider, media_type, item)
+                    if result.provider_id in seen_ids:
+                        continue
+                    seen_ids.add(result.provider_id)
+                    ranked[media_type].append(result)
+                    if len(ranked[media_type]) >= quotas[media_type]:
+                        break
+                page += 1
+
+    results: list[ProviderSearchResult] = []
+    for index in range(max((len(items) for items in ranked.values()), default=0)):
+        for media_type in requested_types:
+            if index < len(ranked[media_type]):
+                results.append(ranked[media_type][index])
+    return results[:limit]
+
+
+def popular_tmdb_cached(
+    provider: ProviderConfig,
+    media_types: list[str],
+    *,
+    limit: int = 30,
+) -> list[ProviderSearchResult]:
+    normalized_types = sorted(set(media_types))
+    key = _cache_key(
+        "tmdb-popular",
+        provider.provider_key,
+        provider.updated_at.isoformat(),
+        normalized_types,
+        str(provider.settings.get("locale", "ko-KR")),
+        limit,
+    )
+    stale_key = _cache_key(
+        "tmdb-popular-stale",
+        provider.provider_key,
+        provider.updated_at.isoformat(),
+        normalized_types,
+        str(provider.settings.get("locale", "ko-KR")),
+        limit,
+    )
+    cached = _cache_get(key)
+    if isinstance(cached, list):
+        return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
+    try:
+        results = popular_tmdb(provider, normalized_types, limit=limit)
+    except httpx.HTTPError as exc:
+        status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        if status_code is not None and status_code not in {429, 500, 502, 503, 504}:
+            raise
+        stale = _cache_get(stale_key)
+        if isinstance(stale, list):
+            return [ProviderSearchResult(**item) for item in stale if isinstance(item, dict)]
+        raise
+    serialized = [result.__dict__ for result in results]
+    _cache_set(key, serialized, TMDB_POPULAR_CACHE_SECONDS)
+    _cache_set(stale_key, serialized, TMDB_POPULAR_STALE_SECONDS)
     return results
 
 

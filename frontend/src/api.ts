@@ -1,5 +1,7 @@
 import type {
   AddLibraryPayload,
+  AuthPoster,
+  AuthPosterManifest,
   CatalogDetail,
   DataImportResult,
   EpisodeWatch,
@@ -51,7 +53,7 @@ async function ensureCsrf(): Promise<void> {
   }
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = requestTimeoutMs): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
 
@@ -65,7 +67,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   const timeoutController = options.signal ? null : new AbortController();
-  const timeout = timeoutController ? window.setTimeout(() => timeoutController.abort(), requestTimeoutMs) : null;
+  const timeout = timeoutController ? window.setTimeout(() => timeoutController.abort(), timeoutMs) : null;
   let response: Response;
   try {
     response = await fetch(path, {
@@ -87,13 +89,20 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!response.ok) {
-    let message = `${response.status} ${response.statusText}`;
+    let message = response.status >= 500
+      ? "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+      : response.status === 400
+        ? "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요"
+        : `${response.status} ${response.statusText}`;
     const text = await response.text();
     try {
       const payload = JSON.parse(text);
-      message = payload.detail ?? (text || message);
+      if (typeof payload.detail === "string" && payload.detail.trim()) {
+        message = payload.detail;
+      }
     } catch {
-      message = text || message;
+      const looksLikeHtml = /<(?:!doctype|html|head|body)\b/i.test(text);
+      if (text && !looksLikeHtml && text.length <= 500) message = text;
     }
     throw new ApiError(message, response.status);
   }
@@ -248,6 +257,39 @@ export function healthcheckProvider(providerKey: string): Promise<Provider> {
   return apiFetch<Provider>(`/api/providers/${providerKey}/healthcheck`, {
     method: "POST"
   });
+}
+
+export function getAuthPosterManifest(): Promise<AuthPosterManifest> {
+  return apiFetch<AuthPosterManifest>("/api/auth/posters");
+}
+
+export function listAuthPosters(): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters");
+}
+
+export function searchAuthPosters(query: string, mediaType: "movie" | "tv" | ""): Promise<AuthPoster[]> {
+  const params = new URLSearchParams({ query });
+  if (mediaType) params.set("media_type", mediaType);
+  return apiFetch<AuthPoster[]>(`/api/admin/auth-posters/search?${params.toString()}`);
+}
+
+export function listRankedAuthPosters(): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters/ranking", {}, 60_000);
+}
+
+export function updateAuthPosters(posters: AuthPoster[]): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters", {
+    method: "PUT",
+    body: JSON.stringify({
+      posters: posters.map(({ tmdb_id, media_type, title, year, poster_path }) => ({
+        tmdb_id,
+        media_type,
+        title,
+        year,
+        poster_path
+      }))
+    })
+  }, 120_000);
 }
 
 export function listLibrary(): Promise<LibraryItem[]> {

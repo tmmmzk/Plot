@@ -141,3 +141,35 @@ class PasskeyCredential(models.Model):
 def get_user_security(user) -> UserSecurity:
     security, _ = UserSecurity.objects.get_or_create(user=user)
     return security
+
+
+class AuthPoster(models.Model):
+    class MediaType(models.TextChoices):
+        MOVIE = "movie", "Movie"
+        TV = "tv", "TV"
+
+    tmdb_id = models.PositiveBigIntegerField()
+    media_type = models.CharField(max_length=10, choices=MediaType.choices)
+    title = models.CharField(max_length=255)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
+    poster_path = models.CharField(max_length=255)
+    revision = models.CharField(max_length=20, db_index=True)
+    position = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["media_type", "tmdb_id"],
+                name="core_authposter_unique_tmdb_item",
+            ),
+            models.UniqueConstraint(
+                fields=["position"],
+                name="core_authposter_unique_position",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.position}: {self.title}"
