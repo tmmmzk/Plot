@@ -7,6 +7,7 @@ import { logout } from "./api";
 import { getMediaTypeLabel, mediaTypes } from "./media";
 import { navigateToAuth } from "./routing";
 import type { MediaType } from "./types";
+import { LoadingSpinner } from "./ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
   const queryClient = useQueryClient();
@@ -39,7 +40,10 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
       </button>
       {open && (
         <div className="profileFlyout">
-          <button className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} type="button"><FontAwesomeIcon icon={faArrowRightFromBracket} />로그아웃</button>
+          <button aria-busy={logoutMutation.isPending || undefined} className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} type="button">
+            {logoutMutation.isPending ? <LoadingSpinner /> : <FontAwesomeIcon icon={faArrowRightFromBracket} />}
+            {logoutMutation.isPending ? "로그아웃 중" : "로그아웃"}
+          </button>
           {logoutMutation.error && <span className="profileMenuError">{logoutMutation.error.message}</span>}
         </div>
       )}

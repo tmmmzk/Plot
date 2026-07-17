@@ -1165,6 +1165,222 @@ button.heroScoreCard.personal:focus-visible {
   height: 96px;
 }
 
+/* Loading placeholders mirror the rendered detail layout. */
+
+.detailSkeletonBackdrop {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.detailSkeletonPoster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 18px;
+}
+
+.detailSkeletonHeadingCopy {
+  width: min(760px, 100%);
+}
+
+.detailSkeletonTitle {
+  width: min(520px, 74%);
+  height: 35px;
+}
+
+.detailSkeletonOriginalTitle {
+  width: min(320px, 48%);
+  height: 12px;
+  margin-top: 9px;
+}
+
+.detailSkeletonGenres .detailSkeletonGenre {
+  width: 68px;
+  min-height: 23px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+.detailSkeletonGenres .detailSkeletonGenre:nth-child(2) {
+  width: 88px;
+}
+
+.detailSkeletonGenres .detailSkeletonGenre:nth-child(3) {
+  width: 58px;
+}
+
+.detailSkeletonSynopsis {
+  display: grid;
+  gap: 8px;
+  width: min(760px, 100%);
+  margin-top: 12px;
+}
+
+.detailSkeletonSynopsis .skeletonBlock {
+  width: 100%;
+  height: 15px;
+}
+
+.detailSkeletonSynopsis .isShort {
+  width: 68%;
+}
+
+.detailSkeletonScores .heroScoreCard {
+  width: 108px;
+  height: 62px;
+  padding: 0;
+}
+
+.detailSkeletonStatusAction {
+  width: 138px;
+  height: 42px;
+  border-radius: var(--radius-pill);
+}
+
+.detailSkeletonIconAction {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-circle);
+}
+
+.detailSkeletonSectionTitle {
+  width: 116px;
+  height: 19px;
+}
+
+.detailSkeletonHistoryAction {
+  width: 104px;
+  height: 36px;
+  border-radius: var(--detail-control-radius);
+}
+
+.detailSkeletonSquareAction {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--detail-control-radius);
+}
+
+.detailSkeletonRecordRail {
+  overflow: hidden;
+}
+
+.detailSkeletonRecordCard {
+  min-height: var(--detail-card-min-height);
+}
+
+.detailSkeletonRecordTitle {
+  width: 58%;
+  height: 16px;
+}
+
+.detailSkeletonRecordText {
+  width: 86%;
+  height: 14px;
+}
+
+.detailSkeletonRecordText.isShort {
+  width: 62%;
+}
+
+.detailSkeletonFactList .skeletonBlock {
+  height: 20px;
+}
+
+.detailSkeletonFactList dt .skeletonBlock {
+  width: 54px;
+}
+
+.detailSkeletonFactList dd .skeletonBlock {
+  width: 78%;
+}
+
+.detailSkeletonFactList > div:nth-child(2n) dd .skeletonBlock {
+  width: 52%;
+}
+
+.structureSkeletonSelect {
+  width: 180px;
+  height: 42px;
+  border-radius: 14px;
+}
+
+.structureSkeletonMedia {
+  width: 120px;
+  height: 68px;
+  border-radius: 12px;
+}
+
+.structure-editions .structureSkeletonMedia {
+  width: 68px;
+  height: 96px;
+}
+
+.structureSkeletonNumber {
+  justify-self: center;
+  width: 18px;
+  height: 13px;
+}
+
+.structureSkeletonCopy {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.structureSkeletonTitle {
+  width: 74%;
+  height: 15px;
+}
+
+.structureSkeletonMeta {
+  width: 90%;
+  height: 12px;
+}
+
+.structureSkeletonDescription {
+  width: 62%;
+  height: 12px;
+}
+
+.structureSkeletonAction {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+}
+
+.relatedMediaSkeletonRail {
+  overflow: hidden;
+  cursor: default;
+}
+
+.relatedMediaSkeletonControl {
+  width: var(--rail-control-size);
+  height: var(--rail-control-size);
+  border-radius: var(--radius-pill);
+}
+
+.relatedMediaSkeletonResponsiveControls {
+  display: none;
+}
+
+.relatedMediaSkeletonCard > strong,
+.relatedMediaSkeletonCard > em {
+  display: block;
+  width: 100%;
+}
+
+.relatedMediaSkeletonTitle {
+  width: 76%;
+  height: 17px;
+  margin: 0 auto;
+}
+
+.relatedMediaSkeletonMeta {
+  width: 58%;
+  height: 14px;
+  margin: 0 auto;
+}
+
 .episodeWatchDialog {
   width: min(650px, 100%);
 }
@@ -1444,7 +1660,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 225px;
   overflow: hidden;
   border-radius: 16px;
-  background: var(--media-placeholder);
+  background-color: var(--media-placeholder);
 }
 
 .relatedMediaCard img,

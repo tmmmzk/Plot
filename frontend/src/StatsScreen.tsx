@@ -1,11 +1,9 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleNotch } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense } from "react";
 
 import { type TrackingStatus, getMediaTypeLabel, mediaTypes, statusLabels, statusOrder } from "./media";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
 import type { LibraryItem, UserPreferences } from "./types";
-import { PageHeading } from "./ui";
+import { LoadingSpinner, PageHeading } from "./ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 
@@ -55,7 +53,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
       <PageHeading title="통계" />
       <StatsSummaryCards library={library} />
 
-      <Suspense fallback={<div aria-label="통계 차트 불러오는 중" className="statsChartsLoading"><FontAwesomeIcon icon={faCircleNotch} spin /></div>}>
+      <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
         <StatsCharts
           mediaRatio={mediaRatio}
           mediaSeries={mediaSeries}

@@ -7,7 +7,7 @@ import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPo
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "./cache";
 import { DialogFrame } from "./DialogFrame";
 import type { AuthPoster } from "./types";
-import { ActionButton, Notice, SegmentedControl, SettingsSection } from "./ui";
+import { ActionButton, AuthPostersSkeleton, Notice, SegmentedControl, SettingsSection } from "./ui";
 
 const MAX_AUTH_POSTERS = 30;
 const EMPTY_AUTH_POSTERS: AuthPoster[] = [];
@@ -244,7 +244,7 @@ function AddPosterDialog({
                 <option value="movie">영화</option>
                 <option value="tv">TV</option>
               </select>
-              <ActionButton className="primaryButton" disabled={!query.trim() || searchMutation.isPending} type="submit">
+              <ActionButton className="primaryButton" disabled={!query.trim()} loading={searchMutation.isPending} type="submit">
                 {searchMutation.isPending ? "검색 중" : "검색"}
               </ActionButton>
             </form>
@@ -287,13 +287,14 @@ function AddPosterDialog({
         <div>
           <ActionButton data-dialog-close disabled={saving}>취소</ActionButton>
           {source === "popular" && (
-            <ActionButton disabled={!allPopularSelectionChanged || saving} onClick={() => saveAndClose(allPopularPosters, onApply)}>
+            <ActionButton disabled={!allPopularSelectionChanged} loading={saving} onClick={() => saveAndClose(allPopularPosters, onApply)}>
               {saving ? "추가하는 중" : "전체 추가"}
             </ActionButton>
           )}
           <ActionButton
             className="primaryButton"
-            disabled={(source === "popular" ? !popularSelectionChanged : !picked.length) || saving}
+            disabled={source === "popular" ? !popularSelectionChanged : !picked.length}
+            loading={saving}
             onClick={() => source === "popular" ? saveAndClose(popularSelection, onApply) : saveAndClose(picked, onAdd)}
           >
             {saving ? "저장하는 중" : source === "popular" ? "선택 항목 적용" : picked.length ? `선택한 ${picked.length}개 추가` : "선택 항목 추가"}
@@ -384,7 +385,7 @@ export default function AuthPosterSettings() {
         )}
         title="로그인 배경"
       >
-        {selectedQuery.isLoading && <Notice state="loading">현재 포스터를 불러오는 중입니다</Notice>}
+        {selectedQuery.isLoading && <AuthPostersSkeleton count={12} />}
         {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
         {selectedQuery.data && (
           <>
@@ -394,7 +395,7 @@ export default function AuthPosterSettings() {
                   <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
                 </div>
                 <div className="authPosterManageActions">
-                  <ActionButton className="authPosterClearButton" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
+                  <ActionButton className="authPosterClearButton" disabled={!posters.length} loading={saveMutation.isPending} onClick={clearPosters} size="compact">
                     {saveMutation.isPending ? "저장 중" : "전체 삭제"}
                   </ActionButton>
                   <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 추가</ActionButton>

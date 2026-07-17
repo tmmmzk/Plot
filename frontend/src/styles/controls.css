@@ -15,6 +15,24 @@
   text-align: center;
 }
 
+.actionButtonContent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--button-content-gap);
+  min-width: 0;
+}
+
+.actionButton[data-loading="true"] .actionButtonContent > svg {
+  display: none;
+}
+
+.actionButtonLoadingSpinner,
+.iconButton .loadingSpinner {
+  flex: 0 0 auto;
+  font-size: 0.9em;
+}
+
 .actionButtonLarge {
   min-height: var(--button-height-large);
   padding-inline: var(--button-padding-inline-large);
@@ -45,6 +63,254 @@
   padding: 0;
   place-items: center;
   border: 0;
+}
+
+.loadingSpinner {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.loadingSpinnerDelayed {
+  animation: loadingIndicatorReveal 1ms 240ms both;
+}
+
+.backgroundRefreshIndicator {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  z-index: 40;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  color: var(--muted);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(12px);
+  animation: backgroundRefreshReveal var(--motion-hover) 360ms both;
+  pointer-events: none;
+}
+
+.skeletonRegion {
+  min-width: 0;
+}
+
+.skeletonBlock {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.72) 48%, transparent 66%),
+    var(--surface-muted);
+  background-position: 130% 0;
+  background-size: 250% 100%;
+  animation: skeletonShimmer 1.45s ease-in-out infinite;
+}
+
+.posterSkeletonCollection.is-rail {
+  overflow: hidden;
+}
+
+.posterSkeletonCard {
+  justify-items: center;
+}
+
+.posterSkeletonArtwork {
+  cursor: default;
+}
+
+.posterSkeletonStatusMetadata {
+  align-items: center;
+}
+
+.posterSkeletonStatusIcon {
+  flex: 0 0 27px;
+  width: 27px;
+  height: 27px;
+  border-radius: var(--radius-circle);
+}
+
+.posterSkeletonDate {
+  width: 66px;
+  height: 27px;
+  margin-left: auto;
+  border-radius: var(--radius-pill);
+}
+
+.posterSkeletonTitleRow {
+  width: 100%;
+}
+
+.posterSkeletonTitle {
+  width: 62%;
+  height: 15px;
+}
+
+.posterSkeletonBadge {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 17px;
+  border-radius: var(--radius-pill);
+}
+
+.posterSkeletonMeta {
+  width: 46%;
+  height: 11px;
+}
+
+.posterSkeletonQuickMeta .posterSkeletonMeta {
+  justify-self: center;
+  width: 72%;
+}
+
+.posterSkeletonQuickButton {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-circle);
+}
+
+.searchSkeletonCard > .skeletonBlock {
+  display: block;
+}
+
+.searchSkeletonTitle {
+  width: 78%;
+  height: 15px;
+  margin-top: 12px;
+}
+
+.searchSkeletonMeta {
+  width: 92%;
+  height: 12px;
+  margin-top: 6px;
+}
+
+.searchSkeletonAction {
+  width: 100%;
+  height: var(--button-height-compact);
+  margin-top: 12px;
+  border-radius: var(--button-radius-compact);
+}
+
+.managedUsersSkeleton .managedUserAvatar {
+  border-radius: var(--radius-circle);
+}
+
+.managedUserSkeletonName {
+  width: min(150px, 44%);
+  height: 14px;
+}
+
+.managedUserSkeletonBadge {
+  width: 42px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+}
+
+.managedUserSkeletonEmail {
+  width: min(240px, 68%);
+  height: 12px;
+}
+
+.managedUserSkeletonLogin {
+  width: min(180px, 54%);
+  height: 10px;
+}
+
+.managedUserSkeletonAction {
+  width: 66px;
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
+}
+
+.providerSkeletonName {
+  width: 148px;
+  height: 16px;
+}
+
+.providerSkeletonMeta {
+  width: 220px;
+  height: 12px;
+}
+
+.providerSkeletonHealth {
+  width: 58px;
+  height: 12px;
+}
+
+.providerSkeletonIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-circle);
+}
+
+.providerSkeletonManage {
+  width: 70px;
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
+}
+
+.providerSkeletonSwitch {
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+}
+
+.securitySummarySkeleton {
+  display: grid;
+  gap: 14px;
+}
+
+.securitySkeletonText {
+  width: min(220px, 70%);
+  height: 13px;
+}
+
+.securitySkeletonButton {
+  width: 126px;
+  height: var(--button-height);
+  border-radius: var(--button-radius);
+}
+
+.passkeyListSkeleton .passkeyIcon {
+  border-radius: 12px;
+}
+
+.passkeySkeletonName {
+  width: min(170px, 54%);
+  height: 14px;
+}
+
+.passkeySkeletonMeta {
+  width: min(280px, 82%);
+  height: 11px;
+}
+
+.passkeySkeletonAction {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.authPostersSkeleton .authPosterSelectedItem {
+  width: 100%;
+}
+
+@keyframes loadingIndicatorReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes backgroundRefreshReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes skeletonShimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
 }
 
 /* Native form elements keep their semantics while sharing the same control contract. */

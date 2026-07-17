@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleNotch, faKey } from "@fortawesome/free-solid-svg-icons";
+import { faKey } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -13,12 +13,12 @@ import {
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "./cache";
 import { authModeFromLocation, navigateToAuth } from "./routing";
 import type { User } from "./types";
-import { ActionButton, FormField, Notice } from "./ui";
+import { ActionButton, FormField, LoadingSpinner, Notice } from "./ui";
 
 export function BootScreen() {
   return (
-    <main className="bootScreen">
-      <FontAwesomeIcon icon={faCircleNotch} spin />
+    <main aria-busy="true" className="bootScreen">
+      <LoadingSpinner delayed label="Plot을 불러오는 중입니다" />
     </main>
   );
 }
@@ -208,14 +208,14 @@ export function AuthScreen() {
 
           {(twoFactorMutation.error || authMutation.error) && <Notice state="error">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
 
-          <ActionButton className="primaryButton" disabled={authMutation.isPending || twoFactorMutation.isPending} size="large" type="submit">
+          <ActionButton className="primaryButton" loading={authMutation.isPending || twoFactorMutation.isPending} loadingLabel={twoFactorRequired ? "확인 중" : mode === "login" ? "로그인 중" : "계정 만드는 중"} size="large" type="submit">
             {twoFactorRequired ? "확인" : mode === "login" ? "로그인" : "계정 만들기"}
           </ActionButton>
         </form>
 
         {!twoFactorRequired && mode === "login" && <>
           <div className="authDivider"><span>또는</span></div>
-          <ActionButton className="passkeyLoginButton" disabled={passkeyMutation.isPending} onClick={() => passkeyMutation.mutate()} size="large" type="button"><FontAwesomeIcon icon={faKey} />패스키로 로그인</ActionButton>
+          <ActionButton className="passkeyLoginButton" loading={passkeyMutation.isPending} loadingLabel="인증 중" onClick={() => passkeyMutation.mutate()} size="large" type="button"><FontAwesomeIcon icon={faKey} />패스키로 로그인</ActionButton>
           {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 

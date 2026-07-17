@@ -297,11 +297,11 @@ function TrackingForm({
       {error && <Notice className="formError" state="error">{error}</Notice>}
       <div className="trackingActions">
         {showDelete && (
-          <ActionButton className="deleteButton" disabled={deletePending} onClick={onDelete} size="large" type="button">
+          <ActionButton className="deleteButton" loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} size="large" type="button">
             <FontAwesomeIcon icon={faTrashCan} />기록 삭제
           </ActionButton>
         )}
-        <ActionButton className="saveButton" disabled={pending} size="large" type="submit">저장</ActionButton>
+        <ActionButton className="saveButton" loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
       </div>
     </form>
   );

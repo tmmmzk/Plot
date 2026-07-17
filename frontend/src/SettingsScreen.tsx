@@ -37,7 +37,7 @@ import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import type { SettingsTab } from "./routing";
 import type { Provider, ProviderPatch, User, UserPreferences, UserPreferencesPatch } from "./types";
 import { useToast } from "./Toast";
-import { ActionButton, FormField, IconButton, Notice, PageHeading, SettingsSection, Switch } from "./ui";
+import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeading, ProvidersSkeleton, SettingsSection, Switch } from "./ui";
 
 const AdminUsersPanel = lazy(() => import("./AdminUsers"));
 const AuthPosterSettingsPanel = lazy(() => import("./AuthPosterSettings"));
@@ -174,10 +174,8 @@ export function SettingsScreen({
     filters: { exact: true, mutationKey: providerHealthMutationKey, status: "pending" },
     select: (mutation) => mutation.state.variables as string
   });
-  const pendingProviderKeys = useMemo(
-    () => new Set([...pendingProviderUpdateKeys, ...pendingProviderHealthKeys]),
-    [pendingProviderHealthKeys, pendingProviderUpdateKeys]
-  );
+  const pendingProviderUpdateKeySet = useMemo(() => new Set(pendingProviderUpdateKeys), [pendingProviderUpdateKeys]);
+  const pendingProviderHealthKeySet = useMemo(() => new Set(pendingProviderHealthKeys), [pendingProviderHealthKeys]);
   const cacheClearMutation = useMutation({
     mutationFn: async () => {
       await Promise.all([clearSearchCache(), clearClientImageCaches()]);
@@ -271,14 +269,14 @@ export function SettingsScreen({
                   <UserAvatar avatar={preferences.avatar_data_url} username={user.username} />
                   <div className="avatarActions">
                     <input accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void selectAvatar(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={avatarInputRef} type="file" />
-                    <ActionButton disabled={avatarMutation.isPending} onClick={() => avatarInputRef.current?.click()} size="compact" type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</ActionButton>
-                    {preferences.avatar_data_url && <ActionButton className="avatarRemove" disabled={avatarDeleteMutation.isPending} onClick={() => avatarDeleteMutation.mutate()} size="compact" type="button">삭제</ActionButton>}
+                    <ActionButton loading={avatarMutation.isPending} loadingLabel="처리 중" onClick={() => avatarInputRef.current?.click()} size="compact" type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</ActionButton>
+                    {preferences.avatar_data_url && <ActionButton className="avatarRemove" loading={avatarDeleteMutation.isPending} loadingLabel="삭제 중" onClick={() => avatarDeleteMutation.mutate()} size="compact" type="button">삭제</ActionButton>}
                   </div>
                 </div>
                 <form className="settingsProfileForm" onSubmit={submitProfile}>
                   <FormField label="이름">{(controlId) => <input autoComplete="username" className="formControl" id={controlId} name="username" onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
                   <FormField label="이메일">{(controlId) => <input autoComplete="email" className="formControl" id={controlId} name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
-                  <ActionButton disabled={profileMutation.isPending || !email.trim() || (username.trim() === user.username && email.trim() === user.email)} type="submit">변경</ActionButton>
+                  <ActionButton disabled={!email.trim() || (username.trim() === user.username && email.trim() === user.email)} loading={profileMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
                 </form>
                 {profileMutation.error && <Notice state="error">{profileMutation.error.message}</Notice>}
                 {profileMutation.isSuccess && <Notice state="success">프로필을 변경했습니다</Notice>}
@@ -291,13 +289,13 @@ export function SettingsScreen({
                   <PasswordField autoComplete="current-password" label="현재 비밀번호" name="current-password" onChange={setCurrentPassword} value={currentPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호" name="new-password" onChange={setNewPassword} value={newPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호 확인" name="new-password-confirmation" onChange={setConfirmPassword} value={confirmPassword} />
-                  <ActionButton disabled={passwordMutation.isPending || !newPassword || newPassword !== confirmPassword} type="submit">변경</ActionButton>
+                  <ActionButton disabled={!newPassword || newPassword !== confirmPassword} loading={passwordMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
                 </form>
                 {newPassword && confirmPassword && newPassword !== confirmPassword && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
                 {passwordMutation.error && <Notice state="error">{passwordMutation.error.message}</Notice>}
                 {passwordMutation.isSuccess && <Notice state="success">비밀번호를 변경했습니다</Notice>}
               </SettingsSection>
-              <Suspense fallback={<Notice state="loading">보안 설정 화면을 불러오는 중입니다</Notice>}>
+              <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="보안 설정 화면을 불러오는 중입니다" /></div>}>
                 <SecuritySettingsPanel username={user.email || user.username} />
               </Suspense>
             </div>
@@ -360,7 +358,7 @@ export function SettingsScreen({
                 </div>
               </SettingsSection>
               {user.is_staff && (
-                <Suspense fallback={<Notice state="loading">로그인 포스터 설정을 불러오는 중입니다</Notice>}>
+                <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="로그인 포스터 설정을 불러오는 중입니다" /></div>}>
                   <AuthPosterSettingsPanel />
                 </Suspense>
               )}
@@ -368,7 +366,7 @@ export function SettingsScreen({
           )}
 
           {activeTab === "users" && user.is_staff && (
-            <Suspense fallback={<Notice state="loading">사용자 관리 화면을 불러오는 중입니다</Notice>}>
+            <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="사용자 관리 화면을 불러오는 중입니다" /></div>}>
               <AdminUsersPanel currentUser={user} />
             </Suspense>
           )}
@@ -376,14 +374,15 @@ export function SettingsScreen({
           {activeTab === "providers" && user.is_staff && (
             <section className="providerSettings">
               <div className="providerHeading"><h2>제공자</h2></div>
-              {providersQuery.isLoading && <Notice state="loading">불러오는 중...</Notice>}
+              {providersQuery.isLoading && <ProvidersSkeleton rows={5} />}
               {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
               <div className="providerList">
                 {[...(providersQuery.data ?? [])].sort((a, b) => a.priority - b.priority).map((provider) => (
                   <ProviderSettingsRow
                     key={provider.provider_key}
-                    pending={pendingProviderKeys.has(provider.provider_key)}
+                    healthPending={pendingProviderHealthKeySet.has(provider.provider_key)}
                     provider={provider}
+                    updatePending={pendingProviderUpdateKeySet.has(provider.provider_key)}
                     onHealthcheck={() => healthMutation.mutate(provider.provider_key)}
                     onUpdate={(patch) => updateMutation.mutate({ providerKey: provider.provider_key, patch })}
                   />
@@ -400,11 +399,11 @@ export function SettingsScreen({
                   <p>불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안 설정은 포함되지 않습니다.</p>
                 </div>
                 <div className="dataTransferActions">
-                  <ActionButton disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataExportMutation.mutate()} type="button">
+                  <ActionButton disabled={dataImportMutation.isPending} loading={dataExportMutation.isPending} onClick={() => dataExportMutation.mutate()} type="button">
                     <FontAwesomeIcon icon={faDownload} />{dataExportMutation.isPending ? "내보내는 중" : "데이터 내보내기"}
                   </ActionButton>
                   <input accept="application/json,.json" hidden onChange={(event) => { selectDataImport(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={dataImportInputRef} type="file" />
-                  <ActionButton className="dataImportButton" disabled={dataExportMutation.isPending || dataImportMutation.isPending} onClick={() => dataImportInputRef.current?.click()} type="button">
+                  <ActionButton className="dataImportButton" disabled={dataExportMutation.isPending} loading={dataImportMutation.isPending} onClick={() => dataImportInputRef.current?.click()} type="button">
                     <FontAwesomeIcon icon={faUpload} />{dataImportMutation.isPending ? "불러오는 중" : "데이터 불러오기"}
                   </ActionButton>
                 </div>
@@ -416,7 +415,7 @@ export function SettingsScreen({
                   <p>검색 결과와 검색 중 불러온 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
                   <p>삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다. 서버의 공용 임시 이미지 캐시는 관리자 계정에서만 함께 삭제됩니다.</p>
                 </div>
-                <ActionButton className="cacheClearButton" disabled={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
+                <ActionButton className="cacheClearButton" loading={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
                   <FontAwesomeIcon icon={faTrashCan} />{cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
                 </ActionButton>
                 {cacheClearMutation.error && <Notice state="error">{cacheClearMutation.error.message}</Notice>}
@@ -526,16 +525,19 @@ function SettingsToggleRow({
 }
 
 function ProviderSettingsRow({
-  pending,
+  healthPending,
   provider,
+  updatePending,
   onHealthcheck,
   onUpdate
 }: {
-  pending: boolean;
+  healthPending: boolean;
   provider: Provider;
+  updatePending: boolean;
   onHealthcheck: () => void;
   onUpdate: (patch: ProviderPatch) => void;
 }) {
+  const pending = healthPending || updatePending;
   const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
   const credentialFields = providerCredentialFields[provider.provider_key] ?? [];
   const [priority, setPriority] = useState(String(provider.priority));
@@ -579,8 +581,8 @@ function ProviderSettingsRow({
           <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}{credentialFields.length ? ` · ${provider.credentials_configured ? "연결됨" : "연결 필요"}` : ""}</span>
         </div>
         <div className="providerHeaderActions">
-          <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}</span>
-          <IconButton className="providerIconButton" disabled={pending} label="제공자 상태 확인" onClick={onHealthcheck} title="상태 확인"><FontAwesomeIcon icon={faRotate} /></IconButton>
+          <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}{updatePending && <LoadingSpinner label={`${provider.display_name} 설정 저장 중`} />}</span>
+          <IconButton className="providerIconButton" disabled={updatePending} label="제공자 상태 확인" loading={healthPending} loadingLabel="제공자 상태 확인 중" onClick={onHealthcheck} title="상태 확인"><FontAwesomeIcon icon={faRotate} /></IconButton>
           <ActionButton className="providerManageButton" onClick={() => setExpanded((value) => !value)} size="compact" type="button"><FontAwesomeIcon icon={faKey} />{expanded ? "닫기" : "설정"}</ActionButton>
           <Switch
             checked={provider.enabled}

@@ -18,7 +18,7 @@ import {
 } from "./media";
 import { DragScrollRail } from "./DragScrollRail";
 import type { LibraryItem, UserPreferences } from "./types";
-import { Notice } from "./ui";
+import { LoadingSpinner, Notice, PosterShelfSkeleton } from "./ui";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -57,11 +57,21 @@ export function PosterShelf({
   showStatusIcon?: boolean;
   trackingNumbers?: Map<number, number>;
 }) {
+  if (loading) {
+    return (
+      <PosterShelfSkeleton
+        count={layout === "grid" ? 10 : 7}
+        layout={layout}
+        quickProgress={quickProgress}
+        showStatusMetadata={showDateMetadata || showStatusIcon}
+        title={title}
+      />
+    );
+  }
   const showStandaloneTitle = Boolean(title) && (loading || !items.length || layout === "grid");
   return (
     <section className="posterShelf">
       {showStandaloneTitle && <h2>{title}</h2>}
-      {loading && <Notice state="loading">불러오는 중입니다.</Notice>}
       {!loading && !items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!loading && !!items.length && (
         layout === "grid"
@@ -182,13 +192,14 @@ export function PosterCard({
       >
         {showQuickProgress && (
           <button
+            aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
             aria-label={`${item.title} 진행량 1 감소`}
             className="posterQuickProgress"
             disabled={progressMutation.isPending || item.progress <= 0}
             onClick={() => progressMutation.mutate(-1)}
             type="button"
           >
-            −
+            {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
           </button>
         )}
         <span className="posterSummary">
@@ -196,13 +207,14 @@ export function PosterCard({
         </span>
         {showQuickProgress && (
           <button
+            aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
             aria-label={`${item.title} 진행량 1 증가`}
             className="posterQuickProgress"
             disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)}
             onClick={() => progressMutation.mutate(1)}
             type="button"
           >
-            +
+            {progressMutation.isPending && progressMutation.variables === 1 ? <LoadingSpinner /> : "+"}
           </button>
         )}
       </div>

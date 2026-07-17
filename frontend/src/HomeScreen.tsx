@@ -18,7 +18,7 @@ import {
 import { DialogFrame } from "./DialogFrame";
 import { PosterShelf } from "./PosterCards";
 import type { HomeSectionKey, HomeSectionPreference, LibraryItem, UserPreferences } from "./types";
-import { ActionButton, IconButton, Notice, PageHeading } from "./ui";
+import { ActionButton, IconButton, Notice, PageHeading, PosterShelfSkeleton } from "./ui";
 
 export function HomeScreen({
   library,
@@ -87,7 +87,9 @@ export function HomeScreen({
         actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => setCustomizing(true)} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"
       />
-      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다</Notice>}
+      {loading && sections.slice(0, 2).map((section, index) => (
+        <PosterShelfSkeleton announce={index === 0} count={7} key={section.key} layout="rail" quickProgress title={getHomeSectionLabel(section.key)} />
+      ))}
       {!loading && !library.length && <Notice>아무런 항목도 없어요</Notice>}
       {!loading && !!library.length && sections.map((section) => (
         <PosterShelf
@@ -173,7 +175,7 @@ function HomeLayoutDialog({
         <ActionButton disabled={!nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
       </div>
       {error && <Notice state="error">{error}</Notice>}
-      <ActionButton className="saveButton homeLayoutSave" disabled={pending} onClick={() => onSave(sections)} size="large" type="button">저장</ActionButton>
+      <ActionButton className="saveButton homeLayoutSave" loading={pending} loadingLabel="저장 중" onClick={() => onSave(sections)} size="large" type="button">저장</ActionButton>
     </DialogFrame>
   );
 }

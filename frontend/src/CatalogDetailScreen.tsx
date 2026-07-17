@@ -15,7 +15,7 @@ import {
 } from "./MediaOverview";
 import { AddTrackingDialog } from "./TrackingDialogs";
 import type { LibraryItem, SearchResult, UserPreferences } from "./types";
-import { ActionButton, Notice } from "./ui";
+import { ActionButton, DetailSkeleton, Notice } from "./ui";
 
 export function CatalogDetailScreen({
   library,
@@ -48,6 +48,10 @@ export function CatalogDetailScreen({
   const rows = getCatalogDetailRows(result, metadata);
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
 
+  if (detailQuery.isLoading) {
+    return <DetailSkeleton />;
+  }
+
   return (
     <section className="detailScreen catalogDetailScreen">
       <MediaHero
@@ -62,9 +66,8 @@ export function CatalogDetailScreen({
         title={result.title}
         onReadMore={() => setSynopsisOpen(true)}
       />
-      {(detailQuery.isLoading || detailQuery.error) && (
+      {detailQuery.error && (
         <div className="detailStateNotice">
-          {detailQuery.isLoading && <Notice state="loading">상세 정보를 불러오는 중입니다</Notice>}
           {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
         </div>
       )}

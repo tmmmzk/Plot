@@ -6,6 +6,12 @@
   }
 }
 
+@media (max-width: 1220px) {
+  .relatedMediaSkeletonResponsiveControls {
+    display: flex;
+  }
+}
+
 @media (max-width: 1200px) {
   .statsCompletedRecordGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -243,6 +249,12 @@
   }
   .detailBody {
     padding-top: 24px;
+  }
+  .detailSkeletonTitle {
+    height: 28px;
+  }
+  .detailSkeletonStatusAction {
+    width: 126px;
   }
   .detailStructureSection {
     padding-top: 38px;
@@ -536,6 +548,10 @@
     grid-column: 2;
     justify-self: start;
   }
+  .managedUserSkeletonAction {
+    grid-column: 2;
+    justify-self: start;
+  }
 
   .managedUserFormGrid {
     grid-template-columns: 1fr;
@@ -652,6 +668,9 @@
   .structureItem > img {
     display: none;
   }
+  .structureSkeletonMedia {
+    display: none;
+  }
   .structure-editions .structureItem {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }
@@ -718,5 +737,9 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  .loadingSpinnerDelayed,
+  .backgroundRefreshIndicator {
+    animation-delay: 0ms !important;
   }
 }

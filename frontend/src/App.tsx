@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 
 import { ApiError, getMe, getPreferences, listLibrary } from "./api";
 import { SidebarProfile, TopSearchBar } from "./AppChrome";
@@ -15,12 +15,15 @@ import { detailScreenForItem, useScreenNavigation } from "./routing";
 import { SettingsScreen } from "./SettingsScreen";
 import { StatsScreen } from "./StatsScreen";
 import type { LibraryItem, MediaType, SearchResult } from "./types";
-import { Notice } from "./ui";
+import { BackgroundRefreshIndicator, DetailSkeleton, Notice } from "./ui";
 
 function App() {
   const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe });
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: listLibrary, enabled: !!meQuery.data });
   const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, enabled: !!meQuery.data });
+  const backgroundFetchCount = useIsFetching({
+    predicate: (query) => query.state.fetchStatus === "fetching" && query.state.dataUpdatedAt > 0
+  });
   const { navigate, screen } = useScreenNavigation();
   const allLibraryEntries = libraryQuery.data ?? [];
   const parentLibraryEntries = allLibraryEntries.filter((item) => item.season_number === null);
@@ -118,6 +121,7 @@ function App() {
 
   return (
     <div className="appShell">
+      {backgroundFetchCount > 0 && <BackgroundRefreshIndicator />}
       <aside className="sidebar" aria-label="Plot 탐색">
         <button className="brandButton" onClick={() => navigate({ kind: "home" })} type="button">
           Plot
@@ -215,7 +219,7 @@ function App() {
                 : navigate(detailScreenForItem(nextEntry), true)}
             />
           )}
-          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <Notice state="loading">상세 정보를 불러오는 중입니다.</Notice>}
+          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <DetailSkeleton />}
           {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
           {screen.kind === "catalog" && catalogExisting && (
             <DetailScreen

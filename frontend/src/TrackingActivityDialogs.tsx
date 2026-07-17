@@ -87,7 +87,7 @@ export function EpisodeWatchDialog({
                   <span>{watch.playthrough > 1 ? `${watch.playthrough}회차 기록` : "첫 회차 기록"}</span>
                 </div>
                 <div className="episodeWatchHistoryActions">
-                  <IconButton disabled={deleteMutation.isPending} label="시청 기록 삭제" onClick={() => deleteMutation.mutate(watch.id)} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
+                  <IconButton disabled={deleteMutation.isPending} label="시청 기록 삭제" loading={deleteMutation.isPending && deleteMutation.variables === watch.id} loadingLabel="시청 기록 삭제 중" onClick={() => deleteMutation.mutate(watch.id)} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
                 </div>
               </li>
           ))}
@@ -105,7 +105,7 @@ export function EpisodeWatchDialog({
         <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
         <div className="episodeWatchAddControls">
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton className="primaryButton" disabled={createMutation.isPending || !isCompleteWatchDateTime(watchedAt)} type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
+          <ActionButton className="primaryButton" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}
@@ -228,6 +228,8 @@ export function ActivityHistoryDialog({
               <IconButton
                 disabled={deleteMutation.isPending}
                 label={`${activityEventText(event, item)} 삭제`}
+                loading={deleteMutation.isPending && deleteMutation.variables === event.id}
+                loadingLabel={`${activityEventText(event, item)} 삭제 중`}
                 onClick={() => deleteMutation.mutate(event.id)}
               >
                 <FontAwesomeIcon icon={faTrashCan} />

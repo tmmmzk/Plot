@@ -1,8 +1,12 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+import { LoadingSpinner } from "./LoadingSpinner";
 
 type ActionButtonSize = "default" | "compact" | "large";
 
 type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  loading?: boolean;
+  loadingLabel?: ReactNode;
   size?: ActionButtonSize;
 };
 
@@ -12,7 +16,21 @@ const sizeClassNames: Record<ActionButtonSize, string> = {
   large: "actionButtonLarge"
 };
 
-export function ActionButton({ className = "", size = "default", type = "button", ...props }: ActionButtonProps) {
+export function ActionButton({
+  children,
+  className = "",
+  disabled,
+  loading = false,
+  loadingLabel,
+  size = "default",
+  type = "button",
+  ...props
+}: ActionButtonProps) {
   const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
-  return <button className={classes} type={type} {...props} />;
+  return (
+    <button aria-busy={loading || undefined} className={classes} data-loading={loading || undefined} disabled={disabled || loading} type={type} {...props}>
+      {loading && <LoadingSpinner className="actionButtonLoadingSpinner" />}
+      <span className="actionButtonContent">{loading && loadingLabel !== undefined ? loadingLabel : children}</span>
+    </button>
+  );
 }

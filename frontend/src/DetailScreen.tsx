@@ -2,7 +2,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
   faCalendarDays,
-  faCircleNotch,
   faEye,
   faHourglassHalf,
   faPenToSquare,
@@ -65,7 +64,7 @@ import type {
   StructureItem,
   UserPreferences
 } from "./types";
-import { ActionButton, IconButton, Notice } from "./ui";
+import { ActionButton, DetailSkeleton, FactsSkeleton, IconButton, LoadingSpinner, Notice, StructureSkeleton } from "./ui";
 
 export function DetailScreen({
   entryId,
@@ -175,11 +174,7 @@ export function DetailScreen({
   }, [deletedEntryIds, isSeasonDetail, item, requestedSeasonNumber, trackingsQuery.data]);
 
   if (itemQuery.isLoading) {
-    return (
-      <section className="pageScreen">
-        <Notice state="loading">상세 정보를 불러오는 중입니다.</Notice>
-      </section>
-    );
+    return <DetailSkeleton />;
   }
 
   if (itemQuery.error || !item) {
@@ -194,6 +189,7 @@ export function DetailScreen({
   const selectedSeason = isSeasonDetail
     ? structure?.groups.find((group) => group.id === effectiveGroup)
     : undefined;
+  const seasonMetadataLoading = isSeasonDetail && baseStructureQuery.isLoading && !selectedSeason;
   const seasonMetadata: LibraryItem = isSeasonDetail ? {
     ...item,
     title: `${item.title} · ${selectedSeason?.title || `시즌 ${requestedSeasonNumber}`}`,
@@ -241,8 +237,8 @@ export function DetailScreen({
               ? <StatusControls entry={latest} onEdit={() => openTrackingEditor(latest)} />
               : isSeasonDetail && <ActionButton onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>}
             {isRefreshableProvider(item.provider) && (
-              <IconButton className="metadataRefreshButton" disabled={refreshMutation.isPending} label="작품 정보 새로 고침" onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침">
-                <FontAwesomeIcon icon={faRotate} spin={refreshMutation.isPending} />
+              <IconButton className="metadataRefreshButton" label="작품 정보 새로 고침" loading={refreshMutation.isPending} loadingLabel="작품 정보 새로 고침 중" onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침">
+                <FontAwesomeIcon icon={faRotate} />
               </IconButton>
             )}
           </>
@@ -312,18 +308,20 @@ export function DetailScreen({
         <div className="detailAside">
           <section className="factsSection detailSection">
             <h2>작품 정보</h2>
-            <dl className="factList">
-              {detailRows.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
+            {seasonMetadataLoading ? <FactsSkeleton rows={7} /> : (
+              <dl className="factList">
+                {detailRows.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>공급자</dt>
+                  <dd>{item.external_url ? <a href={item.external_url} rel="noreferrer" target="_blank">{providerNames[item.provider] ?? item.provider}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : providerNames[item.provider] ?? item.provider}</dd>
                 </div>
-              ))}
-              <div>
-                <dt>공급자</dt>
-                <dd>{item.external_url ? <a href={item.external_url} rel="noreferrer" target="_blank">{providerNames[item.provider] ?? item.provider}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : providerNames[item.provider] ?? item.provider}</dd>
-              </div>
-            </dl>
+              </dl>
+            )}
           </section>
         </div>
 
@@ -405,7 +403,7 @@ function DetailStructureSection({
   useEffect(() => setSelectedEpisode(null), [seasonNumber]);
 
   if (loading && !structure) {
-    return <section className="detailStructureSection"><Notice state="loading">작품 구성을 불러오는 중입니다</Notice></section>;
+    return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail={seasonDetail} />;
   }
   if (error && !structure) {
     return <section className="detailStructureSection"><Notice state="error">{error}</Notice></section>;
@@ -452,7 +450,7 @@ function DetailStructureSection({
       {(!!structure.groups.length || !!structure.items.length) && (
         <div className="structureBlock">
           <div className="structureHeading">
-            <h2>{itemLabel}{fetching && <FontAwesomeIcon className="structureLoadingIcon" icon={faCircleNotch} spin />}</h2>
+            <h2>{itemLabel}{fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}</h2>
             {!!structure.groups.length && (
               <select aria-label="시즌 선택" onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
                 {structure.groups.map((group) => <option key={group.id} value={group.id}>{group.title}{group.item_count !== null ? ` · ${group.item_count}` : ""}</option>)}

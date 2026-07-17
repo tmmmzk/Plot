@@ -17,7 +17,7 @@ import { DialogFrame } from "./DialogFrame";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "./Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "./types";
-import { ActionButton, FormField, IconButton, Notice, SettingsSection } from "./ui";
+import { ActionButton, FormField, IconButton, Notice, PasskeyListSkeleton, SecuritySummarySkeleton, SettingsSection } from "./ui";
 
 type SecurityAction =
   | { kind: "totp-setup" }
@@ -183,7 +183,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
         headingActions={status?.totp_enabled && <span className="securityBadge">사용 중</span>}
         title="2단계 인증"
       >
-        {securityQuery.isLoading ? <span className="settingsMuted">보안 설정을 불러오는 중…</span> : status?.totp_enabled ? (
+        {securityQuery.isLoading ? <SecuritySummarySkeleton /> : status?.totp_enabled ? (
           <>
             <p className="settingsMuted">남은 복구 코드 {status.recovery_codes_remaining}개</p>
             <div className="securitySectionActions">
@@ -206,13 +206,15 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
           </ActionButton>
         </div>
         <div className="passkeyList">
+          {securityQuery.isLoading && <PasskeyListSkeleton rows={2} />}
           {status?.passkeys.map((passkey) => (
             <div className="passkeyRow" key={passkey.id}>
               <span className="passkeyIcon"><FontAwesomeIcon icon={faKey} /></span>
               <div><strong>{passkey.name}</strong><span>{new Date(passkey.created_at).toLocaleDateString()} 등록{passkey.last_used_at ? ` · 최근 사용 ${new Date(passkey.last_used_at).toLocaleDateString()}` : ""}</span></div>
               <IconButton
                 label={`${passkey.name} 삭제`}
-                disabled={passkeyDeleteMutation.isPending && passkeyDeleteMutation.variables?.id === passkey.id}
+                loading={passkeyDeleteMutation.isPending && passkeyDeleteMutation.variables?.id === passkey.id}
+                loadingLabel={`${passkey.name} 삭제 중`}
                 onClick={() => requestAction({ kind: "passkey-delete", passkey })}
               ><FontAwesomeIcon icon={faTrashCan} /></IconButton>
             </div>
@@ -246,7 +248,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                     {confirmMutation.error && <Notice state="error">{confirmMutation.error.message}</Notice>}
                     <div className="securityDialogActions">
                       <ActionButton data-dialog-close type="button">취소</ActionButton>
-                      <ActionButton className="primaryButton" disabled={!setupCode || confirmMutation.isPending} type="submit">{confirmMutation.isPending ? "확인하는 중" : "설정 완료"}</ActionButton>
+                      <ActionButton className="primaryButton" disabled={!setupCode} loading={confirmMutation.isPending} type="submit">{confirmMutation.isPending ? "확인하는 중" : "설정 완료"}</ActionButton>
                     </div>
                   </div>
                 </form>
@@ -259,7 +261,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {recoveryMutation.error && <Notice state="error">{recoveryMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="primaryButton" data-dialog-initial-focus disabled={recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()}>{recoveryMutation.isPending ? "발급하는 중" : "재발급"}</ActionButton>
+                  <ActionButton className="primaryButton" data-dialog-initial-focus loading={recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()}>{recoveryMutation.isPending ? "발급하는 중" : "재발급"}</ActionButton>
                 </div>
               </div>
             )}
@@ -281,7 +283,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {disableMutation.error && <Notice state="error">{disableMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="dangerButton" data-dialog-initial-focus disabled={disableMutation.isPending} onClick={() => disableMutation.mutate()}>{disableMutation.isPending ? "끄는 중" : "2단계 인증 끄기"}</ActionButton>
+                  <ActionButton className="dangerButton" data-dialog-initial-focus loading={disableMutation.isPending} onClick={() => disableMutation.mutate()}>{disableMutation.isPending ? "끄는 중" : "2단계 인증 끄기"}</ActionButton>
                 </div>
               </div>
             )}
@@ -293,7 +295,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="primaryButton" disabled={!passkeyName.trim() || passkeyMutation.isPending} type="submit">{passkeyMutation.isPending ? "등록하는 중" : "패스키 등록"}</ActionButton>
+                  <ActionButton className="primaryButton" disabled={!passkeyName.trim()} loading={passkeyMutation.isPending} type="submit">{passkeyMutation.isPending ? "등록하는 중" : "패스키 등록"}</ActionButton>
                 </div>
               </form>
             )}
@@ -304,7 +306,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {passkeyDeleteMutation.error && <Notice state="error">{passkeyDeleteMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="dangerButton" data-dialog-initial-focus disabled={passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(dialog.passkey)}>{passkeyDeleteMutation.isPending ? "삭제하는 중" : "패스키 삭제"}</ActionButton>
+                  <ActionButton className="dangerButton" data-dialog-initial-focus loading={passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(dialog.passkey)}>{passkeyDeleteMutation.isPending ? "삭제하는 중" : "패스키 삭제"}</ActionButton>
                 </div>
               </div>
             )}

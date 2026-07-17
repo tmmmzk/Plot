@@ -22,7 +22,7 @@ import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } f
 import { PosterCardTitle, PosterGrid, PosterShelf, PosterTrackingSummary } from "./PosterCards";
 import { AddTrackingDialog } from "./TrackingDialogs";
 import type { LibraryItem, MediaStructure, MediaType, SearchResult, UserPreferences, UserPreferencesPatch } from "./types";
-import { ActionButton, Notice, PageHeading } from "./ui";
+import { ActionButton, Notice, PageHeading, PosterShelfSkeleton, SearchResultsSkeleton } from "./ui";
 
 function LibraryViewControls({
   duplicateDisplay,
@@ -87,10 +87,10 @@ export function CategoryScreen({
     <section className="pageScreen">
       <PageHeading
         actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={setSortBy} />}
-        subtitle={duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
+        subtitle={loading ? "라이브러리를 불러오는 중" : duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
         title={getMediaTypeLabel(mediaType)}
       />
-      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다.</Notice>}
+      {loading && <PosterShelfSkeleton count={10} layout="grid" showStatusMetadata />}
       {!loading && !allOfType.length && <Notice>아직 항목이 없습니다</Notice>}
       {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
         <PosterShelf
@@ -199,8 +199,7 @@ export function TVSeriesScreen({
         subtitle={loadingStructures ? "시리즈 정보를 확인하는 중" : `${visibleSeriesCount}개 작품 · ${seasonCount}개 시즌`}
         title="TV 시리즈"
       />
-      {loading && <Notice state="loading">라이브러리를 불러오는 중입니다.</Notice>}
-      {!loading && loadingStructures && <Notice state="loading">TV 시즌 정보를 불러오는 중입니다.</Notice>}
+      {(loading || loadingStructures) && <PosterShelfSkeleton count={10} layout="grid" seasonBadge showStatusMetadata />}
       {structureError && <Notice state="error">{structureError.message}</Notice>}
       {!loading && !loadingStructures && !structureError && !visibleSeriesCount && <Notice>표시할 TV 시리즈가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
@@ -310,8 +309,8 @@ export function SearchScreen({
 
   return (
     <section className="pageScreen searchResultsScreen">
-      <PageHeading subtitle={`${scopeLabel} 검색 · ${results.length}개 결과`} title={query} />
-      {searchQuery.isLoading && <Notice state="loading">검색 중입니다</Notice>}
+      <PageHeading subtitle={searchQuery.isLoading ? `${scopeLabel} 검색 중` : `${scopeLabel} 검색 · ${results.length}개 결과`} title={query} />
+      {searchQuery.isLoading && <SearchResultsSkeleton count={8} />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}</Notice>}
       {!!searchQuery.data?.problems.length && (
         <Notice state="warning">{searchQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>

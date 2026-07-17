@@ -12,7 +12,7 @@ import {
 import { DialogFrame } from "./DialogFrame";
 import { useToast } from "./Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "./types";
-import { ActionButton, FormField, Notice, SettingsSection, Switch } from "./ui";
+import { ActionButton, FormField, ManagedUsersSkeleton, Notice, SettingsSection, Switch } from "./ui";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
   owner: "소유자",
@@ -116,7 +116,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
         )}
         title="사용자"
       >
-        {usersQuery.isLoading && <Notice state="loading">사용자를 불러오는 중입니다</Notice>}
+        {usersQuery.isLoading && <ManagedUsersSkeleton rows={4} />}
         {usersQuery.error && <Notice state="error">{usersQuery.error.message}</Notice>}
         {!!usersQuery.data?.length && (
           <ul className="managedUserList">
@@ -238,7 +238,7 @@ function ManagedUserCreateDialog({
         {error && <Notice state="error">{error}</Notice>}
         <div className="managedUserDialogActions">
           <ActionButton data-dialog-close type="button">취소</ActionButton>
-          <ActionButton className="primaryButton" disabled={pending || !username.trim() || !email.trim() || !passwordsMatch || !currentPassword} type="submit">
+          <ActionButton className="primaryButton" disabled={!username.trim() || !email.trim() || !passwordsMatch || !currentPassword} loading={pending} type="submit">
             {pending ? "추가하는 중" : "사용자 추가"}
           </ActionButton>
         </div>
@@ -386,7 +386,7 @@ function ManagedUserEditForm({
         </ActionButton>
         <div className="managedUserDialogActions">
           <ActionButton data-dialog-close type="button">취소</ActionButton>
-          <ActionButton className="primaryButton" disabled={updatePending || !hasAccountChanges || !currentPassword} type="submit">
+          <ActionButton className="primaryButton" disabled={!hasAccountChanges || !currentPassword} loading={updatePending} type="submit">
             {updatePending ? "저장하는 중" : "변경 저장"}
           </ActionButton>
         </div>
@@ -440,7 +440,7 @@ function ManagedUserPasswordForm({
 
       <div className="managedUserDialogActions managedUserPasswordActions">
         <ActionButton data-dialog-close type="button">취소</ActionButton>
-        <ActionButton className="primaryButton" disabled={pending || !passwordsMatch || !currentPassword} type="submit">
+        <ActionButton className="primaryButton" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
           {pending ? "재설정하는 중" : resetSecurity ? "비밀번호 및 인증 수단 재설정" : "비밀번호 재설정"}
         </ActionButton>
       </div>
