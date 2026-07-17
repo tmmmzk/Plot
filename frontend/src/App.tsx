@@ -1,26 +1,51 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
-import { ApiError, getMe, getPreferences, listLibrary } from "./api";
+import { ApiError, getAppBootstrap, getMe, getPreferences, listLibrary } from "./api";
 import { SidebarProfile, TopSearchBar } from "./AppChrome";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "./AuthScreen";
 import { defaultPreferences, getLatestEntriesByMedia, getMediaCounts, mediaTypes } from "./media";
-import { HomeScreen } from "./HomeScreen";
-import { CategoryScreen, SearchScreen, TVSeriesScreen } from "./LibraryScreens";
-import { CatalogDetailScreen } from "./CatalogDetailScreen";
-import { DetailScreen } from "./DetailScreen";
 import { detailScreenForItem, useScreenNavigation } from "./routing";
-import { SettingsScreen } from "./SettingsScreen";
-import { StatsScreen } from "./StatsScreen";
-import type { LibraryItem, MediaType, SearchResult } from "./types";
-import { BackgroundRefreshIndicator, DetailSkeleton, Notice } from "./ui";
+import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "./types";
+import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "./ui";
+
+const HomeScreen = lazy(() => import("./HomeScreen").then((module) => ({ default: module.HomeScreen })));
+const libraryScreens = () => import("./LibraryScreens");
+const CategoryScreen = lazy(() => libraryScreens().then((module) => ({ default: module.CategoryScreen })));
+const SearchScreen = lazy(() => libraryScreens().then((module) => ({ default: module.SearchScreen })));
+const TVSeriesScreen = lazy(() => libraryScreens().then((module) => ({ default: module.TVSeriesScreen })));
+const CatalogDetailScreen = lazy(() => import("./CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
+const DetailScreen = lazy(() => import("./DetailScreen").then((module) => ({ default: module.DetailScreen })));
+const SettingsScreen = lazy(() => import("./SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
+const StatsScreen = lazy(() => import("./StatsScreen").then((module) => ({ default: module.StatsScreen })));
 
 function App() {
-  const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe });
-  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: listLibrary, enabled: !!meQuery.data });
-  const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, enabled: !!meQuery.data });
+  const bootstrapQuery = useQuery<AppBootstrap | null>({
+    queryKey: ["bootstrap"],
+    queryFn: () => getAppBootstrap()
+  });
+
+  if (bootstrapQuery.isPending || bootstrapQuery.isFetching && !bootstrapQuery.data) {
+    return <BootScreen />;
+  }
+
+  if (bootstrapQuery.error && (!(bootstrapQuery.error instanceof ApiError) || bootstrapQuery.error.status !== 401)) {
+    return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => bootstrapQuery.refetch()} />;
+  }
+
+  if (!bootstrapQuery.data) {
+    return <AuthScreen />;
+  }
+
+  return <AuthenticatedApp initialData={bootstrapQuery.data} />;
+}
+
+function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
+  const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe, initialData: initialData.user });
+  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: ({ signal }) => listLibrary(signal), initialData: initialData.library });
+  const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, initialData: initialData.preferences });
   const backgroundFetchCount = useIsFetching({
     predicate: (query) => query.state.fetchStatus === "fetching" && query.state.dataUpdatedAt > 0
   });
@@ -73,21 +98,9 @@ function App() {
     }
   }, [catalogExisting, navigate, screen]);
 
-  if (meQuery.isLoading) {
-    return <BootScreen />;
-  }
-
-  if (meQuery.error && (!(meQuery.error instanceof ApiError) || meQuery.error.status !== 401)) {
-    return <ServiceErrorScreen message={meQuery.error.message} onRetry={() => meQuery.refetch()} />;
-  }
-
-  if (!meQuery.data) {
-    return <AuthScreen />;
-  }
-
   const preferences = preferencesQuery.data ?? defaultPreferences;
   const counts = getMediaCounts(library);
-  const openDetail = (entryId: number, entry?: LibraryItem) => {
+  const openDetail = (entryId: number, entry?: LibrarySummary) => {
     const target = entry ?? allLibraryEntries.find((item) => item.id === entryId);
     navigate(target ? detailScreenForItem(target) : { kind: "detail", entryId });
   };
@@ -177,70 +190,72 @@ function App() {
           onSearch={(query, mediaType) => navigate({ kind: "search", query, mediaType })}
         />
         <div className="screenFrame">
-          {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={allLibraryEntries.filter((item) => item.season_number !== null)} onOpenDetail={openDetail} />}
-          {screen.kind === "category" && (
-            <CategoryScreen library={parentLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
-          )}
-          {screen.kind === "tv-series" && (
-            <TVSeriesScreen
-              library={allLibraryEntries}
-              loading={libraryQuery.isLoading}
-              preferences={preferences}
-              onOpenSeason={(item, season) => navigate({ ...detailScreenForItem(item), season })}
-            />
-          )}
-          {screen.kind === "search" && (
-            <SearchScreen
-              library={library}
-              mediaType={screen.mediaType}
-              preferences={preferences}
-              query={screen.query}
-              onOpenCatalog={openCatalog}
-              onOpenDetail={openDetail}
-            />
-          )}
-          {screen.kind === "catalog" && !catalogExisting && (
-            <CatalogDetailScreen
-              library={library}
-              preferences={preferences}
-              result={screen.result}
-              onOpenDetail={openDetail}
-            />
-          )}
-          {screen.kind === "detail" && detailEntry && (
-            <DetailScreen
-              entryId={detailEntry.id}
-              initialSeason={screen.season}
-              preferences={preferences}
-              onOpenCatalog={openCatalog}
-              onSeasonChanged={(season) => navigate({ ...detailScreenForItem(detailEntry), season })}
-              onEntryChanged={(nextEntry) => nextEntry === null
-                ? navigate({ kind: "home" }, true)
-                : navigate(detailScreenForItem(nextEntry), true)}
-            />
-          )}
-          {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <DetailSkeleton />}
-          {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
-          {screen.kind === "catalog" && catalogExisting && (
-            <DetailScreen
-              entryId={catalogExisting.id}
-              preferences={preferences}
-              onOpenCatalog={openCatalog}
-              onSeasonChanged={(season) => navigate({ ...detailScreenForItem(catalogExisting), season })}
-              onEntryChanged={(nextEntry) => nextEntry === null
-                ? navigate({ kind: "home" }, true)
-                : navigate(detailScreenForItem(nextEntry), true)}
-            />
-          )}
-          {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={parentLibraryEntries} />}
-          {screen.kind === "settings" && (
-            <SettingsScreen
-              activeTab={screen.tab}
-              preferences={preferences}
-              user={meQuery.data}
-              onTabChange={(tab) => navigate({ kind: "settings", tab })}
-            />
-          )}
+          <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
+            {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={allLibraryEntries.filter((item) => item.season_number !== null)} onOpenDetail={openDetail} />}
+            {screen.kind === "category" && (
+              <CategoryScreen library={parentLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
+            )}
+            {screen.kind === "tv-series" && (
+              <TVSeriesScreen
+                library={allLibraryEntries}
+                loading={libraryQuery.isLoading}
+                preferences={preferences}
+                onOpenSeason={(item, season) => navigate({ ...detailScreenForItem(item), season })}
+              />
+            )}
+            {screen.kind === "search" && (
+              <SearchScreen
+                library={library}
+                mediaType={screen.mediaType}
+                preferences={preferences}
+                query={screen.query}
+                onOpenCatalog={openCatalog}
+                onOpenDetail={openDetail}
+              />
+            )}
+            {screen.kind === "catalog" && !catalogExisting && (
+              <CatalogDetailScreen
+                library={library}
+                preferences={preferences}
+                result={screen.result}
+                onOpenDetail={openDetail}
+              />
+            )}
+            {screen.kind === "detail" && detailEntry && (
+              <DetailScreen
+                entryId={detailEntry.id}
+                initialSeason={screen.season}
+                preferences={preferences}
+                onOpenCatalog={openCatalog}
+                onSeasonChanged={(season) => navigate({ ...detailScreenForItem(detailEntry), season })}
+                onEntryChanged={(nextEntry) => nextEntry === null
+                  ? navigate({ kind: "home" }, true)
+                  : navigate(detailScreenForItem(nextEntry), true)}
+              />
+            )}
+            {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <DetailSkeleton />}
+            {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
+            {screen.kind === "catalog" && catalogExisting && (
+              <DetailScreen
+                entryId={catalogExisting.id}
+                preferences={preferences}
+                onOpenCatalog={openCatalog}
+                onSeasonChanged={(season) => navigate({ ...detailScreenForItem(catalogExisting), season })}
+                onEntryChanged={(nextEntry) => nextEntry === null
+                  ? navigate({ kind: "home" }, true)
+                  : navigate(detailScreenForItem(nextEntry), true)}
+              />
+            )}
+            {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={parentLibraryEntries} />}
+            {screen.kind === "settings" && (
+              <SettingsScreen
+                activeTab={screen.tab}
+                preferences={preferences}
+                user={meQuery.data}
+                onTabChange={(tab) => navigate({ kind: "settings", tab })}
+              />
+            )}
+          </Suspense>
         </div>
       </main>
     </div>

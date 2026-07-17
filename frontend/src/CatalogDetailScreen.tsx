@@ -14,7 +14,7 @@ import {
   hasGameTimeToBeat
 } from "./MediaOverview";
 import { AddTrackingDialog } from "./TrackingDialogs";
-import type { LibraryItem, SearchResult, UserPreferences } from "./types";
+import type { LibrarySummary, SearchResult, UserPreferences } from "./types";
 import { ActionButton, DetailSkeleton, Notice } from "./ui";
 
 export function CatalogDetailScreen({
@@ -23,8 +23,8 @@ export function CatalogDetailScreen({
   preferences,
   result
 }: {
-  library: LibraryItem[];
-  onOpenDetail: (entryId: number, entry?: LibraryItem) => void;
+  library: LibrarySummary[];
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   preferences: UserPreferences;
   result: SearchResult;
 }) {
@@ -32,7 +32,7 @@ export function CatalogDetailScreen({
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const detailQuery = useQuery({
     queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type],
-    queryFn: () => getCatalogDetail(result),
+    queryFn: ({ signal }) => getCatalogDetail(result, signal),
     staleTime: mediaClientCacheTtl(result.metadata),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });

@@ -26,6 +26,14 @@
   font-size: 22px;
 }
 
+.screenCodeLoading {
+  display: grid;
+  min-height: calc(100dvh - 96px);
+  place-items: center;
+  color: var(--muted);
+  font-size: 24px;
+}
+
 .statsDonutGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

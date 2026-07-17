@@ -18,6 +18,7 @@ import type {
   HomeSectionKey,
   HomeSectionPreference,
   LibraryItem,
+  LibrarySummary,
   MediaMetadata,
   MediaType,
   Provider,
@@ -168,15 +169,15 @@ export const emptyMediaMetadata: MediaMetadata = {
 };
 
 
-export function getMediaCounts(library: LibraryItem[]) {
+export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
     counts[type.value] = library.filter((item) => item.media_type === type.value).length;
     return counts;
   }, {});
 }
 
-export function getHomeSectionItems(library: LibraryItem[], section: HomeSectionPreference) {
-  const byUpdated = (items: LibraryItem[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
+export function getHomeSectionItems(library: LibrarySummary[], section: HomeSectionPreference) {
+  const byUpdated = (items: LibrarySummary[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
   if (section.key === "in_progress" || section.key === "planned" || section.key === "completed") {
     return byUpdated(library.filter((item) => item.status === section.key));
   }
@@ -193,8 +194,8 @@ export function getHomeSectionLabel(key: HomeSectionKey) {
   return homeSectionOptions.find((option) => option.key === key)?.label ?? key;
 }
 
-export function getLatestEntriesByMedia(entries: LibraryItem[]) {
-  const latestByMedia = new Map<number, LibraryItem>();
+export function getLatestEntriesByMedia(entries: LibrarySummary[]) {
+  const latestByMedia = new Map<number, LibrarySummary>();
   entries.forEach((entry) => {
     const current = latestByMedia.get(entry.media_id);
     const isLaterTracking = !current
@@ -210,7 +211,7 @@ export function getLatestEntriesByMedia(entries: LibraryItem[]) {
   return [...latestByMedia.values()];
 }
 
-export function getTrackingNumbers(entries: LibraryItem[]) {
+export function getTrackingNumbers(entries: LibrarySummary[]) {
   const numbers = new Map<number, number>();
   entries.forEach((entry) => numbers.set(entry.id, entry.playthrough || entry.repeats || 1));
   return numbers;
@@ -262,7 +263,7 @@ export function getStatusIcon(status: string) {
   }[status] ?? faCircleQuestion;
 }
 
-export function getPosterDate(item: LibraryItem, preferences: UserPreferences) {
+export function getPosterDate(item: LibrarySummary, preferences: UserPreferences) {
   if (item.status === "completed") {
     return item.finished_on_unknown ? "" : formatDate(item.finished_on ?? item.updated_at, preferences);
   }
@@ -316,7 +317,7 @@ export function relatedToSearchResult(related: RelatedMedia, provider: string): 
   };
 }
 
-export function getProgressUnit(item: Pick<LibraryItem, "media_type" | "progress_unit">) {
+export function getProgressUnit(item: Pick<LibrarySummary, "media_type" | "progress_unit">) {
   const fallbackUnits: Record<string, LibraryItem["progress_unit"]> = {
     movie: "item",
     tv: "episode",
@@ -340,7 +341,7 @@ export function getProgressUnit(item: Pick<LibraryItem, "media_type" | "progress
   return labels[unit];
 }
 
-export function getProgressText(item: LibraryItem) {
+export function getProgressText(item: LibrarySummary) {
   const unit = getProgressUnit(item);
   if (item.media_type === "game" && item.total === null) {
     return formatHours(item.progress);
@@ -351,7 +352,7 @@ export function getProgressText(item: LibraryItem) {
   return `${unit} ${item.progress}`;
 }
 
-export function getRecordProgressText(item: LibraryItem) {
+export function getRecordProgressText(item: LibrarySummary) {
   const unit = getProgressUnit(item);
   if (item.total !== null) {
     return `${unit} ${item.progress} / ${item.total}`;
@@ -359,7 +360,7 @@ export function getRecordProgressText(item: LibraryItem) {
   return `${unit} ${item.progress}`;
 }
 
-export function getSeasonTrackingSummary(item: LibraryItem) {
+export function getSeasonTrackingSummary(item: LibrarySummary) {
   const status = getStatusLabel(item.status);
   if (item.status === "planned" || item.status === "completed" || item.progress <= 0) {
     return status;
@@ -367,7 +368,7 @@ export function getSeasonTrackingSummary(item: LibraryItem) {
   return `${status} · ${getRecordProgressText(item)}`;
 }
 
-export function getPosterSummaryText(item: LibraryItem, trackingNumber?: number) {
+export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number) {
   const trackingPrefix = item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1
     ? `${trackingNumber}회차 · `
     : "";
@@ -384,7 +385,7 @@ export function getRecordSectionLabel(mediaType: string) {
   return "시청 기록";
 }
 
-export function getShortProgress(item: LibraryItem) {
+export function getShortProgress(item: LibrarySummary) {
   if (item.status === "planned" && item.progress === 0) {
     return statusLabels.planned;
   }
@@ -394,7 +395,7 @@ export function getShortProgress(item: LibraryItem) {
   return getProgressText(item);
 }
 
-export function getProgressPercent(item: LibraryItem) {
+export function getProgressPercent(item: LibrarySummary) {
   if (!item.total) {
     return item.status === "completed" ? 100 : 0;
   }

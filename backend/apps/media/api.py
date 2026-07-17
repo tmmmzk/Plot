@@ -129,6 +129,36 @@ class LibraryItemOut(Schema):
     synced_season_count: int = 0
 
 
+class LibrarySummaryOut(Schema):
+    id: int
+    media_id: int
+    slug: str
+    title: str
+    media_type: str
+    status: str
+    progress: float
+    total: int | None
+    score: float | None
+    repeats: int
+    playthrough: int
+    started_on: date | None
+    finished_on: date | None
+    started_on_unknown: bool
+    finished_on_unknown: bool
+    created_at: datetime
+    updated_at: datetime
+    release_year: int | None
+    poster_url: str
+    provider: str
+    provider_id: str
+    season_number: int | None
+    season_title: str
+    season_poster_url: str
+    media_status: str
+    release_date: str
+    progress_unit: str
+
+
 class SearchResultOut(Schema):
     provider_key: str
     provider_name: str
@@ -204,6 +234,16 @@ class MediaStructureOut(Schema):
     groups: list[StructureGroupOut]
     items: list[StructureItemOut]
     related: list[RelatedMediaOut]
+
+
+class LibraryStructureBatchItemOut(Schema):
+    entry_id: int
+    structure: MediaStructureOut | None = None
+    error: str = ""
+
+
+class LibraryStructuresOut(Schema):
+    results: list[LibraryStructureBatchItemOut]
 
 
 class DeleteResponseOut(Schema):
@@ -326,6 +366,14 @@ def metadata_from_media(media: MediaItem) -> dict[str, Any]:
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     return normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
+
+
+def summary_metadata_from_media(media: MediaItem) -> dict[str, Any]:
+    metadata = media.metadata or {}
+    normalized = metadata.get("normalized")
+    if isinstance(normalized, dict):
+        return normalized
+    return metadata_from_media(media)
 
 
 def metadata_age_seconds(value: Any) -> float | None:
@@ -494,6 +542,40 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         **media_metadata,
+    }
+
+
+def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    media = entry.media
+    metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
+    return {
+        "id": entry.id,
+        "media_id": entry.media_id,
+        "slug": media.slug,
+        "title": clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "progress": activity_value(entry.progress),
+        "total": entry.total,
+        "score": float(entry.score) if entry.score is not None else None,
+        "repeats": max(entry.repeats, 1),
+        "playthrough": entry.playthrough,
+        "started_on": entry.started_on,
+        "finished_on": entry.finished_on,
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+        "release_year": media.release_year,
+        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "provider": media.primary_provider,
+        "provider_id": media.primary_provider_id,
+        "season_number": entry.season_number,
+        "season_title": entry.season_title,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "media_status": str(metadata.get("media_status") or ""),
+        "release_date": str(metadata.get("release_date") or ""),
+        "progress_unit": str(metadata.get("progress_unit") or "item"),
     }
 
 
@@ -1233,14 +1315,60 @@ def create_initial_tv_season(parent: TrackingEntry, payload: AddLibraryItemIn) -
     )
 
 
-@router.get("/library", response=list[LibraryItemOut], auth=django_auth)
+def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
+    metadata = entry.media.metadata or {}
+    revision = str(metadata.get("detail_refreshed_at") or "")
+    structure = fetch_provider_structure(
+        entry.media.primary_provider,
+        entry.media.primary_provider_id,
+        entry.media.media_type,
+        group=group[:40],
+        cache_revision=revision,
+    )
+    return public_image_payload(structure)
+
+
+@router.get("/library", response=list[LibrarySummaryOut], auth=django_auth)
 def library(request):
     entries = (
         TrackingEntry.objects.filter(user=request.user)
         .select_related("media")
         .order_by("media__title", "playthrough", "id")
     )
-    return [entry_payload(entry) for entry in entries]
+    metadata_by_media: dict[int, dict[str, Any]] = {}
+    payloads = []
+    for entry in entries:
+        if entry.media_id not in metadata_by_media:
+            metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
+        source_metadata = metadata_by_media[entry.media_id]
+        payloads.append(library_summary_payload(entry, source_metadata))
+    return payloads
+
+
+@router.get("/library/structures", response=LibraryStructuresOut, auth=django_auth)
+def library_structures(request, entry_ids: str):
+    try:
+        requested_ids = list(dict.fromkeys(int(value) for value in entry_ids.split(",") if value.strip()))
+    except ValueError as exc:
+        raise HttpError(400, "Invalid library entry IDs") from exc
+    if not requested_ids or len(requested_ids) > 100 or any(entry_id < 1 for entry_id in requested_ids):
+        raise HttpError(400, "Between 1 and 100 library entry IDs are required")
+
+    entries = {
+        entry.id: entry
+        for entry in TrackingEntry.objects.filter(id__in=requested_ids, user=request.user).select_related("media")
+    }
+    results = []
+    for entry_id in requested_ids:
+        entry = entries.get(entry_id)
+        if entry is None:
+            results.append({"entry_id": entry_id, "error": "작품을 찾지 못했습니다"})
+            continue
+        try:
+            results.append({"entry_id": entry_id, "structure": structure_payload(entry)})
+        except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+            results.append({"entry_id": entry_id, "error": "작품의 시리즈 정보를 불러오지 못했습니다"})
+    return {"results": results}
 
 
 @router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
@@ -1284,19 +1412,10 @@ def library_structure(request, entry_id: int, group: str = ""):
         id=entry_id,
         user=request.user,
     )
-    metadata = entry.media.metadata or {}
-    revision = str(metadata.get("detail_refreshed_at") or "")
     try:
-        structure = fetch_provider_structure(
-            entry.media.primary_provider,
-            entry.media.primary_provider_id,
-            entry.media.media_type,
-            group=group[:40],
-            cache_revision=revision,
-        )
+        return structure_payload(entry, group)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
-    return public_image_payload(structure)
 
 
 @router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)

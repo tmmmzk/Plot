@@ -1,11 +1,14 @@
 import type {
   AddLibraryPayload,
+  AppBootstrap,
   AuthPoster,
   AuthPosterManifest,
   CatalogDetail,
   DataImportResult,
   EpisodeWatch,
   LibraryItem,
+  LibraryStructuresResponse,
+  LibrarySummary,
   MediaStructure,
   MediaType,
   LoginResult,
@@ -66,26 +69,36 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
     headers.set("Content-Type", "application/json");
   }
 
-  const timeoutController = options.signal ? null : new AbortController();
-  const timeout = timeoutController ? window.setTimeout(() => timeoutController.abort(), timeoutMs) : null;
+  const requestController = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => requestController.abort(options.signal?.reason);
+  if (options.signal?.aborted) {
+    abortFromCaller();
+  } else {
+    options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+  }
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    requestController.abort();
+  }, timeoutMs);
   let response: Response;
   try {
     response = await fetch(path, {
       ...options,
       method,
       headers,
-      signal: options.signal ?? timeoutController?.signal,
+      signal: requestController.signal,
       credentials: "include"
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
+      if (options.signal?.aborted && !timedOut) throw error;
       throw new ApiError("요청 시간이 초과되었습니다", 408);
     }
     throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0);
   } finally {
-    if (timeout !== null) {
-      window.clearTimeout(timeout);
-    }
+    window.clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abortFromCaller);
   }
 
   if (!response.ok) {
@@ -116,6 +129,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
 
 export function getMe(): Promise<User> {
   return apiFetch<User>("/api/auth/me");
+}
+
+export function getAppBootstrap(signal?: AbortSignal): Promise<AppBootstrap> {
+  return apiFetch<AppBootstrap>("/api/bootstrap", { signal });
 }
 
 export function login(email: string, password: string): Promise<LoginResult> {
@@ -292,37 +309,42 @@ export function updateAuthPosters(posters: AuthPoster[]): Promise<AuthPoster[]> 
   }, 120_000);
 }
 
-export function listLibrary(): Promise<LibraryItem[]> {
-  return apiFetch<LibraryItem[]>("/api/media/library");
+export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> {
+  return apiFetch<LibrarySummary[]>("/api/media/library", { signal });
 }
 
-export function getLibraryItem(entryId: number): Promise<LibraryItem> {
-  return apiFetch<LibraryItem>(`/api/media/library/${entryId}`);
+export function getLibraryItem(entryId: number, signal?: AbortSignal): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}`, { signal });
 }
 
-export function listMediaTrackings(mediaId: number): Promise<LibraryItem[]> {
-  return apiFetch<LibraryItem[]>(`/api/media/items/${mediaId}/trackings`);
+export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<LibraryItem[]> {
+  return apiFetch<LibraryItem[]>(`/api/media/items/${mediaId}/trackings`, { signal });
 }
 
-export function listMediaEvents(mediaId: number, limit = 100): Promise<TrackingEvent[]> {
-  return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`);
+export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> {
+  return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal });
 }
 
 export function deleteTrackingEvent(eventId: number): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>(`/api/media/events/${eventId}`, { method: "DELETE" });
 }
 
-export function getLibraryStructure(entryId: number, group = ""): Promise<MediaStructure> {
+export function getLibraryStructure(entryId: number, group = "", signal?: AbortSignal): Promise<MediaStructure> {
   const params = new URLSearchParams();
   if (group) {
     params.set("group", group);
   }
   const suffix = params.size ? `?${params.toString()}` : "";
-  return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`);
+  return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`, { signal });
 }
 
-export function listEpisodeWatches(entryId: number, seasonNumber: number): Promise<EpisodeWatch[]> {
-  return apiFetch<EpisodeWatch[]>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`);
+export function getLibraryStructures(entryIds: number[], signal?: AbortSignal): Promise<LibraryStructuresResponse> {
+  const params = new URLSearchParams({ entry_ids: entryIds.join(",") });
+  return apiFetch<LibraryStructuresResponse>(`/api/media/library/structures?${params.toString()}`, { signal });
+}
+
+export function listEpisodeWatches(entryId: number, seasonNumber: number, signal?: AbortSignal): Promise<EpisodeWatch[]> {
+  return apiFetch<EpisodeWatch[]>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`, { signal });
 }
 
 export function createEpisodeWatch(
@@ -357,25 +379,25 @@ export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
 }
 
-export function searchMedia(query: string, mediaType: MediaType | ""): Promise<SearchResponse> {
+export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal): Promise<SearchResponse> {
   const params = new URLSearchParams({ query });
   if (mediaType) {
     params.set("media_type", mediaType);
   }
-  return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`);
+  return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`, { signal });
 }
 
 export function clearSearchCache(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/media/search/cache", { method: "DELETE" });
 }
 
-export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">): Promise<CatalogDetail> {
+export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal): Promise<CatalogDetail> {
   const params = new URLSearchParams({
     provider_key: result.provider_key,
     provider_id: result.provider_id,
     media_type: result.media_type
   });
-  return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`);
+  return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 
 export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> {

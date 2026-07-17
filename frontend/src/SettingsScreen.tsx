@@ -203,7 +203,10 @@ export function SettingsScreen({
   const dataImportMutation = useMutation({
     mutationFn: importUserData,
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["library"] }),
+        queryClient.invalidateQueries({ queryKey: ["preferences"] })
+      ]);
       showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);
     }
   });

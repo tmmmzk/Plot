@@ -1,9 +1,9 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { useMemo, useState } from "react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getLibraryStructure, searchMedia, updatePreferences } from "./api";
+import { getLibraryStructures, searchMedia, updatePreferences } from "./api";
 import {
   type LibrarySort,
   dateTime,
@@ -21,7 +21,7 @@ import {
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "./cache";
 import { PosterCardTitle, PosterGrid, PosterShelf, PosterTrackingSummary } from "./PosterCards";
 import { AddTrackingDialog } from "./TrackingDialogs";
-import type { LibraryItem, MediaStructure, MediaType, SearchResult, UserPreferences, UserPreferencesPatch } from "./types";
+import type { LibrarySummary, MediaStructure, MediaType, SearchResult, UserPreferences, UserPreferencesPatch } from "./types";
 import { ActionButton, Notice, PageHeading, PosterShelfSkeleton, SearchResultsSkeleton } from "./ui";
 
 function LibraryViewControls({
@@ -55,7 +55,7 @@ export function CategoryScreen({
   onOpenDetail,
   preferences
 }: {
-  library: LibraryItem[];
+  library: LibrarySummary[];
   loading: boolean;
   mediaType: MediaType;
   onOpenDetail: (entryId: number) => void;
@@ -125,9 +125,9 @@ export function TVSeriesScreen({
   onOpenSeason,
   preferences
 }: {
-  library: LibraryItem[];
+  library: LibrarySummary[];
   loading: boolean;
-  onOpenSeason: (item: LibraryItem, season: string) => void;
+  onOpenSeason: (item: LibrarySummary, season: string) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
@@ -139,33 +139,47 @@ export function TVSeriesScreen({
       .sort((a, b) => a.title.localeCompare(b.title, preferences.locale)),
     [library, preferences.locale]
   );
-  const structureQueries = useQueries({
-    queries: series.map((item) => ({
-      queryKey: ["media-structure", item.media_id, "base"],
-      queryFn: () => getLibraryStructure(item.id),
-      staleTime: mediaClientCacheTtl(item),
-      gcTime: STABLE_MEDIA_CACHE_TTL_MS
-    }))
+  const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
+  const seriesByEntryId = useMemo(() => new Map(series.map((item) => [item.id, item])), [series]);
+  const structuresQuery = useQuery({
+    queryKey: ["media-structures", seriesEntryIds],
+    queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
+    enabled: seriesEntryIds.length > 0,
+    staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item))) : 0,
+    gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
-  const seasonGroupsBySeries = structureQueries.map((query) =>
-    (query.data?.groups ?? []).filter((group) => (group.number ?? 0) > 0)
-  );
+  const structureByEntryId = useMemo(() => new Map(
+    (structuresQuery.data?.results ?? []).map((result) => [result.entry_id, result])
+  ), [structuresQuery.data]);
+  useEffect(() => {
+    structuresQuery.data?.results.forEach((result) => {
+      const item = seriesByEntryId.get(result.entry_id);
+      if (item && result.structure) {
+        queryClient.setQueryData(["media-structure", item.media_id, "base"], result.structure);
+      }
+    });
+  }, [queryClient, seriesByEntryId, structuresQuery.data]);
+  const seasonGroupsBySeries = series.map((item) => (
+    structureByEntryId.get(item.id)?.structure?.groups ?? []
+  ).filter((group) => (group.number ?? 0) > 0));
   const visibleSeriesCount = seasonGroupsBySeries.filter((groups) => groups.length > 0).length;
   const seasonCount = seasonGroupsBySeries.reduce((count, groups) => count + groups.length, 0);
-  const loadingStructures = structureQueries.some((query) => query.isPending);
-  const structureError = structureQueries.find((query) => query.error)?.error;
+  const loadingStructures = series.length > 0 && structuresQuery.isLoading;
+  const structureError = structuresQuery.error?.message
+    ?? structuresQuery.data?.results.find((result) => result.error)?.error;
   const preferenceMutation = useMutation({
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });
   type SeasonCardItem = {
     group: MediaStructure["groups"][number];
-    item: LibraryItem;
-    tracking?: LibraryItem;
+    item: LibrarySummary;
+    tracking?: LibrarySummary;
   };
   const seasonCards = series.flatMap<SeasonCardItem>((item, index) => {
     const groups = seasonGroupsBySeries[index];
-    if (structureQueries[index].isPending || structureQueries[index].error || groups.length === 0) return [];
+    const result = structureByEntryId.get(item.id);
+    if (!result?.structure || result.error || groups.length === 0) return [];
     return groups.flatMap<SeasonCardItem>((group) => {
       const trackings = library
         .filter((entry) => entry.media_id === item.media_id && entry.season_number === group.number)
@@ -200,7 +214,7 @@ export function TVSeriesScreen({
         title="TV 시리즈"
       />
       {(loading || loadingStructures) && <PosterShelfSkeleton count={10} layout="grid" seasonBadge showStatusMetadata />}
-      {structureError && <Notice state="error">{structureError.message}</Notice>}
+      {structureError && <Notice state="error">{structureError}</Notice>}
       {!loading && !loadingStructures && !structureError && !visibleSeriesCount && <Notice>표시할 TV 시리즈가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
         <section className="posterShelf" key={section.key}>
@@ -252,11 +266,11 @@ function TVSeasonCard({
   trackingNumber
 }: {
   group: MediaStructure["groups"][number];
-  item: LibraryItem;
+  item: LibrarySummary;
   onOpen: () => void;
   preferences: UserPreferences;
   showStatusIcon: boolean;
-  tracking?: LibraryItem;
+  tracking?: LibrarySummary;
   trackingNumber?: number;
 }) {
   const progress = tracking ? getProgressPercent(tracking) : 0;
@@ -290,15 +304,15 @@ export function SearchScreen({
 }: {
   query: string;
   mediaType: MediaType | "";
-  library: LibraryItem[];
+  library: LibrarySummary[];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibraryItem) => void;
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   preferences: UserPreferences;
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   const searchQuery = useQuery({
     queryKey: ["search", query, mediaType],
-    queryFn: () => searchMedia(query, mediaType),
+    queryFn: ({ signal }) => searchMedia(query, mediaType, signal),
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: CLIENT_CACHE_TTL_MS

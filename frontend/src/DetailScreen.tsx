@@ -97,20 +97,20 @@ export function DetailScreen({
     setEditingEntry(null);
     setEditingFocus(null);
   };
-  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: () => getLibraryItem(entryId) });
+  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
   const trackingsQuery = useQuery({
     queryKey: ["media-trackings", itemQuery.data?.media_id],
-    queryFn: () => listMediaTrackings(itemQuery.data!.media_id),
+    queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
     enabled: !!itemQuery.data
   });
   const eventsQuery = useQuery({
     queryKey: ["media-events", itemQuery.data?.media_id],
-    queryFn: () => listMediaEvents(itemQuery.data!.media_id),
+    queryFn: ({ signal }) => listMediaEvents(itemQuery.data!.media_id, 100, signal),
     enabled: !!itemQuery.data && activityOpen
   });
   const baseStructureQuery = useQuery({
     queryKey: ["media-structure", itemQuery.data?.media_id, "base"],
-    queryFn: () => getLibraryStructure(entryId),
+    queryFn: ({ signal }) => getLibraryStructure(entryId, "", signal),
     enabled: !!itemQuery.data,
     staleTime: mediaClientCacheTtl(itemQuery.data),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
@@ -118,7 +118,7 @@ export function DetailScreen({
   const effectiveGroup = selectedGroup || baseStructureQuery.data?.selected_group || "";
   const seasonStructureQuery = useQuery({
     queryKey: ["media-structure", itemQuery.data?.media_id, "group", effectiveGroup],
-    queryFn: () => getLibraryStructure(entryId, effectiveGroup),
+    queryFn: ({ signal }) => getLibraryStructure(entryId, effectiveGroup, signal),
     enabled: !!itemQuery.data && !!effectiveGroup && effectiveGroup !== baseStructureQuery.data?.selected_group,
     placeholderData: (previous) => previous,
     staleTime: mediaClientCacheTtl(itemQuery.data),
@@ -396,7 +396,7 @@ function DetailStructureSection({
   const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
   const episodeWatchesQuery = useQuery({
     queryKey: ["episode-watches", item.media_id, seasonNumber],
-    queryFn: () => listEpisodeWatches(item.id, seasonNumber!),
+    queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
     enabled: seasonDetail && seasonNumber !== null
   });
   useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);

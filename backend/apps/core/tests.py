@@ -75,6 +75,39 @@ class UserSettingsApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
+    def test_bootstrap_combines_user_preferences_and_compact_library(self):
+        preferences = get_user_preferences(self.user)
+        preferences.locale = "ja-JP"
+        preferences.save(update_fields=["locale", "updated_at"])
+        media = MediaItem.objects.create(
+            media_type="book",
+            title="Bootstrap Book",
+            primary_provider="open-library",
+            primary_provider_id="/works/bootstrap",
+            metadata={
+                "normalized": {
+                    "description": "This detail is not needed by a list response",
+                    "characters": [{"name": "Unused"}],
+                    "media_status": "RELEASED",
+                    "release_date": "2024-01-02",
+                    "progress_unit": "page",
+                }
+            },
+        )
+        entry = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress", progress=12)
+
+        response = self.client.get("/api/bootstrap")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["user"]["id"], self.user.id)
+        self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertEqual(payload["library"][0]["id"], entry.id)
+        self.assertEqual(payload["library"][0]["progress_unit"], "page")
+        self.assertNotIn("description", payload["library"][0])
+        self.assertNotIn("characters", payload["library"][0])
+        self.assertNotIn("notes", payload["library"][0])
+
     def test_preferences_profile_and_password_are_persisted(self):
         response = self.client.get("/api/auth/preferences")
         self.assertEqual(response.status_code, 200)

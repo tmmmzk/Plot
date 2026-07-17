@@ -126,6 +126,7 @@ export function AuthScreen() {
     navigateToAuth("login", true);
     window.history.replaceState({ screen: { kind: "home" } }, "", "/");
     queryClient.setQueryData(["me"], user);
+    queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
   };
 
   const authMutation = useMutation({

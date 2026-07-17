@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "./api";
 import { DialogFrame } from "./DialogFrame";
 import { useToast } from "./Toast";
-import type { LibraryItem, SearchResult, TrackingFields, UserPreferences } from "./types";
+import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "./types";
 import { ActionButton, FormField, Notice } from "./ui";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
@@ -132,7 +132,7 @@ export function TrackingEditDialog({
   const deleteMutation = useMutation({
     mutationFn: () => deleteLibraryItem(entry.id),
     onSuccess: () => {
-      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
+      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
       queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
@@ -178,7 +178,7 @@ export function AddTrackingDialog({
       return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
-      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => [...(current ?? []), entry]);
+      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => [...(current ?? []), entry]);
       queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });

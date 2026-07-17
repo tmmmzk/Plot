@@ -235,6 +235,43 @@ export type LibraryItem = {
   synced_season_count?: number;
 } & MediaMetadata;
 
+export type LibrarySummary = Pick<
+  LibraryItem,
+  | "id"
+  | "media_id"
+  | "slug"
+  | "title"
+  | "media_type"
+  | "status"
+  | "progress"
+  | "total"
+  | "score"
+  | "repeats"
+  | "playthrough"
+  | "started_on"
+  | "finished_on"
+  | "started_on_unknown"
+  | "finished_on_unknown"
+  | "created_at"
+  | "updated_at"
+  | "release_year"
+  | "poster_url"
+  | "provider"
+  | "provider_id"
+  | "season_number"
+  | "season_title"
+  | "season_poster_url"
+  | "media_status"
+  | "release_date"
+  | "progress_unit"
+>;
+
+export type AppBootstrap = {
+  user: User;
+  preferences: UserPreferences;
+  library: LibrarySummary[];
+};
+
 export type StructureGroup = {
   id: string;
   title: string;
@@ -291,6 +328,14 @@ export type MediaStructure = {
   groups: StructureGroup[];
   items: StructureItem[];
   related: RelatedMedia[];
+};
+
+export type LibraryStructuresResponse = {
+  results: Array<{
+    entry_id: number;
+    structure?: MediaStructure | null;
+    error: string;
+  }>;
 };
 
 export type TrackingFields = {

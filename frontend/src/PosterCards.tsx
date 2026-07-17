@@ -17,7 +17,7 @@ import {
   statusLabels
 } from "./media";
 import { DragScrollRail } from "./DragScrollRail";
-import type { LibraryItem, UserPreferences } from "./types";
+import type { LibrarySummary, UserPreferences } from "./types";
 import { LoadingSpinner, Notice, PosterShelfSkeleton } from "./ui";
 
 const numberFlowTransformTiming = {
@@ -45,14 +45,14 @@ export function PosterShelf({
   trackingNumbers
 }: {
   title: string;
-  items: LibraryItem[];
+  items: LibrarySummary[];
   loading: boolean;
   emptyLabel: string;
   layout?: "grid" | "rail";
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
-  seasonTrackingsByMedia?: Map<number, LibraryItem[]>;
+  seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
   trackingNumbers?: Map<number, number>;
@@ -97,10 +97,10 @@ export function PosterGrid({
   showStatusIcon = true,
   trackingNumbers
 }: {
-  items: LibraryItem[];
+  items: LibrarySummary[];
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
-  seasonTrackingsByMedia?: Map<number, LibraryItem[]>;
+  seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
   trackingNumbers?: Map<number, number>;
@@ -134,11 +134,11 @@ export function PosterCard({
   showStatusIcon,
   trackingNumber
 }: {
-  item: LibraryItem;
+  item: LibrarySummary;
   onOpen: () => void;
   preferences: UserPreferences;
   quickProgress: boolean;
-  seasonTrackings?: LibraryItem[];
+  seasonTrackings?: LibrarySummary[];
   showDateMetadata: boolean;
   showStatusIcon: boolean;
   trackingNumber?: number;
@@ -149,7 +149,7 @@ export function PosterCard({
   const progressMutation = useMutation({
     mutationFn: (delta: -1 | 1) => adjustLibraryProgress(item.id, delta),
     onSuccess: (updated) => {
-      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
+      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
       queryClient.setQueryData(["library", updated.id], updated);
       queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
@@ -232,7 +232,7 @@ export function PosterCardTitle({ badge, title }: { badge?: string; title: strin
   );
 }
 
-export function PosterTrackingSummary({ item, trackingNumber }: { item: LibraryItem; trackingNumber?: number }) {
+export function PosterTrackingSummary({ item, trackingNumber }: { item: LibrarySummary; trackingNumber?: number }) {
   const completedPlaytime = item.media_type === "game" && item.progress > 0 ? ` · ${formatHours(item.progress)}` : "";
   return (
     <>
@@ -244,7 +244,7 @@ export function PosterTrackingSummary({ item, trackingNumber }: { item: LibraryI
   );
 }
 
-export function PosterProgressValue({ item }: { item: LibraryItem }) {
+export function PosterProgressValue({ item }: { item: LibrarySummary }) {
   return (
     <span className="posterProgressValue">
       <span>{getProgressUnit(item)}</span>

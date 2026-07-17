@@ -102,6 +102,21 @@
   box-sizing: border-box;
 }
 
+.plotIcon {
+  display: inline-block;
+  height: 1em;
+  overflow: visible;
+  vertical-align: -0.125em;
+}
+
+.plotIconSpin {
+  animation: plotIconSpin 1s linear infinite;
+}
+
+@keyframes plotIconSpin {
+  to { transform: rotate(360deg); }
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;

@@ -252,6 +252,37 @@ class MediaApiTests(TestCase):
         self.assertEqual(other_client.get(f"/api/media/library/{self.entry.id}/structure").status_code, 404)
 
     @patch("apps.media.api.fetch_provider_structure")
+    def test_structure_batch_combines_entries_and_keeps_user_scope(self, fetch_structure):
+        fetch_structure.return_value = {
+            "kind": "series",
+            "provider": "open-library",
+            "selected_group": "",
+            "groups": [],
+            "items": [],
+            "related": [],
+        }
+        second_media = MediaItem.objects.create(
+            media_type="book",
+            title="Second Book",
+            primary_provider="open-library",
+            primary_provider_id="/works/OL2W",
+        )
+        second_entry = TrackingEntry.objects.create(user=self.user, media=second_media)
+        foreign_entry = TrackingEntry.objects.create(user=self.other_user, media=second_media)
+
+        response = self.client.get(
+            f"/api/media/library/structures?entry_ids={self.entry.id},{second_entry.id},{foreign_entry.id}"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertEqual([result["entry_id"] for result in results], [self.entry.id, second_entry.id, foreign_entry.id])
+        self.assertEqual(results[0]["structure"]["kind"], "series")
+        self.assertEqual(results[1]["structure"]["kind"], "series")
+        self.assertEqual(results[2]["error"], "작품을 찾지 못했습니다")
+        self.assertEqual(fetch_structure.call_count, 2)
+
+    @patch("apps.media.api.fetch_provider_structure")
     def test_tv_seasons_have_independent_tracking_and_playthroughs(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",

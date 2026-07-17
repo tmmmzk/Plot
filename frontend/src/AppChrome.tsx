@@ -17,7 +17,7 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
     mutationFn: logout,
     onSuccess: () => {
       queryClient.clear();
-      queryClient.setQueryData(["me"], null);
+      queryClient.setQueryData(["bootstrap"], null);
       navigateToAuth("login", true);
     }
   });

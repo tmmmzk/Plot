@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { type TrackingStatus, getMediaTypeLabel, mediaTypes, statusLabels, statusOrder } from "./media";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
-import type { LibraryItem, UserPreferences } from "./types";
+import type { LibrarySummary, UserPreferences } from "./types";
 import { LoadingSpinner, PageHeading } from "./ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
@@ -24,7 +24,7 @@ const statsStatusColors: Record<TrackingStatus, string> = {
   dropped: "#a68383"
 };
 
-export function StatsScreen({ library, preferences, trackingEntries }: { library: LibraryItem[]; preferences: UserPreferences; trackingEntries: LibraryItem[] }) {
+export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
   const scored = library.filter((item) => item.score !== null);
   const mediaRatio = mediaTypes
     .map((type) => ({ key: type.value, name: type.label, value: library.filter((item) => item.media_type === type.value).length }))
