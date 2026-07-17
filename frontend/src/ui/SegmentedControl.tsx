@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export function SegmentedControl<T extends string>({
   ariaLabel,
@@ -13,8 +13,14 @@ export function SegmentedControl<T extends string>({
   options: Array<{ label: ReactNode; value: T }>;
   value: T;
 }) {
+  const activeIndex = Math.max(0, options.findIndex((option) => option.value === value));
+  const style = {
+    "--segmented-count": Math.max(options.length, 1),
+    "--segmented-index": activeIndex
+  } as CSSProperties;
+
   return (
-    <div aria-label={ariaLabel} className={`segmentedControl${className ? ` ${className}` : ""}`} role="group">
+    <div aria-label={ariaLabel} className={`segmentedControl${className ? ` ${className}` : ""}`} role="group" style={style}>
       {options.map((option) => (
         <button
           aria-pressed={value === option.value}

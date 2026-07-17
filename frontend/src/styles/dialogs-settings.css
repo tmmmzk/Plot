@@ -784,16 +784,33 @@
 }
 
 .segmentedControl {
+  position: relative;
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--segmented-count), minmax(0, 1fr));
   justify-self: start;
-  gap: 4px;
   padding: 4px;
   border-radius: var(--radius-control);
   background: var(--surface-muted);
+  isolation: isolate;
+}
+
+.segmentedControl::before {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--segmented-count));
+  border-radius: 11px;
+  background: var(--panel);
+  content: "";
+  transform: translateX(calc(var(--segmented-index) * 100%));
+  transition: transform var(--motion-control) var(--ease-ui);
 }
 
 .segmentedControl button {
+  position: relative;
+  z-index: 1;
   min-height: 36px;
   padding: 0 14px;
   border: 0;
@@ -805,7 +822,6 @@
 }
 
 .segmentedControl button[aria-pressed="true"] {
-  background: var(--panel);
   color: var(--text);
 }
 
