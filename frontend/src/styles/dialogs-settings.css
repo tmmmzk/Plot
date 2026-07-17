@@ -888,9 +888,7 @@
 .recoveryCodes {
   display: grid;
   gap: 10px;
-  padding: 16px;
   border-radius: 16px;
-  background: var(--surface-muted);
 }
 .recoveryCodesCopy {
   display: grid;
@@ -903,6 +901,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px 18px;
+  background-color: var(--surface-subtle);
+  padding: 12px 16px;
+  border-radius: var(--radius);
 }
 .recoveryCodes code {
   font-size: 13px;
