@@ -331,7 +331,6 @@ export function PasskeyListSkeleton({ rows = 2 }: { rows?: number }) {
       <LoadingAnnouncement>패스키 목록을 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: rows }, (_, index) => (
         <div className="passkeyRow" key={index}>
-          <SkeletonBlock className="passkeyIcon" />
           <div>
             <SkeletonBlock className="passkeySkeletonName" />
             <SkeletonBlock className="passkeySkeletonMeta" />

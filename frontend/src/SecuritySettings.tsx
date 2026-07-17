@@ -1,4 +1,4 @@
-import { faKey, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -202,14 +202,13 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
       <SettingsSection className="securitySettings" description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다." title="패스키">
         <div className="securitySectionActions">
           <ActionButton className="securityPrimaryAction" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })}>
-            <FontAwesomeIcon icon={faKey} />패스키 추가
+            패스키 추가
           </ActionButton>
         </div>
         <div className="passkeyList">
           {securityQuery.isLoading && <PasskeyListSkeleton rows={2} />}
           {status?.passkeys.map((passkey) => (
             <div className="passkeyRow" key={passkey.id}>
-              <span className="passkeyIcon"><FontAwesomeIcon icon={faKey} /></span>
               <div><strong>{passkey.name}</strong><span>{new Date(passkey.created_at).toLocaleDateString()} 등록{passkey.last_used_at ? ` · 최근 사용 ${new Date(passkey.last_used_at).toLocaleDateString()}` : ""}</span></div>
               <IconButton
                 label={`${passkey.name} 삭제`}

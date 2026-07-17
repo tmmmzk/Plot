@@ -274,10 +274,6 @@
   border-radius: var(--button-radius);
 }
 
-.passkeyListSkeleton .passkeyIcon {
-  border-radius: 12px;
-}
-
 .passkeySkeletonName {
   width: min(170px, 54%);
   height: 14px;
