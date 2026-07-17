@@ -1,4 +1,4 @@
-import { faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faDownload, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -173,6 +173,19 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
     setPasskeyName("");
   };
 
+  const downloadRecoveryCodes = (codes: string[]) => {
+    const blob = new Blob([`${codes.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "plot-recovery-codes.txt";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    showToast("복구 코드를 다운로드했습니다");
+  };
+
   const status = securityQuery.data;
 
   return (
@@ -272,7 +285,10 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                   <p>각 코드는 한 번만 사용할 수 있으며, 이 화면을 닫으면 다시 볼 수 없습니다.</p>
                 </div>
                 <div className="recoveryCodesList">{dialog.codes.map((code) => <code key={code}>{code}</code>)}</div>
-                <ActionButton data-dialog-close data-dialog-initial-focus>보관 완료</ActionButton>
+                <div className="securityDialogActions">
+                  <ActionButton onClick={() => downloadRecoveryCodes(dialog.codes)} type="button"><FontAwesomeIcon icon={faDownload} />텍스트로 다운로드</ActionButton>
+                  <ActionButton className="primaryButton" data-dialog-close data-dialog-initial-focus type="button">보관 완료</ActionButton>
+                </div>
               </div>
             )}
 

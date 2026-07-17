@@ -747,8 +747,7 @@
   color: var(--text);
 }
 
-.securitySectionActions .securityPrimaryAction,
-.recoveryCodes > button {
+.securitySectionActions .securityPrimaryAction {
   background: var(--text);
   color: #fff;
 }
@@ -907,9 +906,6 @@
 }
 .recoveryCodes code {
   font-size: 13px;
-}
-.recoveryCodes > button {
-  justify-self: end;
 }
 .passkeyList {
   display: grid;
