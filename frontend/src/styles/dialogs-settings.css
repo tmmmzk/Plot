@@ -763,6 +763,30 @@
   width: min(620px, 100%);
 }
 
+.securityReauthDialog {
+  display: flex;
+  flex-direction: column;
+  height: min(448px, calc(100dvh - 48px));
+}
+
+.securityReauthDialog .securityDialogStage {
+  flex: 1;
+}
+
+.securityReauthDialog .securityPasskeyReauthForm {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.securityPasskeyReauthForm .segmentedControl {
+  align-self: flex-start;
+}
+
+.securityPasskeyReauthForm .securityDialogActions {
+  margin-top: auto;
+}
+
 .securityDialogStage {
   animation: managedUserDialogStageReveal 150ms var(--ease-ui) both;
 }

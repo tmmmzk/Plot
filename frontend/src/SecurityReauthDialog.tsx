@@ -47,14 +47,14 @@ export function SecurityReauthDialog({
   };
 
   return (
-    <DialogFrame className="securityDialog" onClose={onClose} title="보안 인증">
+    <DialogFrame className="securityDialog securityReauthDialog" onClose={onClose} title="보안 인증">
       <div className="securityDialogStage">
         {securityQuery.isPending ? (
           <Notice state="loading">보안 설정을 불러오는 중입니다</Notice>
         ) : securityQuery.error ? (
           <Notice state="error">{securityQuery.error.message}</Notice>
         ) : (
-          <form className="securityDialogForm" onSubmit={submit}>
+          <form className={`securityDialogForm${method === "passkey" ? " securityPasskeyReauthForm" : ""}`} onSubmit={submit}>
             <p className="securityDialogCopy">
               {description} {status?.totp_enabled ? "현재 비밀번호와 인증 앱 또는 복구 코드를 모두 입력해 주세요." : "현재 비밀번호를 입력해 주세요."}
               {!!status?.passkeys.length && " 또는 등록된 패스키로 인증할 수 있습니다."}
