@@ -3,8 +3,6 @@ import {
   faArrowUpRightFromSquare,
   faCamera,
   faDownload,
-  faEye,
-  faEyeSlash,
   faKey,
   faRotate,
   faTrashCan,
@@ -37,7 +35,7 @@ import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import type { SettingsTab } from "./routing";
 import type { Provider, ProviderPatch, User, UserPreferences, UserPreferencesPatch } from "./types";
 import { useToast } from "./Toast";
-import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeading, ProvidersSkeleton, SettingsSection, Switch } from "./ui";
+import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeading, PasswordField, ProvidersSkeleton, SettingsSection, Switch } from "./ui";
 
 const AdminUsersPanel = lazy(() => import("./AdminUsers"));
 const AuthPosterSettingsPanel = lazy(() => import("./AuthPosterSettings"));
@@ -445,19 +443,6 @@ export function SettingsScreen({
         />
       )}
     </section>
-  );
-}
-
-function PasswordField({ autoComplete, label, name, onChange, value }: { autoComplete: string; label: string; name: string; onChange: (value: string) => void; value: string }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <FormField className="passwordField" label={label}>{(controlId) =>
-      <span className="passwordInput">
-        <input autoComplete={autoComplete} className="formControl" id={controlId} name={name} onChange={(event) => onChange(event.target.value)} required type={visible ? "text" : "password"} value={value} />
-        <IconButton label={visible ? "비밀번호 숨기기" : "비밀번호 보기"} onClick={() => setVisible((current) => !current)} title={visible ? "숨기기" : "보기"}><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} /></IconButton>
-      </span>
-    }
-    </FormField>
   );
 }
 

@@ -4,6 +4,7 @@ export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner } from "./LoadingSpinner";
 export { Notice } from "./Notice";
 export { PageHeading } from "./PageHeading";
+export { PasswordField } from "./PasswordField";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
 export {

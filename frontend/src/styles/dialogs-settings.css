@@ -649,33 +649,6 @@
   color: #ffffff;
 }
 
-.passwordInput {
-  position: relative;
-  display: block;
-}
-.passwordInput input {
-  padding-right: 50px;
-}
-.passwordInput button {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  display: grid;
-  width: 38px;
-  min-width: 0;
-  height: 38px;
-  min-height: 0;
-  padding: 0;
-  place-items: center;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--muted);
-}
-.passwordInput button:hover {
-  background: #e7e7e7;
-  color: var(--black);
-}
-
 .avatarEditor {
   display: flex;
   align-items: center;

@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faKey } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -13,7 +13,7 @@ import {
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "./cache";
 import { authModeFromLocation, navigateToAuth } from "./routing";
 import type { User } from "./types";
-import { ActionButton, FormField, LoadingSpinner, Notice } from "./ui";
+import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "./ui";
 
 export function BootScreen() {
   return (
@@ -38,6 +38,11 @@ const AUTH_POSTER_COLUMN_COUNT = 10;
 const AUTH_POSTER_ROWS_PER_COLUMN = 6;
 const AUTH_POSTER_HEIGHT_RATIO = 1.5;
 const EMPTY_AUTH_POSTERS: string[] = [];
+const USERNAME_MAX_LENGTH = 150;
+const EMAIL_MAX_LENGTH = 254;
+const PASSWORD_MAX_LENGTH = 128;
+const SECURITY_CODE_MAX_LENGTH = 32;
+const PASSKEY_TIMEOUT_MS = 60_000;
 
 // Choose the row offset that keeps repeated posters as far apart as possible in the wall.
 function posterRowStride(sourceCount: number) {
@@ -121,8 +126,13 @@ export function AuthScreen() {
   const [password, setPassword] = useState("");
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [securityCode, setSecurityCode] = useState("");
+  const passkeyAbortController = useRef<AbortController | null>(null);
 
   const finishLogin = (user: User) => {
+    passkeyAbortController.current?.abort();
+    passkeyAbortController.current = null;
+    setPassword("");
+    setSecurityCode("");
     navigateToAuth("login", true);
     window.history.replaceState({ screen: { kind: "home" } }, "", "/");
     queryClient.setQueryData(["me"], user);
@@ -133,6 +143,7 @@ export function AuthScreen() {
     mutationFn: () => (mode === "login" ? loginUser(email, password) : register(username, email, password)),
     onSuccess: (result) => {
       if ("requires_two_factor" in result) {
+        setPassword("");
         setTwoFactorRequired(true);
         setSecurityCode("");
         return;
@@ -144,26 +155,63 @@ export function AuthScreen() {
     mutationFn: () => completeTwoFactorLogin(securityCode),
     onSuccess: finishLogin
   });
-  const passkeyMutation = useMutation({ mutationFn: loginWithPasskey, onSuccess: finishLogin });
+  const passkeyMutation = useMutation({
+    mutationFn: () => {
+      passkeyAbortController.current?.abort();
+      const controller = new AbortController();
+      passkeyAbortController.current = controller;
+      const timeout = window.setTimeout(() => controller.abort(), PASSKEY_TIMEOUT_MS);
+      return loginWithPasskey(controller.signal).finally(() => {
+        window.clearTimeout(timeout);
+        if (passkeyAbortController.current === controller) passkeyAbortController.current = null;
+      });
+    },
+    onSuccess: finishLogin
+  });
+
+  const resetAuthState = (nextMode: "login" | "register") => {
+    passkeyAbortController.current?.abort();
+    passkeyAbortController.current = null;
+    setMode(nextMode);
+    setUsername("");
+    setEmail("");
+    setPassword("");
+    setSecurityCode("");
+    setTwoFactorRequired(false);
+    authMutation.reset();
+    twoFactorMutation.reset();
+    passkeyMutation.reset();
+  };
+
+  const cancelPasskey = () => {
+    passkeyAbortController.current?.abort();
+    passkeyAbortController.current = null;
+    passkeyMutation.reset();
+  };
 
   useEffect(() => {
-    const syncMode = () => setMode(authModeFromLocation());
+    const syncMode = () => resetAuthState(authModeFromLocation());
     window.addEventListener("popstate", syncMode);
-    return () => window.removeEventListener("popstate", syncMode);
+    return () => {
+      window.removeEventListener("popstate", syncMode);
+      passkeyAbortController.current?.abort();
+    };
   }, []);
 
   const changeMode = (next: "login" | "register") => {
-    setMode(next);
     navigateToAuth(next);
-    authMutation.reset();
-    passkeyMutation.reset();
-    setTwoFactorRequired(false);
+    resetAuthState(next);
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (twoFactorRequired) twoFactorMutation.mutate();
-    else authMutation.mutate();
+    else {
+      passkeyAbortController.current?.abort();
+      passkeyAbortController.current = null;
+      passkeyMutation.reset();
+      authMutation.mutate();
+    }
   };
 
   return (
@@ -178,33 +226,29 @@ export function AuthScreen() {
         <form className="formStack" onSubmit={submit}>
           {twoFactorRequired ? (
             <FormField label="인증 코드">{(controlId) =>
-              <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
+              <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} maxLength={SECURITY_CODE_MAX_LENGTH} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
             }
             </FormField>
           ) : <>
           {mode === "register" && (
             <FormField label="사용자 이름">{(controlId) =>
-              <input autoComplete="username" className="formControl" id={controlId} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
+              <input autoComplete="username" className="formControl" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
             }
             </FormField>
           )}
           <FormField label="이메일">{(controlId) =>
-            <input autoComplete={mode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" name={mode === "login" ? "username" : "email"} required type={mode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <input autoComplete={mode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={mode === "login" ? "username" : "email"} required type={mode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
           }
           </FormField>
-          <FormField label="비밀번호">{(controlId) =>
-            <input
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              className="formControl"
-              id={controlId}
-              name="password"
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          }
-          </FormField>
+          <PasswordField
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            key={mode}
+            label="비밀번호"
+            maxLength={PASSWORD_MAX_LENGTH}
+            name="password"
+            onChange={setPassword}
+            value={password}
+          />
           </>}
 
           {(twoFactorMutation.error || authMutation.error) && <Notice state="error">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
@@ -216,13 +260,22 @@ export function AuthScreen() {
 
         {!twoFactorRequired && mode === "login" && <>
           <div className="authDivider"><span>또는</span></div>
-          <ActionButton className="passkeyLoginButton" loading={passkeyMutation.isPending} loadingLabel="인증 중" onClick={() => passkeyMutation.mutate()} size="large" type="button"><FontAwesomeIcon icon={faKey} />패스키로 로그인</ActionButton>
+          <ActionButton
+            aria-busy={passkeyMutation.isPending || undefined}
+            className="passkeyLoginButton"
+            disabled={authMutation.isPending || twoFactorMutation.isPending}
+            onClick={() => passkeyMutation.isPending ? cancelPasskey() : passkeyMutation.mutate()}
+            size="large"
+            type="button"
+          >
+            {passkeyMutation.isPending ? <><LoadingSpinner />패스키 인증 취소</> : <><FontAwesomeIcon icon={faKey} />패스키로 로그인</>}
+          </ActionButton>
           {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 
         {twoFactorRequired ? <p className="authModePrompt"><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : <p className="authModePrompt">
           {mode === "login" ? "처음이신가요?" : "이미 계정이 있나요?"}
-          <button onClick={() => changeMode(mode === "login" ? "register" : "login")} type="button">
+          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode(mode === "login" ? "register" : "login")} type="button">
             {mode === "login" ? "계정 만들기" : "로그인"}
           </button>
         </p>}

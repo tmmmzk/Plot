@@ -149,11 +149,12 @@ export function completeTwoFactorLogin(code: string): Promise<User & { used_reco
   });
 }
 
-export async function loginWithPasskey(): Promise<User> {
-  const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST" });
-  const credential = await authenticateWithPasskey(options);
+export async function loginWithPasskey(signal?: AbortSignal): Promise<User> {
+  const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST", signal });
+  const credential = await authenticateWithPasskey(options, signal);
   return apiFetch<User>("/api/auth/passkeys/login", {
     method: "POST",
+    signal,
     body: JSON.stringify({ credential })
   });
 }
