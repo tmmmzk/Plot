@@ -735,28 +735,20 @@
   width: min(620px, 100%);
 }
 
-.securityReauthDialog {
-  display: flex;
-  flex-direction: column;
-  height: min(448px, calc(100dvh - 48px));
+.securityReauthMethodStage {
+  display: grid;
 }
 
-.securityReauthDialog .securityDialogStage {
-  flex: 1;
+.securityReauthMethodPane {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: 18px;
 }
 
-.securityReauthDialog .securityPasskeyReauthForm {
-  display: flex;
-  min-height: 100%;
-  flex-direction: column;
-}
-
-.securityPasskeyReauthForm .segmentedControl {
-  align-self: flex-start;
-}
-
-.securityPasskeyReauthForm .securityDialogActions {
-  margin-top: auto;
+.securityReauthMethodPane[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .securityDialogStage {

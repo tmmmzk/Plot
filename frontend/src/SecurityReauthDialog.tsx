@@ -54,7 +54,7 @@ export function SecurityReauthDialog({
         ) : securityQuery.error ? (
           <Notice state="error">{securityQuery.error.message}</Notice>
         ) : (
-          <form className={`securityDialogForm${method === "passkey" ? " securityPasskeyReauthForm" : ""}`} onSubmit={submit}>
+          <form className="securityDialogForm" onSubmit={submit}>
             <p className="securityDialogCopy">
               {description} {status?.totp_enabled ? "현재 비밀번호와 인증 앱 또는 복구 코드를 모두 입력해 주세요." : "현재 비밀번호를 입력해 주세요."}
               {!!status?.passkeys.length && " 또는 등록된 패스키로 인증할 수 있습니다."}
@@ -70,17 +70,20 @@ export function SecurityReauthDialog({
                 value={method}
               />
             )}
-            {method === "credentials" ? (
-              <>
+            <div className="securityReauthMethodStage">
+              <div aria-hidden={method !== "credentials"} className="securityReauthMethodPane">
                 <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={username} />
-                <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" autoFocus className="formControl" id={controlId} name="password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
+                <FormField label="현재 비밀번호">{(controlId) => <input autoComplete="current-password" autoFocus className="formControl" disabled={method !== "credentials"} id={controlId} name="password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
                 {status?.totp_enabled && (
-                  <FormField label="인증 앱 또는 복구 코드">{(controlId) => <input autoComplete="one-time-code" className="formControl" id={controlId} name="one-time-code" onChange={(event) => setCode(event.target.value)} required value={code} />}</FormField>
+                  <FormField label="인증 앱 또는 복구 코드">{(controlId) => <input autoComplete="one-time-code" className="formControl" disabled={method !== "credentials"} id={controlId} name="one-time-code" onChange={(event) => setCode(event.target.value)} required value={code} />}</FormField>
                 )}
-              </>
-            ) : (
-              <p className="securityDialogCopy">브라우저의 안내에 따라 등록된 패스키를 사용해 주세요.</p>
-            )}
+              </div>
+              {!!status?.passkeys.length && (
+                <div aria-hidden={method !== "passkey"} className="securityReauthMethodPane">
+                  <p className="securityDialogCopy">브라우저의 안내에 따라 등록된 패스키를 사용해 주세요.</p>
+                </div>
+              )}
+            </div>
             {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
             <div className="securityDialogActions">
               <ActionButton data-dialog-close type="button">취소</ActionButton>
