@@ -29,6 +29,7 @@ import { authenticateWithPasskey } from "./passkeys";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const requestTimeoutMs = 30_000;
+const libraryStructuresBatchSize = 100;
 
 export class ApiError extends Error {
   status: number;
@@ -339,9 +340,18 @@ export function getLibraryStructure(entryId: number, group = "", signal?: AbortS
   return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`, { signal });
 }
 
-export function getLibraryStructures(entryIds: number[], signal?: AbortSignal): Promise<LibraryStructuresResponse> {
-  const params = new URLSearchParams({ entry_ids: entryIds.join(",") });
-  return apiFetch<LibraryStructuresResponse>(`/api/media/library/structures?${params.toString()}`, { signal });
+export async function getLibraryStructures(entryIds: number[], signal?: AbortSignal): Promise<LibraryStructuresResponse> {
+  const results: LibraryStructuresResponse["results"] = [];
+  for (let offset = 0; offset < entryIds.length; offset += libraryStructuresBatchSize) {
+    const batch = entryIds.slice(offset, offset + libraryStructuresBatchSize);
+    const params = new URLSearchParams({ entry_ids: batch.join(",") });
+    const response = await apiFetch<LibraryStructuresResponse>(
+      `/api/media/library/structures?${params.toString()}`,
+      { signal }
+    );
+    results.push(...response.results);
+  }
+  return { results };
 }
 
 export function listEpisodeWatches(entryId: number, seasonNumber: number, signal?: AbortSignal): Promise<EpisodeWatch[]> {
