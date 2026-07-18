@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -13,11 +14,12 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 
+from .api import client_address, reserve_login_attempt
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
     SECURITY_SUDO_SESSION_KEY,
@@ -471,6 +473,68 @@ class LoginThrottleTests(TestCase):
         self.assertEqual(self.login("wrong-two").status_code, 401)
         self.assertEqual(self.login("Strong-pass-123").status_code, 429)
 
+    @override_settings(PLOT_LOGIN_ATTEMPTS=100, PLOT_LOGIN_IP_ATTEMPTS=2)
+    def test_ip_limit_applies_across_different_identifiers(self):
+        for index in range(2):
+            response = self.client.post(
+                "/api/auth/login",
+                data=json.dumps({"email": f"missing-{index}@example.com", "password": "wrong"}),
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+            self.assertEqual(response.status_code, 401)
+
+        limited = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "another@example.com", "password": "wrong"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(limited.status_code, 429)
+
+    @override_settings(PLOT_LOGIN_ATTEMPTS=100, PLOT_LOGIN_IP_ATTEMPTS=2)
+    def test_successful_login_does_not_consume_ip_failure_limit(self):
+        self.assertEqual(self.login("Strong-pass-123").status_code, 200)
+        self.client.logout()
+        self.client.get("/api/auth/csrf")
+        self.csrf = self.client.cookies["csrftoken"].value
+
+        for index in range(2):
+            response = self.client.post(
+                "/api/auth/login",
+                data=json.dumps({"email": f"missing-after-success-{index}@example.com", "password": "wrong"}),
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+            self.assertEqual(response.status_code, 401)
+
+        limited = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "limited-after-success@example.com", "password": "wrong"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(limited.status_code, 429)
+
+    def test_login_input_lengths_are_bounded_before_authentication(self):
+        identifier_too_long = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "a" * 255, "password": "wrong"}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(identifier_too_long.status_code, 400)
+        self.assertIn("254자 이하", identifier_too_long.json()["detail"])
+
+        password_too_long = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "missing@example.com", "password": "a" * 129}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(password_too_long.status_code, 400)
+        self.assertIn("128자 이하", password_too_long.json()["detail"])
+
     def test_email_login_is_case_insensitive(self):
         response = self.login("Strong-pass-123")
         self.assertEqual(response.status_code, 200)
@@ -490,6 +554,50 @@ class LoginThrottleTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["username"], "legacy-user")
+
+
+@override_settings(
+    PLOT_LOGIN_ATTEMPTS=5,
+    PLOT_LOGIN_IP_ATTEMPTS=100,
+    PLOT_LOGIN_LOCK_SECONDS=60,
+)
+class LoginAttemptReservationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.factory = RequestFactory()
+
+    def request(self, **extra):
+        return self.factory.post("/api/auth/login", REMOTE_ADDR="203.0.113.10", **extra)
+
+    def test_parallel_attempts_cannot_exceed_identifier_limit(self):
+        request = self.request()
+
+        def reserve(_):
+            return reserve_login_attempt(request, "parallel@example.com")
+
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(reserve, range(12)))
+
+        limited = [result[2] for result in results]
+        self.assertEqual(limited.count(False), 5)
+        self.assertEqual(limited.count(True), 7)
+        self.assertEqual(cache.get(results[0][0]), 5)
+        self.assertEqual(cache.get(results[0][1]), 5)
+
+    @override_settings(PLOT_TRUSTED_PROXY_HOPS=1)
+    def test_trusted_proxy_hop_uses_forwarded_client_address(self):
+        request = self.request(HTTP_X_FORWARDED_FOR="198.51.100.24")
+        self.assertEqual(client_address(request), "198.51.100.24")
+
+    @override_settings(PLOT_TRUSTED_PROXY_HOPS=2)
+    def test_multiple_trusted_proxy_hops_select_original_client(self):
+        request = self.request(HTTP_X_FORWARDED_FOR="198.51.100.24, 10.0.0.12")
+        self.assertEqual(client_address(request), "198.51.100.24")
+
+    @override_settings(PLOT_TRUSTED_PROXY_HOPS=1)
+    def test_invalid_forwarded_address_falls_back_to_remote_address(self):
+        request = self.request(HTTP_X_FORWARDED_FOR="not-an-address")
+        self.assertEqual(client_address(request), "203.0.113.10")
 
 
 class AccountSecurityApiTests(TestCase):
