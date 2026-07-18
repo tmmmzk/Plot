@@ -8,6 +8,32 @@ export type User = {
 
 export type LoginResult = User | { requires_two_factor: true };
 
+export type ManagedUserRole = "owner" | "admin" | "user";
+
+export type ManagedUser = {
+  id: number;
+  username: string;
+  email: string;
+  avatar_data_url: string;
+  role: ManagedUserRole;
+  is_active: boolean;
+  last_login: string | null;
+};
+
+export type ManagedUserCreate = {
+  username: string;
+  email: string;
+  password: string;
+  current_password: string;
+  role: Exclude<ManagedUserRole, "owner">;
+};
+
+export type ManagedUserUpdate = {
+  current_password: string;
+  is_active?: boolean;
+  role?: Exclude<ManagedUserRole, "owner">;
+};
+
 export type Passkey = {
   id: number;
   name: string;
@@ -20,6 +46,7 @@ export type SecurityStatus = {
   totp_enabled: boolean;
   recovery_codes_remaining: number;
   passkeys: Passkey[];
+  sudo_mode_expires_at: string | null;
 };
 
 export type TotpSetup = {
@@ -90,6 +117,19 @@ export type ProviderPatch = {
   settings?: Record<string, unknown>;
   credentials?: Record<string, unknown>;
   clear_credentials?: boolean;
+};
+
+export type AuthPoster = {
+  tmdb_id: number;
+  media_type: "movie" | "tv";
+  title: string;
+  year: number | null;
+  poster_path: string;
+  image_url: string;
+};
+
+export type AuthPosterManifest = {
+  posters: string[];
 };
 
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
@@ -195,6 +235,43 @@ export type LibraryItem = {
   synced_season_count?: number;
 } & MediaMetadata;
 
+export type LibrarySummary = Pick<
+  LibraryItem,
+  | "id"
+  | "media_id"
+  | "slug"
+  | "title"
+  | "media_type"
+  | "status"
+  | "progress"
+  | "total"
+  | "score"
+  | "repeats"
+  | "playthrough"
+  | "started_on"
+  | "finished_on"
+  | "started_on_unknown"
+  | "finished_on_unknown"
+  | "created_at"
+  | "updated_at"
+  | "release_year"
+  | "poster_url"
+  | "provider"
+  | "provider_id"
+  | "season_number"
+  | "season_title"
+  | "season_poster_url"
+  | "media_status"
+  | "release_date"
+  | "progress_unit"
+>;
+
+export type AppBootstrap = {
+  user: User;
+  preferences: UserPreferences;
+  library: LibrarySummary[];
+};
+
 export type StructureGroup = {
   id: string;
   title: string;
@@ -251,6 +328,14 @@ export type MediaStructure = {
   groups: StructureGroup[];
   items: StructureItem[];
   related: RelatedMedia[];
+};
+
+export type LibraryStructuresResponse = {
+  results: Array<{
+    entry_id: number;
+    structure?: MediaStructure | null;
+    error: string;
+  }>;
 };
 
 export type TrackingFields = {

@@ -32,9 +32,23 @@ from apps.providers.search import (
     search_cache_namespace,
     search_enabled_providers,
 )
-from apps.providers.structure import fetch_provider_structure
+from apps.providers.structure import empty_structure
 
-from .models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
+from .images import (
+    ImageCacheError,
+    ImageSourceError,
+    clear_proxy_image_cache,
+    is_proxy_image_url,
+    media_image_url,
+    normalize_remote_image_url,
+    promote_media_images,
+    public_image_payload,
+    public_image_url,
+    season_image_url,
+    unwrap_proxy_image_url,
+)
+from .models import EpisodeWatch, MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
+from .structures import get_or_refresh_structure, refresh_structure_snapshot
 
 router = Router(tags=["media"])
 ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
@@ -115,6 +129,36 @@ class LibraryItemOut(Schema):
     synced_season_count: int = 0
 
 
+class LibrarySummaryOut(Schema):
+    id: int
+    media_id: int
+    slug: str
+    title: str
+    media_type: str
+    status: str
+    progress: float
+    total: int | None
+    score: float | None
+    repeats: int
+    playthrough: int
+    started_on: date | None
+    finished_on: date | None
+    started_on_unknown: bool
+    finished_on_unknown: bool
+    created_at: datetime
+    updated_at: datetime
+    release_year: int | None
+    poster_url: str
+    provider: str
+    provider_id: str
+    season_number: int | None
+    season_title: str
+    season_poster_url: str
+    media_status: str
+    release_date: str
+    progress_unit: str
+
+
 class SearchResultOut(Schema):
     provider_key: str
     provider_name: str
@@ -190,6 +234,16 @@ class MediaStructureOut(Schema):
     groups: list[StructureGroupOut]
     items: list[StructureItemOut]
     related: list[RelatedMediaOut]
+
+
+class LibraryStructureBatchItemOut(Schema):
+    entry_id: int
+    structure: MediaStructureOut | None = None
+    error: str = ""
+
+
+class LibraryStructuresOut(Schema):
+    results: list[LibraryStructureBatchItemOut]
 
 
 class DeleteResponseOut(Schema):
@@ -312,6 +366,14 @@ def metadata_from_media(media: MediaItem) -> dict[str, Any]:
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     return normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
+
+
+def summary_metadata_from_media(media: MediaItem) -> dict[str, Any]:
+    metadata = media.metadata or {}
+    normalized = metadata.get("normalized")
+    if isinstance(normalized, dict):
+        return normalized
+    return metadata_from_media(media)
 
 
 def metadata_age_seconds(value: Any) -> float | None:
@@ -443,7 +505,14 @@ def sync_entry_total(entry: TrackingEntry) -> None:
 def entry_payload(entry: TrackingEntry) -> dict:
     media = entry.media
     metadata = media.metadata or {}
-    media_metadata = metadata_from_media(media)
+    source_metadata = metadata_from_media(media)
+    media_metadata = public_image_payload(source_metadata)
+    if source_metadata.get("backdrop_url"):
+        media_metadata["backdrop_url"] = media_image_url(
+            media.id,
+            "backdrop",
+            str(source_metadata["backdrop_url"]),
+        )
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -465,14 +534,48 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "created_at": entry.created_at,
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
-        "poster_url": media.poster_url,
+        "poster_url": media_image_url(media.id, "poster", media.poster_url),
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
         "season_number": entry.season_number,
         "season_title": entry.season_title,
-        "season_poster_url": entry.season_poster_url,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         **media_metadata,
+    }
+
+
+def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    media = entry.media
+    metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
+    return {
+        "id": entry.id,
+        "media_id": entry.media_id,
+        "slug": media.slug,
+        "title": clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "progress": activity_value(entry.progress),
+        "total": entry.total,
+        "score": float(entry.score) if entry.score is not None else None,
+        "repeats": max(entry.repeats, 1),
+        "playthrough": entry.playthrough,
+        "started_on": entry.started_on,
+        "finished_on": entry.finished_on,
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+        "release_year": media.release_year,
+        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "provider": media.primary_provider,
+        "provider_id": media.primary_provider_id,
+        "season_number": entry.season_number,
+        "season_title": entry.season_title,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "media_status": str(metadata.get("media_status") or ""),
+        "release_date": str(metadata.get("release_date") or ""),
+        "progress_unit": str(metadata.get("progress_unit") or "item"),
     }
 
 
@@ -608,6 +711,24 @@ def normalize_optional_url(value: str, label: str) -> str:
     return value
 
 
+def normalize_optional_image_url(value: str, label: str) -> str:
+    original = value.strip()
+    try:
+        proxy_path = is_proxy_image_url(original)
+        source = unwrap_proxy_image_url(original)
+    except ImageSourceError as exc:
+        raise HttpError(400, f"Invalid {label.lower()}") from exc
+    if proxy_path and not source:
+        raise HttpError(400, f"Invalid {label.lower()}")
+    source = normalize_optional_url(source, label)
+    if not source:
+        return ""
+    try:
+        return normalize_remote_image_url(source)
+    except ImageSourceError as exc:
+        raise HttpError(400, f"Invalid {label.lower()}") from exc
+
+
 def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
     if started_on and finished_on and started_on > finished_on:
         raise HttpError(400, "Start date cannot be after finish date")
@@ -628,7 +749,7 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
         raise HttpError(400, "Invalid media title")
     if payload.year is not None and not 1 <= payload.year <= 9999:
         raise HttpError(400, "Invalid release year")
-    poster_url = normalize_optional_url(payload.poster_url, "Poster URL")
+    poster_url = normalize_optional_image_url(payload.poster_url, "Poster URL")
     external_url = normalize_optional_url(payload.external_url, "External URL")
     try:
         raw_size = len(json.dumps(payload.raw or {}, ensure_ascii=False, allow_nan=False).encode("utf-8"))
@@ -826,15 +947,8 @@ def create_tracking_entry(
 
 
 def tv_season_groups(media: MediaItem) -> list[dict[str, Any]]:
-    metadata = media.metadata or {}
-    revision = str(metadata.get("detail_refreshed_at") or "")
     try:
-        structure = fetch_provider_structure(
-            media.primary_provider,
-            media.primary_provider_id,
-            media.media_type,
-            cache_revision=revision,
-        )
+        structure = get_or_refresh_structure(media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
         return []
     groups = structure.get("groups", [])
@@ -1180,10 +1294,15 @@ def apply_parent_tv_completion(parent: TrackingEntry, status: str) -> int:
     return synced_count
 
 
-def create_initial_tv_season(parent: TrackingEntry, payload: AddLibraryItemIn) -> None:
+def create_initial_tv_season(
+    parent: TrackingEntry,
+    payload: AddLibraryItemIn,
+    groups: list[dict[str, Any]] | None = None,
+) -> None:
     if parent.media.media_type != MediaItem.MediaType.TV:
         return
-    group = next((item for item in tv_season_groups(parent.media) if first_int(item.get("number")) == 1), None)
+    season_groups = groups if groups is not None else tv_season_groups(parent.media)
+    group = next((item for item in season_groups if first_int(item.get("number")) == 1), None)
     if group is None:
         return
     create_tracking_entry(
@@ -1197,14 +1316,60 @@ def create_initial_tv_season(parent: TrackingEntry, payload: AddLibraryItemIn) -
     )
 
 
-@router.get("/library", response=list[LibraryItemOut], auth=django_auth)
+def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
+    structure = get_or_refresh_structure(entry.media, group)
+    return public_image_payload(structure)
+
+
+@router.get("/library", response=list[LibrarySummaryOut], auth=django_auth)
 def library(request):
     entries = (
         TrackingEntry.objects.filter(user=request.user)
         .select_related("media")
         .order_by("media__title", "playthrough", "id")
     )
-    return [entry_payload(entry) for entry in entries]
+    metadata_by_media: dict[int, dict[str, Any]] = {}
+    payloads = []
+    for entry in entries:
+        if entry.media_id not in metadata_by_media:
+            metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
+        source_metadata = metadata_by_media[entry.media_id]
+        payloads.append(library_summary_payload(entry, source_metadata))
+    return payloads
+
+
+@router.get("/library/structures", response=LibraryStructuresOut, auth=django_auth)
+def library_structures(request, entry_ids: str):
+    try:
+        requested_ids = list(dict.fromkeys(int(value) for value in entry_ids.split(",") if value.strip()))
+    except ValueError as exc:
+        raise HttpError(400, "Invalid library entry IDs") from exc
+    if not requested_ids or len(requested_ids) > 100 or any(entry_id < 1 for entry_id in requested_ids):
+        raise HttpError(400, "Between 1 and 100 library entry IDs are required")
+
+    entries = {
+        entry.id: entry
+        for entry in TrackingEntry.objects.filter(id__in=requested_ids, user=request.user).select_related("media")
+    }
+    snapshots_by_media_id = {
+        snapshot.media_id: snapshot.payload
+        for snapshot in MediaStructureSnapshot.objects.filter(
+            media_id__in={entry.media_id for entry in entries.values()},
+            group_key="",
+        )
+    }
+    results = []
+    for entry_id in requested_ids:
+        entry = entries.get(entry_id)
+        if entry is None:
+            results.append({"entry_id": entry_id, "error": "작품을 찾지 못했습니다"})
+            continue
+        structure = snapshots_by_media_id.get(entry.media_id)
+        if not isinstance(structure, dict):
+            structure = empty_structure(entry.media.primary_provider)
+        summary = {**structure, "items": [], "related": []}
+        results.append({"entry_id": entry_id, "structure": public_image_payload(summary)})
+    return {"results": results}
 
 
 @router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
@@ -1248,16 +1413,8 @@ def library_structure(request, entry_id: int, group: str = ""):
         id=entry_id,
         user=request.user,
     )
-    metadata = entry.media.metadata or {}
-    revision = str(metadata.get("detail_refreshed_at") or "")
     try:
-        return fetch_provider_structure(
-            entry.media.primary_provider,
-            entry.media.primary_provider_id,
-            entry.media.media_type,
-            group=group[:40],
-            cache_revision=revision,
-        )
+        return structure_payload(entry, group)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
 
@@ -1284,6 +1441,10 @@ def refresh_library_item(request, entry_id: int):
     if not detail:
         raise HttpError(400, "이 제공자는 작품 정보 새로 고침을 지원하지 않습니다")
     update_media_from_detail(media, detail)
+    try:
+        refresh_structure_snapshot(media, clear_group_snapshots=True)
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "작품 구조 정보를 새로 받아오지 못했습니다") from exc
     next_total = canonical_total(media.media_type, metadata_from_media(media))
     if next_total is not None:
         user_entries = TrackingEntry.objects.select_for_update().filter(
@@ -1325,7 +1486,10 @@ def search(request, query: str, media_type: str | None = None):
         "results": [
             {
                 **result.__dict__,
-                "metadata": normalize_metadata(result.provider_key, result.media_type, result.raw),
+                "poster_url": public_image_url(result.poster_url),
+                "metadata": public_image_payload(
+                    normalize_metadata(result.provider_key, result.media_type, result.raw)
+                ),
             }
             for result in results
         ],
@@ -1337,10 +1501,14 @@ def search(request, query: str, media_type: str | None = None):
 def clear_search_cache(request):
     try:
         invalidate_search_cache(request.user.id)
+        if request.user.is_staff:
+            clear_proxy_image_cache()
     except SearchCacheRateLimitError as exc:
         raise HttpError(429, "검색 캐시는 60초에 한 번만 삭제할 수 있습니다") from exc
     except SearchCacheError as exc:
         raise HttpError(503, "검색 캐시를 삭제하지 못했습니다") from exc
+    except ImageCacheError as exc:
+        raise HttpError(503, "이미지 캐시를 삭제하지 못했습니다") from exc
     return {"ok": True}
 
 
@@ -1357,7 +1525,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
     return {
         "raw": raw,
-        "metadata": normalize_metadata(provider_key, media_type, raw),
+        "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
     }
 
 
@@ -1420,9 +1588,25 @@ def add_to_library(request, payload: AddLibraryItemIn):
         provider_id=values["provider_id"],
         media_type=payload.media_type,
     )
+    initial_tv_groups: list[dict[str, Any]] | None = None
+    if media.media_type == MediaItem.MediaType.TV:
+        try:
+            structure = get_or_refresh_structure(media)
+            initial_tv_groups = [item for item in structure.get("groups", []) if isinstance(item, dict)]
+        except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+            initial_tv_groups = []
     entry = create_tracking_entry(request.user, media, payload)
     sync_entry_total(entry)
-    create_initial_tv_season(entry, payload)
+    create_initial_tv_season(entry, payload, initial_tv_groups)
+    poster_source = media.poster_url
+    backdrop_source = str(metadata_from_media(media).get("backdrop_url") or "")
+    transaction.on_commit(
+        lambda media_id=media.id, poster=poster_source, backdrop=backdrop_source: promote_media_images(
+            media_id,
+            poster,
+            backdrop,
+        )
+    )
     return entry_payload(entry)
 
 
@@ -1461,15 +1645,8 @@ def create_tv_season_tracking(request, entry_id: int, season_number: int, payloa
     )
     if season_number < 0:
         raise HttpError(400, "Invalid season number")
-    metadata = parent_entry.media.metadata or {}
-    revision = str(metadata.get("detail_refreshed_at") or "")
     try:
-        structure = fetch_provider_structure(
-            parent_entry.media.primary_provider,
-            parent_entry.media.primary_provider_id,
-            parent_entry.media.media_type,
-            cache_revision=revision,
-        )
+        structure = get_or_refresh_structure(parent_entry.media)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "시즌 정보를 불러오지 못했습니다") from exc
     group = next(

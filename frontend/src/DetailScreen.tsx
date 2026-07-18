@@ -1,0 +1,578 @@
+import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
+import {
+  faArrowUpRightFromSquare,
+  faCalendarDays,
+  faEye,
+  faHourglassHalf,
+  faPenToSquare,
+  faPlus,
+  faRotate,
+  faStar
+} from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import {
+  getLibraryItem,
+  getLibraryStructure,
+  listEpisodeWatches,
+  listMediaEvents,
+  listMediaTrackings,
+  refreshLibraryItem
+} from "./api";
+import {
+  dateTime,
+  formatDateRange,
+  formatHourValue,
+  formatLooseDate,
+  getDetailRows,
+  getMediaTypeLabel,
+  getRecordProgressText,
+  getRecordSectionLabel,
+  getRelationLabel,
+  getSeasonTrackingSummary,
+  getStatusLabel,
+  isRefreshableProvider,
+  providerNames,
+  relatedToSearchResult,
+  sortTrackingEntries
+} from "./media";
+import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "./cache";
+import { DragScrollRail } from "./DragScrollRail";
+import {
+  hasGameTimeToBeat,
+  CharacterSection,
+  GameTimeToBeatSection,
+  HeroScoreSummary,
+  MediaHero,
+  SynopsisDialog
+} from "./MediaOverview";
+import { TrackingEditDialog } from "./TrackingDialogs";
+import {
+  ActivityHistoryDialog,
+  EpisodeWatchDialog,
+  episodeWatchTimestamp,
+  formatEpisodeWatchTime
+} from "./TrackingActivityDialogs";
+import { useToast } from "./Toast";
+import type {
+  EpisodeWatch,
+  LibraryItem,
+  MediaStructure,
+  RelatedMedia,
+  SearchResult,
+  StructureItem,
+  UserPreferences
+} from "./types";
+import { ActionButton, DetailSkeleton, FactsSkeleton, IconButton, LoadingSpinner, Notice, StructureSkeleton } from "./ui";
+
+export function DetailScreen({
+  entryId,
+  initialSeason,
+  onEntryChanged,
+  onOpenCatalog,
+  onSeasonChanged,
+  preferences
+}: {
+  entryId: number;
+  initialSeason?: string;
+  onEntryChanged: (nextEntry: LibraryItem | null) => void;
+  onOpenCatalog: (result: SearchResult) => void;
+  onSeasonChanged: (season: string) => void;
+  preferences: UserPreferences;
+}) {
+  const queryClient = useQueryClient();
+  const [synopsisOpen, setSynopsisOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
+  const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
+  const [creatingRecord, setCreatingRecord] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState(initialSeason ?? "");
+  const [deletedEntryIds, setDeletedEntryIds] = useState<Set<number>>(() => new Set());
+  const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
+    setEditingFocus(focus);
+    setEditingEntry(entry);
+  };
+  const closeTrackingEditor = () => {
+    setEditingEntry(null);
+    setEditingFocus(null);
+  };
+  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
+  const trackingsQuery = useQuery({
+    queryKey: ["media-trackings", itemQuery.data?.media_id],
+    queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
+    enabled: !!itemQuery.data
+  });
+  const eventsQuery = useQuery({
+    queryKey: ["media-events", itemQuery.data?.media_id],
+    queryFn: ({ signal }) => listMediaEvents(itemQuery.data!.media_id, 100, signal),
+    enabled: !!itemQuery.data && activityOpen
+  });
+  const baseStructureQuery = useQuery({
+    queryKey: ["media-structure", itemQuery.data?.media_id, "base"],
+    queryFn: ({ signal }) => getLibraryStructure(entryId, "", signal),
+    enabled: !!itemQuery.data,
+    staleTime: mediaClientCacheTtl(itemQuery.data),
+    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+  });
+  const effectiveGroup = selectedGroup || baseStructureQuery.data?.selected_group || "";
+  const seasonStructureQuery = useQuery({
+    queryKey: ["media-structure", itemQuery.data?.media_id, "group", effectiveGroup],
+    queryFn: ({ signal }) => getLibraryStructure(entryId, effectiveGroup, signal),
+    enabled: !!itemQuery.data && !!effectiveGroup && effectiveGroup !== baseStructureQuery.data?.selected_group,
+    placeholderData: (previous) => previous,
+    staleTime: mediaClientCacheTtl(itemQuery.data),
+    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+  });
+  const structure = useMemo(() => {
+    const base = baseStructureQuery.data;
+    if (!base) return undefined;
+    const selected = effectiveGroup === base.selected_group ? undefined : seasonStructureQuery.data;
+    if (!selected) return base;
+    return {
+      ...base,
+      ...selected,
+      groups: base.groups.map((group) => selected.groups.find((item) => item.id === group.id) ?? group),
+      related: base.related.length ? base.related : selected.related
+    };
+  }, [baseStructureQuery.data, effectiveGroup, seasonStructureQuery.data]);
+  const refreshMutation = useMutation({
+    mutationFn: () => refreshLibraryItem(entryId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["library", entryId], updated);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
+      queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-structures"] });
+      setSelectedGroup(initialSeason ?? "");
+    }
+  });
+
+  useEffect(() => {
+    setSelectedGroup(initialSeason ?? "");
+    setDeletedEntryIds(new Set());
+    setActivityOpen(false);
+  }, [entryId, initialSeason]);
+
+  const item = itemQuery.data;
+  const requestedSeasonNumber = initialSeason !== undefined && /^\d+$/.test(initialSeason) ? Number(initialSeason) : null;
+  const isSeasonDetail = item?.media_type === "tv" && requestedSeasonNumber !== null;
+  const related = useMemo(() => {
+    if (!item) {
+      return [];
+    }
+    const all = trackingsQuery.data ?? [];
+    const entries = all.filter((entry) =>
+      entry.media_id === item.media_id
+      && entry.season_number === (isSeasonDetail ? requestedSeasonNumber : null)
+      && !deletedEntryIds.has(entry.id)
+    );
+    if (!isSeasonDetail && !deletedEntryIds.has(item.id) && !entries.some((entry) => entry.id === item.id)) {
+      entries.push(item);
+    }
+    return sortTrackingEntries(entries);
+  }, [deletedEntryIds, isSeasonDetail, item, requestedSeasonNumber, trackingsQuery.data]);
+
+  if (itemQuery.isLoading) {
+    return <DetailSkeleton />;
+  }
+
+  if (itemQuery.error || !item) {
+    return (
+      <section className="pageScreen">
+        <Notice state="error">{itemQuery.error?.message ?? "상세 정보를 불러오지 못했습니다."}</Notice>
+      </section>
+    );
+  }
+
+  const latest = related[0] ?? null;
+  const selectedSeason = isSeasonDetail
+    ? structure?.groups.find((group) => group.id === effectiveGroup)
+    : undefined;
+  const seasonMetadataLoading = isSeasonDetail && baseStructureQuery.isLoading && !selectedSeason;
+  const seasonMetadata: LibraryItem = isSeasonDetail ? {
+    ...item,
+    title: `${item.title} · ${selectedSeason?.title || `시즌 ${requestedSeasonNumber}`}`,
+    poster_url: selectedSeason?.poster_url || item.poster_url,
+    release_date: selectedSeason?.release_date || "",
+    release_year: selectedSeason?.release_date ? Number(selectedSeason.release_date.slice(0, 4)) || null : null,
+    episode_count: selectedSeason?.item_count ?? null,
+    total: selectedSeason?.item_count ?? null,
+    description: selectedSeason?.description || "",
+    end_date: selectedSeason?.end_date || "",
+    media_status: selectedSeason?.media_status || "",
+    average_score: selectedSeason?.average_score ?? null,
+    duration_minutes: selectedSeason?.duration_minutes ?? null,
+    media_format: "",
+    source: "",
+    studios: [],
+    creators: [],
+    language: "",
+    season_number: requestedSeasonNumber,
+    season_title: selectedSeason?.title || `시즌 ${requestedSeasonNumber}`,
+    season_poster_url: selectedSeason?.poster_url || ""
+  } : item;
+  const isGame = item.media_type === "game" || item.media_type === "boardgame";
+  const visibleRecords = isGame ? (latest ? [latest] : []) : related;
+  const detailRows = getDetailRows(seasonMetadata, { includeAverageScore: false });
+  const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item);
+  const characters = item.characters ?? [];
+  const visibleEvents = (eventsQuery.data ?? []).filter((event) => related.some((entry) => entry.id === event.entry_id));
+  const handleDeleted = (deletedEntryId: number) => {
+    const remaining = related.filter((entry) => entry.id !== deletedEntryId);
+    setDeletedEntryIds((current) => new Set(current).add(deletedEntryId));
+    if (deletedEntryId === entryId && remaining.length) {
+      onEntryChanged(remaining[0]);
+    } else if (deletedEntryId === entryId) {
+      queryClient.removeQueries({ exact: true, queryKey: ["library", entryId] });
+      onEntryChanged(null);
+    }
+  };
+  return (
+    <section className="detailScreen">
+      <MediaHero
+        actions={(
+          <>
+            {latest
+              ? <StatusControls entry={latest} onEdit={() => openTrackingEditor(latest)} />
+              : isSeasonDetail && <ActionButton onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>}
+            {isRefreshableProvider(item.provider) && (
+              <IconButton className="metadataRefreshButton" label="작품 정보 새로 고침" loading={refreshMutation.isPending} loadingLabel="작품 정보 새로 고침 중" onClick={() => refreshMutation.mutate()} title="작품 정보 새로 고침">
+                <FontAwesomeIcon icon={faRotate} />
+              </IconButton>
+            )}
+          </>
+        )}
+        metadata={seasonMetadata}
+        originalTitle={item.original_title}
+        posterUrl={seasonMetadata.poster_url}
+        scoreSummary={<HeroScoreSummary item={seasonMetadata} personalScore={latest?.score ?? null} onPersonalScoreClick={latest ? () => openTrackingEditor(latest, "score") : undefined} />}
+        title={seasonMetadata.title}
+        onReadMore={() => setSynopsisOpen(true)}
+      />
+
+      {refreshMutation.error && <div className="detailRefreshNotice"><Notice state="error">{refreshMutation.error.message}</Notice></div>}
+
+      <div className={`detailBody libraryDetailBody${isGame ? " isGameDetail" : ""}${hasTimeToBeat ? " hasTimeToBeat" : ""}`} data-testid="detail-layout">
+        <div className={`detailPrimary${hasTimeToBeat ? " hasTimeToBeat" : ""}`}>
+          <section className="recordsSection detailSection">
+            <DragScrollRail
+              actions={(
+                <div className="detailHeadingActions">
+                  <button className="activityHistoryButton" onClick={() => setActivityOpen(true)} type="button">활동 히스토리</button>
+                  {!isGame && <IconButton label="기록 추가" onClick={() => setCreatingRecord(true)}><FontAwesomeIcon icon={faPlus} /></IconButton>}
+                </div>
+              )}
+              className="recordRail"
+              heading={<h2>{getRecordSectionLabel(item.media_type)}</h2>}
+              headingClassName="detailSectionHeading"
+              itemCount={visibleRecords.length}
+              label={getRecordSectionLabel(item.media_type)}
+            >
+              {visibleRecords.map((entry) => isGame ? (
+                <article className="recordCard gameRecordCard" key={entry.id}>
+                  <button aria-label="플레이 기록 수정" className="recordCardEditTarget" onClick={() => openTrackingEditor(entry)} type="button" />
+                  <header>
+                    <span className="recordStatusBadge" data-status={entry.status}>{getStatusLabel(entry.status)}</span>
+                  </header>
+                  <div className="gameRecordMetric">
+                    <p className="gamePlaytimeValue"><strong>{formatHourValue(entry.progress)}</strong><small>시간</small></p>
+                  </div>
+                  <div className="gameRecordFoot">
+                    <span><FontAwesomeIcon icon={faCalendarDays} />{formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}</span>
+                  </div>
+                </article>
+              ) : (
+                <article className="recordCard" key={entry.id}>
+                  <button aria-label="시청 기록 수정" className="recordCardEditTarget" onClick={() => openTrackingEditor(entry)} type="button" />
+                  <header>
+                    <strong>{getStatusLabel(entry.status)}{entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}</strong>
+                  </header>
+                  <span><FontAwesomeIcon icon={faCalendarDays} />{formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}</span>
+                  {entry.status === "completed" ? (
+                    <span><FontAwesomeIcon icon={faStar} />{entry.score !== null ? entry.score : "점수 없음"}</span>
+                  ) : (
+                    <span><FontAwesomeIcon icon={faHourglassHalf} />{getRecordProgressText(entry)}</span>
+                  )}
+                </article>
+              ))}
+            </DragScrollRail>
+            {trackingsQuery.error && <Notice state="error">{trackingsQuery.error.message}</Notice>}
+            {!visibleRecords.length && <div className="emptyRecordsNotice"><Notice>아직 기록이 없습니다</Notice></div>}
+          </section>
+
+          {hasTimeToBeat && <GameTimeToBeatSection metadata={item} />}
+          {!!characters.length && <CharacterSection characters={characters} />}
+        </div>
+
+        <div className="detailAside">
+          <section className="factsSection detailSection">
+            <h2>작품 정보</h2>
+            {seasonMetadataLoading ? <FactsSkeleton rows={7} /> : (
+              <dl className="factList">
+                {detailRows.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>공급자</dt>
+                  <dd>{item.external_url ? <a href={item.external_url} rel="noreferrer" target="_blank">{providerNames[item.provider] ?? item.provider}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : providerNames[item.provider] ?? item.provider}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        </div>
+
+      </div>
+      <DetailStructureSection
+        error={baseStructureQuery.error?.message ?? seasonStructureQuery.error?.message}
+        fetching={seasonStructureQuery.isFetching}
+        item={item}
+        loading={baseStructureQuery.isLoading}
+        preferences={preferences}
+        seasonDetail={isSeasonDetail}
+        seasonNumber={requestedSeasonNumber}
+        seasonTrackings={trackingsQuery.data ?? []}
+        selectedGroup={effectiveGroup}
+        structure={structure}
+        onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
+        onOpenSeason={onSeasonChanged}
+        onSelectGroup={(group) => {
+          setSelectedGroup(group);
+          if (item.media_type === "tv") onSeasonChanged(group);
+        }}
+      />
+      {synopsisOpen && <SynopsisDialog description={seasonMetadata.description} title={seasonMetadata.title} onClose={() => setSynopsisOpen(false)} />}
+      {activityOpen && (
+        <ActivityHistoryDialog
+          error={eventsQuery.error?.message}
+          events={visibleEvents}
+          item={seasonMetadata}
+          loading={eventsQuery.isLoading}
+          preferences={preferences}
+          onClose={() => setActivityOpen(false)}
+        />
+      )}
+      {editingEntry && <TrackingEditDialog entry={editingEntry} initialFocus={editingFocus} preferences={preferences} onClose={closeTrackingEditor} onDeleted={handleDeleted} />}
+      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? seasonMetadata} parentEntryId={isSeasonDetail ? item.id : undefined} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={isSeasonDetail ? undefined : onEntryChanged} />}
+    </section>
+  );
+}
+
+function DetailStructureSection({
+  error,
+  fetching,
+  item,
+  loading,
+  onOpenRelated,
+  onOpenSeason,
+  onSelectGroup,
+  preferences,
+  seasonDetail,
+  seasonNumber,
+  seasonTrackings,
+  selectedGroup,
+  structure
+}: {
+  error?: string;
+  fetching: boolean;
+  item: LibraryItem;
+  loading: boolean;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenSeason: (season: string) => void;
+  onSelectGroup: (group: string) => void;
+  preferences: UserPreferences;
+  seasonDetail: boolean;
+  seasonNumber: number | null;
+  seasonTrackings: LibraryItem[];
+  selectedGroup: string;
+  structure?: MediaStructure;
+}) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [visibleCount, setVisibleCount] = useState(24);
+  const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
+  const episodeWatchesQuery = useQuery({
+    queryKey: ["episode-watches", item.media_id, seasonNumber],
+    queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
+    enabled: seasonDetail && seasonNumber !== null
+  });
+  useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);
+  useEffect(() => setSelectedEpisode(null), [seasonNumber]);
+
+  if (loading && !structure) {
+    return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail={seasonDetail} />;
+  }
+  if (error && !structure) {
+    return <section className="detailStructureSection"><Notice state="error">{error}</Notice></section>;
+  }
+  if (!structure || (!structure.groups.length && !structure.items.length && !structure.related.length)) {
+    return null;
+  }
+
+  if (structure.kind === "episodes" && !seasonDetail) {
+    const seasons = structure.groups.filter((group) => (group.number ?? 0) > 0);
+    return (
+      <section className="detailStructureSection structure-seasons">
+        {!!seasons.length && (
+          <div className="structureBlock">
+            <DragScrollRail className="relatedMediaRail" heading={<h2>TV 시즌</h2>} headingClassName="structureHeading" itemCount={seasons.length} label="TV 시즌">
+              {seasons.map((group) => {
+                const tracking = seasonTrackings
+                  .filter((entry) => entry.season_number === group.number)
+                  .sort((a, b) => b.playthrough - a.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at))[0];
+                return (
+                  <button className="relatedMediaCard" key={group.id} onClick={() => onOpenSeason(group.id)} type="button">
+                    <span>{group.poster_url || item.poster_url ? <img alt="" loading="lazy" src={group.poster_url || item.poster_url} /> : <span className="posterPlaceholder">TV</span>}</span>
+                    <strong>{group.title}</strong>
+                    <em>{tracking ? getSeasonTrackingSummary(tracking) : group.item_count !== null ? `${group.item_count}개 에피소드` : "기록 없음"}</em>
+                  </button>
+                );
+              })}
+            </DragScrollRail>
+          </div>
+        )}
+        {error && <Notice state="error">{error}</Notice>}
+        {!!structure.related.length && (
+          <RelatedMediaRail preferences={preferences} related={structure.related} provider={structure.provider} onOpenRelated={onOpenRelated} />
+        )}
+      </section>
+    );
+  }
+
+  const itemLabel = structure.kind === "episodes" ? "에피소드" : structure.kind === "editions" ? "판본" : "작품 구성";
+  const visibleItems = structure.items.slice(0, visibleCount);
+  return (
+    <>
+    <section className={`detailStructureSection structure-${structure.kind}`}>
+      {(!!structure.groups.length || !!structure.items.length) && (
+        <div className="structureBlock">
+          <div className="structureHeading">
+            <h2>{itemLabel}{fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}</h2>
+            {!!structure.groups.length && (
+              <select aria-label="시즌 선택" onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
+                {structure.groups.map((group) => <option key={group.id} value={group.id}>{group.title}{group.item_count !== null ? ` · ${group.item_count}` : ""}</option>)}
+              </select>
+            )}
+          </div>
+          {!!visibleItems.length && <div className="structureItemList">
+            {visibleItems.map((structureItem) => {
+              const watches = structureItem.number === null
+                ? []
+                : (episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === structureItem.number);
+              const lastWatch = watches[0];
+              return (
+                <article className="structureItem" key={structureItem.id}>
+                  {structureItem.image_url && <img alt="" loading="lazy" src={structureItem.image_url} />}
+                  <span className="structureNumber">{structureItem.number ?? "-"}</span>
+                  <div>
+                    <strong>{structureItem.title}</strong>
+                    <span>{[structureItem.subtitle, structureItem.release_date ? formatLooseDate(structureItem.release_date, preferences) : "", structureItem.duration_minutes ? `${structureItem.duration_minutes}분` : ""].filter(Boolean).join(" · ")}</span>
+                    {structureItem.description && <p>{structureItem.description}</p>}
+                    {lastWatch && (
+                      <button className="episodeWatchSummary" onClick={() => setSelectedEpisode(structureItem)} type="button">
+                        최근 {formatEpisodeWatchTime(lastWatch, preferences)}{watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="structureItemActions">
+                    {seasonDetail && structureItem.number !== null && (
+                      <IconButton
+                        className={`structureIconButton${watches.length ? " isTracked" : ""}`}
+                        label={`${structureItem.title} 시청 기록`}
+                        onClick={() => setSelectedEpisode(structureItem)}
+                        title="시청 기록"
+                      >
+                        <FontAwesomeIcon icon={watches.length ? faEye : faPlus} />
+                      </IconButton>
+                    )}
+                    {structureItem.external_url && <a aria-label={`${structureItem.title} 원본 열기`} className="structureIconButton" href={structureItem.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>}
+          {!visibleItems.length && <p className="structureEmpty">아직 공개된 항목이 없습니다</p>}
+          {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
+        </div>
+      )}
+      {error && <Notice state="error">{error}</Notice>}
+      {!!structure.related.length && (
+        <RelatedMediaRail preferences={preferences} related={structure.related} provider={structure.provider} onOpenRelated={onOpenRelated} />
+      )}
+    </section>
+    {selectedEpisode && seasonNumber !== null && (
+      <EpisodeWatchDialog
+        entryId={item.id}
+        episode={selectedEpisode}
+        error={episodeWatchesQuery.error?.message}
+        loading={episodeWatchesQuery.isLoading}
+        mediaId={item.media_id}
+        preferences={preferences}
+        seasonNumber={seasonNumber}
+        watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
+        onClose={() => setSelectedEpisode(null)}
+        onDeleted={(watchId) => {
+          queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, seasonNumber], (current) => current?.filter((watch) => watch.id !== watchId));
+          showToast("에피소드 시청 기록을 삭제했습니다");
+        }}
+        onSaved={(watch) => {
+          queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, seasonNumber], (current) => {
+            const next = [watch, ...(current ?? []).filter((item) => item.id !== watch.id)];
+            return next.sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
+          });
+          showToast("에피소드 시청 기록을 추가했습니다");
+        }}
+      />
+    )}
+    </>
+  );
+}
+
+function RelatedMediaRail({
+  onOpenRelated,
+  preferences,
+  provider,
+  related
+}: {
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
+  provider: string;
+  related: RelatedMedia[];
+}) {
+  return (
+    <div className="structureBlock">
+      <DragScrollRail className="relatedMediaRail" heading={<h2>추천 및 연관 작품</h2>} headingClassName="structureHeading" itemCount={related.length} label="추천 및 연관 작품">
+        {related.map((item) => preferences.related_link_behavior === "external" ? (
+          <a className="relatedMediaCard" href={item.external_url || undefined} key={`${item.media_type}:${item.id}`} rel="noreferrer" target="_blank">
+            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+            <strong>{item.title}</strong>
+            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+          </a>
+        ) : (
+          <button className="relatedMediaCard" key={`${item.media_type}:${item.id}`} onClick={() => onOpenRelated(item, provider)} type="button">
+            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+            <strong>{item.title}</strong>
+            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+          </button>
+        ))}
+      </DragScrollRail>
+    </div>
+  );
+}
+
+function StatusControls({ entry, onEdit }: { entry: LibraryItem; onEdit: () => void }) {
+  const label = entry.media_type === "game" || entry.media_type === "boardgame"
+    ? "최근 플레이 기록 수정"
+    : entry.media_type === "book"
+      ? "최근 독서 기록 수정"
+      : "최근 시청 기록 수정";
+  return (
+    <button aria-label={label} className={`heroStatus status-${entry.status}`} onClick={onEdit} type="button">
+      {getStatusLabel(entry.status)}<FontAwesomeIcon icon={faPenToSquare} />
+    </button>
+  );
+}

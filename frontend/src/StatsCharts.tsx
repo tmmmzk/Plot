@@ -1,6 +1,8 @@
 import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactNode } from "react";
 
+import { Notice } from "./ui";
+
 type ChartDatum = {
   key: string;
   name: string;
@@ -90,7 +92,7 @@ function StatsPanel({ children, title }: { children: ReactNode; title: string })
 
 function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[] }) {
   if (!data.length) {
-    return <div className="notice">표시할 데이터가 없어요</div>;
+    return <Notice>표시할 데이터가 없어요</Notice>;
   }
   const colors = Object.fromEntries(series.map((item) => [item.key, item.color]));
   return (

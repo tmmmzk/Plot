@@ -18,6 +18,22 @@
   color: var(--muted);
 }
 
+.sectionLoading {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 22px;
+}
+
+.screenCodeLoading {
+  display: grid;
+  min-height: calc(100dvh - 96px);
+  place-items: center;
+  color: var(--muted);
+  font-size: 24px;
+}
+
 .statsDonutGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -130,26 +146,13 @@
   font-weight: 600;
 }
 
-.passwordChangeForm label {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-
-.passwordChangeForm label > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.passwordChangeForm input,
 .settingsRow select {
   width: 100%;
   height: 44px;
   padding: 0 14px;
   border: 0;
   border-radius: 14px;
-  background: var(--bg);
+  background: var(--control);
   color: var(--text);
   font-size: 14px;
   font-weight: 400;
@@ -179,56 +182,133 @@
   width: min(220px, 46%);
 }
 
-.toggleSettingsRow {
-  position: relative;
-  cursor: pointer;
-}
-
-.toggleSettingsRow input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.settingsToggle {
-  position: relative;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 28px;
-  border-radius: 9999px;
-  background: #d4d4d4;
-  transition: background-color var(--motion-hover) var(--ease-ui);
-}
-
-.settingsToggle::after {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ffffff;
-  content: "";
-  transform: translateX(0);
-  transition: transform var(--motion-control) var(--ease-spring-smooth);
-}
-
-.toggleSettingsRow input:checked + .settingsToggle {
-  background: var(--text);
-}
-
-.toggleSettingsRow input:checked + .settingsToggle::after {
-  transform: translateX(20px);
-}
-
 .providerSettings {
   display: grid;
   gap: 20px;
 }
 
-.providerDisabled {
-  opacity: 0.62;
+.managedUserAddButton {
+  flex: 0 0 auto;
+  background: var(--text);
+  color: #ffffff;
+}
+
+.managedUserList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.managedUserRow {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 78px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.managedUserRow.isInactive {
+  background: color-mix(in srgb, var(--surface-subtle) 72%, #ffffff);
+}
+
+.managedUserAvatar {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.managedUserAvatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.managedUserIdentity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.managedUserNameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.managedUserNameLine strong,
+.managedUserIdentity > span,
+.managedUserIdentity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.managedUserNameLine strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.managedUserIdentity > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.managedUserIdentity small {
+  color: color-mix(in srgb, var(--muted) 76%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.managedUserBadge {
+  padding: 4px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.managedUserBadge.role-owner {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.managedUserBadge.role-admin {
+  background: color-mix(in srgb, var(--accent) 14%, #ffffff);
+  color: var(--accent-strong);
+}
+
+.managedUserBadge.state-inactive {
+  background: var(--danger-fill);
+  color: var(--danger-text);
+}
+
+.managedUserRow > .actionButton {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.managedUserProtected {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .providerRow header strong {
@@ -238,30 +318,20 @@
 }
 
 .providerIdentity span,
-.providerControls label > span,
-.providerCredentialFields label > span {
+.providerControls .formFieldLabel,
+.providerCredentialFields .formFieldLabel {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.providerControls label {
-  display: grid;
-  gap: 7px;
-}
-
-.providerControls input,
-.providerCredentialFields input {
-  width: 100%;
+.providerControls .formControl,
+.providerCredentialFields .formControl {
   height: 42px;
   padding: 0 13px;
-  border: 0;
   border-radius: 13px;
-  background: var(--bg);
-  color: var(--text);
   font-size: 13px;
   font-weight: 500;
-  outline: 0;
 }
 
 .providerCredentials {
@@ -275,12 +345,6 @@
   gap: 12px;
 }
 
-.providerCredentialFields label {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-
 .providerCredentialActions {
   display: flex;
   flex-wrap: wrap;
@@ -288,62 +352,10 @@
   gap: 8px;
 }
 
-.providerToggle {
-  position: relative;
-  flex: 0 0 48px;
-  cursor: pointer;
-}
-
-.providerToggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.providerToggle > span {
-  position: relative;
-  display: block;
-  width: 48px;
-  height: 28px;
-  border-radius: 9999px;
-  background: #d4d4d4;
-  transition: background-color var(--motion-hover) var(--ease-ui);
-}
-
-.providerToggle > span::after {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ffffff;
-  content: "";
-  transform: translateX(0);
-  transition: transform var(--motion-control) var(--ease-spring-smooth);
-}
-
-.providerToggle input:checked + span {
-  background: var(--text);
-}
-
-.providerToggle input:checked + span::after {
-  transform: translateX(20px);
-}
-
-.providerCredentialActions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--bg);
+.providerCredentialActions .actionButton {
+  border-radius: var(--radius-pill);
+  background: var(--control);
   color: var(--text);
-  font-size: 13px;
   font-weight: 700;
 }
 
@@ -389,6 +401,25 @@
   filter: brightness(0.72) saturate(0.82);
   transform: rotate(-1.5deg) scale(1.04);
   pointer-events: none;
+}
+
+.authPosterWall.isEmpty {
+  inset: 0;
+  min-width: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(108, 119, 151, 0.34), transparent 36%),
+    radial-gradient(circle at 82% 72%, rgba(77, 91, 123, 0.3), transparent 38%),
+    linear-gradient(145deg, #121722, #070a10 72%);
+  filter: none;
+  transform: none;
+}
+
+.authPosterWall.isSparse {
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.authPosterWall.isSparse .authPosterSet {
+  gap: clamp(24px, 4vh, 40px);
 }
 
 .authPosterColumn {
@@ -466,14 +497,9 @@
   gap: 16px;
 }
 
-.authScreen .formStack label {
-  color: var(--muted);
-}
-
-.authScreen .formStack input {
+.authScreen .formStack .formControl {
   min-height: 50px;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--control);
   box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
 }
 
@@ -485,10 +511,6 @@
 
 .authScreen .primaryButton:hover:not(:disabled) {
   background: #2a2a28;
-}
-
-.authScreen .notice.danger {
-  color: var(--danger-text);
 }
 
 .authModePrompt {
@@ -532,17 +554,9 @@
   content: "";
 }
 .passkeyLoginButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 48px;
   border: 1px solid #d3d5db;
-  border-radius: 14px;
   background: transparent;
   color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
 }
 .passkeyLoginButton:hover:not(:disabled) {
   border-color: #b9bdc6;
@@ -581,47 +595,26 @@
   gap: 18px;
 }
 
-.formStack label {
-  display: grid;
-  gap: 7px;
-  color: var(--muted);
+.formStack .formFieldLabel {
   font-size: 13px;
-  font-weight: 500;
 }
 
-.formStack input {
-  width: 100%;
+.formStack .formControl {
   min-height: 48px;
-  padding: 0 14px;
-  border: 0;
   border-radius: 15px;
-  outline: 0;
   background: rgba(255, 255, 255, 0.72);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 400;
   box-shadow:
     inset 0 0 0 1px rgba(23, 23, 22, 0.075),
     0 4px 14px rgba(44, 49, 66, 0.035);
-  transition: box-shadow var(--motion-hover) var(--ease-ui);
 }
 
-.formStack input:focus {
+.formStack .formControl:focus {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .primaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 15px;
   background: var(--text);
   color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
 }
 .toastViewport {
   position: fixed;
@@ -662,9 +655,9 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: #e4f4e8;
-  color: #23713a;
+  border-radius: var(--radius-circle);
+  background: var(--success-fill);
+  color: var(--success-text);
   font-size: 13px;
 }
 
@@ -688,13 +681,13 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: transparent;
   color: var(--icon-muted);
   font-size: 13px;
 }
 
 .toast button:hover {
-  background: var(--soft);
+  background: var(--control);
   color: var(--text);
 }

@@ -21,7 +21,10 @@ PENDING_TWO_FACTOR_SESSION_KEY = "plot_pending_two_factor"
 PENDING_TOTP_SETUP_SESSION_KEY = "plot_pending_totp_setup"
 PASSKEY_REGISTRATION_SESSION_KEY = "plot_passkey_registration"
 PASSKEY_LOGIN_SESSION_KEY = "plot_passkey_login"
+PASSKEY_SUDO_SESSION_KEY = "plot_passkey_sudo"
+SECURITY_SUDO_SESSION_KEY = "plot_security_sudo"
 RECOVERY_CODE_COUNT = 8
+SECURITY_SUDO_SECONDS = 300
 
 
 class TotpVerificationResult(str, Enum):
@@ -78,7 +81,13 @@ def begin_two_factor_login(request, user) -> None:
     }
 
 
-def get_timed_session_value(request, key: str, *, consume: bool = False) -> dict[str, Any] | None:
+def get_timed_session_value(
+    request,
+    key: str,
+    *,
+    consume: bool = False,
+    max_age_seconds: int | None = None,
+) -> dict[str, Any] | None:
     value = request.session.get(key)
     if not isinstance(value, dict):
         return None
@@ -88,7 +97,8 @@ def get_timed_session_value(request, key: str, *, consume: bool = False) -> dict
         request.session.pop(key, None)
         return None
     age = int(timezone.now().timestamp()) - issued_at
-    if age < 0 or age > settings.PLOT_AUTH_CHALLENGE_SECONDS:
+    max_age = settings.PLOT_AUTH_CHALLENGE_SECONDS if max_age_seconds is None else max_age_seconds
+    if age < 0 or age > max_age:
         request.session.pop(key, None)
         return None
     if consume:
@@ -152,6 +162,45 @@ def verify_second_factor(user, code: str) -> SecondFactorVerification:
 
 def put_timed_session_value(request, key: str, value: dict[str, Any]) -> None:
     request.session[key] = {**value, "issued_at": int(timezone.now().timestamp())}
+
+
+def security_sudo_context(request) -> dict[str, Any] | None:
+    value = get_timed_session_value(
+        request,
+        SECURITY_SUDO_SESSION_KEY,
+        max_age_seconds=SECURITY_SUDO_SECONDS,
+    )
+    if value is None or value.get("user_id") != request.user.pk:
+        request.session.pop(SECURITY_SUDO_SESSION_KEY, None)
+        return None
+    return value
+
+
+def security_sudo_expires_at(request) -> datetime | None:
+    value = security_sudo_context(request)
+    if value is None:
+        return None
+    return datetime.fromtimestamp(
+        int(value["issued_at"]) + SECURITY_SUDO_SECONDS,
+        tz=datetime_timezone.utc,
+    )
+
+
+def activate_security_sudo(request) -> datetime:
+    request.session.cycle_key()
+    put_timed_session_value(
+        request,
+        SECURITY_SUDO_SESSION_KEY,
+        {"user_id": request.user.pk},
+    )
+    expires_at = security_sudo_expires_at(request)
+    if expires_at is None:
+        raise RuntimeError("Failed to activate security sudo mode")
+    return expires_at
+
+
+def clear_security_sudo(request) -> None:
+    request.session.pop(SECURITY_SUDO_SESSION_KEY, None)
 
 
 def encode_challenge(value: bytes) -> str:

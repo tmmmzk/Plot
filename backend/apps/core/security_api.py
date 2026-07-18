@@ -41,8 +41,10 @@ from .models import PasskeyCredential, UserSecurity, get_user_security
 from .security import (
     PASSKEY_LOGIN_SESSION_KEY,
     PASSKEY_REGISTRATION_SESSION_KEY,
+    PASSKEY_SUDO_SESSION_KEY,
     PENDING_TOTP_SETUP_SESSION_KEY,
     PENDING_TWO_FACTOR_SESSION_KEY,
+    activate_security_sudo,
     challenge_payload,
     decrypt_secret,
     encode_challenge,
@@ -52,6 +54,7 @@ from .security import (
     matching_totp_timecode,
     normalize_security_code,
     put_timed_session_value,
+    security_sudo_expires_at,
     verify_second_factor,
 )
 
@@ -60,26 +63,18 @@ router = Router(tags=["security"])
 User = get_user_model()
 
 
-class PasswordIn(Schema):
-    current_password: str
+class SecuritySudoIn(Schema):
+    current_password: str = ""
+    code: str = ""
 
 
 class CodeIn(Schema):
     code: str
 
 
-class TotpDisableIn(Schema):
-    current_password: str
-    code: str
-
-
 class PasskeyRegistrationIn(Schema):
     name: str = ""
     credential: dict[str, Any]
-
-
-class PasskeyDeleteIn(Schema):
-    current_password: str
 
 
 class PasskeyAuthenticationIn(Schema):
@@ -98,6 +93,7 @@ class SecurityStatusOut(Schema):
     totp_enabled: bool
     recovery_codes_remaining: int
     passkeys: list[PasskeyOut]
+    sudo_mode_expires_at: datetime | None
 
 
 def passkey_payload(passkey: PasskeyCredential) -> dict[str, Any]:
@@ -110,18 +106,20 @@ def passkey_payload(passkey: PasskeyCredential) -> dict[str, Any]:
     }
 
 
-def security_payload(user) -> dict[str, Any]:
+def security_payload(request) -> dict[str, Any]:
+    user = request.user
     security = UserSecurity.objects.filter(user=user).first()
     return {
         "totp_enabled": bool(security and security.totp_enabled),
         "recovery_codes_remaining": len(security.recovery_code_hashes) if security and security.totp_enabled else 0,
         "passkeys": [passkey_payload(passkey) for passkey in user.plot_passkeys.all()],
+        "sudo_mode_expires_at": security_sudo_expires_at(request),
     }
 
 
-def require_current_password(user, password: str) -> None:
-    if not user.check_password(password):
-        raise HttpError(400, "현재 비밀번호가 올바르지 않습니다")
+def require_security_sudo(request) -> None:
+    if security_sudo_expires_at(request) is None:
+        raise HttpError(403, "보안 인증이 필요합니다")
 
 
 def webauthn_context(request) -> tuple[str, str]:
@@ -152,13 +150,134 @@ def credential_id_from_payload(credential: dict[str, Any]) -> bytes:
 
 @router.get("/auth/security", response=SecurityStatusOut, auth=django_auth)
 def security_status(request):
-    return security_payload(request.user)
+    return security_payload(request)
+
+
+@router.post("/auth/security/sudo", response=SecurityStatusOut, auth=django_auth)
+def enter_security_sudo(request, payload: SecuritySudoIn):
+    require_csrf(request)
+    password = payload.current_password
+    code = payload.code.strip()
+    security = UserSecurity.objects.filter(user=request.user).first()
+    totp_enabled = bool(security and security.totp_enabled)
+    if not password:
+        raise HttpError(400, "현재 비밀번호를 입력해 주세요")
+    if totp_enabled and not code:
+        raise HttpError(400, "현재 비밀번호와 2단계 인증 코드를 모두 입력해 주세요")
+
+    attempt_key = login_attempt_key(request, f"security-sudo:{request.user.pk}")
+    if login_is_limited(attempt_key):
+        raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+
+    if not request.user.check_password(password):
+        record_failed_login(attempt_key)
+        raise HttpError(400, "인증 정보가 올바르지 않습니다")
+
+    if totp_enabled:
+        verification = verify_second_factor(request.user, code)
+        if not verification.valid:
+            record_failed_login(attempt_key)
+        if verification.reused_totp:
+            raise HttpError(409, "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.")
+        if not verification.valid:
+            raise HttpError(400, "인증 정보가 올바르지 않습니다")
+
+    clear_failed_logins(attempt_key)
+    activate_security_sudo(request)
+    return security_payload(request)
+
+
+@router.post("/auth/security/sudo/passkeys/options", auth=django_auth)
+def security_sudo_passkey_options(request):
+    require_csrf(request)
+    passkeys = list(request.user.plot_passkeys.all())
+    if not passkeys:
+        raise HttpError(400, "보안 인증에 사용할 패스키가 없습니다")
+
+    rp_id, origin = webauthn_context(request)
+    options = generate_authentication_options(
+        rp_id=rp_id,
+        allow_credentials=[
+            PublicKeyCredentialDescriptor(id=bytes(passkey.credential_id)) for passkey in passkeys
+        ],
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    put_timed_session_value(
+        request,
+        PASSKEY_SUDO_SESSION_KEY,
+        {
+            "user_id": request.user.pk,
+            "challenge": encode_challenge(options.challenge),
+            "rp_id": rp_id,
+            "origin": origin,
+            "allowed_passkey_ids": [passkey.id for passkey in passkeys],
+        },
+    )
+    return challenge_payload(options_to_json(options))
+
+
+@router.post("/auth/security/sudo/passkeys", response=SecurityStatusOut, auth=django_auth)
+def enter_security_sudo_with_passkey(request, payload: PasskeyAuthenticationIn):
+    require_csrf(request)
+    attempt_key = login_attempt_key(request, f"security-sudo:{request.user.pk}")
+    if login_is_limited(attempt_key):
+        raise HttpError(429, "확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
+
+    pending = get_timed_session_value(request, PASSKEY_SUDO_SESSION_KEY, consume=True)
+    if pending is None or pending.get("user_id") != request.user.pk:
+        raise HttpError(400, "패스키 인증 시간이 만료되었습니다. 다시 시도해 주세요")
+    allowed_passkey_ids = pending.get("allowed_passkey_ids")
+    if not isinstance(allowed_passkey_ids, list) or not all(isinstance(value, int) for value in allowed_passkey_ids):
+        raise HttpError(400, "패스키 인증 정보가 올바르지 않습니다")
+
+    try:
+        credential_id = credential_id_from_payload(payload.credential)
+    except HttpError:
+        record_failed_login(attempt_key)
+        raise
+
+    with transaction.atomic():
+        passkey = (
+            PasskeyCredential.objects.select_for_update()
+            .filter(
+                id__in=allowed_passkey_ids,
+                user=request.user,
+                credential_id=credential_id,
+            )
+            .first()
+        )
+        if passkey is None:
+            record_failed_login(attempt_key)
+            raise HttpError(400, "이 작업에 사용할 수 없는 패스키입니다")
+        try:
+            verification = verify_authentication_response(
+                credential=payload.credential,
+                expected_challenge=base64url_to_bytes(str(pending["challenge"])),
+                expected_rp_id=str(pending["rp_id"]),
+                expected_origin=str(pending["origin"]),
+                credential_public_key=bytes(passkey.public_key),
+                credential_current_sign_count=passkey.sign_count,
+                require_user_verification=True,
+            )
+        except (InvalidAuthenticationResponse, KeyError, TypeError, ValueError) as exc:
+            record_failed_login(attempt_key)
+            raise HttpError(400, "패스키를 확인하지 못했습니다") from exc
+
+        passkey.sign_count = verification.new_sign_count
+        passkey.device_type = getattr(verification.credential_device_type, "value", str(verification.credential_device_type))
+        passkey.backed_up = verification.credential_backed_up
+        passkey.last_used_at = timezone.now()
+        passkey.save(update_fields=["sign_count", "device_type", "backed_up", "last_used_at"])
+
+    clear_failed_logins(attempt_key)
+    activate_security_sudo(request)
+    return security_payload(request)
 
 
 @router.post("/auth/security/totp/setup", auth=django_auth)
-def start_totp_setup(request, payload: PasswordIn):
+def start_totp_setup(request):
     require_csrf(request)
-    require_current_password(request.user, payload.current_password)
+    require_security_sudo(request)
     security = get_user_security(request.user)
     if security.totp_enabled:
         raise HttpError(409, "2단계 인증이 이미 설정되어 있습니다")
@@ -184,6 +303,7 @@ def start_totp_setup(request, payload: PasswordIn):
 @router.post("/auth/security/totp/confirm", auth=django_auth)
 def confirm_totp_setup(request, payload: CodeIn):
     require_csrf(request)
+    require_security_sudo(request)
     pending = get_timed_session_value(request, PENDING_TOTP_SETUP_SESSION_KEY)
     if pending is None:
         raise HttpError(400, "2단계 인증 설정 시간이 만료되었습니다. 다시 시작해 주세요")
@@ -208,32 +328,22 @@ def confirm_totp_setup(request, payload: CodeIn):
 
 
 @router.post("/auth/security/totp/disable", response=SecurityStatusOut, auth=django_auth)
-def disable_totp(request, payload: TotpDisableIn):
+def disable_totp(request):
     require_csrf(request)
-    require_current_password(request.user, payload.current_password)
-    verification = verify_second_factor(request.user, payload.code)
-    if verification.reused_totp:
-        raise HttpError(409, "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.")
-    if not verification.valid:
-        raise HttpError(400, "인증 코드 또는 복구 코드가 올바르지 않습니다")
+    require_security_sudo(request)
     security = get_user_security(request.user)
     security.totp_secret_encrypted = ""
     security.totp_confirmed_at = None
     security.totp_last_used_timecode = -1
     security.recovery_code_hashes = []
     security.save()
-    return security_payload(request.user)
+    return security_payload(request)
 
 
 @router.post("/auth/security/totp/recovery-codes", auth=django_auth)
-def regenerate_recovery_codes(request, payload: TotpDisableIn):
+def regenerate_recovery_codes(request):
     require_csrf(request)
-    require_current_password(request.user, payload.current_password)
-    verification = verify_second_factor(request.user, payload.code)
-    if verification.reused_totp:
-        raise HttpError(409, "이미 사용한 인증 코드입니다. 새 코드가 생성되면 다시 시도해 주세요.")
-    if not verification.valid:
-        raise HttpError(400, "인증 코드 또는 복구 코드가 올바르지 않습니다")
+    require_security_sudo(request)
     recovery_codes, recovery_hashes = make_recovery_codes()
     security = get_user_security(request.user)
     security.recovery_code_hashes = recovery_hashes
@@ -242,9 +352,9 @@ def regenerate_recovery_codes(request, payload: TotpDisableIn):
 
 
 @router.post("/auth/security/passkeys/register/options", auth=django_auth)
-def passkey_registration_options(request, payload: PasswordIn):
+def passkey_registration_options(request):
     require_csrf(request)
-    require_current_password(request.user, payload.current_password)
+    require_security_sudo(request)
     security = get_user_security(request.user)
     rp_id, origin = webauthn_context(request)
     passkeys = list(request.user.plot_passkeys.all())
@@ -273,6 +383,7 @@ def passkey_registration_options(request, payload: PasswordIn):
 @router.post("/auth/security/passkeys/register", auth=django_auth)
 def register_passkey(request, payload: PasskeyRegistrationIn):
     require_csrf(request)
+    require_security_sudo(request)
     pending = get_timed_session_value(request, PASSKEY_REGISTRATION_SESSION_KEY, consume=True)
     if pending is None:
         raise HttpError(400, "패스키 등록 시간이 만료되었습니다. 다시 시도해 주세요")
@@ -309,13 +420,13 @@ def register_passkey(request, payload: PasskeyRegistrationIn):
 
 
 @router.delete("/auth/security/passkeys/{passkey_id}", response=SecurityStatusOut, auth=django_auth)
-def delete_passkey(request, passkey_id: int, payload: PasskeyDeleteIn):
+def delete_passkey(request, passkey_id: int):
     require_csrf(request)
-    require_current_password(request.user, payload.current_password)
+    require_security_sudo(request)
     deleted, _ = PasskeyCredential.objects.filter(id=passkey_id, user=request.user).delete()
     if not deleted:
         raise HttpError(404, "패스키를 찾을 수 없습니다")
-    return security_payload(request.user)
+    return security_payload(request)
 
 
 @router.post("/auth/passkeys/login/options", auth=None)

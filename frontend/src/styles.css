@@ -1,9 +1,9 @@
 @import "./styles/base.css";
+@import "./styles/controls.css";
 @import "./styles/utility.css";
 @import "./styles/shell.css";
 @import "./styles/detail.css";
 @import "./styles/dialogs-settings.css";
 @import "./styles/stats.css";
 @import "./styles/motion.css";
-@import "./styles/controls.css";
 @import "./styles/responsive.css";

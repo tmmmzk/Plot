@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
+from .models import EpisodeWatch, MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 
 
 class MediaExternalIdInline(admin.TabularInline):
@@ -14,6 +14,13 @@ class MediaItemAdmin(admin.ModelAdmin):
     list_filter = ("media_type", "primary_provider")
     search_fields = ("title", "original_title", "primary_provider_id")
     inlines = [MediaExternalIdInline]
+
+
+@admin.register(MediaStructureSnapshot)
+class MediaStructureSnapshotAdmin(admin.ModelAdmin):
+    list_display = ("media", "group_key", "revision", "refreshed_at")
+    list_filter = ("media__media_type", "media__primary_provider")
+    search_fields = ("media__title", "media__primary_provider_id", "group_key")
 
 
 @admin.register(TrackingEntry)

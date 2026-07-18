@@ -1,14 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+const backendTarget = process.env.PLOT_DEV_PROXY_TARGET ?? "http://localhost:8000";
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8000",
-      "/admin": "http://localhost:8000",
-      "/static": "http://localhost:8000"
+      "/api": backendTarget,
+      "/admin": backendTarget,
+      "/static": backendTarget,
+      "/images": backendTarget
     }
   }
 });

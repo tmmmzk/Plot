@@ -4,7 +4,7 @@ ARG APP_VERSION=development
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 ENV VITE_APP_VERSION="${APP_VERSION}"

@@ -14,12 +14,17 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential libpq-dev curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt /app/requirements.txt
+COPY requirements.txt requirements-license-tools.txt /app/
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY . /app
+RUN python -m venv /tmp/license-tools \
+    && /tmp/license-tools/bin/pip install --no-cache-dir -r /app/requirements-license-tools.txt \
+    && /tmp/license-tools/bin/python /app/scripts/generate-third-party-notices.py --python /usr/local/bin/python \
+    && rm -rf /tmp/license-tools
 RUN groupadd --system plot \
     && useradd --system --gid plot --home-dir /app --shell /usr/sbin/nologin plot \
+    && mkdir -p /app/image-data \
     && chmod +x /app/entrypoint.sh \
     && chown -R plot:plot /app
 
@@ -28,4 +33,4 @@ USER plot
 EXPOSE 8000
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["gunicorn", "plot.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+CMD ["gunicorn", "plot.wsgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "3", "--threads", "8", "--timeout", "60"]
