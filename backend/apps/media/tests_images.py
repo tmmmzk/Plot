@@ -354,7 +354,7 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(malformed.status_code, 400)
         self.assertFalse(MediaItem.objects.filter(primary_provider_id="/works/OL101W").exists())
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_structure_images_are_proxied(self, fetch_structure):
         media = MediaItem.objects.create(
             media_type="book",

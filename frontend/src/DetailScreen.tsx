@@ -144,6 +144,7 @@ export function DetailScreen({
       queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-structures"] });
       setSelectedGroup(initialSeason ?? "");
     }
   });

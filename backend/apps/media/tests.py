@@ -13,7 +13,7 @@ from apps.core.models import get_user_preferences
 from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult, SearchCacheError, search_cache_namespace
 
-from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
+from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -233,7 +233,7 @@ class MediaApiTests(TestCase):
         self.assertIsNone(response.json()["started_on"])
         self.assertIsNone(response.json()["finished_on"])
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_structure_endpoint_is_scoped_to_the_users_entry(self, fetch_structure):
         fetch_structure.return_value = {
             "kind": "editions",
@@ -246,20 +246,24 @@ class MediaApiTests(TestCase):
         response = self.client.get(f"/api/media/library/{self.entry.id}/structure")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["kind"], "editions")
+        cached = self.client.get(f"/api/media/library/{self.entry.id}/structure")
+        self.assertEqual(cached.status_code, 200)
+        self.assertEqual(fetch_structure.call_count, 1)
+        self.assertTrue(MediaStructureSnapshot.objects.filter(media=self.media, group_key="").exists())
 
         other_client = Client()
         other_client.force_login(self.other_user)
         self.assertEqual(other_client.get(f"/api/media/library/{self.entry.id}/structure").status_code, 404)
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_structure_batch_combines_entries_and_keeps_user_scope(self, fetch_structure):
-        fetch_structure.return_value = {
+        structure = {
             "kind": "series",
             "provider": "open-library",
             "selected_group": "",
             "groups": [],
-            "items": [],
-            "related": [],
+            "items": [{"id": "edition-1"}],
+            "related": [{"id": "related-1"}],
         }
         second_media = MediaItem.objects.create(
             media_type="book",
@@ -269,6 +273,8 @@ class MediaApiTests(TestCase):
         )
         second_entry = TrackingEntry.objects.create(user=self.user, media=second_media)
         foreign_entry = TrackingEntry.objects.create(user=self.other_user, media=second_media)
+        MediaStructureSnapshot.objects.create(media=self.media, payload=structure)
+        MediaStructureSnapshot.objects.create(media=second_media, payload=structure)
 
         response = self.client.get(
             f"/api/media/library/structures?entry_ids={self.entry.id},{second_entry.id},{foreign_entry.id}"
@@ -279,10 +285,20 @@ class MediaApiTests(TestCase):
         self.assertEqual([result["entry_id"] for result in results], [self.entry.id, second_entry.id, foreign_entry.id])
         self.assertEqual(results[0]["structure"]["kind"], "series")
         self.assertEqual(results[1]["structure"]["kind"], "series")
+        self.assertEqual(results[0]["structure"]["items"], [])
+        self.assertEqual(results[0]["structure"]["related"], [])
         self.assertEqual(results[2]["error"], "작품을 찾지 못했습니다")
-        self.assertEqual(fetch_structure.call_count, 2)
+        fetch_structure.assert_not_called()
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
+    def test_structure_batch_does_not_hydrate_missing_snapshots(self, fetch_structure):
+        response = self.client.get(f"/api/media/library/structures?entry_ids={self.entry.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"][0]["structure"]["kind"], "none")
+        fetch_structure.assert_not_called()
+
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_tv_seasons_have_independent_tracking_and_playthroughs(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -343,7 +359,7 @@ class MediaApiTests(TestCase):
             2,
         )
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_adding_tv_creates_only_a_synced_season_one_tracking(self, fetch_structure):
         ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
@@ -389,7 +405,7 @@ class MediaApiTests(TestCase):
         self.assertTrue(all(watch.watched_at_unknown for watch in initial_watches))
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number=2).exists())
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_tv_parent_status_syncs_to_active_season_except_manual_completion(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -435,7 +451,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(season_one.status, "in_progress")
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=2).exists())
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_current_season_status_drives_parent_status(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -492,7 +508,7 @@ class MediaApiTests(TestCase):
         watch = season_two.episode_watches.get(episode_number=1)
         self.assertFalse(watch.watched_at_unknown)
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_tv_parent_completion_can_complete_all_released_seasons(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -529,7 +545,7 @@ class MediaApiTests(TestCase):
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=3).exists())
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=tv, season_number=4).exists())
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_resuming_completed_parent_starts_next_released_season(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -627,7 +643,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(float(season.progress), 2)
         self.assertEqual(season.status, "in_progress")
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
@@ -677,7 +693,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(parent.status, "completed")
         self.assertEqual(float(parent.progress), 2)
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_parent_tv_progress_updates_active_season_with_request_time(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
@@ -758,7 +774,7 @@ class MediaApiTests(TestCase):
         self.assertFalse(episode_two.watched_at_unknown)
         self.assertIsNotNone(episode_two.watched_at)
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_first_episode_watch_creates_season_tracking_and_is_user_scoped(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",
@@ -834,12 +850,26 @@ class MediaApiTests(TestCase):
         self.assertTrue(watch.watched_at_unknown)
         self.assertIsNone(watch.watched_at)
 
+    @patch("apps.media.structures.fetch_provider_structure")
     @patch("apps.media.api.fetch_provider_detail")
-    def test_metadata_refresh_forces_provider_fetch(self, fetch_detail):
+    def test_metadata_refresh_forces_provider_fetch(self, fetch_detail, fetch_structure):
         fetch_detail.return_value = {
             "_work": {"title": "Refreshed Book"},
             "_edition": {"number_of_pages": 360},
         }
+        fetch_structure.return_value = {
+            "kind": "editions",
+            "provider": "open-library",
+            "selected_group": "",
+            "groups": [],
+            "items": [],
+            "related": [],
+        }
+        MediaStructureSnapshot.objects.create(
+            media=self.media,
+            group_key="legacy",
+            payload={"kind": "editions"},
+        )
         response = self.client.post(
             f"/api/media/library/{self.entry.id}/refresh",
             data="{}",
@@ -850,6 +880,9 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["title"], "Refreshed Book")
         self.assertEqual(response.json()["total"], 360)
         fetch_detail.assert_called_once_with("open-library", "/works/OL1W", "book", force=True)
+        fetch_structure.assert_called_once()
+        self.assertTrue(MediaStructureSnapshot.objects.filter(media=self.media, group_key="").exists())
+        self.assertFalse(MediaStructureSnapshot.objects.filter(media=self.media, group_key="legacy").exists())
 
     def test_search_rejects_invalid_media_type_before_provider_calls(self):
         with patch("apps.media.api.search_enabled_providers") as search:
@@ -1167,3 +1200,56 @@ class TrackingPlaythroughMigrationTests(TransactionTestCase):
             self.assertEqual(event.payload["source"], "migration")
             self.assertEqual(event.payload["to"]["playthrough"], event.entry.playthrough)
             self.assertEqual(event.occurred_at, self.expected_created_at[event.entry_id])
+
+
+class MediaStructureSnapshotMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0012_episodewatch_unknown_date")
+    migrate_to = ("media", "0013_mediastructuresnapshot")
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        MediaItem = old_apps.get_model("media", "MediaItem")
+        self.media_id = MediaItem.objects.create(
+            media_type="tv",
+            title="Legacy TV",
+            slug="legacy-tv",
+            primary_provider="tmdb",
+            primary_provider_id="700",
+            metadata={
+                "raw": {
+                    "seasons": [
+                        {
+                            "season_number": 1,
+                            "name": "시즌 1",
+                            "episode_count": 8,
+                            "air_date": "2020-01-01",
+                            "poster_path": "/season.jpg",
+                        }
+                    ]
+                }
+            },
+        ).id
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        self.apps = executor.loader.project_state([self.migrate_to]).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_existing_tv_metadata_backfills_a_base_structure_snapshot(self):
+        MediaStructureSnapshot = self.apps.get_model("media", "MediaStructureSnapshot")
+        snapshot = MediaStructureSnapshot.objects.get(media_id=self.media_id, group_key="")
+
+        self.assertEqual(snapshot.revision, "legacy-groups-only")
+        self.assertEqual(snapshot.payload["selected_group"], "1")
+        self.assertEqual(snapshot.payload["groups"][0]["item_count"], 8)
+        self.assertEqual(
+            snapshot.payload["groups"][0]["poster_url"],
+            "https://image.tmdb.org/t/p/w342/season.jpg",
+        )

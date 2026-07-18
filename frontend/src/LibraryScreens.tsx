@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getLibraryStructures, searchMedia, updatePreferences } from "./api";
@@ -140,7 +140,6 @@ export function TVSeriesScreen({
     [library, preferences.locale]
   );
   const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
-  const seriesByEntryId = useMemo(() => new Map(series.map((item) => [item.id, item])), [series]);
   const structuresQuery = useQuery({
     queryKey: ["media-structures", seriesEntryIds],
     queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
@@ -151,14 +150,6 @@ export function TVSeriesScreen({
   const structureByEntryId = useMemo(() => new Map(
     (structuresQuery.data?.results ?? []).map((result) => [result.entry_id, result])
   ), [structuresQuery.data]);
-  useEffect(() => {
-    structuresQuery.data?.results.forEach((result) => {
-      const item = seriesByEntryId.get(result.entry_id);
-      if (item && result.structure) {
-        queryClient.setQueryData(["media-structure", item.media_id, "base"], result.structure);
-      }
-    });
-  }, [queryClient, seriesByEntryId, structuresQuery.data]);
   const seasonGroupsBySeries = series.map((item) => (
     structureByEntryId.get(item.id)?.structure?.groups ?? []
   ).filter((group) => (group.number ?? 0) > 0));
