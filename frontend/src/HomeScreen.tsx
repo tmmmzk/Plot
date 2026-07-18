@@ -1,4 +1,4 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

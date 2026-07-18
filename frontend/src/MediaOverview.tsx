@@ -1,4 +1,4 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 

@@ -1,4 +1,4 @@
-import type { IconDefinition } from "@fortawesome/fontawesome-common-types";
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import type { SVGProps } from "react";
 
 type FontAwesomeIconProps = Omit<SVGProps<SVGSVGElement>, "children"> & {

@@ -1,4 +1,4 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { faCircleNotch } from "@fortawesome/free-solid-svg-icons";
 
 export function LoadingSpinner({
