@@ -75,14 +75,13 @@ class ImageDeliveryTests(TestCase):
         self.assertTrue(accelerated["X-Accel-Redirect"].startswith("/_protected_images/cache/"))
 
     @patch("apps.media.images._download_remote_image")
-    def test_proxy_rejects_tampering_and_non_allowlisted_hosts(self, download):
+    def test_proxy_rejects_invalid_sources_before_signing_and_tampering(self, download):
         allowed_path = public_image_url("https://images.example.com/poster.jpg")
-        disallowed_path = public_image_url("https://not-allowed.example/poster.jpg")
-        unlisted_subdomain_path = public_image_url("https://cdn.images.example.com/poster.jpg")
 
         self.assertEqual(self.client.get(f"{allowed_path}tampered").status_code, 404)
-        self.assertEqual(self.client.get(disallowed_path).status_code, 404)
-        self.assertEqual(self.client.get(unlisted_subdomain_path).status_code, 404)
+        self.assertEqual(public_image_url("http://images.example.com/poster.jpg"), "")
+        self.assertEqual(public_image_url("https://not-allowed.example/poster.jpg"), "")
+        self.assertEqual(public_image_url("https://cdn.images.example.com/poster.jpg"), "")
         download.assert_not_called()
 
     @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["*.example.com"])
@@ -214,6 +213,42 @@ class ImageApiPayloadTests(TestCase):
         self.assertTrue(payload["poster_url"].startswith("/images/proxy/"))
         self.assertTrue(payload["metadata"]["backdrop_url"].startswith("/images/proxy/"))
         self.assertTrue(payload["metadata"]["characters"][0]["image_url"].startswith("/images/proxy/"))
+
+    def test_search_drops_unsupported_optional_poster_before_add(self):
+        result = ProviderSearchResult(
+            provider_key="open-library",
+            provider_name="Open Library",
+            provider_id="/works/OLHTTPW",
+            media_type="book",
+            title="HTTP Poster Book",
+            poster_url="http://images.example.com/poster.jpg",
+            raw={},
+        )
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [])):
+            search_response = self.client.get(
+                "/api/media/search",
+                {"query": "HTTP poster", "media_type": "book"},
+            )
+
+        self.assertEqual(search_response.status_code, 200)
+        search_result = search_response.json()["results"][0]
+        add_response = self.client.post(
+            "/api/media/library",
+            data={
+                "provider_key": search_result["provider_key"],
+                "provider_id": search_result["provider_id"],
+                "media_type": search_result["media_type"],
+                "title": search_result["title"],
+                "poster_url": search_result["poster_url"],
+                "raw": search_result["raw"],
+            },
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(search_result["poster_url"], "")
+        self.assertEqual(add_response.status_code, 200)
+        self.assertEqual(MediaItem.objects.get(primary_provider_id="/works/OLHTTPW").poster_url, "")
 
     def test_add_to_library_unwraps_signed_poster_and_returns_persistent_url(self):
         source = "https://images.example.com/books/one.jpg"

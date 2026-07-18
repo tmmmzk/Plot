@@ -110,8 +110,9 @@ def public_image_url(source_url: Any) -> str:
         return ""
     if (source.startswith("/") and not source.startswith("//")) or source.startswith("data:image/"):
         return source
-    parsed = urlsplit(source)
-    if parsed.scheme not in {"http", "https"}:
+    try:
+        source = normalize_remote_image_url(source)
+    except ImageSourceError:
         return ""
     token = _image_signer().sign_object(source, compress=True)
     return f"{IMAGE_PROXY_PREFIX}{token}"
