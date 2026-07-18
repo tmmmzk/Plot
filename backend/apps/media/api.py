@@ -3,7 +3,6 @@ import math
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 from django.conf import settings
@@ -36,10 +35,10 @@ from apps.providers.search import (
 from apps.providers.structure import fetch_provider_structure
 
 from .images import (
-    IMAGE_PROXY_PREFIX,
     ImageCacheError,
     ImageSourceError,
     clear_proxy_image_cache,
+    is_proxy_image_url,
     media_image_url,
     normalize_remote_image_url,
     promote_media_images,
@@ -713,8 +712,11 @@ def normalize_optional_url(value: str, label: str) -> str:
 
 def normalize_optional_image_url(value: str, label: str) -> str:
     original = value.strip()
-    proxy_path = urlsplit(original).path.startswith(IMAGE_PROXY_PREFIX)
-    source = unwrap_proxy_image_url(original)
+    try:
+        proxy_path = is_proxy_image_url(original)
+        source = unwrap_proxy_image_url(original)
+    except ImageSourceError as exc:
+        raise HttpError(400, f"Invalid {label.lower()}") from exc
     if proxy_path and not source:
         raise HttpError(400, f"Invalid {label.lower()}")
     source = normalize_optional_url(source, label)

@@ -132,9 +132,20 @@ def public_image_payload(value: Any) -> Any:
     return result
 
 
+def _image_url_path(value: str) -> str:
+    try:
+        return urlsplit(str(value or "").strip()).path
+    except ValueError as exc:
+        raise ImageSourceError("Invalid image URL") from exc
+
+
+def is_proxy_image_url(value: str) -> bool:
+    return _image_url_path(value).startswith(IMAGE_PROXY_PREFIX)
+
+
 def unwrap_proxy_image_url(value: str) -> str:
     source = str(value or "").strip()
-    path = urlsplit(source).path
+    path = _image_url_path(source)
     if not path.startswith(IMAGE_PROXY_PREFIX):
         return source
     token = path.removeprefix(IMAGE_PROXY_PREFIX)
@@ -146,7 +157,10 @@ def unwrap_proxy_image_url(value: str) -> str:
 
 
 def media_image_url(media_id: int, kind: str, source_url: str) -> str:
-    source = unwrap_proxy_image_url(source_url)
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
     revision = source_revision(source)
     if not revision or kind not in {"poster", "backdrop"}:
         return ""
@@ -154,7 +168,10 @@ def media_image_url(media_id: int, kind: str, source_url: str) -> str:
 
 
 def season_image_url(media_id: int, season_number: int | None, source_url: str) -> str:
-    source = unwrap_proxy_image_url(source_url)
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
     revision = source_revision(source)
     if season_number is None or not revision:
         return ""
@@ -417,7 +434,10 @@ def _persistent_stem(kind: str, source_url: str) -> str:
 
 
 def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:
-    source = unwrap_proxy_image_url(source_url)
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return False
     if not source or kind not in {"poster", "backdrop"}:
         return False
     cached = _proxy_cache_file(source)
@@ -680,7 +700,10 @@ def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -
     if media is None or kind not in {"poster", "backdrop"}:
         return _not_found()
     source = media.poster_url if kind == "poster" else str(_media_metadata(media).get("backdrop_url") or "")
-    source = unwrap_proxy_image_url(source)
+    try:
+        source = unwrap_proxy_image_url(source)
+    except ImageSourceError:
+        return _not_found()
     if not source or source_revision(source) != revision:
         return _not_found()
     try:
@@ -713,7 +736,10 @@ def media_season_image(
     )
     if entry is None:
         return _not_found()
-    source = unwrap_proxy_image_url(entry.season_poster_url)
+    try:
+        source = unwrap_proxy_image_url(entry.season_poster_url)
+    except ImageSourceError:
+        return _not_found()
     if not source or source_revision(source) != revision:
         return _not_found()
     try:

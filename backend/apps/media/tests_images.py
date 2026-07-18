@@ -77,11 +77,21 @@ class ImageDeliveryTests(TestCase):
     @patch("apps.media.images._download_remote_image")
     def test_proxy_rejects_invalid_sources_before_signing_and_tampering(self, download):
         allowed_path = public_image_url("https://images.example.com/poster.jpg")
+        invalid_sources = [
+            "http://images.example.com/poster.jpg",
+            "https://not-allowed.example/poster.jpg",
+            "https://cdn.images.example.com/poster.jpg",
+            "https://[",
+            "https://images.example.com:invalid/poster.jpg",
+            "https://user@images.example.com/poster.jpg",
+            "https://127.0.0.1/poster.jpg",
+            "//images.example.com/poster.jpg",
+        ]
 
         self.assertEqual(self.client.get(f"{allowed_path}tampered").status_code, 404)
-        self.assertEqual(public_image_url("http://images.example.com/poster.jpg"), "")
-        self.assertEqual(public_image_url("https://not-allowed.example/poster.jpg"), "")
-        self.assertEqual(public_image_url("https://cdn.images.example.com/poster.jpg"), "")
+        for source in invalid_sources:
+            with self.subTest(source=source):
+                self.assertEqual(public_image_url(source), "")
         download.assert_not_called()
 
     @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["*.example.com"])
@@ -95,6 +105,21 @@ class ImageDeliveryTests(TestCase):
 
     def test_protocol_relative_image_url_is_not_returned_to_the_client(self):
         self.assertEqual(public_image_url("//untrusted.example/poster.jpg"), "")
+
+    def test_malformed_stored_image_url_is_omitted_from_library_payload(self):
+        media = MediaItem.objects.create(
+            media_type="book",
+            title="Malformed Poster Book",
+            primary_provider="open-library",
+            primary_provider_id="/works/OLMALFORMEDW",
+            poster_url="https://[",
+        )
+        TrackingEntry.objects.create(user=self.user, media=media)
+
+        response = self.client.get("/api/media/library")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()[0]["poster_url"], "")
 
     @patch("apps.media.images._download_remote_image")
     def test_library_image_is_persisted_and_scoped_to_its_user(self, download):
@@ -250,6 +275,27 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(add_response.status_code, 200)
         self.assertEqual(MediaItem.objects.get(primary_provider_id="/works/OLHTTPW").poster_url, "")
 
+    def test_search_drops_malformed_optional_image_urls(self):
+        result = ProviderSearchResult(
+            provider_key="anilist",
+            provider_name="AniList",
+            provider_id="malformed",
+            media_type="anime",
+            title="Malformed Images",
+            poster_url="https://[",
+            raw={"bannerImage": "https://["},
+        )
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [])):
+            response = self.client.get(
+                "/api/media/search",
+                {"query": "malformed", "media_type": "anime"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        search_result = response.json()["results"][0]
+        self.assertEqual(search_result["poster_url"], "")
+        self.assertEqual(search_result["metadata"]["backdrop_url"], "")
+
     def test_add_to_library_unwraps_signed_poster_and_returns_persistent_url(self):
         source = "https://images.example.com/books/one.jpg"
         response = self.client.post(
@@ -295,9 +341,17 @@ class ImageApiPayloadTests(TestCase):
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
+        payload["poster_url"] = "https://["
+        malformed = self.client.post(
+            "/api/media/library",
+            data=payload,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
 
         self.assertEqual(tampered.status_code, 400)
         self.assertEqual(disallowed.status_code, 400)
+        self.assertEqual(malformed.status_code, 400)
         self.assertFalse(MediaItem.objects.filter(primary_provider_id="/works/OL101W").exists())
 
     @patch("apps.media.api.fetch_provider_structure")
