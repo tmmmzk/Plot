@@ -84,7 +84,7 @@
     height: 300px;
   }
 
-  .passwordChangeForm button {
+  .passwordChangeForm > .actionButton {
     grid-column: 1 / -1;
   }
 
@@ -513,7 +513,7 @@
     text-align: center;
   }
 
-  .passwordChangeForm button {
+  .passwordChangeForm > .actionButton {
     grid-column: auto;
   }
 

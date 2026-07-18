@@ -629,7 +629,7 @@
 }
 
 
-.passwordChangeForm button {
+.passwordChangeForm > .actionButton {
   justify-self: end;
   width: auto;
   min-width: 92px;

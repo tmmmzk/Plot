@@ -74,9 +74,9 @@
   padding-right: 50px;
 }
 
-.passwordInput button {
+.passwordInput > .iconButton {
   position: absolute;
-  top: 3px;
+  top: 50%;
   right: 3px;
   display: grid;
   width: 38px;
@@ -88,9 +88,10 @@
   border-radius: 11px;
   background: transparent;
   color: var(--muted);
+  transform: translateY(-50%);
 }
 
-.passwordInput button:hover {
+.passwordInput > .iconButton:hover:not(:disabled) {
   background: #e7e7e7;
   color: var(--black);
 }
