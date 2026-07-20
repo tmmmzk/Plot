@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 
-import type { LibraryItem, UserPreferences } from "./types";
+import type { LibrarySummary, UserPreferences } from "./types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -18,23 +18,23 @@ const mediaTypeLabels: Record<string, string> = {
 export type StatsDatePreferences = Pick<UserPreferences, "date_format" | "locale">;
 
 export type StatsSummaryCardsProps = {
-  library: LibraryItem[];
+  library: LibrarySummary[];
 };
 
 export type ScoreRankingPanelProps = {
-  library: LibraryItem[];
+  library: LibrarySummary[];
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 export type MonthlyRecordTimelineProps = {
-  entries: LibraryItem[];
+  entries: LibrarySummary[];
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 export type StatsPanelsProps = {
-  library: LibraryItem[];
-  trackingEntries?: LibraryItem[];
+  library: LibrarySummary[];
+  trackingEntries?: LibrarySummary[];
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
 };
@@ -47,7 +47,7 @@ type CalendarParts = {
 
 type MonthlyRecord = {
   date: CalendarParts;
-  item: LibraryItem;
+  item: LibrarySummary;
   monthKey: string;
   sortValue: number;
 };
@@ -138,6 +138,7 @@ export function MonthlyRecordTimeline({
 }: MonthlyRecordTimelineProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
+  const [expanded, setExpanded] = useState(false);
   const completedEntries = useMemo(() => entries.filter(isCompletedTimelineRecord), [entries]);
   const availableMediaTypes = useMemo(() => collectMediaTypes(completedEntries), [completedEntries]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
@@ -148,20 +149,22 @@ export function MonthlyRecordTimeline({
     ),
     [completedEntries, mediaType, preferences]
   );
-
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
       <PanelHeader headingId={headingId} title="월별 기록">
         <MediaTypeSelect
           getMediaTypeLabel={getMediaTypeLabel}
           mediaTypes={availableMediaTypes}
-          onChange={setSelectedMediaType}
+          onChange={(next) => {
+            setSelectedMediaType(next);
+            setExpanded(false);
+          }}
           value={mediaType}
         />
       </PanelHeader>
 
       {groups.length ? (
-        <div className="statsCompletedTimeline">
+        <div className={`statsCompletedTimeline${expanded ? " isExpanded" : ""}`}>
           {groups.map((group, index) => (
             <section
               aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
@@ -194,6 +197,11 @@ export function MonthlyRecordTimeline({
               </ol>
             </section>
           ))}
+          {groups.length > 6 && (
+            <button className="statsTimelineMore" onClick={() => setExpanded((current) => !current)} type="button">
+              {expanded ? "최근 기록만 보기" : `지난 기록 더 보기 · ${groups.length - 6}개월`}
+            </button>
+          )}
         </div>
       ) : (
         <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "완료일이 등록된 완료 기록이 없어요" : "이 분야에는 완료일이 등록된 기록이 없어요"}</EmptyState>
@@ -275,7 +283,7 @@ function MediaTypeSelect({
   );
 }
 
-function Poster({ item }: { item: LibraryItem }) {
+function Poster({ item }: { item: LibrarySummary }) {
   return item.poster_url ? (
     <img alt="" className="statsPanelsPoster" loading="lazy" src={item.poster_url} />
   ) : (
@@ -293,7 +301,7 @@ function defaultMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType] ?? mediaType;
 }
 
-function collectMediaTypes(items: LibraryItem[]) {
+function collectMediaTypes(items: LibrarySummary[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
   const available = [...new Set(items.map((item) => item.media_type).filter(Boolean))];
   return available.sort((left, right) => {
@@ -306,11 +314,11 @@ function collectMediaTypes(items: LibraryItem[]) {
   });
 }
 
-function isCompletedTimelineRecord(item: LibraryItem) {
+function isCompletedTimelineRecord(item: LibrarySummary) {
   return item.status === "completed" && !item.finished_on_unknown && Boolean(item.finished_on);
 }
 
-function buildMonthlyGroups(items: LibraryItem[], preferences: StatsDatePreferences): MonthlyRecordGroup[] {
+function buildMonthlyGroups(items: LibrarySummary[], preferences: StatsDatePreferences): MonthlyRecordGroup[] {
   const records = items.flatMap((item): MonthlyRecord[] => {
     const recordDate = getRecordDate(item);
     if (!recordDate) return [];
@@ -333,7 +341,7 @@ function buildMonthlyGroups(items: LibraryItem[], preferences: StatsDatePreferen
   }));
 }
 
-function getRecordDate(item: LibraryItem) {
+function getRecordDate(item: LibrarySummary) {
   if (item.status !== "completed" || item.finished_on_unknown || !item.finished_on) return null;
   return parseCalendarParts(item.finished_on);
 }

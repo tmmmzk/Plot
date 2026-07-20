@@ -33,7 +33,7 @@
 .trackingDialog header button {
   min-height: 36px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--text);
   color: #ffffff;
   font-size: 13px;
@@ -53,9 +53,6 @@
 }
 
 .dialogPanel {
-  --bg: var(--control);
-  --soft: var(--control);
-  --panel-soft: var(--control-disabled);
   position: relative;
   width: min(720px, 100%);
   max-height: calc(100dvh - 48px);
@@ -66,6 +63,10 @@
   box-shadow: 0 28px 80px rgba(27, 27, 24, 0.22);
   transform-origin: center;
   animation: dialogReveal var(--motion-surface) var(--ease-spring-smooth) both;
+}
+
+.dialogPanel:focus {
+  outline: 0;
 }
 
 .modalBackdrop.closing {
@@ -81,7 +82,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 24px;
+  gap: 12px;
   margin-bottom: 26px;
   padding-right: 52px;
 }
@@ -104,8 +105,27 @@
   place-items: center;
   border: 0;
   border-radius: 13px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
+}
+
+.dialogBack {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 13px;
+  background: var(--control);
+  color: var(--black);
+}
+
+.dialogBack svg {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 
 .dialogClose svg {
@@ -133,56 +153,34 @@
   gap: 18px 16px;
 }
 
-.trackingForm label {
-  display: grid;
+.trackingForm .formField {
   gap: 8px;
-  min-width: 0;
-  color: var(--muted);
+}
+
+.trackingForm .formFieldLabel {
   font-size: 13px;
   font-weight: 700;
 }
-.trackingForm label > span {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+
+.trackingProgressField > .formFieldLabel {
+  margin-bottom: 8px;
 }
 
-.trackingForm input,
-.trackingForm select,
-.trackingForm textarea {
-  width: 100%;
+.trackingForm .formControl {
   max-width: 100%;
-  min-height: 42px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
+  height: 48px;
   background: var(--control);
   color: var(--black);
   font-size: 15px;
-  font-weight: 400;
-  box-shadow: inset 0 0 0 1px transparent;
-  transition:
-    box-shadow var(--motion-hover) var(--ease-ui),
-    background-color var(--motion-hover) var(--ease-ui);
 }
 
-.trackingForm input:focus,
-.trackingForm select:focus,
-.trackingForm textarea:focus {
+.trackingForm .formControl:focus {
   background: var(--control-focus);
-  box-shadow: inset 0 0 0 1.5px
-    color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
 }
 
-.trackingForm input,
-.trackingForm select {
-  height: 48px;
-  padding: 0 14px;
-}
-.trackingForm textarea {
+.trackingForm textarea.formControl {
   min-height: 120px;
-  padding: 14px;
-  resize: vertical;
 }
 
 .trackingMediaSummary {
@@ -313,7 +311,7 @@
   min-height: 64px;
   padding: 10px 12px;
   border-radius: 18px;
-  background: var(--soft);
+  background: var(--surface-muted);
   box-shadow: none;
   transition:
     box-shadow var(--motion-control) var(--ease-ui),
@@ -437,27 +435,17 @@
   font-weight: 500;
 }
 .homeLayoutAdd select {
-  height: 46px;
-  background-color: var(--soft);
+  height: var(--button-height);
+  background-color: var(--control);
 }
 
 .homeLayoutAdd button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .homeLayoutSave {
   width: 100%;
-  min-height: 48px;
   margin-top: 16px;
 }
 
@@ -469,18 +457,184 @@
   align-items: start;
 }
 
-.passwordChangeForm button {
+.managedUserDialog {
+  width: min(640px, 100%);
+}
+
+.managedUserDialogStage.is-forward,
+.managedUserDialogStage.is-backward {
+  animation: managedUserDialogStageReveal 150ms var(--ease-ui) both;
+}
+
+.managedUserDialogStage.is-forward {
+  --managed-user-dialog-offset: 8px;
+}
+
+.managedUserDialogStage.is-backward {
+  --managed-user-dialog-offset: -8px;
+}
+
+@keyframes managedUserDialogStageReveal {
+  from {
+    opacity: 0.5;
+    transform: translateX(var(--managed-user-dialog-offset));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.managedUserDialogForm {
+  display: grid;
+  gap: 20px;
+}
+
+.managedUserFormGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.managedUserActorPassword {
+  grid-column: 1 / -1;
+}
+
+.managedUserDialogIdentity {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.managedUserDialogIdentity > div:nth-child(2) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.managedUserDialogIdentity > div:nth-child(2) strong,
+.managedUserDialogIdentity > div:nth-child(2) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.managedUserDialogIdentity > div:nth-child(2) strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.managedUserDialogIdentity > div:nth-child(2) span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.managedUserDialogBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.managedUserDialogBadges .managedUserBadge {
+  padding: 5px 8px;
+}
+
+.managedUserDialogBadges .managedUserBadge.role-user {
+  background: color-mix(in srgb, var(--text) 8%, #ffffff);
+  color: color-mix(in srgb, var(--text) 72%, #ffffff);
+}
+
+.managedUserDialogBadges .managedUserBadge.role-admin {
+  background: color-mix(in srgb, var(--accent) 17%, #ffffff);
+  color: var(--accent-strong);
+}
+
+.managedUserDialogBadges .managedUserBadge.state-active {
+  background: var(--success-fill);
+  color: var(--success-text);
+}
+
+.managedUserDialogBadges .managedUserBadge.state-inactive {
+  background: var(--danger-fill);
+  color: var(--danger-text);
+}
+
+.managedUserSettingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 72px;
+  padding-block: 14px;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.managedUserSettingRow > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.managedUserSettingRow strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.managedUserSettingRow span,
+.managedUserPasswordDescription {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.managedUserRoleSelect {
+  flex: 0 0 190px;
+  width: 190px;
+}
+
+.managedUserPasswordDescription {
+  margin: -4px 0 0;
+}
+
+.managedUserDialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.managedUserDialogActions .actionButton:not(.primaryButton) {
+  background: var(--control);
+  color: var(--text);
+}
+
+.managedUserDialogFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.managedUserPasswordActions {
+  padding-top: 16px;
+}
+
+
+.passwordChangeForm > .actionButton {
   justify-self: end;
   width: auto;
   min-width: 92px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
   background: var(--text);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .settingsProfileForm {
@@ -490,64 +644,9 @@
   gap: 12px;
 }
 
-.settingsProfileForm label {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-.settingsProfileForm label > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.settingsProfileForm input {
-  width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
-  background: var(--bg);
-  color: var(--black);
-  font-size: 14px;
-  font-weight: 400;
-}
 .settingsProfileForm > button {
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
   background: var(--black);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.passwordInput {
-  position: relative;
-  display: block;
-}
-.passwordInput input {
-  padding-right: 50px;
-}
-.passwordInput button {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  display: grid;
-  width: 38px;
-  min-width: 0;
-  height: 38px;
-  min-height: 0;
-  padding: 0;
-  place-items: center;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--muted);
-}
-.passwordInput button:hover {
-  background: #e7e7e7;
-  color: var(--black);
 }
 
 .avatarEditor {
@@ -566,17 +665,8 @@
   gap: 8px;
 }
 .avatarActions button {
-  min-height: 40px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
-}
-.avatarActions button svg {
-  margin-right: 7px;
 }
 .avatarActions .avatarRemove {
   color: var(--danger-text);
@@ -593,9 +683,9 @@
 .securityBadge {
   align-self: flex-start;
   padding: 5px 9px;
-  border-radius: 999px;
-  background: #e4f4e8;
-  color: #23713a;
+  border-radius: var(--radius-pill);
+  background: var(--success-fill);
+  color: var(--success-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -618,69 +708,124 @@
   font-size: 13px;
   line-height: 1.55;
 }
-.securityActionForm,
-.passkeyAddForm {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 12px;
-}
-.securityActionForm.compact {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.securityActionForm label,
-.passkeyAddForm label,
-.totpSetup label {
-  display: grid;
-  gap: 7px;
-}
-.securityActionForm label > span,
-.passkeyAddForm label > span,
-.totpSetup label > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.securityActionForm input,
-.passkeyAddForm input,
-.totpSetup input {
-  width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-}
-.securityActionForm > button,
-.securityButtons button,
-.passkeyAddForm > button,
-.totpSetup button,
-.recoveryCodes > button {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--text);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-.passkeyAddForm > button svg {
-  margin-right: 8px;
-}
-.securityButtons {
-  grid-column: 1 / -1;
+
+.securitySectionActions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.securityButtons .dangerButton {
-  background: #f8e8e8;
+
+.securitySectionActions .actionButton {
+  background: var(--control);
+  color: var(--text);
+}
+
+.securitySectionActions .securityPrimaryAction {
+  background: var(--text);
+  color: #fff;
+}
+
+.securitySectionActions .dangerButton,
+.securityDialog .dangerButton {
+  background: color-mix(in srgb, var(--danger-fill) 58%, var(--panel));
   color: var(--danger-text);
 }
+
+.securityDialog {
+  width: min(620px, 100%);
+}
+
+.securityReauthMethodStage {
+  display: grid;
+}
+
+.securityReauthMethodPane {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.securityReauthMethodPane[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.securityDialogStage {
+  animation: managedUserDialogStageReveal 150ms var(--ease-ui) both;
+}
+
+.securityDialogForm {
+  display: grid;
+  gap: 18px;
+}
+
+.securityDialogCopy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.securityDialogCopy strong {
+  color: var(--text);
+}
+
+.segmentedControl {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--segmented-count), minmax(0, 1fr));
+  justify-self: start;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  isolation: isolate;
+}
+
+.segmentedControl::before {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--segmented-count));
+  border-radius: 11px;
+  background: var(--panel);
+  content: "";
+  transform: translateX(calc(var(--segmented-index) * 100%));
+  transition: transform var(--motion-control) var(--ease-ui);
+}
+
+.segmentedControl button {
+  position: relative;
+  z-index: 1;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.segmentedControl button[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.securityDialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.securityDialogActions .actionButton:not(.primaryButton, .dangerButton) {
+  background: var(--control);
+  color: var(--text);
+}
+
 .totpSetup {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
@@ -704,15 +849,10 @@
   color: var(--text);
   font-size: 12px;
 }
-.totpSetup button {
-  justify-self: start;
-}
 .recoveryCodes {
   display: grid;
   gap: 10px;
-  padding: 16px;
   border-radius: 16px;
-  background: var(--soft);
 }
 .recoveryCodesCopy {
   display: grid;
@@ -725,15 +865,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px 18px;
+  background-color: var(--surface-subtle);
+  padding: 12px 16px;
+  border-radius: var(--radius);
 }
 .recoveryCodes code {
   font-size: 13px;
-}
-.recoveryCodes > button {
-  justify-self: end;
-}
-.passkeyAddForm {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 .passkeyList {
   display: grid;
@@ -741,22 +878,13 @@
 }
 .passkeyRow {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 40px;
+  grid-template-columns: minmax(0, 1fr) 40px;
   gap: 12px;
   align-items: center;
   min-height: 62px;
-  padding: 8px 10px;
+  padding: 12px 14px;
   border-radius: 16px;
-  background: var(--bg);
-}
-.passkeyIcon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--accent-strong);
+  background: var(--surface-subtle);
 }
 .passkeyRow > div {
   display: grid;
@@ -810,7 +938,6 @@
 }
 .aboutCredits {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .aboutCredits a {
@@ -818,10 +945,9 @@
   grid-template-rows: 40px max-content;
   align-content: start;
   gap: 4px;
-  min-height: 124px;
   padding: var(--space-2);
   border-radius: 18px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
   text-decoration: none;
 }
@@ -835,10 +961,33 @@
 .aboutCreditLogo img {
   display: block;
   width: auto;
-  max-width: 144px;
-  height: 28px;
+  height: auto;
   object-fit: contain;
   object-position: left center;
+}
+.aboutCreditLogo .aboutCreditLogoTmdb {
+  width: 112px;
+}
+.aboutCreditLogo .aboutCreditLogoIgdb {
+  width: 48px;
+}
+.aboutCreditLogo .aboutCreditLogoAnilist {
+  width: 26px;
+  height: 26px;
+}
+.aboutCreditLogo .aboutCreditLogoOpenLibrary {
+  width: 96px;
+}
+.aboutCreditLogo .aboutCreditLogoFontAwesome {
+  width: 27px;
+  height: 27px;
+}
+.aboutCreditName {
+  color: var(--black);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 24px;
 }
 .aboutCreditCopy {
   color: var(--muted);
@@ -858,23 +1007,19 @@
   font-weight: 500;
   line-height: 1.55;
 }
-.cacheClearButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  justify-self: start;
+.dataTransferActions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  min-height: 42px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--soft);
-  color: var(--black);
-  font-size: 13px;
-  font-weight: 600;
 }
-.cacheClearButton:disabled {
-  opacity: 0.55;
+.dataTransferActions .actionButton {
+  background: var(--control);
+  color: var(--black);
+}
+.cacheClearButton {
+  justify-self: start;
+  background: var(--control);
+  color: var(--black);
 }
 .cacheClearButton svg {
   width: 13px;
@@ -911,6 +1056,18 @@
   min-width: 0;
 }
 
+.providerIdentityLine {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.providerIdentityLine .providerIdentity {
+  flex: 1 1 auto;
+}
+
 .providerIdentity span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -931,12 +1088,13 @@
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .providerHealthState i {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: #a4a4a4;
 }
 
@@ -952,23 +1110,14 @@
 
 .providerIconButton,
 .providerManageButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--soft);
+  background: var(--control);
   color: var(--black);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .providerIconButton {
-  width: 38px;
-  padding: 0;
+  width: var(--button-height-compact);
+  height: var(--button-height-compact);
+  border-radius: var(--button-radius-compact);
 }
 
 .providerDetails {
@@ -1000,9 +1149,264 @@
   text-underline-offset: 3px;
 }
 
+.authPosterManageActions,
+.authPosterDialogActions > div,
+.authPosterLoadError {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.authPosterManageToggle,
+.authPosterManageActions .actionButton,
+.authPosterPickerDialog .actionButton:not(.primaryButton) {
+  background: var(--control);
+  color: var(--black);
+}
+
+.authPosterManageActions .authPosterClearButton {
+  background: color-mix(in srgb, var(--danger-fill) 58%, var(--panel));
+  color: var(--danger-text);
+}
+
+.authPosterManageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.authPosterSelectionSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.authPosterSelectionSummary strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.authPosterResultHeading > span,
+.authPosterDialogActions > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.authPosterSelectedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.authPosterSelectedItem {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--control);
+}
+
+.authPosterSelectedItem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.authPosterSelectedItem > span,
+.authPosterSelectionMark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: rgba(23, 23, 22, 0.82);
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.authPosterPickerDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(760px, 100%);
+  height: min(720px, calc(100dvh - 48px));
+  overflow: hidden;
+}
+
+.authPosterPickerDialog .dialogHeader {
+  margin-bottom: 0;
+}
+
+.authPosterSourceSwitch {
+  flex: 0 0 auto;
+  width: min(260px, 100%);
+}
+
+.authPosterDialogBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+
+.authPosterPickerFrame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.authPosterPickerFade {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 48px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.authPosterPickerFade.isTop {
+  top: 0;
+  background: linear-gradient(to bottom, var(--panel), rgba(255, 255, 255, 0));
+}
+
+.authPosterPickerFade.isBottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--panel), rgba(255, 255, 255, 0));
+}
+
+.authPosterSearchForm {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 96px;
+  align-items: center;
+  gap: 8px;
+}
+
+.authPosterSearchScope {
+  min-width: 0;
+}
+
+.authPosterResultHeading,
+.authPosterDialogActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.authPosterPickerResults {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+  scrollbar-gutter: stable;
+}
+
+.authPosterResultHeading {
+  margin-bottom: 14px;
+}
+
+.authPosterResultHeading > strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.authPosterPickerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 10px;
+}
+
+.authPosterPickerChoice {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.authPosterPickerChoice:disabled.isSelected {
+  opacity: 0.72;
+}
+
+.authPosterPreview {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.authPosterArtwork {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--control);
+}
+
+.authPosterArtwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.authPosterPreviewCopy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.authPosterPreviewCopy strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.authPosterPreviewCopy span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.authPosterEmpty {
+  margin: 0;
+  padding: 18px;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.authPosterLoadError {
+  justify-content: space-between;
+}
+
+.authPosterDialogActions {
+  flex: 0 0 auto;
+  padding-top: 16px;
+}
+
 .categoryControls select,
 .structureHeading select,
 .settingsRow select,
+.authPosterPickerDialog select,
 .homeLayoutAdd select,
 .trackingForm select {
   appearance: none;
@@ -1065,7 +1469,6 @@
 
 .trackingActions .saveButton,
 .deleteButton {
-  min-height: 46px;
   margin-top: 0;
 }
 
@@ -1074,15 +1477,6 @@
 }
 
 .deleteButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
   background: var(--danger-fill);
   color: var(--danger-text);
-  font-size: 14px;
-  font-weight: 600;
 }

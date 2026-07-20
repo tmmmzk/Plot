@@ -54,7 +54,7 @@ export async function createPasskey(options: JsonObject): Promise<JsonObject> {
   };
 }
 
-export async function authenticateWithPasskey(options: JsonObject): Promise<JsonObject> {
+export async function authenticateWithPasskey(options: JsonObject, signal?: AbortSignal): Promise<JsonObject> {
   ensurePasskeySupport();
   const allowCredentials = (options.allowCredentials as JsonObject[] | undefined) ?? [];
   const publicKey = {
@@ -65,7 +65,18 @@ export async function authenticateWithPasskey(options: JsonObject): Promise<Json
       id: decodeBase64Url(String(credential.id))
     }))
   } as PublicKeyCredentialRequestOptions;
-  const credential = await navigator.credentials.get({ publicKey });
+  let credential: Credential | null;
+  try {
+    credential = await navigator.credentials.get({ publicKey, signal });
+  } catch (error) {
+    if (
+      signal?.aborted
+      || (error instanceof DOMException && ["AbortError", "NotAllowedError"].includes(error.name))
+    ) {
+      throw new Error("패스키 로그인이 취소되었거나 시간이 초과되었습니다");
+    }
+    throw error;
+  }
   if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAssertionResponse)) {
     throw new Error("패스키 로그인이 취소되었거나 응답이 올바르지 않습니다");
   }

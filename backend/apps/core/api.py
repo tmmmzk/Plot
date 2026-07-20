@@ -2,6 +2,8 @@ import base64
 import binascii
 import hashlib
 import io
+import ipaddress
+import json
 import re
 import warnings
 from typing import Any
@@ -12,16 +14,28 @@ from django.contrib.auth import authenticate, get_user_model, login, logout, upd
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import validate_email
 from django.db import IntegrityError, connection, transaction
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
+from django.utils import timezone
+from django.utils.cache import get_conditional_response
 from ninja import File, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
 
-from .models import UserPreferences, get_user_preferences
-from .security import begin_two_factor_login, totp_is_enabled
+from .data_transfer import export_user_data, import_user_data
+from apps.media.images import ImageSourceError, auth_poster_image_url
+
+from .models import AuthPoster, UserPreferences, get_user_preferences
+from .security import (
+    begin_two_factor_login,
+    clear_security_sudo,
+    security_sudo_expires_at,
+    totp_is_enabled,
+)
 
 router = Router(tags=["auth"])
 User = get_user_model()
@@ -89,6 +103,13 @@ class PreferencesPatchIn(Schema):
     home_sections: list[dict[str, Any]] | None = None
 
 
+class DataImportOut(Schema):
+    media_count: int
+    tracking_count: int
+    episode_watch_count: int
+    event_count: int
+
+
 HOME_SECTION_KEYS = {
     "in_progress",
     "planned",
@@ -107,7 +128,13 @@ AVATAR_INPUT_MAX_BYTES = 10 * 1024 * 1024
 AVATAR_INPUT_MAX_PIXELS = 40_000_000
 AVATAR_OUTPUT_SIZE = 256
 AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
+DATA_IMPORT_MAX_BYTES = 25 * 1024 * 1024
 REGISTRATION_ADVISORY_LOCK_ID = 0x545241434B4954
+LOGIN_IDENTIFIER_MAX_LENGTH = max(
+    User._meta.get_field("email").max_length or 254,
+    User._meta.get_field("username").max_length or 150,
+)
+LOGIN_PASSWORD_MAX_LENGTH = 128
 
 
 def validate_home_sections(value: Any) -> list[dict[str, int | str]]:
@@ -188,10 +215,36 @@ def require_csrf(request) -> None:
         raise HttpError(403, "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요")
 
 
+def client_address(request) -> str:
+    remote_address = str(request.META.get("REMOTE_ADDR") or "unknown").strip()
+    address = remote_address
+    trusted_proxy_hops = settings.PLOT_TRUSTED_PROXY_HOPS
+    if trusted_proxy_hops:
+        forwarded = [
+            item.strip()
+            for item in str(request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")
+            if item.strip()
+        ]
+        if len(forwarded) >= trusted_proxy_hops:
+            address = forwarded[-trusted_proxy_hops]
+    try:
+        return ipaddress.ip_address(address).compressed
+    except ValueError:
+        try:
+            return ipaddress.ip_address(remote_address).compressed
+        except ValueError:
+            return "unknown"
+
+
 def login_attempt_key(request, username: str) -> str:
-    address = str(request.META.get("REMOTE_ADDR") or "unknown")
+    address = client_address(request)
     digest = hashlib.sha256(f"{address}:{username.casefold()}".encode("utf-8")).hexdigest()
     return f"auth-attempt:{digest}"
+
+
+def login_ip_attempt_key(request) -> str:
+    digest = hashlib.sha256(client_address(request).encode("utf-8")).hexdigest()
+    return f"auth-attempt-ip:{digest}"
 
 
 def login_is_limited(key: str) -> bool:
@@ -201,14 +254,72 @@ def login_is_limited(key: str) -> bool:
         return False
 
 
-def record_failed_login(key: str) -> None:
+def increment_login_attempt(key: str) -> int:
     timeout = settings.PLOT_LOGIN_LOCK_SECONDS
-    try:
-        if not cache.add(key, 1, timeout=timeout):
-            cache.incr(key)
+    for _ in range(2):
+        try:
+            if cache.add(key, 1, timeout=timeout):
+                return 1
+            count = int(cache.incr(key))
             cache.touch(key, timeout=timeout)
+            return count
+        except ValueError:
+            continue
+        except Exception:
+            return 0
+    return 0
+
+
+def reserve_login_attempt_slot(key: str, limit: int) -> bool:
+    timeout = settings.PLOT_LOGIN_LOCK_SECONDS
+    for _ in range(2):
+        try:
+            if cache.add(key, 1, timeout=timeout):
+                return True
+            count = int(cache.incr(key))
+            if count <= limit:
+                return True
+            cache.decr(key)
+            return False
+        except ValueError:
+            continue
+        except Exception:
+            return True
+    return True
+
+
+def refresh_login_attempt(key: str) -> None:
+    try:
+        cache.touch(key, timeout=settings.PLOT_LOGIN_LOCK_SECONDS)
     except Exception:
         return
+
+
+def release_login_attempt(key: str) -> None:
+    try:
+        cache.decr(key)
+    except (TypeError, ValueError):
+        return
+    except Exception:
+        return
+
+
+def reserve_login_attempt(request, username: str) -> tuple[str, str, bool]:
+    identifier_key = login_attempt_key(request, username)
+    ip_key = login_ip_attempt_key(request)
+    identifier_reserved = reserve_login_attempt_slot(identifier_key, settings.PLOT_LOGIN_ATTEMPTS)
+    ip_reserved = reserve_login_attempt_slot(ip_key, settings.PLOT_LOGIN_IP_ATTEMPTS)
+    limited = not identifier_reserved or not ip_reserved
+    if limited:
+        if identifier_reserved:
+            release_login_attempt(identifier_key)
+        if ip_reserved:
+            release_login_attempt(ip_key)
+    return identifier_key, ip_key, limited
+
+
+def record_failed_login(key: str) -> None:
+    increment_login_attempt(key)
 
 
 def clear_failed_logins(key: str) -> None:
@@ -228,6 +339,22 @@ def lock_registration_bootstrap() -> None:
 @router.get("/auth/csrf", auth=None)
 def csrf(request):
     return {"csrfToken": get_token(request)}
+
+
+@router.get("/auth/posters", auth=None)
+def auth_posters(request):
+    poster_urls: list[str] = []
+    for poster in AuthPoster.objects.only("poster_path").order_by("position"):
+        try:
+            poster_urls.append(auth_poster_image_url(poster.poster_path))
+        except ImageSourceError:
+            continue
+    etag = f'"{hashlib.sha256("|".join(poster_urls).encode()).hexdigest()}"'
+    response = JsonResponse({"posters": poster_urls})
+    response["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    response["ETag"] = etag
+    response["X-Content-Type-Options"] = "nosniff"
+    return get_conditional_response(request, etag=etag, response=response)
 
 
 @router.get("/auth/me", response=UserOut, auth=django_auth)
@@ -258,6 +385,9 @@ def update_profile(request, payload: ProfileUpdateIn):
 
     if "email" in payload_data:
         email = normalize_email(payload_data["email"])
+        email_changed = email != (request.user.email or "").strip().lower()
+        if email_changed and security_sudo_expires_at(request) is None:
+            raise HttpError(403, "이메일을 변경하려면 보안 인증이 필요합니다")
         if email_is_taken(email, excluding_user_id=request.user.id):
             raise HttpError(409, "이미 등록된 이메일입니다")
         request.user.email = email
@@ -279,10 +409,11 @@ def change_password(request, payload: PasswordChangeIn):
     try:
         validate_password(payload.new_password, user=request.user)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise HttpError(400, "\n".join(exc.messages)) from exc
     request.user.set_password(payload.new_password)
     request.user.save(update_fields=["password"])
     update_session_auth_hash(request, request.user)
+    clear_security_sudo(request)
     return {"ok": True}
 
 
@@ -396,6 +527,37 @@ def delete_avatar(request):
     return preferences_payload(preferences)
 
 
+@router.get("/auth/data/export", auth=django_auth)
+def export_data(request):
+    content = json.dumps(export_user_data(request.user), cls=DjangoJSONEncoder, ensure_ascii=False, indent=2)
+    response = HttpResponse(content, content_type="application/json; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="plot-backup-{timezone.localdate().isoformat()}.json"'
+    return response
+
+
+@router.post("/auth/data/import", response=DataImportOut, auth=django_auth)
+def import_data(request, file: File[UploadedFile]):
+    require_csrf(request)
+    if file.size and file.size > DATA_IMPORT_MAX_BYTES:
+        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+    try:
+        content = file.read(DATA_IMPORT_MAX_BYTES + 1)
+    except OSError as exc:
+        raise HttpError(400, "백업 파일을 읽지 못했습니다") from exc
+    if len(content) > DATA_IMPORT_MAX_BYTES:
+        raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
+    try:
+        payload = json.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다") from exc
+    return import_user_data(
+        request.user,
+        payload,
+        validate_home_sections=validate_home_sections,
+        validate_avatar=validate_avatar_data_url,
+    )
+
+
 @router.post("/auth/register", response=UserOut, auth=None)
 def register(request, payload: RegisterIn):
     require_csrf(request)
@@ -410,7 +572,7 @@ def register(request, payload: RegisterIn):
     try:
         validate_password(payload.password)
     except ValidationError as exc:
-        raise HttpError(400, " ".join(exc.messages)) from exc
+        raise HttpError(400, "\n".join(exc.messages)) from exc
 
     try:
         with transaction.atomic():
@@ -441,33 +603,32 @@ def login_view(request, payload: LoginIn):
     email = payload.email.strip().lower()
     legacy_identifier = payload.username.strip()
     identifier = email or legacy_identifier
-    attempt_key = login_attempt_key(request, identifier)
-    if login_is_limited(attempt_key):
+    if len(identifier) > LOGIN_IDENTIFIER_MAX_LENGTH:
+        raise HttpError(400, f"로그인 식별자는 {LOGIN_IDENTIFIER_MAX_LENGTH}자 이하로 입력해 주세요")
+    if len(payload.password) > LOGIN_PASSWORD_MAX_LENGTH:
+        raise HttpError(400, f"비밀번호는 {LOGIN_PASSWORD_MAX_LENGTH}자 이하로 입력해 주세요")
+    attempt_key, ip_attempt_key, limited = reserve_login_attempt(request, identifier)
+    if limited:
         raise HttpError(429, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요")
 
     candidate = None
     if identifier:
-        # Treat the legacy field as an email first so a rolling frontend update
-        # can start sending an email before it changes the JSON property name.
         candidate = User.objects.filter(email__iexact=identifier).first()
         if candidate is None and email:
-            # A pre-email account may put its old username in the new email
-            # field during the compatibility window. Never allow this fallback
-            # once an account has claimed an email.
             candidate = User.objects.filter(username__iexact=identifier, email="").first()
     if candidate is not None:
         user = authenticate(request, username=candidate.get_username(), password=payload.password)
     elif not email and legacy_identifier:
         user = authenticate(request, username=legacy_identifier, password=payload.password)
     else:
-        # Match the password-hashing work performed by Django's username
-        # backend so unknown emails are not trivially distinguishable by timing.
         User().set_password(payload.password)
         user = None
     if user is None:
-        record_failed_login(attempt_key)
+        refresh_login_attempt(attempt_key)
+        refresh_login_attempt(ip_attempt_key)
         raise HttpError(401, "이메일 또는 비밀번호가 올바르지 않습니다")
     clear_failed_logins(attempt_key)
+    release_login_attempt(ip_attempt_key)
     if totp_is_enabled(user):
         begin_two_factor_login(request, user)
         return {"requires_two_factor": True}

@@ -6,6 +6,12 @@
   }
 }
 
+@media (max-width: 1220px) {
+  .relatedMediaSkeletonResponsiveControls {
+    display: flex;
+  }
+}
+
 @media (max-width: 1200px) {
   .statsCompletedRecordGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -78,7 +84,7 @@
     height: 300px;
   }
 
-  .passwordChangeForm button {
+  .passwordChangeForm > .actionButton {
     grid-column: 1 / -1;
   }
 
@@ -244,6 +250,12 @@
   .detailBody {
     padding-top: 24px;
   }
+  .detailSkeletonTitle {
+    height: 28px;
+  }
+  .detailSkeletonStatusAction {
+    width: 126px;
+  }
   .detailStructureSection {
     padding-top: 38px;
   }
@@ -266,6 +278,9 @@
     width: 100%;
     max-height: calc(100dvh - 24px);
     padding: 26px 20px 22px;
+  }
+  .authPosterPickerDialog {
+    height: min(720px, calc(100dvh - 24px));
   }
   .dialogClose {
     top: 18px;
@@ -404,6 +419,26 @@
   }
 }
 
+@media (max-width: 900px) {
+  .authPosterManageBar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .authPosterManageActions {
+    width: 100%;
+  }
+
+  .authPosterManageActions .actionButton {
+    flex: 1;
+  }
+
+  .authPosterSelectedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
   .authScreen,
   .bootScreen {
@@ -422,6 +457,48 @@
     border-radius: 20px;
   }
 
+  .authPosterSelectionSummary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .authPosterSelectedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  }
+
+  .authPosterManageToggle,
+  .authPosterSourceSwitch {
+    width: 100%;
+  }
+
+  .authPosterSearchForm {
+    grid-template-columns: minmax(0, 1fr) 88px;
+  }
+
+  .authPosterSearchForm input {
+    grid-column: auto;
+  }
+
+  .authPosterPickerGrid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+
+  .authPosterDialogActions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .authPosterDialogActions > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    width: 100%;
+  }
+
+  .authPosterPopularActions .primaryButton {
+    grid-column: 1 / -1;
+  }
+
   .settingsLayout {
     grid-template-columns: 1fr;
   }
@@ -436,7 +513,7 @@
     text-align: center;
   }
 
-  .passwordChangeForm button {
+  .passwordChangeForm > .actionButton {
     grid-column: auto;
   }
 
@@ -456,9 +533,61 @@
     flex-direction: row;
   }
 
-  .securityActionForm,
-  .securityActionForm.compact,
-  .passkeyAddForm,
+  .managedUserRow {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .managedUserAvatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .managedUserRow > .actionButton,
+  .managedUserProtected {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .managedUserSkeletonAction {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .managedUserFormGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .managedUserActorPassword {
+    grid-column: auto;
+  }
+
+  .managedUserDialogIdentity {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .managedUserDialogBadges {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .managedUserSettingRow {
+    gap: 16px;
+  }
+
+  .managedUserRoleSelect {
+    flex-basis: 140px;
+    width: 140px;
+  }
+
+  .managedUserDialogFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .managedUserPasswordTrigger {
+    align-self: flex-start;
+  }
+
   .totpSetup {
     grid-template-columns: 1fr;
   }
@@ -539,6 +668,9 @@
   .structureItem > img {
     display: none;
   }
+  .structureSkeletonMedia {
+    display: none;
+  }
   .structure-editions .structureItem {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }
@@ -578,9 +710,6 @@
   .providerHeaderActions {
     gap: 7px;
   }
-  .providerHealthState {
-    width: 100%;
-  }
   .providerControls,
   .aboutCredits {
     grid-template-columns: 1fr;
@@ -605,5 +734,9 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  .loadingSpinnerDelayed,
+  .backgroundRefreshIndicator {
+    animation-delay: 0ms !important;
   }
 }

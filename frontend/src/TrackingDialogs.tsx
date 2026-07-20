@@ -1,12 +1,13 @@
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type FormEvent, useState } from "react";
+import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
+import { type FormEvent, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "./api";
 import { DialogFrame } from "./DialogFrame";
 import { useToast } from "./Toast";
-import type { LibraryItem, SearchResult, TrackingFields, UserPreferences } from "./types";
+import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "./types";
+import { ActionButton, FormField, Notice } from "./ui";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
@@ -131,7 +132,7 @@ export function TrackingEditDialog({
   const deleteMutation = useMutation({
     mutationFn: () => deleteLibraryItem(entry.id),
     onSuccess: () => {
-      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
+      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
       queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
@@ -177,7 +178,7 @@ export function AddTrackingDialog({
       return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
-      queryClient.setQueryData<LibraryItem[]>(["library"], (current) => [...(current ?? []), entry]);
+      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => [...(current ?? []), entry]);
       queryClient.invalidateQueries({ queryKey: ["library"] });
       queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
       queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
@@ -238,17 +239,18 @@ function TrackingForm({
 
   return (
     <form className="trackingForm" onSubmit={submit}>
-      <label className="trackingStatusField">
-        상태
-        <select value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
+      <FormField className="trackingStatusField" label="상태">{(controlId) =>
+        <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
           {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-      </label>
-      <label className="trackingProgressField">
-        {progressLabel(mediaType)}
+      }
+      </FormField>
+      <fieldset className="formField formFieldGroup trackingProgressField">
+        <legend className="formFieldLabel">{progressLabel(mediaType)}</legend>
         <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
           <input
             aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
+            className="formControl"
             inputMode={mediaType === "game" ? "decimal" : "numeric"}
             max={maxProgress}
             min={0}
@@ -257,19 +259,19 @@ function TrackingForm({
             value={draft.progress}
             onChange={(event) => update("progress", event.target.value)}
           />
-          {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
+          {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" className="formControl" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
         </span>
-      </label>
+      </fieldset>
       <div className={isGame ? "trackingScoreRepeatRow scoreOnly" : "trackingScoreRepeatRow"}>
-        <label className="trackingScoreField">
-          점수
-          <input autoFocus={initialFocus === "score"} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
-        </label>
+        <FormField className="trackingScoreField" label="점수">{(controlId) =>
+          <input autoFocus={initialFocus === "score"} className="formControl" id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+        }
+        </FormField>
         {!isGame && (
-          <label className="trackingRepeatField">
-            회차
-            <input aria-readonly="true" min={1} readOnly type="number" value={draft.repeats} />
-          </label>
+          <FormField className="trackingRepeatField" label="회차">{(controlId) =>
+            <input aria-readonly="true" className="formControl" id={controlId} min={1} readOnly type="number" value={draft.repeats} />
+          }
+          </FormField>
         )}
       </div>
       <DateField
@@ -288,18 +290,18 @@ function TrackingForm({
         onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
         onUnknown={(checked) => { update("finishedOnUnknown", checked); if (checked) update("finishedOn", ""); }}
       />
-      <label className="notesField">
-        노트
-        <textarea rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
-      </label>
-      {error && <p className="formError" role="alert">{error}</p>}
+      <FormField className="notesField" label="노트">{(controlId) =>
+        <textarea className="formControl" id={controlId} rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
+      }
+      </FormField>
+      {error && <Notice className="formError" state="error">{error}</Notice>}
       <div className="trackingActions">
         {showDelete && (
-          <button className="actionButton actionButtonLarge deleteButton" disabled={deletePending} onClick={onDelete} type="button">
+          <ActionButton className="deleteButton" loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} size="large" type="button">
             <FontAwesomeIcon icon={faTrashCan} />기록 삭제
-          </button>
+          </ActionButton>
         )}
-        <button className="actionButton actionButtonLarge saveButton" disabled={pending} type="submit">저장</button>
+        <ActionButton className="saveButton" loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
       </div>
     </form>
   );
@@ -313,11 +315,12 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
   unknown: boolean;
   value: string;
 }) {
+  const controlId = useId();
   return (
     <div className="trackingDateField">
-      <span className="trackingDateLabel">{label}</span>
+      <label className="trackingDateLabel" htmlFor={controlId}>{label}</label>
       <div className="trackingDateControl">
-        <input disabled={unknown} lang={locale} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+        <input className="formControl" disabled={unknown} id={controlId} lang={locale} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
         <label className={unknown ? "unknownDateToggle active" : "unknownDateToggle"} title={`${label} 미상`}>
           <input checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
           <span><FontAwesomeIcon icon={faCalendarXmark} />미상</span>

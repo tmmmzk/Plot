@@ -1,0 +1,16 @@
+import type { InputHTMLAttributes } from "react";
+
+type SwitchProps = Omit<InputHTMLAttributes<HTMLInputElement>, "aria-label" | "className" | "role" | "size" | "type"> & {
+  className?: string;
+  label: string;
+};
+
+export function Switch({ className = "", label, ...props }: SwitchProps) {
+  const classes = ["switchControl", className].filter(Boolean).join(" ");
+  return (
+    <label className={classes}>
+      <input aria-label={label} role="switch" type="checkbox" {...props} />
+      <span aria-hidden="true" className="switchTrack" />
+    </label>
+  );
+}

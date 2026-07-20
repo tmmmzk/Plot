@@ -1,0 +1,366 @@
+name: Container images
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    name: Prepare build version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+      release-major: ${{ steps.version.outputs.release-major }}
+      release-minor: ${{ steps.version.outputs.release-minor }}
+    steps:
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          ref_tag="$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_.-]+/-/g; s/^[.-]+//; s/[.-]+$//')"
+          if [[ -z "$ref_tag" ]]; then
+            ref_tag="manual"
+          fi
+
+          release="false"
+          release_major=""
+          release_minor=""
+          version="${ref_tag}-${GITHUB_SHA::7}"
+
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "Release tags must use the vMAJOR.MINOR.PATCH format." >&2
+              exit 1
+            fi
+            release="true"
+            release_major="${BASH_REMATCH[1]}"
+            release_minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            version="${GITHUB_REF_NAME#v}"
+          fi
+
+          {
+            echo "version=${version}"
+            echo "release=${release}"
+            echo "release-major=${release_major}"
+            echo "release-minor=${release_minor}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out release history
+        if: steps.version.outputs.release == 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify release commit is on main
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Release tags must point to a commit on main." >&2
+            exit 1
+          fi
+
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: plot
+          POSTGRES_USER: plot
+          POSTGRES_PASSWORD: plot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U plot -d plot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DJANGO_SECRET_KEY: ci-only-django-secret-key
+      PLOT_CREDENTIAL_SECRET: ci-only-credential-secret
+      POSTGRES_DB: plot
+      POSTGRES_USER: plot
+      POSTGRES_PASSWORD: plot
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://127.0.0.1:6379/0
+      TZ: UTC
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Check migrations
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run backend tests
+        working-directory: backend
+        run: python manage.py test
+
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  build-amd64:
+    name: Build AMD64 images
+    needs:
+      - prepare
+      - backend-tests
+      - frontend-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Prepare image names
+        id: images
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repository="${GITHUB_REPOSITORY#*/}"
+          repository="${repository,,}"
+          {
+            echo "backend=${REGISTRY}/${owner}/${repository}-backend"
+            echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: needs.prepare.outputs.release == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          platforms: linux/amd64
+          push: ${{ needs.prepare.outputs.release == 'true' }}
+          tags: ${{ steps.images.outputs.backend }}:${{ github.run_id }}-${{ github.run_attempt }}-amd64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64
+
+      - name: Build frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          push: ${{ needs.prepare.outputs.release == 'true' }}
+          tags: ${{ steps.images.outputs.frontend }}:${{ github.run_id }}-${{ github.run_attempt }}-amd64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=frontend-amd64
+          cache-to: type=gha,mode=max,scope=frontend-amd64
+
+  build-arm64:
+    name: Build ARM64 images
+    if: needs.prepare.outputs.release == 'true'
+    needs:
+      - prepare
+      - backend-tests
+      - frontend-build
+    runs-on:
+      - self-hosted
+      - linux
+      - ARM64
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Prepare image names
+        id: images
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repository="${GITHUB_REPOSITORY#*/}"
+          repository="${repository,,}"
+          {
+            echo "backend=${REGISTRY}/${owner}/${repository}-backend"
+            echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.images.outputs.backend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=backend-arm64
+          cache-to: type=gha,mode=max,scope=backend-arm64
+
+      - name: Build frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.images.outputs.frontend }}:${{ github.run_id }}-${{ github.run_attempt }}-arm64
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=frontend-arm64
+          cache-to: type=gha,mode=max,scope=frontend-arm64
+
+  publish-manifests:
+    name: Publish multi-architecture images
+    if: needs.prepare.outputs.release == 'true'
+    needs:
+      - prepare
+      - build-amd64
+      - build-arm64
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Prepare image names
+        id: images
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repository="${GITHUB_REPOSITORY#*/}"
+          repository="${repository,,}"
+          {
+            echo "backend=${REGISTRY}/${owner}/${repository}-backend"
+            echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Publish manifests
+        env:
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+          RELEASE_MAJOR: ${{ needs.prepare.outputs.release-major }}
+          RELEASE_MINOR: ${{ needs.prepare.outputs.release-minor }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+            tags=(
+              --tag "${image}:${GITHUB_SHA}"
+              --tag "${image}:${VERSION}"
+              --tag "${image}:${RELEASE_MINOR}"
+              --tag "${image}:${RELEASE_MAJOR}"
+              --tag "${image}:latest"
+            )
+            docker buildx imagetools create \
+              "${tags[@]}" \
+              "${image}:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-amd64" \
+              "${image}:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-arm64"
+          done
+
+  create-release:
+    name: Create GitHub release
+    if: needs.prepare.outputs.release == 'true'
+    needs:
+      - prepare
+      - publish-manifests
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --generate-notes \
+            --title "Plot ${VERSION}"

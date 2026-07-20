@@ -102,6 +102,25 @@ class MediaExternalId(models.Model):
         return f"{self.provider}:{self.provider_id}"
 
 
+class MediaStructureSnapshot(models.Model):
+    media = models.ForeignKey(MediaItem, related_name="structure_snapshots", on_delete=models.CASCADE)
+    group_key = models.CharField(max_length=40, blank=True)
+    payload = models.JSONField(default=dict)
+    revision = models.CharField(max_length=64, blank=True)
+    refreshed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["media", "group_key"],
+                name="unique_media_structure_group",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media} - {self.group_key or 'base'}"
+
+
 class TrackingEntry(models.Model):
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"

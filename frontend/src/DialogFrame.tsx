@@ -1,20 +1,56 @@
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { faArrowLeft, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { IconButton } from "./ui";
+
 let openDialogCount = 0;
+
+const dialogFocusableSelector = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled):not([type='hidden']):not([tabindex='-1'])",
+  "select:not(:disabled):not([tabindex='-1'])",
+  "textarea:not(:disabled):not([tabindex='-1'])",
+  "[tabindex]:not([tabindex='-1'])"
+].join(",");
+
+function isVisibleDialogElement(element: HTMLElement) {
+  return element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0;
+}
+
+function dialogFocusableElements(panel: HTMLElement) {
+  return Array.from(panel.querySelectorAll<HTMLElement>(dialogFocusableSelector)).filter(isVisibleDialogElement);
+}
+
+function focusDialogStart(panel: HTMLElement) {
+  const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
+  const firstField = panel.querySelector<HTMLElement>([
+    "input:not(:disabled):not([type='hidden']):not([tabindex='-1']):not([aria-hidden='true'])",
+    "select:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])",
+    "textarea:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])"
+  ].join(","));
+  const target = preferred && isVisibleDialogElement(preferred)
+    ? preferred
+    : firstField && isVisibleDialogElement(firstField) ? firstField : panel;
+  target.focus({ preventScroll: true });
+}
 
 export function DialogFrame({
   backdropClassName = "",
   children,
   className,
+  backLabel = "뒤로가기",
+  onBack,
   onClose,
   title
 }: {
   backdropClassName?: string;
   children: ReactNode;
   className: string;
+  backLabel?: string;
+  onBack?: () => void;
   onClose: () => void;
   title: string;
 }) {
@@ -22,6 +58,8 @@ export function DialogFrame({
   const [closing, setClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
   const closeRequestedRef = useRef(false);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const finishClose = useCallback(() => {
     if (!closeRequestedRef.current) return;
@@ -37,11 +75,52 @@ export function DialogFrame({
     closeTimerRef.current = window.setTimeout(finishClose, 240);
   }, [finishClose]);
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && requestClose();
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+  const requestBack = useCallback(() => {
+    if (closeRequestedRef.current) return;
+    onBack?.();
+  }, [onBack]);
+
+  const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      requestClose();
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusable = dialogFocusableElements(panel);
+    if (!focusable.length) {
+      event.preventDefault();
+      panel.focus({ preventScroll: true });
+      return;
+    }
+
+    const activeIndex = focusable.indexOf(document.activeElement as HTMLElement);
+    if (event.shiftKey && activeIndex <= 0) {
+      event.preventDefault();
+      focusable[focusable.length - 1].focus({ preventScroll: true });
+    } else if (!event.shiftKey && (activeIndex < 0 || activeIndex === focusable.length - 1)) {
+      event.preventDefault();
+      focusable[0].focus({ preventScroll: true });
+    }
   }, [requestClose]);
+
+  useLayoutEffect(() => {
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (panelRef.current) focusDialogStart(panelRef.current);
+    return () => {
+      const returnTarget = returnFocusRef.current;
+      if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) focusDialogStart(panel);
+  }, [title]);
 
   useEffect(() => () => {
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
@@ -77,14 +156,26 @@ export function DialogFrame({
         aria-labelledby={titleId}
         aria-modal="true"
         className={`dialogPanel ${className}`}
+        ref={panelRef}
         role="dialog"
+        tabIndex={-1}
+        onClick={(event) => {
+          const target = event.target;
+          if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
+        }}
+        onKeyDown={handleKeyDown}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="dialogHeader">
+          {onBack && (
+            <IconButton className="dialogBack" label={backLabel} onClick={requestBack}>
+              <FontAwesomeIcon icon={faArrowLeft} />
+            </IconButton>
+          )}
           <h2 id={titleId}>{title}</h2>
-          <button aria-label="닫기" className="dialogClose" onClick={requestClose} type="button">
+          <IconButton className="dialogClose" label="닫기" onClick={requestClose}>
             <FontAwesomeIcon icon={faXmark} />
-          </button>
+          </IconButton>
         </header>
         {children}
       </section>

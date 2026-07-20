@@ -1,28 +1,35 @@
 import type {
   AddLibraryPayload,
+  AppBootstrap,
+  AuthPoster,
+  AuthPosterManifest,
   CatalogDetail,
+  DataImportResult,
   EpisodeWatch,
   LibraryItem,
+  LibraryStructuresResponse,
+  LibrarySummary,
   MediaStructure,
   MediaType,
   LoginResult,
-  Passkey,
+  ManagedUser,
+  ManagedUserCreate,
+  ManagedUserUpdate,
   Provider,
   ProviderPatch,
   SearchResponse,
   SearchResult,
   TrackingEvent,
   TrackingPatch,
-  SecurityStatus,
-  TotpSetup,
   User,
   UserPreferences,
   UserPreferencesPatch
 } from "./types";
-import { authenticateWithPasskey, createPasskey } from "./passkeys";
+import { authenticateWithPasskey } from "./passkeys";
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const requestTimeoutMs = 30_000;
+const libraryStructuresBatchSize = 100;
 
 export class ApiError extends Error {
   status: number;
@@ -50,7 +57,7 @@ async function ensureCsrf(): Promise<void> {
   }
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = requestTimeoutMs): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
 
@@ -63,36 +70,53 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers.set("Content-Type", "application/json");
   }
 
-  const timeoutController = options.signal ? null : new AbortController();
-  const timeout = timeoutController ? window.setTimeout(() => timeoutController.abort(), requestTimeoutMs) : null;
+  const requestController = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => requestController.abort(options.signal?.reason);
+  if (options.signal?.aborted) {
+    abortFromCaller();
+  } else {
+    options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+  }
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    requestController.abort();
+  }, timeoutMs);
   let response: Response;
   try {
     response = await fetch(path, {
       ...options,
       method,
       headers,
-      signal: options.signal ?? timeoutController?.signal,
+      signal: requestController.signal,
       credentials: "include"
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
+      if (options.signal?.aborted && !timedOut) throw error;
       throw new ApiError("요청 시간이 초과되었습니다", 408);
     }
     throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0);
   } finally {
-    if (timeout !== null) {
-      window.clearTimeout(timeout);
-    }
+    window.clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abortFromCaller);
   }
 
   if (!response.ok) {
-    let message = `${response.status} ${response.statusText}`;
+    let message = response.status >= 500
+      ? "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+      : response.status === 400
+        ? "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요"
+        : `${response.status} ${response.statusText}`;
     const text = await response.text();
     try {
       const payload = JSON.parse(text);
-      message = payload.detail ?? (text || message);
+      if (typeof payload.detail === "string" && payload.detail.trim()) {
+        message = payload.detail;
+      }
     } catch {
-      message = text || message;
+      const looksLikeHtml = /<(?:!doctype|html|head|body)\b/i.test(text);
+      if (text && !looksLikeHtml && text.length <= 500) message = text;
     }
     throw new ApiError(message, response.status);
   }
@@ -106,6 +130,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
 export function getMe(): Promise<User> {
   return apiFetch<User>("/api/auth/me");
+}
+
+export function getAppBootstrap(signal?: AbortSignal): Promise<AppBootstrap> {
+  return apiFetch<AppBootstrap>("/api/bootstrap", { signal });
 }
 
 export function login(email: string, password: string): Promise<LoginResult> {
@@ -122,11 +150,12 @@ export function completeTwoFactorLogin(code: string): Promise<User & { used_reco
   });
 }
 
-export async function loginWithPasskey(): Promise<User> {
-  const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST" });
-  const credential = await authenticateWithPasskey(options);
+export async function loginWithPasskey(signal?: AbortSignal): Promise<User> {
+  const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST", signal });
+  const credential = await authenticateWithPasskey(options, signal);
   return apiFetch<User>("/api/auth/passkeys/login", {
     method: "POST",
+    signal,
     body: JSON.stringify({ credential })
   });
 }
@@ -166,54 +195,37 @@ export function changePassword(currentPassword: string, newPassword: string): Pr
   });
 }
 
-export function getSecurityStatus(): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>("/api/auth/security");
+export function listManagedUsers(): Promise<ManagedUser[]> {
+  return apiFetch<ManagedUser[]>("/api/admin/users");
 }
 
-export function startTotpSetup(currentPassword: string): Promise<TotpSetup> {
-  return apiFetch<TotpSetup>("/api/auth/security/totp/setup", {
+export function createManagedUser(payload: ManagedUserCreate): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>("/api/admin/users", {
     method: "POST",
-    body: JSON.stringify({ current_password: currentPassword })
+    body: JSON.stringify(payload)
   });
 }
 
-export function confirmTotpSetup(code: string): Promise<{ recovery_codes: string[] }> {
-  return apiFetch<{ recovery_codes: string[] }>("/api/auth/security/totp/confirm", {
-    method: "POST",
-    body: JSON.stringify({ code })
+export function updateManagedUser(userId: number, payload: ManagedUserUpdate): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>(`/api/admin/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
   });
 }
 
-export function disableTotp(currentPassword: string, code: string): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>("/api/auth/security/totp/disable", {
+export function resetManagedUserPassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string,
+  resetSecurity: boolean
+): Promise<{ ok: boolean; security_reset: boolean }> {
+  return apiFetch<{ ok: boolean; security_reset: boolean }>(`/api/admin/users/${userId}/reset-password`, {
     method: "POST",
-    body: JSON.stringify({ current_password: currentPassword, code })
-  });
-}
-
-export function regenerateRecoveryCodes(currentPassword: string, code: string): Promise<{ recovery_codes: string[] }> {
-  return apiFetch<{ recovery_codes: string[] }>("/api/auth/security/totp/recovery-codes", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword, code })
-  });
-}
-
-export async function registerPasskey(currentPassword: string, name: string): Promise<Passkey> {
-  const options = await apiFetch<Record<string, unknown>>("/api/auth/security/passkeys/register/options", {
-    method: "POST",
-    body: JSON.stringify({ current_password: currentPassword })
-  });
-  const credential = await createPasskey(options);
-  return apiFetch<Passkey>("/api/auth/security/passkeys/register", {
-    method: "POST",
-    body: JSON.stringify({ name, credential })
-  });
-}
-
-export function deletePasskey(passkeyId: number, currentPassword: string): Promise<SecurityStatus> {
-  return apiFetch<SecurityStatus>(`/api/auth/security/passkeys/${passkeyId}`, {
-    method: "DELETE",
-    body: JSON.stringify({ current_password: currentPassword })
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+      reset_security: resetSecurity
+    })
   });
 }
 
@@ -226,6 +238,27 @@ export function updatePreferences(patch: UserPreferencesPatch): Promise<UserPref
     method: "PATCH",
     body: JSON.stringify(patch)
   });
+}
+
+export async function exportUserData(): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/data/export", { credentials: "include" });
+  } catch {
+    throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0);
+  }
+  if (!response.ok) {
+    throw new ApiError("데이터를 내보내지 못했습니다", response.status);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "plot-backup.json";
+  return { blob: await response.blob(), filename };
+}
+
+export function importUserData(file: File): Promise<DataImportResult> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<DataImportResult>("/api/auth/data/import", { method: "POST", body });
 }
 
 export function listProviders(): Promise<Provider[]> {
@@ -245,37 +278,84 @@ export function healthcheckProvider(providerKey: string): Promise<Provider> {
   });
 }
 
-export function listLibrary(): Promise<LibraryItem[]> {
-  return apiFetch<LibraryItem[]>("/api/media/library");
+export function getAuthPosterManifest(): Promise<AuthPosterManifest> {
+  return apiFetch<AuthPosterManifest>("/api/auth/posters");
 }
 
-export function getLibraryItem(entryId: number): Promise<LibraryItem> {
-  return apiFetch<LibraryItem>(`/api/media/library/${entryId}`);
+export function listAuthPosters(): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters");
 }
 
-export function listMediaTrackings(mediaId: number): Promise<LibraryItem[]> {
-  return apiFetch<LibraryItem[]>(`/api/media/items/${mediaId}/trackings`);
+export function searchAuthPosters(query: string, mediaType: "movie" | "tv" | ""): Promise<AuthPoster[]> {
+  const params = new URLSearchParams({ query });
+  if (mediaType) params.set("media_type", mediaType);
+  return apiFetch<AuthPoster[]>(`/api/admin/auth-posters/search?${params.toString()}`);
 }
 
-export function listMediaEvents(mediaId: number, limit = 100): Promise<TrackingEvent[]> {
-  return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`);
+export function listRankedAuthPosters(): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters/ranking", {}, 60_000);
+}
+
+export function updateAuthPosters(posters: AuthPoster[]): Promise<AuthPoster[]> {
+  return apiFetch<AuthPoster[]>("/api/admin/auth-posters", {
+    method: "PUT",
+    body: JSON.stringify({
+      posters: posters.map(({ tmdb_id, media_type, title, year, poster_path }) => ({
+        tmdb_id,
+        media_type,
+        title,
+        year,
+        poster_path
+      }))
+    })
+  }, 120_000);
+}
+
+export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> {
+  return apiFetch<LibrarySummary[]>("/api/media/library", { signal });
+}
+
+export function getLibraryItem(entryId: number, signal?: AbortSignal): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}`, { signal });
+}
+
+export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<LibraryItem[]> {
+  return apiFetch<LibraryItem[]>(`/api/media/items/${mediaId}/trackings`, { signal });
+}
+
+export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> {
+  return apiFetch<TrackingEvent[]>(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal });
 }
 
 export function deleteTrackingEvent(eventId: number): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>(`/api/media/events/${eventId}`, { method: "DELETE" });
 }
 
-export function getLibraryStructure(entryId: number, group = ""): Promise<MediaStructure> {
+export function getLibraryStructure(entryId: number, group = "", signal?: AbortSignal): Promise<MediaStructure> {
   const params = new URLSearchParams();
   if (group) {
     params.set("group", group);
   }
   const suffix = params.size ? `?${params.toString()}` : "";
-  return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`);
+  return apiFetch<MediaStructure>(`/api/media/library/${entryId}/structure${suffix}`, { signal });
 }
 
-export function listEpisodeWatches(entryId: number, seasonNumber: number): Promise<EpisodeWatch[]> {
-  return apiFetch<EpisodeWatch[]>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`);
+export async function getLibraryStructures(entryIds: number[], signal?: AbortSignal): Promise<LibraryStructuresResponse> {
+  const results: LibraryStructuresResponse["results"] = [];
+  for (let offset = 0; offset < entryIds.length; offset += libraryStructuresBatchSize) {
+    const batch = entryIds.slice(offset, offset + libraryStructuresBatchSize);
+    const params = new URLSearchParams({ entry_ids: batch.join(",") });
+    const response = await apiFetch<LibraryStructuresResponse>(
+      `/api/media/library/structures?${params.toString()}`,
+      { signal }
+    );
+    results.push(...response.results);
+  }
+  return { results };
+}
+
+export function listEpisodeWatches(entryId: number, seasonNumber: number, signal?: AbortSignal): Promise<EpisodeWatch[]> {
+  return apiFetch<EpisodeWatch[]>(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`, { signal });
 }
 
 export function createEpisodeWatch(
@@ -310,25 +390,25 @@ export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
 }
 
-export function searchMedia(query: string, mediaType: MediaType | ""): Promise<SearchResponse> {
+export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal): Promise<SearchResponse> {
   const params = new URLSearchParams({ query });
   if (mediaType) {
     params.set("media_type", mediaType);
   }
-  return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`);
+  return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`, { signal });
 }
 
 export function clearSearchCache(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/media/search/cache", { method: "DELETE" });
 }
 
-export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">): Promise<CatalogDetail> {
+export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal): Promise<CatalogDetail> {
   const params = new URLSearchParams({
     provider_key: result.provider_key,
     provider_id: result.provider_id,
     media_type: result.media_type
   });
-  return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`);
+  return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 
 export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> {

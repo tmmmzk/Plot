@@ -1,5 +1,7 @@
 export const CLIENT_CACHE_TTL_HOURS = 24;
 export const CLIENT_CACHE_TTL_MS = CLIENT_CACHE_TTL_HOURS * 60 * 60 * 1000;
+export const AUTH_POSTER_MANIFEST_CACHE_TTL_MS = 60 * 1000;
+export const AUTH_POSTER_RANKING_CACHE_TTL_MS = 60 * 60 * 1000;
 export const ACTIVE_MEDIA_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const STABLE_MEDIA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -18,9 +20,22 @@ export function mediaClientCacheTtl(metadata?: CacheableMetadata): number {
 
 const imageCacheMarkers = ["-images-", "-image-meta-"];
 
-export function registerImageCacheWorker() {
+export function removeLegacyImageCacheWorker() {
   if (!("serviceWorker" in navigator)) return;
-  void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
+  void navigator.serviceWorker.getRegistrations()
+    .then(async (registrations) => {
+      await Promise.all(registrations
+        .filter((registration) => {
+          const scriptUrl = registration.active?.scriptURL
+            ?? registration.waiting?.scriptURL
+            ?? registration.installing?.scriptURL
+            ?? "";
+          return new URL(scriptUrl || "/", window.location.origin).pathname === "/sw.js";
+        })
+        .map((registration) => registration.unregister()));
+      await clearClientImageCaches();
+    })
+    .catch(() => undefined);
 }
 
 export async function clearClientImageCaches() {
