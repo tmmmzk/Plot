@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -837,7 +837,7 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         watch.refresh_from_db()
-        self.assertEqual(timezone.localtime(watch.watched_at).strftime("%Y-%m-%d %H:%M"), "2026-07-01 19:30")
+        self.assertEqual(watch.watched_at, datetime.fromisoformat("2026-07-01T19:30:00+09:00"))
 
         cleared = self.client.patch(
             f"/api/media/episode-watches/{watch.id}",
