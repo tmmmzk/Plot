@@ -71,6 +71,28 @@
   font-family: inherit;
 }
 
+.recharts-default-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 14px;
+  list-style: none;
+  line-height: 1.25;
+}
+
+.recharts-default-legend .recharts-legend-item {
+  display: inline-flex !important;
+  align-items: center;
+  margin-right: 0 !important;
+}
+
+.recharts-default-legend .recharts-legend-item-text {
+  color: var(--muted) !important;
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .settingsSection {
   display: grid;
   gap: 18px;

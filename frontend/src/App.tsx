@@ -7,6 +7,7 @@ import { ApiError, getAppBootstrap, getMe, getPreferences, listLibrary } from ".
 import { SidebarProfile, TopSearchBar } from "./AppChrome";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "./AuthScreen";
 import { defaultPreferences, getLatestEntriesByMedia, getMediaCounts, mediaTypes } from "./media";
+import { MobileChrome } from "./MobileChrome";
 import { detailScreenForItem, useScreenNavigation } from "./routing";
 import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "./types";
 import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "./ui";
@@ -135,7 +136,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   return (
     <div className="appShell">
       {backgroundFetchCount > 0 && <BackgroundRefreshIndicator />}
-      <aside className="sidebar" aria-label="Plot 탐색">
+      <aside className="sidebar desktopSidebar" aria-label="Plot 탐색">
         <button className="brandButton" onClick={() => navigate({ kind: "home" })} type="button">
           Plot
         </button>
@@ -170,10 +171,10 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           </div>
         </nav>
         <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
-          <button className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">
+          <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
           </button>
-          <button className={screen.kind === "settings" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "settings", tab: "account" })} type="button">
+          <button aria-label="설정" className={screen.kind === "settings" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "settings", tab: "account" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faGear} /><span className="utilityNavText">설정</span></span>
           </button>
           <SidebarProfile
@@ -183,12 +184,25 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </nav>
       </aside>
 
+      <MobileChrome
+        activeMediaType={activeSearchMediaType}
+        avatar={preferences.avatar_data_url}
+        counts={counts}
+        initialQuery={screen.kind === "search" ? screen.query : ""}
+        screen={screen}
+        username={meQuery.data.username}
+        onNavigate={navigate}
+        onSearch={(query, mediaType) => navigate({ kind: "search", query, mediaType })}
+      />
+
       <main className="workspace">
-        <TopSearchBar
-          activeMediaType={activeSearchMediaType}
-          initialQuery={screen.kind === "search" ? screen.query : ""}
-          onSearch={(query, mediaType) => navigate({ kind: "search", query, mediaType })}
-        />
+        <div className="desktopSearchChrome">
+          <TopSearchBar
+            activeMediaType={activeSearchMediaType}
+            initialQuery={screen.kind === "search" ? screen.query : ""}
+            onSearch={(query, mediaType) => navigate({ kind: "search", query, mediaType })}
+          />
+        </div>
         <div className="screenFrame">
           <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
             {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={allLibraryEntries.filter((item) => item.season_number !== null)} onOpenDetail={openDetail} />}

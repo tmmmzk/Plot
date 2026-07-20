@@ -57,7 +57,7 @@ export default function StatsCharts({
                 <XAxis axisLine={false} dataKey="name" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 14 }} />
+                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 14 }} />
                 {statusSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
                 ))}
@@ -73,7 +73,7 @@ export default function StatsCharts({
                 <XAxis axisLine={false} dataKey="score" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 14 }} />
+                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 14 }} />
                 {mediaSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />
                 ))}
@@ -103,7 +103,7 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
             {data.map((entry) => <Cell fill={colors[entry.key] ?? "#cccccc"} key={entry.key} />)}
           </Pie>
           <Tooltip contentStyle={chartTooltipStyle} />
-          <Legend iconType="circle" layout="vertical" verticalAlign="middle" wrapperStyle={{ fontSize: 12 }} />
+          <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 12 }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

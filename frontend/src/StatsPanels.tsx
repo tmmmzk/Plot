@@ -138,6 +138,7 @@ export function MonthlyRecordTimeline({
 }: MonthlyRecordTimelineProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
+  const [expanded, setExpanded] = useState(false);
   const completedEntries = useMemo(() => entries.filter(isCompletedTimelineRecord), [entries]);
   const availableMediaTypes = useMemo(() => collectMediaTypes(completedEntries), [completedEntries]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
@@ -148,20 +149,22 @@ export function MonthlyRecordTimeline({
     ),
     [completedEntries, mediaType, preferences]
   );
-
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
       <PanelHeader headingId={headingId} title="월별 기록">
         <MediaTypeSelect
           getMediaTypeLabel={getMediaTypeLabel}
           mediaTypes={availableMediaTypes}
-          onChange={setSelectedMediaType}
+          onChange={(next) => {
+            setSelectedMediaType(next);
+            setExpanded(false);
+          }}
           value={mediaType}
         />
       </PanelHeader>
 
       {groups.length ? (
-        <div className="statsCompletedTimeline">
+        <div className={`statsCompletedTimeline${expanded ? " isExpanded" : ""}`}>
           {groups.map((group, index) => (
             <section
               aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
@@ -194,6 +197,11 @@ export function MonthlyRecordTimeline({
               </ol>
             </section>
           ))}
+          {groups.length > 6 && (
+            <button className="statsTimelineMore" onClick={() => setExpanded((current) => !current)} type="button">
+              {expanded ? "최근 기록만 보기" : `지난 기록 더 보기 · ${groups.length - 6}개월`}
+            </button>
+          )}
         </div>
       ) : (
         <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "완료일이 등록된 완료 기록이 없어요" : "이 분야에는 완료일이 등록된 기록이 없어요"}</EmptyState>

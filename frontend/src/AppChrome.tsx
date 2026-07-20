@@ -33,7 +33,7 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
 
   return (
     <div className="sidebarProfile" ref={rootRef}>
-      <button aria-expanded={open} className="profileTrigger" onClick={() => setOpen((value) => !value)} type="button">
+      <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className="profileTrigger" onClick={() => setOpen((value) => !value)} type="button">
         <UserAvatar avatar={avatar} username={username} />
         <span className="profileTriggerName">{username}</span>
         <FontAwesomeIcon className={open ? "profileChevron open" : "profileChevron"} icon={faChevronRight} />

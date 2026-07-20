@@ -304,7 +304,7 @@ export function SettingsScreen({
 
           {activeTab === "general" && (
             <div className="settingsTabPanel">
-              <SettingsSection title="표시">
+              <SettingsSection className="displaySettingsSection" title="표시">
                 <div className="settingsRows">
                   <SettingsSelectRow
                     label="날짜 형식"
@@ -564,12 +564,14 @@ function ProviderSettingsRow({
   return (
     <article aria-busy={pending} className="providerRow">
       <header>
-        <div className="providerIdentity">
-          <strong>{provider.display_name}</strong>
-          <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}{credentialFields.length ? ` · ${provider.credentials_configured ? "연결됨" : "연결 필요"}` : ""}</span>
+        <div className="providerIdentityLine">
+          <div className="providerIdentity">
+            <strong>{provider.display_name}</strong>
+            <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}{credentialFields.length ? ` · ${provider.credentials_configured ? "연결됨" : "연결 필요"}` : ""}</span>
+          </div>
+          <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}{updatePending && <LoadingSpinner label={`${provider.display_name} 설정 저장 중`} />}</span>
         </div>
         <div className="providerHeaderActions">
-          <span className={`providerHealthState health-${provider.last_health_status}`}><i aria-hidden="true" />{getProviderHealthLabel(provider.last_health_status)}{updatePending && <LoadingSpinner label={`${provider.display_name} 설정 저장 중`} />}</span>
           <IconButton className="providerIconButton" disabled={updatePending} label="제공자 상태 확인" loading={healthPending} loadingLabel="제공자 상태 확인 중" onClick={onHealthcheck} title="상태 확인"><FontAwesomeIcon icon={faRotate} /></IconButton>
           <ActionButton className="providerManageButton" onClick={() => setExpanded((value) => !value)} size="compact" type="button"><FontAwesomeIcon icon={faKey} />{expanded ? "닫기" : "설정"}</ActionButton>
           <Switch

@@ -472,11 +472,11 @@
   }
 
   .authPosterSearchForm {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 88px;
   }
 
   .authPosterSearchForm input {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 
   .authPosterPickerGrid {
@@ -709,9 +709,6 @@
   }
   .providerHeaderActions {
     gap: 7px;
-  }
-  .providerHealthState {
-    width: 100%;
   }
   .providerControls,
   .aboutCredits {

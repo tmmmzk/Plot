@@ -224,19 +224,22 @@ function AddPosterDialog({
       <div className="authPosterDialogBody">
         {source === "search" && (
           <>
-            <form className="authPosterSearchForm" onSubmit={submitSearch}>
+            <form aria-busy={searchMutation.isPending} className="authPosterSearchForm" onSubmit={submitSearch}>
               <input
                 aria-label="작품 제목"
                 autoFocus
                 className="formControl"
+                enterKeyHint="search"
+                inputMode="search"
                 maxLength={200}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="영화 또는 TV 제목"
+                type="search"
                 value={query}
               />
               <select
                 aria-label="검색 분류"
-                className="formControl"
+                className="formControl authPosterSearchScope"
                 onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
                 value={searchMediaType}
               >
@@ -244,9 +247,6 @@ function AddPosterDialog({
                 <option value="movie">영화</option>
                 <option value="tv">TV</option>
               </select>
-              <ActionButton className="primaryButton" disabled={!query.trim()} loading={searchMutation.isPending} type="submit">
-                {searchMutation.isPending ? "검색 중" : "검색"}
-              </ActionButton>
             </form>
 
             {searchMutation.error && <Notice state="error">{searchMutation.error.message}</Notice>}
