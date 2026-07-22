@@ -34,6 +34,9 @@ const chartTooltipStyle = {
   fontWeight: 500
 };
 
+const barLegendStyle = { left: 0, paddingTop: 14, width: "100%" };
+const donutLegendStyle = { left: 0, paddingTop: 12, width: "100%" };
+
 export default function StatsCharts({
   mediaRatio,
   mediaSeries,
@@ -57,7 +60,7 @@ export default function StatsCharts({
                 <XAxis axisLine={false} dataKey="name" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
-                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 14 }} />
+                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
                 {statusSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
                 ))}
@@ -73,7 +76,7 @@ export default function StatsCharts({
                 <XAxis axisLine={false} dataKey="score" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
                 <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
-                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 14 }} />
+                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
                 {mediaSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />
                 ))}
@@ -103,7 +106,7 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
             {data.map((entry) => <Cell fill={colors[entry.key] ?? "#cccccc"} key={entry.key} />)}
           </Pie>
           <Tooltip contentStyle={chartTooltipStyle} />
-          <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={{ paddingTop: 12 }} />
+          <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={donutLegendStyle} />
         </PieChart>
       </ResponsiveContainer>
     </div>
