@@ -122,10 +122,22 @@ class MediaStructureSnapshot(models.Model):
 
 
 class ReleaseEvent(models.Model):
+    class Kind(models.TextChoices):
+        EPISODE = "episode", "Episode"
+        RELEASE = "release", "Release"
+
+    class Precision(models.TextChoices):
+        DATETIME = "datetime", "Date and time"
+        DATE = "date", "Date only"
+
     media = models.ForeignKey(MediaItem, related_name="release_events", on_delete=models.CASCADE)
     source = models.SlugField(max_length=80)
     source_event_id = models.CharField(max_length=120)
-    episode_number = models.PositiveIntegerField()
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.EPISODE)
+    season_number = models.PositiveIntegerField(null=True, blank=True)
+    episode_number = models.PositiveIntegerField(null=True, blank=True)
+    label = models.CharField(max_length=160, blank=True)
+    precision = models.CharField(max_length=20, choices=Precision.choices, default=Precision.DATETIME)
     airs_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -138,21 +150,21 @@ class ReleaseEvent(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["media", "source", "episode_number"],
-                name="unique_media_release_episode",
-            ),
-            models.UniqueConstraint(
                 fields=["source", "source_event_id"],
                 name="unique_release_source_event",
             ),
             models.CheckConstraint(
-                condition=models.Q(episode_number__gte=1),
-                name="release_episode_number_gte_1",
+                condition=(
+                    models.Q(kind="episode", episode_number__gte=1)
+                    | models.Q(kind="release", episode_number__isnull=True)
+                ),
+                name="release_event_kind_fields_valid",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.media} - E{self.episode_number}"
+        descriptor = f"E{self.episode_number}" if self.episode_number is not None else self.label or "Release"
+        return f"{self.media} - {descriptor}"
 
 
 class ReleaseScheduleSync(models.Model):

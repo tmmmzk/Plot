@@ -9,6 +9,7 @@ from apps.core.models import get_user_preferences
 from apps.core.security_api import router as security_router
 from apps.media.api import library_summary_payload, router as media_router, summary_metadata_from_media
 from apps.media.models import TrackingEntry
+from apps.notifications.api import router as notifications_router
 from apps.providers.api import router as providers_router
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
@@ -18,6 +19,7 @@ api.add_router("", security_router)
 api.add_router("/admin", admin_router)
 api.add_router("/providers", providers_router)
 api.add_router("/media", media_router)
+api.add_router("/notifications", notifications_router)
 
 
 @api.get("/bootstrap", auth=django_auth)

@@ -172,7 +172,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           </div>
         </nav>
         <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
-          <button aria-label="방영 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
+          <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
           </button>
           <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">

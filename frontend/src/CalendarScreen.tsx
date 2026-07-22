@@ -63,12 +63,24 @@ function eventDateKey(event: ReleaseCalendarEvent) {
 
 function formatTime(value: string, preferences: UserPreferences) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "시간 미상";
+  if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat(preferences.locale, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
   }).format(date);
+}
+
+function eventDescriptor(event: ReleaseCalendarEvent, compact = false) {
+  if (event.kind === "release") return event.label || "공개";
+  if (event.episode_number === null) return event.label || "에피소드";
+  if (compact) {
+    return event.season_number === null
+      ? `EP ${event.episode_number}`
+      : `S${String(event.season_number).padStart(2, "0")}E${String(event.episode_number).padStart(2, "0")}`;
+  }
+  const season = event.season_number === null ? "" : `시즌 ${event.season_number} `;
+  return `${season}에피소드 ${event.episode_number}`;
 }
 
 function CalendarEventButton({
@@ -82,11 +94,17 @@ function CalendarEventButton({
   variant: CalendarView;
   onOpenDetail: (entryId: number) => void;
 }) {
-  const time = formatTime(event.airs_at, preferences);
+  const time = event.precision === "date" ? null : formatTime(event.airs_at, preferences);
+  const descriptor = eventDescriptor(event);
+  const details = [
+    descriptor,
+    event.label && event.kind === "episode" ? event.label : null,
+    time
+  ].filter(Boolean).join(" · ");
   if (variant === "list") {
     return (
       <button
-        aria-label={`${event.title} 에피소드 ${event.episode_number} · ${time}`}
+        aria-label={`${event.title} ${details}`}
         className="calendarListEvent"
         onClick={() => onOpenDetail(event.entry_id)}
         type="button"
@@ -98,9 +116,9 @@ function CalendarEventButton({
         </span>
         <span className="calendarListCopy">
           <strong>{event.title}</strong>
-          <span>에피소드 {event.episode_number} · {time}</span>
+          <span>{details}</span>
         </span>
-        <time dateTime={event.airs_at}>{time}</time>
+        {time && <time dateTime={event.airs_at}>{time}</time>}
       </button>
     );
   }
@@ -109,12 +127,12 @@ function CalendarEventButton({
     <button
       className="calendarGridEvent"
       onClick={() => onOpenDetail(event.entry_id)}
-      title={`${event.title} · 에피소드 ${event.episode_number} · ${time}`}
+      title={`${event.title} · ${details}`}
       type="button"
     >
       <span className="calendarGridEventCopy">
         <strong>{event.title}</strong>
-        <span className="calendarGridEventMeta"><b>EP {event.episode_number}</b><time dateTime={event.airs_at}>{time}</time></span>
+        <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
       </span>
     </button>
   );
@@ -145,13 +163,13 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
       if (manual) {
         showToast(
           result.media_count
-            ? `애니메이션 ${result.media_count}개의 방영 일정을 새로 받았습니다`
-            : "새로 받을 방영 일정이 없습니다"
+            ? `작품 ${result.media_count}개의 일정을 새로 받았습니다`
+            : "새로 받을 일정이 없습니다"
         );
       }
     },
     onError: (error, manual) => {
-      if (manual) showToast(error.message || "방영 일정을 새로 받지 못했습니다", "error");
+      if (manual) showToast(error.message || "일정을 새로 받지 못했습니다", "error");
     }
   });
 
@@ -195,8 +213,8 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
   const selectedDayEvents = selectedDayKey ? eventsByDate.get(selectedDayKey) ?? [] : [];
   const isInitialSync = refreshMutation.isPending && !(calendarQuery.data?.events.length);
   const emptyMessage = calendarQuery.data?.eligible_media_count === 0
-    ? "캘린더에 표시할 AniList 애니메이션이 없습니다."
-    : "이 달에 등록된 방영 일정이 없습니다.";
+    ? "캘린더에 표시할 작품 일정이 없습니다."
+    : "이 달에 등록된 일정이 없습니다.";
 
   const changeMonth = (target: Date) => onChange(monthKey(target), resolvedView);
   const changeView = (nextView: CalendarView) => onChange(currentMonthKey, nextView);
@@ -258,7 +276,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
           <Notice className="calendarNotice" state="error">{refreshMutation.error.message}</Notice>
         )}
         {calendarQuery.isLoading || isInitialSync ? (
-          <div className="calendarLoading"><LoadingSpinner label="방영 일정 불러오는 중" /></div>
+          <div className="calendarLoading"><LoadingSpinner label="작품 일정 불러오는 중" /></div>
         ) : listDays.length === 0 ? (
           <CalendarEmpty message={emptyMessage} />
         ) : resolvedView === "grid" ? (
@@ -308,7 +326,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
                         <span className="calendarMobileDayEvents">
                           {dayEvents.slice(0, 2).map((event) => (
                             <span className="calendarMobileArtwork" key={event.id} title={event.title}>
-                              {event.poster_url ? <img alt="" src={event.poster_url} /> : <span>{event.episode_number}</span>}
+                              {event.poster_url ? <img alt="" src={event.poster_url} /> : <span>{event.kind === "episode" ? event.episode_number : "일정"}</span>}
                             </span>
                           ))}
                           {dayEvents.length > 2 && <span className="calendarMobileMore">+{dayEvents.length - 2}</span>}
@@ -390,7 +408,7 @@ function CalendarEmpty({ message }: { message: string }) {
     <div className="calendarEmpty">
       <span><FontAwesomeIcon icon={faCalendarDay} /></span>
       <strong>{message}</strong>
-      <p>라이브러리에서 추적 중인 애니메이션의 공개 일정이 여기에 표시됩니다.</p>
+      <p>라이브러리에서 추적 중인 작품의 방영·개봉·출시 일정이 여기에 표시됩니다.</p>
     </div>
   );
 }

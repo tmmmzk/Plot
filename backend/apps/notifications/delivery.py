@@ -1,0 +1,364 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db.models import F, Q
+from django.utils import timezone
+
+from apps.media.models import ReleaseEvent, TrackingEntry
+from apps.media.releases import (
+    ReleaseScheduleError,
+    latest_calendar_entries,
+    refresh_release_events_for_user,
+    release_schedule_freshness,
+)
+
+from .models import (
+    DigestNotificationDelivery,
+    NotificationRule,
+    ReleaseNotificationDelivery,
+)
+from .sender import send_notification
+
+logger = logging.getLogger(__name__)
+DIGEST_ITEM_LIMIT = 30
+
+
+@dataclass(frozen=True)
+class DispatchResult:
+    discovered_count: int = 0
+    sent_count: int = 0
+    failed_count: int = 0
+
+
+@dataclass(frozen=True)
+class ScheduleRefreshResult:
+    refreshed_user_count: int = 0
+    failed_user_count: int = 0
+
+
+def refresh_stale_release_schedules() -> ScheduleRefreshResult:
+    user_ids = NotificationRule.objects.filter(
+        enabled=True,
+        channel__enabled=True,
+        channel__user__is_active=True,
+    ).values_list("channel__user_id", flat=True).distinct()
+    refreshed_user_count = 0
+    failed_user_count = 0
+    for user in get_user_model().objects.filter(id__in=user_ids).iterator():
+        entries = latest_calendar_entries(user)
+        stale, _refreshed_at = release_schedule_freshness(entries)
+        if not stale:
+            continue
+        try:
+            refresh_release_events_for_user(user)
+            refreshed_user_count += 1
+        except ReleaseScheduleError:
+            logger.warning("Release schedule refresh failed for notification user %s", user.pk)
+            failed_user_count += 1
+    return ScheduleRefreshResult(
+        refreshed_user_count=refreshed_user_count,
+        failed_user_count=failed_user_count,
+    )
+
+
+def _event_descriptor(event: ReleaseEvent) -> str:
+    if event.kind == ReleaseEvent.Kind.EPISODE:
+        season = f"시즌 {event.season_number} " if event.season_number is not None else ""
+        return f"{season}에피소드 {event.episode_number}"
+    return event.label or "공개"
+
+
+def release_notification_message(delivery: ReleaseNotificationDelivery) -> tuple[str, str]:
+    event = delivery.release_event
+    local_airtime = timezone.localtime(event.airs_at)
+    descriptor = _event_descriptor(event)
+    if event.kind == ReleaseEvent.Kind.EPISODE:
+        action = "방영됩니다"
+        title = f"방영 알림 · {event.media.title}"
+    else:
+        action = "예정되어 있습니다"
+        title = f"일정 알림 · {event.media.title}"
+    schedule = (
+        f"{local_airtime:%Y-%m-%d}"
+        if event.precision == ReleaseEvent.Precision.DATE
+        else f"{local_airtime:%Y-%m-%d %H:%M}"
+    )
+    body = (
+        f"{descriptor} 일정이 {schedule}에 {action}.\n"
+        f"알림 규칙: {delivery.rule.name}"
+    )
+    return title, body
+
+
+def digest_notification_message(
+    delivery: DigestNotificationDelivery,
+    events: list[ReleaseEvent],
+) -> tuple[str, str]:
+    target_date = delivery.target_date
+    title = f"일정 요약 · {target_date:%Y-%m-%d}"
+    lines: list[str] = []
+    for event in events[:DIGEST_ITEM_LIMIT]:
+        prefix = ""
+        if event.precision == ReleaseEvent.Precision.DATETIME:
+            prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
+        lines.append(f"• {prefix}{event.media.title} · {_event_descriptor(event)}")
+    remaining = len(events) - len(lines)
+    if remaining > 0:
+        lines.append(f"• 그 외 {remaining}개 일정")
+    lines.append(f"\n알림 규칙: {delivery.rule.name}")
+    return title, "\n".join(lines)
+
+
+def _entries_for_rule(rule: NotificationRule) -> dict[int, TrackingEntry]:
+    entries = latest_calendar_entries(rule.channel.user)
+    excluded_media_ids = {media.id for media in rule.excluded_media.all()}
+    media_types = set(rule.media_types)
+    tracking_statuses = set(rule.tracking_statuses)
+    return {
+        media_id: entry
+        for media_id, entry in entries.items()
+        if media_id not in excluded_media_ids
+        and entry.media.media_type in media_types
+        and entry.status in tracking_statuses
+    }
+
+
+def _event_queryset(rule: NotificationRule, entries: dict[int, TrackingEntry]):
+    events = ReleaseEvent.objects.filter(
+        media_id__in=entries,
+        kind__in=rule.event_kinds,
+    ).select_related("media")
+    if not rule.include_date_only:
+        events = events.filter(precision=ReleaseEvent.Precision.DATETIME)
+    return events
+
+
+def _aware_local(local_date, local_time):
+    return timezone.make_aware(
+        datetime.combine(local_date, local_time),
+        timezone.get_current_timezone(),
+    )
+
+
+def _scheduled_for_event(rule: NotificationRule, event: ReleaseEvent):
+    if event.precision == ReleaseEvent.Precision.DATE:
+        return _aware_local(timezone.localtime(event.airs_at).date(), rule.date_only_time)
+    return event.airs_at - timedelta(minutes=rule.lead_minutes)
+
+
+def _claim_delivery(model, delivery_id: int, *, now, retry_delay, stale_processing, max_attempts) -> bool:
+    retry_cutoff = now - retry_delay
+    stale_cutoff = now - stale_processing
+    claimable = (
+        Q(status="pending")
+        | Q(status="failed", attempt_count__lt=max_attempts, last_attempted_at__lte=retry_cutoff)
+        | Q(status="failed", attempt_count__lt=max_attempts, last_attempted_at__isnull=True)
+        | Q(status="processing", attempt_count__lt=max_attempts, last_attempted_at__lte=stale_cutoff)
+    )
+    claimed = model.objects.filter(pk=delivery_id).filter(claimable).update(
+        status="processing",
+        attempt_count=F("attempt_count") + 1,
+        last_attempted_at=now,
+        error="",
+    )
+    return bool(claimed)
+
+
+def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
+    now = now or timezone.now()
+    grace = timedelta(minutes=max(int(settings.PLOT_NOTIFICATION_GRACE_MINUTES), 1))
+    retry_delay = timedelta(seconds=max(int(settings.PLOT_NOTIFICATION_RETRY_SECONDS), 30))
+    stale_processing = timedelta(seconds=max(int(settings.PLOT_NOTIFICATION_PROCESSING_TIMEOUT_SECONDS), 60))
+    max_attempts = max(int(settings.PLOT_NOTIFICATION_MAX_ATTEMPTS), 1)
+    discovered_count = 0
+    sent_count = 0
+    failed_count = 0
+
+    rules = NotificationRule.objects.filter(
+        enabled=True,
+        channel__enabled=True,
+        channel__user__is_active=True,
+    ).select_related("channel", "channel__user").prefetch_related("excluded_media")
+
+    for rule in rules.iterator(chunk_size=100):
+        entries = _entries_for_rule(rule)
+        if not entries:
+            continue
+        if rule.delivery_mode == NotificationRule.DeliveryMode.DAILY_DIGEST:
+            result = _dispatch_digest_rule(
+                rule,
+                entries,
+                now=now,
+                retry_delay=retry_delay,
+                stale_processing=stale_processing,
+                max_attempts=max_attempts,
+            )
+        else:
+            result = _dispatch_before_rule(
+                rule,
+                entries,
+                now=now,
+                grace=grace,
+                retry_delay=retry_delay,
+                stale_processing=stale_processing,
+                max_attempts=max_attempts,
+            )
+        discovered_count += result.discovered_count
+        sent_count += result.sent_count
+        failed_count += result.failed_count
+
+    return DispatchResult(
+        discovered_count=discovered_count,
+        sent_count=sent_count,
+        failed_count=failed_count,
+    )
+
+
+def _dispatch_before_rule(
+    rule: NotificationRule,
+    entries: dict[int, TrackingEntry],
+    *,
+    now,
+    grace,
+    retry_delay,
+    stale_processing,
+    max_attempts,
+) -> DispatchResult:
+    lead = timedelta(minutes=rule.lead_minutes)
+    events = _event_queryset(rule, entries).filter(
+        airs_at__gte=now - timedelta(days=1),
+        airs_at__lte=now + lead + timedelta(days=1),
+    ).order_by("airs_at", "id")
+    discovered_count = 0
+    sent_count = 0
+    failed_count = 0
+
+    for event in events:
+        scheduled_for = _scheduled_for_event(rule, event)
+        if scheduled_for > now or scheduled_for < now - grace:
+            continue
+        delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
+            rule=rule,
+            release_event=event,
+            defaults={
+                "channel": rule.channel,
+                "tracking_entry": entries[event.media_id],
+                "scheduled_for": scheduled_for,
+            },
+        )
+        if created:
+            discovered_count += 1
+        elif delivery.status != ReleaseNotificationDelivery.Status.SENT:
+            updates = {}
+            if delivery.channel_id != rule.channel_id:
+                updates["channel"] = rule.channel
+            if delivery.tracking_entry_id != entries[event.media_id].id:
+                updates["tracking_entry"] = entries[event.media_id]
+            if delivery.scheduled_for != scheduled_for:
+                updates["scheduled_for"] = scheduled_for
+            if updates:
+                ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
+
+        if not _claim_delivery(
+            ReleaseNotificationDelivery,
+            delivery.id,
+            now=now,
+            retry_delay=retry_delay,
+            stale_processing=stale_processing,
+            max_attempts=max_attempts,
+        ):
+            continue
+
+        delivery.refresh_from_db()
+        title, body = release_notification_message(delivery)
+        success, error = send_notification(rule.channel, title=title, body=body)
+        if success:
+            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(
+                status=ReleaseNotificationDelivery.Status.SENT,
+                sent_at=timezone.now(),
+                error="",
+            )
+            sent_count += 1
+        else:
+            ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(
+                status=ReleaseNotificationDelivery.Status.FAILED,
+                error=(error or "알림을 전송하지 못했습니다")[:255],
+            )
+            failed_count += 1
+
+    return DispatchResult(discovered_count, sent_count, failed_count)
+
+
+def _dispatch_digest_rule(
+    rule: NotificationRule,
+    entries: dict[int, TrackingEntry],
+    *,
+    now,
+    retry_delay,
+    stale_processing,
+    max_attempts,
+) -> DispatchResult:
+    local_now = timezone.localtime(now)
+    digest_date = local_now.date()
+    scheduled_for = _aware_local(digest_date, rule.digest_time)
+    if scheduled_for > now:
+        return DispatchResult()
+    target_date = digest_date + timedelta(days=rule.digest_days_ahead)
+    target_start = _aware_local(target_date, datetime.min.time())
+    target_end = target_start + timedelta(days=1)
+    events = list(
+        _event_queryset(rule, entries).filter(
+            airs_at__gte=target_start,
+            airs_at__lt=target_end,
+        ).order_by("airs_at", "media__title", "id")
+    )
+    if not events:
+        return DispatchResult()
+
+    delivery, created = DigestNotificationDelivery.objects.get_or_create(
+        rule=rule,
+        digest_date=digest_date,
+        defaults={
+            "target_date": target_date,
+            "scheduled_for": scheduled_for,
+        },
+    )
+    if delivery.status != DigestNotificationDelivery.Status.SENT:
+        updates = {}
+        if delivery.target_date != target_date:
+            updates["target_date"] = target_date
+        if delivery.scheduled_for != scheduled_for:
+            updates["scheduled_for"] = scheduled_for
+        if updates:
+            DigestNotificationDelivery.objects.filter(pk=delivery.pk).update(**updates)
+
+    if not _claim_delivery(
+        DigestNotificationDelivery,
+        delivery.id,
+        now=now,
+        retry_delay=retry_delay,
+        stale_processing=stale_processing,
+        max_attempts=max_attempts,
+    ):
+        return DispatchResult(discovered_count=int(created))
+
+    delivery.refresh_from_db()
+    title, body = digest_notification_message(delivery, events)
+    success, error = send_notification(rule.channel, title=title, body=body)
+    if success:
+        DigestNotificationDelivery.objects.filter(pk=delivery.pk).update(
+            status=DigestNotificationDelivery.Status.SENT,
+            sent_at=timezone.now(),
+            error="",
+        )
+        return DispatchResult(discovered_count=int(created), sent_count=1)
+    DigestNotificationDelivery.objects.filter(pk=delivery.pk).update(
+        status=DigestNotificationDelivery.Status.FAILED,
+        error=(error or "알림을 전송하지 못했습니다")[:255],
+    )
+    return DispatchResult(discovered_count=int(created), failed_count=1)

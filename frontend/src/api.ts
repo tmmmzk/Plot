@@ -15,6 +15,12 @@ import type {
   ManagedUser,
   ManagedUserCreate,
   ManagedUserUpdate,
+  NotificationChannel,
+  NotificationChannelCreate,
+  NotificationChannelPatch,
+  NotificationRule,
+  NotificationRuleCreate,
+  NotificationRulePatch,
   Provider,
   ProviderPatch,
   ReleaseCalendar,
@@ -278,6 +284,54 @@ export function healthcheckProvider(providerKey: string): Promise<Provider> {
   return apiFetch<Provider>(`/api/providers/${providerKey}/healthcheck`, {
     method: "POST"
   });
+}
+
+export function listNotificationChannels(): Promise<NotificationChannel[]> {
+  return apiFetch<NotificationChannel[]>("/api/notifications/channels");
+}
+
+export function createNotificationChannel(payload: NotificationChannelCreate): Promise<NotificationChannel> {
+  return apiFetch<NotificationChannel>("/api/notifications/channels", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateNotificationChannel(channelId: number, patch: NotificationChannelPatch): Promise<NotificationChannel> {
+  return apiFetch<NotificationChannel>(`/api/notifications/channels/${channelId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch)
+  });
+}
+
+export function deleteNotificationChannel(channelId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/notifications/channels/${channelId}`, { method: "DELETE" });
+}
+
+export function testNotificationChannel(channelId: number): Promise<NotificationChannel> {
+  return apiFetch<NotificationChannel>(`/api/notifications/channels/${channelId}/test`, { method: "POST" }, 30_000);
+}
+
+export function listNotificationRules(): Promise<NotificationRule[]> {
+  return apiFetch<NotificationRule[]>("/api/notifications/rules");
+}
+
+export function createNotificationRule(payload: NotificationRuleCreate): Promise<NotificationRule> {
+  return apiFetch<NotificationRule>("/api/notifications/rules", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateNotificationRule(ruleId: number, patch: NotificationRulePatch): Promise<NotificationRule> {
+  return apiFetch<NotificationRule>(`/api/notifications/rules/${ruleId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch)
+  });
+}
+
+export function deleteNotificationRule(ruleId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/notifications/rules/${ruleId}`, { method: "DELETE" });
 }
 
 export function getAuthPosterManifest(): Promise<AuthPosterManifest> {

@@ -1,0 +1,287 @@
+/* User notification channels with one simple schedule configuration per channel. */
+
+.notificationSettings,
+.notificationChannelForm,
+.notificationEmailFields,
+.notificationSettingsForm,
+.notificationScheduleFields,
+.notificationExceptionBody {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.notificationSettings {
+  gap: var(--space-2);
+}
+
+.notificationConnectionFields,
+.notificationTimingFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.notificationConnectionFields.singleField {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notificationConnectionFields.threeFields {
+  grid-template-columns: 1.5fr 0.6fr 1fr;
+}
+
+.notificationEmailFields {
+  gap: var(--space-1);
+}
+
+.notificationFormActions,
+.notificationSettingsActions,
+.notificationChannelActions,
+.notificationChannelRow > header,
+.notificationChannelIdentity {
+  display: flex;
+  align-items: center;
+}
+
+.notificationFormActions,
+.notificationChannelActions {
+  justify-content: flex-end;
+}
+
+.notificationPrimaryButton {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.notificationChannelList {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.notificationChannelRow {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.notificationChannelRow > header {
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.notificationChannelIdentity {
+  min-width: 0;
+}
+
+.notificationChannelIdentity > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.notificationChannelTitle {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-half);
+}
+
+.notificationChannelTitle strong {
+  flex: 0 0 auto;
+}
+
+.notificationChannelTitle small {
+  min-width: 0;
+}
+
+.notificationChannelIdentity strong,
+.notificationChannelIdentity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notificationChannelIdentity strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.notificationChannelIdentity small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.notificationChannelIdentity .notificationTimingSummary {
+  color: var(--text-subtle);
+}
+
+.notificationChannelActions {
+  flex: 0 0 auto;
+  gap: var(--space-1);
+}
+
+.notificationChannelActions .actionButton {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.notificationSettingsForm {
+  padding-top: var(--space-2);
+}
+
+.notificationScheduleFields {
+  gap: var(--space-1);
+}
+
+.notificationExceptions {
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.notificationExceptions:hover {
+  opacity: 0.86;
+}
+
+.notificationExceptions:has(> summary:active) {
+  opacity: 0.78;
+}
+
+.notificationChannelRow > .notificationSettingsForm .formControl {
+  background-color: var(--panel);
+}
+
+.notificationChannelRow > .notificationSettingsForm .notificationExceptions .formControl {
+  background-color: var(--control);
+}
+
+.notificationExceptions > summary {
+  display: flex;
+  min-height: var(--button-height);
+  align-items: center;
+  gap: var(--space-half);
+  padding: 0 var(--button-padding-inline);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  list-style: none;
+}
+
+.notificationExceptions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notificationExceptions > summary::after {
+  margin-left: auto;
+  color: var(--muted);
+  content: "+";
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.notificationExceptions[open] > summary::after {
+  content: "−";
+}
+
+.notificationExceptions > summary span {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.notificationExceptionBody {
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.notificationExcludedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+}
+
+.notificationExcludedList button {
+  display: inline-flex;
+  min-height: var(--button-height-compact);
+  align-items: center;
+  gap: var(--space-half);
+  padding: 0 var(--button-padding-inline-compact);
+  border: 0;
+  border-radius: var(--button-radius-compact);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.notificationExcludedList button:hover {
+  background: var(--control-focus);
+}
+
+.notificationSettingsActions {
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.notificationSettingsActions .notificationDeleteButton {
+  background: var(--panel);
+  color: var(--danger-text);
+}
+
+.notificationEmpty {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-half);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  text-align: center;
+}
+
+.notificationEmpty strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.notificationEmpty span {
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .notificationConnectionFields,
+  .notificationConnectionFields.threeFields,
+  .notificationTimingFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+@media (max-width: 460px) {
+  .notificationChannelRow > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notificationChannelActions {
+    width: 100%;
+  }
+
+  .notificationChannelActions .switchControl {
+    margin-left: auto;
+  }
+
+  .notificationChannelIdentity small {
+    white-space: normal;
+  }
+}

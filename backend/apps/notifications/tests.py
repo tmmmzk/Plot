@@ -1,0 +1,441 @@
+from datetime import datetime, time, timedelta
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+
+from .config import (
+    NotificationConfigurationError,
+    build_apprise_url,
+    public_channel_settings,
+    validate_channel_config,
+)
+from .delivery import dispatch_due_release_notifications, refresh_stale_release_schedules
+from .models import (
+    DigestNotificationDelivery,
+    NotificationChannel,
+    NotificationRule,
+    ReleaseNotificationDelivery,
+)
+
+
+class NotificationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="notification-user",
+            email="notification@example.com",
+            password="test-password",
+        )
+        self.media = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.ANIME,
+            title="Notification Anime",
+            primary_provider="anilist",
+            primary_provider_id="170001",
+        )
+        self.entry = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.IN_PROGRESS,
+            playthrough=1,
+        )
+        self.now = timezone.now().replace(microsecond=0)
+        self.event = ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="notification-event-1",
+            episode_number=4,
+            airs_at=self.now + timedelta(minutes=30),
+        )
+
+    def create_discord_channel(
+        self,
+        *,
+        lead_minutes=60,
+        delivery_mode=NotificationRule.DeliveryMode.BEFORE,
+    ):
+        config, label = validate_channel_config(
+            NotificationChannel.Provider.DISCORD,
+            {"webhook_url": "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
+        )
+        channel = NotificationChannel(
+            user=self.user,
+            name="Discord",
+            provider=NotificationChannel.Provider.DISCORD,
+            enabled=True,
+            destination_label=label,
+        )
+        channel.set_config(config)
+        channel.save()
+        NotificationRule.objects.create(
+            channel=channel,
+            name="기본 일정 알림",
+            delivery_mode=delivery_mode,
+            lead_minutes=lead_minutes,
+        )
+        return channel
+
+    def test_create_channel_api_encrypts_secrets_and_creates_default_rule(self):
+        self.client.force_login(self.user)
+        webhook = "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"
+
+        response = self.client.post(
+            "/api/notifications/channels",
+            data={
+                "name": "거실 Discord",
+                "provider": "discord",
+                "enabled": True,
+                "config": {"webhook_url": webhook},
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        channel = NotificationChannel.objects.get(user=self.user)
+        self.assertNotIn(webhook, channel.encrypted_config)
+        self.assertEqual(channel.get_config()["webhook_url"], webhook)
+        payload = response.json()
+        self.assertTrue(payload["settings"]["webhook_configured"])
+        self.assertNotIn("webhook_url", payload["settings"])
+        self.assertEqual(payload["rule_count"], 1)
+        rule = channel.rules.get()
+        self.assertEqual(rule.delivery_mode, NotificationRule.DeliveryMode.BEFORE)
+        self.assertEqual(rule.lead_minutes, 60)
+
+    def test_channel_api_is_scoped_to_current_user(self):
+        channel = self.create_discord_channel()
+        other = get_user_model().objects.create_user(username="other-notification-user")
+        self.client.force_login(other)
+
+        list_response = self.client.get("/api/notifications/channels")
+        update_response = self.client.patch(
+            f"/api/notifications/channels/{channel.id}",
+            data={"enabled": False},
+            content_type="application/json",
+        )
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(list_response.json(), [])
+        self.assertEqual(update_response.status_code, 404)
+
+    def test_telegram_patch_preserves_hidden_bot_token(self):
+        config, label = validate_channel_config(
+            NotificationChannel.Provider.TELEGRAM,
+            {"bot_token": "123456789:abcdefghijklmnopqrstuvwxyz", "chat_id": "-100123456789"},
+        )
+        channel = NotificationChannel(
+            user=self.user,
+            name="Telegram",
+            provider=NotificationChannel.Provider.TELEGRAM,
+            destination_label=label,
+        )
+        channel.set_config(config)
+        channel.save()
+        self.client.force_login(self.user)
+
+        response = self.client.patch(
+            f"/api/notifications/channels/{channel.id}",
+            data={"config": {"bot_token": "", "chat_id": "-100987654321"}},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        channel.refresh_from_db()
+        self.assertEqual(channel.get_config()["bot_token"], "123456789:abcdefghijklmnopqrstuvwxyz")
+        self.assertEqual(channel.get_config()["chat_id"], "-100987654321")
+        self.assertNotIn("bot_token", public_channel_settings(channel))
+
+    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
+    def test_channel_test_api_records_result(self, send_test):
+        channel = self.create_discord_channel()
+        self.client.force_login(self.user)
+
+        response = self.client.post(f"/api/notifications/channels/{channel.id}/test")
+
+        self.assertEqual(response.status_code, 200)
+        channel.refresh_from_db()
+        self.assertTrue(channel.last_test_success)
+        self.assertIsNotNone(channel.last_tested_at)
+        send_test.assert_called_once_with(channel)
+
+    def test_rule_api_validates_filters_and_scopes_exclusions(self):
+        channel = self.create_discord_channel()
+        excluded = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.MOVIE,
+            title="Excluded Movie",
+            primary_provider="tmdb",
+            primary_provider_id="550",
+        )
+        TrackingEntry.objects.create(user=self.user, media=excluded, status=TrackingEntry.Status.PLANNED)
+        other_media = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.MOVIE,
+            title="Other Movie",
+            primary_provider="tmdb",
+            primary_provider_id="551",
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            "/api/notifications/rules",
+            data={
+                "name": "영화 요약",
+                "channel_id": channel.id,
+                "delivery_mode": "daily_digest",
+                "digest_time": "08:30",
+                "digest_days_ahead": 1,
+                "media_types": ["movie"],
+                "event_kinds": ["release"],
+                "tracking_statuses": ["planned"],
+                "excluded_media_ids": [excluded.id],
+            },
+            content_type="application/json",
+        )
+        invalid = self.client.post(
+            "/api/notifications/rules",
+            data={
+                "name": "잘못된 규칙",
+                "channel_id": channel.id,
+                "media_types": ["comic"],
+                "event_kinds": ["release"],
+                "tracking_statuses": ["planned"],
+                "excluded_media_ids": [other_media.id],
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["delivery_mode"], "daily_digest")
+        self.assertEqual(payload["digest_time"], "08:30")
+        self.assertEqual(payload["excluded_media_ids"], [excluded.id])
+        self.assertEqual(invalid.status_code, 400)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_due_release_is_sent_once(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+
+        first = dispatch_due_release_notifications(now=self.now)
+        second = dispatch_due_release_notifications(now=self.now + timedelta(minutes=1))
+
+        self.assertEqual(first.discovered_count, 1)
+        self.assertEqual(first.sent_count, 1)
+        self.assertEqual(second.sent_count, 0)
+        delivery = ReleaseNotificationDelivery.objects.get(channel=channel, release_event=self.event)
+        self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.SENT)
+        self.assertEqual(delivery.attempt_count, 1)
+        self.assertIn("에피소드 4", send.call_args.kwargs["body"])
+        self.assertIn("기본 일정 알림", send.call_args.kwargs["body"])
+        self.assertEqual(send.call_count, 1)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_generic_release_notification_uses_release_label_without_fake_time(self, send):
+        channel = self.create_discord_channel(lead_minutes=60)
+        rule = channel.rules.get()
+        local_date = timezone.localdate()
+        now = timezone.make_aware(datetime.combine(local_date, time(8, 0)))
+        rule.date_only_time = time(8, 5)
+        rule.save(update_fields=["date_only_time", "updated_at"])
+        self.event.delete()
+        release = ReleaseEvent.objects.create(
+            media=self.media,
+            source="tmdb",
+            source_event_id="movie:170001:release",
+            kind=ReleaseEvent.Kind.RELEASE,
+            episode_number=None,
+            label="한국 극장 개봉",
+            precision=ReleaseEvent.Precision.DATE,
+            airs_at=timezone.make_aware(datetime.combine(local_date, time(9, 0))),
+        )
+
+        before = dispatch_due_release_notifications(now=now)
+        due = dispatch_due_release_notifications(now=now + timedelta(minutes=5))
+
+        self.assertEqual(before.sent_count, 0)
+        self.assertEqual(due.sent_count, 1)
+        self.assertTrue(ReleaseNotificationDelivery.objects.filter(channel=channel, release_event=release).exists())
+        self.assertIn("한국 극장 개봉", send.call_args.kwargs["body"])
+        self.assertNotIn("09:00", send.call_args.kwargs["body"])
+        self.assertNotIn("시간 미정", send.call_args.kwargs["body"])
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_rule_filters_and_excluded_media_are_applied(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        rule = channel.rules.get()
+        rule.event_kinds = [ReleaseEvent.Kind.RELEASE]
+        rule.save(update_fields=["event_kinds", "updated_at"])
+
+        result = dispatch_due_release_notifications(now=self.now)
+        self.assertEqual(result.sent_count, 0)
+
+        rule.event_kinds = [ReleaseEvent.Kind.EPISODE]
+        rule.excluded_media.add(self.media)
+        rule.save(update_fields=["event_kinds", "updated_at"])
+        result = dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(result.sent_count, 0)
+        self.assertFalse(ReleaseNotificationDelivery.objects.exists())
+        send.assert_not_called()
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_daily_digest_groups_matching_events_and_sends_once(self, send):
+        local_now = timezone.make_aware(datetime.combine(timezone.localdate(), time(9, 5)))
+        now = local_now
+        self.event.airs_at = now.replace(hour=13, minute=0)
+        self.event.save(update_fields=["airs_at", "updated_at"])
+        channel = self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
+        rule = channel.rules.get()
+        rule.digest_time = time(9, 0)
+        rule.save(update_fields=["digest_time", "updated_at"])
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="tmdb",
+            source_event_id="digest-date-only",
+            kind=ReleaseEvent.Kind.RELEASE,
+            episode_number=None,
+            label="한국 극장 개봉",
+            precision=ReleaseEvent.Precision.DATE,
+            airs_at=timezone.make_aware(datetime.combine(local_now.date(), time(9, 0))),
+        )
+
+        first = dispatch_due_release_notifications(now=now)
+        second = dispatch_due_release_notifications(now=now + timedelta(minutes=1))
+
+        self.assertEqual(first.sent_count, 1)
+        self.assertEqual(second.sent_count, 0)
+        self.assertEqual(DigestNotificationDelivery.objects.count(), 1)
+        body = send.call_args.kwargs["body"]
+        self.assertIn("13:00", body)
+        self.assertIn("한국 극장 개봉", body)
+        self.assertNotIn("09:00 · Notification Anime · 한국 극장 개봉", body)
+        self.assertEqual(send.call_count, 1)
+
+    @patch("apps.notifications.delivery.refresh_release_events_for_user")
+    def test_worker_refreshes_stale_calendar_for_users_with_enabled_rules(self, refresh):
+        self.create_discord_channel()
+
+        result = refresh_stale_release_schedules()
+
+        self.assertEqual(result.refreshed_user_count, 1)
+        self.assertEqual(result.failed_user_count, 0)
+        refresh.assert_called_once_with(self.user)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_latest_paused_tracking_does_not_send(self, send):
+        self.create_discord_channel()
+        TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.PAUSED,
+            playthrough=2,
+        )
+
+        result = dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(result.sent_count, 0)
+        self.assertFalse(ReleaseNotificationDelivery.objects.exists())
+        send.assert_not_called()
+
+    @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
+    @patch("apps.notifications.delivery.send_notification", return_value=(False, "전송 실패"))
+    def test_failed_delivery_retries_after_delay(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+
+        first = dispatch_due_release_notifications(now=self.now)
+        too_soon = dispatch_due_release_notifications(now=self.now + timedelta(seconds=20))
+        retry = dispatch_due_release_notifications(now=self.now + timedelta(seconds=31))
+
+        self.assertEqual(first.failed_count, 1)
+        self.assertEqual(too_soon.failed_count, 0)
+        self.assertEqual(retry.failed_count, 1)
+        delivery = ReleaseNotificationDelivery.objects.get(channel=channel)
+        self.assertEqual(delivery.attempt_count, 2)
+        self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.FAILED)
+        self.assertEqual(send.call_count, 2)
+
+    def test_apprise_urls_are_built_from_validated_provider_fields(self):
+        discord = self.create_discord_channel()
+        self.assertTrue(build_apprise_url(discord).startswith("discord://1234567890/"))
+
+        config, label = validate_channel_config(
+            NotificationChannel.Provider.EMAIL,
+            {
+                "smtp_host": "smtp.example.com",
+                "smtp_port": 465,
+                "security": "ssl",
+                "username": "plot@example.com",
+                "password": "secret",
+                "from_email": "plot@example.com",
+                "to_email": "viewer@example.com",
+            },
+        )
+        email = NotificationChannel(
+            user=self.user,
+            name="Email",
+            provider=NotificationChannel.Provider.EMAIL,
+            destination_label=label,
+        )
+        email.set_config(config)
+        email.save()
+        email_url = build_apprise_url(email)
+        self.assertTrue(email_url.startswith("mailtos://smtp.example.com:465?"))
+        self.assertIn("mode=ssl", email_url)
+        self.assertIn("to=viewer%40example.com", email_url)
+
+    def test_additional_provider_configs_build_apprise_urls_without_exposing_secrets(self):
+        cases = [
+            (
+                NotificationChannel.Provider.NTFY,
+                {"server_url": "https://ntfy.sh", "topic": "plot_updates", "token": "tk_secret"},
+                "ntfys://tk_secret@ntfy.sh/plot_updates?",
+                {"server_url": "https://ntfy.sh", "topic": "plot_updates", "token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.SLACK,
+                {"webhook_url": "https://hooks.slack.com/services/T12345678/B12345678/abcdefghijklmnopqrstuvwxyz"},
+                "slack://T12345678/B12345678/abcdefghijklmnopqrstuvwxyz/",
+                {"webhook_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.GOTIFY,
+                {"server_url": "https://gotify.example.com/notify", "token": "gotify-secret"},
+                "gotifys://gotify.example.com/notify/gotify-secret/",
+                {"server_url": "https://gotify.example.com/notify", "token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.PUSHOVER,
+                {
+                    "user_key": "uQiRzpo4DXghDmr9QzzfQu27cmVRsG",
+                    "app_token": "azGDORePK8gMaC0QOYAMyEEuzJnyUi",
+                },
+                "pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi/",
+                {"user_key_configured": True, "app_token_configured": True},
+            ),
+        ]
+
+        for provider, raw_config, expected_prefix, public_settings in cases:
+            with self.subTest(provider=provider):
+                config, label = validate_channel_config(provider, raw_config)
+                channel = NotificationChannel(
+                    user=self.user,
+                    name=provider,
+                    provider=provider,
+                    destination_label=label,
+                )
+                channel.set_config(config)
+                channel.save()
+                self.assertTrue(build_apprise_url(channel).startswith(expected_prefix))
+                self.assertEqual(public_channel_settings(channel), public_settings)
+
+    def test_additional_provider_configs_reject_invalid_targets(self):
+        invalid_configs = [
+            (NotificationChannel.Provider.NTFY, {"server_url": "https://ntfy.sh", "topic": "bad/topic"}),
+            (NotificationChannel.Provider.SLACK, {"webhook_url": "https://example.com/services/T/B/secret"}),
+            (NotificationChannel.Provider.GOTIFY, {"server_url": "ftp://gotify.example.com", "token": "secret"}),
+            (NotificationChannel.Provider.PUSHOVER, {"user_key": "short", "app_token": "also-short"}),
+        ]
+
+        for provider, config in invalid_configs:
+            with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
+                validate_channel_config(provider, config)

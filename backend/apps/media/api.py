@@ -273,7 +273,12 @@ class ReleaseCalendarEventOut(Schema):
     media_type: str
     status: str
     poster_url: str
-    episode_number: int
+    source: str
+    kind: str
+    season_number: int | None
+    episode_number: int | None
+    label: str
+    precision: str
     airs_at: datetime
 
 
@@ -631,7 +636,12 @@ def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry) ->
         "media_type": media.media_type,
         "status": entry.status,
         "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "source": event.source,
+        "kind": event.kind,
+        "season_number": event.season_number,
         "episode_number": event.episode_number,
+        "label": event.label,
+        "precision": event.precision,
         "airs_at": event.airs_at,
     }
 
@@ -1400,12 +1410,11 @@ def release_calendar(request, start: date, end: date):
     events = (
         ReleaseEvent.objects.filter(
             media_id__in=entries,
-            source="anilist",
             airs_at__gte=start_at,
             airs_at__lt=end_at,
         )
         .select_related("media")
-        .order_by("airs_at", "media__title", "episode_number")
+        .order_by("airs_at", "media__title", "season_number", "episode_number", "id")
     )
     return {
         "events": [release_calendar_event_payload(event, entries[event.media_id]) for event in events],

@@ -34,9 +34,9 @@ class MediaStructureSnapshotAdmin(admin.ModelAdmin):
 
 @admin.register(ReleaseEvent)
 class ReleaseEventAdmin(admin.ModelAdmin):
-    list_display = ("media", "episode_number", "airs_at", "source")
-    list_filter = ("source", "media__media_type")
-    search_fields = ("media__title", "media__primary_provider_id", "source_event_id")
+    list_display = ("media", "kind", "season_number", "episode_number", "label", "airs_at", "source")
+    list_filter = ("kind", "precision", "source", "media__media_type")
+    search_fields = ("media__title", "media__primary_provider_id", "source_event_id", "label")
 
 
 @admin.register(ReleaseScheduleSync)

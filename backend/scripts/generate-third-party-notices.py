@@ -16,6 +16,10 @@ IGNORED_PACKAGES = (
 SEPARATOR = "=" * 80
 
 
+def normalized_license_text(value: str) -> str:
+    return "\n".join(line.rstrip() for line in value.strip().splitlines())
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate notices for installed Plot backend Python dependencies."
@@ -83,11 +87,11 @@ image.
         ]
         if item.get("URL"):
             lines.append(f'Source: {item["URL"]}')
-        lines.extend(("", "[LICENSE]", "", item["LicenseText"].strip()))
+        lines.extend(("", "[LICENSE]", "", normalized_license_text(item["LicenseText"])))
 
         notice = item.get("NoticeText")
         if notice and notice != "UNKNOWN":
-            lines.extend(("", "[NOTICE]", "", notice.strip()))
+            lines.extend(("", "[NOTICE]", "", normalized_license_text(notice)))
         sections.append("\n".join(lines))
 
     return header + "\n" + "\n\n".join(sections) + "\n"

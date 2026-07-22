@@ -39,6 +39,7 @@ import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeadin
 
 const AdminUsersPanel = lazy(() => import("./AdminUsers"));
 const AuthPosterSettingsPanel = lazy(() => import("./AuthPosterSettings"));
+const NotificationSettingsPanel = lazy(() => import("./NotificationSettings"));
 const SecuritySettingsPanel = lazy(() =>
   import("./SecuritySettings").then((module) => ({ default: module.SecuritySettingsPanel }))
 );
@@ -256,6 +257,7 @@ export function SettingsScreen({
         <nav aria-label="설정 분류" className="settingsTabs">
           <button className={activeTab === "account" ? "active" : ""} onClick={() => onTabChange("account")} type="button">계정</button>
           <button className={activeTab === "general" ? "active" : ""} onClick={() => onTabChange("general")} type="button">일반</button>
+          <button className={activeTab === "notifications" ? "active" : ""} onClick={() => onTabChange("notifications")} type="button">알림</button>
           {user.is_staff && <button className={activeTab === "users" ? "active" : ""} onClick={() => onTabChange("users")} type="button">사용자</button>}
           {user.is_staff && <button className={activeTab === "providers" ? "active" : ""} onClick={() => onTabChange("providers")} type="button">제공자</button>}
           <button className={activeTab === "advanced" ? "active" : ""} onClick={() => onTabChange("advanced")} type="button">고급</button>
@@ -369,6 +371,12 @@ export function SettingsScreen({
           {activeTab === "users" && user.is_staff && (
             <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="사용자 관리 화면을 불러오는 중입니다" /></div>}>
               <AdminUsersPanel currentUser={user} />
+            </Suspense>
+          )}
+
+          {activeTab === "notifications" && (
+            <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="알림 설정을 불러오는 중입니다" /></div>}>
+              <NotificationSettingsPanel />
             </Suspense>
           )}
 

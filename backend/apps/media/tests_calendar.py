@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
@@ -13,6 +13,9 @@ from .releases import (
     fetch_anilist_airing_schedules,
     latest_calendar_entries,
     sync_anilist_release_events,
+    sync_igdb_release_events,
+    sync_metadata_release_events,
+    sync_tmdb_release_events,
 )
 
 
@@ -134,6 +137,181 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(http.post.call_count, 2)
         self.assertEqual(http.post.call_args_list[1].kwargs["json"]["variables"]["airingPage"], 2)
 
+    @patch("apps.media.releases.client")
+    def test_tmdb_movie_sync_uses_local_theatrical_release(self, provider_client):
+        provider, _created = ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={
+                "display_name": "TMDB",
+                "enabled": True,
+                "media_types": ["movie", "tv"],
+                "capabilities": ["search", "details"],
+                "settings": {"locale": "ko-KR"},
+            },
+        )
+        provider.set_credentials({"api_key": "tmdb-key"})
+        provider.save()
+        movie = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.MOVIE,
+            title="Calendar Movie",
+            primary_provider="tmdb",
+            primary_provider_id="550",
+        )
+        response = MagicMock()
+        response.json.return_value = {
+            "release_date": "2027-02-01",
+            "release_dates": {
+                "results": [
+                    {
+                        "iso_3166_1": "KR",
+                        "release_dates": [
+                            {"type": 4, "release_date": "2027-03-01T00:00:00.000Z"},
+                            {"type": 3, "release_date": "2027-02-12T00:00:00.000Z"},
+                        ],
+                    }
+                ]
+            },
+        }
+        provider_client.return_value.__enter__.return_value.get.return_value = response
+
+        result = sync_tmdb_release_events([movie])
+
+        event = ReleaseEvent.objects.get(media=movie)
+        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
+        self.assertIsNone(event.episode_number)
+        self.assertEqual(event.label, "한국 극장 개봉")
+        self.assertEqual(event.precision, ReleaseEvent.Precision.DATE)
+        self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 2, 12))
+        self.assertEqual(result.event_count, 1)
+
+    @patch("apps.media.releases.client")
+    def test_tmdb_tv_sync_saves_dated_season_episodes(self, provider_client):
+        provider, _created = ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={
+                "display_name": "TMDB",
+                "enabled": True,
+                "media_types": ["movie", "tv"],
+                "capabilities": ["search", "details"],
+                "settings": {"locale": "ko-KR"},
+            },
+        )
+        provider.set_credentials({"api_key": "tmdb-key"})
+        provider.save()
+        show = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.TV,
+            title="Calendar Show",
+            primary_provider="tmdb",
+            primary_provider_id="1399",
+        )
+        detail_response = MagicMock()
+        detail_response.json.return_value = {"next_episode_to_air": {"season_number": 3}}
+        season_response = MagicMock()
+        season_response.json.return_value = {
+            "episodes": [
+                {"id": 9001, "season_number": 3, "episode_number": 1, "name": "귀환", "air_date": "2027-04-01"},
+                {"id": 9002, "season_number": 3, "episode_number": 2, "name": "두 번째 밤", "air_date": "2027-04-08"},
+            ]
+        }
+        provider_client.return_value.__enter__.return_value.get.side_effect = [detail_response, season_response]
+
+        result = sync_tmdb_release_events([show])
+
+        events = list(ReleaseEvent.objects.filter(media=show).order_by("episode_number"))
+        self.assertEqual([event.episode_number for event in events], [1, 2])
+        self.assertTrue(all(event.season_number == 3 for event in events))
+        self.assertTrue(all(event.precision == ReleaseEvent.Precision.DATE for event in events))
+        self.assertEqual(result.event_count, 2)
+
+    @patch("apps.media.releases.client")
+    def test_igdb_sync_groups_platforms_on_the_same_release_date(self, provider_client):
+        provider, _created = ProviderConfig.objects.update_or_create(
+            provider_key="igdb",
+            defaults={
+                "display_name": "IGDB",
+                "enabled": True,
+                "media_types": ["game"],
+                "capabilities": ["search", "details"],
+            },
+        )
+        provider.set_credentials({"client_id": "igdb-client", "access_token": "igdb-token"})
+        provider.save()
+        game = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.GAME,
+            title="Calendar Game",
+            primary_provider="igdb",
+            primary_provider_id="1942",
+        )
+        release_at = datetime(2027, 6, 18, tzinfo=UTC)
+        response = MagicMock()
+        response.json.return_value = [
+            {"id": 1, "game": 1942, "date": int(release_at.timestamp()), "date_format": 0, "platform": {"name": "PC"}},
+            {"id": 2, "game": 1942, "date": int(release_at.timestamp()), "date_format": 0, "platform": {"name": "PlayStation 5"}},
+        ]
+        provider_client.return_value.__enter__.return_value.post.return_value = response
+
+        result = sync_igdb_release_events([game])
+
+        event = ReleaseEvent.objects.get(media=game)
+        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
+        self.assertIn("PC", event.label)
+        self.assertIn("PlayStation 5", event.label)
+        self.assertEqual(result.event_count, 1)
+
+    def test_exact_metadata_release_date_is_schedulable(self):
+        book = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.BOOK,
+            title="Calendar Book",
+            primary_provider="open-library",
+            primary_provider_id="/works/OL1W",
+            metadata={"normalized": {"release_date": "2027-09-03"}},
+        )
+        TrackingEntry.objects.create(
+            user=self.user,
+            media=book,
+            status=TrackingEntry.Status.PLANNED,
+            playthrough=1,
+        )
+
+        result = sync_metadata_release_events([book])
+
+        event = ReleaseEvent.objects.get(media=book)
+        self.assertEqual(event.label, "출간")
+        self.assertEqual(event.kind, ReleaseEvent.Kind.RELEASE)
+        self.assertIn(book.id, latest_calendar_entries(self.user))
+        self.assertEqual(result.event_count, 1)
+
+    def test_comic_and_boardgame_metadata_dates_are_not_schedulable(self):
+        for media_type in (MediaItem.MediaType.COMIC, MediaItem.MediaType.BOARDGAME):
+            item = MediaItem.objects.create(
+                media_type=media_type,
+                title=f"Unsupported {media_type}",
+                primary_provider="metadata-provider",
+                primary_provider_id=f"{media_type}-1",
+                metadata={"normalized": {"release_date": "2027-09-03"}},
+            )
+            TrackingEntry.objects.create(
+                user=self.user,
+                media=item,
+                status=TrackingEntry.Status.PLANNED,
+                playthrough=1,
+            )
+
+        result = sync_metadata_release_events(
+            list(MediaItem.objects.filter(media_type__in=[MediaItem.MediaType.COMIC, MediaItem.MediaType.BOARDGAME]))
+        )
+
+        self.assertEqual(result.media_count, 0)
+        self.assertFalse(ReleaseEvent.objects.filter(media__media_type__in=["comic", "boardgame"]).exists())
+        self.assertNotIn(
+            "comic",
+            {entry.media.media_type for entry in latest_calendar_entries(self.user).values()},
+        )
+        self.assertNotIn(
+            "boardgame",
+            {entry.media.media_type for entry in latest_calendar_entries(self.user).values()},
+        )
+
     @override_settings(PLOT_RELEASE_CALENDAR_REFRESH_SECONDS=86_400)
     def test_calendar_api_returns_user_events_and_freshness(self):
         airs_at = datetime(2026, 7, 22, 12, 30, tzinfo=UTC)
@@ -159,6 +337,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(payload["eligible_media_count"], 1)
         self.assertEqual(payload["events"][0]["id"], event.id)
         self.assertEqual(payload["events"][0]["entry_id"], self.entry.id)
+        self.assertEqual(payload["events"][0]["kind"], "episode")
         self.assertEqual(payload["events"][0]["episode_number"], 11)
 
     @patch("apps.media.api.refresh_release_events_for_user")
