@@ -498,6 +498,31 @@
   color: var(--muted);
 }
 
+@media (min-width: 701px) {
+  .statsCompletedRecordCard {
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-height: 112px;
+  }
+
+  .statsCompletedRecordCard .statsPanelsPoster {
+    width: 56px;
+    height: var(--space-10);
+  }
+
+  .statsCompletedRecordCopy {
+    min-height: var(--space-10);
+  }
+
+  .statsCompletedRecordIdentity strong {
+    display: -webkit-box;
+    line-height: 1.35;
+    text-overflow: initial;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 .statsPanelsEmpty {
   padding: 18px 0;
   color: var(--muted, #727272);
