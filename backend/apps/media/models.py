@@ -121,6 +121,57 @@ class MediaStructureSnapshot(models.Model):
         return f"{self.media} - {self.group_key or 'base'}"
 
 
+class ReleaseEvent(models.Model):
+    media = models.ForeignKey(MediaItem, related_name="release_events", on_delete=models.CASCADE)
+    source = models.SlugField(max_length=80)
+    source_event_id = models.CharField(max_length=120)
+    episode_number = models.PositiveIntegerField()
+    airs_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["airs_at", "episode_number", "id"]
+        indexes = [
+            models.Index(fields=["airs_at"], name="media_release_air_idx"),
+            models.Index(fields=["media", "airs_at"], name="media_release_item_air_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["media", "source", "episode_number"],
+                name="unique_media_release_episode",
+            ),
+            models.UniqueConstraint(
+                fields=["source", "source_event_id"],
+                name="unique_release_source_event",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(episode_number__gte=1),
+                name="release_episode_number_gte_1",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media} - E{self.episode_number}"
+
+
+class ReleaseScheduleSync(models.Model):
+    media = models.ForeignKey(MediaItem, related_name="release_schedule_syncs", on_delete=models.CASCADE)
+    source = models.SlugField(max_length=80)
+    refreshed_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["media", "source"],
+                name="unique_media_release_sync",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media} - {self.source}"
+
+
 class TrackingEntry(models.Model):
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"

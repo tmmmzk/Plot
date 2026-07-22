@@ -17,6 +17,8 @@ import type {
   ManagedUserUpdate,
   Provider,
   ProviderPatch,
+  ReleaseCalendar,
+  ReleaseCalendarRefresh,
   SearchResponse,
   SearchResult,
   TrackingEvent,
@@ -313,6 +315,15 @@ export function updateAuthPosters(posters: AuthPoster[]): Promise<AuthPoster[]> 
 
 export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> {
   return apiFetch<LibrarySummary[]>("/api/media/library", { signal });
+}
+
+export function getReleaseCalendar(start: string, end: string, signal?: AbortSignal): Promise<ReleaseCalendar> {
+  const params = new URLSearchParams({ start, end });
+  return apiFetch<ReleaseCalendar>(`/api/media/calendar?${params.toString()}`, { signal });
+}
+
+export function refreshReleaseCalendar(): Promise<ReleaseCalendarRefresh> {
+  return apiFetch<ReleaseCalendarRefresh>("/api/media/calendar/refresh", { method: "POST" }, 60_000);
 }
 
 export function getLibraryItem(entryId: number, signal?: AbortSignal): Promise<LibraryItem> {

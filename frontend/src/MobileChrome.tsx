@@ -1,6 +1,7 @@
 import {
   faArrowLeft,
   faBars,
+  faCalendarDays,
   faChartSimple,
   faGear,
   faHouse,
@@ -246,6 +247,10 @@ export function MobileChrome({
               ))}
             </nav>
             <nav aria-label="기타 화면" className="mobileUtilityNavigation">
+              <button aria-current={screen.kind === "calendar" ? "page" : undefined} onClick={() => navigate({ kind: "calendar" })} type="button">
+                <FontAwesomeIcon icon={faCalendarDays} />
+                <span>캘린더</span>
+              </button>
               <button aria-current={screen.kind === "stats" ? "page" : undefined} onClick={() => navigate({ kind: "stats" })} type="button">
                 <FontAwesomeIcon icon={faChartSimple} />
                 <span>통계</span>

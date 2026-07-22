@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { LibraryItem, MediaMetadata, MediaType, SearchResult } from "./types";
 
 export type SettingsTab = "account" | "general" | "users" | "providers" | "advanced" | "info";
+export type CalendarView = "grid" | "list";
 
 export type Screen =
   | { kind: "home" }
@@ -11,6 +12,7 @@ export type Screen =
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult }
   | { kind: "search"; query: string; mediaType: MediaType | "" }
+  | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
 
@@ -114,6 +116,15 @@ export function screenFromLocation(): Screen {
       mediaType: mediaType(url.searchParams.get("type") ?? undefined)
     };
   }
+  if (parts[0] === "calendar") {
+    const month = url.searchParams.get("month") ?? "";
+    const view = url.searchParams.get("view") ?? "";
+    return {
+      kind: "calendar",
+      month: /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) ? month : undefined,
+      view: view === "grid" || view === "list" ? view : undefined
+    };
+  }
   if (parts[0] === "catalog") {
     const type = mediaType(parts[1]);
     const providerKey = decodeSegment(parts[2]);
@@ -168,6 +179,12 @@ export function screenPath(screen: Screen) {
     return `/library/entry/${screen.entryId}`;
   }
   if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "calendar") {
+    const params = new URLSearchParams();
+    if (screen.month) params.set("month", screen.month);
+    if (screen.view) params.set("view", screen.view);
+    return params.size ? `/calendar?${params.toString()}` : "/calendar";
+  }
   if (screen.kind === "settings") return `/settings/${screen.tab}`;
   if (screen.kind === "search") {
     const params = new URLSearchParams({ query: screen.query });

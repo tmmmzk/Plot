@@ -1,6 +1,6 @@
 import json
 import math
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -47,7 +47,21 @@ from .images import (
     season_image_url,
     unwrap_proxy_image_url,
 )
-from .models import EpisodeWatch, MediaExternalId, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
+from .models import (
+    EpisodeWatch,
+    MediaExternalId,
+    MediaItem,
+    MediaStructureSnapshot,
+    ReleaseEvent,
+    TrackingEntry,
+    TrackingEvent,
+)
+from .releases import (
+    ReleaseScheduleError,
+    latest_calendar_entries,
+    refresh_release_events_for_user,
+    release_schedule_freshness,
+)
 from .structures import get_or_refresh_structure, refresh_structure_snapshot
 
 router = Router(tags=["media"])
@@ -248,6 +262,33 @@ class LibraryStructuresOut(Schema):
 
 class DeleteResponseOut(Schema):
     ok: bool
+
+
+class ReleaseCalendarEventOut(Schema):
+    id: int
+    entry_id: int
+    media_id: int
+    slug: str
+    title: str
+    media_type: str
+    status: str
+    poster_url: str
+    episode_number: int
+    airs_at: datetime
+
+
+class ReleaseCalendarOut(Schema):
+    events: list[ReleaseCalendarEventOut]
+    stale: bool
+    refreshed_at: datetime | None
+    eligible_media_count: int
+
+
+class ReleaseCalendarRefreshOut(Schema):
+    media_count: int
+    event_count: int
+    removed_event_count: int
+    refreshed_at: datetime
 
 
 class TrackingEventOut(Schema):
@@ -576,6 +617,22 @@ def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any
         "media_status": str(metadata.get("media_status") or ""),
         "release_date": str(metadata.get("release_date") or ""),
         "progress_unit": str(metadata.get("progress_unit") or "item"),
+    }
+
+
+def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry) -> dict[str, Any]:
+    media = event.media
+    return {
+        "id": event.id,
+        "entry_id": entry.id,
+        "media_id": media.id,
+        "slug": media.slug,
+        "title": media.title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "episode_number": event.episode_number,
+        "airs_at": event.airs_at,
     }
 
 
@@ -1319,6 +1376,57 @@ def create_initial_tv_season(
 def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
     structure = get_or_refresh_structure(entry.media, group)
     return public_image_payload(structure)
+
+
+@router.get("/calendar", response=ReleaseCalendarOut, auth=django_auth)
+def release_calendar(request, start: date, end: date):
+    if start >= end:
+        raise HttpError(400, "캘린더 종료일은 시작일보다 뒤여야 합니다")
+    if end - start > timedelta(days=370):
+        raise HttpError(400, "캘린더는 최대 370일 범위로 조회할 수 있습니다")
+
+    entries = latest_calendar_entries(request.user)
+    stale, refreshed_at = release_schedule_freshness(entries)
+    if not entries:
+        return {
+            "events": [],
+            "stale": False,
+            "refreshed_at": None,
+            "eligible_media_count": 0,
+        }
+
+    start_at = timezone.make_aware(datetime.combine(start, time.min))
+    end_at = timezone.make_aware(datetime.combine(end, time.min))
+    events = (
+        ReleaseEvent.objects.filter(
+            media_id__in=entries,
+            source="anilist",
+            airs_at__gte=start_at,
+            airs_at__lt=end_at,
+        )
+        .select_related("media")
+        .order_by("airs_at", "media__title", "episode_number")
+    )
+    return {
+        "events": [release_calendar_event_payload(event, entries[event.media_id]) for event in events],
+        "stale": stale,
+        "refreshed_at": refreshed_at,
+        "eligible_media_count": len(entries),
+    }
+
+
+@router.post("/calendar/refresh", response=ReleaseCalendarRefreshOut, auth=django_auth)
+def refresh_release_calendar(request):
+    try:
+        result = refresh_release_events_for_user(request.user)
+    except ReleaseScheduleError as exc:
+        raise HttpError(502, str(exc)) from exc
+    return {
+        "media_count": result.media_count,
+        "event_count": result.event_count,
+        "removed_event_count": result.removed_event_count,
+        "refreshed_at": result.refreshed_at,
+    }
 
 
 @router.get("/library", response=list[LibrarySummaryOut], auth=django_auth)

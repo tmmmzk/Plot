@@ -272,6 +272,33 @@ export type AppBootstrap = {
   library: LibrarySummary[];
 };
 
+export type ReleaseCalendarEvent = {
+  id: number;
+  entry_id: number;
+  media_id: number;
+  slug: string;
+  title: string;
+  media_type: "anime";
+  status: string;
+  poster_url: string;
+  episode_number: number;
+  airs_at: string;
+};
+
+export type ReleaseCalendar = {
+  events: ReleaseCalendarEvent[];
+  stale: boolean;
+  refreshed_at: string | null;
+  eligible_media_count: number;
+};
+
+export type ReleaseCalendarRefresh = {
+  media_count: number;
+  event_count: number;
+  removed_event_count: number;
+  refreshed_at: string;
+};
+
 export type StructureGroup = {
   id: string;
   title: string;

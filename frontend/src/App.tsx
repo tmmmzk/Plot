@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
-import { faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -18,6 +18,7 @@ const CategoryScreen = lazy(() => libraryScreens().then((module) => ({ default: 
 const SearchScreen = lazy(() => libraryScreens().then((module) => ({ default: module.SearchScreen })));
 const TVSeriesScreen = lazy(() => libraryScreens().then((module) => ({ default: module.TVSeriesScreen })));
 const CatalogDetailScreen = lazy(() => import("./CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
+const CalendarScreen = lazy(() => import("./CalendarScreen").then((module) => ({ default: module.CalendarScreen })));
 const DetailScreen = lazy(() => import("./DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("./SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("./StatsScreen").then((module) => ({ default: module.StatsScreen })));
@@ -171,6 +172,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           </div>
         </nav>
         <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
+          <button aria-label="방영 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
+          </button>
           <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
           </button>
@@ -258,6 +262,15 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 onEntryChanged={(nextEntry) => nextEntry === null
                   ? navigate({ kind: "home" }, true)
                   : navigate(detailScreenForItem(nextEntry), true)}
+              />
+            )}
+            {screen.kind === "calendar" && (
+              <CalendarScreen
+                month={screen.month}
+                preferences={preferences}
+                view={screen.view}
+                onChange={(month, view) => navigate({ kind: "calendar", month, view })}
+                onOpenDetail={openDetail}
               />
             )}
             {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={parentLibraryEntries} />}
