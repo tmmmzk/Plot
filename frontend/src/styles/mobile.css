@@ -837,6 +837,7 @@
     height: 240px;
   }
 
+  .statsActivityPanel,
   .statsPanelsPanel {
     gap: 14px;
     padding: 20px 18px;

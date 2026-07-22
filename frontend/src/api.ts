@@ -27,6 +27,7 @@ import type {
   ReleaseCalendarRefresh,
   SearchResponse,
   SearchResult,
+  StatsActivity,
   TrackingEvent,
   TrackingPatch,
   User,
@@ -284,6 +285,10 @@ export function healthcheckProvider(providerKey: string): Promise<Provider> {
   return apiFetch<Provider>(`/api/providers/${providerKey}/healthcheck`, {
     method: "POST"
   });
+}
+
+export function getStatsActivity(): Promise<StatsActivity> {
+  return apiFetch<StatsActivity>("/api/media/stats/activity");
 }
 
 export function listNotificationChannels(): Promise<NotificationChannel[]> {

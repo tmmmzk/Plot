@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import { type TrackingStatus, getMediaTypeLabel, mediaTypes, statusLabels, statusOrder } from "./media";
+import StatsActivityHeatmap from "./StatsActivityHeatmap";
 import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
 import type { LibrarySummary, UserPreferences } from "./types";
 import { LoadingSpinner, PageHeading } from "./ui";
@@ -52,6 +53,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
     <section className="pageScreen utilityPage statsScreen statsPage">
       <PageHeading title="통계" />
       <StatsSummaryCards library={library} />
+      <StatsActivityHeatmap preferences={preferences} />
 
       <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
         <StatsCharts

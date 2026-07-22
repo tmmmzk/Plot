@@ -1090,6 +1090,44 @@ class MediaApiTests(TestCase):
         self.assertEqual(deleted.json(), {"ok": True})
         self.assertFalse(TrackingEvent.objects.filter(id=event_to_delete["id"]).exists())
 
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_stats_activity_groups_user_events_by_local_day(self):
+        today = timezone.localdate()
+
+        def create_event_on(target_date, *, entry=self.entry, source="patch"):
+            event = TrackingEvent.objects.create(
+                entry=entry,
+                kind="progress_changed",
+                payload={"source": source},
+            )
+            occurred_at = timezone.make_aware(
+                datetime.combine(target_date, datetime.min.time()),
+                timezone.get_current_timezone(),
+            ) + timedelta(hours=12)
+            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=occurred_at)
+
+        create_event_on(today)
+        create_event_on(today)
+        create_event_on(today - timedelta(days=1))
+        create_event_on(today, source="metadata_sync")
+        create_event_on(today - timedelta(days=371))
+        other_entry = TrackingEntry.objects.create(user=self.other_user, media=self.media, progress=1)
+        create_event_on(today, entry=other_entry)
+
+        response = self.client.get("/api/media/stats/activity")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        counts = {day["date"]: day["count"] for day in payload["days"]}
+        self.assertEqual(payload["start_date"], (today - timedelta(days=370)).isoformat())
+        self.assertEqual(payload["end_date"], today.isoformat())
+        self.assertEqual(len(payload["days"]), 371)
+        self.assertEqual(counts[today.isoformat()], 2)
+        self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
+        self.assertEqual(payload["total_count"], 3)
+        self.assertEqual(payload["active_days"], 2)
+        self.assertEqual(payload["max_count"], 2)
+
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})
         self.assertEqual(incremented.status_code, 200)
