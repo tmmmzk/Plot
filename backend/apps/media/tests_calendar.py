@@ -117,6 +117,28 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(events[0].airs_at, datetime.fromtimestamp(int(airing_at.timestamp()), tz=UTC))
         self.assertEqual(result.removed_event_count, 1)
 
+    @patch("apps.media.api.enrich_media_for_detail")
+    def test_library_detail_includes_next_release_for_airing_anime(self, enrich_detail):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        airing_at = timezone.now() + timedelta(days=2)
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="next-episode",
+            episode_number=4,
+            airs_at=airing_at,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(f"/api/media/library/{self.entry.id}")
+
+        self.assertEqual(response.status_code, 200)
+        next_release = response.json()["next_release"]
+        self.assertEqual(next_release["episode_number"], 4)
+        self.assertEqual(next_release["precision"], "datetime")
+        enrich_detail.assert_called_once()
+
     @patch("apps.media.releases.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(

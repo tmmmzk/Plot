@@ -76,6 +76,13 @@ MAX_URL_LENGTH = 2048
 MAX_SEASON_EPISODES = 1000
 STATS_ACTIVITY_DAYS = 371
 AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}
+ACTIVE_BROADCAST_STATUSES = {
+    "AIRING",
+    "CURRENTLY_AIRING",
+    "ONGOING",
+    "RELEASING",
+    "RETURNING_SERIES",
+}
 http_url_validator = URLValidator(schemes=["http", "https"])
 
 
@@ -85,6 +92,13 @@ class CharacterOut(Schema):
     image_url: str
     voice_actor_name: str
     voice_actor_image_url: str
+
+
+class NextReleaseOut(Schema):
+    season_number: int | None
+    episode_number: int
+    precision: str
+    airs_at: datetime
 
 
 class LibraryItemOut(Schema):
@@ -143,6 +157,7 @@ class LibraryItemOut(Schema):
     time_to_beat_normally_hours: float | None
     time_to_beat_completely_hours: float | None
     time_to_beat_count: int | None
+    next_release: NextReleaseOut | None
     progress_unit: str
     synced_season_count: int = 0
 
@@ -567,11 +582,37 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         record_change_events(entry, before, source="metadata_sync")
 
 
+def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
+    if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
+        return None
+    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
+    if status not in ACTIVE_BROADCAST_STATUSES:
+        return None
+
+    events = ReleaseEvent.objects.filter(
+        media_id=entry.media_id,
+        kind=ReleaseEvent.Kind.EPISODE,
+        airs_at__gte=timezone.now(),
+    )
+    if entry.season_number is not None:
+        events = events.filter(season_number=entry.season_number)
+    event = events.order_by("airs_at", "id").first()
+    if event is None:
+        return None
+    return {
+        "season_number": event.season_number,
+        "episode_number": event.episode_number,
+        "precision": event.precision,
+        "airs_at": event.airs_at,
+    }
+
+
 def entry_payload(entry: TrackingEntry) -> dict:
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
     media_metadata = public_image_payload(source_metadata)
+    next_release = next_release_payload(entry, source_metadata)
     if source_metadata.get("backdrop_url"):
         media_metadata["backdrop_url"] = media_image_url(
             media.id,
@@ -607,6 +648,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "season_number": entry.season_number,
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "next_release": next_release,
         **media_metadata,
     }
 

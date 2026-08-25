@@ -414,6 +414,8 @@ button.heroScoreCard.personal:focus-visible {
 
 .detailAside {
   min-width: 0;
+  display: grid;
+  gap: var(--space-2);
 }
 
 .catalogDetailBody {
@@ -515,6 +517,25 @@ button.heroScoreCard.personal:focus-visible {
   padding: var(--space-2);
   border-radius: var(--detail-card-radius);
   background: var(--detail-card-surface);
+}
+
+.nextReleaseContent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.nextReleaseContent strong {
+  color: var(--black);
+  font-size: var(--detail-font-body);
+  font-weight: 550;
+}
+
+.nextReleaseContent time {
+  color: var(--muted);
+  font-size: var(--detail-font-body);
 }
 
 .charactersSection {
