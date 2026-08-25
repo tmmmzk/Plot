@@ -667,6 +667,35 @@ def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry) ->
     }
 
 
+def _deduplicate_release_calendar_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
+    selected: dict[tuple[Any, ...], ReleaseEvent] = {}
+    for event in events:
+        if event.kind == ReleaseEvent.Kind.EPISODE:
+            key = (
+                event.media_id,
+                event.source,
+                event.kind,
+                event.season_number,
+                event.episode_number,
+            )
+        else:
+            key = ("event", event.id)
+        previous = selected.get(key)
+        if previous is None or (event.updated_at, event.id) > (previous.updated_at, previous.id):
+            selected[key] = event
+
+    return sorted(
+        selected.values(),
+        key=lambda event: (
+            event.airs_at,
+            event.media.title,
+            event.season_number if event.season_number is not None else -1,
+            event.episode_number if event.episode_number is not None else -1,
+            event.id,
+        ),
+    )
+
+
 def activity_value(value: Any) -> Any:
     if isinstance(value, Decimal):
         return float(value)
@@ -1460,15 +1489,15 @@ def release_calendar(request, start: date, end: date):
 
     start_at = timezone.make_aware(datetime.combine(start, time.min))
     end_at = timezone.make_aware(datetime.combine(end, time.min))
-    events = (
+    events = list(
         ReleaseEvent.objects.filter(
             media_id__in=entries,
             airs_at__gte=start_at,
             airs_at__lt=end_at,
         )
         .select_related("media")
-        .order_by("airs_at", "media__title", "season_number", "episode_number", "id")
     )
+    events = _deduplicate_release_calendar_events(events)
     return {
         "events": [release_calendar_event_payload(event, entries[event.media_id]) for event in events],
         "stale": stale,
