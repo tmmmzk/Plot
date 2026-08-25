@@ -298,6 +298,17 @@
   min-width: 0;
 }
 
+.statsPanelsRankingTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statsPanelsRankingTitle strong {
+  min-width: 0;
+}
+
 .statsPanelsRankingCopy strong {
   overflow: hidden;
   color: var(--text, #111);

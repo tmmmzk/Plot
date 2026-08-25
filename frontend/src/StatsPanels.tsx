@@ -22,7 +22,7 @@ export type StatsSummaryCardsProps = {
 };
 
 export type ScoreRankingPanelProps = {
-  library: LibrarySummary[];
+  entries: LibrarySummary[];
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
@@ -74,12 +74,12 @@ export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
 }
 
 /** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
-export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
+export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const scoredItems = useMemo(
-    () => library.filter((item) => item.score !== null && Number.isFinite(item.score)),
-    [library]
+    () => entries.filter((item) => item.score !== null && Number.isFinite(item.score)),
+    [entries]
   );
   const availableMediaTypes = useMemo(() => collectMediaTypes(scoredItems), [scoredItems]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
@@ -114,7 +114,10 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
               <span aria-hidden="true" className="statsPanelsRank">{index + 1}</span>
               <Poster item={item} />
               <div className="statsPanelsRankingCopy">
-                <strong title={item.title}>{item.title}</strong>
+                <div className="statsPanelsRankingTitle">
+                  <strong title={item.title}>{item.title}</strong>
+                  {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
+                </div>
                 <span>{getMediaTypeLabel(item.media_type)}</span>
               </div>
               <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
@@ -219,7 +222,7 @@ export default function StatsPanels({
 }: StatsPanelsProps) {
   return (
     <div className="statsPanelsStack">
-      <ScoreRankingPanel getMediaTypeLabel={getMediaTypeLabel} library={library} />
+      <ScoreRankingPanel entries={trackingEntries} getMediaTypeLabel={getMediaTypeLabel} />
       <MonthlyRecordTimeline
         entries={trackingEntries}
         getMediaTypeLabel={getMediaTypeLabel}
