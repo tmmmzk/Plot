@@ -28,12 +28,14 @@ export type ScoreRankingPanelProps = {
 
 export type MonthlyRecordTimelineProps = {
   entries: LibrarySummary[];
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 export type StatsPanelsProps = {
   library: LibrarySummary[];
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   trackingEntries?: LibrarySummary[];
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
@@ -136,6 +138,7 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
 /** Completed tracking records grouped strictly by their known completion month. */
 export function MonthlyRecordTimeline({
   entries,
+  onOpenDetail,
   preferences,
   getMediaTypeLabel = defaultMediaTypeLabel
 }: MonthlyRecordTimelineProps) {
@@ -180,21 +183,28 @@ export function MonthlyRecordTimeline({
               </header>
               <ol className="statsCompletedRecordGrid">
                 {group.records.map(({ date, item }) => (
-                  <li className="statsCompletedRecordCard" key={item.id}>
-                    <Poster item={item} />
-                    <div className="statsCompletedRecordCopy">
-                      <div className="statsCompletedRecordIdentity">
-                        <strong title={item.title}>{item.title}</strong>
-                        <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
+                  <li key={item.id}>
+                    <button
+                      aria-label={`${item.title} 상세 보기`}
+                      className="statsCompletedRecordCard"
+                      onClick={() => onOpenDetail(item.id, item)}
+                      type="button"
+                    >
+                      <Poster item={item} />
+                      <div className="statsCompletedRecordCopy">
+                        <div className="statsCompletedRecordIdentity">
+                          <strong title={item.title}>{item.title}</strong>
+                          <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
+                        </div>
+                        <span
+                          aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
+                          className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
+                        >
+                          <span aria-hidden="true">★</span>
+                          {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
+                        </span>
                       </div>
-                      <span
-                        aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
-                        className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
-                      >
-                        <span aria-hidden="true">★</span>
-                        {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
-                      </span>
-                    </div>
+                    </button>
                   </li>
                 ))}
               </ol>
@@ -216,6 +226,7 @@ export function MonthlyRecordTimeline({
 /** Convenience wrapper for the two detailed panels; summary cards remain independently placeable above charts. */
 export default function StatsPanels({
   library,
+  onOpenDetail,
   trackingEntries = library,
   preferences,
   getMediaTypeLabel
@@ -226,6 +237,7 @@ export default function StatsPanels({
       <MonthlyRecordTimeline
         entries={trackingEntries}
         getMediaTypeLabel={getMediaTypeLabel}
+        onOpenDetail={onOpenDetail}
         preferences={preferences}
       />
     </div>

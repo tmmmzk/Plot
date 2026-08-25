@@ -25,7 +25,7 @@ const statsStatusColors: Record<TrackingStatus, string> = {
   dropped: "#a68383"
 };
 
-export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
+export function StatsScreen({ library, onOpenDetail, preferences, trackingEntries }: { library: LibrarySummary[]; onOpenDetail: (entryId: number, entry?: LibrarySummary) => void; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
   const scored = library.filter((item) => item.score !== null);
   const mediaRatio = mediaTypes
     .map((type) => ({ key: type.value, name: type.label, value: library.filter((item) => item.media_type === type.value).length }))
@@ -69,6 +69,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
       <StatsPanels
         getMediaTypeLabel={getMediaTypeLabel}
         library={library}
+        onOpenDetail={onOpenDetail}
         preferences={preferences}
         trackingEntries={trackingEntries}
       />

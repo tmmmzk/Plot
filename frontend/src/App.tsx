@@ -273,7 +273,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 onOpenDetail={openDetail}
               />
             )}
-            {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={parentLibraryEntries} />}
+            {screen.kind === "stats" && <StatsScreen library={library} onOpenDetail={openDetail} preferences={preferences} trackingEntries={parentLibraryEntries} />}
             {screen.kind === "settings" && (
               <SettingsScreen
                 activeTab={screen.tab}
