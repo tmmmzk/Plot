@@ -204,9 +204,17 @@ class UserSettingsApiTests(TestCase):
             primary_provider_id="backup-tv",
             metadata={"overview": "backup"},
         )
+        parent = TrackingEntry.objects.create(
+            user=self.user,
+            media=media,
+            status="in_progress",
+            progress=2,
+            total=8,
+        )
         entry = TrackingEntry.objects.create(
             user=self.user,
             media=media,
+            parent_entry=parent,
             season_number=1,
             season_title="시즌 1",
             status="in_progress",
@@ -234,7 +242,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(payload["version"], 1)
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         self.assertEqual(len(payload["media"]), 1)
-        self.assertEqual(len(payload["trackings"]), 1)
+        self.assertEqual(len(payload["trackings"]), 2)
         self.assertNotIn("email", payload)
         self.assertNotIn("password", exported.content.decode("utf-8"))
 
@@ -272,11 +280,12 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(imported.status_code, 200)
         self.assertEqual(
             imported.json(),
-            {"media_count": 1, "tracking_count": 1, "episode_watch_count": 1, "event_count": 1},
+            {"media_count": 1, "tracking_count": 2, "episode_watch_count": 1, "event_count": 1},
         )
         imported_entry = TrackingEntry.objects.get(user=imported_user, media=media, season_number=1)
         self.assertEqual(imported_entry.status, "in_progress")
         self.assertEqual(imported_entry.notes, "keep this")
+        self.assertIsNotNone(imported_entry.parent_entry_id)
         imported_watch = imported_entry.episode_watches.get()
         self.assertEqual(imported_watch.episode_number, 2)
         self.assertEqual(imported_watch.watched_at, watched_at)
@@ -290,7 +299,7 @@ class UserSettingsApiTests(TestCase):
 
         reimported = upload_export()
         self.assertEqual(reimported.status_code, 200)
-        self.assertEqual(TrackingEntry.objects.filter(user=imported_user, media=media).count(), 1)
+        self.assertEqual(TrackingEntry.objects.filter(user=imported_user, media=media).count(), 2)
         imported_entry.refresh_from_db()
         self.assertEqual(imported_entry.episode_watches.count(), 1)
         self.assertEqual(imported_entry.events.count(), 1)

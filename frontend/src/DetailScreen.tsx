@@ -47,7 +47,7 @@ import {
   MediaHero,
   SynopsisDialog
 } from "./MediaOverview";
-import { TrackingEditDialog } from "./TrackingDialogs";
+import { TrackingEditDialog, type TVSeasonTrackingOption } from "./TrackingDialogs";
 import {
   ActivityHistoryDialog,
   EpisodeWatchDialog,
@@ -65,6 +65,19 @@ import type {
   UserPreferences
 } from "./types";
 import { ActionButton, DetailSkeleton, FactsSkeleton, IconButton, LoadingSpinner, Notice, StructureSkeleton } from "./ui";
+
+function RecordCardHeading({ entry, attachedSeason }: { entry: LibraryItem; attachedSeason?: LibraryItem }) {
+  const status = getStatusLabel(entry.status);
+  if (attachedSeason?.season_number !== null && attachedSeason?.season_number !== undefined) {
+    return (
+      <header className="recordCardSeasonHeading">
+        <span className="posterSeasonBadge">시즌 {attachedSeason.season_number}</span>
+        <strong>{status} · {attachedSeason.playthrough}회차</strong>
+      </header>
+    );
+  }
+  return <header><strong>{status}{entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}</strong></header>;
+}
 
 export function DetailScreen({
   entryId,
@@ -173,6 +186,38 @@ export function DetailScreen({
     }
     return sortTrackingEntries(entries);
   }, [deletedEntryIds, isSeasonDetail, item, requestedSeasonNumber, trackingsQuery.data]);
+  const tvSeasonTrackingByParent = useMemo(() => {
+    const byParent = new Map<number, LibraryItem>();
+    if (isSeasonDetail) return byParent;
+    for (const entry of trackingsQuery.data ?? []) {
+      if (
+        entry.season_number !== null
+        && entry.parent_entry_id !== null
+        && !deletedEntryIds.has(entry.id)
+      ) {
+        byParent.set(entry.parent_entry_id, entry);
+      }
+    }
+    return byParent;
+  }, [deletedEntryIds, isSeasonDetail, trackingsQuery.data]);
+  const tvSeasonOptions = useMemo<TVSeasonTrackingOption[]>(() => {
+    if (!item || item.media_type !== "tv" || isSeasonDetail || !structure) return [];
+    const trackings = trackingsQuery.data ?? [];
+    return structure.groups
+      .filter((group): group is typeof group & { number: number } => (group.number ?? 0) > 0)
+      .sort((a, b) => a.number - b.number)
+      .map((group) => ({
+        number: group.number,
+        title: group.title || `시즌 ${group.number}`,
+        total: group.item_count,
+        nextPlaythrough: Math.max(
+          0,
+          ...trackings
+            .filter((entry) => entry.season_number === group.number)
+            .map((entry) => entry.playthrough)
+        ) + 1
+      }));
+  }, [isSeasonDetail, item, structure, trackingsQuery.data]);
 
   if (itemQuery.isLoading) {
     return <DetailSkeleton />;
@@ -261,7 +306,7 @@ export function DetailScreen({
               actions={(
                 <div className="detailHeadingActions">
                   <button className="activityHistoryButton" onClick={() => setActivityOpen(true)} type="button">활동 히스토리</button>
-                  {!isGame && <IconButton label="기록 추가" onClick={() => setCreatingRecord(true)}><FontAwesomeIcon icon={faPlus} /></IconButton>}
+                  {!isGame && <IconButton disabled={item.media_type === "tv" && !isSeasonDetail && !tvSeasonOptions.length} label="기록 추가" onClick={() => setCreatingRecord(true)}><FontAwesomeIcon icon={faPlus} /></IconButton>}
                 </div>
               )}
               className="recordRail"
@@ -286,9 +331,7 @@ export function DetailScreen({
               ) : (
                 <article className="recordCard" key={entry.id}>
                   <button aria-label="시청 기록 수정" className="recordCardEditTarget" onClick={() => openTrackingEditor(entry)} type="button" />
-                  <header>
-                    <strong>{getStatusLabel(entry.status)}{entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}</strong>
-                  </header>
+                  <RecordCardHeading entry={entry} attachedSeason={tvSeasonTrackingByParent.get(entry.id)} />
                   <span><FontAwesomeIcon icon={faCalendarDays} />{formatDateRange(entry.started_on, entry.finished_on, preferences, entry.started_on_unknown, entry.finished_on_unknown)}</span>
                   {entry.status === "completed" ? (
                     <span><FontAwesomeIcon icon={faStar} />{entry.score !== null ? entry.score : "점수 없음"}</span>
@@ -357,7 +400,7 @@ export function DetailScreen({
         />
       )}
       {editingEntry && <TrackingEditDialog entry={editingEntry} initialFocus={editingFocus} preferences={preferences} onClose={closeTrackingEditor} onDeleted={handleDeleted} />}
-      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? seasonMetadata} parentEntryId={isSeasonDetail ? item.id : undefined} preferences={preferences} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={isSeasonDetail ? undefined : onEntryChanged} />}
+      {creatingRecord && <TrackingEditDialog createNew entry={latest ?? seasonMetadata} parentEntryId={isSeasonDetail ? item.id : undefined} preferences={preferences} seasonOptions={tvSeasonOptions} onClose={() => setCreatingRecord(false)} onDeleted={handleDeleted} onSaved={isSeasonDetail || item.media_type === "tv" ? undefined : onEntryChanged} />}
     </section>
   );
 }

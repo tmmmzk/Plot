@@ -287,6 +287,7 @@ export type LibraryItem = {
   provider: string;
   provider_id: string;
   season_number: number | null;
+  parent_entry_id: number | null;
   season_title: string;
   season_poster_url: string;
   synced_season_count?: number;
@@ -316,6 +317,7 @@ export type LibrarySummary = Pick<
   | "provider"
   | "provider_id"
   | "season_number"
+  | "parent_entry_id"
   | "season_title"
   | "season_poster_url"
   | "media_status"

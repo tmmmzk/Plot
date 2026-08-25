@@ -112,6 +112,7 @@ class LibraryItemOut(Schema):
     external_url: str
     provider: str
     provider_id: str
+    parent_entry_id: int | None
     season_number: int | None
     season_title: str
     season_poster_url: str
@@ -168,6 +169,7 @@ class LibrarySummaryOut(Schema):
     poster_url: str
     provider: str
     provider_id: str
+    parent_entry_id: int | None
     season_number: int | None
     season_title: str
     season_poster_url: str
@@ -601,6 +603,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
+        "parent_entry_id": entry.parent_entry_id,
         "season_number": entry.season_number,
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
@@ -633,6 +636,7 @@ def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any
         "poster_url": media_image_url(media.id, "poster", media.poster_url),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
+        "parent_entry_id": entry.parent_entry_id,
         "season_number": entry.season_number,
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
@@ -966,6 +970,7 @@ def create_tracking_entry(
     media: MediaItem,
     payload: TrackingEntryCreateIn | AddLibraryItemIn,
     *,
+    parent_entry: TrackingEntry | None = None,
     season_number: int | None = None,
     season_title: str = "",
     season_poster_url: str = "",
@@ -1009,6 +1014,7 @@ def create_tracking_entry(
     entry = TrackingEntry.objects.create(
         user=user,
         media=media,
+        parent_entry=parent_entry,
         season_number=season_number,
         season_title=season_title[:255],
         season_poster_url=season_poster_url,
@@ -1080,6 +1086,7 @@ def create_synced_season_entry(
         parent.user,
         parent.media,
         TrackingEntryCreateIn(status=status),
+        parent_entry=parent,
         season_number=season_number,
         season_title=str(group.get("title") or f"시즌 {season_number}"),
         season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
@@ -1130,14 +1137,22 @@ def ensure_episode_season_entry(parent: TrackingEntry, season_number: int) -> Tr
         (item for item in tv_season_groups(parent.media) if first_int(item.get("number")) == season_number),
         None,
     ) or {}
+    normalized_group = {
+        "number": season_number,
+        "title": group.get("title") or f"시즌 {season_number}",
+        "poster_url": group.get("poster_url") or "",
+        "item_count": group.get("item_count"),
+    }
+    if parent.season_entries.exists():
+        return create_tv_parent_with_season(
+            parent,
+            normalized_group,
+            TrackingEntryCreateIn(status=TrackingEntry.Status.IN_PROGRESS),
+            source="episode_watch",
+        )
     return create_synced_season_entry(
         parent,
-        {
-            "number": season_number,
-            "title": group.get("title") or f"시즌 {season_number}",
-            "poster_url": group.get("poster_url") or "",
-            "item_count": group.get("item_count"),
-        },
+        normalized_group,
         TrackingEntry.Status.IN_PROGRESS,
         source="episode_watch",
     )
@@ -1193,6 +1208,16 @@ def latest_tv_season_entries(user, media: MediaItem) -> dict[int, TrackingEntry]
     return latest
 
 
+def tv_season_entries_for_parent(parent: TrackingEntry) -> dict[int, TrackingEntry]:
+    return {
+        entry.season_number: entry
+        for entry in TrackingEntry.objects.select_for_update().filter(
+            parent_entry=parent,
+            season_number__isnull=False,
+        )
+    }
+
+
 def released_tv_season_numbers(media: MediaItem) -> set[int]:
     today = timezone.localdate().isoformat()
     return {
@@ -1206,70 +1231,59 @@ def released_tv_season_numbers(media: MediaItem) -> set[int]:
     }
 
 
+TV_PARENT_MIRRORED_FIELDS = (
+    "status",
+    "progress",
+    "total",
+    "score",
+    "repeats",
+    "started_on",
+    "finished_on",
+    "started_on_unknown",
+    "finished_on_unknown",
+    "notes",
+)
+
+
+def mirror_tv_season_to_parent(season: TrackingEntry, *, source: str) -> None:
+    parent = season.parent_entry
+    if parent is None:
+        return
+    before = tracking_snapshot(parent)
+    changed_fields = []
+    for field in TV_PARENT_MIRRORED_FIELDS:
+        value = getattr(season, field)
+        if getattr(parent, field) == value:
+            continue
+        setattr(parent, field, value)
+        changed_fields.append(field)
+    if not changed_fields:
+        return
+    parent.save(update_fields=[*changed_fields, "updated_at"])
+    record_change_events(parent, before, source=f"season_{source}")
+
+
 def sync_tv_parent_from_seasons(user, media: MediaItem, *, source: str) -> None:
     if media.media_type != MediaItem.MediaType.TV:
         return
-    parent = (
+    season_entries = (
         TrackingEntry.objects.select_for_update()
-        .filter(user=user, media=media, season_number__isnull=True)
-        .order_by("-playthrough", "-id")
-        .first()
+        .select_related("parent_entry")
+        .filter(
+            user=user,
+            media=media,
+            season_number__isnull=False,
+            parent_entry__isnull=False,
+        )
     )
-    if parent is None:
-        return
-    seasons = latest_tv_season_entries(user, media)
-    if not seasons:
-        return
-    released_numbers = released_tv_season_numbers(media)
-    target_numbers = released_numbers or set(seasons)
-    considered = [seasons[number] for number in sorted(target_numbers) if number in seasons]
-    missing_released = bool(target_numbers - set(seasons))
-    aggregate_progress = sum((entry.progress for entry in considered), Decimal("0"))
-    covered_total = sum((Decimal(entry.total) for entry in considered if entry.total is not None), Decimal("0"))
-    covers_parent_total = bool(released_numbers) or (
-        parent.total is not None and (aggregate_progress >= parent.total or covered_total >= parent.total)
-    )
-    if considered and not missing_released and covers_parent_total and all(entry.status == TrackingEntry.Status.COMPLETED for entry in considered):
-        status = TrackingEntry.Status.COMPLETED
-    elif any(entry.status == TrackingEntry.Status.IN_PROGRESS for entry in considered):
-        status = TrackingEntry.Status.IN_PROGRESS
-    elif any(entry.status == TrackingEntry.Status.PAUSED for entry in considered):
-        status = TrackingEntry.Status.PAUSED
-    elif any(entry.status == TrackingEntry.Status.DROPPED for entry in considered):
-        status = TrackingEntry.Status.DROPPED
-    elif missing_released or any(entry.status == TrackingEntry.Status.PLANNED for entry in considered):
-        status = TrackingEntry.Status.PLANNED
-    elif any(entry.progress > 0 or entry.status == TrackingEntry.Status.COMPLETED for entry in considered):
-        status = TrackingEntry.Status.IN_PROGRESS
-    else:
-        status = TrackingEntry.Status.PLANNED
-
-    before = tracking_snapshot(parent)
-    parent.status = status
-    parent.progress = normalize_progress(aggregate_progress, parent.total)
-    preferences = get_user_preferences(user)
-    if (
-        status == TrackingEntry.Status.IN_PROGRESS
-        and preferences.set_started_on_progress
-        and parent.started_on is None
-        and not parent.started_on_unknown
-    ):
-        started_dates = [entry.started_on for entry in considered if entry.started_on]
-        parent.started_on = min(started_dates) if started_dates else timezone.localdate()
-    if status == TrackingEntry.Status.COMPLETED:
-        if preferences.set_finished_on_complete and parent.finished_on is None and not parent.finished_on_unknown:
-            finished_dates = [entry.finished_on for entry in considered if entry.finished_on]
-            parent.finished_on = max(finished_dates) if finished_dates else timezone.localdate()
-    parent.save(update_fields=["status", "progress", "started_on", "finished_on", "updated_at"])
-    record_change_events(parent, before, source=f"season_{source}")
+    for entry in season_entries:
+        mirror_tv_season_to_parent(entry, source=source)
 
 
 def sync_parent_status_to_active_season(parent: TrackingEntry, status: str) -> None:
     if parent.media.media_type != MediaItem.MediaType.TV or parent.season_number is not None:
         return
-    if status == TrackingEntry.Status.COMPLETED:
-        return
-    seasons = latest_tv_season_entries(parent.user, parent.media)
+    seasons = tv_season_entries_for_parent(parent)
     if not seasons:
         groups = tv_season_groups(parent.media)
         group = next((group for group in groups if first_int(group.get("number")) == 1), None)
@@ -1277,30 +1291,13 @@ def sync_parent_status_to_active_season(parent: TrackingEntry, status: str) -> N
             return
         active = create_synced_season_entry(parent, group, status, source="parent_status_sync")
     else:
-        ordered = [seasons[number] for number in sorted(seasons)]
-        active = next((entry for entry in ordered if entry.status == TrackingEntry.Status.IN_PROGRESS), None)
-        active = active or next((entry for entry in ordered if entry.status == TrackingEntry.Status.PAUSED), None)
-        active = active or next((entry for entry in ordered if entry.status not in {TrackingEntry.Status.COMPLETED, TrackingEntry.Status.DROPPED}), None)
-        if active is None:
-            released_numbers = released_tv_season_numbers(parent.media)
-            next_group = next(
-                (
-                    group
-                    for group in sorted(tv_season_groups(parent.media), key=lambda item: first_int(item.get("number")) or 0)
-                    if first_int(group.get("number")) in released_numbers
-                    and first_int(group.get("number")) not in seasons
-                ),
-                None,
-            )
-            if next_group is None:
-                return
-            active = create_synced_season_entry(parent, next_group, status, source="parent_status_sync")
+        active = seasons[min(seasons)]
     set_synced_status(active, status, source="parent_status_sync")
 
 
 def active_tv_season_for_progress(parent: TrackingEntry, delta: int) -> TrackingEntry | None:
     """Return the season that a TV parent's quick progress control should update."""
-    seasons = latest_tv_season_entries(parent.user, parent.media)
+    seasons = tv_season_entries_for_parent(parent)
     ordered = [seasons[number] for number in sorted(seasons)]
     eligible = [
         entry
@@ -1319,7 +1316,7 @@ def active_tv_season_for_progress(parent: TrackingEntry, delta: int) -> Tracking
         if active is not None:
             return active
 
-    if delta < 0:
+    if delta < 0 or seasons:
         return None
 
     released_numbers = released_tv_season_numbers(parent.media)
@@ -1328,7 +1325,6 @@ def active_tv_season_for_progress(parent: TrackingEntry, delta: int) -> Tracking
             group
             for group in sorted(tv_season_groups(parent.media), key=lambda item: first_int(item.get("number")) or 0)
             if first_int(group.get("number")) in released_numbers
-            and first_int(group.get("number")) not in seasons
         ),
         None,
     )
@@ -1361,20 +1357,25 @@ def apply_parent_tv_completion(parent: TrackingEntry, status: str) -> int:
     ]
 
     synced_count = 0
+    latest = latest_tv_season_entries(parent.user, parent.media)
     for group in targets:
         season_number = first_int(group.get("number"))
-        existing = (
-            TrackingEntry.objects.select_for_update()
-            .filter(user=parent.user, media=parent.media, season_number=season_number)
-            .order_by("-playthrough", "-id")
-            .first()
-        )
+        existing = latest.get(season_number)
         if existing is None:
-            create_synced_season_entry(parent, group, status, source="parent_status_sync")
+            if parent.season_entries.exists():
+                create_tv_parent_with_season(
+                    parent,
+                    group,
+                    TrackingEntryCreateIn(status=status),
+                    source="parent_status_sync",
+                )
+            else:
+                create_synced_season_entry(parent, group, status, source="parent_status_sync")
             synced_count += 1
         elif existing.status != status:
             set_synced_status(existing, status, source="parent_status_sync")
             synced_count += 1
+    sync_tv_parent_from_seasons(parent.user, parent.media, source="parent_status_sync")
     return synced_count
 
 
@@ -1393,11 +1394,46 @@ def create_initial_tv_season(
         parent.user,
         parent.media,
         payload,
+        parent_entry=parent,
         season_number=1,
         season_title=str(group.get("title") or "시즌 1"),
         season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
         season_total=first_int(group.get("item_count")),
     )
+    sync_tv_parent_from_seasons(parent.user, parent.media, source="initial_season_created")
+
+
+def create_tv_parent_with_season(
+    template: TrackingEntry,
+    group: dict[str, Any],
+    payload: TrackingEntryCreateIn,
+    *,
+    source: str,
+) -> TrackingEntry:
+    season_number = first_int(group.get("number"))
+    if season_number is None:
+        raise ValueError("Season number is required")
+    parent = create_tracking_entry(
+        template.user,
+        template.media,
+        payload,
+    )
+    season = create_tracking_entry(
+        template.user,
+        template.media,
+        payload,
+        parent_entry=parent,
+        season_number=season_number,
+        season_title=str(group.get("title") or f"시즌 {season_number}"),
+        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
+        season_total=first_int(group.get("item_count")),
+    )
+    event = parent.events.filter(kind="created").order_by("-id").first()
+    if event is not None:
+        event.payload = {**event.payload, "source": source}
+        event.save(update_fields=["payload"])
+    sync_tv_parent_from_seasons(template.user, template.media, source=source)
+    return season
 
 
 def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
@@ -1752,6 +1788,34 @@ def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreate
         id=entry_id,
         user=request.user,
     )
+    if source_entry.media.media_type == MediaItem.MediaType.TV and source_entry.season_number is None:
+        raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
+    if source_entry.media.media_type == MediaItem.MediaType.TV:
+        template = source_entry.parent_entry or (
+            TrackingEntry.objects.select_for_update()
+            .filter(
+                user=request.user,
+                media=source_entry.media,
+                season_number__isnull=True,
+            )
+            .order_by("-playthrough", "-id")
+            .first()
+        )
+        if template is None:
+            raise HttpError(409, "시즌 기록을 연결할 상위 기록이 없습니다")
+        return entry_payload(
+            create_tv_parent_with_season(
+                template,
+                {
+                    "number": source_entry.season_number,
+                    "title": source_entry.season_title,
+                    "poster_url": source_entry.season_poster_url,
+                    "item_count": source_entry.total,
+                },
+                payload,
+                source="season_tracking_created",
+            )
+        )
     entry = create_tracking_entry(
         request.user,
         source_entry.media,
@@ -1762,8 +1826,6 @@ def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreate
         season_total=source_entry.total,
     )
     sync_entry_total(entry)
-    if entry.season_number is not None:
-        sync_tv_parent_from_seasons(request.user, entry.media, source="season_tracking_created")
     return entry_payload(entry)
 
 
@@ -1789,16 +1851,12 @@ def create_tv_season_tracking(request, entry_id: int, season_number: int, payloa
     )
     if group is None:
         raise HttpError(404, "시즌을 찾지 못했습니다")
-    entry = create_tracking_entry(
-        request.user,
-        parent_entry.media,
+    entry = create_tv_parent_with_season(
+        parent_entry,
+        group,
         payload,
-        season_number=season_number,
-        season_title=str(group.get("title") or f"시즌 {season_number}"),
-        season_poster_url=normalize_optional_url(str(group.get("poster_url") or ""), "Season poster URL"),
-        season_total=first_int(group.get("item_count")),
+        source="season_tracking_created",
     )
-    sync_tv_parent_from_seasons(request.user, parent_entry.media, source="season_tracking_created")
     return entry_payload(entry)
 
 
@@ -1872,13 +1930,15 @@ def create_episode_watch(request, entry_id: int, season_number: int, payload: Ep
 @transaction.atomic
 def update_episode_watch(request, watch_id: int, payload: EpisodeWatchPatchIn):
     watch = get_object_or_404(
-        EpisodeWatch.objects.select_for_update().select_related("entry"),
+        EpisodeWatch.objects.select_for_update().select_related("entry__media"),
         id=watch_id,
         entry__user=request.user,
     )
+    entry = TrackingEntry.objects.select_for_update().select_related("media").get(id=watch.entry_id)
     watch.watched_at_unknown = payload.watched_at_unknown or payload.watched_at is None
     watch.watched_at = None if watch.watched_at_unknown else normalize_watched_at(payload.watched_at)
     watch.save(update_fields=["watched_at", "watched_at_unknown", "updated_at"])
+    sync_entry_from_episode_watches(entry, source="episode_watch_update", resume=False)
     return episode_watch_payload(watch)
 
 
@@ -1900,6 +1960,8 @@ def delete_episode_watch(request, watch_id: int):
 @transaction.atomic
 def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn):
     media = get_object_or_404(MediaItem.objects.select_for_update(), id=media_id)
+    if media.media_type == MediaItem.MediaType.TV:
+        raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
     entry = create_tracking_entry(request.user, media, payload)
     sync_entry_total(entry)
     return entry_payload(entry)
@@ -2030,11 +2092,24 @@ def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentI
 @router.patch("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
 def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
-    entry = get_object_or_404(
+    requested_entry = get_object_or_404(
         TrackingEntry.objects.select_for_update().select_related("media"),
         id=entry_id,
         user=request.user,
     )
+    entry = requested_entry
+    if (
+        requested_entry.media.media_type == MediaItem.MediaType.TV
+        and requested_entry.season_number is None
+    ):
+        attached_season = (
+            TrackingEntry.objects.select_for_update()
+            .select_related("media")
+            .filter(parent_entry=requested_entry, season_number__isnull=False)
+            .first()
+        )
+        if attached_season is not None:
+            entry = attached_season
     before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
     for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
@@ -2098,14 +2173,19 @@ def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
             sync_entry_from_episode_watches(entry, source="progress_patch", resume=False)
     fill_completed_episode_watches(entry)
     synced_season_count = 0
-    if entry.status != previous_status:
+    if entry.status != previous_status and requested_entry.season_number is None:
+        preferences = get_user_preferences(request.user)
+        if entry.status == TrackingEntry.Status.COMPLETED and preferences.complete_all_tv_seasons:
+            synced_season_count = apply_parent_tv_completion(requested_entry, entry.status)
+        else:
+            sync_parent_status_to_active_season(requested_entry, entry.status)
+    elif entry.status != previous_status:
         synced_season_count = apply_parent_tv_completion(entry, entry.status)
-        if entry.season_number is None:
-            sync_parent_status_to_active_season(entry, entry.status)
     if entry.season_number is not None:
         sync_tv_parent_from_seasons(entry.user, entry.media, source="status_patch")
-    entry.refresh_from_db()
-    return {**entry_payload(entry), "synced_season_count": synced_season_count}
+    response_entry = requested_entry if requested_entry.id != entry.id else entry
+    response_entry.refresh_from_db()
+    return {**entry_payload(response_entry), "synced_season_count": synced_season_count}
 
 
 @router.delete("/library/{entry_id}", response=DeleteResponseOut, auth=django_auth)
@@ -2119,7 +2199,16 @@ def delete_library_item(request, entry_id: int):
     user = entry.user
     media = entry.media
     was_season = entry.season_number is not None
+    parent_entry_id = entry.parent_entry_id
+    if media.media_type == MediaItem.MediaType.TV and entry.season_number is None:
+        entry.delete()
+        return {"ok": True}
     entry.delete()
-    if was_season:
-        sync_tv_parent_from_seasons(user, media, source="season_tracking_deleted")
+    if was_season and parent_entry_id is not None:
+        TrackingEntry.objects.filter(
+            id=parent_entry_id,
+            user=user,
+            media=media,
+            season_number__isnull=True,
+        ).delete()
     return {"ok": True}

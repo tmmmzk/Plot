@@ -826,6 +826,10 @@ button.heroScoreCard.personal:focus-visible {
   gap: var(--space-1);
 }
 
+.recordCard header.recordCardSeasonHeading {
+  justify-content: flex-start;
+}
+
 .recordCard > header > strong {
   font-size: var(--detail-font-card-title);
   font-weight: 600;
