@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 
+import { DialogFrame } from "./DialogFrame";
 import type { LibrarySummary, UserPreferences } from "./types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
@@ -60,6 +61,12 @@ type MonthlyRecordGroup = {
   records: MonthlyRecord[];
 };
 
+type RankedLibraryItem = {
+  item: LibrarySummary;
+  rank: number;
+  showRank: boolean;
+};
+
 /** Compact replacements for the three summary cards at the top of the stats page. */
 export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
   const completedCount = library.filter((item) => item.status === "completed").length;
@@ -79,13 +86,14 @@ export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
 export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
+  const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
   const scoredItems = useMemo(
     () => entries.filter((item) => item.score !== null && Number.isFinite(item.score)),
     [entries]
   );
   const availableMediaTypes = useMemo(() => collectMediaTypes(scoredItems), [scoredItems]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
-  const ranking = useMemo(
+  const sortedRanking = useMemo(
     () => scoredItems
       .filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType)
       .sort((left, right) => {
@@ -93,14 +101,16 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
         if (scoreDifference) return scoreDifference;
         const dateDifference = timestamp(right.updated_at) - timestamp(left.updated_at);
         return dateDifference || left.title.localeCompare(right.title, "ko");
-      })
-      .slice(0, 10),
+      }),
     [mediaType, scoredItems]
   );
+  const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
+  const rankedItems = useMemo(() => addRanks(ranking), [ranking]);
+  const allRankedItems = useMemo(() => addRanks(sortedRanking), [sortedRanking]);
 
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader headingId={headingId} title="점수 랭킹">
+      <PanelHeader headingId={headingId} title="최고 평점 작품">
         <MediaTypeSelect
           getMediaTypeLabel={getMediaTypeLabel}
           mediaTypes={availableMediaTypes}
@@ -110,26 +120,27 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
       </PanelHeader>
 
       {ranking.length ? (
-        <ol className="statsPanelsRankingList">
-          {ranking.map((item, index) => (
-            <li className="statsPanelsRankingRow" key={item.id}>
-              <span aria-hidden="true" className="statsPanelsRank">{index + 1}</span>
-              <Poster item={item} />
-              <div className="statsPanelsRankingCopy">
-                <div className="statsPanelsRankingTitle">
-                  <strong title={item.title}>{item.title}</strong>
-                  {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
-                </div>
-                <span>{getMediaTypeLabel(item.media_type)}</span>
-              </div>
-              <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
-                {item.score?.toFixed(1)}
-              </b>
-            </li>
-          ))}
-        </ol>
+        <>
+          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={rankedItems} />
+          {sortedRanking.length > ranking.length && (
+            <button
+              aria-label={`최고 평점 작품 ${sortedRanking.length}개 보기`}
+              className="statsRankingMore"
+              onClick={() => setRankingDialogOpen(true)}
+              type="button"
+            >
+              더보기 · {sortedRanking.length - ranking.length}개
+            </button>
+          )}
+        </>
       ) : (
         <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}</EmptyState>
+      )}
+
+      {rankingDialogOpen && (
+        <DialogFrame className="statsRankingDialog" onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
+          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={allRankedItems} />
+        </DialogFrame>
       )}
     </section>
   );
@@ -306,6 +317,42 @@ function Poster({ item }: { item: LibrarySummary }) {
       {(mediaTypeLabels[item.media_type] ?? item.media_type).slice(0, 2)}
     </span>
   );
+}
+
+function RankingList({ getMediaTypeLabel, items }: { getMediaTypeLabel: (mediaType: string) => string; items: RankedLibraryItem[] }) {
+  return (
+    <ol className="statsPanelsRankingList">
+      {items.map(({ item, rank, showRank }) => (
+        <li className="statsPanelsRankingRow" key={item.id}>
+          <span aria-label={`${rank}위`} className="statsPanelsRank">
+            {showRank ? rank : <span className="srOnly">{rank}위</span>}
+          </span>
+          <Poster item={item} />
+          <div className="statsPanelsRankingCopy">
+            <div className="statsPanelsRankingTitle">
+              <strong title={item.title}>{item.title}</strong>
+              {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
+            </div>
+            <span>{getMediaTypeLabel(item.media_type)}</span>
+          </div>
+          <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
+            {item.score?.toFixed(1)}
+          </b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
+  let rank = 0;
+  let previousScore: number | null = null;
+  return items.map((item, index) => {
+    const showRank = index === 0 || item.score !== previousScore;
+    if (showRank) rank += 1;
+    previousScore = item.score;
+    return { item, rank, showRank };
+  });
 }
 
 function EmptyState({ children }: { children: ReactNode }) {

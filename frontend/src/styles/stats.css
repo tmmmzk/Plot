@@ -335,6 +335,41 @@
   text-align: center;
 }
 
+.statsRankingMore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--control);
+  color: var(--black);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.statsRankingMore:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.statsRankingMore:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.statsRankingDialog {
+  width: min(640px, 100%);
+}
+
+@media (min-width: 701px) {
+  .statsRankingMore {
+    justify-self: center;
+    width: fit-content;
+  }
+}
+
 .statsCompletedTimeline {
   position: relative;
   display: grid;
