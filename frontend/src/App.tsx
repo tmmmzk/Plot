@@ -54,6 +54,14 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const { navigate, screen } = useScreenNavigation();
   const allLibraryEntries = libraryQuery.data ?? [];
   const parentLibraryEntries = allLibraryEntries.filter((item) => item.season_number === null);
+  const tvParentIdsWithSeason = new Set(
+    allLibraryEntries.flatMap((item) => item.parent_entry_id === null ? [] : [item.parent_entry_id])
+  );
+  const statsTrackingEntries = allLibraryEntries.filter((item) => (
+    item.media_type === "tv"
+      ? item.season_number !== null || !tvParentIdsWithSeason.has(item.id)
+      : item.season_number === null
+  ));
   const library = getLatestEntriesByMedia(parentLibraryEntries);
   const catalogExisting = screen.kind === "catalog"
     ? library.find(
@@ -104,6 +112,13 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const counts = getMediaCounts(library);
   const openDetail = (entryId: number, entry?: LibrarySummary) => {
     const target = entry ?? allLibraryEntries.find((item) => item.id === entryId);
+    if (target?.media_type === "tv" && target.season_number !== null) {
+      const parent = target.parent_entry_id === null
+        ? undefined
+        : allLibraryEntries.find((item) => item.id === target.parent_entry_id);
+      navigate({ ...detailScreenForItem(parent ?? target), season: String(target.season_number) });
+      return;
+    }
     navigate(target ? detailScreenForItem(target) : { kind: "detail", entryId });
   };
   const openCatalog = (result: SearchResult) => {
@@ -273,7 +288,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 onOpenDetail={openDetail}
               />
             )}
-            {screen.kind === "stats" && <StatsScreen library={library} onOpenDetail={openDetail} preferences={preferences} trackingEntries={parentLibraryEntries} />}
+            {screen.kind === "stats" && <StatsScreen library={library} onOpenDetail={openDetail} preferences={preferences} trackingEntries={statsTrackingEntries} />}
             {screen.kind === "settings" && (
               <SettingsScreen
                 activeTab={screen.tab}

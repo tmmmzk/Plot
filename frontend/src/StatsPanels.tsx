@@ -196,7 +196,7 @@ export function MonthlyRecordTimeline({
                 {group.records.map(({ date, item }) => (
                   <li key={item.id}>
                     <button
-                      aria-label={`${item.title} 상세 보기`}
+                      aria-label={`${formatTrackingTitle(item)}${formatPlaythroughSuffix(item, true)} 상세 보기`}
                       className="statsCompletedRecordCard"
                       onClick={() => onOpenDetail(item.id, item)}
                       type="button"
@@ -204,7 +204,10 @@ export function MonthlyRecordTimeline({
                       <Poster item={item} />
                       <div className="statsCompletedRecordCopy">
                         <div className="statsCompletedRecordIdentity">
-                          <strong title={item.title}>{item.title}</strong>
+                          <div className="statsCompletedRecordTitle">
+                            <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
+                            <TrackingBadges item={item} tvOnly />
+                          </div>
                           <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
                         </div>
                         <span
@@ -330,8 +333,8 @@ function RankingList({ getMediaTypeLabel, items }: { getMediaTypeLabel: (mediaTy
           <Poster item={item} />
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
-              <strong title={item.title}>{item.title}</strong>
-              {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
+              <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
+              <TrackingBadges item={item} />
             </div>
             <span>{getMediaTypeLabel(item.media_type)}</span>
           </div>
@@ -361,6 +364,21 @@ function EmptyState({ children }: { children: ReactNode }) {
 
 function defaultMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType] ?? mediaType;
+}
+
+function formatTrackingTitle(item: LibrarySummary) {
+  const season = item.media_type === "tv" ? item.season_number : null;
+  return season === null ? item.title : `${item.title} 시즌 ${season}`;
+}
+
+function TrackingBadges({ item, tvOnly = false }: { item: LibrarySummary; tvOnly?: boolean }) {
+  if (tvOnly && item.media_type !== "tv") return null;
+  return item.playthrough > 1 ? <span className="posterSeasonBadge">{item.playthrough}회차</span> : null;
+}
+
+function formatPlaythroughSuffix(item: LibrarySummary, tvOnly = false) {
+  if (tvOnly && item.media_type !== "tv") return "";
+  return item.playthrough > 1 ? ` ${item.playthrough}회차` : "";
 }
 
 function collectMediaTypes(items: LibrarySummary[]) {

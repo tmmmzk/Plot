@@ -520,7 +520,15 @@
   min-width: 0;
 }
 
-.statsCompletedRecordIdentity strong {
+.statsCompletedRecordTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statsCompletedRecordTitle strong {
+  min-width: 0;
   overflow: hidden;
   color: var(--text);
   font-size: 15px;
@@ -585,7 +593,7 @@
     min-height: var(--space-10);
   }
 
-  .statsCompletedRecordIdentity strong {
+  .statsCompletedRecordTitle strong {
     display: -webkit-box;
     line-height: 1.35;
     text-overflow: initial;
