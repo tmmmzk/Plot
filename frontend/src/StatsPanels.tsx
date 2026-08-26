@@ -185,7 +185,7 @@ export function MonthlyRecordTimeline({
           {groups.map((group, index) => (
             <section
               aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
-              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}`}
+              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}${index === groups.length - 1 ? " isLast" : ""}`}
               key={group.key}
             >
               <header className="statsCompletedMonthHeader">
