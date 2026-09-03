@@ -290,6 +290,7 @@ export default function NotificationSettings() {
           </ActionButton>
         )}
         title="알림"
+        description="작품 일정 알림을 받을 채널을 관리합니다. 알림 채널을 추가하면 작품 일정이 업데이트될 때마다 알림을 받을 수 있습니다."
       >
         {loading && <div className="sectionLoading"><LoadingSpinner label="알림 설정 불러오는 중" /></div>}
         {queryError && <Notice state="error">{queryError.message}</Notice>}
