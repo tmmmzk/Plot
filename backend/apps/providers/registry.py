@@ -40,13 +40,6 @@ BUILTIN_PROVIDERS = (
         default_settings={"locale": "ko-KR"},
     ),
     ProviderDefinition(
-        key="naver-books",
-        display_name="Naver Books",
-        media_types=("book",),
-        capabilities=("search", "metadata"),
-        default_settings={"locale": "ko-KR"},
-    ),
-    ProviderDefinition(
         key="open-library",
         display_name="Open Library",
         media_types=("book",),

@@ -57,10 +57,6 @@ const providerCredentialFields: Record<string, Array<{ key: string; label: strin
     { key: "access_token", label: "액세스 토큰" }
   ],
   "kakao-books": [{ key: "rest_api_key", label: "REST API 키" }],
-  "naver-books": [
-    { key: "client_id", label: "Client ID" },
-    { key: "client_secret", label: "Client Secret" }
-  ],
   "national-library-korea": [{ key: "cert_key", label: "인증키" }]
 };
 
@@ -468,7 +464,6 @@ function InfoSettings() {
           <a href="https://anilist.co" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoAnilist" alt="AniList" src="/assets/logo-anilist.svg" /></span><span className="aboutCreditCopy">This product uses the AniList API but is not affiliated with, endorsed by, or sponsored by AniList.</span></a>
           <a href="https://openlibrary.org" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><img className="aboutCreditLogoOpenLibrary" alt="Open Library" src="/assets/logo-open-library.svg" /></span><span className="aboutCreditCopy">Data provided by Open Library (https://openlibrary.org)</span></a>
           <a href="https://developers.kakao.com/docs/latest/ko/daum-search/dev-guide#search-book" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">Kakao Books</strong></span><span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 Kakao 검색 API를 통해 제공됩니다.</span></a>
-          <a href="https://developers.naver.com/docs/serviceapi/search/book/book.md" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">NAVER Books</strong></span><span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 NAVER 검색 API를 통해 제공됩니다.</span></a>
           <a href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank"><span className="aboutCreditLogo"><strong className="aboutCreditName">국립중앙도서관</strong></span><span className="aboutCreditCopy">도서 데이터는 국립중앙도서관 Open API를 통해 제공됩니다.</span></a>
         </div>
       </SettingsSection>

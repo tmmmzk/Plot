@@ -73,10 +73,6 @@ def missing_required_credentials(provider: ProviderConfig) -> str:
         if credentials.get("api_key") or credentials.get("rest_api_key"):
             return ""
         return "Kakao REST API key is required"
-    if provider_key == "naver-books":
-        if credentials.get("client_id") and credentials.get("client_secret"):
-            return ""
-        return "Naver client ID and client secret are required"
     if provider_key == "national-library-korea":
         if credentials.get("cert_key"):
             return ""
@@ -156,8 +152,6 @@ def search_provider(
         return search_open_library(provider, query)
     if provider.provider_key == "kakao-books":
         return search_kakao_books(provider, query)
-    if provider.provider_key == "naver-books":
-        return search_naver_books(provider, query)
     if provider.provider_key == "national-library-korea":
         return search_national_library_korea(provider, query)
     if provider.provider_key == "igdb":
@@ -834,44 +828,6 @@ def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSea
     return results
 
 
-def search_naver_books(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
-    credentials = provider.get_credentials()
-    client_id = credentials.get("client_id")
-    client_secret = credentials.get("client_secret")
-    if not client_id or not client_secret:
-        raise ProviderSearchError("Naver client_id and client_secret are required")
-
-    with client(provider) as http:
-        response = http.get(
-            "https://openapi.naver.com/v1/search/book.json",
-            params={"query": query, "display": max_results(provider)},
-            headers={
-                "X-Naver-Client-Id": client_id,
-                "X-Naver-Client-Secret": client_secret,
-            },
-        )
-        response.raise_for_status()
-
-    results: list[ProviderSearchResult] = []
-    for item in response.json().get("items", []):
-        provider_id = item.get("isbn") or item.get("link") or item.get("title")
-        results.append(
-            ProviderSearchResult(
-                provider_key=provider.provider_key,
-                provider_name=provider.display_name,
-                provider_id=provider_id,
-                media_type="book",
-                title=strip_html(item.get("title") or "Untitled"),
-                subtitle=strip_html(item.get("author") or ""),
-                year=year_from_naver_date(item.get("pubdate")),
-                poster_url=item.get("image") or "",
-                external_url=item.get("link") or "",
-                raw=item,
-            )
-        )
-    return results
-
-
 def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
     cert_key = provider.get_credentials().get("cert_key")
     if not cert_key:
@@ -908,7 +864,7 @@ def search_national_library_korea(provider: ProviderConfig, query: str) -> list[
                 media_type="book",
                 title=title,
                 subtitle=str(item.get("AUTHOR") or item.get("author") or "").strip(),
-                year=year_from_naver_date(publish_date.replace("-", "")),
+                year=year_from_compact_date(publish_date.replace("-", "")),
                 poster_url=cover if cover.startswith(("http://", "https://")) else "",
                 external_url="https://www.nl.go.kr/seoji/",
                 total=first_positive_int(item.get("PAGE") or item.get("page"), 0) or None,
@@ -1095,7 +1051,7 @@ def year_from_iso_date(value: str | None) -> int | None:
         return None
 
 
-def year_from_naver_date(value: str | None) -> int | None:
+def year_from_compact_date(value: str | None) -> int | None:
     if not value or len(value) < 4:
         return None
     try:
