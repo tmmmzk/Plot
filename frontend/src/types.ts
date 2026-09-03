@@ -328,6 +328,7 @@ export type LibrarySummary = Pick<
   | "parent_entry_id"
   | "season_title"
   | "season_poster_url"
+  | "duration_minutes"
   | "media_status"
   | "release_date"
   | "progress_unit"

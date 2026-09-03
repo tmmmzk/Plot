@@ -188,6 +188,7 @@ class LibrarySummaryOut(Schema):
     season_number: int | None
     season_title: str
     season_poster_url: str
+    duration_minutes: int | None
     media_status: str
     release_date: str
     progress_unit: str
@@ -682,6 +683,7 @@ def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any
         "season_number": entry.season_number,
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "duration_minutes": first_int(metadata.get("duration_minutes")),
         "media_status": str(metadata.get("media_status") or ""),
         "release_date": str(metadata.get("release_date") or ""),
         "progress_unit": str(metadata.get("progress_unit") or "item"),

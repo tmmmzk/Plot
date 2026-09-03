@@ -1,5 +1,14 @@
 /* Statistics summaries, rankings, charts, and completion timeline. */
 
+.statsPage .pageHeading h1 {
+  font-size: clamp(32px, 3.3vw, 38px);
+  line-height: 1.4;
+}
+
+.statsPageHeadingNumber {
+  color: var(--accent-strong);
+}
+
 .statsPanelsStack {
   display: grid;
   gap: 18px;
@@ -28,8 +37,8 @@
 
 .statsPanelsSummaryCard > span {
   color: var(--muted, #727272);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .statsPanelsSummaryCard strong {
@@ -46,6 +55,16 @@
   color: var(--muted, #727272);
   font-size: 14px;
   font-weight: 500;
+}
+
+.statsPanelsSummaryValue {
+  display: grid;
+  gap: 6px;
+}
+
+.statsPanelsSummaryCard .statsPanelsSummaryDetail {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .statsActivityPanel {

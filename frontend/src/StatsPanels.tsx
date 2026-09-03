@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
+import { getStatsActivity } from "./api";
 import { DialogFrame } from "./DialogFrame";
-import type { LibrarySummary, UserPreferences } from "./types";
+import type { LibrarySummary, StatsActivity, UserPreferences } from "./types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -69,15 +71,22 @@ type RankedLibraryItem = {
 
 /** Compact replacements for the three summary cards at the top of the stats page. */
 export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
+  const activityQuery = useQuery({ queryKey: ["stats-activity"], queryFn: getStatsActivity });
+  const streaks = activityQuery.data ? calculateStreaks(activityQuery.data) : null;
   const completedCount = library.filter((item) => item.status === "completed").length;
   const scores = library.flatMap((item) => item.score === null || !Number.isFinite(item.score) ? [] : [item.score]);
   const averageScore = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
 
   return (
     <div aria-label="통계 요약" className="statsPanelsSummary">
-      <SummaryCard label="전체" value={String(library.length)} />
       <SummaryCard label="완료" secondaryValue={`/ ${library.length}`} value={String(completedCount)} />
       <SummaryCard label="평균" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
+      <SummaryCard
+        detail={streaks ? `최장 연속 ${streaks.longest.toLocaleString()}일` : activityQuery.isError ? "활동 기록 없음" : "불러오는 중"}
+        label="연속 기록"
+        secondaryValue="일"
+        value={streaks ? streaks.current.toLocaleString() : "-"}
+      />
     </div>
   );
 }
@@ -258,14 +267,19 @@ export default function StatsPanels({
   );
 }
 
-function SummaryCard({ label, secondaryValue, value }: { label: string; secondaryValue?: string; value: string }) {
+function SummaryCard({ detail, label, secondaryValue, value }: { detail?: string; label: string; secondaryValue?: string; value: string }) {
   return (
     <article className="statsPanelsSummaryCard">
       <span>{label}</span>
-      <strong>
-        {value}
-        {secondaryValue && <small>{secondaryValue}</small>}
-      </strong>
+      <div className="statsPanelsSummaryValue">
+        <strong>
+          {value}
+          {secondaryValue && <small>{secondaryValue}</small>}
+        </strong>
+        <small aria-hidden={detail ? undefined : true} className="statsPanelsSummaryDetail">
+          {detail || "\u00a0"}
+        </small>
+      </div>
     </article>
   );
 }
@@ -466,4 +480,23 @@ function calendarPartsToIso(date: CalendarParts) {
 function timestamp(value: string) {
   const parsed = new Date(value).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function calculateStreaks(activity: StatsActivity) {
+  const days = [...activity.days].sort((left, right) => left.date.localeCompare(right.date));
+  let longest = 0;
+  let running = 0;
+  days.forEach((day) => {
+    running = day.count > 0 ? running + 1 : 0;
+    longest = Math.max(longest, running);
+  });
+
+  let cursor = days.length - 1;
+  if (days[cursor]?.date === activity.end_date && days[cursor]?.count === 0) cursor -= 1;
+  let current = 0;
+  while (cursor >= 0 && days[cursor].count > 0) {
+    current += 1;
+    cursor -= 1;
+  }
+  return { current, longest };
 }
