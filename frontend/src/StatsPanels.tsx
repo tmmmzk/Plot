@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
-import type { LibrarySummary, UserPreferences } from "./types";
+import { getStatsActivity } from "./api";
+import { DialogFrame } from "./DialogFrame";
+import type { LibrarySummary, StatsActivity, UserPreferences } from "./types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -22,18 +25,20 @@ export type StatsSummaryCardsProps = {
 };
 
 export type ScoreRankingPanelProps = {
-  library: LibrarySummary[];
+  entries: LibrarySummary[];
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 export type MonthlyRecordTimelineProps = {
   entries: LibrarySummary[];
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 export type StatsPanelsProps = {
   library: LibrarySummary[];
+  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   trackingEntries?: LibrarySummary[];
   preferences: StatsDatePreferences;
   getMediaTypeLabel?: (mediaType: string) => string;
@@ -58,32 +63,46 @@ type MonthlyRecordGroup = {
   records: MonthlyRecord[];
 };
 
+type RankedLibraryItem = {
+  item: LibrarySummary;
+  rank: number;
+  showRank: boolean;
+};
+
 /** Compact replacements for the three summary cards at the top of the stats page. */
 export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
+  const activityQuery = useQuery({ queryKey: ["stats-activity"], queryFn: getStatsActivity });
+  const streaks = activityQuery.data ? calculateStreaks(activityQuery.data) : null;
   const completedCount = library.filter((item) => item.status === "completed").length;
   const scores = library.flatMap((item) => item.score === null || !Number.isFinite(item.score) ? [] : [item.score]);
   const averageScore = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
 
   return (
     <div aria-label="통계 요약" className="statsPanelsSummary">
-      <SummaryCard label="전체" value={String(library.length)} />
       <SummaryCard label="완료" secondaryValue={`/ ${library.length}`} value={String(completedCount)} />
       <SummaryCard label="평균" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
+      <SummaryCard
+        detail={streaks ? `최장 연속 ${streaks.longest.toLocaleString()}일` : activityQuery.isError ? "활동 기록 없음" : "불러오는 중"}
+        label="연속 기록"
+        secondaryValue="일"
+        value={streaks ? streaks.current.toLocaleString() : "-"}
+      />
     </div>
   );
 }
 
 /** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
-export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
+export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
+  const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
   const scoredItems = useMemo(
-    () => library.filter((item) => item.score !== null && Number.isFinite(item.score)),
-    [library]
+    () => entries.filter((item) => item.score !== null && Number.isFinite(item.score)),
+    [entries]
   );
   const availableMediaTypes = useMemo(() => collectMediaTypes(scoredItems), [scoredItems]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
-  const ranking = useMemo(
+  const sortedRanking = useMemo(
     () => scoredItems
       .filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType)
       .sort((left, right) => {
@@ -91,14 +110,16 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
         if (scoreDifference) return scoreDifference;
         const dateDifference = timestamp(right.updated_at) - timestamp(left.updated_at);
         return dateDifference || left.title.localeCompare(right.title, "ko");
-      })
-      .slice(0, 10),
+      }),
     [mediaType, scoredItems]
   );
+  const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
+  const rankedItems = useMemo(() => addRanks(ranking), [ranking]);
+  const allRankedItems = useMemo(() => addRanks(sortedRanking), [sortedRanking]);
 
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader headingId={headingId} title="점수 랭킹">
+      <PanelHeader headingId={headingId} title="최고 평점 작품">
         <MediaTypeSelect
           getMediaTypeLabel={getMediaTypeLabel}
           mediaTypes={availableMediaTypes}
@@ -108,23 +129,27 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
       </PanelHeader>
 
       {ranking.length ? (
-        <ol className="statsPanelsRankingList">
-          {ranking.map((item, index) => (
-            <li className="statsPanelsRankingRow" key={item.id}>
-              <span aria-hidden="true" className="statsPanelsRank">{index + 1}</span>
-              <Poster item={item} />
-              <div className="statsPanelsRankingCopy">
-                <strong title={item.title}>{item.title}</strong>
-                <span>{getMediaTypeLabel(item.media_type)}</span>
-              </div>
-              <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
-                {item.score?.toFixed(1)}
-              </b>
-            </li>
-          ))}
-        </ol>
+        <>
+          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={rankedItems} />
+          {sortedRanking.length > ranking.length && (
+            <button
+              aria-label={`최고 평점 작품 ${sortedRanking.length}개 보기`}
+              className="statsRankingMore"
+              onClick={() => setRankingDialogOpen(true)}
+              type="button"
+            >
+              더보기 · {sortedRanking.length - ranking.length}개
+            </button>
+          )}
+        </>
       ) : (
         <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}</EmptyState>
+      )}
+
+      {rankingDialogOpen && (
+        <DialogFrame className="statsRankingDialog" onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
+          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={allRankedItems} />
+        </DialogFrame>
       )}
     </section>
   );
@@ -133,6 +158,7 @@ export function ScoreRankingPanel({ library, getMediaTypeLabel = defaultMediaTyp
 /** Completed tracking records grouped strictly by their known completion month. */
 export function MonthlyRecordTimeline({
   entries,
+  onOpenDetail,
   preferences,
   getMediaTypeLabel = defaultMediaTypeLabel
 }: MonthlyRecordTimelineProps) {
@@ -168,7 +194,7 @@ export function MonthlyRecordTimeline({
           {groups.map((group, index) => (
             <section
               aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
-              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}`}
+              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}${index === groups.length - 1 ? " isLast" : ""}`}
               key={group.key}
             >
               <header className="statsCompletedMonthHeader">
@@ -177,21 +203,34 @@ export function MonthlyRecordTimeline({
               </header>
               <ol className="statsCompletedRecordGrid">
                 {group.records.map(({ date, item }) => (
-                  <li className="statsCompletedRecordCard" key={item.id}>
-                    <Poster item={item} />
-                    <div className="statsCompletedRecordCopy">
-                      <div className="statsCompletedRecordIdentity">
-                        <strong title={item.title}>{item.title}</strong>
-                        <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
+                  <li key={item.id}>
+                    <button
+                      aria-label={`${formatTrackingTitle(item)}${formatPlaythroughSuffix(item, true)} 상세 보기`}
+                      className="statsCompletedRecordCard"
+                      onClick={() => onOpenDetail(item.id, item)}
+                      type="button"
+                    >
+                      <Poster item={item} />
+                      <div className="statsCompletedRecordCopy">
+                        <div className="statsCompletedRecordIdentity">
+                          <div className="statsCompletedRecordTitle">
+                            <strong title={formatTrackingTitle(item)}>
+                              {formatTrackingTitle(item)}
+                              {" "}
+                              <TrackingBadges item={item} tvOnly />
+                            </strong>
+                          </div>
+                          <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
+                        </div>
+                        <span
+                          aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
+                          className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
+                        >
+                          <span aria-hidden="true">★</span>
+                          {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
+                        </span>
                       </div>
-                      <span
-                        aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
-                        className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
-                      >
-                        <span aria-hidden="true">★</span>
-                        {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
-                      </span>
-                    </div>
+                    </button>
                   </li>
                 ))}
               </ol>
@@ -213,30 +252,37 @@ export function MonthlyRecordTimeline({
 /** Convenience wrapper for the two detailed panels; summary cards remain independently placeable above charts. */
 export default function StatsPanels({
   library,
+  onOpenDetail,
   trackingEntries = library,
   preferences,
   getMediaTypeLabel
 }: StatsPanelsProps) {
   return (
     <div className="statsPanelsStack">
-      <ScoreRankingPanel getMediaTypeLabel={getMediaTypeLabel} library={library} />
+      <ScoreRankingPanel entries={trackingEntries} getMediaTypeLabel={getMediaTypeLabel} />
       <MonthlyRecordTimeline
         entries={trackingEntries}
         getMediaTypeLabel={getMediaTypeLabel}
+        onOpenDetail={onOpenDetail}
         preferences={preferences}
       />
     </div>
   );
 }
 
-function SummaryCard({ label, secondaryValue, value }: { label: string; secondaryValue?: string; value: string }) {
+function SummaryCard({ detail, label, secondaryValue, value }: { detail?: string; label: string; secondaryValue?: string; value: string }) {
   return (
     <article className="statsPanelsSummaryCard">
       <span>{label}</span>
-      <strong>
-        {value}
-        {secondaryValue && <small>{secondaryValue}</small>}
-      </strong>
+      <div className="statsPanelsSummaryValue">
+        <strong>
+          {value}
+          {secondaryValue && <small>{secondaryValue}</small>}
+        </strong>
+        <small aria-hidden={detail ? undefined : true} className="statsPanelsSummaryDetail">
+          {detail || "\u00a0"}
+        </small>
+      </div>
     </article>
   );
 }
@@ -293,12 +339,63 @@ function Poster({ item }: { item: LibrarySummary }) {
   );
 }
 
+function RankingList({ getMediaTypeLabel, items }: { getMediaTypeLabel: (mediaType: string) => string; items: RankedLibraryItem[] }) {
+  return (
+    <ol className="statsPanelsRankingList">
+      {items.map(({ item, rank, showRank }) => (
+        <li className="statsPanelsRankingRow" key={item.id}>
+          <span aria-label={`${rank}위`} className="statsPanelsRank">
+            {showRank ? rank : <span className="srOnly">{rank}위</span>}
+          </span>
+          <Poster item={item} />
+          <div className="statsPanelsRankingCopy">
+            <div className="statsPanelsRankingTitle">
+              <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
+              <TrackingBadges item={item} />
+            </div>
+            <span>{getMediaTypeLabel(item.media_type)}</span>
+          </div>
+          <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
+            {item.score?.toFixed(1)}
+          </b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
+  let rank = 0;
+  let previousScore: number | null = null;
+  return items.map((item, index) => {
+    const showRank = index === 0 || item.score !== previousScore;
+    if (showRank) rank += 1;
+    previousScore = item.score;
+    return { item, rank, showRank };
+  });
+}
+
 function EmptyState({ children }: { children: ReactNode }) {
   return <p className="statsPanelsEmpty">{children}</p>;
 }
 
 function defaultMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType] ?? mediaType;
+}
+
+function formatTrackingTitle(item: LibrarySummary) {
+  const season = item.media_type === "tv" ? item.season_number : null;
+  return season === null ? item.title : `${item.title} 시즌 ${season}`;
+}
+
+function TrackingBadges({ item, tvOnly = false }: { item: LibrarySummary; tvOnly?: boolean }) {
+  if (tvOnly && item.media_type !== "tv") return null;
+  return item.playthrough > 1 ? <span className="posterSeasonBadge">{item.playthrough}회차</span> : null;
+}
+
+function formatPlaythroughSuffix(item: LibrarySummary, tvOnly = false) {
+  if (tvOnly && item.media_type !== "tv") return "";
+  return item.playthrough > 1 ? ` ${item.playthrough}회차` : "";
 }
 
 function collectMediaTypes(items: LibrarySummary[]) {
@@ -386,4 +483,23 @@ function calendarPartsToIso(date: CalendarParts) {
 function timestamp(value: string) {
   const parsed = new Date(value).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function calculateStreaks(activity: StatsActivity) {
+  const days = [...activity.days].sort((left, right) => left.date.localeCompare(right.date));
+  let longest = 0;
+  let running = 0;
+  days.forEach((day) => {
+    running = day.count > 0 ? running + 1 : 0;
+    longest = Math.max(longest, running);
+  });
+
+  let cursor = days.length - 1;
+  if (days[cursor]?.date === activity.end_date && days[cursor]?.count === 0) cursor -= 1;
+  let current = 0;
+  while (cursor >= 0 && days[cursor].count > 0) {
+    current += 1;
+    cursor -= 1;
+  }
+  return { current, longest };
 }

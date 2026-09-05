@@ -34,7 +34,7 @@ export default function StatsActivityHeatmap({ preferences }: { preferences: Use
         {activityQuery.data && (
           <span>
             {activityQuery.data.total_count.toLocaleString(preferences.locale)}건
-            {activityQuery.data.active_days > 0 && ` · ${activityQuery.data.active_days.toLocaleString(preferences.locale)}일`}
+            {activityQuery.data.active_days > 0 && ` · ${activityQuery.data.active_days.toLocaleString(preferences.locale)}일 활동`}
           </span>
         )}
       </header>

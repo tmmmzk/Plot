@@ -23,7 +23,6 @@ from .search import (
     search_anilist,
     search_kakao_books,
     search_national_library_korea,
-    search_naver_books,
     search_provider_cached,
 )
 from .structure import (
@@ -138,7 +137,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["isbn"], "9780000000001")
         self.assertEqual(canonical_total("book", normalized), 321)
 
-    def test_korean_book_providers_expose_available_metadata_without_inventing_pages(self):
+    def test_korean_book_and_legacy_naver_metadata_do_not_invent_pages(self):
         kakao = normalize_metadata(
             "kakao-books",
             "book",
@@ -599,9 +598,8 @@ class ProviderAdapterTests(TestCase):
         self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
 
     @patch("apps.providers.search.client")
-    def test_kakao_and_naver_keep_official_book_metadata(self, client):
+    def test_kakao_keeps_official_book_metadata(self, client):
         kakao = self.provider("kakao-books", ["book"], {"api_key": "key"})
-        naver = self.provider("naver-books", ["book"], {"client_id": "id", "client_secret": "secret"})
         kakao_stub = StubClient(
             {
                 "documents": [
@@ -615,24 +613,9 @@ class ProviderAdapterTests(TestCase):
                 ]
             }
         )
-        naver_stub = StubClient(
-            {
-                "items": [
-                    {
-                        "title": "Book",
-                        "author": "Author",
-                        "publisher": "Press",
-                        "description": "Intro",
-                        "isbn": "456",
-                    }
-                ]
-            }
-        )
-        client.side_effect = [kakao_stub, naver_stub]
+        client.return_value = kakao_stub
         kakao_result = search_kakao_books(kakao, "Book")[0]
-        naver_result = search_naver_books(naver, "Book")[0]
         self.assertEqual(kakao_result.raw["publisher"], "Press")
-        self.assertEqual(naver_result.raw["description"], "Intro")
 
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")

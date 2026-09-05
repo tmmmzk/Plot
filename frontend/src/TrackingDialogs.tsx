@@ -1,6 +1,6 @@
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "./api";
@@ -10,6 +10,13 @@ import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPre
 import { ActionButton, FormField, Notice } from "./ui";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
+
+export type TVSeasonTrackingOption = {
+  nextPlaythrough: number;
+  number: number;
+  title: string;
+  total: number | null;
+};
 
 const statuses: Array<{ value: TrackingStatus; label: string }> = [
   { value: "in_progress", label: "진행 중" },
@@ -96,7 +103,8 @@ export function TrackingEditDialog({
   onDeleted,
   onSaved,
   parentEntryId,
-  preferences
+  preferences,
+  seasonOptions = []
 }: {
   createNew?: boolean;
   entry: LibraryItem;
@@ -106,17 +114,40 @@ export function TrackingEditDialog({
   onSaved?: (entry: LibraryItem) => void;
   parentEntryId?: number;
   preferences: UserPreferences;
+  seasonOptions?: TVSeasonTrackingOption[];
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const form = useTrackingDraft(initialDraft(entry, createNew), preferences);
+  const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
+  const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
+  const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
+  const initial = initialDraft(entry, createNew);
+  if (isTopTVCreation && defaultSeason) {
+    initial.total = defaultSeason.total === null ? "" : String(defaultSeason.total);
+    initial.repeats = String(defaultSeason.nextPlaythrough);
+  }
+  const form = useTrackingDraft(initial, preferences);
+  const selectSeason = (number: number) => {
+    const option = seasonOptions.find((season) => season.number === number);
+    setSeasonNumber(number);
+    if (!option) return;
+    form.update("total", option.total === null ? "" : String(option.total));
+    form.update("repeats", String(option.nextPlaythrough));
+    if (option.total !== null && Number(form.draft.progress) > option.total) {
+      form.update("progress", String(option.total));
+    }
+  };
   const mutation = useMutation({
-    mutationFn: () =>
-      createNew
-        ? entry.season_number !== null && parentEntryId
-          ? createTVSeasonTracking(parentEntryId, entry.season_number, toPayload(form.draft))
-          : createLibraryTracking(entry.id, toPayload(form.draft))
-        : updateLibraryItem(entry.id, toPayload(form.draft)),
+    mutationFn: () => {
+      if (!createNew) return updateLibraryItem(entry.id, toPayload(form.draft));
+      if (isTopTVCreation) {
+        if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
+        return createTVSeasonTracking(entry.id, seasonNumber, toPayload(form.draft));
+      }
+      return entry.season_number !== null && parentEntryId
+        ? createTVSeasonTracking(parentEntryId, entry.season_number, toPayload(form.draft))
+        : createLibraryTracking(entry.id, toPayload(form.draft));
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["library", updated.id], updated);
       queryClient.invalidateQueries({ queryKey: ["library"] });
@@ -151,7 +182,18 @@ export function TrackingEditDialog({
         mediaType={entry.media_type}
         pending={mutation.isPending}
         preferences={preferences}
+        seasonField={isTopTVCreation ? seasonOptions.length ? (
+          <FormField className="trackingSeasonField" label="시즌">{(controlId) =>
+            <select className="formControl" id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
+              {seasonOptions.map((season) => (
+                <option key={season.number} value={season.number}>{season.title}</option>
+              ))}
+            </select>
+          }
+          </FormField>
+        ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
         showDelete={!createNew}
+        submitDisabled={isTopTVCreation && seasonNumber === null}
         onDelete={() => deleteMutation.mutate()}
         onSubmit={() => mutation.mutate()}
       />
@@ -216,6 +258,8 @@ function TrackingForm({
   onSubmit,
   pending,
   preferences,
+  seasonField,
+  submitDisabled = false,
   showDelete = false
 }: {
   deletePending?: boolean;
@@ -227,7 +271,9 @@ function TrackingForm({
   onSubmit: () => void;
   pending: boolean;
   preferences: UserPreferences;
+  seasonField?: ReactNode;
   showDelete?: boolean;
+  submitDisabled?: boolean;
 }) {
   const { draft, update, changeStatus } = form;
   const isGame = mediaType === "game" || mediaType === "boardgame";
@@ -239,6 +285,7 @@ function TrackingForm({
 
   return (
     <form className="trackingForm" onSubmit={submit}>
+      {seasonField}
       <FormField className="trackingStatusField" label="상태">{(controlId) =>
         <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
           {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -301,7 +348,7 @@ function TrackingForm({
             <FontAwesomeIcon icon={faTrashCan} />기록 삭제
           </ActionButton>
         )}
-        <ActionButton className="saveButton" loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
+        <ActionButton className="saveButton" disabled={submitDisabled} loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
       </div>
     </form>
   );

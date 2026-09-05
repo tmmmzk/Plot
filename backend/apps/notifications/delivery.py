@@ -73,25 +73,32 @@ def _event_descriptor(event: ReleaseEvent) -> str:
     return event.label or "공개"
 
 
-def release_notification_message(delivery: ReleaseNotificationDelivery) -> tuple[str, str]:
-    event = delivery.release_event
+def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
     local_airtime = timezone.localtime(event.airs_at)
-    descriptor = _event_descriptor(event)
-    if event.kind == ReleaseEvent.Kind.EPISODE:
-        action = "방영됩니다"
-        title = f"방영 알림 · {event.media.title}"
+    event_date = local_airtime.date()
+    if event_date == today:
+        date_label = "오늘"
+    elif event_date == today + timedelta(days=1):
+        date_label = "내일"
     else:
-        action = "예정되어 있습니다"
-        title = f"일정 알림 · {event.media.title}"
-    schedule = (
-        f"{local_airtime:%Y-%m-%d}"
-        if event.precision == ReleaseEvent.Precision.DATE
-        else f"{local_airtime:%Y-%m-%d %H:%M}"
-    )
-    body = (
-        f"{descriptor} 일정이 {schedule}에 {action}.\n"
-        f"알림 규칙: {delivery.rule.name}"
-    )
+        date_label = f"{event_date.month}월 {event_date.day}일"
+    if event.precision == ReleaseEvent.Precision.DATETIME:
+        return f"{date_label} {local_airtime:%H:%M}에"
+    if date_label in {"오늘", "내일"}:
+        return date_label
+    return f"{date_label}에"
+
+
+def release_notification_message(delivery: ReleaseNotificationDelivery, *, now=None) -> tuple[str, str]:
+    event = delivery.release_event
+    descriptor = _event_descriptor(event)
+    schedule = _event_schedule_phrase(event, today=timezone.localdate(now))
+    if event.kind == ReleaseEvent.Kind.EPISODE:
+        title = f"🔔 방영 예정 알림 - {event.media.title}"
+        body = f"**{event.media.title}**의 에피소드 {event.episode_number}가 {schedule} 방영될 예정이에요."
+    else:
+        title = f"🔔 공개 예정 알림 - {event.media.title}"
+        body = f"**{event.media.title}**의 {descriptor} 일정은 {schedule} 예정되어 있어요."
     return title, body
 
 
@@ -100,7 +107,7 @@ def digest_notification_message(
     events: list[ReleaseEvent],
 ) -> tuple[str, str]:
     target_date = delivery.target_date
-    title = f"일정 요약 · {target_date:%Y-%m-%d}"
+    title = f"🔔 일정 요약 - {target_date:%Y-%m-%d}"
     lines: list[str] = []
     for event in events[:DIGEST_ITEM_LIMIT]:
         prefix = ""
@@ -110,7 +117,6 @@ def digest_notification_message(
     remaining = len(events) - len(lines)
     if remaining > 0:
         lines.append(f"• 그 외 {remaining}개 일정")
-    lines.append(f"\n알림 규칙: {delivery.rule.name}")
     return title, "\n".join(lines)
 
 
@@ -275,8 +281,13 @@ def _dispatch_before_rule(
             continue
 
         delivery.refresh_from_db()
-        title, body = release_notification_message(delivery)
-        success, error = send_notification(rule.channel, title=title, body=body)
+        title, body = release_notification_message(delivery, now=now)
+        success, error = send_notification(
+            rule.channel,
+            title=title,
+            body=body,
+            image_url=delivery.release_event.media.poster_url,
+        )
         if success:
             ReleaseNotificationDelivery.objects.filter(pk=delivery.pk).update(
                 status=ReleaseNotificationDelivery.Status.SENT,

@@ -197,6 +197,13 @@ class TrackingEntry(models.Model):
     season_number = models.PositiveIntegerField(null=True, blank=True)
     season_title = models.CharField(max_length=255, blank=True)
     season_poster_url = models.URLField(blank=True, max_length=2048)
+    parent_entry = models.ForeignKey(
+        "self",
+        related_name="season_entries",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+    )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLANNED)
     progress = models.DecimalField(default=0, max_digits=10, decimal_places=1)
     total = models.PositiveIntegerField(null=True, blank=True)
@@ -227,6 +234,11 @@ class TrackingEntry(models.Model):
                 fields=["user", "media", "season_number", "playthrough"],
                 condition=models.Q(season_number__isnull=False),
                 name="unique_user_media_season_playthrough",
+            ),
+            models.UniqueConstraint(
+                fields=["parent_entry"],
+                condition=models.Q(parent_entry__isnull=False),
+                name="unique_tracking_parent_entry",
             ),
             models.CheckConstraint(
                 condition=models.Q(playthrough__gte=1),

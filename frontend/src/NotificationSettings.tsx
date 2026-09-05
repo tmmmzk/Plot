@@ -1,6 +1,7 @@
 import {
   faFloppyDisk,
   faPaperPlane,
+  faPenToSquare,
   faPlus,
   faTrashCan,
   faXmark
@@ -18,6 +19,7 @@ import {
   updateNotificationChannel,
   updateNotificationRule
 } from "./api";
+import { DialogFrame } from "./DialogFrame";
 import { mediaTypeLabels } from "./media";
 import type {
   LibrarySummary,
@@ -187,6 +189,8 @@ function latestMediaOptions(library: LibrarySummary[] | undefined) {
 export default function NotificationSettings() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const [creating, setCreating] = useState(false);
+  const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [provider, setProvider] = useState<NotificationProvider>("discord");
   const [channelForm, setChannelForm] = useState<ChannelDraft>(() => emptyChannelDraft());
   const channelsQuery = useQuery({ queryKey: ["notification-channels"], queryFn: listNotificationChannels });
@@ -200,6 +204,7 @@ export default function NotificationSettings() {
       queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => [...(channels ?? []), created]);
       queryClient.invalidateQueries({ queryKey: ["notification-rules"] });
       setChannelForm(emptyChannelDraft(provider));
+      setCreating(false);
       showToast("알림 채널을 추가했습니다");
     }
   });
@@ -224,6 +229,7 @@ export default function NotificationSettings() {
     }) => updateNotificationRule(ruleId, rulePatch),
     onSuccess: (rule) => {
       queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
+      setSelectedChannelId(null);
       showToast("알림 설정을 저장했습니다");
     }
   });
@@ -241,6 +247,7 @@ export default function NotificationSettings() {
     onSuccess: (_result, channelId) => {
       queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => channels?.filter((channel) => channel.id !== channelId));
       queryClient.invalidateQueries({ queryKey: ["notification-rules"] });
+      setSelectedChannelId(null);
       showToast("알림 채널을 삭제했습니다");
     }
   });
@@ -263,60 +270,82 @@ export default function NotificationSettings() {
 
   const loading = channelsQuery.isLoading || rulesQuery.isLoading;
   const queryError = channelsQuery.error || rulesQuery.error;
+  const selectedChannel = channelsQuery.data?.find((channel) => channel.id === selectedChannelId) ?? null;
+  const selectedRule = rulesQuery.data?.find((rule) => rule.channel_id === selectedChannelId);
+
+  const openCreate = () => {
+    createChannelMutation.reset();
+    setProvider("discord");
+    setChannelForm(emptyChannelDraft());
+    setCreating(true);
+  };
 
   return (
     <div className="settingsTabPanel notificationSettings">
-      <SettingsSection className="notificationCreateSection" title="알림 채널 추가">
-        <form className="notificationChannelForm" onSubmit={submitChannel}>
-          <FormField label="전송 수단">{(controlId) => (
-            <select className="formControl" id={controlId} onChange={(event) => changeProvider(event.target.value as NotificationProvider)} value={provider}>
-              {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          )}</FormField>
-          <ConnectionFields draft={channelForm} provider={provider} setDraft={setChannelForm} />
-          <div className="notificationFormActions">
-            <ActionButton className="notificationPrimaryButton" disabled={!channelDraftIsComplete(provider, channelForm)} loading={createChannelMutation.isPending} loadingLabel="추가 중" type="submit">
-              <FontAwesomeIcon icon={faPlus} />추가
-            </ActionButton>
-          </div>
-          {createChannelMutation.error && <Notice state="error">{createChannelMutation.error.message}</Notice>}
-        </form>
-      </SettingsSection>
-
-      <SettingsSection className="notificationListSection" title="알림">
+      <SettingsSection
+        className="notificationListSection"
+        headingActions={(
+          <ActionButton className="notificationAddButton" onClick={openCreate} size="compact">
+            <FontAwesomeIcon icon={faPlus} />알림 추가
+          </ActionButton>
+        )}
+        title="알림"
+        description="작품 일정 알림을 받을 채널을 관리합니다. 알림 채널을 추가하면 작품 일정이 업데이트될 때마다 알림을 받을 수 있습니다."
+      >
         {loading && <div className="sectionLoading"><LoadingSpinner label="알림 설정 불러오는 중" /></div>}
         {queryError && <Notice state="error">{queryError.message}</Notice>}
         {!loading && !queryError && channelsQuery.data?.length === 0 && (
-          <div className="notificationEmpty"><strong>등록된 알림이 없습니다.</strong><span>위에서 받을 곳을 추가해 주세요.</span></div>
+          <div className="notificationEmpty"><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>
         )}
-        <div className="notificationChannelList">
+        <ul className="notificationChannelList">
           {channelsQuery.data?.map((channel) => {
             const rule = rulesQuery.data?.find((candidate) => candidate.channel_id === channel.id);
             return (
-              <NotificationChannelRow
+              <NotificationChannelListItem
                 channel={channel}
-                deletePending={deleteChannelMutation.isPending && deleteChannelMutation.variables === channel.id}
-                mediaOptions={mediaOptions}
-                onDelete={() => {
-                  if (window.confirm(`'${channel.name}' 알림을 삭제할까요?`)) deleteChannelMutation.mutate(channel.id);
-                }}
-                onSave={(rulePatch) => {
-                  if (!rule) return;
-                  saveMutation.mutate({ channelId: channel.id, ruleId: rule.id, rulePatch });
-                }}
-                onTest={() => testMutation.mutate(channel.id)}
-                onToggle={(enabled) => toggleMutation.mutate({ channelId: channel.id, enabled, ruleId: rule?.id })}
+                onManage={() => setSelectedChannelId(channel.id)}
                 rule={rule}
-                saveError={saveMutation.variables?.channelId === channel.id ? saveMutation.error : null}
-                savePending={saveMutation.isPending && saveMutation.variables?.channelId === channel.id}
-                testPending={testMutation.isPending && testMutation.variables === channel.id}
-                togglePending={toggleMutation.isPending && toggleMutation.variables?.channelId === channel.id}
                 key={channel.id}
               />
             );
           })}
-        </div>
+        </ul>
       </SettingsSection>
+
+      {creating && (
+        <NotificationChannelCreateDialog
+          draft={channelForm}
+          error={createChannelMutation.error?.message ?? ""}
+          pending={createChannelMutation.isPending}
+          provider={provider}
+          setDraft={setChannelForm}
+          onChangeProvider={changeProvider}
+          onClose={() => setCreating(false)}
+          onSubmit={submitChannel}
+        />
+      )}
+      {selectedChannel && (
+        <NotificationChannelDialog
+          channel={selectedChannel}
+          deletePending={deleteChannelMutation.isPending && deleteChannelMutation.variables === selectedChannel.id}
+          mediaOptions={mediaOptions}
+          rule={selectedRule}
+          saveError={saveMutation.variables?.channelId === selectedChannel.id ? saveMutation.error : null}
+          savePending={saveMutation.isPending && saveMutation.variables?.channelId === selectedChannel.id}
+          testPending={testMutation.isPending && testMutation.variables === selectedChannel.id}
+          togglePending={toggleMutation.isPending && toggleMutation.variables?.channelId === selectedChannel.id}
+          onClose={() => setSelectedChannelId(null)}
+          onDelete={() => {
+            if (window.confirm(`'${selectedChannel.name}' 알림을 삭제할까요?`)) deleteChannelMutation.mutate(selectedChannel.id);
+          }}
+          onSave={(rulePatch) => {
+            if (!selectedRule) return;
+            saveMutation.mutate({ channelId: selectedChannel.id, ruleId: selectedRule.id, rulePatch });
+          }}
+          onTest={() => testMutation.mutate(selectedChannel.id)}
+          onToggle={(enabled) => toggleMutation.mutate({ channelId: selectedChannel.id, enabled, ruleId: selectedRule?.id })}
+        />
+      )}
     </div>
   );
 }
@@ -448,10 +477,77 @@ function channelDestinationIdentifier(channel: NotificationChannel) {
   return segments[segments.length - 1] ?? channel.destination_label;
 }
 
-function NotificationChannelRow({
+function NotificationChannelListItem({
+  channel,
+  onManage,
+  rule
+}: {
+  channel: NotificationChannel;
+  onManage: () => void;
+  rule?: NotificationRule;
+}) {
+  const enabled = channel.enabled && (rule?.enabled ?? true);
+  return (
+    <li className={`notificationChannelRow${enabled ? "" : " isInactive"}`}>
+      <div className="notificationChannelIdentity">
+        <div className="notificationChannelTitle">
+          <strong>{channel.name}</strong>
+          <small>{channelDestinationIdentifier(channel)}</small>
+        </div>
+        <span className="notificationTimingSummary">{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</span>
+      </div>
+      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button">
+        <FontAwesomeIcon icon={faPenToSquare} />관리
+      </ActionButton>
+    </li>
+  );
+}
+
+function NotificationChannelCreateDialog({
+  draft,
+  error,
+  onChangeProvider,
+  onClose,
+  onSubmit,
+  pending,
+  provider,
+  setDraft
+}: {
+  draft: ChannelDraft;
+  error: string;
+  onChangeProvider: (provider: NotificationProvider) => void;
+  onClose: () => void;
+  onSubmit: (event: FormEvent) => void;
+  pending: boolean;
+  provider: NotificationProvider;
+  setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
+}) {
+  return (
+    <DialogFrame className="notificationDialog" onClose={onClose} title="알림 추가">
+      <form className="notificationChannelForm" onSubmit={onSubmit}>
+        <FormField label="전송 수단">{(controlId) => (
+          <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
+            {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        )}</FormField>
+        <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
+        {error && <Notice state="error">{error}</Notice>}
+        <div className="notificationDialogActions is-end">
+          <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
+          <ActionButton className="notificationPrimaryButton" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
+            <FontAwesomeIcon icon={faPlus} />추가
+          </ActionButton>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+function NotificationChannelDialog({
   channel,
   deletePending,
   mediaOptions,
+  onClose,
   onDelete,
   onSave,
   onTest,
@@ -465,6 +561,7 @@ function NotificationChannelRow({
   channel: NotificationChannel;
   deletePending: boolean;
   mediaOptions: LibrarySummary[];
+  onClose: () => void;
   onDelete: () => void;
   onSave: (rulePatch: NotificationRulePatch) => void;
   onTest: () => void;
@@ -475,7 +572,6 @@ function NotificationChannelRow({
   testPending: boolean;
   togglePending: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? scheduleDraft(rule) : null);
   useEffect(() => setSchedule(rule ? scheduleDraft(rule) : null), [rule]);
   const pending = deletePending || savePending || testPending || togglePending;
@@ -484,39 +580,45 @@ function NotificationChannelRow({
     if (!schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
+
   return (
-    <article aria-busy={pending} className="notificationChannelRow">
-      <header>
-        <div className="notificationChannelIdentity">
+    <DialogFrame className="notificationDialog" onClose={onClose} title="알림 관리">
+      <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
+        <div className="notificationDialogIdentity">
           <div>
-            <div className="notificationChannelTitle">
-              <strong>{channel.name}</strong>
-              <small>{channelDestinationIdentifier(channel)}</small>
-            </div>
-            <small className="notificationTimingSummary">{ruleTimingLabel(rule)}</small>
+            <strong>{channel.name}</strong>
+            <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
           </div>
+          <Switch
+            checked={channel.enabled && (rule?.enabled ?? true)}
+            disabled={pending || !rule}
+            label={`${channel.name} 활성화`}
+            onChange={(event) => onToggle(event.target.checked)}
+          />
         </div>
-        <div className="notificationChannelActions">
-          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} size="compact" type="button"><FontAwesomeIcon icon={faPaperPlane} />테스트</ActionButton>
-          <ActionButton disabled={pending || !rule} onClick={() => setExpanded((value) => !value)} size="compact" type="button">{expanded ? "닫기" : "설정"}</ActionButton>
-          <Switch checked={channel.enabled && (rule?.enabled ?? true)} disabled={pending || !rule} label={`${channel.name} 활성화`} onChange={(event) => onToggle(event.target.checked)} />
-        </div>
-      </header>
-      {expanded && schedule && (
-        <form className="notificationSettingsForm" onSubmit={save}>
+        {schedule ? (
           <ScheduleFields
             draft={schedule}
             mediaOptions={mediaOptions}
             setDraft={(update) => setSchedule((current) => current ? update(current) : current)}
           />
-          {saveError && <Notice state="error">{saveError.message}</Notice>}
-          <div className="notificationSettingsActions">
-            <ActionButton className="notificationDeleteButton" disabled={pending} loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} size="compact" type="button"><FontAwesomeIcon icon={faTrashCan} />삭제</ActionButton>
-            <ActionButton className="notificationPrimaryButton" disabled={pending || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit"><FontAwesomeIcon icon={faFloppyDisk} />저장</ActionButton>
+        ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
+        {saveError && <Notice state="error">{saveError.message}</Notice>}
+        <div className="notificationDialogActions">
+          <ActionButton className="notificationDeleteButton" disabled={pending} loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} type="button">
+            <FontAwesomeIcon icon={faTrashCan} />삭제
+          </ActionButton>
+          <div>
+            <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">
+              <FontAwesomeIcon icon={faPaperPlane} />테스트
+            </ActionButton>
+            <ActionButton className="notificationPrimaryButton" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
+              <FontAwesomeIcon icon={faFloppyDisk} />저장
+            </ActionButton>
           </div>
-        </form>
-      )}
-    </article>
+        </div>
+      </form>
+    </DialogFrame>
   );
 }
 

@@ -20,6 +20,7 @@ from .models import (
     NotificationRule,
     ReleaseNotificationDelivery,
 )
+from .sender import send_apprise_url, send_notification
 
 
 class NotificationTests(TestCase):
@@ -32,6 +33,7 @@ class NotificationTests(TestCase):
         self.media = MediaItem.objects.create(
             media_type=MediaItem.MediaType.ANIME,
             title="Notification Anime",
+            poster_url="https://images.example.com/notification-anime.jpg",
             primary_provider="anilist",
             primary_provider_id="170001",
         )
@@ -41,7 +43,7 @@ class NotificationTests(TestCase):
             status=TrackingEntry.Status.IN_PROGRESS,
             playthrough=1,
         )
-        self.now = timezone.now().replace(microsecond=0)
+        self.now = timezone.make_aware(datetime.combine(timezone.localdate(), time(23, 26)))
         self.event = ReleaseEvent.objects.create(
             media=self.media,
             source="anilist",
@@ -225,8 +227,15 @@ class NotificationTests(TestCase):
         delivery = ReleaseNotificationDelivery.objects.get(channel=channel, release_event=self.event)
         self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.SENT)
         self.assertEqual(delivery.attempt_count, 1)
-        self.assertIn("에피소드 4", send.call_args.kwargs["body"])
-        self.assertIn("기본 일정 알림", send.call_args.kwargs["body"])
+        self.assertEqual(send.call_args.kwargs["title"], "🔔 방영 예정 알림 - Notification Anime")
+        self.assertEqual(
+            send.call_args.kwargs["body"],
+            "**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+        )
+        self.assertEqual(
+            send.call_args.kwargs["image_url"],
+            "https://images.example.com/notification-anime.jpg",
+        )
         self.assertEqual(send.call_count, 1)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
@@ -309,7 +318,123 @@ class NotificationTests(TestCase):
         self.assertIn("13:00", body)
         self.assertIn("한국 극장 개봉", body)
         self.assertNotIn("09:00 · Notification Anime · 한국 극장 개봉", body)
+        self.assertNotIn("알림 규칙", body)
         self.assertEqual(send.call_count, 1)
+
+    @patch("apps.notifications.sender.httpx.post")
+    def test_discord_notification_uses_embed_with_thumbnail(self, post):
+        channel = self.create_discord_channel()
+        post.return_value.status_code = 204
+
+        success, error = send_notification(
+            channel,
+            title="🔔 방영 예정 알림 - Notification Anime",
+            body="**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+            image_url="https://images.example.com/notification-anime.jpg",
+        )
+
+        self.assertTrue(success)
+        self.assertEqual(error, "")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["allowed_mentions"], {"parse": []})
+        self.assertEqual(payload["embeds"][0]["title"], "🔔 방영 예정 알림 - Notification Anime")
+        self.assertEqual(
+            payload["embeds"][0]["thumbnail"],
+            {"url": "https://images.example.com/notification-anime.jpg"},
+        )
+
+    @patch("apprise.Apprise")
+    def test_apprise_delivery_receives_title_and_markdown_body(self, apprise_client):
+        client = apprise_client.return_value
+        client.add.return_value = True
+        client.notify.return_value = True
+
+        success, error = send_apprise_url(
+            "tgram://token/chat",
+            title="🔔 방영 예정 알림 - Notification Anime",
+            body="**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+        )
+
+        self.assertTrue(success)
+        self.assertEqual(error, "")
+        client.notify.assert_called_once()
+        self.assertEqual(
+            client.notify.call_args.kwargs["title"],
+            "🔔 방영 예정 알림 - Notification Anime",
+        )
+        self.assertEqual(client.notify.call_args.kwargs["body_format"].value, "markdown")
+
+    @patch("apps.notifications.sender.httpx.post")
+    def test_slack_notification_uses_header_and_accessory_image(self, post):
+        config, label = validate_channel_config(
+            NotificationChannel.Provider.SLACK,
+            {"webhook_url": "https://hooks.slack.com/services/TEAM/BOT/abcdefghijklmnopqrstuvwxyz"},
+        )
+        channel = NotificationChannel(
+            user=self.user,
+            name="Slack",
+            provider=NotificationChannel.Provider.SLACK,
+            destination_label=label,
+        )
+        channel.set_config(config)
+        channel.save()
+        post.return_value.status_code = 200
+
+        success, error = send_notification(
+            channel,
+            title="🔔 방영 예정 알림 - Notification Anime",
+            body="**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+            image_url="https://images.example.com/notification-anime.jpg",
+        )
+
+        self.assertTrue(success)
+        self.assertEqual(error, "")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["text"], "🔔 방영 예정 알림 - Notification Anime")
+        self.assertEqual(payload["blocks"][0]["text"]["text"], payload["text"])
+        self.assertEqual(payload["blocks"][1]["text"]["text"], "*Notification Anime*의 에피소드 4가 오늘 23:56에 방영될 예정이에요.")
+        self.assertEqual(
+            payload["blocks"][1]["accessory"]["image_url"],
+            "https://images.example.com/notification-anime.jpg",
+        )
+
+    @patch("apps.notifications.sender.httpx.post")
+    def test_ntfy_notification_uses_title_markdown_and_attachment(self, post):
+        config, label = validate_channel_config(
+            NotificationChannel.Provider.NTFY,
+            {"server_url": "https://ntfy.sh", "topic": "plot_updates", "token": "tk_secret"},
+        )
+        channel = NotificationChannel(
+            user=self.user,
+            name="ntfy",
+            provider=NotificationChannel.Provider.NTFY,
+            destination_label=label,
+        )
+        channel.set_config(config)
+        channel.save()
+        post.return_value.status_code = 200
+
+        success, error = send_notification(
+            channel,
+            title="🔔 방영 예정 알림 - Notification Anime",
+            body="**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+            image_url="https://images.example.com/notification-anime.jpg",
+        )
+
+        self.assertTrue(success)
+        self.assertEqual(error, "")
+        self.assertEqual(post.call_args.args[0], "https://ntfy.sh")
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer tk_secret"})
+        self.assertEqual(
+            post.call_args.kwargs["json"],
+            {
+                "topic": "plot_updates",
+                "title": "🔔 방영 예정 알림 - Notification Anime",
+                "message": "**Notification Anime**의 에피소드 4가 오늘 23:56에 방영될 예정이에요.",
+                "markdown": True,
+                "attach": "https://images.example.com/notification-anime.jpg",
+            },
+        )
 
     @patch("apps.notifications.delivery.refresh_release_events_for_user")
     def test_worker_refreshes_stale_calendar_for_users_with_enabled_rules(self, refresh):

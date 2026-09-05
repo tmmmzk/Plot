@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Max, Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
@@ -49,7 +49,7 @@ def export_user_data(user) -> dict[str, Any]:
     preferences = get_user_preferences(user)
     entries = list(
         TrackingEntry.objects.filter(user=user)
-        .select_related("media")
+        .select_related("media", "parent_entry")
         .prefetch_related(
             Prefetch("episode_watches", queryset=EpisodeWatch.objects.order_by("id"), to_attr="export_episode_watches"),
             Prefetch("events", queryset=TrackingEvent.objects.order_by("occurred_at", "id"), to_attr="export_events"),
@@ -100,6 +100,7 @@ def export_user_data(user) -> dict[str, Any]:
                 "season_number": entry.season_number,
                 "season_title": entry.season_title,
                 "season_poster_url": entry.season_poster_url,
+                "parent_playthrough": entry.parent_entry.playthrough if entry.parent_entry_id else None,
                 "status": entry.status,
                 "progress": float(entry.progress),
                 "total": entry.total,
@@ -348,6 +349,7 @@ def import_user_data(
     event_count = 0
     status_values = {value for value, _ in TrackingEntry.Status.choices}
     tracking_keys: set[tuple[int, int | None, int]] = set()
+    pending_parent_links: list[tuple[int, int, int]] = []
     for raw_tracking in tracking_data:
         item = _mapping(raw_tracking, "기록")
         media_ref = _string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
@@ -372,6 +374,7 @@ def import_user_data(
         ).first() or TrackingEntry(user=user, media=media, season_number=season_number, playthrough=playthrough)
         entry.season_title = _string(item.get("season_title"), "시즌 제목", maximum=255)
         entry.season_poster_url = _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048)
+        entry.parent_entry = None
         entry.status = status
         entry.progress = _decimal(item.get("progress", 0), "진행도")
         entry.total = _integer(item.get("total"), "전체 분량", minimum=0, optional=True)
@@ -387,6 +390,13 @@ def import_user_data(
         except ValidationError as exc:
             raise HttpError(400, "기록 데이터가 올바르지 않습니다") from exc
         entry.save()
+        if media.media_type == MediaItem.MediaType.TV and season_number is not None:
+            parent_playthrough = _integer(
+                item.get("parent_playthrough") or playthrough,
+                "상위 기록 회차",
+                minimum=1,
+            )
+            pending_parent_links.append((entry.pk, media.pk, parent_playthrough))
         _save_original_timestamps(
             entry,
             created_at=_datetime(item.get("created_at"), "기록 생성 시각"),
@@ -430,6 +440,88 @@ def import_user_data(
             if occurred_at is not None:
                 TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)
             event_count += 1
+
+    claimed_parent_ids: set[int] = set()
+    next_parent_playthroughs: dict[int, int] = {}
+    for entry_id, media_id, parent_playthrough in pending_parent_links:
+        entry = TrackingEntry.objects.select_related("media").get(pk=entry_id)
+        parent = TrackingEntry.objects.filter(
+            user=user,
+            media_id=media_id,
+            season_number__isnull=True,
+            playthrough=parent_playthrough,
+        ).first()
+        if (
+            parent is None
+            or parent.id in claimed_parent_ids
+            or parent.season_entries.exists()
+        ):
+            parent = (
+                TrackingEntry.objects.filter(
+                    user=user,
+                    media_id=media_id,
+                    season_number__isnull=True,
+                    season_entries__isnull=True,
+                )
+                .exclude(id__in=claimed_parent_ids)
+                .order_by("playthrough", "id")
+                .first()
+            )
+        if parent is None:
+            if media_id not in next_parent_playthroughs:
+                next_parent_playthroughs[media_id] = (
+                    TrackingEntry.objects.filter(
+                        user=user,
+                        media_id=media_id,
+                        season_number__isnull=True,
+                    ).aggregate(value=Max("playthrough"))["value"]
+                    or 0
+                )
+            next_parent_playthroughs[media_id] += 1
+            parent = TrackingEntry.objects.create(
+                user=user,
+                media_id=media_id,
+                playthrough=next_parent_playthroughs[media_id],
+                status=entry.status,
+                progress=entry.progress,
+                total=entry.total,
+                score=entry.score,
+                repeats=entry.repeats,
+                started_on=entry.started_on,
+                finished_on=entry.finished_on,
+                started_on_unknown=entry.started_on_unknown,
+                finished_on_unknown=entry.finished_on_unknown,
+                notes=entry.notes,
+            )
+        else:
+            parent.status = entry.status
+            parent.progress = entry.progress
+            parent.total = entry.total
+            parent.score = entry.score
+            parent.repeats = entry.repeats
+            parent.started_on = entry.started_on
+            parent.finished_on = entry.finished_on
+            parent.started_on_unknown = entry.started_on_unknown
+            parent.finished_on_unknown = entry.finished_on_unknown
+            parent.notes = entry.notes
+            parent.save(
+                update_fields=[
+                    "status",
+                    "progress",
+                    "total",
+                    "score",
+                    "repeats",
+                    "started_on",
+                    "finished_on",
+                    "started_on_unknown",
+                    "finished_on_unknown",
+                    "notes",
+                    "updated_at",
+                ]
+            )
+        entry.parent_entry = parent
+        entry.save(update_fields=["parent_entry", "updated_at"])
+        claimed_parent_ids.add(parent.id)
 
     return {
         "media_count": len(media_by_ref),

@@ -1,5 +1,14 @@
 /* Statistics summaries, rankings, charts, and completion timeline. */
 
+.statsPage .pageHeading h1 {
+  font-size: clamp(32px, 3.3vw, 38px);
+  line-height: 1.4;
+}
+
+.statsPageHeadingNumber {
+  color: var(--accent-strong);
+}
+
 .statsPanelsStack {
   display: grid;
   gap: 18px;
@@ -28,8 +37,8 @@
 
 .statsPanelsSummaryCard > span {
   color: var(--muted, #727272);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .statsPanelsSummaryCard strong {
@@ -46,6 +55,16 @@
   color: var(--muted, #727272);
   font-size: 14px;
   font-weight: 500;
+}
+
+.statsPanelsSummaryValue {
+  display: grid;
+  gap: 6px;
+}
+
+.statsPanelsSummaryCard .statsPanelsSummaryDetail {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .statsActivityPanel {
@@ -298,6 +317,17 @@
   min-width: 0;
 }
 
+.statsPanelsRankingTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statsPanelsRankingTitle strong {
+  min-width: 0;
+}
+
 .statsPanelsRankingCopy strong {
   overflow: hidden;
   color: var(--text, #111);
@@ -324,6 +354,41 @@
   text-align: center;
 }
 
+.statsRankingMore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--control);
+  color: var(--black);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.statsRankingMore:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.statsRankingMore:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.statsRankingDialog {
+  width: min(640px, 100%);
+}
+
+@media (min-width: 701px) {
+  .statsRankingMore {
+    justify-self: center;
+    width: fit-content;
+  }
+}
+
 .statsCompletedTimeline {
   position: relative;
   display: grid;
@@ -344,10 +409,23 @@
 }
 
 .statsCompletedTimelineEvent {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--space-8) minmax(0, 1fr);
   align-items: start;
   min-width: 0;
+}
+
+.statsCompletedTimelineEvent.isLast::after {
+  position: absolute;
+  top: calc(var(--space-3) / 2);
+  right: auto;
+  bottom: 0;
+  left: calc(50% - 1px);
+  z-index: 1;
+  width: 2px;
+  background: var(--panel);
+  content: "";
 }
 
 .statsCompletedMonthHeader,
@@ -421,11 +499,24 @@
   grid-template-columns: var(--space-8) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
   min-width: 0;
   min-height: 128px;
   padding: var(--space-2);
+  border: 0;
   border-radius: var(--radius);
   background: var(--background);
+  color: var(--text);
+  text-align: left;
+}
+
+.statsCompletedRecordCard:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.statsCompletedRecordCard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .statsCompletedRecordCard .statsPanelsPoster {
@@ -448,13 +539,23 @@
   min-width: 0;
 }
 
-.statsCompletedRecordIdentity strong {
-  overflow: hidden;
+.statsCompletedRecordTitle {
+  min-width: 0;
+}
+
+.statsCompletedRecordTitle strong {
+  display: block;
+  min-width: 0;
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.statsCompletedRecordTitle .posterSeasonBadge {
+  display: inline-block;
+  vertical-align: 1px;
 }
 
 .statsCompletedRecordCard time {
@@ -511,15 +612,6 @@
 
   .statsCompletedRecordCopy {
     min-height: var(--space-10);
-  }
-
-  .statsCompletedRecordIdentity strong {
-    display: -webkit-box;
-    line-height: 1.35;
-    text-overflow: initial;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 }
 

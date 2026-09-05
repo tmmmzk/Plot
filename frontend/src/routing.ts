@@ -204,11 +204,11 @@ export function useScreenNavigation() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const navigate = useCallback((next: Screen, replace = false) => {
+  const navigate = useCallback((next: Screen, replace = false, options?: { preserveScroll?: boolean }) => {
     const method = replace ? "replaceState" : "pushState";
     window.history[method]({ screen: next }, "", screenPath(next));
     setScreen(next);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!options?.preserveScroll) window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
   return { navigate, screen };

@@ -698,7 +698,7 @@
 
   .detailPrimary,
   .detailAside {
-    gap: 24px;
+    gap: 16px;
   }
 
   .factsSection {
@@ -870,6 +870,22 @@
     display: none;
   }
 
+  .statsCompletedTimelineEvent.isLast::after {
+    left: -18px;
+  }
+
+  .statsCompletedTimeline:not(.isExpanded) > .statsCompletedTimelineEvent:nth-of-type(6)::after {
+    position: absolute;
+    top: calc(var(--space-3) / 2);
+    right: auto;
+    bottom: 0;
+    left: -18px;
+    z-index: 1;
+    width: 2px;
+    background: var(--panel);
+    content: "";
+  }
+
   .statsTimelineMore {
     position: relative;
     z-index: 2;
@@ -919,6 +935,12 @@
   .bootScreen {
     min-height: 100dvh;
     padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .authScreen {
+    min-height: 100svh;
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
   }
 
   .toastViewport {

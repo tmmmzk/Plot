@@ -261,6 +261,13 @@ export type MediaMetadata = {
   progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
 };
 
+export type NextRelease = {
+  season_number: number | null;
+  episode_number: number;
+  precision: "datetime" | "date";
+  airs_at: string;
+};
+
 export type LibraryItem = {
   id: number;
   media_id: number;
@@ -287,8 +294,10 @@ export type LibraryItem = {
   provider: string;
   provider_id: string;
   season_number: number | null;
+  parent_entry_id: number | null;
   season_title: string;
   season_poster_url: string;
+  next_release: NextRelease | null;
   synced_season_count?: number;
 } & MediaMetadata;
 
@@ -316,8 +325,10 @@ export type LibrarySummary = Pick<
   | "provider"
   | "provider_id"
   | "season_number"
+  | "parent_entry_id"
   | "season_title"
   | "season_poster_url"
+  | "duration_minutes"
   | "media_status"
   | "release_date"
   | "progress_unit"

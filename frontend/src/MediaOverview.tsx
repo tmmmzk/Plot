@@ -2,11 +2,12 @@ import { FontAwesomeIcon } from "./ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatHourValue, normalizeCommunityScore, providerNames } from "./media";
+import { formatHourValue, getMediaTypeLabel, getRelationLabel, normalizeCommunityScore, providerNames } from "./media";
 import { DialogFrame } from "./DialogFrame";
 import { DragScrollRail } from "./DragScrollRail";
-import type { CharacterCredit, LibraryItem, MediaMetadata } from "./types";
+import type { CharacterCredit, LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "./types";
 import { IconButton } from "./ui";
+import { usePosterPalette } from "./usePosterPalette";
 
 const characterRoleLabels: Record<string, string> = {
   MAIN: "Main",
@@ -32,6 +33,7 @@ export function MediaHero({
   title: string;
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const genreStyle = usePosterPalette(metadata.genres.length ? posterUrl || metadata.backdrop_url : "");
   const hasBackdrop = Boolean(metadata.backdrop_url);
   const visibleGenres = metadata.genres.slice(0, 5);
   const hiddenGenreCount = metadata.genres.length - visibleGenres.length;
@@ -56,7 +58,7 @@ export function MediaHero({
             {originalTitle && <p className="originalTitle">{originalTitle}</p>}
           </div>
           {!!metadata.genres.length && (
-            <div className="genreList">
+            <div className="genreList" style={genreStyle}>
               {visibleGenres.map((genre) => <span key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && <span className="genreOverflow" title={metadata.genres.slice(5).join(", ")}>+{hiddenGenreCount}</span>}
             </div>
@@ -179,8 +181,8 @@ export function hasGameTimeToBeat(metadata: MediaMetadata) {
 
 export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
   const metrics: Array<readonly [string, number | null]> = [
-    ["메인 스토리", metadata.time_to_beat_hastily_hours],
-    ["메인 + 부가", metadata.time_to_beat_normally_hours],
+    ["빠른 클리어", metadata.time_to_beat_hastily_hours],
+    ["일반 플레이", metadata.time_to_beat_normally_hours],
     ["100% 완료", metadata.time_to_beat_completely_hours]
   ];
   const availableMetrics = metrics.filter((metric): metric is readonly [string, number] => metric[1] !== null);
@@ -229,6 +231,38 @@ export function CharacterSection({ characters }: { characters: CharacterCredit[]
         ))}
       </DragScrollRail>
     </section>
+  );
+}
+
+export function RelatedMediaRail({
+  onOpenRelated,
+  preferences,
+  provider,
+  related
+}: {
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
+  provider: string;
+  related: RelatedMedia[];
+}) {
+  return (
+    <div className="structureBlock">
+      <DragScrollRail className="relatedMediaRail" heading={<h2>추천 및 연관 작품</h2>} headingClassName="structureHeading" itemCount={related.length} label="추천 및 연관 작품">
+        {related.map((item) => preferences.related_link_behavior === "external" ? (
+          <a className="relatedMediaCard" href={item.external_url || undefined} key={`${item.media_type}:${item.id}`} rel="noreferrer" target="_blank">
+            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+            <strong>{item.title}</strong>
+            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+          </a>
+        ) : (
+          <button className="relatedMediaCard" key={`${item.media_type}:${item.id}`} onClick={() => onOpenRelated(item, provider)} type="button">
+            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+            <strong>{item.title}</strong>
+            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+          </button>
+        ))}
+      </DragScrollRail>
+    </div>
   );
 }
 

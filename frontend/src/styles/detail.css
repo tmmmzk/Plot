@@ -195,8 +195,8 @@
   min-height: 23px;
   padding: var(--space-half) var(--space-1);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--genre) 12%, var(--background));
-  color: var(--accent-strong);
+  background: var(--genre-background, color-mix(in srgb, var(--genre) 12%, var(--background)));
+  color: var(--genre-foreground, var(--accent-strong));
   font-size: var(--detail-font-label);
   font-weight: 600;
   line-height: 1;
@@ -346,7 +346,6 @@ button.heroScoreCard.personal:focus-visible {
   -webkit-backdrop-filter: blur(12px);
 }
 
-.detailRefreshNotice,
 .detailStateNotice {
   display: grid;
   gap: var(--space-1);
@@ -414,28 +413,25 @@ button.heroScoreCard.personal:focus-visible {
 
 .detailAside {
   min-width: 0;
+  display: grid;
+  gap: var(--space-2);
 }
 
 .catalogDetailBody {
   padding-top: var(--space-4);
 }
 
-.catalogDetailBody.hasTimeToBeat {
+.catalogDetailBody.hasOverviewContent {
   grid-template-columns: minmax(0, 1fr) minmax(288px, 340px);
   align-items: start;
 }
 
-.catalogDetailBody.hasTimeToBeat > .catalogDetailPrimary {
+.catalogDetailBody.hasOverviewContent > .catalogDetailPrimary {
   grid-column: 1;
 }
 
-.catalogDetailBody.hasTimeToBeat > .detailAside {
+.catalogDetailBody.hasOverviewContent > .detailAside {
   grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.catalogDetailBody.hasTimeToBeat > .charactersSection {
-  grid-column: 1;
 }
 
 .catalogDetailPrimary {
@@ -515,6 +511,25 @@ button.heroScoreCard.personal:focus-visible {
   padding: var(--space-2);
   border-radius: var(--detail-card-radius);
   background: var(--detail-card-surface);
+}
+
+.nextReleaseContent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.nextReleaseContent strong {
+  color: var(--black);
+  font-size: var(--detail-font-body);
+  font-weight: 550;
+}
+
+.nextReleaseContent time {
+  color: var(--muted);
+  font-size: var(--detail-font-body);
 }
 
 .charactersSection {
@@ -824,6 +839,10 @@ button.heroScoreCard.personal:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
+}
+
+.recordCard header.recordCardSeasonHeading {
+  justify-content: flex-start;
 }
 
 .recordCard > header > strong {

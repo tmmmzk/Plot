@@ -83,6 +83,62 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(result.removed_event_count, 1)
         self.assertTrue(ReleaseScheduleSync.objects.filter(media=self.media, source="anilist").exists())
 
+    @patch("apps.media.releases.fetch_anilist_airing_schedules")
+    def test_anilist_sync_reconciles_provider_id_changes(self, fetch_schedules):
+        now = timezone.now()
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="old-episode-id",
+            episode_number=1,
+            airs_at=now + timedelta(days=2),
+        )
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="another-old-episode-id",
+            episode_number=1,
+            airs_at=now + timedelta(days=2),
+        )
+        airing_at = now + timedelta(days=3)
+        fetch_schedules.return_value = {
+            163793: {
+                "episodes": 1,
+                "nodes": [{"id": 2001, "episode": 1, "airingAt": int(airing_at.timestamp())}],
+            }
+        }
+
+        result = sync_anilist_release_events([self.media])
+
+        events = list(ReleaseEvent.objects.filter(media=self.media))
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].source_event_id, "2001")
+        self.assertEqual(events[0].episode_number, 1)
+        self.assertEqual(events[0].airs_at, datetime.fromtimestamp(int(airing_at.timestamp()), tz=UTC))
+        self.assertEqual(result.removed_event_count, 1)
+
+    @patch("apps.media.api.enrich_media_for_detail")
+    def test_library_detail_includes_next_release_for_airing_anime(self, enrich_detail):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        airing_at = timezone.now() + timedelta(days=2)
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="next-episode",
+            episode_number=4,
+            airs_at=airing_at,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(f"/api/media/library/{self.entry.id}")
+
+        self.assertEqual(response.status_code, 200)
+        next_release = response.json()["next_release"]
+        self.assertEqual(next_release["episode_number"], 4)
+        self.assertEqual(next_release["precision"], "datetime")
+        enrich_detail.assert_called_once()
+
     @patch("apps.media.releases.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(
@@ -339,6 +395,37 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(payload["events"][0]["entry_id"], self.entry.id)
         self.assertEqual(payload["events"][0]["kind"], "episode")
         self.assertEqual(payload["events"][0]["episode_number"], 11)
+
+    def test_calendar_api_deduplicates_episode_rows(self):
+        old_event = ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="old-episode-id",
+            episode_number=1,
+            airs_at=datetime(2026, 7, 22, 12, 30, tzinfo=UTC),
+        )
+        latest_event = ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="latest-episode-id",
+            episode_number=1,
+            airs_at=datetime(2026, 7, 22, 13, 30, tzinfo=UTC),
+        )
+        ReleaseScheduleSync.objects.create(
+            media=self.media,
+            source="anilist",
+            refreshed_at=timezone.now(),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get("/api/media/calendar?start=2026-07-01&end=2026-08-01")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        events = [item for item in payload["events"] if item["media_id"] == self.media.id]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["id"], latest_event.id)
+        self.assertNotEqual(events[0]["id"], old_event.id)
 
     @patch("apps.media.api.refresh_release_events_for_user")
     def test_calendar_refresh_api_returns_sync_summary(self, refresh):

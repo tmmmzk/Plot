@@ -82,7 +82,6 @@ docker compose ps
 | AniList | 애니메이션, 만화 | 없음 |
 | IGDB | 게임 | Client ID와 Client Secret 또는 액세스 토큰 |
 | Kakao Books | 도서 | REST API 키 |
-| Naver Books | 도서 | Client ID와 Client Secret |
 | Open Library | 도서 | 없음 |
 | 국립중앙도서관 | 도서 | 인증키 |
 

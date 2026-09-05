@@ -54,7 +54,6 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
         return "stable"
     if media_type in STATIC_MEDIA_TYPES or provider_key in {
         "kakao-books",
-        "naver-books",
         "national-library-korea",
         "open-library",
     }:

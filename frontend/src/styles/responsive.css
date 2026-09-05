@@ -38,13 +38,12 @@
 
 @media (max-width: 1080px) {
   .libraryDetailBody,
-  .catalogDetailBody.hasTimeToBeat {
+  .catalogDetailBody.hasOverviewContent {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .catalogDetailBody.hasTimeToBeat > .detailAside {
+  .catalogDetailBody.hasOverviewContent > .detailAside {
     grid-column: 1;
-    grid-row: auto;
   }
 }
 

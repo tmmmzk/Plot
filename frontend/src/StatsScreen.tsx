@@ -25,7 +25,10 @@ const statsStatusColors: Record<TrackingStatus, string> = {
   dropped: "#a68383"
 };
 
-export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
+export function StatsScreen({ library, onOpenDetail, preferences, trackingEntries }: { library: LibrarySummary[]; onOpenDetail: (entryId: number, entry?: LibrarySummary) => void; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
+  const recordedMinutes = trackingEntries.reduce((sum, item) => sum + recordedMinutesForEntry(item), 0);
+  const workCount = library.length.toLocaleString(preferences.locale);
+  const minutes = Math.round(recordedMinutes).toLocaleString(preferences.locale);
   const scored = library.filter((item) => item.score !== null);
   const mediaRatio = mediaTypes
     .map((type) => ({ key: type.value, name: type.label, value: library.filter((item) => item.media_type === type.value).length }))
@@ -51,7 +54,15 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
 
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
-      <PageHeading title="통계" />
+      <PageHeading
+        title={
+          <>
+            <span className="statsPageHeadingNumber">{workCount}</span>개의 작품과
+            <br />
+            <span className="statsPageHeadingNumber">{minutes}</span>분을 함께했어요
+          </>
+        }
+      />
       <StatsSummaryCards library={library} />
       <StatsActivityHeatmap preferences={preferences} />
 
@@ -69,9 +80,19 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
       <StatsPanels
         getMediaTypeLabel={getMediaTypeLabel}
         library={library}
+        onOpenDetail={onOpenDetail}
         preferences={preferences}
         trackingEntries={trackingEntries}
       />
     </section>
   );
+}
+
+function recordedMinutesForEntry(item: LibrarySummary) {
+  const progress = Number.isFinite(item.progress) ? Math.max(item.progress, 0) : 0;
+  if (item.progress_unit === "hour") return progress * 60;
+  if (item.progress_unit === "item" || item.progress_unit === "episode") {
+    return progress * Math.max(item.duration_minutes ?? 0, 0);
+  }
+  return 0;
 }
