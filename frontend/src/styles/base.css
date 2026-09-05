@@ -109,6 +109,10 @@
   vertical-align: -0.125em;
 }
 
+.plotIcon[data-icon="star"] {
+  transform: translateY(-0.1em);
+}
+
 .plotIconSpin {
   animation: plotIconSpin 1s linear infinite;
 }
