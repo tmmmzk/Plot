@@ -372,11 +372,11 @@ export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: numb
   const trackingPrefix = item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1
     ? `${trackingNumber}회차 · `
     : "";
-  if (item.status === "completed") {
-    const completedPlaytime = item.media_type === "game" && item.progress > 0 ? ` · ${formatHours(item.progress)}` : "";
-    return `${trackingPrefix}${statusLabels.completed}${completedPlaytime}${item.score !== null ? ` · ${item.score}점` : ""}`;
-  }
-  return `${trackingPrefix}${getShortProgress(item)}`;
+  const completedPlaytime = item.status === "completed" && item.media_type === "game" && item.progress > 0
+    ? ` · ${formatHours(item.progress)}`
+    : "";
+  const score = item.score !== null ? ` · ${item.score}점` : "";
+  return `${trackingPrefix}${getShortProgress(item)}${completedPlaytime}${score}`;
 }
 
 export function getRecordSectionLabel(mediaType: string) {
@@ -386,13 +386,11 @@ export function getRecordSectionLabel(mediaType: string) {
 }
 
 export function getShortProgress(item: LibrarySummary) {
-  if (item.status === "planned" && item.progress === 0) {
-    return statusLabels.planned;
-  }
-  if (item.status === "completed") {
-    return "완료";
-  }
-  return getProgressText(item);
+  const status = getStatusLabel(item.status);
+  if (item.status === "planned" || item.status === "completed" || item.progress <= 0) return status;
+  const progress = getProgressText(item);
+  if (item.status === "paused" || item.status === "dropped") return `${status} · ${progress}`;
+  return progress;
 }
 
 export function getProgressPercent(item: LibrarySummary) {

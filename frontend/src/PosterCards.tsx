@@ -238,8 +238,9 @@ export function PosterTrackingSummary({ item, trackingNumber }: { item: LibraryS
     <>
       {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
       {item.status === "completed"
-        ? <>{statusLabels.completed}{completedPlaytime}{item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}</>
+        ? <>{statusLabels.completed}{completedPlaytime}</>
         : getShortProgress(item)}
+      {item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}
     </>
   );
 }
@@ -269,6 +270,7 @@ export function PosterProgressValue({ item }: { item: LibrarySummary }) {
           />
         </>
       )}
+      {item.score !== null && <><span>·</span><FontAwesomeIcon icon={faStar} /> <span>{item.score}</span></>}
     </span>
   );
 }
