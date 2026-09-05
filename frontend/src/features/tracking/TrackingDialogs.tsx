@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api";
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "../../types";
@@ -121,6 +122,7 @@ export function TrackingEditDialog({
   const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const initial = initialDraft(entry, createNew);
   if (isTopTVCreation && defaultSeason) {
     initial.total = defaultSeason.total === null ? "" : String(defaultSeason.total);
@@ -171,32 +173,53 @@ export function TrackingEditDialog({
       onDeleted(entry.id);
     }
   });
+  const cancelDelete = () => {
+    if (deleteMutation.isPending) return;
+    deleteMutation.reset();
+    setConfirmingDelete(false);
+  };
 
   return (
-    <DialogFrame className="trackingDialog" title={createNew ? "기록 추가" : "기록 편집"} onClose={onClose}>
-      <TrackingForm
-        deletePending={deleteMutation.isPending}
-        error={mutation.error?.message ?? deleteMutation.error?.message}
-        form={form}
-        initialFocus={initialFocus}
-        mediaType={entry.media_type}
-        pending={mutation.isPending}
-        preferences={preferences}
-        seasonField={isTopTVCreation ? seasonOptions.length ? (
-          <FormField className="trackingSeasonField" label="시즌">{(controlId) =>
-            <select className="formControl" id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
-              {seasonOptions.map((season) => (
-                <option key={season.number} value={season.number}>{season.title}</option>
-              ))}
-            </select>
-          }
-          </FormField>
-        ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
-        showDelete={!createNew}
-        submitDisabled={isTopTVCreation && seasonNumber === null}
-        onDelete={() => deleteMutation.mutate()}
-        onSubmit={() => mutation.mutate()}
-      />
+    <DialogFrame
+      className={confirmingDelete ? "destructiveActionDialog" : "trackingDialog"}
+      title={confirmingDelete ? "기록 삭제" : createNew ? "기록 추가" : "기록 편집"}
+      onClose={onClose}
+    >
+      {confirmingDelete ? (
+        <DestructiveActionConfirm
+          confirmLabel="기록 삭제"
+          subject={entry.title}
+          description={<>이 기록을 삭제하면 되돌릴 수 없습니다.{entry.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>}
+          error={deleteMutation.error?.message}
+          loading={deleteMutation.isPending}
+          loadingLabel="기록 삭제 중"
+          onCancel={cancelDelete}
+          onConfirm={() => deleteMutation.mutate()}
+        />
+      ) : (
+        <TrackingForm
+          error={mutation.error?.message}
+          form={form}
+          initialFocus={initialFocus}
+          mediaType={entry.media_type}
+          pending={mutation.isPending}
+          preferences={preferences}
+          seasonField={isTopTVCreation ? seasonOptions.length ? (
+            <FormField className="trackingSeasonField" label="시즌">{(controlId) =>
+              <select className="formControl" id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
+                {seasonOptions.map((season) => (
+                  <option key={season.number} value={season.number}>{season.title}</option>
+                ))}
+              </select>
+            }
+            </FormField>
+          ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
+          showDelete={!createNew}
+          submitDisabled={isTopTVCreation && seasonNumber === null}
+          onDelete={() => setConfirmingDelete(true)}
+          onSubmit={() => mutation.mutate()}
+        />
+      )}
     </DialogFrame>
   );
 }
@@ -249,7 +272,6 @@ export function AddTrackingDialog({
 }
 
 function TrackingForm({
-  deletePending = false,
   error,
   form,
   initialFocus = null,
@@ -262,7 +284,6 @@ function TrackingForm({
   submitDisabled = false,
   showDelete = false
 }: {
-  deletePending?: boolean;
   error?: string;
   form: ReturnType<typeof useTrackingDraft>;
   initialFocus?: "score" | null;
@@ -280,71 +301,71 @@ function TrackingForm({
   const maxProgress = draft.total === "" ? undefined : Math.max(Number(draft.total) || 0, 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit();
+    if (!pending && !submitDisabled) onSubmit();
   };
 
   return (
     <form className="trackingForm" onSubmit={submit}>
-      {seasonField}
-      <FormField className="trackingStatusField" label="상태">{(controlId) =>
-        <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
-          {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      }
-      </FormField>
-      <fieldset className="formField formFieldGroup trackingProgressField">
-        <legend className="formFieldLabel">{progressLabel(mediaType)}</legend>
-        <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
-          <input
-            aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
-            className="formControl"
-            inputMode={mediaType === "game" ? "decimal" : "numeric"}
-            max={maxProgress}
-            min={0}
-            step={mediaType === "game" ? "0.1" : "1"}
-            type="number"
-            value={draft.progress}
-            onChange={(event) => update("progress", event.target.value)}
-          />
-          {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" className="formControl" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
-        </span>
-      </fieldset>
-      <div className={isGame ? "trackingScoreRepeatRow scoreOnly" : "trackingScoreRepeatRow"}>
-        <FormField className="trackingScoreField" label="점수">{(controlId) =>
-          <input autoFocus={initialFocus === "score"} className="formControl" id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
+        {seasonField}
+        <FormField className="trackingStatusField" label="상태">{(controlId) =>
+          <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
+            {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
         }
         </FormField>
-        {!isGame && (
-          <FormField className="trackingRepeatField" label="회차">{(controlId) =>
-            <input aria-readonly="true" className="formControl" id={controlId} min={1} readOnly type="number" value={draft.repeats} />
+        <fieldset className="formField formFieldGroup trackingProgressField">
+          <legend className="formFieldLabel">{progressLabel(mediaType)}</legend>
+          <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
+            <input
+              aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}
+              className="formControl"
+              inputMode={mediaType === "game" ? "decimal" : "numeric"}
+              max={maxProgress}
+              min={0}
+              step={mediaType === "game" ? "0.1" : "1"}
+              type="number"
+              value={draft.progress}
+              onChange={(event) => update("progress", event.target.value)}
+            />
+            {!isGame && <><span aria-hidden="true">/</span><input aria-label="전체 진행량" className="formControl" min={0} placeholder="전체" type="number" value={draft.total} onChange={(event) => update("total", event.target.value)} /></>}
+          </span>
+        </fieldset>
+        <div className={isGame ? "trackingScoreRepeatRow scoreOnly" : "trackingScoreRepeatRow"}>
+          <FormField className="trackingScoreField" label="점수">{(controlId) =>
+            <input autoFocus={initialFocus === "score"} className="formControl" id={controlId} max={10} min={0} placeholder="0 - 10" step="0.1" type="number" value={draft.score} onChange={(event) => update("score", event.target.value)} />
           }
           </FormField>
-        )}
-      </div>
-      <DateField
-        label="시작 날짜"
-        locale={preferences.locale}
-        unknown={draft.startedOnUnknown}
-        value={draft.startedOn}
-        onChange={(value) => { update("startedOn", value); update("startedOnUnknown", false); }}
-        onUnknown={(checked) => { update("startedOnUnknown", checked); if (checked) update("startedOn", ""); }}
-      />
-      <DateField
-        label="종료 날짜"
-        locale={preferences.locale}
-        unknown={draft.finishedOnUnknown}
-        value={draft.finishedOn}
-        onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
-        onUnknown={(checked) => { update("finishedOnUnknown", checked); if (checked) update("finishedOn", ""); }}
-      />
-      <FormField className="notesField" label="노트">{(controlId) =>
-        <textarea className="formControl" id={controlId} rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
-      }
-      </FormField>
+          {!isGame && (
+            <FormField className="trackingRepeatField" label="회차">{(controlId) =>
+              <input aria-readonly="true" className="formControl" id={controlId} min={1} readOnly type="number" value={draft.repeats} />
+            }
+            </FormField>
+          )}
+        </div>
+        <DateField
+          label="시작 날짜"
+          locale={preferences.locale}
+          unknown={draft.startedOnUnknown}
+          value={draft.startedOn}
+          onChange={(value) => { update("startedOn", value); update("startedOnUnknown", false); }}
+          onUnknown={(checked) => { update("startedOnUnknown", checked); if (checked) update("startedOn", ""); }}
+        />
+        <DateField
+          label="종료 날짜"
+          locale={preferences.locale}
+          unknown={draft.finishedOnUnknown}
+          value={draft.finishedOn}
+          onChange={(value) => { update("finishedOn", value); update("finishedOnUnknown", false); }}
+          onUnknown={(checked) => { update("finishedOnUnknown", checked); if (checked) update("finishedOn", ""); }}
+        />
+        <FormField className="notesField" label="노트">{(controlId) =>
+          <textarea className="formControl" id={controlId} rows={5} value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
+        }
+        </FormField>
       {error && <Notice className="formError" state="error">{error}</Notice>}
       <div className="trackingActions">
         {showDelete && (
-          <ActionButton className="deleteButton" loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} size="large" type="button">
+          <ActionButton className="deleteButton" disabled={pending} onClick={onDelete} size="large" type="button">
             <FontAwesomeIcon icon={faTrashCan} />기록 삭제
           </ActionButton>
         )}

@@ -271,15 +271,12 @@ function ManagedUserDialog({
   updatePending: boolean;
 }) {
   const [view, setView] = useState<"manage" | "password">("manage");
-  const [direction, setDirection] = useState<"forward" | "backward" | null>(null);
 
   const openPassword = () => {
     onOpenPassword();
-    setDirection("forward");
     setView("password");
   };
   const openManage = () => {
-    setDirection("backward");
     setView("manage");
   };
 
@@ -291,7 +288,7 @@ function ManagedUserDialog({
       onClose={onClose}
       title={view === "manage" ? "사용자 관리" : `${target.username} 비밀번호 재설정`}
     >
-      <div className={`managedUserDialogStage${direction ? ` is-${direction}` : ""}`} key={view}>
+      <div className="managedUserDialogStage" key={view}>
         {view === "manage" ? (
           <ManagedUserEditForm
             currentUser={currentUser}

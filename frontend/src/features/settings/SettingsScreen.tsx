@@ -25,6 +25,8 @@ import {
   updateProvider,
   uploadAvatar
 } from "../../api";
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { UserAvatar } from "../../components/layout/AppChrome";
 import {
   getMediaTypeLabel,
@@ -81,6 +83,7 @@ export function SettingsScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const [profileReauthOpen, setProfileReauthOpen] = useState(false);
+  const [cacheDeleteConfirmOpen, setCacheDeleteConfirmOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const dataImportInputRef = useRef<HTMLInputElement>(null);
   const providersQuery = useQuery({ queryKey: ["providers"], queryFn: listProviders, enabled: user.is_staff && activeTab === "providers" });
@@ -180,6 +183,7 @@ export function SettingsScreen({
       queryClient.removeQueries({ queryKey: ["search"] });
       queryClient.removeQueries({ queryKey: ["catalog"] });
       queryClient.removeQueries({ queryKey: ["media-structure"] });
+      setCacheDeleteConfirmOpen(false);
     }
   });
   const dataExportMutation = useMutation({
@@ -422,7 +426,7 @@ export function SettingsScreen({
                   <p>검색 결과와 검색 중 불러온 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에 저장됩니다.</p>
                   <p>삭제해도 라이브러리 작품용으로 서버에 보관된 이미지는 유지됩니다. 서버의 공용 임시 이미지 캐시는 관리자 계정에서만 함께 삭제됩니다.</p>
                 </div>
-                <ActionButton className="cacheClearButton" loading={cacheClearMutation.isPending} onClick={() => cacheClearMutation.mutate()} type="button">
+                <ActionButton className="cacheClearButton" loading={cacheClearMutation.isPending} onClick={() => { cacheClearMutation.reset(); setCacheDeleteConfirmOpen(true); }} type="button">
                   <FontAwesomeIcon icon={faTrashCan} />{cacheClearMutation.isPending ? "삭제 중" : "캐시 삭제"}
                 </ActionButton>
                 {cacheClearMutation.error && <Notice state="error">{cacheClearMutation.error.message}</Notice>}
@@ -447,6 +451,19 @@ export function SettingsScreen({
           }}
           username={user.email || user.username}
         />
+      )}
+      {cacheDeleteConfirmOpen && (
+        <DialogFrame className="destructiveActionDialog" onClose={() => setCacheDeleteConfirmOpen(false)} title="캐시 삭제">
+          <DestructiveActionConfirm
+            confirmLabel="캐시 삭제"
+            description={<>검색 결과와 임시 이미지를 삭제합니다. 다음 검색과 화면 로딩 시 필요한 정보를 다시 불러옵니다.</>}
+            error={cacheClearMutation.error?.message}
+            loading={cacheClearMutation.isPending}
+            loadingLabel="캐시 삭제 중"
+            onCancel={() => { cacheClearMutation.reset(); setCacheDeleteConfirmOpen(false); }}
+            onConfirm={() => cacheClearMutation.mutate()}
+          />
+        </DialogFrame>
       )}
     </section>
   );

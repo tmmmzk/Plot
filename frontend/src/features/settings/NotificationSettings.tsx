@@ -19,6 +19,7 @@ import {
   updateNotificationChannel,
   updateNotificationRule
 } from "../../api";
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { mediaTypeLabels } from "../../lib/media";
 import type {
@@ -327,6 +328,7 @@ export default function NotificationSettings() {
       {selectedChannel && (
         <NotificationChannelDialog
           channel={selectedChannel}
+          deleteError={deleteChannelMutation.variables === selectedChannel.id ? deleteChannelMutation.error : null}
           deletePending={deleteChannelMutation.isPending && deleteChannelMutation.variables === selectedChannel.id}
           mediaOptions={mediaOptions}
           rule={selectedRule}
@@ -335,9 +337,7 @@ export default function NotificationSettings() {
           testPending={testMutation.isPending && testMutation.variables === selectedChannel.id}
           togglePending={toggleMutation.isPending && toggleMutation.variables?.channelId === selectedChannel.id}
           onClose={() => setSelectedChannelId(null)}
-          onDelete={() => {
-            if (window.confirm(`'${selectedChannel.name}' 알림을 삭제할까요?`)) deleteChannelMutation.mutate(selectedChannel.id);
-          }}
+          onDelete={() => deleteChannelMutation.mutate(selectedChannel.id)}
           onSave={(rulePatch) => {
             if (!selectedRule) return;
             saveMutation.mutate({ channelId: selectedChannel.id, ruleId: selectedRule.id, rulePatch });
@@ -545,6 +545,7 @@ function NotificationChannelCreateDialog({
 
 function NotificationChannelDialog({
   channel,
+  deleteError,
   deletePending,
   mediaOptions,
   onClose,
@@ -559,6 +560,7 @@ function NotificationChannelDialog({
   togglePending
 }: {
   channel: NotificationChannel;
+  deleteError: Error | null;
   deletePending: boolean;
   mediaOptions: LibrarySummary[];
   onClose: () => void;
@@ -573,39 +575,59 @@ function NotificationChannelDialog({
   togglePending: boolean;
 }) {
   const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? scheduleDraft(rule) : null);
-  useEffect(() => setSchedule(rule ? scheduleDraft(rule) : null), [rule]);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  useEffect(() => {
+    setSchedule(rule ? scheduleDraft(rule) : null);
+    setConfirmingDelete(false);
+  }, [channel.id, rule]);
   const pending = deletePending || savePending || testPending || togglePending;
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (!schedule || !scheduleDraftIsComplete(schedule)) return;
+    if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
 
   return (
-    <DialogFrame className="notificationDialog" onClose={onClose} title="알림 관리">
-      <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
-        <div className="notificationDialogIdentity">
-          <div>
-            <strong>{channel.name}</strong>
-            <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
+    <DialogFrame
+      className={confirmingDelete ? "destructiveActionDialog" : "notificationDialog"}
+      onClose={onClose}
+      title={confirmingDelete ? "알림 삭제" : "알림 관리"}
+    >
+      {confirmingDelete ? (
+        <DestructiveActionConfirm
+          confirmLabel="알림 삭제"
+          subject={channel.name}
+          description="채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다."
+          error={deleteError?.message}
+          loading={deletePending}
+          loadingLabel="알림 삭제 중"
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={onDelete}
+        />
+      ) : (
+        <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
+          <div className="notificationDialogIdentity">
+            <div>
+              <strong>{channel.name}</strong>
+              <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
+            </div>
+            <Switch
+              checked={channel.enabled && (rule?.enabled ?? true)}
+              disabled={pending || !rule}
+              label={`${channel.name} 활성화`}
+              onChange={(event) => onToggle(event.target.checked)}
+            />
           </div>
-          <Switch
-            checked={channel.enabled && (rule?.enabled ?? true)}
-            disabled={pending || !rule}
-            label={`${channel.name} 활성화`}
-            onChange={(event) => onToggle(event.target.checked)}
-          />
-        </div>
-        {schedule ? (
-          <ScheduleFields
-            draft={schedule}
-            mediaOptions={mediaOptions}
-            setDraft={(update) => setSchedule((current) => current ? update(current) : current)}
-          />
-        ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
+          {schedule ? (
+            <ScheduleFields
+              draft={schedule}
+              mediaOptions={mediaOptions}
+              setDraft={(update) => setSchedule((current) => current ? update(current) : current)}
+            />
+          ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
         {saveError && <Notice state="error">{saveError.message}</Notice>}
         <div className="notificationDialogActions">
-          <ActionButton className="notificationDeleteButton" disabled={pending} loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} type="button">
+          <ActionButton className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">
             <FontAwesomeIcon icon={faTrashCan} />삭제
           </ActionButton>
           <div>
@@ -617,7 +639,8 @@ function NotificationChannelDialog({
             </ActionButton>
           </div>
         </div>
-      </form>
+        </form>
+      )}
     </DialogFrame>
   );
 }

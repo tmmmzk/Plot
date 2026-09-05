@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api";
+import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { dateTime, formatDate, getProgressUnit, getStatusLabel } from "../../lib/media";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent, UserPreferences } from "../../types";
@@ -36,6 +37,7 @@ export function EpisodeWatchDialog({
 }) {
   const queryClient = useQueryClient();
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
+  const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
   const refreshTracking = () => {
     queryClient.invalidateQueries({ queryKey: ["library"] });
     queryClient.invalidateQueries({ queryKey: ["media-trackings", mediaId] });
@@ -54,11 +56,33 @@ export function EpisodeWatchDialog({
     onSuccess: (_, watchId) => {
       onDeleted(watchId);
       refreshTracking();
+      setDeletingWatch(null);
     }
   });
-  const mutationError = createMutation.error?.message ?? deleteMutation.error?.message;
+  const mutationError = createMutation.error?.message;
   const sortedWatches = [...watches].sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
+  const cancelDelete = () => {
+    if (deleteMutation.isPending) return;
+    deleteMutation.reset();
+    setDeletingWatch(null);
+  };
 
+  if (deletingWatch) {
+    return (
+      <DialogFrame className="destructiveActionDialog" title="시청 기록 삭제" onClose={onClose}>
+        <DestructiveActionConfirm
+                    confirmLabel="시청 기록 삭제"
+                    subject={episode.title}
+                    description={<>{formatEpisodeWatchTime(deletingWatch, preferences)} 시청 기록을 삭제합니다. 시즌 진행도가 다시 계산됩니다.</>}
+          error={deleteMutation.error?.message}
+          loading={deleteMutation.isPending}
+          loadingLabel="시청 기록 삭제 중"
+          onCancel={cancelDelete}
+          onConfirm={() => deleteMutation.mutate(deletingWatch.id)}
+        />
+      </DialogFrame>
+    );
+  }
   return (
     <DialogFrame className="episodeWatchDialog" title="에피소드 추적" onClose={onClose}>
       <div className="episodeWatchMediaSummary">
@@ -87,7 +111,7 @@ export function EpisodeWatchDialog({
                   <span>{watch.playthrough > 1 ? `${watch.playthrough}회차 기록` : "첫 회차 기록"}</span>
                 </div>
                 <div className="episodeWatchHistoryActions">
-                  <IconButton disabled={deleteMutation.isPending} label="시청 기록 삭제" loading={deleteMutation.isPending && deleteMutation.variables === watch.id} loadingLabel="시청 기록 삭제 중" onClick={() => deleteMutation.mutate(watch.id)} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
+                  <IconButton disabled={!!deletingWatch || createMutation.isPending} label="시청 기록 삭제" onClick={() => { deleteMutation.reset(); setDeletingWatch(watch); }} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
                 </div>
               </li>
           ))}
@@ -99,7 +123,7 @@ export function EpisodeWatchDialog({
         className="episodeWatchAddForm episodeWatchSection"
         onSubmit={(event) => {
           event.preventDefault();
-          createMutation.mutate(watchedAt);
+          if (!deletingWatch && !createMutation.isPending) createMutation.mutate(watchedAt);
         }}
       >
         <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
@@ -206,12 +230,35 @@ export function ActivityHistoryDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [deletingEvent, setDeletingEvent] = useState<TrackingEvent | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
+      setDeletingEvent(null);
     }
   });
+  const cancelDelete = () => {
+    if (deleteMutation.isPending) return;
+    deleteMutation.reset();
+    setDeletingEvent(null);
+  };
+  if (deletingEvent) {
+    return (
+      <DialogFrame className="destructiveActionDialog" title="활동 기록 삭제" onClose={onClose}>
+        <DestructiveActionConfirm
+                    confirmLabel="활동 기록 삭제"
+                    subject={activityEventText(deletingEvent, item)}
+                    description="이 활동을 히스토리에서 삭제합니다. 현재 상태와 진행도는 유지됩니다."
+                    error={deleteMutation.error?.message}
+                    loading={deleteMutation.isPending}
+                    loadingLabel="활동 기록 삭제 중"
+                    onCancel={cancelDelete}
+                    onConfirm={() => deleteMutation.mutate(deletingEvent.id)}
+                  />
+      </DialogFrame>
+    );
+  }
   return (
     <DialogFrame className="activityHistoryDialog" title="활동 히스토리" onClose={onClose}>
       {loading && <Notice state="loading">활동을 불러오는 중입니다</Notice>}
@@ -226,19 +273,18 @@ export function ActivityHistoryDialog({
                 <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.playthrough > 1 ? `${event.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
               <IconButton
-                disabled={deleteMutation.isPending}
+
+                disabled={!!deletingEvent}
                 label={`${activityEventText(event, item)} 삭제`}
-                loading={deleteMutation.isPending && deleteMutation.variables === event.id}
-                loadingLabel={`${activityEventText(event, item)} 삭제 중`}
-                onClick={() => deleteMutation.mutate(event.id)}
+                onClick={() => { deleteMutation.reset(); setDeletingEvent(event); }}
               >
                 <FontAwesomeIcon icon={faTrashCan} />
               </IconButton>
+
             </li>
           ))}
         </ol>
       )}
-      {deleteMutation.error && <Notice state="error">{deleteMutation.error.message}</Notice>}
     </DialogFrame>
   );
 }
