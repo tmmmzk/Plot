@@ -540,20 +540,22 @@
 }
 
 .statsCompletedRecordTitle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   min-width: 0;
 }
 
 .statsCompletedRecordTitle strong {
+  display: block;
   min-width: 0;
-  overflow: hidden;
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.statsCompletedRecordTitle .posterSeasonBadge {
+  display: inline-block;
+  vertical-align: 1px;
 }
 
 .statsCompletedRecordCard time {
@@ -610,15 +612,6 @@
 
   .statsCompletedRecordCopy {
     min-height: var(--space-10);
-  }
-
-  .statsCompletedRecordTitle strong {
-    display: -webkit-box;
-    line-height: 1.35;
-    text-overflow: initial;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 }
 

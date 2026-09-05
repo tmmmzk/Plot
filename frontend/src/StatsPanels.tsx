@@ -214,8 +214,11 @@ export function MonthlyRecordTimeline({
                       <div className="statsCompletedRecordCopy">
                         <div className="statsCompletedRecordIdentity">
                           <div className="statsCompletedRecordTitle">
-                            <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
-                            <TrackingBadges item={item} tvOnly />
+                            <strong title={formatTrackingTitle(item)}>
+                              {formatTrackingTitle(item)}
+                              {" "}
+                              <TrackingBadges item={item} tvOnly />
+                            </strong>
                           </div>
                           <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
                         </div>
