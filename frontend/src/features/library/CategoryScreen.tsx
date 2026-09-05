@@ -1,0 +1,90 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { updatePreferences } from "../../api";
+import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
+import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import {
+  type LibrarySort,
+  dateTime,
+  getLatestEntriesByMedia,
+  getMediaTypeLabel,
+  getProgressPercent,
+  getStatusLabel,
+  getTrackingNumbers,
+  statusOrder
+} from "../../lib/media";
+import type { LibrarySummary, MediaType, UserPreferences, UserPreferencesPatch } from "../../types";
+
+import { LibraryViewControls } from "./LibraryViewControls";
+
+export function CategoryScreen({
+  library,
+  loading,
+  mediaType,
+  onOpenDetail,
+  preferences
+}: {
+  library: LibrarySummary[];
+  loading: boolean;
+  mediaType: MediaType;
+  onOpenDetail: (entryId: number) => void;
+  preferences: UserPreferences;
+}) {
+  const queryClient = useQueryClient();
+  const [sortBy, setSortBy] = useState<LibrarySort>("recent");
+  const grouping = preferences.library_grouping ?? "status";
+  const duplicateDisplay = preferences.duplicate_display ?? "latest";
+  const allOfType = library.filter((item) => item.media_type === mediaType);
+  const uniqueOfType = getLatestEntriesByMedia(allOfType);
+  const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
+    .sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title, preferences.locale);
+      if (sortBy === "release") return (b.release_year ?? 0) - (a.release_year ?? 0) || a.title.localeCompare(b.title);
+      if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
+      return dateTime(b.updated_at) - dateTime(a.updated_at);
+    });
+  const trackingNumbers = getTrackingNumbers(allOfType);
+  const preferenceMutation = useMutation({
+    mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
+    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+  });
+  const grouped = statusOrder
+    .map((status) => ({ status, items: visible.filter((item) => item.status === status) }))
+    .filter((group) => group.items.length > 0);
+
+  return (
+    <section className="pageScreen">
+      <PageHeading
+        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={setSortBy} />}
+        subtitle={loading ? "라이브러리를 불러오는 중" : duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
+        title={getMediaTypeLabel(mediaType)}
+      />
+      {loading && <PosterShelfSkeleton count={10} layout="grid" showStatusMetadata />}
+      {!loading && !allOfType.length && <Notice>아직 항목이 없습니다</Notice>}
+      {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
+        <PosterShelf
+          emptyLabel=""
+          items={group.items}
+          key={group.status}
+          layout="grid"
+          loading={false}
+          preferences={preferences}
+          showDateMetadata
+          title={getStatusLabel(group.status)}
+          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          onOpenDetail={onOpenDetail}
+        />
+      ))}
+      {!loading && !!visible.length && grouping === "none" && (
+        <PosterGrid
+          items={visible}
+          preferences={preferences}
+          trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
+          onOpenDetail={onOpenDetail}
+        />
+      )}
+      {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
+    </section>
+  );
+}

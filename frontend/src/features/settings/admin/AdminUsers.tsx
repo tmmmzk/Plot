@@ -1,0 +1,449 @@
+import { faKey, faPenToSquare, faPlus, faUser } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+
+import {
+  createManagedUser,
+  listManagedUsers,
+  resetManagedUserPassword,
+  updateManagedUser
+} from "../../../api";
+import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { useToast } from "../../../components/feedback/Toast";
+import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types";
+import { ActionButton, FormField, ManagedUsersSkeleton, Notice, SettingsSection, Switch } from "../../../components/ui";
+
+const managedUserRoleLabels: Record<ManagedUserRole, string> = {
+  owner: "소유자",
+  admin: "관리자",
+  user: "사용자"
+};
+
+const managedUserRoleOrder: Record<ManagedUserRole, number> = {
+  owner: 0,
+  admin: 1,
+  user: 2
+};
+
+function sortManagedUsers(users: ManagedUser[]) {
+  return [...users].sort((a, b) => (
+    managedUserRoleOrder[a.role] - managedUserRoleOrder[b.role]
+      || a.username.localeCompare(b.username, "ko")
+      || a.id - b.id
+  ));
+}
+
+function formatManagedUserTime(value: string | null) {
+  if (!value) return "로그인 기록 없음";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "로그인 기록 없음";
+  return new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(date);
+}
+
+function canManageUser(currentUser: User, target: ManagedUser) {
+  if (target.id === currentUser.id || target.role === "owner") return false;
+  return target.role !== "admin" || currentUser.is_superuser;
+}
+
+function ManagedUserAvatar({ target }: { target: ManagedUser }) {
+  return (
+    <span aria-hidden="true" className="managedUserAvatar">
+      {target.avatar_data_url
+        ? <img alt="" src={target.avatar_data_url} />
+        : target.username ? target.username.slice(0, 1).toUpperCase() : <FontAwesomeIcon icon={faUser} />}
+    </span>
+  );
+}
+
+export default function AdminUsersPanel({ currentUser }: { currentUser: User }) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [creating, setCreating] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
+  const usersQuery = useQuery({ queryKey: ["managed-users"], queryFn: listManagedUsers });
+
+  const createMutation = useMutation({
+    mutationFn: createManagedUser,
+    onSuccess: (created) => {
+      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers([...(users ?? []), created]));
+      setCreating(false);
+      showToast(`${created.username} 계정을 만들었습니다`);
+    }
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ userId, patch }: { userId: number; patch: ManagedUserUpdate }) => updateManagedUser(userId, patch),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
+      setSelectedUser(null);
+      showToast(`${updated.username} 계정 설정을 변경했습니다`);
+    }
+  });
+  const passwordMutation = useMutation({
+    mutationFn: ({ userId, currentPassword, newPassword, resetSecurity }: {
+      userId: number;
+      currentPassword: string;
+      newPassword: string;
+      resetSecurity: boolean;
+    }) => resetManagedUserPassword(userId, currentPassword, newPassword, resetSecurity),
+    onSuccess: (result) => {
+      setSelectedUser(null);
+      showToast(result.security_reset ? "비밀번호와 추가 인증 수단을 재설정했습니다" : "비밀번호를 재설정했습니다");
+    }
+  });
+
+  const openCreate = () => {
+    createMutation.reset();
+    setCreating(true);
+  };
+  const openManage = (target: ManagedUser) => {
+    updateMutation.reset();
+    passwordMutation.reset();
+    setSelectedUser(target);
+  };
+
+  return (
+    <div className="settingsTabPanel">
+      <SettingsSection
+        className="managedUsersSettings"
+        headingActions={(
+          <ActionButton className="managedUserAddButton" onClick={openCreate} size="compact">
+            <FontAwesomeIcon icon={faPlus} />사용자 추가
+          </ActionButton>
+        )}
+        title="사용자"
+      >
+        {usersQuery.isLoading && <ManagedUsersSkeleton rows={4} />}
+        {usersQuery.error && <Notice state="error">{usersQuery.error.message}</Notice>}
+        {!!usersQuery.data?.length && (
+          <ul className="managedUserList">
+            {sortManagedUsers(usersQuery.data).map((target) => {
+              const manageable = canManageUser(currentUser, target);
+              const isCurrent = target.id === currentUser.id;
+              return (
+                <li className={`managedUserRow${target.is_active ? "" : " isInactive"}`} key={target.id}>
+                  <ManagedUserAvatar target={target} />
+                  <div className="managedUserIdentity">
+                    <div className="managedUserNameLine">
+                      <strong>{target.username}</strong>
+                      <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
+                      {!target.is_active && <span className="managedUserBadge state-inactive">비활성</span>}
+                    </div>
+                    <span>{target.email}</span>
+                    <small>최근 로그인 · {formatManagedUserTime(target.last_login)}</small>
+                  </div>
+                  {manageable ? (
+                    <ActionButton aria-label={`${target.username} 계정 관리`} onClick={() => openManage(target)} size="compact">
+                      <FontAwesomeIcon icon={faPenToSquare} />관리
+                    </ActionButton>
+                  ) : (
+                    <span className="managedUserProtected">{isCurrent ? "현재 계정" : "보호된 계정"}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SettingsSection>
+
+      {creating && (
+        <ManagedUserCreateDialog
+          currentUser={currentUser}
+          error={createMutation.error?.message ?? ""}
+          pending={createMutation.isPending}
+          onClose={() => setCreating(false)}
+          onCreate={(payload) => createMutation.mutate(payload)}
+        />
+      )}
+      {selectedUser && (
+        <ManagedUserDialog
+          currentUser={currentUser}
+          passwordError={passwordMutation.error?.message ?? ""}
+          passwordPending={passwordMutation.isPending}
+          target={selectedUser}
+          updateError={updateMutation.error?.message ?? ""}
+          updatePending={updateMutation.isPending}
+          onClose={() => setSelectedUser(null)}
+          onOpenPassword={() => passwordMutation.reset()}
+          onResetPassword={(currentPassword, newPassword, resetSecurity) => passwordMutation.mutate({
+            userId: selectedUser.id,
+            currentPassword,
+            newPassword,
+            resetSecurity
+          })}
+          onUpdate={(patch) => updateMutation.mutate({ userId: selectedUser.id, patch })}
+        />
+      )}
+    </div>
+  );
+}
+
+function ManagedUserCreateDialog({
+  currentUser,
+  error,
+  onClose,
+  onCreate,
+  pending
+}: {
+  currentUser: User;
+  error: string;
+  onClose: () => void;
+  onCreate: (payload: ManagedUserCreate) => void;
+  pending: boolean;
+}) {
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [role, setRole] = useState<"user" | "admin">("user");
+  const passwordsMatch = !!password && password === passwordConfirmation;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!username.trim() || !email.trim() || !passwordsMatch || !currentPassword) return;
+    onCreate({
+      username: username.trim(),
+      email: email.trim(),
+      password,
+      current_password: currentPassword,
+      role: currentUser.is_superuser ? role : "user"
+    });
+  };
+
+  return (
+    <DialogFrame className="managedUserDialog" onClose={onClose} title="사용자 추가">
+      <form className="managedUserDialogForm" onSubmit={submit}>
+        <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+        <div className="managedUserFormGrid">
+          <FormField label="사용자 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
+          <FormField label="이메일">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
+          <FormField label="초기 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
+          <FormField label="초기 비밀번호 확인">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setPasswordConfirmation(event.target.value)} required type="password" value={passwordConfirmation} />}</FormField>
+          {currentUser.is_superuser && (
+            <FormField label="역할">{(controlId) => (
+              <select className="formControl" id={controlId} onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
+                <option value="user">사용자</option>
+                <option value="admin">관리자</option>
+              </select>
+            )}</FormField>
+          )}
+          <FormField className={currentUser.is_superuser ? "" : "managedUserActorPassword"} label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+        </div>
+        {password && passwordConfirmation && !passwordsMatch && <Notice state="error">초기 비밀번호가 일치하지 않습니다</Notice>}
+        {role === "admin" && <Notice state="warning">관리자는 사용자 계정과 전역 제공자 설정을 변경할 수 있습니다.</Notice>}
+        {error && <Notice state="error">{error}</Notice>}
+        <div className="managedUserDialogActions">
+          <ActionButton data-dialog-close type="button">취소</ActionButton>
+          <ActionButton className="primaryButton" disabled={!username.trim() || !email.trim() || !passwordsMatch || !currentPassword} loading={pending} type="submit">
+            {pending ? "추가하는 중" : "사용자 추가"}
+          </ActionButton>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+function ManagedUserDialog({
+  currentUser,
+  onClose,
+  onOpenPassword,
+  onResetPassword,
+  onUpdate,
+  passwordError,
+  passwordPending,
+  target,
+  updateError,
+  updatePending
+}: {
+  currentUser: User;
+  onClose: () => void;
+  onOpenPassword: () => void;
+  onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean) => void;
+  onUpdate: (patch: ManagedUserUpdate) => void;
+  passwordError: string;
+  passwordPending: boolean;
+  target: ManagedUser;
+  updateError: string;
+  updatePending: boolean;
+}) {
+  const [view, setView] = useState<"manage" | "password">("manage");
+  const [direction, setDirection] = useState<"forward" | "backward" | null>(null);
+
+  const openPassword = () => {
+    onOpenPassword();
+    setDirection("forward");
+    setView("password");
+  };
+  const openManage = () => {
+    setDirection("backward");
+    setView("manage");
+  };
+
+  return (
+    <DialogFrame
+      backLabel="사용자 관리로 돌아가기"
+      className="managedUserDialog"
+      onBack={view === "password" ? openManage : undefined}
+      onClose={onClose}
+      title={view === "manage" ? "사용자 관리" : `${target.username} 비밀번호 재설정`}
+    >
+      <div className={`managedUserDialogStage${direction ? ` is-${direction}` : ""}`} key={view}>
+        {view === "manage" ? (
+          <ManagedUserEditForm
+            currentUser={currentUser}
+            onOpenPassword={openPassword}
+            onUpdate={onUpdate}
+            target={target}
+            updateError={updateError}
+            updatePending={updatePending}
+          />
+        ) : (
+          <ManagedUserPasswordForm
+            currentUser={currentUser}
+            error={passwordError}
+            onResetPassword={onResetPassword}
+            pending={passwordPending}
+            target={target}
+          />
+        )}
+      </div>
+    </DialogFrame>
+  );
+}
+
+function ManagedUserEditForm({
+  currentUser,
+  onOpenPassword,
+  onUpdate,
+  target,
+  updateError,
+  updatePending
+}: {
+  currentUser: User;
+  onOpenPassword: () => void;
+  onUpdate: (patch: ManagedUserUpdate) => void;
+  target: ManagedUser;
+  updateError: string;
+  updatePending: boolean;
+}) {
+  const [role, setRole] = useState<"user" | "admin">(target.role === "admin" ? "admin" : "user");
+  const [active, setActive] = useState(target.is_active);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const roleChanged = currentUser.is_superuser && role !== target.role;
+  const activeChanged = active !== target.is_active;
+  const hasAccountChanges = roleChanged || activeChanged;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!hasAccountChanges || !currentPassword) return;
+    const patch: ManagedUserUpdate = { current_password: currentPassword };
+    if (roleChanged) patch.role = role;
+    if (activeChanged) patch.is_active = active;
+    onUpdate(patch);
+  };
+
+  return (
+    <form className="managedUserDialogForm" onSubmit={submit}>
+      <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+      <div className="managedUserDialogIdentity">
+        <ManagedUserAvatar target={target} />
+        <div>
+          <strong>{target.username}</strong>
+          <span>{target.email}</span>
+        </div>
+        <div className="managedUserDialogBadges">
+          <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
+          <span className={`managedUserBadge state-${target.is_active ? "active" : "inactive"}`}>{target.is_active ? "활성" : "비활성"}</span>
+        </div>
+      </div>
+
+      <div className="managedUserSettingsList">
+        {currentUser.is_superuser && (
+          <div className="managedUserSettingRow">
+            <div><strong>역할</strong></div>
+            <select aria-label="역할" className="formControl managedUserRoleSelect" onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
+              <option value="user">사용자</option>
+              <option value="admin">관리자</option>
+            </select>
+          </div>
+        )}
+        <div className="managedUserSettingRow">
+          <div><strong>계정 활성화</strong></div>
+          <Switch checked={active} label={`${target.username} 계정 활성화`} onChange={(event) => setActive(event.target.checked)} />
+        </div>
+      </div>
+
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      {updateError && <Notice state="error">{updateError}</Notice>}
+
+      <div className="managedUserDialogFooter">
+        <ActionButton className="managedUserPasswordTrigger" onClick={onOpenPassword} type="button">
+          <FontAwesomeIcon icon={faKey} />비밀번호 재설정
+        </ActionButton>
+        <div className="managedUserDialogActions">
+          <ActionButton data-dialog-close type="button">취소</ActionButton>
+          <ActionButton className="primaryButton" disabled={!hasAccountChanges || !currentPassword} loading={updatePending} type="submit">
+            {updatePending ? "저장하는 중" : "변경 저장"}
+          </ActionButton>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function ManagedUserPasswordForm({
+  currentUser,
+  error,
+  onResetPassword,
+  pending,
+  target
+}: {
+  currentUser: User;
+  error: string;
+  onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean) => void;
+  pending: boolean;
+  target: ManagedUser;
+}) {
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirmation, setNewPasswordConfirmation] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [resetSecurity, setResetSecurity] = useState(false);
+  const passwordsMatch = !!newPassword && newPassword === newPasswordConfirmation;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!passwordsMatch || !currentPassword) return;
+    onResetPassword(currentPassword, newPassword, resetSecurity);
+  };
+
+  return (
+    <form className="managedUserDialogForm" onSubmit={submit}>
+      <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+      <p className="managedUserPasswordDescription">새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
+      <div className="managedUserFormGrid">
+        <FormField label="새 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
+        <FormField label="새 비밀번호 확인">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPasswordConfirmation(event.target.value)} required type="password" value={newPasswordConfirmation} />}</FormField>
+      </div>
+
+      <div className="managedUserSettingRow">
+        <div><strong>추가 인증 수단 초기화</strong><span>TOTP, 복구 코드와 등록된 패스키를 모두 삭제합니다.</span></div>
+        <Switch checked={resetSecurity} label={`${target.username} 추가 인증 수단 초기화`} onChange={(event) => setResetSecurity(event.target.checked)} />
+      </div>
+
+      <FormField label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+      {newPassword && newPasswordConfirmation && !passwordsMatch && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
+      {error && <Notice state="error">{error}</Notice>}
+
+      <div className="managedUserDialogActions managedUserPasswordActions">
+        <ActionButton data-dialog-close type="button">취소</ActionButton>
+        <ActionButton className="primaryButton" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
+          {pending ? "재설정하는 중" : resetSecurity ? "비밀번호 및 인증 수단 재설정" : "비밀번호 재설정"}
+        </ActionButton>
+      </div>
+    </form>
+  );
+}

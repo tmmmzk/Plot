@@ -1,0 +1,688 @@
+import {
+  faFloppyDisk,
+  faPaperPlane,
+  faPenToSquare,
+  faPlus,
+  faTrashCan,
+  faXmark
+} from "@fortawesome/free-solid-svg-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+
+import {
+  createNotificationChannel,
+  deleteNotificationChannel,
+  listLibrary,
+  listNotificationChannels,
+  listNotificationRules,
+  testNotificationChannel,
+  updateNotificationChannel,
+  updateNotificationRule
+} from "../../api";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { mediaTypeLabels } from "../../lib/media";
+import type {
+  LibrarySummary,
+  NotificationChannel,
+  NotificationChannelCreate,
+  NotificationDeliveryMode,
+  NotificationMediaType,
+  NotificationProvider,
+  NotificationRule,
+  NotificationRulePatch
+} from "../../types";
+import { useToast } from "../../components/feedback/Toast";
+import { ActionButton, FormField, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+
+type ChannelDraft = {
+  name: string;
+  webhookUrl: string;
+  botToken: string;
+  chatId: string;
+  serverUrl: string;
+  topic: string;
+  accessToken: string;
+  appToken: string;
+  userKey: string;
+  smtpHost: string;
+  smtpPort: string;
+  security: string;
+  username: string;
+  password: string;
+  fromEmail: string;
+  toEmail: string;
+};
+
+type ScheduleDraft = {
+  deliveryMode: NotificationDeliveryMode;
+  leadMinutes: number;
+  digestTime: string;
+  excludedMediaIds: number[];
+};
+
+const leadOptions: Array<[number, string]> = [
+  [0, "일정 시각"],
+  [10, "10분 전"],
+  [30, "30분 전"],
+  [60, "1시간 전"],
+  [180, "3시간 전"],
+  [1_440, "1일 전"],
+  [10_080, "1주 전"]
+];
+
+const providerOptions: Array<[NotificationProvider, string]> = [
+  ["discord", "Discord"],
+  ["telegram", "Telegram"],
+  ["slack", "Slack"],
+  ["ntfy", "ntfy"],
+  ["gotify", "Gotify"],
+  ["pushover", "Pushover"],
+  ["email", "이메일"]
+];
+
+const notificationMediaTypes: NotificationMediaType[] = ["movie", "tv", "anime", "manga", "game", "book"];
+
+function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelDraft {
+  return {
+    name: providerOptions.find(([value]) => value === provider)?.[1] ?? "알림",
+    webhookUrl: "",
+    botToken: "",
+    chatId: "",
+    serverUrl: provider === "ntfy" ? "https://ntfy.sh" : "",
+    topic: "",
+    accessToken: "",
+    appToken: "",
+    userKey: "",
+    smtpHost: "",
+    smtpPort: "587",
+    security: "starttls",
+    username: "",
+    password: "",
+    fromEmail: "",
+    toEmail: ""
+  };
+}
+
+function channelConfig(provider: NotificationProvider, draft: ChannelDraft): Record<string, string | number> {
+  if (provider === "discord") return { webhook_url: draft.webhookUrl.trim() };
+  if (provider === "telegram") {
+    return { bot_token: draft.botToken.trim(), chat_id: draft.chatId.trim() };
+  }
+  if (provider === "ntfy") {
+    return { server_url: draft.serverUrl.trim(), topic: draft.topic.trim(), token: draft.accessToken.trim() };
+  }
+  if (provider === "slack") return { webhook_url: draft.webhookUrl.trim() };
+  if (provider === "gotify") return { server_url: draft.serverUrl.trim(), token: draft.accessToken.trim() };
+  if (provider === "pushover") return { user_key: draft.userKey.trim(), app_token: draft.appToken.trim() };
+  return {
+    smtp_host: draft.smtpHost.trim(),
+    smtp_port: Number(draft.smtpPort),
+    security: draft.security,
+    username: draft.username.trim(),
+    password: draft.password,
+    from_email: draft.fromEmail.trim(),
+    to_email: draft.toEmail.trim()
+  };
+}
+
+function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDraft) {
+  if (!draft.name.trim()) return false;
+  if (provider === "discord") return Boolean(draft.webhookUrl.trim());
+  if (provider === "telegram") return Boolean(draft.chatId.trim()) && Boolean(draft.botToken.trim());
+  if (provider === "ntfy") return Boolean(draft.serverUrl.trim()) && Boolean(draft.topic.trim());
+  if (provider === "slack") return Boolean(draft.webhookUrl.trim());
+  if (provider === "gotify") return Boolean(draft.serverUrl.trim()) && Boolean(draft.accessToken.trim());
+  if (provider === "pushover") return Boolean(draft.userKey.trim()) && Boolean(draft.appToken.trim());
+  return Boolean(
+    draft.smtpHost.trim()
+    && draft.smtpPort.trim()
+    && draft.fromEmail.trim()
+    && draft.toEmail.trim()
+    && (!draft.username.trim() || draft.password)
+  );
+}
+
+function scheduleDraft(rule: NotificationRule): ScheduleDraft {
+  return {
+    deliveryMode: rule.delivery_mode,
+    leadMinutes: rule.lead_minutes,
+    digestTime: rule.digest_time.slice(0, 5),
+    excludedMediaIds: [...rule.excluded_media_ids]
+  };
+}
+
+function scheduleDraftIsComplete(draft: ScheduleDraft) {
+  return draft.deliveryMode !== "daily_digest" || Boolean(draft.digestTime);
+}
+
+function schedulePatch(draft: ScheduleDraft): NotificationRulePatch {
+  return {
+    delivery_mode: draft.deliveryMode,
+    lead_minutes: draft.leadMinutes,
+    digest_time: draft.digestTime,
+    digest_days_ahead: 0,
+    excluded_media_ids: draft.excludedMediaIds
+  };
+}
+
+function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
+  return channels?.map((channel) => channel.id === updated.id ? updated : channel);
+}
+
+function replaceRule(rules: NotificationRule[] | undefined, updated: NotificationRule) {
+  return rules?.map((rule) => rule.id === updated.id ? updated : rule);
+}
+
+function latestMediaOptions(library: LibrarySummary[] | undefined) {
+  const byMedia = new Map<number, LibrarySummary>();
+  for (const item of library ?? []) {
+    if (item.season_number !== null || !notificationMediaTypes.includes(item.media_type as NotificationMediaType)) continue;
+    const current = byMedia.get(item.media_id);
+    if (!current || item.playthrough > current.playthrough || (item.playthrough === current.playthrough && item.id > current.id)) {
+      byMedia.set(item.media_id, item);
+    }
+  }
+  return [...byMedia.values()].sort((left, right) => left.title.localeCompare(right.title));
+}
+
+export default function NotificationSettings() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [creating, setCreating] = useState(false);
+  const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
+  const [provider, setProvider] = useState<NotificationProvider>("discord");
+  const [channelForm, setChannelForm] = useState<ChannelDraft>(() => emptyChannelDraft());
+  const channelsQuery = useQuery({ queryKey: ["notification-channels"], queryFn: listNotificationChannels });
+  const rulesQuery = useQuery({ queryKey: ["notification-rules"], queryFn: listNotificationRules });
+  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: () => listLibrary() });
+  const mediaOptions = useMemo(() => latestMediaOptions(libraryQuery.data), [libraryQuery.data]);
+
+  const createChannelMutation = useMutation({
+    mutationFn: createNotificationChannel,
+    onSuccess: (created) => {
+      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => [...(channels ?? []), created]);
+      queryClient.invalidateQueries({ queryKey: ["notification-rules"] });
+      setChannelForm(emptyChannelDraft(provider));
+      setCreating(false);
+      showToast("알림 채널을 추가했습니다");
+    }
+  });
+  const toggleMutation = useMutation({
+    mutationFn: async ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) => {
+      const [channel, rule] = await Promise.all([
+        updateNotificationChannel(channelId, { enabled }),
+        ruleId ? updateNotificationRule(ruleId, { enabled }) : Promise.resolve(null)
+      ]);
+      return { channel, rule };
+    },
+    onSuccess: ({ channel, rule }) => {
+      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, channel));
+      if (rule) queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
+    }
+  });
+  const saveMutation = useMutation({
+    mutationFn: ({ ruleId, rulePatch }: {
+      channelId: number;
+      ruleId: number;
+      rulePatch: NotificationRulePatch;
+    }) => updateNotificationRule(ruleId, rulePatch),
+    onSuccess: (rule) => {
+      queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
+      setSelectedChannelId(null);
+      showToast("알림 설정을 저장했습니다");
+    }
+  });
+  const testMutation = useMutation({
+    mutationFn: testNotificationChannel,
+    onSuccess: (updated) => {
+      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, updated));
+      showToast("테스트 알림을 보냈습니다");
+    },
+    onError: (error) => showToast(error.message || "테스트 알림을 보내지 못했습니다", "error"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["notification-channels"] })
+  });
+  const deleteChannelMutation = useMutation({
+    mutationFn: deleteNotificationChannel,
+    onSuccess: (_result, channelId) => {
+      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => channels?.filter((channel) => channel.id !== channelId));
+      queryClient.invalidateQueries({ queryKey: ["notification-rules"] });
+      setSelectedChannelId(null);
+      showToast("알림 채널을 삭제했습니다");
+    }
+  });
+
+  const changeProvider = (nextProvider: NotificationProvider) => {
+    setProvider(nextProvider);
+    setChannelForm(emptyChannelDraft(nextProvider));
+  };
+  const submitChannel = (event: FormEvent) => {
+    event.preventDefault();
+    if (!channelDraftIsComplete(provider, channelForm)) return;
+    const payload: NotificationChannelCreate = {
+      name: channelForm.name.trim(),
+      provider,
+      enabled: true,
+      config: channelConfig(provider, channelForm)
+    };
+    createChannelMutation.mutate(payload);
+  };
+
+  const loading = channelsQuery.isLoading || rulesQuery.isLoading;
+  const queryError = channelsQuery.error || rulesQuery.error;
+  const selectedChannel = channelsQuery.data?.find((channel) => channel.id === selectedChannelId) ?? null;
+  const selectedRule = rulesQuery.data?.find((rule) => rule.channel_id === selectedChannelId);
+
+  const openCreate = () => {
+    createChannelMutation.reset();
+    setProvider("discord");
+    setChannelForm(emptyChannelDraft());
+    setCreating(true);
+  };
+
+  return (
+    <div className="settingsTabPanel notificationSettings">
+      <SettingsSection
+        className="notificationListSection"
+        headingActions={(
+          <ActionButton className="notificationAddButton" onClick={openCreate} size="compact">
+            <FontAwesomeIcon icon={faPlus} />알림 추가
+          </ActionButton>
+        )}
+        title="알림"
+        description="작품 일정 알림을 받을 채널을 관리합니다. 알림 채널을 추가하면 작품 일정이 업데이트될 때마다 알림을 받을 수 있습니다."
+      >
+        {loading && <div className="sectionLoading"><LoadingSpinner label="알림 설정 불러오는 중" /></div>}
+        {queryError && <Notice state="error">{queryError.message}</Notice>}
+        {!loading && !queryError && channelsQuery.data?.length === 0 && (
+          <div className="notificationEmpty"><strong>등록된 알림이 없습니다.</strong><span>알림 추가를 눌러 받을 곳을 연결해 주세요.</span></div>
+        )}
+        <ul className="notificationChannelList">
+          {channelsQuery.data?.map((channel) => {
+            const rule = rulesQuery.data?.find((candidate) => candidate.channel_id === channel.id);
+            return (
+              <NotificationChannelListItem
+                channel={channel}
+                onManage={() => setSelectedChannelId(channel.id)}
+                rule={rule}
+                key={channel.id}
+              />
+            );
+          })}
+        </ul>
+      </SettingsSection>
+
+      {creating && (
+        <NotificationChannelCreateDialog
+          draft={channelForm}
+          error={createChannelMutation.error?.message ?? ""}
+          pending={createChannelMutation.isPending}
+          provider={provider}
+          setDraft={setChannelForm}
+          onChangeProvider={changeProvider}
+          onClose={() => setCreating(false)}
+          onSubmit={submitChannel}
+        />
+      )}
+      {selectedChannel && (
+        <NotificationChannelDialog
+          channel={selectedChannel}
+          deletePending={deleteChannelMutation.isPending && deleteChannelMutation.variables === selectedChannel.id}
+          mediaOptions={mediaOptions}
+          rule={selectedRule}
+          saveError={saveMutation.variables?.channelId === selectedChannel.id ? saveMutation.error : null}
+          savePending={saveMutation.isPending && saveMutation.variables?.channelId === selectedChannel.id}
+          testPending={testMutation.isPending && testMutation.variables === selectedChannel.id}
+          togglePending={toggleMutation.isPending && toggleMutation.variables?.channelId === selectedChannel.id}
+          onClose={() => setSelectedChannelId(null)}
+          onDelete={() => {
+            if (window.confirm(`'${selectedChannel.name}' 알림을 삭제할까요?`)) deleteChannelMutation.mutate(selectedChannel.id);
+          }}
+          onSave={(rulePatch) => {
+            if (!selectedRule) return;
+            saveMutation.mutate({ channelId: selectedChannel.id, ruleId: selectedRule.id, rulePatch });
+          }}
+          onTest={() => testMutation.mutate(selectedChannel.id)}
+          onToggle={(enabled) => toggleMutation.mutate({ channelId: selectedChannel.id, enabled, ruleId: selectedRule?.id })}
+        />
+      )}
+    </div>
+  );
+}
+
+function ConnectionFields({
+  draft,
+  provider,
+  setDraft
+}: {
+  draft: ChannelDraft;
+  provider: NotificationProvider;
+  setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
+}) {
+  if (provider === "discord") {
+    return (
+      <div className="notificationConnectionFields singleField">
+        <FormField label="Discord 웹훅 주소">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://discord.com/api/webhooks/…" type="password" value={draft.webhookUrl} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "telegram") {
+    return (
+      <div className="notificationConnectionFields">
+        <FormField label="봇 토큰">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, botToken: event.target.value }))} placeholder="BotFather에서 받은 토큰" type="password" value={draft.botToken} />
+        )}</FormField>
+        <FormField label="채팅 ID">{(controlId) => (
+          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, chatId: event.target.value }))} placeholder="예: -1001234567890" value={draft.chatId} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "ntfy") {
+    return (
+      <div className="notificationEmailFields">
+        <div className="notificationConnectionFields">
+          <FormField label="서버 주소">{(controlId) => (
+            <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, serverUrl: event.target.value }))} placeholder="https://ntfy.sh" type="url" value={draft.serverUrl} />
+          )}</FormField>
+          <FormField label="토픽">{(controlId) => (
+            <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, topic: event.target.value }))} placeholder="예: plot_updates" value={draft.topic} />
+          )}</FormField>
+        </div>
+        <FormField label="액세스 토큰 (선택)">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, accessToken: event.target.value }))} type="password" value={draft.accessToken} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "slack") {
+    return (
+      <div className="notificationConnectionFields singleField">
+        <FormField label="웹훅 주소">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://hooks.slack.com/services/…" type="password" value={draft.webhookUrl} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "gotify") {
+    return (
+      <div className="notificationConnectionFields">
+        <FormField label="서버 주소">{(controlId) => (
+          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, serverUrl: event.target.value }))} placeholder="https://gotify.example.com" type="url" value={draft.serverUrl} />
+        )}</FormField>
+        <FormField label="애플리케이션 토큰">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, accessToken: event.target.value }))} type="password" value={draft.accessToken} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "pushover") {
+    return (
+      <div className="notificationConnectionFields">
+        <FormField label="사용자/그룹 키">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, userKey: event.target.value }))} type="password" value={draft.userKey} />
+        )}</FormField>
+        <FormField label="애플리케이션 토큰">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, appToken: event.target.value }))} type="password" value={draft.appToken} />
+        )}</FormField>
+      </div>
+    );
+  }
+  return (
+    <div className="notificationEmailFields">
+      <div className="notificationConnectionFields threeFields">
+        <FormField label="SMTP 서버">{(controlId) => (
+          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, smtpHost: event.target.value }))} placeholder="smtp.example.com" value={draft.smtpHost} />
+        )}</FormField>
+        <FormField label="포트">{(controlId) => (
+          <input className="formControl" id={controlId} max="65535" min="1" onChange={(event) => setDraft((current) => ({ ...current, smtpPort: event.target.value }))} type="number" value={draft.smtpPort} />
+        )}</FormField>
+        <FormField label="보안">{(controlId) => (
+          <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, security: event.target.value }))} value={draft.security}>
+            <option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">사용 안 함</option>
+          </select>
+        )}</FormField>
+      </div>
+      <div className="notificationConnectionFields">
+        <FormField label="사용자 이름">{(controlId) => (
+          <input autoComplete="username" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, username: event.target.value }))} value={draft.username} />
+        )}</FormField>
+        <FormField label="비밀번호">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, password: event.target.value }))} type="password" value={draft.password} />
+        )}</FormField>
+      </div>
+      <div className="notificationConnectionFields">
+        <FormField label="보내는 이메일">{(controlId) => (
+          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, fromEmail: event.target.value }))} type="email" value={draft.fromEmail} />
+        )}</FormField>
+        <FormField label="받는 이메일">{(controlId) => (
+          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, toEmail: event.target.value }))} type="email" value={draft.toEmail} />
+        )}</FormField>
+      </div>
+    </div>
+  );
+}
+
+function ruleTimingLabel(rule?: NotificationRule) {
+  if (!rule) return "기본 설정을 준비하는 중";
+  if (rule.delivery_mode === "daily_digest") return `매일 ${rule.digest_time.slice(0, 5)} · 하루 요약`;
+  const lead = leadOptions.find(([value]) => value === rule.lead_minutes)?.[1] ?? `${rule.lead_minutes}분 전`;
+  return `일정마다 ${lead}`;
+}
+
+function channelDestinationIdentifier(channel: NotificationChannel) {
+  const segments = channel.destination_label.split("·").map((segment) => segment.trim()).filter(Boolean);
+  return segments[segments.length - 1] ?? channel.destination_label;
+}
+
+function NotificationChannelListItem({
+  channel,
+  onManage,
+  rule
+}: {
+  channel: NotificationChannel;
+  onManage: () => void;
+  rule?: NotificationRule;
+}) {
+  const enabled = channel.enabled && (rule?.enabled ?? true);
+  return (
+    <li className={`notificationChannelRow${enabled ? "" : " isInactive"}`}>
+      <div className="notificationChannelIdentity">
+        <div className="notificationChannelTitle">
+          <strong>{channel.name}</strong>
+          <small>{channelDestinationIdentifier(channel)}</small>
+        </div>
+        <span className="notificationTimingSummary">{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</span>
+      </div>
+      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button">
+        <FontAwesomeIcon icon={faPenToSquare} />관리
+      </ActionButton>
+    </li>
+  );
+}
+
+function NotificationChannelCreateDialog({
+  draft,
+  error,
+  onChangeProvider,
+  onClose,
+  onSubmit,
+  pending,
+  provider,
+  setDraft
+}: {
+  draft: ChannelDraft;
+  error: string;
+  onChangeProvider: (provider: NotificationProvider) => void;
+  onClose: () => void;
+  onSubmit: (event: FormEvent) => void;
+  pending: boolean;
+  provider: NotificationProvider;
+  setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
+}) {
+  return (
+    <DialogFrame className="notificationDialog" onClose={onClose} title="알림 추가">
+      <form className="notificationChannelForm" onSubmit={onSubmit}>
+        <FormField label="전송 수단">{(controlId) => (
+          <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
+            {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        )}</FormField>
+        <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
+        {error && <Notice state="error">{error}</Notice>}
+        <div className="notificationDialogActions is-end">
+          <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
+          <ActionButton className="notificationPrimaryButton" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
+            <FontAwesomeIcon icon={faPlus} />추가
+          </ActionButton>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+function NotificationChannelDialog({
+  channel,
+  deletePending,
+  mediaOptions,
+  onClose,
+  onDelete,
+  onSave,
+  onTest,
+  onToggle,
+  rule,
+  saveError,
+  savePending,
+  testPending,
+  togglePending
+}: {
+  channel: NotificationChannel;
+  deletePending: boolean;
+  mediaOptions: LibrarySummary[];
+  onClose: () => void;
+  onDelete: () => void;
+  onSave: (rulePatch: NotificationRulePatch) => void;
+  onTest: () => void;
+  onToggle: (enabled: boolean) => void;
+  rule?: NotificationRule;
+  saveError: Error | null;
+  savePending: boolean;
+  testPending: boolean;
+  togglePending: boolean;
+}) {
+  const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? scheduleDraft(rule) : null);
+  useEffect(() => setSchedule(rule ? scheduleDraft(rule) : null), [rule]);
+  const pending = deletePending || savePending || testPending || togglePending;
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (!schedule || !scheduleDraftIsComplete(schedule)) return;
+    onSave(schedulePatch(schedule));
+  };
+
+  return (
+    <DialogFrame className="notificationDialog" onClose={onClose} title="알림 관리">
+      <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
+        <div className="notificationDialogIdentity">
+          <div>
+            <strong>{channel.name}</strong>
+            <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
+          </div>
+          <Switch
+            checked={channel.enabled && (rule?.enabled ?? true)}
+            disabled={pending || !rule}
+            label={`${channel.name} 활성화`}
+            onChange={(event) => onToggle(event.target.checked)}
+          />
+        </div>
+        {schedule ? (
+          <ScheduleFields
+            draft={schedule}
+            mediaOptions={mediaOptions}
+            setDraft={(update) => setSchedule((current) => current ? update(current) : current)}
+          />
+        ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
+        {saveError && <Notice state="error">{saveError.message}</Notice>}
+        <div className="notificationDialogActions">
+          <ActionButton className="notificationDeleteButton" disabled={pending} loading={deletePending} loadingLabel="삭제 중" onClick={onDelete} type="button">
+            <FontAwesomeIcon icon={faTrashCan} />삭제
+          </ActionButton>
+          <div>
+            <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">
+              <FontAwesomeIcon icon={faPaperPlane} />테스트
+            </ActionButton>
+            <ActionButton className="notificationPrimaryButton" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
+              <FontAwesomeIcon icon={faFloppyDisk} />저장
+            </ActionButton>
+          </div>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+function ScheduleFields({
+  draft,
+  mediaOptions,
+  setDraft
+}: {
+  draft: ScheduleDraft;
+  mediaOptions: LibrarySummary[];
+  setDraft: (update: (current: ScheduleDraft) => ScheduleDraft) => void;
+}) {
+  const availableMedia = mediaOptions.filter((item) => !draft.excludedMediaIds.includes(item.media_id));
+  return (
+    <div className="notificationScheduleFields">
+      <div className="notificationTimingFields">
+        <FormField label="알림 방식">{(controlId) => (
+          <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as NotificationDeliveryMode }))} value={draft.deliveryMode}>
+            <option value="before">일정마다 알림</option>
+            <option value="daily_digest">하루 한 번 요약</option>
+          </select>
+        )}</FormField>
+        {draft.deliveryMode === "before" ? (
+          <FormField label="알림 시각">{(controlId) => (
+            <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, leadMinutes: Number(event.target.value) }))} value={draft.leadMinutes}>
+              {leadOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          )}</FormField>
+        ) : (
+          <FormField label="요약 시간">{(controlId) => <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, digestTime: event.target.value }))} type="time" value={draft.digestTime} />}</FormField>
+        )}
+      </div>
+
+      <details className="notificationExceptions" open={draft.excludedMediaIds.length > 0}>
+        <summary>제외 작품{draft.excludedMediaIds.length > 0 && <span>{draft.excludedMediaIds.length}</span>}</summary>
+        <div className="notificationExceptionBody">
+          <select
+            aria-label="제외 작품 추가"
+            className="formControl"
+            disabled={!availableMedia.length}
+            onChange={(event) => {
+              const mediaId = Number(event.target.value);
+              if (mediaId) setDraft((current) => ({ ...current, excludedMediaIds: [...current.excludedMediaIds, mediaId] }));
+              event.target.value = "";
+            }}
+            value=""
+          >
+            <option value="">{availableMedia.length ? "알림을 받지 않을 작품 추가…" : "더 추가할 작품이 없습니다"}</option>
+            {availableMedia.map((item) => <option key={item.media_id} value={item.media_id}>{item.title} · {mediaTypeLabels[item.media_type as NotificationMediaType]}</option>)}
+          </select>
+          {draft.excludedMediaIds.length > 0 && (
+            <div className="notificationExcludedList">
+              {draft.excludedMediaIds.map((mediaId) => {
+                const item = mediaOptions.find((candidate) => candidate.media_id === mediaId);
+                return (
+                  <button key={mediaId} onClick={() => setDraft((current) => ({ ...current, excludedMediaIds: current.excludedMediaIds.filter((id) => id !== mediaId) }))} type="button">
+                    <span>{item?.title ?? `작품 ${mediaId}`}</span><FontAwesomeIcon icon={faXmark} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
