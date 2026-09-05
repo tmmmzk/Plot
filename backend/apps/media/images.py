@@ -559,20 +559,25 @@ def _maybe_prune_proxy_cache() -> None:
             return
         cache_directory.mkdir(parents=True, exist_ok=True)
         marker.touch()
-        files = _proxy_cache_files()
         expiry = time.time() - settings.PLOT_IMAGE_PROXY_CACHE_SECONDS
-        for path in files:
-            if path.stat().st_mtime < expiry:
+        retained: list[tuple[Path, os.stat_result]] = []
+        for path in _proxy_cache_files():
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            if stat.st_mtime < expiry:
                 path.unlink(missing_ok=True)
-        files = sorted(_proxy_cache_files(), key=lambda path: path.stat().st_mtime)
-        total = sum(path.stat().st_size for path in files)
+            else:
+                retained.append((path, stat))
+        total = sum(stat.st_size for _, stat in retained)
+        if total <= settings.PLOT_IMAGE_PROXY_CACHE_MAX_BYTES:
+            return
+        retained.sort(key=lambda item: item[1].st_mtime)
         target = int(settings.PLOT_IMAGE_PROXY_CACHE_MAX_BYTES * 0.9)
-        for path in files:
-            if total <= settings.PLOT_IMAGE_PROXY_CACHE_MAX_BYTES:
-                break
-            size = path.stat().st_size
+        for path, stat in retained:
             path.unlink(missing_ok=True)
-            total -= size
+            total -= stat.st_size
             if total <= target:
                 break
 
