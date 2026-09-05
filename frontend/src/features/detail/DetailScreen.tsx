@@ -1,8 +1,9 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import {
+  faArrowLeft,
+  faCheck,
   faArrowUpRightFromSquare,
   faCalendarDays,
-  faEye,
   faHourglassHalf,
   faPenToSquare,
   faPlus,
@@ -13,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  createEpisodeWatch,
   getLibraryItem,
   getLibraryStructure,
   listEpisodeWatches,
@@ -122,7 +124,7 @@ export function DetailScreen({
   initialSeason?: string;
   onEntryChanged: (nextEntry: LibraryItem | null) => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onSeasonChanged: (season: string, preserveScroll?: boolean) => void;
+  onSeasonChanged: (season?: string, preserveScroll?: boolean) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
@@ -132,24 +134,7 @@ export function DetailScreen({
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState(initialSeason ?? "");
   const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
-  const seasonSelectionMutation = useMutation({
-    mutationFn: async (group: string) => {
-      await queryClient.fetchQuery({
-        queryKey: ["media-structure", itemQuery.data!.media_id, "group", group],
-        queryFn: ({ signal }) => getLibraryStructure(entryId, group, signal),
-        staleTime: mediaClientCacheTtl(itemQuery.data),
-        gcTime: STABLE_MEDIA_CACHE_TTL_MS
-      });
-      return group;
-    },
-    onSuccess: (group) => {
-      if (itemQuery.data?.media_type === "tv") onSeasonChanged(group, true);
-      else setSelectedGroup(group);
-    },
-    onError: (error) => showToast(error.message || "시즌 정보를 불러오지 못했습니다", "error")
-  });
   const [deletedEntryIds, setDeletedEntryIds] = useState<Set<number>>(() => new Set());
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
     setEditingFocus(focus);
@@ -176,7 +161,7 @@ export function DetailScreen({
     staleTime: mediaClientCacheTtl(itemQuery.data),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
-  const effectiveGroup = initialSeason ?? (selectedGroup || baseStructureQuery.data?.selected_group || "");
+  const effectiveGroup = initialSeason ?? baseStructureQuery.data?.selected_group ?? "";
   const seasonStructureQuery = useQuery({
     queryKey: ["media-structure", itemQuery.data?.media_id, "group", effectiveGroup],
     queryFn: ({ signal }) => getLibraryStructure(entryId, effectiveGroup, signal),
@@ -205,14 +190,12 @@ export function DetailScreen({
       queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-structures"] });
-      setSelectedGroup(initialSeason ?? "");
       showToast("작품 정보를 새로고침했습니다");
     },
     onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
   });
 
   useEffect(() => {
-    setSelectedGroup(initialSeason ?? "");
     setDeletedEntryIds(new Set());
     setActivityOpen(false);
   }, [entryId, initialSeason]);
@@ -289,6 +272,7 @@ export function DetailScreen({
       return (
         <section className="pageScreen">
           <Notice state="error">{requestedStructure.error.message || "시즌 정보를 불러오지 못했습니다"}</Notice>
+          <ActionButton onClick={() => onSeasonChanged()} type="button"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>
           <ActionButton onClick={() => requestedStructure.refetch()} type="button">다시 시도</ActionButton>
         </section>
       );
@@ -296,6 +280,9 @@ export function DetailScreen({
     return <DetailSkeleton />;
   }
   if (isSeasonDetail && trackingsQuery.isLoading) return <DetailSkeleton />;
+  if (isSeasonDetail && requestedStructure.data?.selected_group !== effectiveGroup) {
+    return <section className="pageScreen"><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice><ActionButton onClick={() => onSeasonChanged()}><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton></section>;
+  }
   const selectedSeason = isSeasonDetail
     ? structure?.groups.find((group) => group.id === effectiveGroup)
     : undefined;
@@ -343,6 +330,7 @@ export function DetailScreen({
       <MediaHero
         actions={(
           <>
+            {isSeasonDetail && <ActionButton onClick={() => onSeasonChanged()} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>}
             {latest
               ? <StatusControls entry={latest} onEdit={() => openTrackingEditor(latest)} />
               : isSeasonDetail && <ActionButton onClick={() => setCreatingRecord(true)} type="button"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>}
@@ -434,7 +422,7 @@ export function DetailScreen({
       </div>
       <DetailStructureSection
         error={baseStructureQuery.error?.message ?? seasonStructureQuery.error?.message}
-        fetching={seasonStructureQuery.isFetching || seasonSelectionMutation.isPending}
+        fetching={seasonStructureQuery.isFetching}
         item={item}
         loading={baseStructureQuery.isLoading}
         preferences={preferences}
@@ -445,7 +433,6 @@ export function DetailScreen({
         structure={structure}
         onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
         onOpenSeason={onSeasonChanged}
-        onSelectGroup={(group) => seasonSelectionMutation.mutate(group)}
       />
       {synopsisOpen && <SynopsisDialog description={seasonMetadata.description} title={seasonMetadata.title} onClose={() => setSynopsisOpen(false)} />}
       {activityOpen && (
@@ -471,7 +458,6 @@ function DetailStructureSection({
   loading,
   onOpenRelated,
   onOpenSeason,
-  onSelectGroup,
   preferences,
   seasonDetail,
   seasonNumber,
@@ -485,7 +471,6 @@ function DetailStructureSection({
   loading: boolean;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   onOpenSeason: (season: string) => void;
-  onSelectGroup: (group: string) => void;
   preferences: UserPreferences;
   seasonDetail: boolean;
   seasonNumber: number | null;
@@ -497,10 +482,23 @@ function DetailStructureSection({
   const { showToast } = useToast();
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedEpisode, setSelectedEpisode] = useState<StructureItem | null>(null);
+  const canTrackEpisodes = seasonDetail && seasonNumber !== null && seasonNumber > 0
+    && structure?.kind === "episodes" && structure.selected_group === selectedGroup;
   const episodeWatchesQuery = useQuery({
     queryKey: ["episode-watches", item.media_id, seasonNumber],
     queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
-    enabled: seasonDetail && seasonNumber !== null
+    enabled: canTrackEpisodes
+  });
+  const quickWatchMutation = useMutation({
+    mutationFn: ({ episode, season }: { episode: StructureItem; season: number }) => createEpisodeWatch(item.id, season, episode.number!, episode.id, new Date().toISOString()),
+    onSuccess: (watch, { season }) => {
+      queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, season], (current) => [watch, ...(current ?? []).filter((entry) => entry.id !== watch.id)]);
+      queryClient.invalidateQueries({ queryKey: ["library"] });
+      queryClient.invalidateQueries({ queryKey: ["media-trackings", item.media_id] });
+      queryClient.invalidateQueries({ queryKey: ["media-events", item.media_id] });
+      showToast("에피소드 시청 기록을 추가했습니다");
+    },
+    onError: (error) => showToast(error.message || "시청 기록을 추가하지 못했습니다", "error")
   });
   useEffect(() => setVisibleCount(24), [selectedGroup, structure?.items.length]);
   useEffect(() => setSelectedEpisode(null), [seasonNumber]);
@@ -515,13 +513,13 @@ function DetailStructureSection({
     return null;
   }
 
-  if (structure.kind === "episodes" && !seasonDetail) {
-    const seasons = structure.groups.filter((group) => (group.number ?? 0) > 0);
+  if (item.media_type === "tv" && structure.groups.length > 0 && !seasonDetail) {
+    const seasons = structure.groups;
     return (
       <section className="detailStructureSection structure-seasons">
         {!!seasons.length && (
           <div className="structureBlock">
-            <DragScrollRail className="relatedMediaRail" heading={<h2>TV 시즌</h2>} headingClassName="structureHeading" itemCount={seasons.length} label="TV 시즌">
+            <DragScrollRail className="relatedMediaRail" heading={<h2>시즌</h2>} headingClassName="structureHeading" itemCount={seasons.length} label="시즌">
               {seasons.map((group) => {
                 const tracking = seasonTrackings
                   .filter((entry) => entry.season_number === group.number)
@@ -554,12 +552,8 @@ function DetailStructureSection({
         <div className="structureBlock">
           <div className="structureHeading">
             <h2>{itemLabel}{fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}</h2>
-            {!!structure.groups.length && (
-              <select aria-label="시즌 선택" disabled={fetching} onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
-                {structure.groups.map((group) => <option key={group.id} value={group.id}>{group.title}{group.item_count !== null ? ` · ${group.item_count}` : ""}</option>)}
-              </select>
-            )}
           </div>
+          {canTrackEpisodes && episodeWatchesQuery.error && <Notice state="error">{episodeWatchesQuery.error.message}<ActionButton onClick={() => episodeWatchesQuery.refetch()}>다시 시도</ActionButton></Notice>}
           {!!visibleItems.length && <div className="structureItemList">
             {visibleItems.map((structureItem) => {
               const watches = structureItem.number === null
@@ -581,15 +575,21 @@ function DetailStructureSection({
                     )}
                   </div>
                   <div className="structureItemActions">
-                    {seasonDetail && structureItem.number !== null && (
-                      <IconButton
-                        className={`structureIconButton${watches.length ? " isTracked" : ""}`}
-                        label={`${structureItem.title} 시청 기록`}
-                        onClick={() => setSelectedEpisode(structureItem)}
-                        title="시청 기록"
-                      >
-                        <FontAwesomeIcon icon={watches.length ? faEye : faPlus} />
-                      </IconButton>
+                    {canTrackEpisodes && structureItem.number !== null && structureItem.number > 0 && (
+                      <>
+                        <IconButton
+                          className={`structureIconButton${watches.length ? " isTracked" : ""}`}
+                          disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError || quickWatchMutation.isPending}
+                          loading={quickWatchMutation.isPending && quickWatchMutation.variables.episode.id === structureItem.id}
+                          loadingLabel="시청 기록 저장 중"
+                          label={`${structureItem.title} ${watches.length ? "시청 기록 보기" : "지금 시청 완료"}`}
+                          onClick={() => watches.length ? setSelectedEpisode(structureItem) : quickWatchMutation.mutate({ episode: structureItem, season: seasonNumber! })}
+                          title={watches.length ? "시청 기록 보기" : "지금 시청 완료"}
+                        >
+                          <FontAwesomeIcon icon={faCheck} />
+                        </IconButton>
+                        {!watches.length && <IconButton className="structureIconButton" disabled={episodeWatchesQuery.isPending || episodeWatchesQuery.isError || quickWatchMutation.isPending} label={`${structureItem.title} 시청 날짜 지정`} onClick={() => setSelectedEpisode(structureItem)} title="시청 날짜 지정"><FontAwesomeIcon icon={faCalendarDays} /></IconButton>}
+                      </>
                     )}
                     {structureItem.external_url && <a aria-label={`${structureItem.title} 원본 열기`} className="structureIconButton" href={structureItem.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>}
                   </div>

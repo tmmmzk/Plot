@@ -10,7 +10,7 @@ export type Screen =
   | { kind: "category"; mediaType: MediaType }
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
-  | { kind: "catalog"; result: SearchResult }
+  | { kind: "catalog"; result: SearchResult; season?: string }
   | { kind: "search"; query: string; mediaType: MediaType | "" }
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "stats" }
@@ -192,7 +192,10 @@ export function screenPath(screen: Screen) {
     return `/search?${params.toString()}`;
   }
   const { result } = screen;
-  return `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
+  const path = `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
+  return result.media_type === "tv" && screen.season !== undefined
+    ? `${path}/season/${encodeURIComponent(screen.season)}`
+    : path;
 }
 
 export function useScreenNavigation() {

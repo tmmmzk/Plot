@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -20,20 +20,27 @@ import type { LibrarySummary, MediaStructure, RelatedMedia, SearchResult, UserPr
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 
 export function CatalogDetailScreen({
+  initialSeason,
   library,
   onOpenCatalog,
   onOpenDetail,
+  onSeasonChanged,
   preferences,
   result
 }: {
+  initialSeason?: string;
   library: LibrarySummary[];
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
+  onSeasonChanged: (season?: string) => void;
   preferences: UserPreferences;
   result: SearchResult;
 }) {
   const [adding, setAdding] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
+  const season = result.media_type === "tv" ? initialSeason : undefined;
+  const isSeasonDetail = season !== undefined;
+  useEffect(() => setSynopsisOpen(false), [season]);
   const detailQuery = useQuery({
     queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type],
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
@@ -41,8 +48,8 @@ export function CatalogDetailScreen({
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const structureQuery = useQuery({
-    queryKey: ["catalog-structure", result.provider_key, result.provider_id, result.media_type],
-    queryFn: ({ signal }) => getCatalogStructure(result, signal),
+    queryKey: ["catalog-structure", result.provider_key, result.provider_id, result.media_type, season ?? ""],
+    queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
     staleTime: mediaClientCacheTtl(result.metadata),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
@@ -55,7 +62,26 @@ export function CatalogDetailScreen({
     raw: detailQuery.data?.raw ?? result.raw,
     metadata
   };
-  const rows = getCatalogDetailRows(result, metadata);
+  const selectedSeason = structureQuery.data?.groups.find((group) => group.id === season);
+  const displayMetadata = isSeasonDetail ? {
+    ...metadata,
+    description: selectedSeason?.description || "",
+    release_date: selectedSeason?.release_date || "",
+    end_date: selectedSeason?.end_date || "",
+    episode_count: selectedSeason?.item_count ?? null,
+    media_status: selectedSeason?.media_status || "",
+    average_score: selectedSeason?.average_score ?? null,
+    duration_minutes: selectedSeason?.duration_minutes ?? null,
+    media_format: "",
+    season: "",
+    season_year: null
+  } : metadata;
+  const displayTitle = isSeasonDetail ? `${result.title} · ${selectedSeason?.title || `시즌 ${season}`}` : result.title;
+  const rows = getCatalogDetailRows(isSeasonDetail ? {
+    ...result,
+    year: selectedSeason?.release_date ? Number(selectedSeason.release_date.slice(0, 4)) || null : null,
+    total: selectedSeason?.item_count ?? null
+  } : result, displayMetadata);
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
   const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
 
@@ -67,14 +93,17 @@ export function CatalogDetailScreen({
     <section className="detailScreen catalogDetailScreen">
       <MediaHero
         actions={(
-          <ActionButton className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
-            {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />추가</>}
-          </ActionButton>
+          <>
+            {isSeasonDetail && <ActionButton onClick={() => onSeasonChanged()} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>}
+            <ActionButton className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
+              {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{isSeasonDetail ? "시리즈 추가" : "추가"}</>}
+            </ActionButton>
+          </>
         )}
-        metadata={metadata}
+        metadata={displayMetadata}
         originalTitle={result.subtitle}
-        posterUrl={result.poster_url}
-        title={result.title}
+        posterUrl={selectedSeason?.poster_url || result.poster_url}
+        title={displayTitle}
         onReadMore={() => setSynopsisOpen(true)}
       />
       {detailQuery.error && (
@@ -108,10 +137,12 @@ export function CatalogDetailScreen({
         mediaType={result.media_type}
         posterUrl={result.poster_url}
         preferences={preferences}
+        season={season}
         structure={structureQuery.data}
+        onOpenSeason={onSeasonChanged}
         onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
       />
-      {synopsisOpen && <SynopsisDialog description={metadata.description} title={result.title} onClose={() => setSynopsisOpen(false)} />}
+      {synopsisOpen && <SynopsisDialog description={displayMetadata.description} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}
       {adding && (
         <AddTrackingDialog
           preferences={preferences}
@@ -129,28 +160,35 @@ function CatalogStructureSection({
   loading,
   mediaType,
   onOpenRelated,
+  onOpenSeason,
   posterUrl,
   preferences,
+  season,
   structure
 }: {
   error?: string;
   loading: boolean;
   mediaType: string;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenSeason: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
+  season?: string;
   structure?: MediaStructure;
 }) {
   const [visibleCount, setVisibleCount] = useState(24);
-  useEffect(() => setVisibleCount(24), [structure?.selected_group]);
+  useEffect(() => setVisibleCount(24), [season, structure?.selected_group]);
 
   if (loading && !structure) return <StructureSkeleton mediaType={mediaType} rows={4} />;
   if (error && !structure) return <section className="detailStructureSection"><Notice state="error">{error}</Notice></section>;
   if (!structure) return null;
+  if (season !== undefined && structure.selected_group !== season) {
+    return <section className="detailStructureSection"><Notice state="error">해당 시즌 정보를 찾지 못했습니다.</Notice></section>;
+  }
 
-  const showGroups = mediaType === "tv" && structure.groups.length > 0;
+  const showGroups = mediaType === "tv" && season === undefined && structure.groups.length > 0;
   const visibleItems = showGroups ? [] : structure.items.slice(0, visibleCount);
-  if (!showGroups && !visibleItems.length && !structure.related.length && !error) return null;
+  if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
     <section className={`detailStructureSection structure-${structure.kind}`}>
@@ -158,18 +196,19 @@ function CatalogStructureSection({
         <div className="structureBlock">
           <DragScrollRail className="relatedMediaRail" heading={<h2>시즌</h2>} headingClassName="structureHeading" itemCount={structure.groups.length} label="시즌">
             {structure.groups.map((group) => (
-              <article className="relatedMediaCard" key={group.id}>
+              <button className="relatedMediaCard" key={group.id} onClick={() => onOpenSeason(group.id)} type="button">
                 <span>{group.poster_url || posterUrl ? <img alt="" loading="lazy" src={group.poster_url || posterUrl} /> : <span className="posterPlaceholder">TV</span>}</span>
                 <strong>{group.title}</strong>
                 <em>{group.item_count !== null ? `${group.item_count}개 에피소드` : group.release_date ? formatLooseDate(group.release_date, preferences) : ""}</em>
-              </article>
+              </button>
             ))}
           </DragScrollRail>
         </div>
       )}
-      {!!visibleItems.length && (
+      {(!!visibleItems.length || season !== undefined) && (
         <div className="structureBlock">
-          <div className="structureHeading"><h2>{structure.kind === "editions" ? "판본" : "작품 구성"}</h2></div>
+          <div className="structureHeading"><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
+          {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
           <div className="structureItemList">
             {visibleItems.map((item) => (
               <article className="structureItem" key={item.id}>

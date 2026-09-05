@@ -112,7 +112,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   useEffect(() => {
     if (screen.kind === "catalog" && catalogExisting) {
-      navigate(detailScreenForItem(catalogExisting), true);
+      navigate({ ...detailScreenForItem(catalogExisting), season: screen.season }, true);
     } else if (screen.kind === "catalog" && window.location.pathname.startsWith("/catalog/")) {
       navigate(screen, true);
     }
@@ -257,11 +257,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "catalog" && !catalogExisting && (
               <CatalogDetailScreen
+                key={`${screen.result.provider_key}:${screen.result.media_type}:${screen.result.provider_id}`}
+                initialSeason={screen.season}
                 library={library}
                 preferences={preferences}
                 result={screen.result}
                 onOpenCatalog={openCatalog}
-                onOpenDetail={openDetail}
+                onOpenDetail={(entryId, entry) => entry && screen.season !== undefined
+                  ? navigate({ ...detailScreenForItem(entry), season: screen.season })
+                  : openDetail(entryId, entry)}
+                onSeasonChanged={(season) => navigate({ ...screen, season })}
               />
             )}
             {screen.kind === "detail" && detailEntry && (
@@ -282,6 +287,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             {screen.kind === "catalog" && catalogExisting && (
               <DetailScreen
                 entryId={catalogExisting.id}
+                initialSeason={screen.season}
                 preferences={preferences}
                 onOpenCatalog={openCatalog}
                 onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(catalogExisting), season }, false, { preserveScroll })}
