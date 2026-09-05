@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
+from apps.providers.search_sources import validate_search_sources
 
 from .models import UserPreferences, get_user_preferences
 
@@ -22,6 +23,7 @@ MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
 
 PREFERENCE_FIELDS = (
+    "search_sources",
     "date_format",
     "time_format",
     "week_starts_on",
@@ -271,6 +273,8 @@ def import_user_data(
             preference_updates[field] = _boolean(preferences_data[field], field)
     if "home_sections" in preferences_data:
         preference_updates["home_sections"] = validate_home_sections(preferences_data["home_sections"])
+    if "search_sources" in preferences_data:
+        preference_updates["search_sources"] = validate_search_sources(preferences_data["search_sources"])
     if "avatar_data_url" in preferences_data:
         preference_updates["avatar_data_url"] = validate_avatar(
             _string(preferences_data["avatar_data_url"], "프로필 사진", maximum=15_000_000)

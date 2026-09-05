@@ -26,6 +26,7 @@ import type {
   ReleaseCalendar,
   ReleaseCalendarRefresh,
   SearchResponse,
+  SearchCategorySources,
   SearchResult,
   StatsActivity,
   TrackingEvent,
@@ -177,6 +178,10 @@ export function importUserData(file: File): Promise<DataImportResult> {
 
 export function listProviders(): Promise<Provider[]> {
   return apiFetch<Provider[]>("/api/providers");
+}
+
+export function getSearchSourceOptions(signal?: AbortSignal): Promise<SearchCategorySources[]> {
+  return apiFetch<SearchCategorySources[]>("/api/providers/search-sources", { signal });
 }
 
 export function updateProvider(providerKey: string, patch: ProviderPatch): Promise<Provider> {

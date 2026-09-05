@@ -1724,6 +1724,7 @@ def search(request, query: str, media_type: str | None = None):
         query,
         media_type,
         cache_namespace=search_cache_namespace(request.user.id),
+        search_sources=get_user_preferences(request.user).search_sources,
     )
     return {
         "results": [

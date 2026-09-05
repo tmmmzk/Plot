@@ -1,0 +1,87 @@
+import json
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+from apps.core.models import get_user_preferences
+
+from .models import ProviderConfig
+from .search import ProviderSearchResult, search_enabled_providers
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class SearchSourceTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="source-user")
+        self.client.force_login(self.user)
+        self.client.get("/api/auth/csrf")
+        self.csrf = self.client.cookies["csrftoken"].value
+        for key, types in [("tmdb", ["movie", "tv"]), ("anilist", ["anime", "manga"]), ("kakao-books", ["book"])]:
+            ProviderConfig.objects.update_or_create(
+                provider_key=key,
+                defaults={"display_name": key, "media_types": types, "capabilities": ["search"], "enabled": True},
+            )
+
+    def save_sources(self, sources):
+        return self.client.patch(
+            "/api/auth/preferences", data=json.dumps({"search_sources": sources}),
+            content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+    def test_preferences_merge_validate_and_export(self):
+        self.assertEqual(self.save_sources({"movie": ["anilist"]}).status_code, 200)
+        response = self.save_sources({"anime": ["tmdb"]})
+        self.assertEqual(response.json()["search_sources"]["movie"], ["anilist"])
+        self.assertEqual(get_user_preferences(self.user).search_sources["anime"], ["tmdb"])
+        for invalid in [{"movie": ["igdb"]}, {"unknown": []}, {"tv": ["tmdb", "tmdb"]}, None]:
+            self.assertEqual(self.save_sources(invalid).status_code, 400)
+        exported = self.client.get("/api/auth/data/export").json()
+        self.assertEqual(exported["preferences"]["search_sources"]["movie"], ["anilist"])
+
+    def test_options_are_available_to_regular_users_without_provider_settings(self):
+        response = self.client.get("/api/providers/search-sources")
+        self.assertEqual(response.status_code, 200)
+        categories = {item["media_type"]: item for item in response.json()}
+        movie_sources = {item["provider_key"]: item for item in categories["movie"]["sources"]}
+        self.assertTrue(movie_sources["anilist"]["available"])
+        self.assertFalse(movie_sources["tmdb"]["available"])
+        self.assertEqual(set(movie_sources["tmdb"]), {"provider_key", "display_name", "available"})
+        self.assertEqual(self.client.get("/api/providers").status_code, 403)
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_cross_category_search_keeps_native_identity_and_filters_genre(self, search, credentials):
+        search.return_value = [
+            ProviderSearchResult("tmdb", "TMDB", "1", "movie", "Animated", raw={"genre_ids": [16]}),
+            ProviderSearchResult("tmdb", "TMDB", "2", "tv", "Drama", raw={"genre_ids": [18]}),
+        ]
+        self.save_sources({"anime": ["tmdb"]})
+        response = self.client.get("/api/media/search", {"query": "test", "media_type": "anime"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([(item["provider_id"], item["media_type"]) for item in response.json()["results"]], [("1", "movie")])
+        self.assertEqual(search.call_args.args[2], ["movie", "tv"])
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_movie_anilist_only_includes_films(self, search, credentials):
+        search.return_value = [
+            ProviderSearchResult("anilist", "AniList", "1", "anime", "Film", raw={"format": "MOVIE"}),
+            ProviderSearchResult("anilist", "AniList", "2", "anime", "Series", raw={"format": "TV"}),
+        ]
+        results, _ = search_enabled_providers("test", "movie", search_sources={"movie": ["anilist"]})
+        self.assertEqual([item.provider_id for item in results], ["1"])
+        self.assertEqual(search.call_args.args[2], ["anime"])
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_all_search_calls_shared_source_once_and_respects_disabled_categories(self, search, credentials):
+        search.return_value = [ProviderSearchResult("kakao-books", "Kakao Books", "isbn", "book", "Book")]
+        selections = {"movie": [], "tv": [], "anime": [], "manga": ["kakao-books"], "game": [], "book": ["kakao-books"]}
+        results, _ = search_enabled_providers("test", search_sources=selections)
+        self.assertEqual(len(results), 1)
+        search.assert_called_once()
+        search.reset_mock()
+        results, _ = search_enabled_providers("test", "movie", search_sources=selections)
+        self.assertEqual(results, [])
+        search.assert_not_called()

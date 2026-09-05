@@ -186,6 +186,63 @@
   gap: 4px;
 }
 
+.searchSourceGroups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.searchSourceGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.searchSourceGroup legend {
+  margin-bottom: 12px;
+  padding: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.searchSourceList {
+  padding: 4px 16px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.searchSourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 12px 0;
+}
+
+.searchSourceCopy {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.searchSourceCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.searchSourceCopy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.searchSourceGroup > .settingsDescription {
+  margin-top: 10px;
+}
+
 .settingsRow {
   display: flex;
   align-items: center;

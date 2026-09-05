@@ -56,6 +56,7 @@ export type TotpSetup = {
 };
 
 export type UserPreferences = {
+  search_sources: Partial<Record<MediaType, string[]>>;
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";
   week_starts_on: "monday" | "sunday" | "saturday";
@@ -71,6 +72,12 @@ export type UserPreferences = {
 };
 
 export type UserPreferencesPatch = Partial<UserPreferences>;
+
+export type SearchCategorySources = {
+  media_type: MediaType;
+  default_sources: string[];
+  sources: Array<{ provider_key: string; display_name: string; available: boolean }>;
+};
 
 export type DataImportResult = {
   media_count: number;

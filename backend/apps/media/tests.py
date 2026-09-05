@@ -1001,6 +1001,7 @@ class MediaApiTests(TestCase):
             "Foo bar",
             "book",
             cache_namespace=search_cache_namespace(self.user.id),
+            search_sources={},
         )
 
     @patch("apps.media.api.clear_proxy_image_cache")

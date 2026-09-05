@@ -30,7 +30,7 @@ export function SearchScreen({
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   const searchQuery = useQuery({
-    queryKey: ["search", query, mediaType],
+    queryKey: ["search", query, mediaType, preferences.search_sources],
     queryFn: ({ signal }) => searchMedia(query, mediaType, signal),
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,

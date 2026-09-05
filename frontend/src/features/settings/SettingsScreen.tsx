@@ -32,6 +32,7 @@ import {
 } from "../../lib/media";
 import { clearClientImageCaches } from "../../lib/cache";
 import { SecurityReauthDialog } from "./security/SecurityReauthDialog";
+import { SearchSourceSettings } from "./SearchSourceSettings";
 import type { SettingsTab } from "../../app/routing";
 import type { Provider, ProviderPatch, User, UserPreferences, UserPreferencesPatch } from "../../types";
 import { useToast } from "../../components/feedback/Toast";
@@ -337,6 +338,7 @@ export function SettingsScreen({
                 </div>
                 {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
               </SettingsSection>
+              <SearchSourceSettings preferences={preferences} />
               <SettingsSection title="기록">
                 <div className="settingsRows">
                   <SettingsToggleRow

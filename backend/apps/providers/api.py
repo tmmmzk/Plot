@@ -9,6 +9,8 @@ from ninja.security import django_auth
 
 from .models import ProviderConfig
 from .search import ProviderSearchError, missing_required_credentials, search_provider
+from .registry import BUILTIN_PROVIDERS
+from .search_sources import DEFAULT_SEARCH_SOURCES, SEARCH_SOURCES
 
 router = Router(tags=["providers"])
 MAX_PROVIDER_CONFIG_BYTES = 32_000
@@ -34,6 +36,18 @@ class ProviderPatchIn(Schema):
     settings: dict[str, Any] | None = None
     credentials: dict[str, Any] | None = None
     clear_credentials: bool = False
+
+
+class SearchSourceOut(Schema):
+    provider_key: str
+    display_name: str
+    available: bool
+
+
+class SearchCategorySourcesOut(Schema):
+    media_type: str
+    default_sources: list[str]
+    sources: list[SearchSourceOut]
 
 
 def require_staff(request) -> None:
@@ -78,6 +92,33 @@ def validate_config(value: dict[str, Any], label: str) -> dict[str, Any]:
 def list_providers(request):
     require_staff(request)
     return [provider_payload(provider) for provider in ProviderConfig.objects.all()]
+
+
+@router.get("/search-sources", response=list[SearchCategorySourcesOut], auth=django_auth)
+def search_source_options(request):
+    providers = {provider.provider_key: provider for provider in ProviderConfig.objects.all()}
+    names = {definition.key: definition.display_name for definition in BUILTIN_PROVIDERS}
+    available = {
+        key: provider.enabled and "search" in provider.capabilities and not missing_required_credentials(provider)
+        for key, provider in providers.items()
+    }
+    return [
+        {
+            "media_type": category,
+            "default_sources": DEFAULT_SEARCH_SOURCES[category],
+            "sources": [
+                {
+                    "provider_key": key,
+                    "display_name": names[key],
+                    "available": bool(available.get(key)) and any(
+                        native_type in providers[key].media_types for native_type in native_types
+                    ),
+                }
+                for key, native_types in sources.items()
+            ],
+        }
+        for category, sources in SEARCH_SOURCES.items()
+    ]
 
 
 @router.patch("/{provider_key}", response=ProviderOut, auth=django_auth)
