@@ -160,19 +160,18 @@ export function DetailScreen({
     staleTime: mediaClientCacheTtl(itemQuery.data),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
-  const effectiveGroup = selectedGroup || baseStructureQuery.data?.selected_group || "";
+  const effectiveGroup = initialSeason ?? (selectedGroup || baseStructureQuery.data?.selected_group || "");
   const seasonStructureQuery = useQuery({
     queryKey: ["media-structure", itemQuery.data?.media_id, "group", effectiveGroup],
     queryFn: ({ signal }) => getLibraryStructure(entryId, effectiveGroup, signal),
     enabled: !!itemQuery.data && !!effectiveGroup && effectiveGroup !== baseStructureQuery.data?.selected_group,
-    placeholderData: (previous) => previous,
     staleTime: mediaClientCacheTtl(itemQuery.data),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const structure = useMemo(() => {
     const base = baseStructureQuery.data;
-    if (!base) return undefined;
-    const selected = effectiveGroup === base.selected_group ? undefined : seasonStructureQuery.data;
+    const selected = effectiveGroup === base?.selected_group ? undefined : seasonStructureQuery.data;
+    if (!base) return selected;
     if (!selected) return base;
     return {
       ...base,
@@ -266,6 +265,21 @@ export function DetailScreen({
   }
 
   const latest = related[0] ?? null;
+  const requestedStructure = baseStructureQuery.data?.selected_group === effectiveGroup
+    ? baseStructureQuery
+    : seasonStructureQuery;
+  if (isSeasonDetail && !requestedStructure.data) {
+    if (requestedStructure.isError) {
+      return (
+        <section className="pageScreen">
+          <Notice state="error">{requestedStructure.error.message || "시즌 정보를 불러오지 못했습니다"}</Notice>
+          <ActionButton onClick={() => requestedStructure.refetch()} type="button">다시 시도</ActionButton>
+        </section>
+      );
+    }
+    return <DetailSkeleton />;
+  }
+  if (isSeasonDetail && trackingsQuery.isLoading) return <DetailSkeleton />;
   const selectedSeason = isSeasonDetail
     ? structure?.groups.find((group) => group.id === effectiveGroup)
     : undefined;

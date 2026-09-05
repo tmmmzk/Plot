@@ -257,6 +257,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "detail" && detailEntry && (
               <DetailScreen
+                key={`${detailEntry.id}:${screen.season ?? ""}`}
                 entryId={detailEntry.id}
                 initialSeason={screen.season}
                 preferences={preferences}
