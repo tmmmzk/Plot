@@ -13,8 +13,8 @@
   color: var(--text);
 }
 
-.synopsisDialog header,
-.trackingDialog header {
+.synopsisDialog header:not(.dialogHeader),
+.trackingDialog header:not(.dialogHeader) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -29,8 +29,8 @@
   line-height: 1.2;
 }
 
-.synopsisDialog header button,
-.trackingDialog header button {
+.synopsisDialog header:not(.dialogHeader) button,
+.trackingDialog header:not(.dialogHeader) button {
   min-height: 36px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -83,8 +83,14 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
+  min-height: 38px;
   margin-bottom: 26px;
   padding-right: 52px;
+}
+
+.trackingDialog > .dialogHeader,
+.synopsisDialog > .dialogHeader {
+  margin-bottom: 0;
 }
 
 .dialogHeader h2 {
@@ -126,6 +132,74 @@
   display: block;
   width: 15px;
   height: 15px;
+}
+
+.dialogPanel.destructiveActionDialog {
+  width: min(460px, 100%);
+  padding: 24px;
+}
+
+.destructiveActionDialog .dialogHeader {
+  margin-bottom: 20px;
+  padding-right: 48px;
+}
+
+.destructiveActionDialog .dialogHeader h2 {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.destructiveActionDialog .dialogClose {
+  top: 24px;
+  right: 24px;
+}
+
+.destructiveActionConfirm {
+  display: grid;
+  gap: 24px;
+}
+
+.destructiveActionConfirmBody {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.destructiveActionConfirmSubject {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.destructiveActionConfirmCopy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.destructiveActionConfirmActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.destructiveActionConfirmActions .actionButton {
+  min-width: 0;
+  padding: 12px 8px;
+  line-height: 1.4;
+}
+
+.destructiveActionConfirmActions .actionButton:not(.destructiveActionConfirmButton) {
+  background: var(--control);
+  color: var(--text);
+}
+
+.destructiveActionConfirmButton {
+  background: var(--danger-fill);
+  color: var(--danger-text);
 }
 
 .dialogClose svg {
@@ -466,30 +540,6 @@
   width: min(640px, 100%);
 }
 
-.managedUserDialogStage.is-forward,
-.managedUserDialogStage.is-backward {
-  animation: managedUserDialogStageReveal 150ms var(--ease-ui) both;
-}
-
-.managedUserDialogStage.is-forward {
-  --managed-user-dialog-offset: 8px;
-}
-
-.managedUserDialogStage.is-backward {
-  --managed-user-dialog-offset: -8px;
-}
-
-@keyframes managedUserDialogStageReveal {
-  from {
-    opacity: 0.5;
-    transform: translateX(var(--managed-user-dialog-offset));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 .managedUserDialogForm {
   display: grid;
   gap: 20px;
@@ -754,10 +804,6 @@
 .securityReauthMethodPane[aria-hidden="true"] {
   visibility: hidden;
   pointer-events: none;
-}
-
-.securityDialogStage {
-  animation: managedUserDialogStageReveal 150ms var(--ease-ui) both;
 }
 
 .securityDialogForm {

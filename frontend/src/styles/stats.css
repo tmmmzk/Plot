@@ -390,42 +390,17 @@
 }
 
 .statsCompletedTimeline {
-  position: relative;
   display: grid;
   gap: var(--space-4);
   padding: var(--space-2) 0;
 }
 
-.statsCompletedTimeline::before {
-  position: absolute;
-  top: var(--space-3);
-  bottom: var(--space-3);
-  left: 50%;
-  width: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-  content: "";
-  transform: translateX(-50%);
-}
-
 .statsCompletedTimelineEvent {
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--space-8) minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: start;
+  gap: var(--space-3);
   min-width: 0;
-}
-
-.statsCompletedTimelineEvent.isLast::after {
-  position: absolute;
-  top: calc(var(--space-3) / 2);
-  right: auto;
-  bottom: 0;
-  left: calc(50% - 1px);
-  z-index: 1;
-  width: 2px;
-  background: var(--panel);
-  content: "";
 }
 
 .statsCompletedMonthHeader,
@@ -434,45 +409,9 @@
 }
 
 .statsCompletedMonthHeader {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  min-height: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.statsCompletedTimelineEvent.isLeft .statsCompletedMonthHeader,
-.statsCompletedTimelineEvent.isLeft .statsCompletedRecordGrid {
-  grid-column: 1;
-}
-
-.statsCompletedTimelineEvent.isRight .statsCompletedMonthHeader,
-.statsCompletedTimelineEvent.isRight .statsCompletedRecordGrid {
-  grid-column: 3;
-}
-
-.statsCompletedTimelineEvent.isLeft .statsCompletedMonthHeader {
-  flex-direction: row-reverse;
-}
-
-.statsCompletedTimelineMarker {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--panel);
-  border-radius: var(--radius-circle);
-  background: var(--accent);
-  box-sizing: border-box;
-  transform: translateY(-50%);
-}
-
-.statsCompletedTimelineEvent.isRight .statsCompletedTimelineMarker {
-  left: -37px;
-}
-.statsCompletedTimelineEvent.isLeft .statsCompletedTimelineMarker {
-  right: -37px;
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
 }
 
 .statsCompletedMonthHeader h3 {
@@ -484,10 +423,16 @@
   white-space: nowrap;
 }
 
+.statsCompletedMonthHeader > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .statsCompletedRecordGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-row: 2;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-auto-rows: 112px;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -501,7 +446,7 @@
   gap: var(--space-2);
   width: 100%;
   min-width: 0;
-  min-height: 128px;
+  height: 100%;
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius);
@@ -544,13 +489,16 @@
 }
 
 .statsCompletedRecordTitle strong {
-  display: block;
+  display: -webkit-box;
   min-width: 0;
+  overflow: hidden;
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .statsCompletedRecordTitle .posterSeasonBadge {
@@ -570,7 +518,7 @@
   align-items: baseline;
   align-self: flex-start;
   gap: 5px;
-  margin-top: 14px;
+  margin-top: 8px;
   color: var(--text);
   font-size: 14px;
   font-variant-numeric: tabular-nums;

@@ -679,14 +679,17 @@
   .heroStatus {
     width: auto;
     min-width: 126px;
-    min-height: 42px;
+    height: var(--button-height-large);
+    min-height: var(--button-height-large);
     margin: 0;
+    border-radius: var(--button-radius-large);
   }
 
   .metadataRefreshButton {
-    width: 42px;
-    height: 42px;
-    min-height: 0;
+    width: var(--button-height-large);
+    height: var(--button-height-large);
+    min-height: var(--button-height-large);
+    border-radius: var(--button-radius-large);
     border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
     box-shadow: none;
   }
@@ -870,22 +873,6 @@
     display: none;
   }
 
-  .statsCompletedTimelineEvent.isLast::after {
-    left: -18px;
-  }
-
-  .statsCompletedTimeline:not(.isExpanded) > .statsCompletedTimelineEvent:nth-of-type(6)::after {
-    position: absolute;
-    top: calc(var(--space-3) / 2);
-    right: auto;
-    bottom: 0;
-    left: -18px;
-    z-index: 1;
-    width: 2px;
-    background: var(--panel);
-    content: "";
-  }
-
   .statsTimelineMore {
     position: relative;
     z-index: 2;
@@ -904,8 +891,11 @@
   }
 
   .statsCompletedRecordCard {
-    min-height: 104px;
     padding: 12px;
+  }
+
+  .statsCompletedRecordGrid {
+    grid-auto-rows: 104px;
   }
 
   .modalBackdrop {

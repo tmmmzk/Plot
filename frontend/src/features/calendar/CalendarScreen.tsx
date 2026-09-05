@@ -1,0 +1,414 @@
+import {
+  faCalendarDay,
+  faChevronLeft,
+  faChevronRight,
+  faList,
+  faRotate,
+  faTableCellsLarge,
+  faWandMagicSparkles
+} from "@fortawesome/free-solid-svg-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+
+import { getReleaseCalendar, refreshReleaseCalendar } from "../../api";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { useToast } from "../../components/feedback/Toast";
+import type { CalendarView } from "../../app/routing";
+import type { ReleaseCalendarEvent, UserPreferences } from "../../types";
+import { ActionButton, IconButton, LoadingSpinner, Notice, PageHeading, SegmentedControl } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+
+type CalendarScreenProps = {
+  month?: string;
+  preferences: UserPreferences;
+  view?: CalendarView;
+  onChange: (month: string, view: CalendarView) => void;
+  onOpenDetail: (entryId: number) => void;
+};
+
+const weekStartIndexes: Record<UserPreferences["week_starts_on"], number> = {
+  sunday: 0,
+  monday: 1,
+  saturday: 6
+};
+
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function monthKey(date: Date) {
+  return localDateKey(date).slice(0, 7);
+}
+
+function selectedMonth(value?: string) {
+  if (value && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(value)) {
+    const [year, month] = value.split("-").map(Number);
+    return new Date(year, month - 1, 1);
+  }
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), 1);
+}
+
+function addMonths(date: Date, amount: number) {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+function eventDateKey(event: ReleaseCalendarEvent) {
+  const date = new Date(event.airs_at);
+  return Number.isNaN(date.getTime()) ? "" : localDateKey(date);
+}
+
+function formatTime(value: string, preferences: UserPreferences) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(preferences.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
+  }).format(date);
+}
+
+function eventDescriptor(event: ReleaseCalendarEvent, compact = false) {
+  if (event.kind === "release") return event.label || "공개";
+  if (event.episode_number === null) return event.label || "에피소드";
+  if (compact) {
+    return event.season_number === null
+      ? `EP ${event.episode_number}`
+      : `S${String(event.season_number).padStart(2, "0")}E${String(event.episode_number).padStart(2, "0")}`;
+  }
+  const season = event.season_number === null ? "" : `시즌 ${event.season_number} `;
+  return `${season}에피소드 ${event.episode_number}`;
+}
+
+function CalendarEventButton({
+  event,
+  preferences,
+  variant,
+  onOpenDetail
+}: {
+  event: ReleaseCalendarEvent;
+  preferences: UserPreferences;
+  variant: CalendarView;
+  onOpenDetail: (entryId: number) => void;
+}) {
+  const time = event.precision === "date" ? null : formatTime(event.airs_at, preferences);
+  const descriptor = eventDescriptor(event);
+  const details = [
+    descriptor,
+    event.label && event.kind === "episode" ? event.label : null,
+    time
+  ].filter(Boolean).join(" · ");
+  if (variant === "list") {
+    return (
+      <button
+        aria-label={`${event.title} ${details}`}
+        className="calendarListEvent"
+        onClick={() => onOpenDetail(event.entry_id)}
+        type="button"
+      >
+        <span className="calendarListPoster">
+          {event.poster_url
+            ? <img alt="" src={event.poster_url} />
+            : <FontAwesomeIcon icon={faWandMagicSparkles} />}
+        </span>
+        <span className="calendarListCopy">
+          <strong>{event.title}</strong>
+          <span>{details}</span>
+        </span>
+        {time && <time dateTime={event.airs_at}>{time}</time>}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      className="calendarGridEvent"
+      onClick={() => onOpenDetail(event.entry_id)}
+      title={`${event.title} · ${details}`}
+      type="button"
+    >
+      <span className="calendarGridEventCopy">
+        <strong>{event.title}</strong>
+        <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+      </span>
+    </button>
+  );
+}
+
+export function CalendarScreen({ month, onChange, onOpenDetail, preferences, view }: CalendarScreenProps) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const currentMonth = useMemo(() => selectedMonth(month), [month]);
+  const currentMonthKey = monthKey(currentMonth);
+  const nextMonth = addMonths(currentMonth, 1);
+  const resolvedView: CalendarView = view ?? "grid";
+  const rangeStart = `${currentMonthKey}-01`;
+  const rangeEnd = `${monthKey(nextMonth)}-01`;
+  const autoRefreshSignature = useRef("");
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const todayKey = localDateKey(new Date());
+  const todayMonthKey = todayKey.slice(0, 7);
+
+  const calendarQuery = useQuery({
+    queryKey: ["release-calendar", rangeStart, rangeEnd],
+    queryFn: ({ signal }) => getReleaseCalendar(rangeStart, rangeEnd, signal)
+  });
+  const refreshMutation = useMutation({
+    mutationFn: (_manual: boolean) => refreshReleaseCalendar(),
+    onSuccess: (result, manual) => {
+      queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+      if (manual) {
+        showToast(
+          result.media_count
+            ? `작품 ${result.media_count}개의 일정을 새로 받았습니다`
+            : "새로 받을 일정이 없습니다"
+        );
+      }
+    },
+    onError: (error, manual) => {
+      if (manual) showToast(error.message || "일정을 새로 받지 못했습니다", "error");
+    }
+  });
+
+  useEffect(() => {
+    const data = calendarQuery.data;
+    if (!data?.stale || refreshMutation.isPending) return;
+    const signature = `${data.eligible_media_count}:${data.refreshed_at ?? "never"}`;
+    if (autoRefreshSignature.current === signature) return;
+    autoRefreshSignature.current = signature;
+    refreshMutation.mutate(false);
+  }, [calendarQuery.data, refreshMutation]);
+
+  const eventsByDate = useMemo(() => {
+    const grouped = new Map<string, ReleaseCalendarEvent[]>();
+    for (const event of calendarQuery.data?.events ?? []) {
+      const key = eventDateKey(event);
+      if (!key) continue;
+      grouped.set(key, [...(grouped.get(key) ?? []), event]);
+    }
+    return grouped;
+  }, [calendarQuery.data?.events]);
+
+  const firstWeekday = weekStartIndexes[preferences.week_starts_on];
+  const weekdayHeaders = Array.from({ length: 7 }, (_, index) => {
+    const weekday = (firstWeekday + index) % 7;
+    const anchor = new Date(2024, 0, 7 + weekday);
+    return new Intl.DateTimeFormat(preferences.locale, { weekday: "short" }).format(anchor);
+  });
+  const daysInMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate();
+  const leadingDays = (currentMonth.getDay() - firstWeekday + 7) % 7;
+  const cellCount = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+  const calendarCells = Array.from({ length: cellCount }, (_, index) => {
+    const day = index - leadingDays + 1;
+    return day >= 1 && day <= daysInMonth ? day : null;
+  });
+  const monthLabel = new Intl.DateTimeFormat(preferences.locale, {
+    month: "long",
+    year: "numeric"
+  }).format(currentMonth);
+  const listDays = [...eventsByDate.entries()].sort(([left], [right]) => left.localeCompare(right));
+  const selectedDayEvents = selectedDayKey ? eventsByDate.get(selectedDayKey) ?? [] : [];
+  const isInitialSync = refreshMutation.isPending && !(calendarQuery.data?.events.length);
+  const emptyMessage = calendarQuery.data?.eligible_media_count === 0
+    ? "캘린더에 표시할 작품 일정이 없습니다."
+    : "이 달에 등록된 일정이 없습니다.";
+
+  const changeMonth = (target: Date) => onChange(monthKey(target), resolvedView);
+  const changeView = (nextView: CalendarView) => onChange(currentMonthKey, nextView);
+
+  return (
+    <section className="calendarPage pageScreen utilityPage">
+      <PageHeading
+        actions={(
+          <ActionButton
+            aria-label={refreshMutation.isPending ? "일정 동기화 중" : "일정 새로고침"}
+            className="calendarRefreshButton"
+            loading={refreshMutation.isPending}
+            loadingLabel={<span className="calendarRefreshLabel">동기화 중</span>}
+            onClick={() => refreshMutation.mutate(true)}
+            size="compact"
+          >
+            <FontAwesomeIcon icon={faRotate} /><span className="calendarRefreshLabel">일정 새로고침</span>
+          </ActionButton>
+        )}
+        title="캘린더"
+      />
+
+      <div className="calendarPanel">
+        <div className="calendarToolbar">
+          <div className="calendarDateControls">
+            <div className="calendarMonthNavigator">
+              <IconButton label="이전 달" onClick={() => changeMonth(addMonths(currentMonth, -1))}>
+                <FontAwesomeIcon icon={faChevronLeft} />
+              </IconButton>
+              <strong>{monthLabel}</strong>
+              <IconButton label="다음 달" onClick={() => changeMonth(nextMonth)}>
+                <FontAwesomeIcon icon={faChevronRight} />
+              </IconButton>
+            </div>
+            <button
+              className="calendarTodayButton"
+              disabled={currentMonthKey === todayMonthKey}
+              onClick={() => changeMonth(selectedMonth(todayMonthKey))}
+              type="button"
+            >
+              <FontAwesomeIcon icon={faCalendarDay} /><span>오늘</span>
+            </button>
+          </div>
+          <div className="calendarViewControls">
+            <SegmentedControl
+              ariaLabel="캘린더 보기 방식"
+              onChange={changeView}
+              options={[
+                { label: <><FontAwesomeIcon icon={faTableCellsLarge} /><span>월간</span></>, value: "grid" },
+                { label: <><FontAwesomeIcon icon={faList} /><span>목록</span></>, value: "list" }
+              ]}
+              value={resolvedView}
+            />
+          </div>
+        </div>
+
+        {calendarQuery.error && <Notice className="calendarNotice" state="error">{calendarQuery.error.message}</Notice>}
+        {!calendarQuery.error && refreshMutation.error && !calendarQuery.data?.events.length && (
+          <Notice className="calendarNotice" state="error">{refreshMutation.error.message}</Notice>
+        )}
+        {calendarQuery.isLoading || isInitialSync ? (
+          <div className="calendarLoading"><LoadingSpinner label="작품 일정 불러오는 중" /></div>
+        ) : listDays.length === 0 ? (
+          <CalendarEmpty message={emptyMessage} />
+        ) : resolvedView === "grid" ? (
+          <div className="calendarGridViewport">
+            <div className="calendarWeekdays" role="row">
+              {weekdayHeaders.map((header, index) => <span key={`${header}-${index}`} role="columnheader">{header}</span>)}
+            </div>
+            <div className="calendarGrid" role="grid">
+              {calendarCells.map((day, index) => {
+                if (day === null) {
+                  return (
+                    <Fragment key={`outside-${index}`}>
+                      <div aria-hidden="true" className="calendarDay calendarDesktopDay isOutside" />
+                      <div aria-hidden="true" className="calendarDay calendarMobileDay isOutside" />
+                    </Fragment>
+                  );
+                }
+                const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
+                const key = localDateKey(date);
+                const dayEvents = eventsByDate.get(key) ?? [];
+                const dayClassName = `calendarDay${key === todayKey ? " isToday" : ""}`;
+                return (
+                  <Fragment key={key}>
+                    <div className={`${dayClassName} calendarDesktopDay`} role="gridcell">
+                      <time className="calendarDayNumber" dateTime={key}>{day}</time>
+                      <div className="calendarDayEvents">
+                        {dayEvents.map((event) => (
+                          <CalendarEventButton
+                            event={event}
+                            key={event.id}
+                            preferences={preferences}
+                            variant="grid"
+                            onOpenDetail={onOpenDetail}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {dayEvents.length > 0 ? (
+                      <button
+                        aria-label={`${key} 일정 ${dayEvents.length}개 보기`}
+                        className={`${dayClassName} calendarMobileDay`}
+                        onClick={() => setSelectedDayKey(key)}
+                        role="gridcell"
+                        type="button"
+                      >
+                        <time className="calendarDayNumber" dateTime={key}>{day}</time>
+                        <span className="calendarMobileDayEvents">
+                          {dayEvents.slice(0, 2).map((event) => (
+                            <span className="calendarMobileArtwork" key={event.id} title={event.title}>
+                              {event.poster_url ? <img alt="" src={event.poster_url} /> : <span>{event.kind === "episode" ? event.episode_number : "일정"}</span>}
+                            </span>
+                          ))}
+                          {dayEvents.length > 2 && <span className="calendarMobileMore">+{dayEvents.length - 2}</span>}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className={`${dayClassName} calendarMobileDay`} role="gridcell">
+                        <time className="calendarDayNumber" dateTime={key}>{day}</time>
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="calendarList">
+            {listDays.map(([key, events]) => {
+              const [year, monthNumber, day] = key.split("-").map(Number);
+              const date = new Date(year, monthNumber - 1, day);
+              const label = new Intl.DateTimeFormat(preferences.locale, {
+                day: "numeric",
+                month: "long",
+                weekday: "short"
+              }).format(date);
+              return (
+                <section className="calendarListDay" key={key}>
+                  <header>
+                    <div><time dateTime={key}>{label}</time>{key === todayKey && <span>오늘</span>}</div>
+                    <small>{events.length}개 일정</small>
+                  </header>
+                  {events.map((event) => (
+                    <CalendarEventButton
+                      event={event}
+                      key={event.id}
+                      preferences={preferences}
+                      variant="list"
+                      onOpenDetail={onOpenDetail}
+                    />
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {selectedDayKey && (
+        <DialogFrame
+          backdropClassName="calendarDaySheetBackdrop"
+          className="calendarDaySheet"
+          onClose={() => setSelectedDayKey(null)}
+          title={`${new Intl.DateTimeFormat(preferences.locale, {
+            day: "numeric",
+            month: "long",
+            weekday: "short"
+          }).format(new Date(`${selectedDayKey}T00:00:00`))} 일정`}
+        >
+          {selectedDayEvents.map((event) => (
+            <CalendarEventButton
+              event={event}
+              key={event.id}
+              preferences={preferences}
+              variant="list"
+              onOpenDetail={(entryId) => {
+                setSelectedDayKey(null);
+                onOpenDetail(entryId);
+              }}
+            />
+          ))}
+        </DialogFrame>
+      )}
+    </section>
+  );
+}
+
+function CalendarEmpty({ message }: { message: string }) {
+  return (
+    <div className="calendarEmpty">
+      <span><FontAwesomeIcon icon={faCalendarDay} /></span>
+      <strong>{message}</strong>
+      <p>라이브러리에서 추적 중인 작품의 방영·개봉·출시 일정이 여기에 표시됩니다.</p>
+    </div>
+  );
+}

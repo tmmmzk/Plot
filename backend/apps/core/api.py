@@ -28,6 +28,7 @@ from ninja.utils import check_csrf
 
 from .data_transfer import export_user_data, import_user_data
 from apps.media.images import ImageSourceError, auth_poster_image_url
+from apps.providers.search_sources import resolved_search_sources, validate_search_sources
 
 from .models import AuthPoster, UserPreferences, get_user_preferences
 from .security import (
@@ -74,6 +75,7 @@ class PasswordChangeIn(Schema):
 
 
 class PreferencesOut(Schema):
+    search_sources: dict[str, list[str]]
     date_format: str
     time_format: str
     week_starts_on: str
@@ -89,6 +91,7 @@ class PreferencesOut(Schema):
 
 
 class PreferencesPatchIn(Schema):
+    search_sources: dict[str, list[str]] | None = None
     date_format: str | None = None
     time_format: str | None = None
     week_starts_on: str | None = None
@@ -171,6 +174,7 @@ def user_payload(user) -> dict:
 
 def preferences_payload(preferences: UserPreferences) -> dict:
     return {
+        "search_sources": resolved_search_sources(preferences.search_sources),
         "date_format": preferences.date_format,
         "time_format": preferences.time_format,
         "week_starts_on": preferences.week_starts_on,
@@ -441,6 +445,11 @@ def update_preferences(request, payload: PreferencesPatchIn):
             raise HttpError(400, f"Invalid {field}")
     if "home_sections" in payload_data:
         payload_data["home_sections"] = validate_home_sections(payload_data["home_sections"])
+    if "search_sources" in payload_data:
+        payload_data["search_sources"] = {
+            **preferences.search_sources,
+            **validate_search_sources(payload_data["search_sources"]),
+        }
     if "avatar_data_url" in payload_data:
         payload_data["avatar_data_url"] = validate_avatar_data_url(payload_data["avatar_data_url"] or "")
     for field, value in payload_data.items():

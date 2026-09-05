@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useState } from "react";
+
+import type { LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
+
+export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
+export type CalendarView = "grid" | "list";
+
+export type Screen =
+  | { kind: "home" }
+  | { kind: "category"; mediaType: MediaType }
+  | { kind: "tv-series" }
+  | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
+  | { kind: "catalog"; result: SearchResult; season?: string }
+  | { kind: "search"; query: string; mediaType: MediaType | "" }
+  | { kind: "calendar"; month?: string; view?: CalendarView }
+  | { kind: "stats" }
+  | { kind: "settings"; tab: SettingsTab };
+
+const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
+const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
+
+const emptyMetadata: MediaMetadata = {
+  description: "",
+  backdrop_url: "",
+  genres: [],
+  media_format: "",
+  media_status: "",
+  source: "",
+  studios: [],
+  average_score: null,
+  duration_minutes: null,
+  season: "",
+  season_year: null,
+  characters: [],
+  release_date: "",
+  end_date: "",
+  creators: [],
+  publishers: [],
+  platforms: [],
+  language: "",
+  isbn: "",
+  episode_count: null,
+  chapter_count: null,
+  volume_count: null,
+  page_count: null,
+  time_to_beat_hastily_hours: null,
+  time_to_beat_normally_hours: null,
+  time_to_beat_completely_hours: null,
+  time_to_beat_count: null,
+  progress_unit: "item"
+};
+
+function mediaType(value: string | undefined): MediaType | "" {
+  return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
+}
+
+function decodeSegment(value: string | undefined) {
+  if (!value) return "";
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function titleSlug(value: string) {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "") || "detail";
+}
+
+export function detailScreenForItem(
+  item: Pick<LibraryItem, "id" | "media_type" | "slug">
+): Extract<Screen, { kind: "detail" }> {
+  return {
+    kind: "detail",
+    entryId: item.id,
+    mediaType: item.media_type as MediaType,
+    slug: item.slug
+  };
+}
+
+export function screenFromLocation(): Screen {
+  const state = window.history.state as { screen?: Screen } | null;
+  if (state?.screen?.kind === "catalog") return state.screen;
+
+  const url = new URL(window.location.href);
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
+    return { kind: "tv-series" };
+  }
+  if (parts[0] === "library" && parts[1] === "entry") {
+    const entryId = Number(parts[2]);
+    if (Number.isInteger(entryId) && entryId > 0) return { kind: "detail", entryId };
+  }
+  if (parts[0] === "library") {
+    const type = mediaType(parts[1]);
+    const slug = decodeSegment(parts[2]);
+    if (type && slug) return { kind: "detail", mediaType: type, slug };
+    if (type) return { kind: "category", mediaType: type };
+  }
+  if (parts[0] === "tv" && parts[2] === "season" && parts[1] && parts[3]) {
+    return {
+      kind: "detail",
+      mediaType: "tv",
+      slug: decodeSegment(parts[1]),
+      season: decodeSegment(parts[3])
+    };
+  }
+  if (parts[0] === "search") {
+    return {
+      kind: "search",
+      query: url.searchParams.get("query") ?? "",
+      mediaType: mediaType(url.searchParams.get("type") ?? undefined)
+    };
+  }
+  if (parts[0] === "calendar") {
+    const month = url.searchParams.get("month") ?? "";
+    const view = url.searchParams.get("view") ?? "";
+    return {
+      kind: "calendar",
+      month: /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) ? month : undefined,
+      view: view === "grid" || view === "list" ? view : undefined
+    };
+  }
+  if (parts[0] === "catalog") {
+    const type = mediaType(parts[1]);
+    const providerKey = decodeSegment(parts[2]);
+    const providerId = decodeSegment(parts[3]);
+    if (type && providerKey && providerId) {
+      const parsedYear = Number(url.searchParams.get("year"));
+      const pathTitle = decodeSegment(parts[4]);
+      return {
+        kind: "catalog",
+        result: {
+          provider_key: providerKey,
+          provider_name: url.searchParams.get("providerName") || providerKey,
+          provider_id: providerId,
+          media_type: type,
+          title: pathTitle.replace(/-/g, " ") || url.searchParams.get("title") || "상세 정보",
+          subtitle: url.searchParams.get("subtitle") || "",
+          year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
+          poster_url: url.searchParams.get("poster") || "",
+          external_url: url.searchParams.get("external") || "",
+          total: null,
+          raw: {},
+          metadata: emptyMetadata
+        }
+      };
+    }
+  }
+  const rootType = mediaType(parts[0]);
+  if (rootType) {
+    const slug = decodeSegment(parts[1]);
+    if (slug) return { kind: "detail", mediaType: rootType, slug };
+    return { kind: "category", mediaType: rootType };
+  }
+  if (parts[0] === "stats") return { kind: "stats" };
+  if (parts[0] === "settings") {
+    const tab = settingsTabs.has(parts[1] as SettingsTab) ? parts[1] as SettingsTab : "account";
+    return { kind: "settings", tab };
+  }
+  return { kind: "home" };
+}
+
+export function screenPath(screen: Screen) {
+  if (screen.kind === "home") return "/";
+  if (screen.kind === "category") return `/${screen.mediaType}`;
+  if (screen.kind === "tv-series") return "/tv/series";
+  if (screen.kind === "detail") {
+    if (screen.mediaType && screen.slug) {
+      if (screen.mediaType === "tv" && screen.season) {
+        return `/tv/${encodeURIComponent(screen.slug)}/season/${encodeURIComponent(screen.season)}`;
+      }
+      return `/${screen.mediaType}/${encodeURIComponent(screen.slug)}`;
+    }
+    return `/library/entry/${screen.entryId}`;
+  }
+  if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "calendar") {
+    const params = new URLSearchParams();
+    if (screen.month) params.set("month", screen.month);
+    if (screen.view) params.set("view", screen.view);
+    return params.size ? `/calendar?${params.toString()}` : "/calendar";
+  }
+  if (screen.kind === "settings") return `/settings/${screen.tab}`;
+  if (screen.kind === "search") {
+    const params = new URLSearchParams({ query: screen.query });
+    if (screen.mediaType) params.set("type", screen.mediaType);
+    return `/search?${params.toString()}`;
+  }
+  const { result } = screen;
+  const path = `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
+  return result.media_type === "tv" && screen.season !== undefined
+    ? `${path}/season/${encodeURIComponent(screen.season)}`
+    : path;
+}
+
+export function useScreenNavigation() {
+  const [screen, setScreen] = useState<Screen>(() => screenFromLocation());
+
+  useEffect(() => {
+    const onPopState = () => setScreen(screenFromLocation());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigate = useCallback((next: Screen, replace = false, options?: { preserveScroll?: boolean }) => {
+    const method = replace ? "replaceState" : "pushState";
+    window.history[method]({ screen: next }, "", screenPath(next));
+    setScreen(next);
+    if (!options?.preserveScroll) window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  return { navigate, screen };
+}
+
+export function authModeFromLocation() {
+  return window.location.pathname === "/register" ? "register" as const : "login" as const;
+}
+
+export function navigateToAuth(mode: "login" | "register", replace = false) {
+  const path = mode === "register" ? "/register" : "/login";
+  window.history[replace ? "replaceState" : "pushState"]({}, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}

@@ -1,0 +1,76 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { getSearchSourceOptions, updatePreferences } from "../../api";
+import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { getMediaTypeLabel } from "../../lib/media";
+import type { MediaType, UserPreferences } from "../../types";
+
+const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
+  movie: { anilist: "극장판 애니메이션" },
+  anime: { tmdb: "영화·TV 중 애니메이션 장르" },
+  manga: { "kakao-books": "도서 검색 결과" }
+};
+
+export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
+  const queryClient = useQueryClient();
+  const optionsQuery = useQuery({
+    queryKey: ["search-source-options"],
+    queryFn: ({ signal }) => getSearchSourceOptions(signal)
+  });
+  const mutation = useMutation({
+    mutationFn: ({ category, sources }: { category: MediaType; sources: string[] }) => (
+      updatePreferences({ search_sources: { [category]: sources } })
+    ),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(["preferences"], updated);
+      await queryClient.invalidateQueries({ queryKey: ["search"] });
+    }
+  });
+
+  return (
+    <SettingsSection
+      title="검색 소스"
+      description="카테고리별로 검색할 소스를 켜세요. 여러 개를 선택할 수 있고, 전체 검색에도 적용됩니다."
+    >
+      {optionsQuery.isPending && <LoadingSpinner label="검색 소스 불러오는 중" />}
+      {optionsQuery.error && <Notice state="error">{optionsQuery.error.message}</Notice>}
+      <div className="searchSourceGroups">
+        {optionsQuery.data?.map((category) => {
+          const selected = preferences.search_sources?.[category.media_type] ?? category.default_sources;
+          const label = getMediaTypeLabel(category.media_type);
+          return (
+            <fieldset className="searchSourceGroup" key={category.media_type}>
+              <legend>{label}</legend>
+              <div className="searchSourceList">
+                {category.sources.map((source) => (
+                  <div className="searchSourceRow" key={source.provider_key}>
+                    <div className="searchSourceCopy">
+                      <strong>{source.display_name}</strong>
+                      {sourceDescriptions[category.media_type]?.[source.provider_key] && (
+                        <span>{sourceDescriptions[category.media_type]?.[source.provider_key]}</span>
+                      )}
+                      {!source.available && <span>사용 불가 · 관리자 연결 설정 필요</span>}
+                    </div>
+                    <Switch
+                      checked={selected.includes(source.provider_key)}
+                      disabled={mutation.isPending || (!source.available && !selected.includes(source.provider_key))}
+                      label={`${label} 검색에 ${source.display_name} 사용`}
+                      onChange={(event) => mutation.mutate({
+                        category: category.media_type,
+                        sources: event.target.checked
+                          ? [...selected, source.provider_key]
+                          : selected.filter((key) => key !== source.provider_key)
+                      })}
+                    />
+                  </div>
+                ))}
+              </div>
+              {selected.length === 0 && <p className="settingsDescription">이 카테고리는 검색하지 않습니다.</p>}
+            </fieldset>
+          );
+        })}
+      </div>
+      {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
+    </SettingsSection>
+  );
+}

@@ -2,10 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import App from "./App";
+import App from "./app/App";
 import { ApiError } from "./api";
-import { removeLegacyImageCacheWorker } from "./cache";
-import { ToastProvider } from "./Toast";
+import { removeLegacyImageCacheWorker } from "./lib/cache";
+import { ToastProvider } from "./components/feedback/Toast";
 import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
 import "./styles.css";
 

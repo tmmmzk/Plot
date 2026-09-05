@@ -12,12 +12,6 @@
   }
 }
 
-@media (max-width: 1200px) {
-  .statsCompletedRecordGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 1180px) {
   :root {
     --sidebar-width: 224px;
@@ -377,31 +371,22 @@
 
   .statsCompletedTimeline {
     gap: var(--space-3);
-    padding-left: var(--space-3);
-  }
-
-  .statsCompletedTimeline::before {
-    left: 6px;
-    transform: none;
   }
 
   .statsCompletedTimelineEvent {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .statsCompletedTimelineEvent.isRight .statsCompletedMonthHeader,
-  .statsCompletedTimelineEvent.isRight .statsCompletedRecordGrid {
-    grid-column: 1;
+  .statsCompletedMonthHeader {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 0;
   }
 
-  .statsCompletedTimelineEvent.isLeft .statsCompletedMonthHeader {
-    flex-direction: row;
-  }
-
-  .statsCompletedTimelineEvent.isLeft .statsCompletedTimelineMarker,
-  .statsCompletedTimelineEvent.isRight .statsCompletedTimelineMarker {
-    right: auto;
-    left: -23px;
+  .statsCompletedRecordGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .statsCompletedRecordCard {

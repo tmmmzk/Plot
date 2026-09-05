@@ -15,6 +15,7 @@ from django.core.cache import cache
 from .cache_policy import detail_cache_ttl
 from .models import ProviderConfig
 from .normalization import clean_localized_title
+from .search_sources import SEARCH_SOURCES, matches_search_category, resolved_search_sources
 
 
 class ProviderSearchError(Exception):
@@ -89,16 +90,30 @@ def search_enabled_providers(
     media_type: str | None = None,
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
+    search_sources: dict[str, list[str]] | None = None,
 ) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem]]:
     query = normalize_search_query(query)
     providers = ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name")
     results: list[ProviderSearchResult] = []
     problems: list[ProviderSearchProblem] = []
+    selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
 
     for provider in providers:
         if "search" not in provider.capabilities:
             continue
-        target_types = [media_type] if media_type else list(provider.media_types)
+        categories = []
+        if selected_sources is None:
+            target_types = [media_type] if media_type else list(provider.media_types)
+        else:
+            categories = [
+                category for category, sources in selected_sources.items()
+                if (not media_type or category == media_type) and provider.provider_key in sources
+            ]
+            target_types = list(dict.fromkeys(
+                native_type
+                for category in categories
+                for native_type in SEARCH_SOURCES[category][provider.provider_key]
+            ))
         target_types = [item for item in target_types if item in provider.media_types]
         if not target_types:
             continue
@@ -107,13 +122,15 @@ def search_enabled_providers(
             continue
 
         try:
+            provider_results = search_provider_cached(
+                provider,
+                query,
+                target_types,
+                cache_namespace=cache_namespace,
+            )
             results.extend(
-                search_provider_cached(
-                    provider,
-                    query,
-                    target_types,
-                    cache_namespace=cache_namespace,
-                )
+                result for result in provider_results
+                if selected_sources is None or any(matches_search_category(category, result) for category in categories)
             )
         except ProviderSearchError as exc:
             problems.append(
