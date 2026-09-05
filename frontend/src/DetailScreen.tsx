@@ -127,6 +127,7 @@ export function DetailScreen({
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
@@ -191,7 +192,9 @@ export function DetailScreen({
       queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
       queryClient.invalidateQueries({ queryKey: ["media-structures"] });
       setSelectedGroup(initialSeason ?? "");
-    }
+      showToast("작품 정보를 새로고침했습니다");
+    },
+    onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
   });
 
   useEffect(() => {
@@ -328,9 +331,6 @@ export function DetailScreen({
         title={seasonMetadata.title}
         onReadMore={() => setSynopsisOpen(true)}
       />
-
-      {refreshMutation.error && <div className="detailRefreshNotice"><Notice state="error">{refreshMutation.error.message}</Notice></div>}
-
       <div className={`detailBody libraryDetailBody${isGame ? " isGameDetail" : ""}${hasTimeToBeat ? " hasTimeToBeat" : ""}`} data-testid="detail-layout">
         <div className={`detailPrimary${hasTimeToBeat ? " hasTimeToBeat" : ""}`}>
           <section className="recordsSection detailSection">

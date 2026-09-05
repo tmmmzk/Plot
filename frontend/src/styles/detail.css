@@ -346,7 +346,6 @@ button.heroScoreCard.personal:focus-visible {
   -webkit-backdrop-filter: blur(12px);
 }
 
-.detailRefreshNotice,
 .detailStateNotice {
   display: grid;
   gap: var(--space-1);
