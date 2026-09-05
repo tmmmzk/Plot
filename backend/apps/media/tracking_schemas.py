@@ -1,0 +1,58 @@
+from datetime import date
+from typing import Any
+
+from ninja import Schema
+
+from .models import TrackingEntry
+
+
+class AddLibraryItemIn(Schema):
+    provider_key: str
+    provider_id: str
+    media_type: str
+    title: str
+    subtitle: str = ""
+    year: int | None = None
+    poster_url: str = ""
+    external_url: str = ""
+    total: int | None = None
+    raw: dict[str, Any] | None = None
+    status: str = TrackingEntry.Status.PLANNED
+    progress: float = 0
+    score: float | None = None
+    repeats: int = 1
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool = False
+    finished_on_unknown: bool = False
+    notes: str = ""
+
+
+class TrackingEntryCreateIn(Schema):
+    status: str = TrackingEntry.Status.PLANNED
+    progress: float = 0
+    total: int | None = None
+    score: float | None = None
+    repeats: int = 1
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool = False
+    finished_on_unknown: bool = False
+    notes: str = ""
+
+
+class TrackingEntryPatchIn(Schema):
+    status: str | None = None
+    progress: float | None = None
+    total: int | None = None
+    score: float | None = None
+    repeats: int | None = None
+    started_on: date | None = None
+    finished_on: date | None = None
+    started_on_unknown: bool | None = None
+    finished_on_unknown: bool | None = None
+    notes: str | None = None
+
+
+class ProgressAdjustmentIn(Schema):
+    delta: int
