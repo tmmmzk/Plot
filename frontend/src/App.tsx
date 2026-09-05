@@ -257,12 +257,12 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "detail" && detailEntry && (
               <DetailScreen
-                key={`${detailEntry.id}:${screen.season ?? ""}`}
+                key={detailEntry.id}
                 entryId={detailEntry.id}
                 initialSeason={screen.season}
                 preferences={preferences}
                 onOpenCatalog={openCatalog}
-                onSeasonChanged={(season) => navigate({ ...detailScreenForItem(detailEntry), season })}
+                onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(detailEntry), season }, false, { preserveScroll })}
                 onEntryChanged={(nextEntry) => nextEntry === null
                   ? navigate({ kind: "home" }, true)
                   : navigate(detailScreenForItem(nextEntry), true)}
@@ -275,7 +275,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 entryId={catalogExisting.id}
                 preferences={preferences}
                 onOpenCatalog={openCatalog}
-                onSeasonChanged={(season) => navigate({ ...detailScreenForItem(catalogExisting), season })}
+                onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(catalogExisting), season }, false, { preserveScroll })}
                 onEntryChanged={(nextEntry) => nextEntry === null
                   ? navigate({ kind: "home" }, true)
                   : navigate(detailScreenForItem(nextEntry), true)}

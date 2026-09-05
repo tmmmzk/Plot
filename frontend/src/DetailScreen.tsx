@@ -122,7 +122,7 @@ export function DetailScreen({
   initialSeason?: string;
   onEntryChanged: (nextEntry: LibraryItem | null) => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onSeasonChanged: (season: string) => void;
+  onSeasonChanged: (season: string, preserveScroll?: boolean) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
@@ -133,6 +133,23 @@ export function DetailScreen({
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState(initialSeason ?? "");
+  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
+  const seasonSelectionMutation = useMutation({
+    mutationFn: async (group: string) => {
+      await queryClient.fetchQuery({
+        queryKey: ["media-structure", itemQuery.data!.media_id, "group", group],
+        queryFn: ({ signal }) => getLibraryStructure(entryId, group, signal),
+        staleTime: mediaClientCacheTtl(itemQuery.data),
+        gcTime: STABLE_MEDIA_CACHE_TTL_MS
+      });
+      return group;
+    },
+    onSuccess: (group) => {
+      if (itemQuery.data?.media_type === "tv") onSeasonChanged(group, true);
+      else setSelectedGroup(group);
+    },
+    onError: (error) => showToast(error.message || "시즌 정보를 불러오지 못했습니다", "error")
+  });
   const [deletedEntryIds, setDeletedEntryIds] = useState<Set<number>>(() => new Set());
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
     setEditingFocus(focus);
@@ -142,7 +159,6 @@ export function DetailScreen({
     setEditingEntry(null);
     setEditingFocus(null);
   };
-  const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
   const trackingsQuery = useQuery({
     queryKey: ["media-trackings", itemQuery.data?.media_id],
     queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
@@ -418,7 +434,7 @@ export function DetailScreen({
       </div>
       <DetailStructureSection
         error={baseStructureQuery.error?.message ?? seasonStructureQuery.error?.message}
-        fetching={seasonStructureQuery.isFetching}
+        fetching={seasonStructureQuery.isFetching || seasonSelectionMutation.isPending}
         item={item}
         loading={baseStructureQuery.isLoading}
         preferences={preferences}
@@ -429,10 +445,7 @@ export function DetailScreen({
         structure={structure}
         onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
         onOpenSeason={onSeasonChanged}
-        onSelectGroup={(group) => {
-          setSelectedGroup(group);
-          if (item.media_type === "tv") onSeasonChanged(group);
-        }}
+        onSelectGroup={(group) => seasonSelectionMutation.mutate(group)}
       />
       {synopsisOpen && <SynopsisDialog description={seasonMetadata.description} title={seasonMetadata.title} onClose={() => setSynopsisOpen(false)} />}
       {activityOpen && (
@@ -542,7 +555,7 @@ function DetailStructureSection({
           <div className="structureHeading">
             <h2>{itemLabel}{fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}</h2>
             {!!structure.groups.length && (
-              <select aria-label="시즌 선택" onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
+              <select aria-label="시즌 선택" disabled={fetching} onChange={(event) => onSelectGroup(event.target.value)} value={selectedGroup}>
                 {structure.groups.map((group) => <option key={group.id} value={group.id}>{group.title}{group.item_count !== null ? ` · ${group.item_count}` : ""}</option>)}
               </select>
             )}
