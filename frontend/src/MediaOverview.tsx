@@ -179,8 +179,8 @@ export function hasGameTimeToBeat(metadata: MediaMetadata) {
 
 export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
   const metrics: Array<readonly [string, number | null]> = [
-    ["메인 스토리", metadata.time_to_beat_hastily_hours],
-    ["메인 + 부가", metadata.time_to_beat_normally_hours],
+    ["빠른 클리어", metadata.time_to_beat_hastily_hours],
+    ["일반 플레이", metadata.time_to_beat_normally_hours],
     ["100% 완료", metadata.time_to_beat_completely_hours]
   ];
   const availableMetrics = metrics.filter((metric): metric is readonly [string, number] => metric[1] !== null);
