@@ -195,8 +195,8 @@
   min-height: 23px;
   padding: var(--space-half) var(--space-1);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--genre) 12%, var(--background));
-  color: var(--accent-strong);
+  background: var(--genre-background, color-mix(in srgb, var(--genre) 12%, var(--background)));
+  color: var(--genre-foreground, var(--accent-strong));
   font-size: var(--detail-font-label);
   font-weight: 600;
   line-height: 1;

@@ -7,6 +7,7 @@ import { DialogFrame } from "./DialogFrame";
 import { DragScrollRail } from "./DragScrollRail";
 import type { CharacterCredit, LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "./types";
 import { IconButton } from "./ui";
+import { usePosterPalette } from "./usePosterPalette";
 
 const characterRoleLabels: Record<string, string> = {
   MAIN: "Main",
@@ -32,6 +33,7 @@ export function MediaHero({
   title: string;
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const genreStyle = usePosterPalette(metadata.genres.length ? posterUrl || metadata.backdrop_url : "");
   const hasBackdrop = Boolean(metadata.backdrop_url);
   const visibleGenres = metadata.genres.slice(0, 5);
   const hiddenGenreCount = metadata.genres.length - visibleGenres.length;
@@ -56,7 +58,7 @@ export function MediaHero({
             {originalTitle && <p className="originalTitle">{originalTitle}</p>}
           </div>
           {!!metadata.genres.length && (
-            <div className="genreList">
+            <div className="genreList" style={genreStyle}>
               {visibleGenres.map((genre) => <span key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && <span className="genreOverflow" title={metadata.genres.slice(5).join(", ")}>+{hiddenGenreCount}</span>}
             </div>
