@@ -270,12 +270,13 @@
   justify-content: flex-end;
 }
 
-.notificationDialogActions .actionButton:not(.notificationPrimaryButton) {
+.notificationDialogActions .actionButton:not(.notificationPrimaryButton, .notificationDeleteButton) {
   background: var(--control);
   color: var(--text);
 }
 
 .notificationDialogActions .notificationDeleteButton {
+  background: var(--danger-fill);
   color: var(--danger-text);
 }
 
