@@ -110,7 +110,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
       <SettingsSection
         className="managedUsersSettings"
         headingActions={(
-          <ActionButton className="managedUserAddButton" onClick={openCreate} size="compact">
+          <ActionButton variant="primary" className="managedUserAddButton" onClick={openCreate} size="compact">
             <FontAwesomeIcon icon={faPlus} />사용자 추가
           </ActionButton>
         )}
@@ -238,7 +238,7 @@ function ManagedUserCreateDialog({
         {error && <Notice state="error">{error}</Notice>}
         <div className="managedUserDialogActions">
           <ActionButton data-dialog-close type="button">취소</ActionButton>
-          <ActionButton className="primaryButton" disabled={!username.trim() || !email.trim() || !passwordsMatch || !currentPassword} loading={pending} type="submit">
+          <ActionButton variant="primary" disabled={!username.trim() || !email.trim() || !passwordsMatch || !currentPassword} loading={pending} type="submit">
             {pending ? "추가하는 중" : "사용자 추가"}
           </ActionButton>
         </div>
@@ -383,7 +383,7 @@ function ManagedUserEditForm({
         </ActionButton>
         <div className="managedUserDialogActions">
           <ActionButton data-dialog-close type="button">취소</ActionButton>
-          <ActionButton className="primaryButton" disabled={!hasAccountChanges || !currentPassword} loading={updatePending} type="submit">
+          <ActionButton variant="primary" disabled={!hasAccountChanges || !currentPassword} loading={updatePending} type="submit">
             {updatePending ? "저장하는 중" : "변경 저장"}
           </ActionButton>
         </div>
@@ -437,7 +437,7 @@ function ManagedUserPasswordForm({
 
       <div className="managedUserDialogActions managedUserPasswordActions">
         <ActionButton data-dialog-close type="button">취소</ActionButton>
-        <ActionButton className="primaryButton" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
+        <ActionButton variant="primary" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
           {pending ? "재설정하는 중" : resetSecurity ? "비밀번호 및 인증 수단 재설정" : "비밀번호 재설정"}
         </ActionButton>
       </div>

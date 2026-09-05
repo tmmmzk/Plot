@@ -70,7 +70,7 @@ export function SearchScreen({
                 <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
                   {[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
                 </span>
-                <ActionButton
+                <ActionButton variant="primary"
                   className="searchAction"
                   onClick={() => {
                     if (existing) {

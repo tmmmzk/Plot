@@ -350,7 +350,7 @@ export function DetailScreen({
                 <article className="recordCard gameRecordCard" key={entry.id}>
                   <button aria-label="플레이 기록 수정" className="recordCardEditTarget" onClick={() => openTrackingEditor(entry)} type="button" />
                   <header>
-                    <span className="recordStatusBadge" data-status={entry.status}>{getStatusLabel(entry.status)}</span>
+                    <span className={`recordStatusBadge status-${entry.status}`}>{getStatusLabel(entry.status)}</span>
                   </header>
                   <div className="gameRecordMetric">
                     <p className="gamePlaytimeValue"><strong>{formatHourValue(entry.progress)}</strong><small>시간</small></p>

@@ -128,7 +128,7 @@ export function EpisodeWatchDialog({
         <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
         <div className="episodeWatchAddControls">
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton className="primaryButton" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
+          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}

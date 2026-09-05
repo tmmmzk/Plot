@@ -68,7 +68,7 @@ export default function HomeLayoutDialog({
         <ActionButton disabled={!nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
       </div>
       {error && <Notice state="error">{error}</Notice>}
-      <ActionButton className="saveButton homeLayoutSave" loading={pending} loadingLabel="저장 중" onClick={() => onSave(sections)} size="large" type="button">저장</ActionButton>
+      <ActionButton variant="primary" className="saveButton homeLayoutSave" loading={pending} loadingLabel="저장 중" onClick={() => onSave(sections)} size="large" type="button">저장</ActionButton>
     </DialogFrame>
   );
 }

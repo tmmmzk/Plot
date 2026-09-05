@@ -13,6 +13,18 @@
   font-weight: 600;
   line-height: 1;
   text-align: center;
+  background: var(--control);
+  color: var(--text);
+}
+
+.actionButton[data-variant="primary"] {
+  background: var(--text);
+  color: var(--text-inverse);
+}
+
+.actionButton[data-variant="danger"] {
+  background: var(--danger-fill);
+  color: var(--danger-text);
 }
 
 .actionButtonContent {
@@ -485,4 +497,29 @@ textarea.formControl {
 
 .switchControl input:disabled + .switchTrack {
   cursor: not-allowed;
+}
+
+.status-in_progress {
+  background: var(--status-progress-fill);
+  color: var(--text-inverse);
+}
+
+.status-planned {
+  background: var(--warning-fill);
+  color: var(--warning-text);
+}
+
+.status-completed {
+  background: var(--success-fill);
+  color: var(--success-text);
+}
+
+.status-paused {
+  background: var(--status-paused-fill);
+  color: var(--status-paused-text);
+}
+
+.status-dropped {
+  background: var(--danger-fill);
+  color: var(--danger-text);
 }

@@ -1,52 +1,17 @@
 /* Responsive overrides, ordered from widest to narrowest viewport. */
 
-@media (max-width: 1380px) {
-  .detailPrimary.hasTimeToBeat {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 1220px) {
-  .relatedMediaSkeletonResponsiveControls {
-    display: flex;
-  }
-}
-
 @media (max-width: 1180px) {
   :root {
     --sidebar-width: 224px;
   }
-  .detailScreen {
-    --detail-page-gutter: var(--space-4);
-  }
   .pageScreen {
     padding-inline: 38px;
-  }
-  .heroContent {
-    grid-template-columns: 170px minmax(0, 1fr);
-  }
-  .structureItemList {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 1080px) {
-  .libraryDetailBody,
-  .catalogDetailBody.hasOverviewContent {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .catalogDetailBody.hasOverviewContent > .detailAside {
-    grid-column: 1;
   }
 }
 
 @media (max-width: 960px) {
   :root {
     --sidebar-width: 204px;
-  }
-  .heroContent {
-    grid-template-columns: 160px minmax(0, 1fr);
   }
   .statsBarGrid {
     grid-template-columns: 1fr;
@@ -80,93 +45,11 @@
   .passwordChangeForm > .actionButton {
     grid-column: 1 / -1;
   }
-
-  .recordsSection,
-  .factsSection {
-    grid-column: auto;
-    grid-row: auto;
-  }
 }
 
 @media (max-width: 720px) {
   :root {
     --sidebar-width: 0px;
-  }
-  .detailScreen {
-    --detail-page-gutter: var(--space-3);
-    --detail-font-copy: 15px;
-    --detail-font-display: 28px;
-  }
-  .sidebar {
-    position: sticky;
-    z-index: 100;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    width: 100%;
-    min-height: 0;
-    padding: 12px 14px;
-  }
-  .brandButton {
-    margin: 0 14px 0 0;
-    font-size: 22px;
-  }
-  .sidebarNav {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-  }
-  .sidebarUtilityNav {
-    display: flex;
-    gap: 4px;
-    margin-top: 0;
-    padding-top: 0;
-  }
-  .sidebarUtilityNav .navItem {
-    justify-content: center;
-    width: 40px;
-    padding: 0;
-  }
-  .utilityNavText {
-    display: none;
-  }
-  .sidebarProfile {
-    margin: 0;
-  }
-  .profileTrigger {
-    width: 44px;
-    min-height: 40px;
-    padding: 0;
-    place-items: center;
-  }
-  .profileTrigger .userAvatar {
-    width: 34px;
-    height: 34px;
-  }
-  .profileTriggerName,
-  .profileChevron {
-    display: none;
-  }
-  .profileFlyout {
-    position: fixed;
-    top: 66px;
-    right: 14px;
-    bottom: auto;
-    left: auto;
-  }
-  .categoryNav {
-    display: flex;
-    gap: 6px;
-  }
-  .categoryNavGroup {
-    display: flex;
-    gap: 6px;
-  }
-  .categoryNav .navSubItem {
-    min-height: 40px;
-    padding-inline: 12px;
-  }
-  .navSubItem .navBranch {
-    display: none;
   }
   .navItem {
     flex: 0 0 auto;
@@ -216,42 +99,6 @@
     height: 68vw;
     max-height: 310px;
   }
-  .detailHero {
-    --hero-media-height: clamp(150px, 42vw, 230px);
-  }
-  .heroContent {
-    grid-template-columns: 116px minmax(0, 1fr);
-    gap: var(--space-2);
-    padding: var(--space-10) var(--detail-page-gutter) var(--space-3);
-  }
-  .detailHero.hasBackdrop .heroContent {
-    padding-top: calc(var(--hero-media-height) * 0.58 + 18px);
-  }
-  .heroCopy {
-    padding-top: 6px;
-  }
-  .heroStatus {
-    min-width: 126px;
-    margin-top: 0;
-  }
-  .heroFooter {
-    gap: 12px;
-  }
-  .heroActions {
-    margin-left: 0;
-  }
-  .detailBody {
-    padding-top: 24px;
-  }
-  .detailSkeletonTitle {
-    height: 28px;
-  }
-  .detailSkeletonStatusAction {
-    width: 126px;
-  }
-  .detailStructureSection {
-    padding-top: 38px;
-  }
   .trackingForm {
     grid-template-columns: 1fr;
   }
@@ -263,35 +110,12 @@
   .trackingActions {
     grid-template-columns: 1fr;
   }
-  .modalBackdrop {
-    align-items: end;
-    padding: 12px;
-  }
-  .dialogPanel {
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-    padding: 26px 20px 22px;
-  }
   .authPosterPickerDialog {
     height: min(720px, calc(100dvh - 24px));
   }
   .dialogClose {
     top: 18px;
     right: 18px;
-  }
-  .mediaGalleryDialog .dialogClose {
-    top: 10px;
-    right: 10px;
-  }
-  .mediaGalleryArrow {
-    width: 38px;
-    height: 38px;
-  }
-  .mediaGalleryArrow.isPrevious {
-    left: 8px;
-  }
-  .mediaGalleryArrow.isNext {
-    right: 8px;
   }
   .homeLayoutHandle {
     grid-column: 1;
@@ -451,8 +275,11 @@
     grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   }
 
-  .authPosterManageToggle,
   .authPosterSourceSwitch {
+    width: 100%;
+  }
+
+  .authPosterManageToggle {
     width: 100%;
   }
 
@@ -480,7 +307,7 @@
     width: 100%;
   }
 
-  .authPosterPopularActions .primaryButton {
+  .authPosterPopularActions [data-variant="primary"] {
     grid-column: 1 / -1;
   }
 
@@ -528,8 +355,12 @@
     height: 42px;
   }
 
-  .managedUserRow > .actionButton,
   .managedUserProtected {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .managedUserRow > .actionButton {
     grid-column: 2;
     justify-self: start;
   }
@@ -587,26 +418,7 @@
   }
 }
 
-@media (max-width: 520px) {
-  .detailScreen {
-    --detail-card-min-height: 112px;
-    --detail-font-label: 11px;
-    --detail-font-metric: 20px;
-  }
-
-  .timeToBeatCard {
-    padding: var(--space-2) var(--space-1);
-  }
-
-  .timeToBeatCard p {
-    white-space: nowrap;
-  }
-}
-
 @media (max-width: 460px) {
-  .detailScreen {
-    --detail-page-gutter: var(--space-2);
-  }
   .searchBar {
     grid-template-columns: 18px minmax(92px, 1fr) auto;
     gap: 7px;
@@ -620,10 +432,6 @@
   }
   .pageScreen {
     padding-inline: 16px;
-  }
-  .heroContent {
-    grid-template-columns: 102px minmax(0, 1fr);
-    gap: 14px;
   }
   .pageHeading {
     align-items: flex-start;
@@ -639,46 +447,6 @@
   .categoryControls select {
     width: 100%;
     min-width: 0;
-  }
-  .structureHeading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .structureHeading select {
-    width: 100%;
-  }
-  .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-  }
-  .structureItem > img {
-    display: none;
-  }
-  .structureSkeletonMedia {
-    display: none;
-  }
-  .structure-editions .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-  }
-  .structureItem > .structureItemActions {
-    flex-direction: column;
-  }
-  .episodeWatchMediaSummary {
-    grid-template-columns: 82px minmax(0, 1fr);
-  }
-  .episodeWatchMediaSummary > img,
-  .episodeWatchImagePlaceholder {
-    width: 82px;
-    height: 54px;
-  }
-  .episodeWatchAddControls,
-  .episodeWatchDateTimeFields {
-    grid-template-columns: 1fr;
-  }
-  .episodeWatchAddControls .primaryButton {
-    width: 100%;
-  }
-  .episodeWatchHistoryList li {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
   .homeLayoutRow {
     padding-inline: 10px;

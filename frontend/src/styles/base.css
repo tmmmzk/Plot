@@ -1,6 +1,18 @@
 /* Design tokens and reset. */
 
 :root {
+  --font-size-display: 32px;
+  --font-size-copy: 16px;
+  --font-size-heading: 19px;
+  --font-size-card-title: 16px;
+  --font-size-body: 14px;
+  --font-size-label: 12px;
+  --font-size-micro: 11px;
+  --font-size-score: 18px;
+  --font-size-metric: 26px;
+  --status-progress-fill: var(--accent);
+  --status-paused-fill: #e5e8ef;
+  --status-paused-text: #47536c;
   --space-half: 4px;
   --space-1: 8px;
   --space-2: 16px;
@@ -20,6 +32,7 @@
   --surface-muted: #efefed;
   --media-placeholder: #ececea;
   --text: #171716;
+  --text-inverse: #ffffff;
   --muted: #73736f;
   --line: #ddddda;
   --accent: #4d63d8;

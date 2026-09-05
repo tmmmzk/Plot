@@ -18,11 +18,11 @@ const statsMediaColors: Record<string, string> = {
 };
 
 const statsStatusColors: Record<TrackingStatus, string> = {
-  planned: "#b7aa91",
-  in_progress: "#778a9c",
-  completed: "#7d9182",
-  paused: "#a4a4a4",
-  dropped: "#a68383"
+  planned: "var(--warning-text)",
+  in_progress: "var(--status-progress-fill)",
+  completed: "var(--success-text)",
+  paused: "var(--status-paused-text)",
+  dropped: "var(--danger-text)"
 };
 
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));

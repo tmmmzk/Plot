@@ -286,7 +286,7 @@ export default function NotificationSettings() {
       <SettingsSection
         className="notificationListSection"
         headingActions={(
-          <ActionButton className="notificationAddButton" onClick={openCreate} size="compact">
+          <ActionButton variant="primary" className="notificationAddButton" onClick={openCreate} size="compact">
             <FontAwesomeIcon icon={faPlus} />알림 추가
           </ActionButton>
         )}
@@ -534,7 +534,7 @@ function NotificationChannelCreateDialog({
         {error && <Notice state="error">{error}</Notice>}
         <div className="notificationDialogActions is-end">
           <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
-          <ActionButton className="notificationPrimaryButton" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
+          <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
             <FontAwesomeIcon icon={faPlus} />추가
           </ActionButton>
         </div>
@@ -627,14 +627,14 @@ function NotificationChannelDialog({
           ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
         {saveError && <Notice state="error">{saveError.message}</Notice>}
         <div className="notificationDialogActions">
-          <ActionButton className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">
+          <ActionButton variant="danger" className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">
             <FontAwesomeIcon icon={faTrashCan} />삭제
           </ActionButton>
           <div>
             <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">
               <FontAwesomeIcon icon={faPaperPlane} />테스트
             </ActionButton>
-            <ActionButton className="notificationPrimaryButton" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
+            <ActionButton variant="primary" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
               <FontAwesomeIcon icon={faFloppyDisk} />저장
             </ActionButton>
           </div>

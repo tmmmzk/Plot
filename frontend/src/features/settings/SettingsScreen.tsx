@@ -280,13 +280,13 @@ export function SettingsScreen({
                   <div className="avatarActions">
                     <input accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void selectAvatar(event.target.files?.[0]); event.currentTarget.value = ""; }} ref={avatarInputRef} type="file" />
                     <ActionButton loading={avatarMutation.isPending} loadingLabel="처리 중" onClick={() => avatarInputRef.current?.click()} size="compact" type="button"><FontAwesomeIcon icon={faCamera} />사진 선택</ActionButton>
-                    {preferences.avatar_data_url && <ActionButton className="avatarRemove" loading={avatarDeleteMutation.isPending} loadingLabel="삭제 중" onClick={() => avatarDeleteMutation.mutate()} size="compact" type="button">삭제</ActionButton>}
+                    {preferences.avatar_data_url && <ActionButton variant="danger" loading={avatarDeleteMutation.isPending} loadingLabel="삭제 중" onClick={() => avatarDeleteMutation.mutate()} size="compact" type="button">삭제</ActionButton>}
                   </div>
                 </div>
                 <form className="settingsProfileForm" onSubmit={submitProfile}>
                   <FormField label="이름">{(controlId) => <input autoComplete="username" className="formControl" id={controlId} name="username" onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
                   <FormField label="이메일">{(controlId) => <input autoComplete="email" className="formControl" id={controlId} name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
-                  <ActionButton disabled={!email.trim() || (username.trim() === user.username && email.trim() === user.email)} loading={profileMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
+                  <ActionButton variant="primary" disabled={!email.trim() || (username.trim() === user.username && email.trim() === user.email)} loading={profileMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
                 </form>
                 {profileMutation.error && <Notice state="error">{profileMutation.error.message}</Notice>}
                 {profileMutation.isSuccess && <Notice state="success">프로필을 변경했습니다</Notice>}
@@ -299,7 +299,7 @@ export function SettingsScreen({
                   <PasswordField autoComplete="current-password" label="현재 비밀번호" name="current-password" onChange={setCurrentPassword} value={currentPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호" name="new-password" onChange={setNewPassword} value={newPassword} />
                   <PasswordField autoComplete="new-password" label="새 비밀번호 확인" name="new-password-confirmation" onChange={setConfirmPassword} value={confirmPassword} />
-                  <ActionButton disabled={!newPassword || newPassword !== confirmPassword} loading={passwordMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
+                  <ActionButton variant="primary" disabled={!newPassword || newPassword !== confirmPassword} loading={passwordMutation.isPending} loadingLabel="변경 중" type="submit">변경</ActionButton>
                 </form>
                 {newPassword && confirmPassword && newPassword !== confirmPassword && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
                 {passwordMutation.error && <Notice state="error">{passwordMutation.error.message}</Notice>}
@@ -647,7 +647,7 @@ function ProviderSettingsRow({
                     <FontAwesomeIcon icon={faTrashCan} />연결 해제
                   </ActionButton>
                 )}
-                <ActionButton disabled={pending || !hasCredentialChanges} size="compact" type="submit"><FontAwesomeIcon icon={faKey} />저장</ActionButton>
+                <ActionButton variant="primary" disabled={pending || !hasCredentialChanges} size="compact" type="submit"><FontAwesomeIcon icon={faKey} />저장</ActionButton>
               </div>
             </form>
           )}

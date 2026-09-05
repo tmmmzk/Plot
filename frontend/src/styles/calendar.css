@@ -6,8 +6,6 @@
 
 .calendarRefreshButton {
   flex: 0 0 auto;
-  background: var(--text);
-  color: #ffffff;
 }
 
 .calendarPanel {

@@ -291,8 +291,8 @@ function AddPosterDialog({
               {saving ? "추가하는 중" : "전체 추가"}
             </ActionButton>
           )}
-          <ActionButton
-            className="primaryButton"
+          <ActionButton variant="primary"
+
             disabled={source === "popular" ? !popularSelectionChanged : !picked.length}
             loading={saving}
             onClick={() => source === "popular" ? saveAndClose(popularSelection, onApply) : saveAndClose(picked, onAdd)}
@@ -395,7 +395,7 @@ export default function AuthPosterSettings() {
                   <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
                 </div>
                 <div className="authPosterManageActions">
-                  <ActionButton className="authPosterClearButton" disabled={!posters.length} loading={saveMutation.isPending} onClick={clearPosters} size="compact">
+                  <ActionButton variant="danger" disabled={!posters.length} loading={saveMutation.isPending} onClick={clearPosters} size="compact">
                     {saveMutation.isPending ? "저장 중" : "전체 삭제"}
                   </ActionButton>
                   <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 추가</ActionButton>
