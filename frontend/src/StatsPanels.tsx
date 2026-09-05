@@ -191,15 +191,15 @@ export function MonthlyRecordTimeline({
 
       {groups.length ? (
         <div className={`statsCompletedTimeline${expanded ? " isExpanded" : ""}`}>
-          {groups.map((group, index) => (
+          {groups.map((group) => (
             <section
               aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
-              className={`statsCompletedTimelineEvent ${index % 2 === 0 ? "isRight" : "isLeft"}${index === groups.length - 1 ? " isLast" : ""}`}
+              className="statsCompletedTimelineEvent"
               key={group.key}
             >
               <header className="statsCompletedMonthHeader">
-                <span aria-hidden="true" className="statsCompletedTimelineMarker" />
                 <h3>{group.label}</h3>
+                <span>{group.records.length}개</span>
               </header>
               <ol className="statsCompletedRecordGrid">
                 {group.records.map(({ date, item }) => (
