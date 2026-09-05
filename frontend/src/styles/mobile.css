@@ -937,6 +937,12 @@
     padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
   }
 
+  .authScreen {
+    min-height: 100svh;
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+  }
+
   .toastViewport {
     right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));

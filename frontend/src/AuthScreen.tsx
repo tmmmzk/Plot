@@ -216,7 +216,9 @@ export function AuthScreen() {
 
   return (
     <main className="authScreen">
-      <AuthPosterWall sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
+      <div aria-hidden="true" className="authBackdrop">
+        <AuthPosterWall sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
+      </div>
       <section className="authPanel">
         <div className="authTitle">
           <h1>{twoFactorRequired ? "인증 코드" : mode === "login" ? "로그인" : "계정 만들기"}</h1>

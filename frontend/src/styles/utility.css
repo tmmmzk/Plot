@@ -392,15 +392,40 @@
 
 .authScreen {
   position: relative;
+  /* A stable viewport keeps the form still when Safari's toolbar changes height. */
+  min-height: 100svh;
   isolation: isolate;
   overflow: hidden;
   background: #080b12;
 }
 
-.authScreen::after {
+html:has(.authScreen),
+body:has(.authScreen) {
+  background: #080b12;
+  overscroll-behavior-y: none;
+}
+
+body:has(.authScreen) {
+  min-height: 100svh;
+}
+
+.authBackdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
+  /* Keep the artwork and its shade together beneath Safari's collapsing toolbar. */
+  min-height: 100vh;
+  min-height: 100lvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #080b12;
+  pointer-events: none;
+}
+
+.authBackdrop::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   background:
     radial-gradient(
       circle at center,
@@ -412,9 +437,9 @@
 }
 
 .authPosterWall {
-  position: fixed;
+  position: absolute;
   inset: -16vh -16vw;
-  z-index: -2;
+  z-index: 0;
   display: flex;
   justify-content: center;
   gap: 14px;
