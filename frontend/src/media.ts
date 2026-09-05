@@ -368,14 +368,14 @@ export function getSeasonTrackingSummary(item: LibrarySummary) {
   return `${status} · ${getRecordProgressText(item)}`;
 }
 
-export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number) {
+export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number, { includeScore = true }: { includeScore?: boolean } = {}) {
   const trackingPrefix = item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1
     ? `${trackingNumber}회차 · `
     : "";
   const completedPlaytime = item.status === "completed" && item.media_type === "game" && item.progress > 0
     ? ` · ${formatHours(item.progress)}`
     : "";
-  const score = item.score !== null ? ` · ${item.score}점` : "";
+  const score = includeScore && item.score !== null ? ` · ${item.score}점` : "";
   return `${trackingPrefix}${getShortProgress(item)}${completedPlaytime}${score}`;
 }
 

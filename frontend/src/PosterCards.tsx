@@ -157,7 +157,7 @@ export function PosterCard({
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
-  const summaryText = getPosterSummaryText(item, trackingNumber);
+  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress });
   const lastSeason = seasonTrackings?.length ? seasonTrackings[seasonTrackings.length - 1] : undefined;
   const currentSeason = seasonTrackings?.find((season) => season.status === "in_progress")
     ?? seasonTrackings?.find((season) => season.status === "paused")
@@ -270,7 +270,6 @@ export function PosterProgressValue({ item }: { item: LibrarySummary }) {
           />
         </>
       )}
-      {item.score !== null && <><span>·</span><FontAwesomeIcon icon={faStar} /> <span>{item.score}</span></>}
     </span>
   );
 }
