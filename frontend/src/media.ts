@@ -242,7 +242,7 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
 }
 
 export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) {
-  return getDetailRows({ ...metadata, media_type: result.media_type, release_year: result.year, total: result.total });
+  return getDetailRows({ ...metadata, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
 }
 
 export function getMediaTypeLabel(mediaType: string) {
@@ -426,8 +426,19 @@ export function formatAverageScore(score: number | null) {
   return normalized === null ? "" : `${normalized.toFixed(1)} / 10`;
 }
 
+const languageNames = typeof Intl.DisplayNames === "function"
+  ? new Intl.DisplayNames("ko", { type: "language", fallback: "none" })
+  : undefined;
+
+export function formatMediaLanguage(language: string, provider: string) {
+  const code = language.trim().toLowerCase();
+  if (provider !== "tmdb" || !/^[a-z]{2}$/.test(code)) return language;
+  return languageNames?.of(code) ?? language;
+}
+
 export function getDetailRows(
   item: MediaMetadata & {
+    provider: string;
     media_type: string;
     release_year: number | null;
     total: number | null;
@@ -447,7 +458,7 @@ export function getDetailRows(
       ["출간일", item.release_date || (item.release_year ? `${item.release_year}` : "")],
       ["페이지", item.page_count !== null ? `${item.page_count}` : item.total !== null ? `${item.total}` : ""],
       ["ISBN", item.isbn],
-      ["언어", item.language],
+      ["언어", formatMediaLanguage(item.language, item.provider)],
       ["형식", mediaFormatLabels[item.media_format] ?? item.media_format]
     ];
   } else if (item.media_type === "game") {
@@ -466,7 +477,7 @@ export function getDetailRows(
       ["상태", mediaStatusLabels[item.media_status] ?? item.media_status],
       ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
       ["제작사", item.studios.join(", ")],
-      ["언어", item.language],
+      ["언어", formatMediaLanguage(item.language, item.provider)],
       ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
     ];
   } else {
@@ -483,7 +494,7 @@ export function getDetailRows(
       ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
       ["제작사", item.studios.join(", ")],
       ["제작자", item.creators.join(", ")],
-      ["언어", item.language],
+      ["언어", formatMediaLanguage(item.language, item.provider)],
       ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
     ];
   }
