@@ -285,6 +285,10 @@ class DeleteResponseOut(Schema):
     ok: bool
 
 
+class LibraryDeleteOut(DeleteResponseOut):
+    deleted_entry_ids: list[int]
+
+
 class ReleaseCalendarEventOut(Schema):
     id: int
     entry_id: int
@@ -2281,7 +2285,7 @@ def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
     return {**entry_payload(response_entry), "synced_season_count": synced_season_count}
 
 
-@router.delete("/library/{entry_id}", response=DeleteResponseOut, auth=django_auth)
+@router.delete("/library/{entry_id}", response=LibraryDeleteOut, auth=django_auth)
 @transaction.atomic
 def delete_library_item(request, entry_id: int):
     entry = get_object_or_404(
@@ -2289,19 +2293,9 @@ def delete_library_item(request, entry_id: int):
         id=entry_id,
         user=request.user,
     )
-    user = entry.user
-    media = entry.media
-    was_season = entry.season_number is not None
-    parent_entry_id = entry.parent_entry_id
-    if media.media_type == MediaItem.MediaType.TV and entry.season_number is None:
-        entry.delete()
-        return {"ok": True}
-    entry.delete()
-    if was_season and parent_entry_id is not None:
-        TrackingEntry.objects.filter(
-            id=parent_entry_id,
-            user=user,
-            media=media,
-            season_number__isnull=True,
-        ).delete()
-    return {"ok": True}
+    root = entry
+    if entry.media.media_type == MediaItem.MediaType.TV and entry.parent_entry_id is not None:
+        root = get_object_or_404(TrackingEntry.objects.select_for_update(), id=entry.parent_entry_id, user=request.user)
+    deleted_ids = [root.id, *root.season_entries.values_list("id", flat=True)]
+    root.delete()
+    return {"ok": True, "deleted_entry_ids": deleted_ids}

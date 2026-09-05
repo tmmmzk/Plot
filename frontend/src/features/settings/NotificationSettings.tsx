@@ -16,7 +16,7 @@ import {
   listNotificationChannels,
   listNotificationRules,
   testNotificationChannel,
-  updateNotificationChannel,
+  setNotificationEnabled,
   updateNotificationRule
 } from "../../api";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
@@ -210,13 +210,13 @@ export default function NotificationSettings() {
     }
   });
   const toggleMutation = useMutation({
-    mutationFn: async ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) => {
-      const [channel, rule] = await Promise.all([
-        updateNotificationChannel(channelId, { enabled }),
-        ruleId ? updateNotificationRule(ruleId, { enabled }) : Promise.resolve(null)
-      ]);
-      return { channel, rule };
-    },
+    mutationFn: ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) =>
+      setNotificationEnabled(channelId, enabled, ruleId),
+    onError: (error) => showToast(error.message || "알림 상태를 저장하지 못했습니다", "error"),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["notification-channels"] }),
+      queryClient.invalidateQueries({ queryKey: ["notification-rules"] })
+    ]),
     onSuccess: ({ channel, rule }) => {
       queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, channel));
       if (rule) queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));

@@ -130,23 +130,6 @@ export function DialogFrame({
     return () => window.cancelAnimationFrame(frame);
   }, [title]);
 
-  useLayoutEffect(() => {
-    const changed = previousTitleRef.current !== title;
-    previousTitleRef.current = title;
-    const panel = panelRef.current;
-    if (!changed || !panel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    // Keep the contents intact and animate the modal surface as one unit.
-    const style = getComputedStyle(panel);
-    const animation = panel.animate([
-      { opacity: 0.62 },
-      { opacity: 1 }
-    ], {
-      duration: parseFloat(style.getPropertyValue("--motion-control")) || 220,
-      easing: style.getPropertyValue("--ease-ui").trim() || "ease-out"
-    });
-    return () => animation.cancel();
-  }, [title]);
 
   useEffect(() => () => {
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);

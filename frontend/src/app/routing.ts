@@ -84,7 +84,8 @@ export function detailScreenForItem(
 
 export function screenFromLocation(): Screen {
   const state = window.history.state as { screen?: Screen } | null;
-  if (state?.screen?.kind === "catalog") return state.screen;
+  // Preserve old in-app links long enough for App to replace them with a self-contained URL.
+  if (state?.screen?.kind === "catalog" && (!window.location.pathname.startsWith("/catalog/") || screenPath(state.screen) === window.location.pathname + window.location.search)) return state.screen;
 
   const url = new URL(window.location.href);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -134,17 +135,19 @@ export function screenFromLocation(): Screen {
       const pathTitle = decodeSegment(parts[4]);
       return {
         kind: "catalog",
+        season: type === "tv" ? url.searchParams.get("season") ?? undefined : undefined,
         result: {
           provider_key: providerKey,
           provider_name: url.searchParams.get("providerName") || providerKey,
           provider_id: providerId,
           media_type: type,
-          title: pathTitle.replace(/-/g, " ") || url.searchParams.get("title") || "상세 정보",
+          title: url.searchParams.get("title") || pathTitle.replace(/-/g, " ") || "상세 정보",
           subtitle: url.searchParams.get("subtitle") || "",
           year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
           poster_url: url.searchParams.get("poster") || "",
           external_url: url.searchParams.get("external") || "",
-          total: null,
+          total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
+            ? Number(url.searchParams.get("total")) : null,
           raw: {},
           metadata: emptyMetadata
         }
@@ -192,10 +195,16 @@ export function screenPath(screen: Screen) {
     return `/search?${params.toString()}`;
   }
   const { result } = screen;
-  const path = `/${result.media_type}/${encodeURIComponent(titleSlug(result.title))}`;
-  return result.media_type === "tv" && screen.season !== undefined
-    ? `${path}/season/${encodeURIComponent(screen.season)}`
-    : path;
+  const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
+  const params = new URLSearchParams({ title: result.title });
+  if (result.subtitle) params.set("subtitle", result.subtitle);
+  if (result.provider_name) params.set("providerName", result.provider_name);
+  if (result.poster_url) params.set("poster", result.poster_url);
+  if (result.external_url) params.set("external", result.external_url);
+  if (result.year !== null) params.set("year", String(result.year));
+  if (result.total !== null) params.set("total", String(result.total));
+  if (result.media_type === "tv" && screen.season !== undefined) params.set("season", screen.season);
+  return `${path}?${params.toString()}`;
 }
 
 export function useScreenNavigation() {

@@ -1,3 +1,4 @@
+import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -39,9 +40,7 @@ export function EpisodeWatchDialog({
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
   const refreshTracking = () => {
-    queryClient.invalidateQueries({ queryKey: ["library"] });
-    queryClient.invalidateQueries({ queryKey: ["media-trackings", mediaId] });
-    queryClient.invalidateQueries({ queryKey: ["media-events", mediaId] });
+    void invalidateTrackingQueries(queryClient, mediaId);
   };
   const createMutation = useMutation({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
@@ -235,6 +234,7 @@ export function ActivityHistoryDialog({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
+      void queryClient.invalidateQueries({ queryKey: ["stats-activity"] });
       setDeletingEvent(null);
     }
   });

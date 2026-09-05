@@ -436,8 +436,8 @@ export function updateLibraryItem(entryId: number, patch: TrackingPatch): Promis
   });
 }
 
-export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean }> {
-  return apiFetch<{ ok: boolean }>(`/api/media/library/${entryId}`, {
+export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean; deleted_entry_ids: number[] }> {
+  return apiFetch<{ ok: boolean; deleted_entry_ids: number[] }>(`/api/media/library/${entryId}`, {
     method: "DELETE"
   });
 }
@@ -446,5 +446,12 @@ export function adjustLibraryProgress(entryId: number, delta: -1 | 1): Promise<L
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/progress`, {
     method: "POST",
     body: JSON.stringify({ delta })
+  });
+}
+
+export function setNotificationEnabled(channelId: number, enabled: boolean, ruleId?: number): Promise<{ channel: NotificationChannel; rule: NotificationRule | null }> {
+  return apiFetch(`/api/notifications/channels/${channelId}/enabled`, {
+    method: "POST",
+    body: JSON.stringify({ enabled, rule_id: ruleId ?? null })
   });
 }

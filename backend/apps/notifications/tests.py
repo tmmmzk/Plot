@@ -564,3 +564,43 @@ class NotificationTests(TestCase):
         for provider, config in invalid_configs:
             with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
                 validate_channel_config(provider, config)
+
+    def test_channel_toggle_updates_channel_and_rule_together(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        for enabled in (False, True):
+            response = self.client.post(
+                f"/api/notifications/channels/{channel.id}/enabled",
+                data={"enabled": enabled, "rule_id": rule.id}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            channel.refresh_from_db()
+            rule.refresh_from_db()
+            self.assertEqual(channel.enabled, enabled)
+            self.assertEqual(rule.enabled, enabled)
+
+    def test_channel_toggle_rejects_rule_from_another_channel_without_changes(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        other = self.create_discord_channel()
+        response = self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
+            data={"enabled": False, "rule_id": other.rules.first().id}, content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404)
+        channel.refresh_from_db()
+        self.assertTrue(channel.enabled)
+
+    def test_channel_toggle_rolls_back_channel_if_rule_save_fails(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        with patch.object(NotificationRule, "save", side_effect=RuntimeError("save failed")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    f"/api/notifications/channels/{channel.id}/enabled",
+                    data={"enabled": False, "rule_id": rule.id}, content_type="application/json",
+                )
+        channel.refresh_from_db()
+        self.assertTrue(channel.enabled)

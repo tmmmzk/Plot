@@ -1,3 +1,4 @@
+import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import {
   faArrowUpRightFromSquare,
@@ -155,7 +156,10 @@ export function SettingsScreen({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["search"] }),
         queryClient.invalidateQueries({ queryKey: ["catalog"] }),
-        queryClient.invalidateQueries({ queryKey: ["media-structure"] })
+        queryClient.invalidateQueries({ queryKey: ["media-structure"] }),
+        queryClient.invalidateQueries({ queryKey: ["catalog-structure"] }),
+        queryClient.invalidateQueries({ queryKey: ["media-structures"] }),
+        queryClient.invalidateQueries({ queryKey: ["search-source-options"] })
       ]);
     }
   });
@@ -183,6 +187,8 @@ export function SettingsScreen({
       queryClient.removeQueries({ queryKey: ["search"] });
       queryClient.removeQueries({ queryKey: ["catalog"] });
       queryClient.removeQueries({ queryKey: ["media-structure"] });
+      queryClient.removeQueries({ queryKey: ["catalog-structure"] });
+      queryClient.removeQueries({ queryKey: ["media-structures"] });
       setCacheDeleteConfirmOpen(false);
     }
   });
@@ -204,7 +210,7 @@ export function SettingsScreen({
     mutationFn: importUserData,
     onSuccess: async (result) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["library"] }),
+        invalidateTrackingQueries(queryClient),
         queryClient.invalidateQueries({ queryKey: ["preferences"] })
       ]);
       showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);

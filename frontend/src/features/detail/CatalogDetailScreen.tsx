@@ -1,12 +1,13 @@
+import { seasonOverview } from "./seasonOverview";
+import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getCatalogDetail, getCatalogStructure } from "../../api";
-import { formatLooseDate, getCatalogDetailRows, mergeMediaMetadata, relatedToSearchResult } from "../../lib/media";
+import { getCatalogDetailRows, mergeMediaMetadata, relatedToSearchResult } from "../../lib/media";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import {
   CharacterSection,
   GameTimeToBeatSection,
@@ -63,24 +64,11 @@ export function CatalogDetailScreen({
     metadata
   };
   const selectedSeason = structureQuery.data?.groups.find((group) => group.id === season);
-  const displayMetadata = isSeasonDetail ? {
-    ...metadata,
-    description: selectedSeason?.description || "",
-    release_date: selectedSeason?.release_date || "",
-    end_date: selectedSeason?.end_date || "",
-    episode_count: selectedSeason?.item_count ?? null,
-    media_status: selectedSeason?.media_status || "",
-    average_score: selectedSeason?.average_score ?? null,
-    duration_minutes: selectedSeason?.duration_minutes ?? null,
-    media_format: "",
-    season: "",
-    season_year: null
-  } : metadata;
-  const displayTitle = isSeasonDetail ? `${result.title} · ${selectedSeason?.title || `시즌 ${season}`}` : result.title;
-  const rows = getCatalogDetailRows(isSeasonDetail ? {
-    ...result,
-    year: selectedSeason?.release_date ? Number(selectedSeason.release_date.slice(0, 4)) || null : null,
-    total: selectedSeason?.item_count ?? null
+  const selectedOverview = isSeasonDetail ? seasonOverview(result.title, result.poster_url, metadata, season!, selectedSeason) : undefined;
+  const displayMetadata = selectedOverview?.metadata ?? metadata;
+  const displayTitle = selectedOverview?.title ?? result.title;
+  const rows = getCatalogDetailRows(selectedOverview ? {
+    ...result, year: selectedOverview.year, total: selectedOverview.total
   } : result, displayMetadata);
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
   const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
@@ -108,7 +96,7 @@ export function CatalogDetailScreen({
       />
       {detailQuery.error && (
         <div className="detailStateNotice">
-          {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
+          <Notice state="error">{detailQuery.error.message}</Notice>
         </div>
       )}
       <div className={`detailBody catalogDetailBody${hasOverviewContent ? " hasOverviewContent" : ""}`} data-testid="detail-layout">
@@ -193,17 +181,7 @@ function CatalogStructureSection({
   return (
     <section className={`detailStructureSection structure-${structure.kind}`}>
       {showGroups && (
-        <div className="structureBlock">
-          <DragScrollRail className="relatedMediaRail" heading={<h2>시즌</h2>} headingClassName="structureHeading" itemCount={structure.groups.length} label="시즌">
-            {structure.groups.map((group) => (
-              <button className="relatedMediaCard" key={group.id} onClick={() => onOpenSeason(group.id)} type="button">
-                <span>{group.poster_url || posterUrl ? <img alt="" loading="lazy" src={group.poster_url || posterUrl} /> : <span className="posterPlaceholder">TV</span>}</span>
-                <strong>{group.title}</strong>
-                <em>{group.item_count !== null ? `${group.item_count}개 에피소드` : group.release_date ? formatLooseDate(group.release_date, preferences) : ""}</em>
-              </button>
-            ))}
-          </DragScrollRail>
-        </div>
+        <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
       )}
       {(!!visibleItems.length || season !== undefined) && (
         <div className="structureBlock">
@@ -211,16 +189,7 @@ function CatalogStructureSection({
           {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
           <div className="structureItemList">
             {visibleItems.map((item) => (
-              <article className="structureItem" key={item.id}>
-                {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}
-                <span className="structureNumber">{item.number ?? "-"}</span>
-                <div>
-                  <strong>{item.title}</strong>
-                  <span>{[item.subtitle, item.release_date ? formatLooseDate(item.release_date, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ")}</span>
-                  {item.description && <p>{item.description}</p>}
-                </div>
-                {item.external_url && <div className="structureItemActions"><a aria-label={`${item.title} 원본 열기`} className="structureIconButton" href={item.external_url} rel="noreferrer" target="_blank" title="원본 열기"><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a></div>}
-              </article>
+              <StructureItemRow item={item} key={item.id} preferences={preferences} />
             ))}
           </div>
           {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}
