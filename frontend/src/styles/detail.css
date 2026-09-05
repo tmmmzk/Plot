@@ -421,22 +421,17 @@ button.heroScoreCard.personal:focus-visible {
   padding-top: var(--space-4);
 }
 
-.catalogDetailBody.hasTimeToBeat {
+.catalogDetailBody.hasOverviewContent {
   grid-template-columns: minmax(0, 1fr) minmax(288px, 340px);
   align-items: start;
 }
 
-.catalogDetailBody.hasTimeToBeat > .catalogDetailPrimary {
+.catalogDetailBody.hasOverviewContent > .catalogDetailPrimary {
   grid-column: 1;
 }
 
-.catalogDetailBody.hasTimeToBeat > .detailAside {
+.catalogDetailBody.hasOverviewContent > .detailAside {
   grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.catalogDetailBody.hasTimeToBeat > .charactersSection {
-  grid-column: 1;
 }
 
 .catalogDetailPrimary {

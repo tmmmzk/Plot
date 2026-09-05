@@ -481,6 +481,15 @@ export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "pr
   return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 
+export function getCatalogStructure(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal): Promise<MediaStructure> {
+  const params = new URLSearchParams({
+    provider_key: result.provider_key,
+    provider_id: result.provider_id,
+    media_type: result.media_type
+  });
+  return apiFetch<MediaStructure>(`/api/media/catalog/structure?${params.toString()}`, { signal });
+}
+
 export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> {
   return apiFetch<LibraryItem>("/api/media/library", {
     method: "POST",

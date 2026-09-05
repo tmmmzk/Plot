@@ -33,7 +33,7 @@ from apps.providers.search import (
     search_cache_namespace,
     search_enabled_providers,
 )
-from apps.providers.structure import empty_structure
+from apps.providers.structure import empty_structure, fetch_provider_structure
 
 from .images import (
     ImageCacheError,
@@ -1770,6 +1770,25 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         "raw": raw,
         "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
     }
+
+
+@router.get("/catalog/structure", response=MediaStructureOut, auth=django_auth)
+def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):
+    if media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(400, "Invalid media type")
+    provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
+    if not provider or media_type not in provider.media_types:
+        raise HttpError(404, "Provider item not found")
+    try:
+        structure = fetch_provider_structure(
+            provider_key,
+            provider_id[:120],
+            media_type,
+            group=group[:40],
+        )
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "작품 구성 정보를 불러오지 못했습니다") from exc
+    return public_image_payload(structure)
 
 
 @router.post("/library", response=LibraryItemOut, auth=django_auth)

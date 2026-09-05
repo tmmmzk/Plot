@@ -251,6 +251,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 library={library}
                 preferences={preferences}
                 result={screen.result}
+                onOpenCatalog={openCatalog}
                 onOpenDetail={openDetail}
               />
             )}

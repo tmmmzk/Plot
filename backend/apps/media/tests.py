@@ -1072,6 +1072,42 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
         self.assertEqual(response.json()["metadata"]["page_count"], 275)
 
+    @patch("apps.media.api.fetch_provider_structure")
+    def test_catalog_structure_returns_provider_structure(self, fetch_structure):
+        fetch_structure.return_value = {
+            "kind": "editions",
+            "provider": "open-library",
+            "selected_group": "",
+            "groups": [],
+            "items": [],
+            "related": [
+                {
+                    "id": "/works/OL3W",
+                    "title": "Related Book",
+                    "subtitle": "",
+                    "relation": "RELATED",
+                    "media_type": "book",
+                    "poster_url": "https://example.com/related.jpg",
+                    "external_url": "https://example.com/related",
+                    "release_year": 2024,
+                }
+            ],
+        }
+
+        response = self.client.get(
+            "/api/media/catalog/structure",
+            {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["related"][0]["title"], "Related Book")
+        fetch_structure.assert_called_once_with(
+            "open-library",
+            "/works/OL2W",
+            "book",
+            group="",
+        )
+
     def test_tracking_can_be_recreated_from_media_after_last_entry_is_deleted(self):
         deleted = self.client.delete(
             f"/api/media/library/{self.entry.id}",
