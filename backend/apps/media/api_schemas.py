@@ -1,0 +1,344 @@
+from datetime import date, datetime
+from typing import Any
+
+from ninja import Schema
+
+
+class CharacterOut(Schema):
+    provider_id: str = ""
+    name: str
+    role: str
+    image_url: str
+    voice_actor_id: str = ""
+    voice_actor_name: str
+    voice_actor_image_url: str
+    voice_actor_language: str = ""
+    credit_id: str = ""
+    episode_count: int | None = None
+
+
+class CharacterPersonOut(Schema):
+    name: str
+    native_name: str
+    image_url: str
+    description: str
+    language: str
+    gender: str
+    birth_date: str
+    death_date: str
+    age: str
+    home_town: str
+    blood_type: str
+    occupations: list[str]
+    years_active: str
+    external_url: str
+
+
+class CharacterAppearanceOut(Schema):
+    provider_id: str
+    title: str
+    subtitle: str
+    media_type: str
+    role: str
+    image_url: str
+    release_year: int | None
+    external_url: str
+
+
+class CharacterAlternativeNameOut(Schema):
+    text: str
+    spoiler: bool
+
+
+class CharacterDetailOut(Schema):
+    provider_key: str
+    entity_type: str
+    name: str
+    native_name: str
+    alternative_names: list[CharacterAlternativeNameOut]
+    role: str
+    image_url: str
+    description: str
+    gender: str
+    birth_date: str
+    age: str
+    height: str
+    blood_type: str
+    episode_count: int | None
+    external_url: str
+    performer: CharacterPersonOut | None
+    appearances: list[CharacterAppearanceOut]
+
+
+class NextReleaseOut(Schema):
+    season_number: int | None
+    episode_number: int
+    precision: str
+    airs_at: datetime
+
+
+class LibraryItemOut(Schema):
+    id: int
+    media_id: int
+    slug: str
+    title: str
+    original_title: str
+    media_type: str
+    status: str
+    progress: float
+    total: int | None
+    score: float | None
+    repeats: int
+    playthrough: int
+    started_on: date | None
+    finished_on: date | None
+    started_on_unknown: bool
+    finished_on_unknown: bool
+    notes: str
+    created_at: datetime
+    updated_at: datetime
+    release_year: int | None
+    poster_url: str
+    external_url: str
+    provider: str
+    provider_id: str
+    parent_entry_id: int | None
+    season_number: int | None
+    season_title: str
+    season_poster_url: str
+    description: str
+    backdrop_url: str
+    genres: list[str]
+    media_format: str
+    media_status: str
+    source: str
+    studios: list[str]
+    average_score: float | None
+    duration_minutes: int | None
+    season: str
+    season_year: int | None
+    characters: list[CharacterOut]
+    release_date: str
+    end_date: str
+    creators: list[str]
+    publishers: list[str]
+    platforms: list[str]
+    language: str
+    isbn: str
+    episode_count: int | None
+    chapter_count: int | None
+    volume_count: int | None
+    page_count: int | None
+    time_to_beat_hastily_hours: float | None
+    time_to_beat_normally_hours: float | None
+    time_to_beat_completely_hours: float | None
+    time_to_beat_count: int | None
+    next_release: NextReleaseOut | None
+    progress_unit: str
+    synced_season_count: int = 0
+
+
+class LibrarySummaryOut(Schema):
+    id: int
+    media_id: int
+    slug: str
+    title: str
+    media_type: str
+    status: str
+    progress: float
+    total: int | None
+    score: float | None
+    repeats: int
+    playthrough: int
+    started_on: date | None
+    finished_on: date | None
+    started_on_unknown: bool
+    finished_on_unknown: bool
+    created_at: datetime
+    updated_at: datetime
+    release_year: int | None
+    poster_url: str
+    provider: str
+    provider_id: str
+    parent_entry_id: int | None
+    season_number: int | None
+    season_title: str
+    season_poster_url: str
+    duration_minutes: int | None
+    media_status: str
+    release_date: str
+    progress_unit: str
+
+
+class SearchResultOut(Schema):
+    provider_key: str
+    provider_name: str
+    provider_id: str
+    media_type: str
+    title: str
+    subtitle: str
+    year: int | None
+    poster_url: str
+    external_url: str
+    total: int | None
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class SearchProblemOut(Schema):
+    provider_key: str
+    provider_name: str
+    message: str
+
+
+class SearchResponseOut(Schema):
+    results: list[SearchResultOut]
+    problems: list[SearchProblemOut]
+
+
+class CatalogDetailOut(Schema):
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class StructureGroupOut(Schema):
+    id: str
+    title: str
+    number: int | None
+    item_count: int | None
+    release_date: str
+    poster_url: str
+    description: str = ""
+    end_date: str = ""
+    media_status: str = ""
+    average_score: float | None = None
+    duration_minutes: int | None = None
+
+
+class StructureItemOut(Schema):
+    id: str
+    number: int | None
+    title: str
+    subtitle: str
+    description: str
+    release_date: str
+    image_url: str
+    external_url: str
+    duration_minutes: int | None
+
+
+class RelatedMediaOut(Schema):
+    id: str
+    title: str
+    subtitle: str
+    relation: str
+    media_type: str
+    poster_url: str
+    external_url: str
+    release_year: int | None
+
+
+class MediaStructureOut(Schema):
+    kind: str
+    provider: str
+    selected_group: str
+    groups: list[StructureGroupOut]
+    items: list[StructureItemOut]
+    related: list[RelatedMediaOut]
+
+
+class LibraryStructureBatchItemOut(Schema):
+    entry_id: int
+    structure: MediaStructureOut | None = None
+    error: str = ""
+
+
+class LibraryStructuresOut(Schema):
+    results: list[LibraryStructureBatchItemOut]
+
+
+class DeleteResponseOut(Schema):
+    ok: bool
+
+
+class LibraryDeleteOut(DeleteResponseOut):
+    deleted_entry_ids: list[int]
+
+
+class ReleaseCalendarEventOut(Schema):
+    id: int
+    entry_id: int
+    media_id: int
+    slug: str
+    title: str
+    media_type: str
+    status: str
+    poster_url: str
+    source: str
+    kind: str
+    season_number: int | None
+    episode_number: int | None
+    label: str
+    precision: str
+    airs_at: datetime
+
+
+class ReleaseCalendarOut(Schema):
+    events: list[ReleaseCalendarEventOut]
+    stale: bool
+    refreshed_at: datetime | None
+    eligible_media_count: int
+
+
+class ReleaseCalendarRefreshOut(Schema):
+    media_count: int
+    event_count: int
+    removed_event_count: int
+    refreshed_at: datetime
+
+
+class TrackingEventOut(Schema):
+    id: int
+    entry_id: int
+    media_id: int
+    playthrough: int
+    kind: str
+    payload: dict[str, Any]
+    occurred_at: datetime
+
+
+class StatsActivityDayOut(Schema):
+    date: date
+    count: int
+
+
+class StatsActivityOut(Schema):
+    start_date: date
+    end_date: date
+    total_count: int
+    active_days: int
+    max_count: int
+    days: list[StatsActivityDayOut]
+
+
+class EpisodeWatchOut(Schema):
+    id: int
+    entry_id: int
+    playthrough: int
+    season_number: int
+    episode_number: int
+    provider_episode_id: str
+    watched_at: datetime | None
+    watched_at_unknown: bool
+    created_at: datetime
+
+
+class EpisodeWatchCreateIn(Schema):
+    episode_number: int
+    provider_episode_id: str = ""
+    watched_at: datetime | None = None
+
+
+class EpisodeWatchPatchIn(Schema):
+    watched_at: datetime | None
+    watched_at_unknown: bool = False
