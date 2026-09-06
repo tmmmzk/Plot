@@ -2103,6 +2103,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .mediaGalleryDialog .dialogClose {
+  position: absolute;
   top: 12px;
   right: 12px;
   background: rgba(0, 0, 0, 0.58);

@@ -85,7 +85,6 @@
   gap: 12px;
   min-height: 38px;
   margin-bottom: 26px;
-  padding-right: 52px;
 }
 
 .trackingDialog > .dialogHeader,
@@ -94,19 +93,18 @@
 }
 
 .dialogHeader h2 {
+  min-width: 0;
   margin: 0;
   font-size: 22px;
   font-weight: 600;
 }
 
 .dialogClose {
-  position: absolute;
-  top: 24px;
-  right: 24px;
   display: grid;
   flex: 0 0 38px;
   width: 38px;
   height: 38px;
+  margin-left: auto;
   padding: 0;
   place-items: center;
   border: 0;
@@ -141,17 +139,11 @@
 
 .destructiveActionDialog .dialogHeader {
   margin-bottom: 20px;
-  padding-right: 48px;
 }
 
 .destructiveActionDialog .dialogHeader h2 {
   font-size: 20px;
   line-height: 1.4;
-}
-
-.destructiveActionDialog .dialogClose {
-  top: 24px;
-  right: 24px;
 }
 
 .destructiveActionConfirm {

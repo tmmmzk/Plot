@@ -113,10 +113,6 @@
   .authPosterPickerDialog {
     height: min(720px, calc(100dvh - 24px));
   }
-  .dialogClose {
-    top: 18px;
-    right: 18px;
-  }
   .homeLayoutHandle {
     grid-column: 1;
     grid-row: 1;
