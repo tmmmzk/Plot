@@ -133,12 +133,17 @@ class CharacterAppearanceOut(Schema):
     external_url: str
 
 
+class CharacterAlternativeNameOut(Schema):
+    text: str
+    spoiler: bool
+
+
 class CharacterDetailOut(Schema):
     provider_key: str
     entity_type: str
     name: str
     native_name: str
-    alternative_names: list[str]
+    alternative_names: list[CharacterAlternativeNameOut]
     role: str
     image_url: str
     description: str

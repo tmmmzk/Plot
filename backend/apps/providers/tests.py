@@ -496,7 +496,12 @@ class ProviderAdapterTests(TestCase):
             "data": {
                 "Character": {
                     "id": 10,
-                    "name": {"full": "Hero", "native": "勇者", "alternative": ["The Hero"]},
+                    "name": {
+                        "full": "Hero",
+                        "native": "勇者",
+                        "alternative": [f"Alias {index}" for index in range(12)],
+                        "alternativeSpoiler": ["Secret A", "Secret B"],
+                    },
                     "image": {"large": "https://example.com/hero.jpg"},
                     "description": "**Height:** 161 cm\n[Hero](https://example.com) is _brave_. ~!Secret past.!~",
                     "gender": "Female",
@@ -533,6 +538,14 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(detail["description"], "Hero is brave. ~!Secret past.!~")
         self.assertEqual(detail["height"], "161 cm")
         self.assertEqual(detail["age"], "45")
+        self.assertEqual(
+            detail["alternative_names"],
+            [
+                *[{"text": f"Alias {index}", "spoiler": False} for index in range(10)],
+                {"text": "Secret A", "spoiler": True},
+                {"text": "Secret B", "spoiler": True},
+            ],
+        )
         self.assertEqual(detail["birth_date"], "03-04")
         self.assertIsNone(detail["performer"])
         self.assertEqual(detail["appearances"][0]["title"], "Show")

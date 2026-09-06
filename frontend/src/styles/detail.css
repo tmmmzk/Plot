@@ -1810,18 +1810,16 @@ button.heroScoreCard.personal:focus-visible {
   min-width: 0;
 }
 
-.characterDetailIdentity > p,
-.characterDetailIdentity > span {
-  margin: 0;
-}
-
 .characterDetailIdentity > p {
+  margin: 0;
   color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 550;
 }
 
-.characterDetailIdentity > span {
+.characterDetailAliases {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--font-size-body);
   line-height: 1.5;
@@ -1863,7 +1861,7 @@ button.heroScoreCard.personal:focus-visible {
   margin: var(--space-1) 0 0;
   padding: var(--space-1) 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--control);
   color: var(--muted);
   font: inherit;
@@ -1876,6 +1874,31 @@ button.heroScoreCard.personal:focus-visible {
 .characterDetailSpoiler.isRevealed {
   background: transparent;
   color: var(--text);
+}
+
+.characterDetailSpoiler:not(.isRevealed) {
+  padding-left: var(--space-1);
+}
+
+.characterDetailAliasSpoiler {
+  padding-block: 1px;
+  border-radius: 4px;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.characterDetailAliasSpoiler:not(.isRevealed) {
+  background: var(--control);
+  color: transparent;
+}
+
+.characterDetailAliasSpoiler:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .characterDetailSpoiler:focus-visible {
@@ -2012,6 +2035,7 @@ button.heroScoreCard.personal:focus-visible {
   font-size: var(--font-size-label);
   font-weight: 600;
   text-decoration: none;
+  transition: color var(--motion-hover) var(--ease-ui);
 }
 
 .characterDetailTextLink:hover,

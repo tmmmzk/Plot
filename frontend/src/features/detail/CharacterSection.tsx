@@ -1,6 +1,6 @@
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 
 import { getCharacterDetail } from "../../api";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -142,7 +142,7 @@ function CharacterDetailContent({
     ["혈액형", detail.blood_type],
     ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""]
   ].filter((row): row is [string, string] => Boolean(row[1]));
-  const alternativeNames = detail.alternative_names.filter((name) => name !== detail.name && name !== detail.native_name);
+  const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
 
   return (
     <div className="characterDetailContent">
@@ -150,7 +150,16 @@ function CharacterDetailContent({
         <Portrait imageUrl={detail.image_url || fallback.image_url} label={detail.name} large />
         <div className="characterDetailIdentity">
           {detail.native_name && detail.native_name !== detail.name && <p>{detail.native_name}</p>}
-          {!!alternativeNames.length && <span>{alternativeNames.join(" · ")}</span>}
+          {!!alternativeNames.length && (
+            <div className="characterDetailAliases">
+              {alternativeNames.map((alias, index) => (
+                <Fragment key={`${alias.text}:${alias.spoiler}`}>
+                  {index > 0 && ", "}
+                  {alias.spoiler ? <AliasSpoiler>{alias.text}</AliasSpoiler> : alias.text}
+                </Fragment>
+              ))}
+            </div>
+          )}
           {!!characterFacts.length && <DetailFacts rows={characterFacts} />}
         </div>
       </div>
@@ -251,6 +260,30 @@ function CharacterDescription({ description }: { description: string }) {
         ? <Spoiler key={index}>{part.text}</Spoiler>
         : part.text)}
     </p>
+  );
+}
+
+function AliasSpoiler({ children }: { children: string }) {
+  const [revealed, setRevealed] = useState(false);
+  const toggle = () => setRevealed((current) => !current);
+  const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggle();
+  };
+
+  return (
+    <span
+      aria-expanded={revealed}
+      aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
+      className={`characterDetailAliasSpoiler${revealed ? " isRevealed" : ""}`}
+      onClick={toggle}
+      onKeyDown={handleKeyDown}
+      role="button"
+      tabIndex={0}
+    >
+      {children}
+    </span>
   );
 }
 

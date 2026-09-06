@@ -1089,7 +1089,10 @@ class MediaApiTests(TestCase):
             "entity_type": "character",
             "name": "Hero",
             "native_name": "勇者",
-            "alternative_names": [],
+            "alternative_names": [
+                {"text": "The Hero", "spoiler": False},
+                {"text": "Secret alias", "spoiler": True},
+            ],
             "role": "MAIN",
             "image_url": "https://example.com/hero.jpg",
             "description": "Description",
@@ -1115,6 +1118,10 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["name"], "Hero")
+        self.assertEqual(response.json()["alternative_names"], [
+            {"text": "The Hero", "spoiler": False},
+            {"text": "Secret alias", "spoiler": True},
+        ])
         self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
         fetch_character_detail.assert_called_once_with(
             "anilist",

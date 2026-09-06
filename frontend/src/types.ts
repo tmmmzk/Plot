@@ -270,12 +270,17 @@ export type CharacterAppearance = {
   external_url: string;
 };
 
+export type CharacterAlternativeName = {
+  text: string;
+  spoiler: boolean;
+};
+
 export type CharacterDetail = {
   provider_key: string;
   entity_type: "character" | "cast";
   name: string;
   native_name: string;
-  alternative_names: string[];
+  alternative_names: CharacterAlternativeName[];
   role: string;
   image_url: string;
   description: string;

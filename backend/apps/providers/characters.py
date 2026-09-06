@@ -40,7 +40,7 @@ def fetch_character_detail(
 
     cache_key = _cache_key(
         "character-detail",
-        "v3",
+        "v5",
         provider.provider_key,
         provider.updated_at.isoformat(),
         entity_id,
@@ -119,6 +119,23 @@ def _anilist_age(value: Any) -> str:
     return re.sub(r"(?<=\d)\s*[-–—]\s*$", "", age)
 
 
+def _anilist_alternative_names(value: Any) -> list[dict[str, Any]]:
+    name = value if isinstance(value, dict) else {}
+    limit = 12
+    aliases: dict[str, dict[str, Any]] = {}
+    for field, spoiler in (("alternative", False), ("alternativeSpoiler", True)):
+        for text in string_list(name.get(field), limit=limit):
+            key = text.casefold()
+            if key in aliases:
+                aliases[key]["spoiler"] = aliases[key]["spoiler"] or spoiler
+            else:
+                aliases[key] = {"text": text, "spoiler": spoiler}
+
+    regular = [alias for alias in aliases.values() if not alias["spoiler"]]
+    spoilers = [alias for alias in aliases.values() if alias["spoiler"]][:limit]
+    return [*regular[:limit - len(spoilers)], *spoilers]
+
+
 def _plain_markdown(value: Any) -> str:
     text = clean_text(value)
     text = re.sub(r"!\[([^]]*)\]\([^)]+\)", r"\1", text)
@@ -165,7 +182,7 @@ def _resolve_anilist_ids(
       Media(id: $mediaId, type: $type) {
         characters(sort: [ROLE, RELEVANCE], perPage: 25) {
           edges {
-            node { id name { userPreferred full native alternative } }
+            node { id name { userPreferred full native alternative alternativeSpoiler } }
           }
         }
       }
@@ -181,7 +198,13 @@ def _resolve_anilist_ids(
     for edge in edges:
         node = edge.get("node") if isinstance(edge, dict) else {}
         names = node.get("name") if isinstance(node, dict) else {}
-        candidates = [names.get("userPreferred"), names.get("full"), names.get("native"), *(names.get("alternative") or [])]
+        candidates = [
+            names.get("userPreferred"),
+            names.get("full"),
+            names.get("native"),
+            *(names.get("alternative") or []),
+            *(names.get("alternativeSpoiler") or []),
+        ]
         if target not in {str(item or "").strip().casefold() for item in candidates}:
             continue
         character_id = _numeric_id(node.get("id"))
@@ -212,7 +235,7 @@ def _fetch_anilist_character(
     query CharacterDetail($characterId: Int!) {
       Character(id: $characterId) {
         id
-        name { userPreferred full native alternative }
+        name { userPreferred full native alternative alternativeSpoiler }
         image { large medium }
         description(asHtml: false)
         gender
@@ -274,7 +297,7 @@ def _fetch_anilist_character(
         "entity_type": "character",
         "name": _name(name) or character_name,
         "native_name": str(name.get("native") or ""),
-        "alternative_names": string_list(name.get("alternative"), limit=12),
+        "alternative_names": _anilist_alternative_names(name),
         "role": role,
         "image_url": _image(character.get("image")),
         "description": description,
