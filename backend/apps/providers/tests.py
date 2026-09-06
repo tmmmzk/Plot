@@ -11,6 +11,7 @@ from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refre
 from .models import ProviderConfig
 from .normalization import canonical_total, clean_localized_title, normalize_metadata
 from .search import (
+    ProviderSearchError,
     ProviderSearchResult,
     fetch_igdb_detail,
     fetch_open_library_detail,
@@ -643,6 +644,27 @@ class ProviderAdapterTests(TestCase):
         result = search_anilist(provider, "title", ["anime"])[0]
         self.assertEqual(result.title, "English Title")
         self.assertEqual(result.subtitle, "Native Title")
+
+    @patch("apps.providers.search.client")
+    def test_anilist_reports_upstream_outage_message(self, client):
+        provider = self.provider("anilist", ["anime"])
+        response = httpx.Response(
+            403,
+            request=httpx.Request("POST", "https://graphql.anilist.co"),
+            json={
+                "errors": [{
+                    "message": "The AniList API has been temporarily disabled due to severe stability issues.",
+                    "status": 403,
+                }],
+                "data": None,
+            },
+        )
+        stub = StubClient()
+        stub.responses.append(response)
+        client.return_value = stub
+
+        with self.assertRaisesRegex(ProviderSearchError, "서비스 안정성 문제로 API가 일시 중단"):
+            search_anilist(provider, "title", ["anime"])
 
     @patch("apps.providers.search.client")
     def test_national_library_search_maps_official_response(self, client):

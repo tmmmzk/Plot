@@ -7,6 +7,28 @@ from ..models import ProviderConfig
 from ..search import ProviderSearchError, ProviderSearchResult
 
 
+ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
+
+
+def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
+    try:
+        payload = response.json()
+    except (TypeError, ValueError):
+        response.raise_for_status()
+        raise ProviderSearchError(fallback_message)
+
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    if isinstance(errors, list) and errors:
+        first_error = errors[0] if isinstance(errors[0], dict) else {}
+        message = str(first_error.get("message") or "")
+        if "temporarily disabled due to severe stability issues" in message.lower():
+            raise ProviderSearchError(ANILIST_OUTAGE_MESSAGE)
+        raise ProviderSearchError(message or fallback_message)
+
+    response.raise_for_status()
+    return payload if isinstance(payload, dict) else {}
+
+
 def search_anilist(
     provider: ProviderConfig,
     query: str,
@@ -74,10 +96,7 @@ def search_anilist(
                     },
                 },
             )
-            response.raise_for_status()
-            payload = response.json()
-            if "errors" in payload:
-                raise ProviderSearchError(payload["errors"][0].get("message", "AniList query failed"))
+            payload = anilist_payload(response, "AniList 검색에 실패했습니다")
             for item in payload.get("data", {}).get("Page", {}).get("media", []):
                 title = item.get("title") or {}
                 results.append(
@@ -175,8 +194,5 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
                 },
             },
         )
-        response.raise_for_status()
-        payload = response.json()
-    if "errors" in payload:
-        raise ProviderSearchError(payload["errors"][0].get("message", "AniList detail query failed"))
+        payload = anilist_payload(response, "AniList 상세 정보를 불러오지 못했습니다")
     return payload.get("data", {}).get("Media") or {}

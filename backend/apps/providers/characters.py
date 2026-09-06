@@ -17,6 +17,7 @@ from .search import (
     _tmdb_get,
     client,
 )
+from .adapters.anilist import anilist_payload
 
 
 class CharacterDetailNotFound(ProviderSearchError):
@@ -159,10 +160,7 @@ def _anilist_character_description(value: Any) -> tuple[str, str]:
 
 
 def _anilist_payload(response: Any) -> dict[str, Any]:
-    response.raise_for_status()
-    payload = response.json()
-    if payload.get("errors"):
-        raise ProviderSearchError(payload["errors"][0].get("message", "AniList character query failed"))
+    payload = anilist_payload(response, "AniList 캐릭터 정보를 불러오지 못했습니다")
     return payload.get("data") or {}
 
 

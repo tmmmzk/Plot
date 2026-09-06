@@ -16,6 +16,7 @@ from .search import (
     fetch_igdb_token,
     fetch_provider_detail,
 )
+from .adapters.anilist import anilist_payload
 
 
 def empty_structure(provider_key: str, kind: str = "none") -> dict[str, Any]:
@@ -277,10 +278,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
             "https://graphql.anilist.co",
             json={"query": query, "variables": {"id": anilist_id, "type": anilist_type}},
         )
-        response.raise_for_status()
-        payload = response.json()
-    if payload.get("errors"):
-        raise ProviderSearchError(payload["errors"][0].get("message", "AniList structure query failed"))
+        payload = anilist_payload(response, "AniList 작품 구성을 불러오지 못했습니다")
     media = payload.get("data", {}).get("Media") or {}
 
     related = []
