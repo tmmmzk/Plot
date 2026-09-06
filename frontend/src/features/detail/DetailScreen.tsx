@@ -1,5 +1,6 @@
 import { seasonOverview } from "./seasonOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
+import { CharacterSection } from "./CharacterSection";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import {
@@ -43,7 +44,6 @@ import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache"
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import {
   hasGameTimeToBeat,
-  CharacterSection,
   GameTimeToBeatSection,
   HeroScoreSummary,
   MediaHero,

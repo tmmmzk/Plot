@@ -9,8 +9,6 @@ import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "
 import { IconButton } from "../../components/ui";
 import { usePosterPalette } from "./usePosterPalette";
 
-export { CharacterSection } from "./CharacterSection";
-
 export function MediaHero({
   actions,
   metadata,

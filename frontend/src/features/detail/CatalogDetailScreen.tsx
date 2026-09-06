@@ -1,5 +1,6 @@
 import { seasonOverview } from "./seasonOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
+import { CharacterSection } from "./CharacterSection";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
@@ -9,7 +10,6 @@ import { getCatalogDetail, getCatalogStructure } from "../../api";
 import { getCatalogDetailRows, mergeMediaMetadata, relatedToSearchResult } from "../../lib/media";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
 import {
-  CharacterSection,
   GameTimeToBeatSection,
   MediaHero,
   RelatedMediaRail,
