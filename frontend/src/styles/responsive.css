@@ -147,17 +147,6 @@
     grid-column: 4;
     grid-row: 1;
   }
-  .providerRow header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .providerHeaderActions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-  .providerToggle {
-    margin-left: auto;
-  }
   .settingsProfileForm {
     grid-template-columns: 1fr;
   }
@@ -464,10 +453,6 @@
   .homeLayoutAdd button {
     justify-content: center;
   }
-  .providerHeaderActions {
-    gap: 7px;
-  }
-  .providerControls,
   .aboutCredits {
     grid-template-columns: 1fr;
   }

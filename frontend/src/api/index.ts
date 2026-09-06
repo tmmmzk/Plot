@@ -193,12 +193,6 @@ export function updateProvider(providerKey: string, patch: ProviderPatch): Promi
   });
 }
 
-export function healthcheckProvider(providerKey: string): Promise<Provider> {
-  return apiFetch<Provider>(`/api/providers/${providerKey}/healthcheck`, {
-    method: "POST"
-  });
-}
-
 export function getStatsActivity(): Promise<StatsActivity> {
   return apiFetch<StatsActivity>("/api/media/stats/activity");
 }

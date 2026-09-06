@@ -283,17 +283,6 @@
   height: 12px;
 }
 
-.providerSkeletonHealth {
-  width: 58px;
-  height: 12px;
-}
-
-.providerSkeletonIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-circle);
-}
-
 .providerSkeletonManage {
   width: 70px;
   height: var(--button-height-compact);

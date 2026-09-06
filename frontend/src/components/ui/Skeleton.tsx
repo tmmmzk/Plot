@@ -303,8 +303,6 @@ export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
               <SkeletonBlock className="providerSkeletonMeta" />
             </div>
             <div className="providerHeaderActions">
-              <SkeletonBlock className="providerSkeletonHealth" />
-              <SkeletonBlock className="providerSkeletonIcon" />
               <SkeletonBlock className="providerSkeletonManage" />
               <SkeletonBlock className="providerSkeletonSwitch" />
             </div>

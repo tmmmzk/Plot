@@ -108,19 +108,13 @@ export type Provider = {
   provider_key: string;
   display_name: string;
   enabled: boolean;
-  priority: number;
   media_types: string[];
-  capabilities: string[];
   settings: Record<string, unknown>;
   credentials_configured: boolean;
-  last_health_status: "unknown" | "healthy" | "unhealthy" | "disabled";
-  last_health_message: string;
-  last_health_checked_at: string | null;
 };
 
 export type ProviderPatch = {
   enabled?: boolean;
-  priority?: number;
   settings?: Record<string, unknown>;
   credentials?: Record<string, unknown>;
   clear_credentials?: boolean;
