@@ -1065,8 +1065,7 @@
   object-fit: cover;
 }
 
-.authPosterSelectedItem > span,
-.authPosterSelectionMark {
+.authPosterSelectedItem > span {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -1185,10 +1184,6 @@
   text-align: left;
 }
 
-.authPosterPickerChoice:disabled.isSelected {
-  opacity: 0.72;
-}
-
 .authPosterPreview {
   display: grid;
   align-content: start;
@@ -1197,11 +1192,36 @@
 }
 
 .authPosterArtwork {
+  position: relative;
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 10px;
   background: var(--control);
+  box-shadow: 0 0 0 2px transparent;
+}
+
+.authPosterPickerChoice:focus-visible {
+  outline: 0;
+}
+
+.authPosterPickerChoice:focus-visible .authPosterArtwork {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.authPosterSelectionMark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  color: var(--text-inverse);
+  font-size: 11px;
+  pointer-events: none;
 }
 
 .authPosterArtwork img {
@@ -1209,6 +1229,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.authPosterPickerChoice:hover:not(:disabled) .authPosterArtwork img {
+  opacity: 0.94;
 }
 
 .authPosterPreviewCopy {

@@ -10,8 +10,6 @@ import type { AuthPoster } from "../../../types";
 import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, SegmentedControl, SettingsSection } from "../../../components/ui";
 
 const MAX_AUTH_POSTERS = 30;
-const EMPTY_AUTH_POSTERS: AuthPoster[] = [];
-
 type PosterSource = "search" | "popular";
 
 function posterKey(poster: Pick<AuthPoster, "media_type" | "tmdb_id">) {
@@ -39,11 +37,12 @@ function samePosterList(left: AuthPoster[], right: AuthPoster[]) {
   return left.length === right.length && left.every((poster, index) => posterKey(poster) === posterKey(right[index]));
 }
 
-function PosterPreview({ poster }: { poster: AuthPoster }) {
+function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selected?: boolean }) {
   return (
     <article className="authPosterPreview">
       <span className="authPosterArtwork">
         <img alt="" decoding="async" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+        {selected && <span aria-hidden="true" className="authPosterSelectionMark"><FontAwesomeIcon icon={faCheck} /></span>}
       </span>
       <span className="authPosterPreviewCopy">
         <strong title={poster.title}>{poster.title}</strong>
@@ -93,43 +92,36 @@ function PosterPickerScroll({ children, itemCount, label }: { children: ReactNod
 }
 
 function PosterPickerGrid({
-  existing,
   onToggle,
-  picked,
   posters,
-  slots
+  selected
 }: {
-  existing: AuthPoster[];
   onToggle: (poster: AuthPoster) => void;
-  picked: AuthPoster[];
   posters: AuthPoster[];
-  slots: number;
+  selected: AuthPoster[];
 }) {
-  const existingKeys = useMemo(() => new Set(existing.map(posterKey)), [existing]);
-  const pickedKeys = useMemo(() => new Set(picked.map(posterKey)), [picked]);
-  const full = picked.length >= slots;
+  const selectedKeys = useMemo(() => new Set(selected.map(posterKey)), [selected]);
+  const full = selected.length >= MAX_AUTH_POSTERS;
 
   return (
     <div className="authPosterPickerGrid">
       {posters.map((poster) => {
         const key = posterKey(poster);
-        const alreadySelected = existingKeys.has(key);
-        const active = pickedKeys.has(key);
-        const disabled = alreadySelected || (!active && full);
-        const actionLabel = alreadySelected ? "이미 선택됨" : active ? "선택 해제" : "추가 선택";
+        const active = selectedKeys.has(key);
+        const disabled = !active && full;
+        const actionLabel = active ? "선택 해제" : "선택";
         return (
           <button
             aria-label={`${posterLabel(poster)} · ${actionLabel}`}
             aria-pressed={active}
-            className={`authPosterPickerChoice${active || alreadySelected ? " isSelected" : ""}`}
+            className="authPosterPickerChoice"
             disabled={disabled}
             key={key}
             onClick={() => onToggle(poster)}
             title={actionLabel}
             type="button"
           >
-            <PosterPreview poster={poster} />
-            {(active || alreadySelected) && <span className="authPosterSelectionMark"><FontAwesomeIcon icon={faCheck} /></span>}
+            <PosterPreview poster={poster} selected={active} />
           </button>
         );
       })}
@@ -139,14 +131,12 @@ function PosterPickerGrid({
 
 function AddPosterDialog({
   error,
-  onAdd,
   onApply,
   onClose,
   saving,
   selected
 }: {
   error?: Error | null;
-  onAdd: (posters: AuthPoster[]) => Promise<void>;
   onApply: (posters: AuthPoster[]) => Promise<void>;
   onClose: () => void;
   saving: boolean;
@@ -155,9 +145,7 @@ function AddPosterDialog({
   const [source, setSource] = useState<PosterSource>("search");
   const [query, setQuery] = useState("");
   const [searchMediaType, setSearchMediaType] = useState<"movie" | "tv" | "">("");
-  const [picked, setPicked] = useState<AuthPoster[]>([]);
-  const [popularSelection, setPopularSelection] = useState<AuthPoster[]>(selected);
-  const slots = Math.max(0, MAX_AUTH_POSTERS - selected.length);
+  const [selection, setSelection] = useState<AuthPoster[]>(selected);
   const searchMutation = useMutation({ mutationFn: () => searchAuthPosters(query.trim(), searchMediaType) });
   const rankingQuery = useQuery({
     queryKey: ["auth-posters", "ranking", "mixed"],
@@ -168,40 +156,29 @@ function AddPosterDialog({
     gcTime: AUTH_POSTER_RANKING_CACHE_TTL_MS
   });
   const ranked = rankingQuery.data ?? [];
-  const allPopularPosters = useMemo(() => mergePosters(popularSelection, ranked), [popularSelection, ranked]);
-  const popularSelectionChanged = !samePosterList(popularSelection, selected);
+  const allPopularPosters = useMemo(() => mergePosters(selection, ranked), [selection, ranked]);
+  const selectionChanged = !samePosterList(selection, selected);
   const allPopularSelectionChanged = !samePosterList(allPopularPosters, selected);
 
   const changeSource = (nextSource: PosterSource) => {
     setSource(nextSource);
-    setPicked([]);
-    setPopularSelection(selected);
   };
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
     if (!query.trim()) return;
-    setPicked([]);
     searchMutation.mutate();
   };
-  const toggleSearchPoster = (poster: AuthPoster) => {
-    setPicked((current) => {
-      const key = posterKey(poster);
-      return current.some((item) => posterKey(item) === key)
-        ? current.filter((item) => posterKey(item) !== key)
-        : current.length < slots ? [...current, poster] : current;
-    });
-  };
-  const togglePopularPoster = (poster: AuthPoster) => {
-    setPopularSelection((current) => {
+  const togglePoster = (poster: AuthPoster) => {
+    setSelection((current) => {
       const key = posterKey(poster);
       return current.some((item) => posterKey(item) === key)
         ? current.filter((item) => posterKey(item) !== key)
         : current.length < MAX_AUTH_POSTERS ? [...current, poster] : current;
     });
   };
-  const saveAndClose = async (posters: AuthPoster[], save: (next: AuthPoster[]) => Promise<void>) => {
+  const saveAndClose = async (posters: AuthPoster[]) => {
     try {
-      await save(posters);
+      await onApply(posters);
       onClose();
     } catch {
       // The mutation error is rendered below and the dialog remains open.
@@ -209,9 +186,9 @@ function AddPosterDialog({
   };
 
   return (
-    <DialogFrame className="authPosterPickerDialog" onClose={onClose} title="포스터 추가">
+    <DialogFrame className="authPosterPickerDialog" onClose={onClose} title="포스터 선택">
       <SegmentedControl
-        ariaLabel="포스터 추가 방식"
+        ariaLabel="포스터 선택 방식"
         className="authPosterSourceSwitch"
         onChange={changeSource}
         options={[
@@ -257,7 +234,7 @@ function AddPosterDialog({
                   <strong>검색 결과</strong>
                   <span>{searchMutation.data.length}개</span>
                 </div>
-                <PosterPickerGrid existing={selected} onToggle={toggleSearchPoster} picked={picked} posters={searchMutation.data} slots={slots} />
+                <PosterPickerGrid onToggle={togglePoster} posters={searchMutation.data} selected={selection} />
               </PosterPickerScroll>
             )}
           </>
@@ -278,7 +255,7 @@ function AddPosterDialog({
             )}
             {!!ranked.length && (
               <PosterPickerScroll itemCount={ranked.length} label="인기 포스터 목록">
-                <PosterPickerGrid existing={EMPTY_AUTH_POSTERS} onToggle={togglePopularPoster} picked={popularSelection} posters={ranked} slots={MAX_AUTH_POSTERS} />
+                <PosterPickerGrid onToggle={togglePoster} posters={ranked} selected={selection} />
               </PosterPickerScroll>
             )}
           </>
@@ -287,21 +264,21 @@ function AddPosterDialog({
 
       {error && <Notice state="error">{error.message}</Notice>}
       <div className={`authPosterDialogActions${source === "popular" ? " authPosterPopularActions" : ""}`}>
-        <span>{source === "popular" ? popularSelection.length : selected.length + picked.length} / {MAX_AUTH_POSTERS}</span>
+        <span>{selection.length} / {MAX_AUTH_POSTERS}</span>
         <div>
           <ActionButton data-dialog-close disabled={saving}>취소</ActionButton>
           {source === "popular" && (
-            <ActionButton disabled={!allPopularSelectionChanged} loading={saving} onClick={() => saveAndClose(allPopularPosters, onApply)}>
+            <ActionButton disabled={!allPopularSelectionChanged} loading={saving} onClick={() => saveAndClose(allPopularPosters)}>
               {saving ? "추가하는 중" : "전체 추가"}
             </ActionButton>
           )}
-          <ActionButton variant="primary"
-
-            disabled={source === "popular" ? !popularSelectionChanged : !picked.length}
+          <ActionButton
+            disabled={!selectionChanged}
             loading={saving}
-            onClick={() => source === "popular" ? saveAndClose(popularSelection, onApply) : saveAndClose(picked, onAdd)}
+            onClick={() => saveAndClose(selection)}
+            variant="primary"
           >
-            {saving ? "저장하는 중" : source === "popular" ? "선택 항목 적용" : picked.length ? `선택한 ${picked.length}개 추가` : "선택 항목 추가"}
+            {saving ? "저장하는 중" : "선택 항목 적용"}
           </ActionButton>
         </div>
       </div>
@@ -357,9 +334,6 @@ export default function AuthPosterSettings() {
     saveMutation.reset();
     setAddDialogOpen(true);
   };
-  const addPosters = async (additions: AuthPoster[]) => {
-    await saveMutation.mutateAsync(mergePosters(posters, additions));
-  };
   const applyPosters = async (nextPosters: AuthPoster[]) => {
     await saveMutation.mutateAsync(nextPosters);
   };
@@ -402,7 +376,7 @@ export default function AuthPosterSettings() {
                   <ActionButton variant="danger" disabled={!posters.length} loading={saveMutation.isPending} onClick={clearPosters} size="compact">
                     {saveMutation.isPending ? "저장 중" : "전체 삭제"}
                   </ActionButton>
-                  <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 추가</ActionButton>
+                  <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
                 </div>
               </div>
             )}
@@ -417,7 +391,6 @@ export default function AuthPosterSettings() {
       {addDialogOpen && (
         <AddPosterDialog
           error={saveMutation.error}
-          onAdd={addPosters}
           onApply={applyPosters}
           onClose={() => setAddDialogOpen(false)}
           saving={saveMutation.isPending}
