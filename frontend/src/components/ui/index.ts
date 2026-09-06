@@ -8,6 +8,7 @@ export { PasswordField } from "./PasswordField";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
 export {
+  AuthPosterPickerSkeleton,
   AuthPostersSkeleton,
   DetailSkeleton,
   FactsSkeleton,

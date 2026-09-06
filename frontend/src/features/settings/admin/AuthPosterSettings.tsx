@@ -7,7 +7,7 @@ import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPo
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import type { AuthPoster } from "../../../types";
-import { ActionButton, AuthPostersSkeleton, Notice, SegmentedControl, SettingsSection } from "../../../components/ui";
+import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, SegmentedControl, SettingsSection } from "../../../components/ui";
 
 const MAX_AUTH_POSTERS = 30;
 const EMPTY_AUTH_POSTERS: AuthPoster[] = [];
@@ -265,7 +265,11 @@ function AddPosterDialog({
 
         {source === "popular" && (
           <>
-            {rankingQuery.isLoading && <Notice state="loading">TMDB 인기 순위를 불러오는 중입니다</Notice>}
+            {rankingQuery.isLoading && (
+              <PosterPickerScroll itemCount={12} label="인기 포스터 불러오는 중">
+                <AuthPosterPickerSkeleton />
+              </PosterPickerScroll>
+            )}
             {rankingQuery.error && (
               <div className="authPosterLoadError">
                 <Notice state="error">{rankingQuery.error.message}</Notice>
