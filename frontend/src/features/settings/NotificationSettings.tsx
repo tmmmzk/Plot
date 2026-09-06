@@ -1,4 +1,5 @@
 import {
+  faArrowUpRightFromSquare,
   faFloppyDisk,
   faPaperPlane,
   faPenToSquare,
@@ -53,6 +54,7 @@ type ChannelDraft = {
   password: string;
   fromEmail: string;
   toEmail: string;
+  serviceUrl: string;
 };
 
 type ScheduleDraft = {
@@ -76,11 +78,44 @@ const providerOptions: Array<[NotificationProvider, string]> = [
   ["discord", "Discord"],
   ["telegram", "Telegram"],
   ["slack", "Slack"],
+  ["google-chat", "Google Chat"],
+  ["mattermost", "Mattermost"],
   ["ntfy", "ntfy"],
   ["gotify", "Gotify"],
   ["pushover", "Pushover"],
+  ["pushbullet", "Pushbullet"],
+  ["apprise-api", "Apprise API"],
+  ["bark", "Bark"],
+  ["chanify", "Chanify"],
+  ["guilded", "Guilded"],
+  ["home-assistant", "Home Assistant"],
+  ["ifttt", "IFTTT"],
+  ["matrix", "Matrix"],
+  ["rocket-chat", "Rocket.Chat"],
+  ["synology-chat", "Synology Chat"],
+  ["webex", "Webex"],
   ["email", "이메일"]
 ];
+
+const appriseProviderConfigurations: Partial<Record<NotificationProvider, { placeholder: string; setupUrl: string }>> = {
+  "apprise-api": { placeholder: "apprises://host/token", setupUrl: "https://appriseit.com/services/apprise_api/" },
+  bark: { placeholder: "barks://host/device-key", setupUrl: "https://appriseit.com/services/bark/" },
+  chanify: { placeholder: "chanify://token", setupUrl: "https://appriseit.com/services/chanify/" },
+  guilded: { placeholder: "guilded://webhook-id/webhook-token", setupUrl: "https://appriseit.com/services/guilded/" },
+  "home-assistant": { placeholder: "hassios://host/access-token", setupUrl: "https://appriseit.com/services/homeassistant/" },
+  ifttt: { placeholder: "ifttt://webhook-id/event", setupUrl: "https://appriseit.com/services/ifttt/" },
+  matrix: { placeholder: "matrixs://user:access-token@host/room", setupUrl: "https://appriseit.com/services/matrix/" },
+  "rocket-chat": { placeholder: "rockets://webhook%2Ftoken@host/channel", setupUrl: "https://appriseit.com/services/rocketchat/" },
+  "synology-chat": { placeholder: "synologys://host/token", setupUrl: "https://appriseit.com/services/synology_chat/" },
+  webex: { placeholder: "wxteams://access-token/room-id", setupUrl: "https://appriseit.com/services/wxteams/" }
+};
+
+const webhookProviderConfigurations: Partial<Record<NotificationProvider, { label: string; placeholder: string }>> = {
+  discord: { label: "Discord 웹훅 주소", placeholder: "https://discord.com/api/webhooks/…" },
+  slack: { label: "Slack 웹훅 주소", placeholder: "https://hooks.slack.com/services/…" },
+  "google-chat": { label: "Google Chat 웹훅 주소", placeholder: "https://chat.googleapis.com/v1/spaces/…" },
+  mattermost: { label: "Mattermost 웹훅 주소", placeholder: "https://mattermost.example.com/hooks/…" }
+};
 
 const notificationMediaTypes: NotificationMediaType[] = ["movie", "tv", "anime", "manga", "game", "book"];
 
@@ -101,7 +136,8 @@ function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelD
     username: "",
     password: "",
     fromEmail: "",
-    toEmail: ""
+    toEmail: "",
+    serviceUrl: ""
   };
 }
 
@@ -114,8 +150,11 @@ function channelConfig(provider: NotificationProvider, draft: ChannelDraft): Rec
     return { server_url: draft.serverUrl.trim(), topic: draft.topic.trim(), token: draft.accessToken.trim() };
   }
   if (provider === "slack") return { webhook_url: draft.webhookUrl.trim() };
+  if (provider === "google-chat" || provider === "mattermost") return { webhook_url: draft.webhookUrl.trim() };
   if (provider === "gotify") return { server_url: draft.serverUrl.trim(), token: draft.accessToken.trim() };
   if (provider === "pushover") return { user_key: draft.userKey.trim(), app_token: draft.appToken.trim() };
+  if (provider === "pushbullet") return { token: draft.accessToken.trim() };
+  if (appriseProviderConfigurations[provider]) return { service_url: draft.serviceUrl.trim() };
   return {
     smtp_host: draft.smtpHost.trim(),
     smtp_port: Number(draft.smtpPort),
@@ -133,8 +172,11 @@ function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDr
   if (provider === "telegram") return Boolean(draft.chatId.trim()) && Boolean(draft.botToken.trim());
   if (provider === "ntfy") return Boolean(draft.serverUrl.trim()) && Boolean(draft.topic.trim());
   if (provider === "slack") return Boolean(draft.webhookUrl.trim());
+  if (provider === "google-chat" || provider === "mattermost") return Boolean(draft.webhookUrl.trim());
   if (provider === "gotify") return Boolean(draft.serverUrl.trim()) && Boolean(draft.accessToken.trim());
   if (provider === "pushover") return Boolean(draft.userKey.trim()) && Boolean(draft.appToken.trim());
+  if (provider === "pushbullet") return Boolean(draft.accessToken.trim());
+  if (appriseProviderConfigurations[provider]) return Boolean(draft.serviceUrl.trim());
   return Boolean(
     draft.smtpHost.trim()
     && draft.smtpPort.trim()
@@ -359,12 +401,26 @@ function ConnectionFields({
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
-  if (provider === "discord") {
+  const webhookConfiguration = webhookProviderConfigurations[provider];
+  if (webhookConfiguration) {
     return (
       <div className="notificationConnectionFields singleField">
-        <FormField label="Discord 웹훅 주소">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://discord.com/api/webhooks/…" type="password" value={draft.webhookUrl} />
+        <FormField label={webhookConfiguration.label}>{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder={webhookConfiguration.placeholder} type="password" value={draft.webhookUrl} />
         )}</FormField>
+      </div>
+    );
+  }
+  const appriseConfiguration = appriseProviderConfigurations[provider];
+  if (appriseConfiguration) {
+    return (
+      <div className="notificationEmailFields">
+        <FormField label="Apprise URL">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, serviceUrl: event.target.value }))} placeholder={appriseConfiguration.placeholder} type="password" value={draft.serviceUrl} />
+        )}</FormField>
+        <a className="settingsHelpLink" href={appriseConfiguration.setupUrl} rel="noreferrer" target="_blank">
+          설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+        </a>
       </div>
     );
   }
@@ -397,15 +453,6 @@ function ConnectionFields({
       </div>
     );
   }
-  if (provider === "slack") {
-    return (
-      <div className="notificationConnectionFields singleField">
-        <FormField label="웹훅 주소">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://hooks.slack.com/services/…" type="password" value={draft.webhookUrl} />
-        )}</FormField>
-      </div>
-    );
-  }
   if (provider === "gotify") {
     return (
       <div className="notificationConnectionFields">
@@ -426,6 +473,15 @@ function ConnectionFields({
         )}</FormField>
         <FormField label="애플리케이션 토큰">{(controlId) => (
           <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, appToken: event.target.value }))} type="password" value={draft.appToken} />
+        )}</FormField>
+      </div>
+    );
+  }
+  if (provider === "pushbullet") {
+    return (
+      <div className="notificationConnectionFields singleField">
+        <FormField label="액세스 토큰">{(controlId) => (
+          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, accessToken: event.target.value }))} type="password" value={draft.accessToken} />
         )}</FormField>
       </div>
     );

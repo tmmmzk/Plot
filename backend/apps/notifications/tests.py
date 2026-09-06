@@ -523,6 +523,23 @@ class NotificationTests(TestCase):
                 {"webhook_configured": True},
             ),
             (
+                NotificationChannel.Provider.GOOGLE_CHAT,
+                {
+                    "webhook_url": (
+                        "https://chat.googleapis.com/v1/spaces/AAAAkM/messages"
+                        "?key=AIzaSSjMm-WEfqKqqsHI&token=O7bnyri_WEXKcyFk%3D"
+                    )
+                },
+                "gchat://AAAAkM/AIzaSSjMm-WEfqKqqsHI/O7bnyri_WEXKcyFk%3D/",
+                {"webhook_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.MATTERMOST,
+                {"webhook_url": "https://mattermost.example.com/plot/hooks/abcdefghijklmnopqrstuvwxyz"},
+                "mmosts://mattermost.example.com/plot/abcdefghijklmnopqrstuvwxyz/",
+                {"webhook_configured": True},
+            ),
+            (
                 NotificationChannel.Provider.GOTIFY,
                 {"server_url": "https://gotify.example.com/notify", "token": "gotify-secret"},
                 "gotifys://gotify.example.com/notify/gotify-secret/",
@@ -537,6 +554,42 @@ class NotificationTests(TestCase):
                 "pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi/",
                 {"user_key_configured": True, "app_token_configured": True},
             ),
+            (
+                NotificationChannel.Provider.PUSHBULLET,
+                {"token": "o.abcdefghijklmnopqrstuvwxyz1234567890"},
+                "pbul://o.abcdefghijklmnopqrstuvwxyz1234567890/",
+                {"token_configured": True},
+            ),
+            *[
+                (provider, {"service_url": service_url}, service_url, {"service_url_configured": True})
+                for provider, service_url in [
+                    (NotificationChannel.Provider.APPRISE_API, "apprises://notify.example.com/plot-token"),
+                    (NotificationChannel.Provider.BARK, "barks://api.day.app/abcdefghijklmnopqrstuvwx"),
+                    (NotificationChannel.Provider.CHANIFY, "chanify://abcdefghijklmnopqrstuvwx"),
+                    (
+                        NotificationChannel.Provider.GUILDED,
+                        "guilded://1234567890/abcdefghijklmnopqrstuvwxyz",
+                    ),
+                    (
+                        NotificationChannel.Provider.HOME_ASSISTANT,
+                        "hassios://home.example.com/abcdefghijklmnopqrstuvwxyz",
+                    ),
+                    (NotificationChannel.Provider.IFTTT, "ifttt://abcdefghijklmnopqrstuvwxyz/plot_release"),
+                    (
+                        NotificationChannel.Provider.MATRIX,
+                        "matrixs://plot:abcdefghijklmnopqrstuvwxyz@matrix.example.com/%23plot",
+                    ),
+                    (
+                        NotificationChannel.Provider.ROCKET_CHAT,
+                        "rockets://abcd%2F12345@chat.example.com/%23plot",
+                    ),
+                    (
+                        NotificationChannel.Provider.SYNOLOGY_CHAT,
+                        "synologys://chat.example.com/abcdefghijklmnopqrstuvwxyz",
+                    ),
+                    (NotificationChannel.Provider.WEBEX, "wxteams://abcdefghijklmnopqrstuvwxyz/room-id"),
+                ]
+            ],
         ]
 
         for provider, raw_config, expected_prefix, public_settings in cases:
@@ -557,8 +610,15 @@ class NotificationTests(TestCase):
         invalid_configs = [
             (NotificationChannel.Provider.NTFY, {"server_url": "https://ntfy.sh", "topic": "bad/topic"}),
             (NotificationChannel.Provider.SLACK, {"webhook_url": "https://example.com/services/T/B/secret"}),
+            (
+                NotificationChannel.Provider.GOOGLE_CHAT,
+                {"webhook_url": "https://example.com/v1/spaces/space/messages?key=key&token=token"},
+            ),
+            (NotificationChannel.Provider.MATTERMOST, {"webhook_url": "https://mattermost.example.com/api/posts"}),
             (NotificationChannel.Provider.GOTIFY, {"server_url": "ftp://gotify.example.com", "token": "secret"}),
             (NotificationChannel.Provider.PUSHOVER, {"user_key": "short", "app_token": "also-short"}),
+            (NotificationChannel.Provider.PUSHBULLET, {"token": "short"}),
+            (NotificationChannel.Provider.BARK, {"service_url": "chanify://abcdefghijklmnopqrstuvwx"}),
         ]
 
         for provider, config in invalid_configs:

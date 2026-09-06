@@ -120,7 +120,27 @@ export type ProviderPatch = {
   clear_credentials?: boolean;
 };
 
-export type NotificationProvider = "discord" | "telegram" | "email" | "ntfy" | "slack" | "gotify" | "pushover";
+export type NotificationProvider =
+  | "discord"
+  | "telegram"
+  | "email"
+  | "ntfy"
+  | "slack"
+  | "google-chat"
+  | "mattermost"
+  | "gotify"
+  | "pushover"
+  | "pushbullet"
+  | "apprise-api"
+  | "bark"
+  | "chanify"
+  | "guilded"
+  | "home-assistant"
+  | "ifttt"
+  | "matrix"
+  | "rocket-chat"
+  | "synology-chat"
+  | "webex";
 export type NotificationDeliveryMode = "before" | "daily_digest";
 export type NotificationEventKind = "episode" | "release";
 export type NotificationMediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";

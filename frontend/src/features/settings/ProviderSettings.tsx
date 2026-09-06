@@ -282,7 +282,7 @@ function ProviderSettingsRow({
                 ))}
               </div>
               {configuration?.helpLink && (
-                <a className="providerHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                <a className="settingsHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
                   {configuration.helpLink.label}
                   <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                 </a>

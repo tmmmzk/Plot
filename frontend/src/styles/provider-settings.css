@@ -111,26 +111,6 @@
   gap: 12px;
 }
 
-.providerHelpLink {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 7px;
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  text-decoration: none;
-  transition: color var(--motion-hover) var(--ease-ui);
-}
-
-.providerHelpLink:hover {
-  color: var(--text);
-}
-
-.providerHelpLink svg {
-  width: 11px;
-}
-
 .providerDetailActions {
   display: flex;
   flex-wrap: wrap;

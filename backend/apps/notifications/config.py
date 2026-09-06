@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -17,13 +17,27 @@ DISCORD_WEBHOOK_HOSTS = {
 }
 DISCORD_WEBHOOK_PATH = re.compile(r"^/api(?:/v\d+)?/webhooks/(\d+)/([A-Za-z0-9._-]+)/*$")
 SLACK_WEBHOOK_PATH = re.compile(r"^/services/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/*$")
+GOOGLE_CHAT_WEBHOOK_PATH = re.compile(r"^/v1/spaces/([A-Za-z0-9_-]+)/messages/*$")
 TELEGRAM_BOT_TOKEN = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
 TELEGRAM_CHAT_ID = re.compile(r"^-?\d+(?::-?\d+)?$")
 NTFY_TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 GOTIFY_TOKEN = re.compile(r"^[^\s/]{1,255}$")
 PUSHOVER_KEY = re.compile(r"^[A-Za-z0-9]{30}$")
+PUSHBULLET_TOKEN = re.compile(r"^[^\s/]{20,255}$")
 SMTP_HOST = re.compile(r"^(?:localhost|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)$")
 EMAIL_SECURITY_MODES = {"starttls", "ssl", "none"}
+APPRISE_URL_SCHEMAS = {
+    NotificationChannel.Provider.APPRISE_API: {"apprise", "apprises"},
+    NotificationChannel.Provider.BARK: {"bark", "barks"},
+    NotificationChannel.Provider.CHANIFY: {"chanify"},
+    NotificationChannel.Provider.GUILDED: {"guilded"},
+    NotificationChannel.Provider.HOME_ASSISTANT: {"hassio", "hassios"},
+    NotificationChannel.Provider.IFTTT: {"ifttt"},
+    NotificationChannel.Provider.MATRIX: {"matrix", "matrixs"},
+    NotificationChannel.Provider.ROCKET_CHAT: {"rocket", "rockets"},
+    NotificationChannel.Provider.SYNOLOGY_CHAT: {"synology", "synologys"},
+    NotificationChannel.Provider.WEBEX: {"webex", "wxteams"},
+}
 
 
 class NotificationConfigurationError(ValueError):
@@ -79,6 +93,22 @@ def _apprise_query(**extra: str) -> str:
     return urlencode({**extra, "overflow": "truncate", "cto": "5", "rto": "10"})
 
 
+def _apprise_service_config(provider: str, config: dict[str, Any]) -> tuple[dict[str, str], str]:
+    service_url = _text(config, "service_url", 4_096)
+    if urlparse(service_url).scheme.lower() not in APPRISE_URL_SCHEMAS[provider]:
+        raise NotificationConfigurationError("선택한 전송 수단과 Apprise URL이 일치하지 않습니다")
+    try:
+        import apprise
+
+        service = apprise.Apprise.instantiate(service_url)
+    except Exception as exc:
+        raise NotificationConfigurationError("Apprise URL이 올바르지 않습니다") from exc
+    if service is None:
+        raise NotificationConfigurationError("Apprise URL이 올바르지 않습니다")
+    label = NotificationChannel.Provider(provider).label
+    return {"service_url": service_url}, f"{label} · Apprise"
+
+
 def validate_channel_config(
     provider: str,
     config: dict[str, Any],
@@ -129,6 +159,33 @@ def validate_channel_config(
         normalized = f"https://hooks.slack.com/services/{token_a}/{token_b}/{token_c}"
         return {"webhook_url": normalized}, f"Slack · …{token_c[-6:]}"
 
+    if provider == NotificationChannel.Provider.GOOGLE_CHAT:
+        webhook_url = _text(merged, "webhook_url", 2_048)
+        parsed = urlparse(webhook_url)
+        match = GOOGLE_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        if (
+            parsed.scheme != "https"
+            or (parsed.hostname or "").lower() != "chat.googleapis.com"
+            or not match
+            or set(query) != {"key", "token"}
+            or any(len(values) != 1 or not values[0] for values in query.values())
+        ):
+            raise NotificationConfigurationError("Google Chat 웹훅 주소가 올바르지 않습니다")
+        workspace = match.group(1)
+        key = query["key"][0]
+        token = query["token"][0]
+        normalized = f"https://chat.googleapis.com/v1/spaces/{workspace}/messages?{urlencode({'key': key, 'token': token})}"
+        return {"webhook_url": normalized}, f"Google Chat · {workspace}"
+
+    if provider == NotificationChannel.Provider.MATTERMOST:
+        webhook_url = _server_url(_text(merged, "webhook_url", 2_048), "Mattermost 웹훅", allow_path=True)
+        parsed = urlparse(webhook_url)
+        segments = [segment for segment in parsed.path.split("/") if segment]
+        if len(segments) < 2 or segments[-2] != "hooks" or not GOTIFY_TOKEN.fullmatch(segments[-1]):
+            raise NotificationConfigurationError("Mattermost 웹훅 주소가 올바르지 않습니다")
+        return {"webhook_url": webhook_url}, f"Mattermost · {parsed.hostname}"
+
     if provider == NotificationChannel.Provider.GOTIFY:
         server_url = _server_url(_text(merged, "server_url", 2_048), "Gotify 서버", allow_path=True)
         token = _text(merged, "token", 255)
@@ -144,6 +201,15 @@ def validate_channel_config(
         if not PUSHOVER_KEY.fullmatch(app_token):
             raise NotificationConfigurationError("Pushover 애플리케이션 토큰이 올바르지 않습니다")
         return {"user_key": user_key, "app_token": app_token}, f"Pushover · …{user_key[-6:]}"
+
+    if provider == NotificationChannel.Provider.PUSHBULLET:
+        token = _text(merged, "token", 255)
+        if not PUSHBULLET_TOKEN.fullmatch(token):
+            raise NotificationConfigurationError("Pushbullet 액세스 토큰이 올바르지 않습니다")
+        return {"token": token}, "Pushbullet · 모든 기기"
+
+    if provider in APPRISE_URL_SCHEMAS:
+        return _apprise_service_config(provider, merged)
 
     if provider == NotificationChannel.Provider.EMAIL:
         smtp_host = _text(merged, "smtp_host", 253)
@@ -195,6 +261,8 @@ def public_channel_settings(channel: NotificationChannel) -> dict[str, Any]:
         }
     if channel.provider == NotificationChannel.Provider.SLACK:
         return {"webhook_configured": bool(config.get("webhook_url"))}
+    if channel.provider in {NotificationChannel.Provider.GOOGLE_CHAT, NotificationChannel.Provider.MATTERMOST}:
+        return {"webhook_configured": bool(config.get("webhook_url"))}
     if channel.provider == NotificationChannel.Provider.GOTIFY:
         return {
             "server_url": str(config.get("server_url") or ""),
@@ -205,6 +273,10 @@ def public_channel_settings(channel: NotificationChannel) -> dict[str, Any]:
             "user_key_configured": bool(config.get("user_key")),
             "app_token_configured": bool(config.get("app_token")),
         }
+    if channel.provider == NotificationChannel.Provider.PUSHBULLET:
+        return {"token_configured": bool(config.get("token"))}
+    if channel.provider in APPRISE_URL_SCHEMAS:
+        return {"service_url_configured": bool(config.get("service_url"))}
     if channel.provider == NotificationChannel.Provider.EMAIL:
         return {
             "smtp_host": str(config.get("smtp_host") or ""),
@@ -254,6 +326,28 @@ def build_apprise_url(channel: NotificationChannel) -> str:
         token_a, token_b, token_c = match.groups()
         return f"slack://{token_a}/{token_b}/{token_c}/?{_apprise_query()}"
 
+    if channel.provider == NotificationChannel.Provider.GOOGLE_CHAT:
+        validated, _ = validate_channel_config(channel.provider, config)
+        parsed = urlparse(validated["webhook_url"])
+        match = GOOGLE_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        if not match:
+            raise NotificationConfigurationError("저장된 Google Chat 연결 정보가 올바르지 않습니다")
+        query = parse_qs(parsed.query)
+        return (
+            f"gchat://{match.group(1)}/{quote(query['key'][0], safe='')}/{quote(query['token'][0], safe='')}"
+            f"/?{_apprise_query()}"
+        )
+
+    if channel.provider == NotificationChannel.Provider.MATTERMOST:
+        validated, _ = validate_channel_config(channel.provider, config)
+        parsed = urlparse(validated["webhook_url"])
+        segments = [segment for segment in parsed.path.split("/") if segment]
+        token = segments[-1]
+        base_path = "/".join(quote(segment, safe="") for segment in segments[:-2])
+        target = f"/{base_path}" if base_path else ""
+        schema = "mmosts" if parsed.scheme == "https" else "mmost"
+        return f"{schema}://{parsed.netloc}{target}/{quote(token, safe='')}/?{_apprise_query()}"
+
     if channel.provider == NotificationChannel.Provider.GOTIFY:
         validated, _ = validate_channel_config(channel.provider, config)
         parsed = urlparse(validated["server_url"])
@@ -270,6 +364,14 @@ def build_apprise_url(channel: NotificationChannel) -> str:
             f"pover://{validated['user_key']}@{validated['app_token']}/"
             f"?{_apprise_query()}"
         )
+
+    if channel.provider == NotificationChannel.Provider.PUSHBULLET:
+        validated, _ = validate_channel_config(channel.provider, config)
+        return f"pbul://{quote(validated['token'], safe='')}/?{_apprise_query()}"
+
+    if channel.provider in APPRISE_URL_SCHEMAS:
+        validated, _ = validate_channel_config(channel.provider, config)
+        return validated["service_url"]
 
     if channel.provider == NotificationChannel.Provider.EMAIL:
         validated, _ = validate_channel_config(channel.provider, config)

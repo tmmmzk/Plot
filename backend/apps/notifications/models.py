@@ -25,8 +25,21 @@ class NotificationChannel(models.Model):
         EMAIL = "email", "Email"
         NTFY = "ntfy", "ntfy"
         SLACK = "slack", "Slack"
+        GOOGLE_CHAT = "google-chat", "Google Chat"
+        MATTERMOST = "mattermost", "Mattermost"
         GOTIFY = "gotify", "Gotify"
         PUSHOVER = "pushover", "Pushover"
+        PUSHBULLET = "pushbullet", "Pushbullet"
+        APPRISE_API = "apprise-api", "Apprise API"
+        BARK = "bark", "Bark"
+        CHANIFY = "chanify", "Chanify"
+        GUILDED = "guilded", "Guilded"
+        HOME_ASSISTANT = "home-assistant", "Home Assistant"
+        IFTTT = "ifttt", "IFTTT"
+        MATRIX = "matrix", "Matrix"
+        ROCKET_CHAT = "rocket-chat", "Rocket.Chat"
+        SYNOLOGY_CHAT = "synology-chat", "Synology Chat"
+        WEBEX = "webex", "Webex"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
