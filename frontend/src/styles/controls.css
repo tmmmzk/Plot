@@ -22,6 +22,11 @@
   color: var(--text-inverse);
 }
 
+.actionButton[data-variant="raised"] {
+  background: var(--control-raised);
+  color: var(--text);
+}
+
 .actionButton[data-variant="danger"] {
   background: var(--danger-fill);
   color: var(--danger-text);

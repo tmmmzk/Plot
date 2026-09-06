@@ -1686,392 +1686,6 @@ button.heroScoreCard.personal:focus-visible {
   font-weight: 500;
 }
 
-.characterRail {
-  display: flex;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding-bottom: var(--space-1);
-  scroll-snap-type: none;
-}
-
-.characterItem {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
-  flex: 0 0 240px;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
-  min-height: 112px;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  scroll-snap-align: none;
-  transition: background var(--motion-hover) var(--ease-ui);
-}
-
-.characterItem:hover {
-  background: var(--control-focus);
-}
-
-.characterItem:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: -3px;
-}
-
-.characterImage {
-  display: block;
-  width: 60px;
-  height: 86px;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: var(--media-placeholder);
-}
-
-.characterImage img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-.characterItem .characterImage > span,
-.characterDetailDialog .characterImage > span {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  color: var(--muted);
-  font-size: 22px;
-  font-weight: 650;
-}
-
-.characterItem > div {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
-.characterItem strong,
-.characterItem span,
-.characterItem em {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.characterItem strong {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-.characterItem span {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 500;
-}
-
-.characterItem em {
-  margin-top: var(--space-half);
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-style: normal;
-  font-weight: 500;
-}
-
-.dialogPanel.characterDetailDialog {
-  width: min(760px, 100%);
-}
-
-.characterDetailContent {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.characterDetailLead {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-}
-
-.characterImage.characterDetailPortrait,
-.characterDetailSkeleton .characterDetailPortrait {
-  width: 132px;
-  height: 188px;
-  border-radius: var(--radius);
-}
-
-.characterDetailIdentity {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.characterDetailIdentity > p {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--font-size-copy);
-  font-weight: 550;
-}
-
-.characterDetailAliases {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: var(--font-size-body);
-  line-height: 1.5;
-}
-
-.characterDetailFacts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px var(--space-2);
-  margin: var(--space-1) 0 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-}
-
-.characterDetailSection {
-  display: grid;
-  gap: 12px;
-}
-
-.characterDetailSection h3 {
-  margin: 0;
-  font-size: var(--font-size-card-title);
-  font-weight: 650;
-}
-
-.characterDetailDescription {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--font-size-body);
-  font-weight: 450;
-  line-height: 1.75;
-  white-space: pre-line;
-}
-
-.characterDetailSpoiler {
-  display: block;
-  width: 100%;
-  margin: var(--space-1) 0 0;
-  padding: var(--space-1) 0;
-  border: 0;
-  border-radius: 8px;
-  background: var(--control);
-  color: var(--muted);
-  font: inherit;
-  line-height: inherit;
-  text-align: left;
-  white-space: pre-line;
-  cursor: pointer;
-}
-
-.characterDetailSpoiler.isRevealed {
-  background: transparent;
-  color: var(--text);
-}
-
-.characterDetailSpoiler:not(.isRevealed) {
-  padding-left: var(--space-1);
-}
-
-.characterDetailAliasSpoiler {
-  padding-block: 1px;
-  border-radius: 4px;
-  color: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-hover) var(--ease-ui),
-    color var(--motion-hover) var(--ease-ui);
-}
-
-.characterDetailAliasSpoiler:not(.isRevealed) {
-  background: var(--control);
-  color: transparent;
-}
-
-.characterDetailAliasSpoiler:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.characterDetailSpoiler:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.performerDetailSection {
-  padding: var(--space-2);
-  border-radius: var(--radius);
-  background: var(--surface-subtle);
-}
-
-.performerDetailLead {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2);
-}
-
-.performerDetailLead > div {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
-
-.performerDetailLead strong {
-  font-size: var(--font-size-body);
-  font-weight: 650;
-}
-
-.performerDetailLead > div > span {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-}
-
-.performerDetailLead .characterDetailFacts {
-  margin-top: var(--space-half);
-  padding: 0;
-  background: transparent;
-}
-
-.characterAppearanceList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-
-.characterAppearanceList > :is(a, button) {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 72px;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--motion-hover) var(--ease-ui);
-}
-
-.characterAppearanceList > :is(a, button):hover {
-  background: var(--control);
-}
-
-.characterAppearanceList > :is(a, button):focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: -3px;
-}
-
-.characterAppearanceImage {
-  display: grid;
-  width: 44px;
-  height: 62px;
-  overflow: hidden;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--media-placeholder);
-  color: var(--muted);
-  font-size: var(--font-size-body);
-  font-weight: 650;
-}
-
-.characterAppearanceImage img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.characterAppearanceList > :is(a, button) > span:nth-child(2) {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
-
-.characterAppearanceList strong,
-.characterAppearanceList em {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.characterAppearanceList strong {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-
-.characterAppearanceList em {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-style: normal;
-}
-
-.characterAppearanceList svg,
-.characterDetailTextLink svg,
-.characterDetailSourceLink svg {
-  width: 12px;
-  color: var(--icon-muted);
-}
-
-.characterDetailTextLink,
-.characterDetailSourceLink {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  gap: var(--space-1);
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  text-decoration: none;
-  transition: color var(--motion-hover) var(--ease-ui);
-}
-
-.characterDetailTextLink:hover,
-.characterDetailSourceLink:hover {
-  color: var(--text);
-}
-
-.characterDetailSourceLink {
-  justify-self: end;
-}
-
-.characterDetailError {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-}
-
-.characterDetailSkeletonCopy {
-  display: grid;
-  gap: 12px;
-}
-
-.characterDetailSkeletonCopy .skeletonBlock {
-  width: min(320px, 100%);
-  height: 18px;
-}
-
-.characterDetailSkeletonCopy .skeletonBlock.isShort {
-  width: min(180px, 72%);
-}
-
-.characterDetailSkeletonParagraph {
-  width: 100%;
-  height: 120px;
-  border-radius: var(--radius-control);
-}
 .dialogPanel.mediaGalleryDialog {
   width: fit-content;
   max-width: 90vw;
@@ -2242,155 +1856,6 @@ button.heroScoreCard.personal:focus-visible {
   .factsSection {
     grid-column: auto;
     grid-row: auto;
-  }
-}
-
-@media (max-width: 720px) {
-  .detailScreen {
-    --detail-page-gutter: var(--space-3);
-    --font-size-copy: 15px;
-    --font-size-display: 28px;
-  }
-  .detailHero {
-    --hero-media-height: clamp(150px, 42vw, 230px);
-  }
-  .heroContent {
-    grid-template-columns: 116px minmax(0, 1fr);
-    gap: var(--space-2);
-    padding: var(--space-10) var(--detail-page-gutter) var(--space-3);
-  }
-  .detailHero.hasBackdrop .heroContent {
-    padding-top: calc(var(--hero-media-height) * 0.58 + 18px);
-  }
-  .heroCopy {
-    padding-top: 6px;
-  }
-  .heroStatus {
-    min-width: 126px;
-    margin-top: 0;
-  }
-  .heroFooter {
-    gap: 12px;
-  }
-  .heroActions {
-    margin-left: 0;
-  }
-  .detailBody {
-    padding-top: 24px;
-  }
-  .detailSkeletonTitle {
-    height: 28px;
-  }
-  .detailSkeletonStatusAction {
-    width: 126px;
-  }
-  .detailStructureSection {
-    padding-top: 38px;
-  }
-  .modalBackdrop {
-    align-items: end;
-    padding: 12px;
-  }
-  .dialogPanel {
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-    padding: 26px 20px 22px;
-  }
-  .mediaGalleryDialog .dialogClose {
-    top: 10px;
-    right: 10px;
-  }
-  .mediaGalleryArrow {
-    width: 38px;
-    height: 38px;
-  }
-  .mediaGalleryArrow.isPrevious {
-    left: 8px;
-  }
-  .mediaGalleryArrow.isNext {
-    right: 8px;
-  }
-}
-
-@media (max-width: 520px) {
-  .detailScreen {
-    --detail-card-min-height: 112px;
-    --font-size-label: 11px;
-    --font-size-metric: 20px;
-  }
-
-  .timeToBeatCard {
-    padding: var(--space-2) var(--space-1);
-  }
-
-  .timeToBeatCard p {
-    white-space: nowrap;
-  }
-
-  .characterDetailLead {
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .characterImage.characterDetailPortrait,
-  .characterDetailSkeleton .characterDetailPortrait {
-    width: 92px;
-    height: 132px;
-  }
-
-  .characterDetailFacts,
-  .characterAppearanceList {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 460px) {
-  .detailScreen {
-    --detail-page-gutter: var(--space-2);
-  }
-  .heroContent {
-    grid-template-columns: 102px minmax(0, 1fr);
-    gap: 14px;
-  }
-  .structureHeading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .structureHeading select {
-    width: 100%;
-  }
-  .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-  }
-  .structureItem > img {
-    display: none;
-  }
-  .structureSkeletonMedia {
-    display: none;
-  }
-  .structure-editions .structureItem {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-  }
-  .structureItem > .structureItemActions {
-    flex-direction: column;
-  }
-  .episodeWatchMediaSummary {
-    grid-template-columns: 82px minmax(0, 1fr);
-  }
-  .episodeWatchMediaSummary > img,
-  .episodeWatchImagePlaceholder {
-    width: 82px;
-    height: 54px;
-  }
-  .episodeWatchAddControls,
-  .episodeWatchDateTimeFields {
-    grid-template-columns: 1fr;
-  }
-  .episodeWatchAddControls [data-variant="primary"] {
-    width: 100%;
-  }
-  .episodeWatchHistoryList li {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
@@ -2589,6 +2054,99 @@ button.heroScoreCard.personal:focus-visible {
     padding: 26px 22px;
     border-radius: 20px;
     box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
+  }
+
+  .detailSkeletonTitle {
+    height: 28px;
+  }
+
+  .detailSkeletonStatusAction {
+    width: 126px;
+  }
+
+  .detailStructureSection {
+    padding-top: 38px;
+  }
+
+  .mediaGalleryDialog .dialogClose {
+    top: 10px;
+    right: 10px;
+  }
+
+  .mediaGalleryArrow {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mediaGalleryArrow.isPrevious {
+    left: 8px;
+  }
+
+  .mediaGalleryArrow.isNext {
+    right: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  .detailScreen {
+    --detail-card-min-height: 112px;
+    --font-size-label: 11px;
+    --font-size-metric: 20px;
+  }
+
+  .timeToBeatCard {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .timeToBeatCard p {
+    white-space: nowrap;
+  }
+
+}
+
+@media (max-width: 460px) {
+  .detailScreen {
+    --detail-page-gutter: var(--space-2);
+  }
+  .structureHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .structureHeading select {
+    width: 100%;
+  }
+  .structureItem {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .structureItem > img {
+    display: none;
+  }
+  .structureSkeletonMedia {
+    display: none;
+  }
+  .structure-editions .structureItem {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .structureItem > .structureItemActions {
+    flex-direction: column;
+  }
+  .episodeWatchMediaSummary {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+  .episodeWatchMediaSummary > img,
+  .episodeWatchImagePlaceholder {
+    width: 82px;
+    height: 54px;
+  }
+  .episodeWatchAddControls,
+  .episodeWatchDateTimeFields {
+    grid-template-columns: 1fr;
+  }
+  .episodeWatchAddControls [data-variant="primary"] {
+    width: 100%;
+  }
+  .episodeWatchHistoryList li {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 

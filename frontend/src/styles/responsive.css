@@ -45,6 +45,24 @@
   .passwordChangeForm > .actionButton {
     grid-column: 1 / -1;
   }
+
+  .authPosterManageBar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .authPosterManageActions {
+    width: 100%;
+  }
+
+  .authPosterManageActions .actionButton {
+    flex: 1;
+  }
+
+  .authPosterSelectedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
@@ -224,26 +242,6 @@
   }
 }
 
-@media (max-width: 900px) {
-  .authPosterManageBar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .authPosterManageActions {
-    width: 100%;
-  }
-
-  .authPosterManageActions .actionButton {
-    flex: 1;
-  }
-
-  .authPosterSelectedGrid {
-    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
   .authScreen,
   .bootScreen {
@@ -414,6 +412,16 @@
   }
 }
 
+@media (max-width: 600px) {
+  .toastViewport {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+    transform: none;
+  }
+}
+
 @media (max-width: 460px) {
   .searchBar {
     grid-template-columns: 18px minmax(92px, 1fr) auto;
@@ -462,16 +470,6 @@
   .providerControls,
   .aboutCredits {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .toastViewport {
-    right: 16px;
-    bottom: 16px;
-    left: 16px;
-    width: auto;
-    transform: none;
   }
 }
 

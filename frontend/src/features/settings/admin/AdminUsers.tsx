@@ -136,7 +136,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
                     <small>최근 로그인 · {formatManagedUserTime(target.last_login)}</small>
                   </div>
                   {manageable ? (
-                    <ActionButton aria-label={`${target.username} 계정 관리`} onClick={() => openManage(target)} size="compact">
+                    <ActionButton aria-label={`${target.username} 계정 관리`} onClick={() => openManage(target)} size="compact" variant="raised">
                       <FontAwesomeIcon icon={faPenToSquare} />관리
                     </ActionButton>
                   ) : (

@@ -170,7 +170,7 @@
 }
 
 .notificationSettingsForm .notificationExceptions .formControl {
-  background-color: var(--control);
+  background-color: var(--control-raised);
 }
 
 .notificationExceptions > summary {

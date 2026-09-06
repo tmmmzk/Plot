@@ -496,7 +496,7 @@ function NotificationChannelListItem({
         </div>
         <span className="notificationTimingSummary">{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</span>
       </div>
-      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button">
+      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button" variant="raised">
         <FontAwesomeIcon icon={faPenToSquare} />관리
       </ActionButton>
     </li>

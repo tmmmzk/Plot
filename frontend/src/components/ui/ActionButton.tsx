@@ -8,7 +8,7 @@ type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
   loadingLabel?: ReactNode;
   size?: ActionButtonSize;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "raised" | "danger";
 };
 
 const sizeClassNames: Record<ActionButtonSize, string> = {
