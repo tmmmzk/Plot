@@ -512,12 +512,15 @@ def search_anilist(
             edges {
               role
               node {
+                id
                 name { userPreferred full native }
                 image { large medium }
               }
               voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+                id
                 name { userPreferred full native }
                 image { large medium }
+                languageV2
               }
             }
           }
@@ -700,12 +703,15 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
           edges {
             role
             node {
+              id
               name { userPreferred full native }
               image { large medium }
             }
             voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+              id
               name { userPreferred full native }
               image { large medium }
+              languageV2
             }
           }
         }

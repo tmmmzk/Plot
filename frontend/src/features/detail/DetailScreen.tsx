@@ -377,7 +377,14 @@ export function DetailScreen({
           </section>
 
           {hasTimeToBeat && <GameTimeToBeatSection metadata={item} />}
-          {!!characters.length && <CharacterSection characters={characters} />}
+          {!!characters.length && (
+            <CharacterSection
+              characters={characters}
+              mediaProviderId={item.provider_id}
+              mediaType={item.media_type}
+              provider={item.provider}
+            />
+          )}
         </div>
 
         <div className="detailAside">

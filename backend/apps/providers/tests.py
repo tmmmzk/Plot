@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
+from .characters import fetch_character_detail
 from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refresh_ttl, structure_cache_ttl
 from .models import ProviderConfig
 from .normalization import canonical_total, clean_localized_title, normalize_metadata
@@ -104,7 +105,12 @@ class ProviderNormalizationTests(SimpleTestCase):
                 "created_by": [{"name": "Creator"}],
                 "production_companies": [{"name": "Network Studio"}],
                 "aggregate_credits": {
-                    "cast": [{"name": "Actor", "roles": [{"character": "Lead"}], "profile_path": "/actor.jpg"}]
+                    "cast": [{
+                        "id": 10,
+                        "name": "Actor",
+                        "roles": [{"character": "Lead", "credit_id": "credit-1", "episode_count": 8}],
+                        "profile_path": "/actor.jpg",
+                    }]
                 },
                 "first_air_date": "2020-03-04",
             },
@@ -113,6 +119,10 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["duration_minutes"], 52)
         self.assertEqual(normalized["creators"], ["Creator"])
         self.assertEqual(normalized["characters"][0]["name"], "Lead")
+        self.assertEqual(normalized["characters"][0]["provider_id"], "10")
+        self.assertEqual(normalized["characters"][0]["role"], "CAST")
+        self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
+        self.assertEqual(normalized["characters"][0]["episode_count"], 8)
 
     def test_open_library_edition_pages_take_priority(self):
         normalized = normalize_metadata(
@@ -478,6 +488,121 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual([(item.media_type, item.title) for item in results], [("movie", "Movie"), ("tv", "TV")])
         self.assertEqual([call[1] for call in http.calls], ["https://api.themoviedb.org/3/movie/popular", "https://api.themoviedb.org/3/tv/popular"])
         self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
+
+    @patch("apps.providers.characters.client")
+    def test_anilist_character_detail_includes_profile_performer_and_appearances(self, client):
+        self.provider("anilist", ["anime"])
+        client.return_value = StubClient({
+            "data": {
+                "Character": {
+                    "id": 10,
+                    "name": {"full": "Hero", "native": "勇者", "alternative": ["The Hero"]},
+                    "image": {"large": "https://example.com/hero.jpg"},
+                    "description": "[Hero](https://example.com) is _brave_.",
+                    "gender": "Female",
+                    "dateOfBirth": {"year": None, "month": 3, "day": 4},
+                    "age": "18",
+                    "bloodType": "A",
+                    "favourites": 1200,
+                    "siteUrl": "https://anilist.co/character/10",
+                    "media": {
+                        "edges": [{
+                            "characterRole": "MAIN",
+                            "node": {
+                                "id": 1,
+                                "type": "ANIME",
+                                "title": {"userPreferred": "Show", "native": "作品"},
+                                "coverImage": {"medium": "https://example.com/show.jpg"},
+                                "startDate": {"year": 2024},
+                                "siteUrl": "https://anilist.co/anime/1",
+                            },
+                        }],
+                    },
+                },
+                "Staff": {
+                    "id": 20,
+                    "name": {"full": "Voice Actor", "native": "声優"},
+                    "languageV2": "Japanese",
+                    "image": {"large": "https://example.com/actor.jpg"},
+                    "description": "Performer",
+                    "primaryOccupations": ["Voice Actor"],
+                    "gender": "Female",
+                    "dateOfBirth": {"year": 1990, "month": 1, "day": 2},
+                    "dateOfDeath": {},
+                    "age": 36,
+                    "yearsActive": [2010],
+                    "homeTown": "Tokyo",
+                    "bloodType": "O",
+                    "siteUrl": "https://anilist.co/staff/20",
+                },
+            },
+        })
+
+        detail = fetch_character_detail(
+            "anilist",
+            entity_id="10",
+            media_id="1",
+            media_type="anime",
+            character_name="Hero",
+            role="MAIN",
+            performer_id="20",
+        )
+
+        self.assertEqual(detail["description"], "Hero is brave.")
+        self.assertEqual(detail["birth_date"], "03-04")
+        self.assertEqual(detail["performer"]["name"], "Voice Actor")
+        self.assertEqual(detail["appearances"][0]["title"], "Show")
+
+    @patch("apps.providers.characters.client")
+    def test_tmdb_character_detail_recovers_old_cast_identity_from_media(self, client):
+        self.provider("tmdb", ["tv"], {"api_key": "key"})
+        stub = StubClient(
+            {
+                "cast": [{
+                    "id": 30,
+                    "name": "Actor",
+                    "roles": [{"character": "Lead", "credit_id": "credit-30", "episode_count": 7}],
+                }],
+            },
+            {
+                "id": 30,
+                "name": "Actor",
+                "original_name": "Actor",
+                "profile_path": "/actor.jpg",
+                "biography": "Biography",
+                "birthday": "1990-01-02",
+                "place_of_birth": "Seoul",
+                "known_for_department": "Acting",
+                "gender": 1,
+                "combined_credits": {
+                    "cast": [{
+                        "id": 99,
+                        "name": "Another Show",
+                        "media_type": "tv",
+                        "character": "Other Role",
+                        "credit_id": "other-credit",
+                        "first_air_date": "2024-01-01",
+                        "poster_path": "/show.jpg",
+                        "popularity": 20,
+                    }],
+                },
+            },
+        )
+        client.return_value = stub
+
+        detail = fetch_character_detail(
+            "tmdb",
+            media_id="7",
+            media_type="tv",
+            character_name="Lead",
+        )
+
+        self.assertEqual(detail["name"], "Lead")
+        self.assertEqual(detail["episode_count"], 7)
+        self.assertEqual(detail["performer"]["name"], "Actor")
+        self.assertEqual(detail["appearances"][0]["title"], "Another Show")
+        self.assertTrue(stub.calls[0][1].endswith("/tv/7/aggregate_credits"))
+        self.assertTrue(stub.calls[1][1].endswith("/person/30"))
 
     @patch("apps.providers.search.client")
     def test_tmdb_popular_retries_a_transient_timeout(self, client):

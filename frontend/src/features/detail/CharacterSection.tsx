@@ -1,0 +1,248 @@
+import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import { getCharacterDetail } from "../../api";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { ActionButton, Notice } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
+import type { CharacterCredit, CharacterDetail, CharacterPerson } from "../../types";
+
+const characterRoleLabels: Record<string, string> = {
+  MAIN: "Main",
+  SUPPORTING: "Supporting",
+  BACKGROUND: "Background",
+  CAST: "Cast"
+};
+
+const genderLabels: Record<string, string> = {
+  Female: "여성",
+  Male: "남성",
+  "Non-binary": "논바이너리"
+};
+
+export function CharacterSection({
+  characters,
+  mediaProviderId,
+  mediaType,
+  provider
+}: {
+  characters: CharacterCredit[];
+  mediaProviderId: string;
+  mediaType: string;
+  provider: string;
+}) {
+  const [selected, setSelected] = useState<CharacterCredit | null>(null);
+  useEffect(() => setSelected(null), [mediaProviderId, mediaType, provider]);
+
+  return (
+    <section className="charactersSection detailSection">
+      <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>캐릭터</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label="캐릭터">
+        {characters.map((character) => (
+          <button
+            aria-haspopup="dialog"
+            className="characterItem"
+            key={`${character.provider_id}:${character.name}:${character.voice_actor_name}`}
+            onClick={() => setSelected(character)}
+            type="button"
+          >
+            <Portrait imageUrl={character.image_url} label={character.name} />
+            <div>
+              <strong>{character.name}</strong>
+              {character.role && <span>{characterRoleLabels[character.role] ?? character.role}</span>}
+              {character.voice_actor_name && <em>{provider === "tmdb" ? "배우" : "VA"}: {character.voice_actor_name}</em>}
+            </div>
+          </button>
+        ))}
+      </DragScrollRail>
+      {selected && (
+        <CharacterDetailDialog
+          character={selected}
+          mediaProviderId={mediaProviderId}
+          mediaType={mediaType}
+          provider={provider}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function CharacterDetailDialog({
+  character,
+  mediaProviderId,
+  mediaType,
+  onClose,
+  provider
+}: {
+  character: CharacterCredit;
+  mediaProviderId: string;
+  mediaType: string;
+  onClose: () => void;
+  provider: string;
+}) {
+  const detailQuery = useQuery({
+    queryKey: ["character-detail", provider, character.provider_id || character.name, character.credit_id, mediaProviderId],
+    queryFn: ({ signal }) => getCharacterDetail(provider, mediaProviderId, mediaType, character, signal),
+    staleTime: CLIENT_CACHE_TTL_MS,
+    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+  });
+  const detail = detailQuery.data;
+
+  return (
+    <DialogFrame className="characterDetailDialog" title={detail?.name || character.name} onClose={onClose}>
+      {detailQuery.isLoading && <CharacterDetailSkeleton character={character} />}
+      {detailQuery.error && (
+        <div className="characterDetailError">
+          <Notice state="error">{detailQuery.error.message}</Notice>
+          <ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton>
+        </div>
+      )}
+      {detail && <CharacterDetailContent detail={detail} fallback={character} />}
+    </DialogFrame>
+  );
+}
+
+function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail; fallback: CharacterCredit }) {
+  const characterFacts = [
+    ["역할", detail.entity_type === "cast" ? "배역" : characterRoleLabels[detail.role] ?? detail.role],
+    ["성별", genderLabels[detail.gender] ?? detail.gender],
+    ["나이", detail.age ? `${detail.age}세` : ""],
+    ["생일", formatPartialDate(detail.birth_date)],
+    ["혈액형", detail.blood_type],
+    ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""],
+    ["관심", detail.favourites !== null ? `${detail.favourites.toLocaleString("ko-KR")}명` : ""]
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+  const alternativeNames = detail.alternative_names.filter((name) => name !== detail.name && name !== detail.native_name);
+
+  return (
+    <div className="characterDetailContent">
+      <div className="characterDetailLead">
+        <Portrait imageUrl={detail.image_url || fallback.image_url} label={detail.name} large />
+        <div className="characterDetailIdentity">
+          {detail.native_name && detail.native_name !== detail.name && <p>{detail.native_name}</p>}
+          {!!alternativeNames.length && <span>{alternativeNames.join(" · ")}</span>}
+          {!!characterFacts.length && <DetailFacts rows={characterFacts} />}
+        </div>
+      </div>
+
+      {detail.description && (
+        <section className="characterDetailSection">
+          <h3>소개</h3>
+          <p className="characterDetailDescription">{detail.description}</p>
+        </section>
+      )}
+
+      {detail.performer && <PerformerSection person={detail.performer} provider={detail.provider_key} />}
+
+      {!!detail.appearances.length && (
+        <section className="characterDetailSection">
+          <h3>{detail.entity_type === "cast" ? "주요 출연작" : "등장 작품"}</h3>
+          <div className="characterAppearanceList">
+            {detail.appearances.map((appearance) => (
+              <a href={appearance.external_url || undefined} key={`${appearance.media_type}:${appearance.provider_id}`} rel="noreferrer" target="_blank">
+                <span className="characterAppearanceImage">
+                  {appearance.image_url ? <img alt="" loading="lazy" src={appearance.image_url} /> : appearance.title.slice(0, 1)}
+                </span>
+                <span>
+                  <strong>{appearance.title}</strong>
+                  <em>{[
+                    appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
+                    appearance.release_year
+                  ].filter(Boolean).join(" · ")}</em>
+                </span>
+                {appearance.external_url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {detail.external_url && detail.entity_type === "character" && (
+        <a className="characterDetailSourceLink" href={detail.external_url} rel="noreferrer" target="_blank">
+          {detail.provider_key === "tmdb" ? "TMDB에서 배우 보기" : "AniList에서 캐릭터 보기"}
+          <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function PerformerSection({ person, provider }: { person: CharacterPerson; provider: string }) {
+  const facts = [
+    ["언어", person.language],
+    ["직업", person.occupations.join(", ")],
+    ["성별", genderLabels[person.gender] ?? person.gender],
+    ["나이", person.age ? `${person.age}세` : ""],
+    ["생년월일", formatPartialDate(person.birth_date)],
+    ["사망일", formatPartialDate(person.death_date)],
+    ["출생지", person.home_town],
+    ["활동 기간", person.years_active],
+    ["혈액형", person.blood_type]
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+
+  return (
+    <section className="characterDetailSection performerDetailSection">
+      <h3>{provider === "tmdb" ? "배우" : "성우"}</h3>
+      <div className="performerDetailLead">
+        <Portrait imageUrl={person.image_url} label={person.name} />
+        <div>
+          <strong>{person.name}</strong>
+          {person.native_name && person.native_name !== person.name && <span>{person.native_name}</span>}
+          {!!facts.length && <DetailFacts rows={facts} />}
+        </div>
+      </div>
+      {person.description && <p className="characterDetailDescription">{person.description}</p>}
+      {person.external_url && (
+        <a className="characterDetailTextLink" href={person.external_url} rel="noreferrer" target="_blank">
+          자세히 보기 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+        </a>
+      )}
+    </section>
+  );
+}
+
+function DetailFacts({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="factList characterDetailFacts">
+      {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+function CharacterDetailSkeleton({ character }: { character: CharacterCredit }) {
+  return (
+    <div aria-busy="true" aria-label="캐릭터 상세 정보 로딩 중" className="characterDetailContent characterDetailSkeleton skeletonRegion">
+      <div className="characterDetailLead">
+        <span className="characterDetailPortrait skeletonBlock" />
+        <div className="characterDetailSkeletonCopy">
+          <span className="skeletonBlock" />
+          <span className="skeletonBlock isShort" />
+          {character.voice_actor_name && <span className="skeletonBlock" />}
+        </div>
+      </div>
+      <span className="characterDetailSkeletonParagraph skeletonBlock" />
+    </div>
+  );
+}
+
+function Portrait({ imageUrl, label, large = false }: { imageUrl: string; label: string; large?: boolean }) {
+  return (
+    <span className={`characterImage${large ? " characterDetailPortrait" : ""}`}>
+      {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
+    </span>
+  );
+}
+
+function formatPartialDate(value: string) {
+  if (!value) return "";
+  const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (full) return `${Number(full[1])}년 ${Number(full[2])}월 ${Number(full[3])}일`;
+  const monthDay = /^(\d{2})-(\d{2})$/.exec(value);
+  if (monthDay) return `${Number(monthDay[1])}월 ${Number(monthDay[2])}일`;
+  const yearMonth = /^(\d{4})-(\d{2})$/.exec(value);
+  if (yearMonth) return `${Number(yearMonth[1])}년 ${Number(yearMonth[2])}월`;
+  return /^\d{4}$/.test(value) ? `${value}년` : value;
+}

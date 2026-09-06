@@ -1706,7 +1706,21 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: var(--radius);
   background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   scroll-snap-align: none;
+  transition: background var(--motion-hover) var(--ease-ui);
+}
+
+.characterItem:hover {
+  background: var(--control-focus);
+}
+
+.characterItem:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
 }
 
 .characterImage {
@@ -1724,6 +1738,17 @@ button.heroScoreCard.personal:focus-visible {
   height: 100%;
   object-fit: cover;
   object-position: center top;
+}
+
+.characterItem .characterImage > span,
+.characterDetailDialog .characterImage > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 650;
 }
 
 .characterItem > div {
@@ -1747,6 +1772,7 @@ button.heroScoreCard.personal:focus-visible {
   font-size: var(--font-size-label);
   font-weight: 500;
 }
+
 .characterItem em {
   margin-top: var(--space-half);
   color: var(--muted);
@@ -1755,6 +1781,242 @@ button.heroScoreCard.personal:focus-visible {
   font-weight: 500;
 }
 
+.dialogPanel.characterDetailDialog {
+  width: min(760px, 100%);
+}
+
+.characterDetailContent {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.characterDetailLead {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.characterImage.characterDetailPortrait {
+  width: 132px;
+  height: 188px;
+  border-radius: var(--radius);
+}
+
+.characterDetailIdentity {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.characterDetailIdentity > p,
+.characterDetailIdentity > span {
+  margin: 0;
+}
+
+.characterDetailIdentity > p {
+  color: var(--text);
+  font-size: var(--font-size-copy);
+  font-weight: 550;
+}
+
+.characterDetailIdentity > span {
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+
+.characterDetailFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.characterDetailSection {
+  display: grid;
+  gap: 12px;
+}
+
+.characterDetailSection h3 {
+  margin: 0;
+  font-size: var(--font-size-card-title);
+  font-weight: 650;
+}
+
+.characterDetailDescription {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 450;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.performerDetailSection {
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.performerDetailLead {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.performerDetailLead > div {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.performerDetailLead strong {
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.performerDetailLead > div > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.performerDetailLead .characterDetailFacts {
+  margin-top: var(--space-half);
+  padding: 0;
+  background: transparent;
+}
+
+.characterAppearanceList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.characterAppearanceList > a {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--motion-hover) var(--ease-ui);
+}
+
+.characterAppearanceList > a:hover {
+  background: var(--control);
+}
+
+.characterAppearanceList > a:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.characterAppearanceImage {
+  display: grid;
+  width: 44px;
+  height: 62px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.characterAppearanceImage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.characterAppearanceList > a > span:nth-child(2) {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.characterAppearanceList strong,
+.characterAppearanceList em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.characterAppearanceList strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.characterAppearanceList em {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-style: normal;
+}
+
+.characterAppearanceList svg,
+.characterDetailTextLink svg,
+.characterDetailSourceLink svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
+.characterDetailTextLink,
+.characterDetailSourceLink {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.characterDetailTextLink:hover,
+.characterDetailSourceLink:hover {
+  color: var(--text);
+}
+
+.characterDetailSourceLink {
+  justify-self: end;
+}
+
+.characterDetailError {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.characterDetailSkeletonCopy {
+  display: grid;
+  gap: 12px;
+}
+
+.characterDetailSkeletonCopy .skeletonBlock {
+  width: min(320px, 100%);
+  height: 18px;
+}
+
+.characterDetailSkeletonCopy .skeletonBlock.isShort {
+  width: min(180px, 72%);
+}
+
+.characterDetailSkeletonParagraph {
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius-control);
+}
 .dialogPanel.mediaGalleryDialog {
   width: fit-content;
   max-width: 90vw;
@@ -2007,6 +2269,21 @@ button.heroScoreCard.personal:focus-visible {
 
   .timeToBeatCard p {
     white-space: nowrap;
+  }
+
+  .characterDetailLead {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .characterImage.characterDetailPortrait {
+    width: 92px;
+    height: 132px;
+  }
+
+  .characterDetailFacts,
+  .characterAppearanceList {
+    grid-template-columns: 1fr;
   }
 }
 

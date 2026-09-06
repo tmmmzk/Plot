@@ -103,7 +103,14 @@ export function CatalogDetailScreen({
         {hasOverviewContent && (
           <div className="detailPrimary catalogDetailPrimary">
             {hasTimeToBeat && <GameTimeToBeatSection metadata={metadata} />}
-            {!!metadata.characters.length && <CharacterSection characters={metadata.characters} />}
+            {!!metadata.characters.length && (
+              <CharacterSection
+                characters={metadata.characters}
+                mediaProviderId={result.provider_id}
+                mediaType={result.media_type}
+                provider={result.provider_key}
+              />
+            )}
           </div>
         )}
         <div className="detailAside">

@@ -230,11 +230,64 @@ export type SearchResponse = {
 };
 
 export type CharacterCredit = {
+  provider_id: string;
   name: string;
   role: string;
   image_url: string;
+  voice_actor_id: string;
   voice_actor_name: string;
   voice_actor_image_url: string;
+  voice_actor_language: string;
+  credit_id: string;
+  episode_count: number | null;
+};
+
+export type CharacterPerson = {
+  name: string;
+  native_name: string;
+  image_url: string;
+  description: string;
+  language: string;
+  gender: string;
+  birth_date: string;
+  death_date: string;
+  age: string;
+  home_town: string;
+  blood_type: string;
+  occupations: string[];
+  years_active: string;
+  external_url: string;
+};
+
+export type CharacterAppearance = {
+  provider_id: string;
+  title: string;
+  subtitle: string;
+  media_type: string;
+  role: string;
+  image_url: string;
+  release_year: number | null;
+  external_url: string;
+};
+
+export type CharacterDetail = {
+  provider_key: string;
+  entity_type: "character" | "cast";
+  name: string;
+  native_name: string;
+  alternative_names: string[];
+  role: string;
+  image_url: string;
+  description: string;
+  gender: string;
+  birth_date: string;
+  age: string;
+  blood_type: string;
+  favourites: number | null;
+  episode_count: number | null;
+  external_url: string;
+  performer: CharacterPerson | null;
+  appearances: CharacterAppearance[];
 };
 
 export type MediaMetadata = {

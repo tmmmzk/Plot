@@ -17,6 +17,7 @@ from ninja.security import django_auth
 
 from apps.core.models import get_user_preferences
 from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata
 from apps.providers.search import (
@@ -92,11 +93,64 @@ ACTIVE_BROADCAST_STATUSES = {
 
 
 class CharacterOut(Schema):
+    provider_id: str = ""
     name: str
     role: str
     image_url: str
+    voice_actor_id: str = ""
     voice_actor_name: str
     voice_actor_image_url: str
+    voice_actor_language: str = ""
+    credit_id: str = ""
+    episode_count: int | None = None
+
+
+class CharacterPersonOut(Schema):
+    name: str
+    native_name: str
+    image_url: str
+    description: str
+    language: str
+    gender: str
+    birth_date: str
+    death_date: str
+    age: str
+    home_town: str
+    blood_type: str
+    occupations: list[str]
+    years_active: str
+    external_url: str
+
+
+class CharacterAppearanceOut(Schema):
+    provider_id: str
+    title: str
+    subtitle: str
+    media_type: str
+    role: str
+    image_url: str
+    release_year: int | None
+    external_url: str
+
+
+class CharacterDetailOut(Schema):
+    provider_key: str
+    entity_type: str
+    name: str
+    native_name: str
+    alternative_names: list[str]
+    role: str
+    image_url: str
+    description: str
+    gender: str
+    birth_date: str
+    age: str
+    blood_type: str
+    favourites: int | None
+    episode_count: int | None
+    external_url: str
+    performer: CharacterPersonOut | None
+    appearances: list[CharacterAppearanceOut]
 
 
 class NextReleaseOut(Schema):
@@ -1006,6 +1060,44 @@ def clear_search_cache(request):
     except ImageCacheError as exc:
         raise HttpError(503, "이미지 캐시를 삭제하지 못했습니다") from exc
     return {"ok": True}
+
+
+@router.get("/characters/detail", response=CharacterDetailOut, auth=django_auth)
+def character_detail(
+    request,
+    provider_key: str,
+    media_id: str,
+    media_type: str,
+    character_name: str,
+    entity_id: str = "",
+    role: str = "",
+    performer_id: str = "",
+    credit_id: str = "",
+    episode_count: int | None = None,
+):
+    if media_type not in ALLOWED_MEDIA_TYPES:
+        raise HttpError(400, "Invalid media type")
+    if not character_name.strip() or len(character_name) > 200:
+        raise HttpError(400, "Invalid character name")
+    if len(media_id) > 120 or any(len(value) > 120 for value in (entity_id, performer_id, credit_id)):
+        raise HttpError(400, "Invalid character identifier")
+    try:
+        detail = fetch_character_detail(
+            provider_key,
+            entity_id=entity_id,
+            media_id=media_id,
+            media_type=media_type,
+            character_name=character_name.strip(),
+            role=role[:40],
+            performer_id=performer_id,
+            credit_id=credit_id,
+            episode_count=episode_count,
+        )
+    except CharacterDetailNotFound as exc:
+        raise HttpError(404, "캐릭터 상세 정보를 찾지 못했습니다") from exc
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
+        raise HttpError(502, "캐릭터 상세 정보를 불러오지 못했습니다") from exc
+    return public_image_payload(detail)
 
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
