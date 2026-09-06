@@ -31,7 +31,6 @@ def fetch_character_detail(
     media_type: str,
     character_name: str,
     role: str = "",
-    performer_id: str = "",
     credit_id: str = "",
     episode_count: int | None = None,
 ) -> dict[str, Any]:
@@ -41,7 +40,7 @@ def fetch_character_detail(
 
     cache_key = _cache_key(
         "character-detail",
-        "v1",
+        "v2",
         provider.provider_key,
         provider.updated_at.isoformat(),
         entity_id,
@@ -49,7 +48,6 @@ def fetch_character_detail(
         media_type,
         character_name,
         role,
-        performer_id,
         credit_id,
         episode_count,
     )
@@ -65,7 +63,6 @@ def fetch_character_detail(
             media_type=media_type,
             character_name=character_name,
             role=role,
-            performer_id=performer_id,
         )
     else:
         detail = _fetch_tmdb_cast(
@@ -126,6 +123,19 @@ def _plain_markdown(value: Any) -> str:
     return text.strip()
 
 
+def _anilist_character_description(value: Any) -> tuple[str, str]:
+    text = _plain_markdown(value)
+    height = ""
+    description_lines: list[str] = []
+    for line in text.splitlines():
+        match = re.fullmatch(r"\s*height\s*:\s*(.+?)\s*", line, flags=re.IGNORECASE)
+        if match and not height:
+            height = match.group(1)
+            continue
+        description_lines.append(line)
+    return "\n".join(description_lines).strip(), height
+
+
 def _anilist_payload(response: Any) -> dict[str, Any]:
     response.raise_for_status()
     payload = response.json()
@@ -140,7 +150,7 @@ def _resolve_anilist_ids(
     media_id: str,
     media_type: str,
     character_name: str,
-) -> tuple[int, int | None]:
+) -> int:
     anilist_media_id = _numeric_id(media_id)
     anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
     if anilist_media_id is None or not anilist_type:
@@ -151,7 +161,6 @@ def _resolve_anilist_ids(
         characters(sort: [ROLE, RELEVANCE], perPage: 25) {
           edges {
             node { id name { userPreferred full native alternative } }
-            voiceActors(language: JAPANESE, sort: [RELEVANCE]) { id }
           }
         }
       }
@@ -170,11 +179,9 @@ def _resolve_anilist_ids(
         candidates = [names.get("userPreferred"), names.get("full"), names.get("native"), *(names.get("alternative") or [])]
         if target not in {str(item or "").strip().casefold() for item in candidates}:
             continue
-        voice_actors = edge.get("voiceActors") if isinstance(edge.get("voiceActors"), list) else []
-        staff_id = _numeric_id(voice_actors[0].get("id")) if voice_actors and isinstance(voice_actors[0], dict) else None
         character_id = _numeric_id(node.get("id"))
         if character_id is not None:
-            return character_id, staff_id
+            return character_id
     raise CharacterDetailNotFound("Character was not found in this media")
 
 
@@ -186,21 +193,18 @@ def _fetch_anilist_character(
     media_type: str,
     character_name: str,
     role: str,
-    performer_id: str,
 ) -> dict[str, Any]:
     character_id = _numeric_id(entity_id)
-    staff_id = _numeric_id(performer_id)
     if character_id is None:
-        character_id, resolved_staff_id = _resolve_anilist_ids(
+        character_id = _resolve_anilist_ids(
             provider,
             media_id=media_id,
             media_type=media_type,
             character_name=character_name,
         )
-        staff_id = staff_id or resolved_staff_id
 
     query = """
-    query CharacterDetail($characterId: Int!, $staffId: Int, $includeStaff: Boolean!) {
+    query CharacterDetail($characterId: Int!) {
       Character(id: $characterId) {
         id
         name { userPreferred full native alternative }
@@ -210,7 +214,6 @@ def _fetch_anilist_character(
         dateOfBirth { year month day }
         age
         bloodType
-        favourites
         siteUrl
         media(sort: [POPULARITY_DESC], perPage: 8) {
           edges {
@@ -226,22 +229,6 @@ def _fetch_anilist_character(
           }
         }
       }
-      Staff(id: $staffId) @include(if: $includeStaff) {
-        id
-        name { userPreferred full native alternative }
-        languageV2
-        image { large medium }
-        description(asHtml: false)
-        primaryOccupations
-        gender
-        dateOfBirth { year month day }
-        dateOfDeath { year month day }
-        age
-        yearsActive
-        homeTown
-        bloodType
-        siteUrl
-      }
     }
     """
     with client(provider) as http:
@@ -251,8 +238,6 @@ def _fetch_anilist_character(
                 "query": query,
                 "variables": {
                     "characterId": character_id,
-                    "staffId": staff_id,
-                    "includeStaff": staff_id is not None,
                 },
             },
         ))
@@ -260,6 +245,7 @@ def _fetch_anilist_character(
     if not isinstance(character, dict):
         raise CharacterDetailNotFound("Character was not found")
     name = character.get("name") if isinstance(character.get("name"), dict) else {}
+    description, height = _anilist_character_description(character.get("description"))
     media_edges = (((character.get("media") or {}).get("edges")) or [])
     appearances = []
     for edge in media_edges:
@@ -286,39 +272,16 @@ def _fetch_anilist_character(
         "alternative_names": string_list(name.get("alternative"), limit=12),
         "role": role,
         "image_url": _image(character.get("image")),
-        "description": _plain_markdown(character.get("description")),
+        "description": description,
         "gender": str(character.get("gender") or ""),
         "birth_date": _partial_date(character.get("dateOfBirth")),
         "age": str(character.get("age") or ""),
+        "height": height,
         "blood_type": str(character.get("bloodType") or ""),
-        "favourites": first_int(character.get("favourites")),
         "episode_count": None,
         "external_url": str(character.get("siteUrl") or ""),
-        "performer": _anilist_staff_payload(data.get("Staff")),
+        "performer": None,
         "appearances": appearances,
-    }
-
-
-def _anilist_staff_payload(staff: Any) -> dict[str, Any] | None:
-    if not isinstance(staff, dict):
-        return None
-    name = staff.get("name") if isinstance(staff.get("name"), dict) else {}
-    years = [str(value) for value in (staff.get("yearsActive") or []) if first_int(value)]
-    return {
-        "name": _name(name),
-        "native_name": str(name.get("native") or ""),
-        "image_url": _image(staff.get("image")),
-        "description": _plain_markdown(staff.get("description")),
-        "language": str(staff.get("languageV2") or ""),
-        "gender": str(staff.get("gender") or ""),
-        "birth_date": _partial_date(staff.get("dateOfBirth")),
-        "death_date": _partial_date(staff.get("dateOfDeath")),
-        "age": str(staff.get("age") or ""),
-        "home_town": str(staff.get("homeTown") or ""),
-        "blood_type": str(staff.get("bloodType") or ""),
-        "occupations": string_list(staff.get("primaryOccupations"), limit=8),
-        "years_active": "–".join(years),
-        "external_url": str(staff.get("siteUrl") or ""),
     }
 
 
@@ -501,8 +464,8 @@ def _fetch_tmdb_cast(
         "gender": "",
         "birth_date": "",
         "age": "",
+        "height": "",
         "blood_type": "",
-        "favourites": None,
         "episode_count": episode_count,
         "external_url": performer["external_url"],
         "performer": performer,

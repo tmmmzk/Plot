@@ -490,7 +490,7 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
 
     @patch("apps.providers.characters.client")
-    def test_anilist_character_detail_includes_profile_performer_and_appearances(self, client):
+    def test_anilist_character_detail_parses_height_and_preserves_spoilers(self, client):
         self.provider("anilist", ["anime"])
         client.return_value = StubClient({
             "data": {
@@ -498,12 +498,11 @@ class ProviderAdapterTests(TestCase):
                     "id": 10,
                     "name": {"full": "Hero", "native": "勇者", "alternative": ["The Hero"]},
                     "image": {"large": "https://example.com/hero.jpg"},
-                    "description": "[Hero](https://example.com) is _brave_.",
+                    "description": "**Height:** 161 cm\n[Hero](https://example.com) is _brave_. ~!Secret past.!~",
                     "gender": "Female",
                     "dateOfBirth": {"year": None, "month": 3, "day": 4},
                     "age": "18",
                     "bloodType": "A",
-                    "favourites": 1200,
                     "siteUrl": "https://anilist.co/character/10",
                     "media": {
                         "edges": [{
@@ -519,22 +518,6 @@ class ProviderAdapterTests(TestCase):
                         }],
                     },
                 },
-                "Staff": {
-                    "id": 20,
-                    "name": {"full": "Voice Actor", "native": "声優"},
-                    "languageV2": "Japanese",
-                    "image": {"large": "https://example.com/actor.jpg"},
-                    "description": "Performer",
-                    "primaryOccupations": ["Voice Actor"],
-                    "gender": "Female",
-                    "dateOfBirth": {"year": 1990, "month": 1, "day": 2},
-                    "dateOfDeath": {},
-                    "age": 36,
-                    "yearsActive": [2010],
-                    "homeTown": "Tokyo",
-                    "bloodType": "O",
-                    "siteUrl": "https://anilist.co/staff/20",
-                },
             },
         })
 
@@ -545,12 +528,12 @@ class ProviderAdapterTests(TestCase):
             media_type="anime",
             character_name="Hero",
             role="MAIN",
-            performer_id="20",
         )
 
-        self.assertEqual(detail["description"], "Hero is brave.")
+        self.assertEqual(detail["description"], "Hero is brave. ~!Secret past.!~")
+        self.assertEqual(detail["height"], "161 cm")
         self.assertEqual(detail["birth_date"], "03-04")
-        self.assertEqual(detail["performer"]["name"], "Voice Actor")
+        self.assertIsNone(detail["performer"])
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
     @patch("apps.providers.characters.client")

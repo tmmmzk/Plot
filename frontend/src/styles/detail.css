@@ -1856,6 +1856,28 @@ button.heroScoreCard.personal:focus-visible {
   white-space: pre-line;
 }
 
+.characterDetailSpoiler {
+  display: inline;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--muted);
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.characterDetailSpoiler.isRevealed {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.characterDetailSpoiler:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .performerDetailSection {
   padding: var(--space-2);
   border-radius: var(--radius);

@@ -282,8 +282,8 @@ export type CharacterDetail = {
   gender: string;
   birth_date: string;
   age: string;
+  height: string;
   blood_type: string;
-  favourites: number | null;
   episode_count: number | null;
   external_url: string;
   performer: CharacterPerson | null;

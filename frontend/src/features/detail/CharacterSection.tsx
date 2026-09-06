@@ -93,7 +93,7 @@ function CharacterDetailDialog({
 
   return (
     <DialogFrame className="characterDetailDialog" title={detail?.name || character.name} onClose={onClose}>
-      {detailQuery.isLoading && <CharacterDetailSkeleton character={character} />}
+      {detailQuery.isLoading && <CharacterDetailSkeleton />}
       {detailQuery.error && (
         <div className="characterDetailError">
           <Notice state="error">{detailQuery.error.message}</Notice>
@@ -110,10 +110,10 @@ function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail;
     ["역할", detail.entity_type === "cast" ? "배역" : characterRoleLabels[detail.role] ?? detail.role],
     ["성별", genderLabels[detail.gender] ?? detail.gender],
     ["나이", detail.age ? `${detail.age}세` : ""],
+    ["키", detail.height],
     ["생일", formatPartialDate(detail.birth_date)],
     ["혈액형", detail.blood_type],
-    ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""],
-    ["관심", detail.favourites !== null ? `${detail.favourites.toLocaleString("ko-KR")}명` : ""]
+    ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter((name) => name !== detail.name && name !== detail.native_name);
 
@@ -131,11 +131,11 @@ function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail;
       {detail.description && (
         <section className="characterDetailSection">
           <h3>소개</h3>
-          <p className="characterDetailDescription">{detail.description}</p>
+          <CharacterDescription description={detail.description} />
         </section>
       )}
 
-      {detail.performer && <PerformerSection person={detail.performer} provider={detail.provider_key} />}
+      {detail.performer && detail.provider_key === "tmdb" && <PerformerSection person={detail.performer} />}
 
       {!!detail.appearances.length && (
         <section className="characterDetailSection">
@@ -170,7 +170,43 @@ function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail;
   );
 }
 
-function PerformerSection({ person, provider }: { person: CharacterPerson; provider: string }) {
+function CharacterDescription({ description }: { description: string }) {
+  const parts: Array<{ spoiler: boolean; text: string }> = [];
+  const pattern = /~!([\s\S]*?)!~/g;
+  let cursor = 0;
+  for (const match of description.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) parts.push({ spoiler: false, text: description.slice(cursor, index) });
+    parts.push({ spoiler: true, text: match[1] });
+    cursor = index + match[0].length;
+  }
+  if (cursor < description.length) parts.push({ spoiler: false, text: description.slice(cursor) });
+
+  return (
+    <p className="characterDetailDescription">
+      {parts.map((part, index) => part.spoiler
+        ? <Spoiler key={index}>{part.text}</Spoiler>
+        : part.text)}
+    </p>
+  );
+}
+
+function Spoiler({ children }: { children: string }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <button
+      aria-expanded={revealed}
+      aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
+      className={`characterDetailSpoiler${revealed ? " isRevealed" : ""}`}
+      onClick={() => setRevealed((current) => !current)}
+      type="button"
+    >
+      {revealed ? children : "스포일러"}
+    </button>
+  );
+}
+
+function PerformerSection({ person }: { person: CharacterPerson }) {
   const facts = [
     ["언어", person.language],
     ["직업", person.occupations.join(", ")],
@@ -185,7 +221,7 @@ function PerformerSection({ person, provider }: { person: CharacterPerson; provi
 
   return (
     <section className="characterDetailSection performerDetailSection">
-      <h3>{provider === "tmdb" ? "배우" : "성우"}</h3>
+      <h3>배우</h3>
       <div className="performerDetailLead">
         <Portrait imageUrl={person.image_url} label={person.name} />
         <div>
@@ -212,7 +248,7 @@ function DetailFacts({ rows }: { rows: [string, string][] }) {
   );
 }
 
-function CharacterDetailSkeleton({ character }: { character: CharacterCredit }) {
+function CharacterDetailSkeleton() {
   return (
     <div aria-busy="true" aria-label="캐릭터 상세 정보 로딩 중" className="characterDetailContent characterDetailSkeleton skeletonRegion">
       <div className="characterDetailLead">
@@ -220,7 +256,6 @@ function CharacterDetailSkeleton({ character }: { character: CharacterCredit }) 
         <div className="characterDetailSkeletonCopy">
           <span className="skeletonBlock" />
           <span className="skeletonBlock isShort" />
-          {character.voice_actor_name && <span className="skeletonBlock" />}
         </div>
       </div>
       <span className="characterDetailSkeletonParagraph skeletonBlock" />

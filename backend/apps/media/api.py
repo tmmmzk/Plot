@@ -145,8 +145,8 @@ class CharacterDetailOut(Schema):
     gender: str
     birth_date: str
     age: str
+    height: str
     blood_type: str
-    favourites: int | None
     episode_count: int | None
     external_url: str
     performer: CharacterPersonOut | None
@@ -1071,7 +1071,6 @@ def character_detail(
     character_name: str,
     entity_id: str = "",
     role: str = "",
-    performer_id: str = "",
     credit_id: str = "",
     episode_count: int | None = None,
 ):
@@ -1079,7 +1078,7 @@ def character_detail(
         raise HttpError(400, "Invalid media type")
     if not character_name.strip() or len(character_name) > 200:
         raise HttpError(400, "Invalid character name")
-    if len(media_id) > 120 or any(len(value) > 120 for value in (entity_id, performer_id, credit_id)):
+    if len(media_id) > 120 or any(len(value) > 120 for value in (entity_id, credit_id)):
         raise HttpError(400, "Invalid character identifier")
     try:
         detail = fetch_character_detail(
@@ -1089,7 +1088,6 @@ def character_detail(
             media_type=media_type,
             character_name=character_name.strip(),
             role=role[:40],
-            performer_id=performer_id,
             credit_id=credit_id,
             episode_count=episode_count,
         )

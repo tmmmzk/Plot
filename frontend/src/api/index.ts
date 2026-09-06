@@ -408,7 +408,6 @@ export function getCharacterDetail(
   });
   if (character.provider_id) params.set("entity_id", character.provider_id);
   if (character.role) params.set("role", character.role);
-  if (character.voice_actor_id) params.set("performer_id", character.voice_actor_id);
   if (character.credit_id) params.set("credit_id", character.credit_id);
   if (character.episode_count !== null) params.set("episode_count", String(character.episode_count));
   return apiFetch<CharacterDetail>(`/api/media/characters/detail?${params.toString()}`, { signal });

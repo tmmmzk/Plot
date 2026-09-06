@@ -1096,8 +1096,8 @@ class MediaApiTests(TestCase):
             "gender": "",
             "birth_date": "",
             "age": "",
+            "height": "161 cm",
             "blood_type": "",
-            "favourites": None,
             "episode_count": None,
             "external_url": "https://anilist.co/character/10",
             "performer": None,
@@ -1123,7 +1123,6 @@ class MediaApiTests(TestCase):
             media_type="anime",
             character_name="Hero",
             role="MAIN",
-            performer_id="",
             credit_id="",
             episode_count=None,
         )
