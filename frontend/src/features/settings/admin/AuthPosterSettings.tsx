@@ -323,12 +323,12 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
           title={`${poster.title} 제거`}
           type="button"
         >
-          <img alt="" decoding="async" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+          <img alt="" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
           <span aria-hidden="true"><FontAwesomeIcon icon={faXmark} /></span>
         </button>
       ) : (
         <span className="authPosterSelectedItem" key={posterKey(poster)} title={poster.title}>
-          <img alt={poster.title} decoding="async" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+          <img alt={poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
         </span>
       ))}
     </div>
