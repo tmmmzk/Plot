@@ -176,7 +176,7 @@
   margin-top: var(--space-1);
 }
 
-.genreList span {
+.genreList span:not(.skeletonBlock) {
   display: inline-flex;
   align-items: center;
   min-height: 23px;
@@ -2157,7 +2157,7 @@ button.heroScoreCard.personal:focus-visible {
     margin-top: 0;
   }
 
-  .genreList span {
+  .genreList span:not(.skeletonBlock) {
     min-height: 22px;
     padding: 4px 7px;
     font-size: 11px;
