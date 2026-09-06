@@ -42,6 +42,7 @@ export function DialogFrame({
   children,
   className,
   backLabel = "뒤로가기",
+  closeDisabled = false,
   onBack,
   onClose,
   title
@@ -50,6 +51,7 @@ export function DialogFrame({
   children: ReactNode;
   className: string;
   backLabel?: string;
+  closeDisabled?: boolean;
   onBack?: () => void;
   onClose: () => void;
   title: string;
@@ -71,11 +73,11 @@ export function DialogFrame({
   }, [onClose]);
 
   const requestClose = useCallback(() => {
-    if (closeRequestedRef.current) return;
+    if (closeDisabled || closeRequestedRef.current) return;
     closeRequestedRef.current = true;
     setClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, 240);
-  }, [finishClose]);
+  }, [closeDisabled, finishClose]);
 
   const requestBack = useCallback(() => {
     if (closeRequestedRef.current) return;
@@ -182,7 +184,7 @@ export function DialogFrame({
             </IconButton>
           )}
           <h2 id={titleId}>{title}</h2>
-          <IconButton className="dialogClose" label="닫기" onClick={requestClose}>
+          <IconButton className="dialogClose" disabled={closeDisabled} label="닫기" onClick={requestClose}>
             <FontAwesomeIcon icon={faXmark} />
           </IconButton>
         </header>

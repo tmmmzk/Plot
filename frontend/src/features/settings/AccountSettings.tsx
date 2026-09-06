@@ -7,6 +7,7 @@ import { UserAvatar } from "../../components/layout/AppChrome";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { User, UserPreferences } from "../../types";
+import { AvatarCropDialog } from "./AvatarCropDialog";
 import { SecurityReauthDialog } from "./security/SecurityReauthDialog";
 
 const SecuritySettingsPanel = lazy(() =>
@@ -21,6 +22,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarError, setAvatarError] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File>();
   const [profileReauthOpen, setProfileReauthOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -72,14 +74,24 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     event.preventDefault();
     if (newPassword && newPassword === confirmPassword) passwordMutation.mutate();
   };
-  const selectAvatar = async (file?: File) => {
+  const selectAvatar = (file?: File) => {
     if (!file) return;
     setAvatarError("");
     try {
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
         throw new Error("PNG, JPEG, WebP 이미지만 사용할 수 있습니다");
       if (file.size > 10 * 1024 * 1024) throw new Error("10MB 이하 이미지를 선택해 주세요");
+      avatarMutation.reset();
+      setAvatarFile(file);
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다");
+    }
+  };
+  const saveAvatar = async (file: File) => {
+    setAvatarError("");
+    try {
       await avatarMutation.mutateAsync(file);
+      setAvatarFile(undefined);
     } catch (error) {
       setAvatarError(error instanceof Error ? error.message : "프로필 사진을 처리하지 못했습니다");
     }
@@ -96,7 +108,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
                 accept="image/png,image/jpeg,image/webp"
                 hidden
                 onChange={(event) => {
-                  void selectAvatar(event.target.files?.[0]);
+                  selectAvatar(event.target.files?.[0]);
                   event.currentTarget.value = "";
                 }}
                 ref={avatarInputRef}
@@ -225,6 +237,15 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           <SecuritySettingsPanel username={user.email || user.username} />
         </Suspense>
       </div>
+      {avatarFile && (
+        <AvatarCropDialog
+          error={avatarError}
+          file={avatarFile}
+          onClose={() => setAvatarFile(undefined)}
+          onSave={saveAvatar}
+          saving={avatarMutation.isPending}
+        />
+      )}
       {profileReauthOpen && (
         <SecurityReauthDialog
           description="이메일을 변경하기 전에"

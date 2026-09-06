@@ -190,6 +190,11 @@
   height: 15px;
 }
 
+.dialogClose:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .synopsisDialog {
   width: min(680px, 100%);
 }
@@ -683,6 +688,159 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.avatarCropDialog {
+  display: grid;
+  width: min(620px, 100%);
+}
+
+.avatarCropViewport {
+  position: relative;
+  display: grid;
+  width: min(420px, 100%);
+  margin: 0 auto;
+  overflow: hidden;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--black);
+  isolation: isolate;
+}
+
+.avatarCropViewport .avatarCropSurface {
+  border-radius: inherit;
+  cursor: grab;
+}
+
+.avatarCropViewport.isDragging .avatarCropSurface {
+  cursor: grabbing;
+}
+
+.avatarCropViewport.isBusy .avatarCropSurface {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.avatarCropSurface:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.avatarCropViewport > .loadingSpinner {
+  z-index: 3;
+  color: var(--text-inverse);
+}
+
+.avatarCropImage {
+  max-width: none;
+  user-select: none;
+}
+
+.avatarCropViewport .avatarCropGuide {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.avatarCropZoom {
+  display: grid;
+  grid-template-columns: auto 32px minmax(0, 1fr) 32px 46px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avatarCropZoomButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--text);
+}
+
+.avatarCropZoomButton svg {
+  width: 11px;
+  height: 11px;
+}
+
+.avatarCropZoomButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.avatarCropZoom input {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.avatarCropZoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.avatarCropZoom input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.avatarCropZoom input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.avatarCropZoom input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.avatarCropZoom input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.avatarCropZoom input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.avatarCropZoom input:disabled {
+  cursor: not-allowed;
+}
+
+.avatarCropZoom output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.avatarCropActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.avatarCropReset {
+  margin-right: auto;
 }
 
 .securitySettings {
