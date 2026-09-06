@@ -1797,7 +1797,8 @@ button.heroScoreCard.personal:focus-visible {
   gap: var(--space-3);
 }
 
-.characterImage.characterDetailPortrait {
+.characterImage.characterDetailPortrait,
+.characterDetailSkeleton .characterDetailPortrait {
   width: 132px;
   height: 188px;
   border-radius: var(--radius);
@@ -1857,19 +1858,23 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .characterDetailSpoiler {
-  display: inline;
-  padding: 2px 6px;
+  display: block;
+  width: 100%;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0;
   border: 0;
   border-radius: 6px;
   background: var(--control);
   color: var(--muted);
   font: inherit;
   line-height: inherit;
+  text-align: left;
+  white-space: pre-line;
   cursor: pointer;
 }
 
 .characterDetailSpoiler.isRevealed {
-  background: var(--surface-subtle);
+  background: transparent;
   color: var(--text);
 }
 
@@ -1919,26 +1924,30 @@ button.heroScoreCard.personal:focus-visible {
   gap: var(--space-1);
 }
 
-.characterAppearanceList > a {
+.characterAppearanceList > :is(a, button) {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
   min-height: 72px;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
   color: var(--text);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.characterAppearanceList > a:hover {
+.characterAppearanceList > :is(a, button):hover {
   background: var(--control);
 }
 
-.characterAppearanceList > a:focus-visible {
+.characterAppearanceList > :is(a, button):focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: -3px;
 }
@@ -1962,7 +1971,7 @@ button.heroScoreCard.personal:focus-visible {
   object-fit: cover;
 }
 
-.characterAppearanceList > a > span:nth-child(2) {
+.characterAppearanceList > :is(a, button) > span:nth-child(2) {
   display: grid;
   gap: var(--space-half);
   min-width: 0;
@@ -2298,7 +2307,8 @@ button.heroScoreCard.personal:focus-visible {
     gap: var(--space-2);
   }
 
-  .characterImage.characterDetailPortrait {
+  .characterImage.characterDetailPortrait,
+  .characterDetailSkeleton .characterDetailPortrait {
     width: 92px;
     height: 132px;
   }

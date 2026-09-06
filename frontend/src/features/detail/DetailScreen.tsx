@@ -135,6 +135,7 @@ export function DetailScreen({
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
+  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog(relatedToSearchResult(related, provider));
   const itemQuery = useQuery({ queryKey: ["library", entryId], queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
     setEditingFocus(focus);
@@ -382,6 +383,8 @@ export function DetailScreen({
               characters={characters}
               mediaProviderId={item.provider_id}
               mediaType={item.media_type}
+              onOpenRelated={openRelated}
+              preferences={preferences}
               provider={item.provider}
             />
           )}
@@ -420,7 +423,7 @@ export function DetailScreen({
         seasonTrackings={trackingsQuery.data ?? []}
         selectedGroup={effectiveGroup}
         structure={structure}
-        onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
+        onOpenRelated={openRelated}
         onOpenSeason={onSeasonChanged}
       />
       {synopsisOpen && <SynopsisDialog description={seasonMetadata.description} title={seasonMetadata.title} onClose={() => setSynopsisOpen(false)} />}

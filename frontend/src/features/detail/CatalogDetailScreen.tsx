@@ -39,6 +39,7 @@ export function CatalogDetailScreen({
 }) {
   const [adding, setAdding] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
+  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog(relatedToSearchResult(related, provider));
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);
@@ -108,6 +109,8 @@ export function CatalogDetailScreen({
                 characters={metadata.characters}
                 mediaProviderId={result.provider_id}
                 mediaType={result.media_type}
+                onOpenRelated={openRelated}
+                preferences={preferences}
                 provider={result.provider_key}
               />
             )}
@@ -135,7 +138,7 @@ export function CatalogDetailScreen({
         season={season}
         structure={structureQuery.data}
         onOpenSeason={onSeasonChanged}
-        onOpenRelated={(related, provider) => onOpenCatalog(relatedToSearchResult(related, provider))}
+        onOpenRelated={openRelated}
       />
       {synopsisOpen && <SynopsisDialog description={displayMetadata.description} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}
       {adding && (

@@ -40,7 +40,7 @@ def fetch_character_detail(
 
     cache_key = _cache_key(
         "character-detail",
-        "v2",
+        "v3",
         provider.provider_key,
         provider.updated_at.isoformat(),
         entity_id,
@@ -112,6 +112,11 @@ def _partial_date(value: Any) -> str:
     if month and day:
         return f"{month:02d}-{day:02d}"
     return ""
+
+
+def _anilist_age(value: Any) -> str:
+    age = str(value or "").strip()
+    return re.sub(r"(?<=\d)\s*[-–—]\s*$", "", age)
 
 
 def _plain_markdown(value: Any) -> str:
@@ -275,7 +280,7 @@ def _fetch_anilist_character(
         "description": description,
         "gender": str(character.get("gender") or ""),
         "birth_date": _partial_date(character.get("dateOfBirth")),
-        "age": str(character.get("age") or ""),
+        "age": _anilist_age(character.get("age")),
         "height": height,
         "blood_type": str(character.get("bloodType") or ""),
         "episode_count": None,

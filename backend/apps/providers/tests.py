@@ -501,7 +501,7 @@ class ProviderAdapterTests(TestCase):
                     "description": "**Height:** 161 cm\n[Hero](https://example.com) is _brave_. ~!Secret past.!~",
                     "gender": "Female",
                     "dateOfBirth": {"year": None, "month": 3, "day": 4},
-                    "age": "18",
+                    "age": "45-",
                     "bloodType": "A",
                     "siteUrl": "https://anilist.co/character/10",
                     "media": {
@@ -532,6 +532,7 @@ class ProviderAdapterTests(TestCase):
 
         self.assertEqual(detail["description"], "Hero is brave. ~!Secret past.!~")
         self.assertEqual(detail["height"], "161 cm")
+        self.assertEqual(detail["age"], "45")
         self.assertEqual(detail["birth_date"], "03-04")
         self.assertIsNone(detail["performer"])
         self.assertEqual(detail["appearances"][0]["title"], "Show")

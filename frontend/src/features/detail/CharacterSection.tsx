@@ -8,7 +8,7 @@ import { ActionButton, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
-import type { CharacterCredit, CharacterDetail, CharacterPerson } from "../../types";
+import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia, UserPreferences } from "../../types";
 
 const characterRoleLabels: Record<string, string> = {
   MAIN: "Main",
@@ -27,11 +27,15 @@ export function CharacterSection({
   characters,
   mediaProviderId,
   mediaType,
+  onOpenRelated,
+  preferences,
   provider
 }: {
   characters: CharacterCredit[];
   mediaProviderId: string;
   mediaType: string;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
   provider: string;
 }) {
   const [selected, setSelected] = useState<CharacterCredit | null>(null);
@@ -62,6 +66,8 @@ export function CharacterSection({
           character={selected}
           mediaProviderId={mediaProviderId}
           mediaType={mediaType}
+          onOpenRelated={onOpenRelated}
+          preferences={preferences}
           provider={provider}
           onClose={() => setSelected(null)}
         />
@@ -75,12 +81,16 @@ function CharacterDetailDialog({
   mediaProviderId,
   mediaType,
   onClose,
+  onOpenRelated,
+  preferences,
   provider
 }: {
   character: CharacterCredit;
   mediaProviderId: string;
   mediaType: string;
   onClose: () => void;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
   provider: string;
 }) {
   const detailQuery = useQuery({
@@ -100,16 +110,33 @@ function CharacterDetailDialog({
           <ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton>
         </div>
       )}
-      {detail && <CharacterDetailContent detail={detail} fallback={character} />}
+      {detail && (
+        <CharacterDetailContent
+          detail={detail}
+          fallback={character}
+          onOpenRelated={onOpenRelated}
+          preferences={preferences}
+        />
+      )}
     </DialogFrame>
   );
 }
 
-function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail; fallback: CharacterCredit }) {
+function CharacterDetailContent({
+  detail,
+  fallback,
+  onOpenRelated,
+  preferences
+}: {
+  detail: CharacterDetail;
+  fallback: CharacterCredit;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
+}) {
   const characterFacts = [
     ["역할", detail.entity_type === "cast" ? "배역" : characterRoleLabels[detail.role] ?? detail.role],
     ["성별", genderLabels[detail.gender] ?? detail.gender],
-    ["나이", detail.age ? `${detail.age}세` : ""],
+    ["나이", formatAge(detail.age)],
     ["키", detail.height],
     ["생일", formatPartialDate(detail.birth_date)],
     ["혈액형", detail.blood_type],
@@ -142,19 +169,12 @@ function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail;
           <h3>{detail.entity_type === "cast" ? "주요 출연작" : "등장 작품"}</h3>
           <div className="characterAppearanceList">
             {detail.appearances.map((appearance) => (
-              <a href={appearance.external_url || undefined} key={`${appearance.media_type}:${appearance.provider_id}`} rel="noreferrer" target="_blank">
-                <span className="characterAppearanceImage">
-                  {appearance.image_url ? <img alt="" loading="lazy" src={appearance.image_url} /> : appearance.title.slice(0, 1)}
-                </span>
-                <span>
-                  <strong>{appearance.title}</strong>
-                  <em>{[
-                    appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
-                    appearance.release_year
-                  ].filter(Boolean).join(" · ")}</em>
-                </span>
-                {appearance.external_url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
-              </a>
+              <AppearanceCard
+                appearance={appearance}
+                key={`${appearance.media_type}:${appearance.provider_id}`}
+                openExternally={preferences.related_link_behavior === "external"}
+                onOpen={() => onOpenRelated(appearanceToRelatedMedia(appearance), detail.provider_key)}
+              />
             ))}
           </div>
         </section>
@@ -168,6 +188,49 @@ function CharacterDetailContent({ detail, fallback }: { detail: CharacterDetail;
       )}
     </div>
   );
+}
+
+function AppearanceCard({
+  appearance,
+  onOpen,
+  openExternally
+}: {
+  appearance: CharacterAppearance;
+  onOpen: () => void;
+  openExternally: boolean;
+}) {
+  const content = (
+    <>
+      <span className="characterAppearanceImage">
+        {appearance.image_url ? <img alt="" loading="lazy" src={appearance.image_url} /> : appearance.title.slice(0, 1)}
+      </span>
+      <span>
+        <strong>{appearance.title}</strong>
+        <em>{[
+          appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
+          appearance.release_year
+        ].filter(Boolean).join(" · ")}</em>
+      </span>
+      {openExternally && appearance.external_url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
+    </>
+  );
+  if (openExternally && appearance.external_url) {
+    return <a href={appearance.external_url} rel="noreferrer" target="_blank">{content}</a>;
+  }
+  return <button onClick={onOpen} type="button">{content}</button>;
+}
+
+function appearanceToRelatedMedia(appearance: CharacterAppearance): RelatedMedia {
+  return {
+    id: appearance.provider_id,
+    title: appearance.title,
+    subtitle: appearance.subtitle,
+    relation: appearance.role,
+    media_type: appearance.media_type,
+    poster_url: appearance.image_url,
+    external_url: appearance.external_url,
+    release_year: appearance.release_year
+  };
 }
 
 function CharacterDescription({ description }: { description: string }) {
@@ -280,4 +343,10 @@ function formatPartialDate(value: string) {
   const yearMonth = /^(\d{4})-(\d{2})$/.exec(value);
   if (yearMonth) return `${Number(yearMonth[1])}년 ${Number(yearMonth[2])}월`;
   return /^\d{4}$/.test(value) ? `${value}년` : value;
+}
+
+function formatAge(value: string) {
+  const age = value.trim().replace(/[-–—]\s*$/, "");
+  if (!age) return "";
+  return /^\d+(?:\s*[-–—]\s*\d+)?$/.test(age) ? `${age}세` : age;
 }
