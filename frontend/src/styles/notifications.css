@@ -231,7 +231,7 @@
   padding: 0 var(--button-padding-inline-compact);
   border: 0;
   border-radius: var(--button-radius-compact);
-  background: var(--surface-muted);
+  background: var(--control-raised);
   color: var(--text);
   cursor: pointer;
   font-size: 11px;
