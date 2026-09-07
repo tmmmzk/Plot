@@ -427,19 +427,12 @@ button.heroScoreCard.personal:focus-visible {
   justify-content: space-between;
   gap: 16px;
   margin-top: 24px;
+  justify-content: flex-end;
 }
 
 .artworkEditorFooter > span {
   color: var(--muted);
   font-size: 13px;
-}
-
-.artworkCropHelp {
-  width: min(620px, 100%);
-  margin: 0 auto 12px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
 }
 
 .artworkCropViewport {

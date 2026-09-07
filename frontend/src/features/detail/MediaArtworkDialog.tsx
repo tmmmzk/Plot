@@ -133,7 +133,6 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
             <Notice state="error">{selectionError || resetMutation.error?.message}</Notice>
           )}
           <div className="artworkEditorFooter">
-            <span>변경한 이미지는 이 계정에만 표시됩니다.</span>
             <ActionButton data-dialog-close disabled={busy}>닫기</ActionButton>
           </div>
         </>
@@ -317,9 +316,6 @@ function ArtworkCropStage({
   const zoomPercent = Math.round(relativeZoom * 100);
   return (
     <>
-      <p className="artworkCropHelp">
-        밝은 프레임 안에 보여줄 부분이 오도록 이미지를 드래그하세요. 프레임 안쪽만 저장됩니다.
-      </p>
       <div
         className={`artworkCropViewport is-${kind}${interacting ? " isDragging" : ""}${busy ? " isBusy" : ""}`}
         ref={viewportRef}
