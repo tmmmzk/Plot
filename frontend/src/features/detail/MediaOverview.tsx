@@ -254,10 +254,12 @@ export function HeroScoreSummary({
   const source = providerNames[item.provider] ?? item.provider;
   return (
     <div aria-label="점수 및 기록" className="heroScores">
-      <span className="heroScoreCard">
-        <em>{source} 평점</em>
-        <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{communityScore === null ? "-" : communityScore.toFixed(1)}</strong><small>/ 10</small></span>
-      </span>
+      {communityScore !== null && (
+        <span className="heroScoreCard">
+          <em>{source} 평점</em>
+          <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
+        </span>
+      )}
       {onPersonalScoreClick ? (
         <button className="heroScoreCard personal" onClick={onPersonalScoreClick} type="button">
           <em>내 평점</em>
