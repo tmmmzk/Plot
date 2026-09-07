@@ -204,7 +204,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-amd64
-          cache-to: type=gha,mode=max,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64,ignore-error=true
 
       - name: Build frontend
         uses: docker/build-push-action@v7
@@ -216,7 +216,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-amd64
-          cache-to: type=gha,mode=max,scope=frontend-amd64
+          cache-to: type=gha,mode=max,scope=frontend-amd64,ignore-error=true
 
   build-arm64:
     name: Build ARM64 images
@@ -268,7 +268,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-arm64
-          cache-to: type=gha,mode=max,scope=backend-arm64
+          cache-to: type=gha,mode=max,scope=backend-arm64,ignore-error=true
 
       - name: Build frontend
         uses: docker/build-push-action@v7
@@ -280,7 +280,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-arm64
-          cache-to: type=gha,mode=max,scope=frontend-arm64
+          cache-to: type=gha,mode=max,scope=frontend-arm64,ignore-error=true
 
   publish-manifests:
     name: Publish multi-architecture images
