@@ -87,7 +87,7 @@ export function SecurityReauthDialog({
             {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
             <div className="securityDialogActions">
               <ActionButton data-dialog-close type="button">취소</ActionButton>
-              <ActionButton className="primaryButton" disabled={method === "credentials" && (!password || Boolean(status?.totp_enabled && !code))} loading={mutation.isPending} type="submit">
+              <ActionButton variant="primary" disabled={method === "credentials" && (!password || Boolean(status?.totp_enabled && !code))} loading={mutation.isPending} type="submit">
                 {mutation.isPending ? "확인하는 중" : method === "passkey" ? "패스키로 인증" : "계속"}
               </ActionButton>
             </div>

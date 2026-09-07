@@ -21,7 +21,6 @@ import type {
   LibrarySummary,
   MediaMetadata,
   MediaType,
-  Provider,
   RelatedMedia,
   SearchResult,
   UserPreferences
@@ -569,15 +568,6 @@ export function calendarDate(value: string) {
     return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
   }
   return new Date(value);
-}
-
-export function getProviderHealthLabel(status: Provider["last_health_status"]) {
-  return {
-    healthy: "정상",
-    unhealthy: "오류",
-    disabled: "비활성",
-    unknown: "미확인"
-  }[status];
 }
 
 export function dateTime(value: string | null) {

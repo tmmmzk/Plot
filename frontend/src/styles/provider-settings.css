@@ -1,0 +1,145 @@
+.providerSettings {
+  gap: var(--space-2);
+}
+
+.providerList {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.providerRow {
+  display: grid;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.providerRow.isDisabled .providerIdentity {
+  opacity: 0.58;
+}
+
+.providerRow header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 54px;
+  min-width: 0;
+}
+
+.providerIdentity {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.providerIdentity > strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+}
+
+.providerIdentity > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.providerHeaderActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.providerDetails {
+  display: grid;
+  gap: var(--space-2);
+  padding: 14px 2px 2px;
+  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+}
+
+.providerDetails .formControl {
+  height: 42px;
+  padding-inline: 13px;
+  border-radius: 13px;
+  background: var(--control-raised);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.providerDetails .formFieldLabel,
+.providerCredentialHeading > p {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.providerLocaleSetting {
+  width: min(240px, 100%);
+}
+
+.providerCredentialHeading > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.providerCredentials {
+  display: grid;
+  gap: 12px;
+}
+
+.providerCredentialHeading {
+  display: grid;
+  gap: var(--space-half);
+}
+
+.providerCredentialHeading > strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.providerCredentialFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.providerDetailActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+@media (max-width: 720px) {
+  .providerRow header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .providerIdentity,
+  .providerHeaderActions {
+    width: 100%;
+  }
+
+  .providerToggle {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 460px) {
+  .providerCredentialFields {
+    grid-template-columns: 1fr;
+  }
+
+  .providerDetailActions .actionButton {
+    flex: 1;
+  }
+}

@@ -30,7 +30,7 @@ export function DestructiveActionConfirm({
       {error && <Notice state="error">{error}</Notice>}
       <div className="destructiveActionConfirmActions">
         <ActionButton data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">취소</ActionButton>
-        <ActionButton className="destructiveActionConfirmButton" loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
+        <ActionButton variant="danger" loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
           {confirmLabel}
         </ActionButton>
       </div>

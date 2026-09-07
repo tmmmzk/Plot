@@ -28,7 +28,7 @@ export function ServiceErrorScreen({ message, onRetry }: { message: string; onRe
       <section className="authPanel serviceErrorPanel">
         <h1>Plot</h1>
         <Notice state="error">{message}</Notice>
-        <ActionButton className="primaryButton" onClick={onRetry} size="large" type="button">다시 시도</ActionButton>
+        <ActionButton variant="primary" onClick={onRetry} size="large" type="button">다시 시도</ActionButton>
       </section>
     </main>
   );
@@ -255,7 +255,7 @@ export function AuthScreen() {
 
           {(twoFactorMutation.error || authMutation.error) && <Notice state="error">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
 
-          <ActionButton className="primaryButton" loading={authMutation.isPending || twoFactorMutation.isPending} loadingLabel={twoFactorRequired ? "확인 중" : mode === "login" ? "로그인 중" : "계정 만드는 중"} size="large" type="submit">
+          <ActionButton variant="primary" loading={authMutation.isPending || twoFactorMutation.isPending} loadingLabel={twoFactorRequired ? "확인 중" : mode === "login" ? "로그인 중" : "계정 만드는 중"} size="large" type="submit">
             {twoFactorRequired ? "확인" : mode === "login" ? "로그인" : "계정 만들기"}
           </ActionButton>
         </form>

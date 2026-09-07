@@ -8,7 +8,7 @@ import { SidebarProfile, TopSearchBar } from "../components/layout/AppChrome";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { defaultPreferences, getLatestEntriesByMedia, getMediaCounts, mediaTypes } from "../lib/media";
 import { MobileChrome } from "../components/layout/MobileChrome";
-import { detailScreenForItem, useScreenNavigation } from "./routing";
+import { detailScreenForItem, screenPath, useScreenNavigation } from "./routing";
 import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "../types";
 import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "../components/ui";
 
@@ -113,7 +113,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   useEffect(() => {
     if (screen.kind === "catalog" && catalogExisting) {
       navigate({ ...detailScreenForItem(catalogExisting), season: screen.season }, true);
-    } else if (screen.kind === "catalog" && window.location.pathname.startsWith("/catalog/")) {
+    } else if (screen.kind === "catalog" && window.location.pathname + window.location.search !== screenPath(screen)) {
       navigate(screen, true);
     }
   }, [catalogExisting, navigate, screen]);

@@ -4,6 +4,8 @@ import type {
   AuthPoster,
   AuthPosterManifest,
   CatalogDetail,
+  CharacterCredit,
+  CharacterDetail,
   DataImportResult,
   EpisodeWatch,
   LibraryItem,
@@ -188,12 +190,6 @@ export function updateProvider(providerKey: string, patch: ProviderPatch): Promi
   return apiFetch<Provider>(`/api/providers/${providerKey}`, {
     method: "PATCH",
     body: JSON.stringify(patch)
-  });
-}
-
-export function healthcheckProvider(providerKey: string): Promise<Provider> {
-  return apiFetch<Provider>(`/api/providers/${providerKey}/healthcheck`, {
-    method: "POST"
   });
 }
 
@@ -391,6 +387,26 @@ export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "pr
   return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 
+export function getCharacterDetail(
+  providerKey: string,
+  mediaId: string,
+  mediaType: string,
+  character: CharacterCredit,
+  signal?: AbortSignal
+): Promise<CharacterDetail> {
+  const params = new URLSearchParams({
+    provider_key: providerKey,
+    media_id: mediaId,
+    media_type: mediaType,
+    character_name: character.name
+  });
+  if (character.provider_id) params.set("entity_id", character.provider_id);
+  if (character.role) params.set("role", character.role);
+  if (character.credit_id) params.set("credit_id", character.credit_id);
+  if (character.episode_count !== null) params.set("episode_count", String(character.episode_count));
+  return apiFetch<CharacterDetail>(`/api/media/characters/detail?${params.toString()}`, { signal });
+}
+
 export function getCatalogStructure(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal, group = ""): Promise<MediaStructure> {
   const params = new URLSearchParams({
     provider_key: result.provider_key,
@@ -436,8 +452,8 @@ export function updateLibraryItem(entryId: number, patch: TrackingPatch): Promis
   });
 }
 
-export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean }> {
-  return apiFetch<{ ok: boolean }>(`/api/media/library/${entryId}`, {
+export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean; deleted_entry_ids: number[] }> {
+  return apiFetch<{ ok: boolean; deleted_entry_ids: number[] }>(`/api/media/library/${entryId}`, {
     method: "DELETE"
   });
 }
@@ -446,5 +462,12 @@ export function adjustLibraryProgress(entryId: number, delta: -1 | 1): Promise<L
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/progress`, {
     method: "POST",
     body: JSON.stringify({ delta })
+  });
+}
+
+export function setNotificationEnabled(channelId: number, enabled: boolean, ruleId?: number): Promise<{ channel: NotificationChannel; rule: NotificationRule | null }> {
+  return apiFetch(`/api/notifications/channels/${channelId}/enabled`, {
+    method: "POST",
+    body: JSON.stringify({ enabled, rule_id: ruleId ?? null })
   });
 }

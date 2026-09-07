@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from typing import Any
+
+from .. import search as search_core
+from ..models import ProviderConfig
+from ..search import ProviderSearchError, ProviderSearchResult
+
+
+def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+    cert_key = provider.get_credentials().get("cert_key")
+    if not cert_key:
+        raise ProviderSearchError("National Library of Korea certification key is required")
+
+    with search_core.client(provider) as http:
+        response = http.get(
+            "https://www.nl.go.kr/seoji/SearchApi.do",
+            params={
+                "cert_key": cert_key,
+                "result_style": "json",
+                "page_no": 1,
+                "page_size": search_core.max_results(provider),
+                "title": query,
+            },
+        )
+        response.raise_for_status()
+    payload = response.json()
+    items = _national_library_items(payload)
+    results: list[ProviderSearchResult] = []
+    for item in items:
+        title = str(item.get("TITLE") or item.get("title") or "").strip()
+        if not title:
+            continue
+        isbn = str(item.get("EA_ISBN") or item.get("isbn") or "").strip()
+        control_no = str(item.get("CONTROL_NO") or item.get("control_no") or "").strip()
+        cover = str(item.get("TITLE_URL") or item.get("title_url") or "").strip()
+        publish_date = str(item.get("PUBLISH_PREDATE") or item.get("publish_predate") or "").strip()
+        results.append(
+            ProviderSearchResult(
+                provider_key=provider.provider_key,
+                provider_name=provider.display_name,
+                provider_id=isbn or control_no or title,
+                media_type="book",
+                title=title,
+                subtitle=str(item.get("AUTHOR") or item.get("author") or "").strip(),
+                year=search_core.year_from_compact_date(publish_date.replace("-", "")),
+                poster_url=cover if cover.startswith(("http://", "https://")) else "",
+                external_url="https://www.nl.go.kr/seoji/",
+                total=search_core.first_positive_int(item.get("PAGE") or item.get("page"), 0) or None,
+                raw=item,
+            )
+        )
+    return results
+
+
+def _national_library_items(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if not isinstance(payload, dict):
+        return []
+    for key in ("docs", "items", "data", "result", "results"):
+        value = payload.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+        if isinstance(value, dict):
+            nested = _national_library_items(value)
+            if nested:
+                return nested
+    return []

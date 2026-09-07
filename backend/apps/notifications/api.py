@@ -230,6 +230,36 @@ def rule_payload(rule: NotificationRule) -> dict[str, Any]:
     }
 
 
+class NotificationEnabledIn(Schema):
+    enabled: bool
+    rule_id: int | None = None
+
+
+class NotificationEnabledOut(Schema):
+    channel: NotificationChannelOut
+    rule: NotificationRuleOut | None
+
+
+@router.post("/channels/{channel_id}/enabled", response=NotificationEnabledOut, auth=django_auth)
+def set_notification_enabled(request, channel_id: int, payload: NotificationEnabledIn):
+    require_csrf(request)
+    with transaction.atomic():
+        channel = NotificationChannel.objects.select_for_update().filter(id=channel_id, user=request.user).first()
+        if channel is None:
+            raise HttpError(404, "알림 채널을 찾을 수 없습니다")
+        rule = None
+        if payload.rule_id is not None:
+            rule = NotificationRule.objects.select_for_update().filter(id=payload.rule_id, channel=channel).first()
+            if rule is None:
+                raise HttpError(404, "알림 규칙을 찾을 수 없습니다")
+        channel.enabled = payload.enabled
+        channel.save(update_fields=["enabled", "updated_at"])
+        if rule is not None:
+            rule.enabled = payload.enabled
+            rule.save(update_fields=["enabled", "updated_at"])
+        return {"channel": channel_payload(channel), "rule": rule_payload(rule) if rule else None}
+
+
 def user_channel(request, channel_id: int) -> NotificationChannel:
     channel = NotificationChannel.objects.filter(pk=channel_id, user=request.user).first()
     if channel is None:

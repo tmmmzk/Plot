@@ -1,3 +1,4 @@
+import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -39,9 +40,7 @@ export function EpisodeWatchDialog({
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
   const refreshTracking = () => {
-    queryClient.invalidateQueries({ queryKey: ["library"] });
-    queryClient.invalidateQueries({ queryKey: ["media-trackings", mediaId] });
-    queryClient.invalidateQueries({ queryKey: ["media-events", mediaId] });
+    void invalidateTrackingQueries(queryClient, mediaId);
   };
   const createMutation = useMutation({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
@@ -129,7 +128,7 @@ export function EpisodeWatchDialog({
         <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
         <div className="episodeWatchAddControls">
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
-          <ActionButton className="primaryButton" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
+          <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
         </div>
       </form>
       {mutationError && <Notice state="error">{mutationError}</Notice>}
@@ -235,6 +234,7 @@ export function ActivityHistoryDialog({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
+      void queryClient.invalidateQueries({ queryKey: ["stats-activity"] });
       setDeletingEvent(null);
     }
   });

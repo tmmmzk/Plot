@@ -303,8 +303,6 @@ export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
               <SkeletonBlock className="providerSkeletonMeta" />
             </div>
             <div className="providerHeaderActions">
-              <SkeletonBlock className="providerSkeletonHealth" />
-              <SkeletonBlock className="providerSkeletonIcon" />
               <SkeletonBlock className="providerSkeletonManage" />
               <SkeletonBlock className="providerSkeletonSwitch" />
             </div>
@@ -347,6 +345,23 @@ export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
     <div aria-busy="true" className="authPosterSelectedGrid authPostersSkeleton skeletonRegion">
       <LoadingAnnouncement>로그인 포스터를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => <SkeletonBlock className="authPosterSelectedItem" key={index} />)}
+    </div>
+  );
+}
+
+export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
+  return (
+    <div aria-busy="true" className="authPosterPickerGrid authPosterPickerSkeleton skeletonRegion">
+      <LoadingAnnouncement>인기 포스터를 불러오는 중입니다</LoadingAnnouncement>
+      {Array.from({ length: count }, (_, index) => (
+        <div className="authPosterPreview" key={index}>
+          <SkeletonBlock className="authPosterPickerSkeletonArtwork" />
+          <span className="authPosterPreviewCopy">
+            <SkeletonBlock className="authPosterPickerSkeletonTitle" />
+            <SkeletonBlock className="authPosterPickerSkeletonMeta" />
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

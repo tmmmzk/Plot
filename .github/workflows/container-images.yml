@@ -204,7 +204,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-amd64
-          cache-to: type=gha,mode=max,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64,ignore-error=true
 
       - name: Build frontend
         uses: docker/build-push-action@v7
@@ -216,7 +216,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-amd64
-          cache-to: type=gha,mode=max,scope=frontend-amd64
+          cache-to: type=gha,mode=max,scope=frontend-amd64,ignore-error=true
 
   build-arm64:
     name: Build ARM64 images
@@ -268,7 +268,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-arm64
-          cache-to: type=gha,mode=max,scope=backend-arm64
+          cache-to: type=gha,mode=max,scope=backend-arm64,ignore-error=true
 
       - name: Build frontend
         uses: docker/build-push-action@v7
@@ -280,7 +280,7 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-arm64
-          cache-to: type=gha,mode=max,scope=frontend-arm64
+          cache-to: type=gha,mode=max,scope=frontend-arm64,ignore-error=true
 
   publish-manifests:
     name: Publish multi-architecture images
@@ -349,7 +349,18 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Create release with generated notes
+      - name: Check out release history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        shell: bash
+        run: |
+          python .github/scripts/generate-release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -362,5 +373,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --generate-notes \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
             --title "Plot ${VERSION}"

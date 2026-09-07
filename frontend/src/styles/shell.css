@@ -761,6 +761,4 @@
 .searchAction,
 .saveButton {
   margin-top: 12px;
-  background: var(--black);
-  color: #ffffff;
 }

@@ -5,15 +5,9 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { formatHourValue, getMediaTypeLabel, getRelationLabel, normalizeCommunityScore, providerNames } from "../../lib/media";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { CharacterCredit, LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
+import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
 import { IconButton } from "../../components/ui";
 import { usePosterPalette } from "./usePosterPalette";
-
-const characterRoleLabels: Record<string, string> = {
-  MAIN: "Main",
-  SUPPORTING: "Supporting",
-  BACKGROUND: "Background"
-};
 
 export function MediaHero({
   actions,
@@ -215,25 +209,6 @@ export function SynopsisDialog({ title, description, onClose }: { title: string;
   );
 }
 
-export function CharacterSection({ characters }: { characters: CharacterCredit[] }) {
-  return (
-    <section className="charactersSection detailSection">
-      <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>캐릭터</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label="캐릭터">
-        {characters.map((character) => (
-          <article className="characterItem" key={`${character.name}:${character.voice_actor_name}`}>
-            <Avatar imageUrl={character.image_url} label={character.name} />
-            <div>
-              <strong>{character.name}</strong>
-              <span>{characterRoleLabels[character.role] ?? character.role}</span>
-              {character.voice_actor_name && <em>VA: {character.voice_actor_name}</em>}
-            </div>
-          </article>
-        ))}
-      </DragScrollRail>
-    </section>
-  );
-}
-
 export function RelatedMediaRail({
   onOpenRelated,
   preferences,
@@ -295,13 +270,5 @@ export function HeroScoreSummary({
         </span>
       )}
     </div>
-  );
-}
-
-function Avatar({ imageUrl, label }: { imageUrl: string; label: string }) {
-  return (
-    <span className="characterImage">
-      {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
-    </span>
   );
 }

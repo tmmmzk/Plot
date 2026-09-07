@@ -33,15 +33,8 @@
   gap: var(--space-1);
 }
 
-.notificationPrimaryButton {
-  background: var(--text);
-  color: #ffffff;
-}
-
 .notificationAddButton {
   flex: 0 0 auto;
-  background: var(--text);
-  color: #ffffff;
 }
 
 .notificationChannelList {
@@ -114,11 +107,6 @@
   font-weight: 500;
 }
 
-.notificationChannelRow > .actionButton {
-  background: var(--panel);
-  color: var(--text);
-}
-
 .notificationDialog {
   width: min(640px, 100%);
 }
@@ -182,7 +170,7 @@
 }
 
 .notificationSettingsForm .notificationExceptions .formControl {
-  background-color: var(--control);
+  background-color: var(--control-raised);
 }
 
 .notificationExceptions > summary {
@@ -243,7 +231,7 @@
   padding: 0 var(--button-padding-inline-compact);
   border: 0;
   border-radius: var(--button-radius-compact);
-  background: var(--surface-muted);
+  background: var(--control-raised);
   color: var(--text);
   cursor: pointer;
   font-size: 11px;
@@ -268,16 +256,6 @@
 
 .notificationDialogActions.is-end {
   justify-content: flex-end;
-}
-
-.notificationDialogActions .actionButton:not(.notificationPrimaryButton, .notificationDeleteButton) {
-  background: var(--control);
-  color: var(--text);
-}
-
-.notificationDialogActions .notificationDeleteButton {
-  background: var(--danger-fill);
-  color: var(--danger-text);
 }
 
 .notificationEmpty {

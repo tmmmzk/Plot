@@ -150,10 +150,10 @@ def _image(value: Any) -> str:
     return str(value.get("extraLarge") or value.get("large") or value.get("medium") or "").strip()
 
 
-def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, str]]:
+def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
     connection = raw.get("characters") if isinstance(raw.get("characters"), dict) else {}
     edges = connection.get("edges") if isinstance(connection.get("edges"), list) else []
-    characters: list[dict[str, str]] = []
+    characters: list[dict[str, Any]] = []
     for edge in edges:
         if not isinstance(edge, dict):
             continue
@@ -165,33 +165,44 @@ def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, str]]:
             continue
         characters.append(
             {
+                "provider_id": str(node.get("id") or ""),
                 "name": name,
                 "role": str(edge.get("role") or ""),
                 "image_url": _image(node.get("image")),
+                "voice_actor_id": str(voice_actor.get("id") or ""),
                 "voice_actor_name": _name(voice_actor.get("name")),
                 "voice_actor_image_url": _image(voice_actor.get("image")),
+                "voice_actor_language": str(voice_actor.get("languageV2") or ""),
+                "credit_id": "",
+                "episode_count": None,
             }
         )
     return characters[:12]
 
 
-def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, str]]:
+def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, Any]]:
     credits_key = "aggregate_credits" if media_type == "tv" else "credits"
     credits = raw.get(credits_key) if isinstance(raw.get(credits_key), dict) else {}
     cast = credits.get("cast") if isinstance(credits.get("cast"), list) else []
-    characters: list[dict[str, str]] = []
+    characters: list[dict[str, Any]] = []
     for person in cast[:12]:
         if not isinstance(person, dict) or not person.get("name"):
             continue
         roles = person.get("roles") if isinstance(person.get("roles"), list) else []
-        role = str(person.get("character") or (roles[0].get("character") if roles and isinstance(roles[0], dict) else ""))
+        selected_role = roles[0] if roles and isinstance(roles[0], dict) else {}
+        role = str(person.get("character") or selected_role.get("character") or "")
         characters.append(
             {
+                "provider_id": str(person.get("id") or ""),
                 "name": role or str(person["name"]),
-                "role": "MAIN" if len(characters) < 4 else "SUPPORTING",
+                "role": "CAST",
                 "image_url": tmdb_image_url(person.get("profile_path"), "w342"),
+                "voice_actor_id": str(person.get("id") or ""),
                 "voice_actor_name": str(person["name"]),
                 "voice_actor_image_url": "",
+                "voice_actor_language": "",
+                "credit_id": str(person.get("credit_id") or selected_role.get("credit_id") or ""),
+                "episode_count": first_int(selected_role.get("episode_count")),
             }
         )
     return characters

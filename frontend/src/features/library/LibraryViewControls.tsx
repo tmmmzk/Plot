@@ -52,7 +52,7 @@ export function LibraryViewControls({
               <select aria-label="정렬" value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">최근 수정순</option><option value="title">제목순</option><option value="release">출시일순</option><option value="progress">진행률순</option></select>
             </label>
           </div>
-          <ActionButton className="primaryButton libraryFilterDone" onClick={() => setMobileOpen(false)} size="large" type="button">완료</ActionButton>
+          <ActionButton variant="primary" className="libraryFilterDone" onClick={() => setMobileOpen(false)} size="large" type="button">완료</ActionButton>
         </DialogFrame>
       )}
     </>

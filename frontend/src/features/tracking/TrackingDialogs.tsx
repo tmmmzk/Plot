@@ -1,3 +1,4 @@
+import { invalidateTrackingQueries, removeTrackingEntries } from "../../lib/trackingCache";
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -111,7 +112,7 @@ export function TrackingEditDialog({
   entry: LibraryItem;
   initialFocus?: "score" | null;
   onClose: () => void;
-  onDeleted: (entryId: number) => void;
+  onDeleted: (entryIds: number[]) => void;
   onSaved?: (entry: LibraryItem) => void;
   parentEntryId?: number;
   preferences: UserPreferences;
@@ -152,9 +153,7 @@ export function TrackingEditDialog({
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(["library", updated.id], updated);
-      queryClient.invalidateQueries({ queryKey: ["library"] });
-      queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
+      void invalidateTrackingQueries(queryClient, updated.media_id);
       if ((updated.synced_season_count ?? 0) > 0) {
         showToast(`공개된 시즌 ${updated.synced_season_count}개를 일괄 완료했습니다`);
       }
@@ -164,13 +163,11 @@ export function TrackingEditDialog({
   });
   const deleteMutation = useMutation({
     mutationFn: () => deleteLibraryItem(entry.id),
-    onSuccess: () => {
-      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.filter((item) => item.id !== entry.id));
-      queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
-      queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
+    onSuccess: ({ deleted_entry_ids }) => {
+      removeTrackingEntries(queryClient, entry.media_id, deleted_entry_ids);
       onClose();
-      onDeleted(entry.id);
+      onDeleted(deleted_entry_ids);
+      void invalidateTrackingQueries(queryClient, entry.media_id);
     }
   });
   const cancelDelete = () => {
@@ -244,10 +241,8 @@ export function AddTrackingDialog({
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => [...(current ?? []), entry]);
-      queryClient.invalidateQueries({ queryKey: ["library"] });
-      queryClient.removeQueries({ exact: true, queryKey: ["library", entry.id] });
-      queryClient.invalidateQueries({ queryKey: ["media-trackings", entry.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-events", entry.media_id] });
+      queryClient.setQueryData(["library", entry.id], entry);
+      void invalidateTrackingQueries(queryClient, entry.media_id);
       onClose();
       onAdded(entry);
     }
@@ -365,11 +360,11 @@ function TrackingForm({
       {error && <Notice className="formError" state="error">{error}</Notice>}
       <div className="trackingActions">
         {showDelete && (
-          <ActionButton className="deleteButton" disabled={pending} onClick={onDelete} size="large" type="button">
+          <ActionButton variant="danger" className="deleteButton" disabled={pending} onClick={onDelete} size="large" type="button">
             <FontAwesomeIcon icon={faTrashCan} />기록 삭제
           </ActionButton>
         )}
-        <ActionButton className="saveButton" disabled={submitDisabled} loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
+        <ActionButton variant="primary" className="saveButton" disabled={submitDisabled} loading={pending} loadingLabel="저장 중" size="large" type="submit">저장</ActionButton>
       </div>
     </form>
   );

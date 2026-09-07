@@ -1,0 +1,320 @@
+import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useState } from "react";
+
+import { listProviders, updateProvider } from "../../api";
+import { useToast } from "../../components/feedback/Toast";
+import { ActionButton, FormField, Notice, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { getMediaTypeLabel } from "../../lib/media";
+import type { Provider, ProviderPatch } from "../../types";
+
+type CredentialField = { key: string; label: string };
+type LocaleSetting = { options: Array<[string, string]> };
+type ProviderConfiguration = {
+  credentialDescription?: string;
+  credentialFields?: CredentialField[];
+  credentialRequirement?: "all" | "any";
+  helpLink?: { href: string; label: string };
+  locale?: LocaleSetting;
+};
+
+const providerConfigurations: Record<string, ProviderConfiguration> = {
+  tmdb: {
+    credentialDescription: "API 키와 읽기 액세스 토큰 중 하나만을 요구합니다.",
+    credentialFields: [
+      { key: "api_key", label: "API 키" },
+      { key: "access_token", label: "읽기 액세스 토큰" }
+    ],
+    credentialRequirement: "any",
+    helpLink: {
+      href: "https://www.themoviedb.org/settings/api",
+      label: "API 키 발급 및 관리"
+    },
+    locale: {
+      options: [
+        ["ko-KR", "한국어"],
+        ["en-US", "영어"],
+        ["ja-JP", "일본어"]
+      ]
+    }
+  },
+  igdb: {
+    credentialFields: [
+      { key: "client_id", label: "Client ID" },
+      { key: "client_secret", label: "Client Secret" }
+    ],
+    helpLink: {
+      href: "https://dev.twitch.tv/console/apps",
+      label: "API 클라이언트 발급 및 관리"
+    }
+  },
+  "kakao-books": {
+    credentialFields: [{ key: "rest_api_key", label: "REST API 키" }],
+    helpLink: {
+      href: "https://developers.kakao.com/console/app",
+      label: "REST API 키 발급 및 관리"
+    }
+  },
+  "national-library-korea": {
+    credentialFields: [{ key: "cert_key", label: "인증키" }],
+    helpLink: {
+      href: "https://www.nl.go.kr/NL/contents/N31101020000.do",
+      label: "인증키 신청 및 관리"
+    }
+  },
+  "open-library": {
+    locale: {
+      options: [
+        ["en", "영어"],
+        ["ko", "한국어"],
+        ["ja", "일본어"]
+      ]
+    }
+  }
+};
+
+export function ProviderSettings() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const providersQuery = useQuery({
+    queryKey: ["providers"],
+    queryFn: listProviders
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ providerKey, patch }: { providerKey: string; patch: ProviderPatch }) =>
+      updateProvider(providerKey, patch),
+    onMutate: async ({ providerKey, patch }) => {
+      if (patch.enabled === undefined) return undefined;
+      await queryClient.cancelQueries({ queryKey: ["providers"] });
+      const previousProviders = queryClient.getQueryData<Provider[]>(["providers"]);
+      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+        providers?.map((provider) =>
+          provider.provider_key === providerKey ? { ...provider, enabled: patch.enabled! } : provider
+        )
+      );
+      return { previousProviders };
+    },
+    onError: (error, _variables, context) => {
+      if (context?.previousProviders) queryClient.setQueryData(["providers"], context.previousProviders);
+      showToast(error.message || "제공자 설정을 저장하지 못했습니다", "error");
+    },
+    onSuccess: async (updated) => {
+      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+        providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["search"] }),
+        queryClient.invalidateQueries({ queryKey: ["catalog"] }),
+        queryClient.invalidateQueries({ queryKey: ["media-structure"] }),
+        queryClient.invalidateQueries({ queryKey: ["catalog-structure"] }),
+        queryClient.invalidateQueries({ queryKey: ["media-structures"] }),
+        queryClient.invalidateQueries({ queryKey: ["search-source-options"] })
+      ]);
+    }
+  });
+  const pendingProviderKey = updateMutation.isPending ? updateMutation.variables?.providerKey : undefined;
+
+  return (
+    <SettingsSection
+      className="providerSettings"
+      description="검색과 작품 정보를 가져올 외부 서비스를 관리합니다."
+      title="제공자"
+    >
+      {providersQuery.isLoading && <ProvidersSkeleton rows={6} />}
+      {providersQuery.error && <Notice state="error">{providersQuery.error.message}</Notice>}
+      {!!providersQuery.data?.length && (
+        <div className="providerList">
+          {providersQuery.data.map((provider) => (
+            <ProviderSettingsRow
+              key={provider.provider_key}
+              updatesDisabled={updateMutation.isPending}
+              provider={provider}
+              updatePending={pendingProviderKey === provider.provider_key}
+              onUpdate={(patch) =>
+                updateMutation.mutateAsync({
+                  providerKey: provider.provider_key,
+                  patch
+                })
+              }
+            />
+          ))}
+        </div>
+      )}
+    </SettingsSection>
+  );
+}
+
+function ProviderSettingsRow({
+  provider,
+  updatesDisabled,
+  updatePending,
+  onUpdate
+}: {
+  provider: Provider;
+  updatesDisabled: boolean;
+  updatePending: boolean;
+  onUpdate: (patch: ProviderPatch) => Promise<Provider>;
+}) {
+  const configuration = providerConfigurations[provider.provider_key];
+  const credentialFields = configuration?.credentialFields ?? [];
+  const localeOptions = configuration?.locale?.options ?? [];
+  const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
+  const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [expanded, setExpanded] = useState(false);
+  const [locale, setLocale] = useState(currentLocale);
+
+  useEffect(() => setLocale(currentLocale), [currentLocale]);
+
+  const changedCredentialCount = credentialFields.filter((field) => credentials[field.key]?.trim()).length;
+  const hasCredentialChanges = changedCredentialCount > 0;
+  const credentialDraftIsComplete =
+    configuration?.credentialRequirement === "any"
+      ? hasCredentialChanges
+      : changedCredentialCount === credentialFields.length;
+  const hasLocaleChange = Boolean(localeOptions.length && locale !== currentLocale);
+  const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
+  const canSaveCredentials = provider.credentials_configured ? hasCredentialChanges : credentialDraftIsComplete;
+  const runUpdate = (patch: ProviderPatch) => {
+    void onUpdate(patch).catch(() => undefined);
+  };
+  const submitConfiguration = async (event: FormEvent) => {
+    event.preventDefault();
+    const nextCredentials = Object.fromEntries(
+      credentialFields.map((field) => [field.key, credentials[field.key]?.trim() ?? ""]).filter(([, value]) => value)
+    );
+    const patch: ProviderPatch = {};
+    if (Object.keys(nextCredentials).length) patch.credentials = nextCredentials;
+    if (hasLocaleChange) patch.settings = { ...provider.settings, locale };
+    if (!Object.keys(patch).length) return;
+
+    try {
+      await onUpdate(patch);
+      setCredentials({});
+    } catch {
+      // The shared mutation displays the error and keeps the entered values for retry.
+    }
+  };
+
+  return (
+    <article aria-busy={updatePending} className={`providerRow${provider.enabled ? "" : " isDisabled"}`}>
+      <header>
+        <div className="providerIdentity">
+          <strong>{provider.display_name}</strong>
+          <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</span>
+        </div>
+        <div className="providerHeaderActions">
+          {hasConfiguration && (
+            <ActionButton
+              aria-expanded={expanded}
+              className="providerManageButton"
+              disabled={updatesDisabled}
+              onClick={() => setExpanded((value) => !value)}
+              size="compact"
+              variant="raised"
+            >
+              <FontAwesomeIcon icon={faSliders} />
+              {expanded ? "설정 닫기" : "설정"}
+            </ActionButton>
+          )}
+          <Switch
+            checked={provider.enabled}
+            className="providerToggle"
+            disabled={updatesDisabled}
+            label={`${provider.display_name} 활성화`}
+            onChange={(event) => runUpdate({ enabled: event.target.checked })}
+          />
+        </div>
+      </header>
+      {expanded && hasConfiguration && (
+        <form className="providerDetails" onSubmit={submitConfiguration}>
+          {!!localeOptions.length && (
+            <div className="providerLocaleSetting">
+              <FormField label="메타데이터 언어">
+                {(controlId) => (
+                  <select
+                    className="formControl"
+                    disabled={updatesDisabled}
+                    id={controlId}
+                    onChange={(event) => setLocale(event.target.value)}
+                    value={locale}
+                  >
+                    {locale && !localeOptions.some(([value]) => value === locale) && (
+                      <option value={locale}>{locale}</option>
+                    )}
+                    {localeOptions.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </FormField>
+            </div>
+          )}
+          {!!credentialFields.length && (
+            <div className="providerCredentials">
+              <div className="providerCredentialHeading">
+                <strong>인증 정보</strong>
+                {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
+              </div>
+              <div className="providerCredentialFields">
+                {credentialFields.map((field) => (
+                  <FormField key={field.key} label={field.label}>
+                    {(controlId) => (
+                      <input
+                        autoComplete="new-password"
+                        className="formControl"
+                        disabled={updatesDisabled}
+                        id={controlId}
+                        onChange={(event) =>
+                          setCredentials((current) => ({
+                            ...current,
+                            [field.key]: event.target.value
+                          }))
+                        }
+                        placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                        type="password"
+                        value={credentials[field.key] ?? ""}
+                      />
+                    )}
+                  </FormField>
+                ))}
+              </div>
+              {configuration?.helpLink && (
+                <a className="settingsHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                  {configuration.helpLink.label}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                </a>
+              )}
+            </div>
+          )}
+          <div className="providerDetailActions">
+            {provider.credentials_configured && !!credentialFields.length && (
+              <ActionButton
+                disabled={updatesDisabled}
+                onClick={() => runUpdate({ clear_credentials: true })}
+                size="compact"
+                type="button"
+                variant="raised"
+              >
+                <FontAwesomeIcon icon={faTrashCan} />
+                연결 해제
+              </ActionButton>
+            )}
+            <ActionButton
+              disabled={updatesDisabled || (!canSaveCredentials && !hasLocaleChange)}
+              loading={updatePending}
+              loadingLabel="저장 중"
+              size="compact"
+              type="submit"
+              variant="primary"
+            >
+              저장
+            </ActionButton>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}

@@ -1,4 +1,5 @@
 import {
+  faArrowUpRightFromSquare,
   faFloppyDisk,
   faPaperPlane,
   faPenToSquare,
@@ -16,7 +17,7 @@ import {
   listNotificationChannels,
   listNotificationRules,
   testNotificationChannel,
-  updateNotificationChannel,
+  setNotificationEnabled,
   updateNotificationRule
 } from "../../api";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
@@ -53,6 +54,24 @@ type ChannelDraft = {
   password: string;
   fromEmail: string;
   toEmail: string;
+  target: string;
+  eventName: string;
+  roomId: string;
+};
+
+type ConnectionField = {
+  draftKey: keyof ChannelDraft;
+  configKey: string;
+  label: string;
+  placeholder?: string;
+  type?: "text" | "url" | "password";
+  optional?: boolean;
+};
+
+type ProviderConnectionConfiguration = {
+  rows: ConnectionField[][];
+  setupUrl?: string;
+  defaults?: Partial<ChannelDraft>;
 };
 
 type ScheduleDraft = {
@@ -76,21 +95,157 @@ const providerOptions: Array<[NotificationProvider, string]> = [
   ["discord", "Discord"],
   ["telegram", "Telegram"],
   ["slack", "Slack"],
+  ["google-chat", "Google Chat"],
+  ["mattermost", "Mattermost"],
   ["ntfy", "ntfy"],
   ["gotify", "Gotify"],
   ["pushover", "Pushover"],
+  ["pushbullet", "Pushbullet"],
+  ["apprise-api", "Apprise API"],
+  ["bark", "Bark"],
+  ["chanify", "Chanify"],
+  ["guilded", "Guilded"],
+  ["home-assistant", "Home Assistant"],
+  ["ifttt", "IFTTT"],
+  ["matrix", "Matrix"],
+  ["rocket-chat", "Rocket.Chat"],
+  ["synology-chat", "Synology Chat"],
+  ["webex", "Webex"],
   ["email", "이메일"]
 ];
+
+const providerConnectionConfigurations: Partial<Record<NotificationProvider, ProviderConnectionConfiguration>> = {
+  discord: {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "Discord 웹훅 주소", placeholder: "https://discord.com/api/webhooks/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/discord/"
+  },
+  telegram: {
+    rows: [[
+      { draftKey: "botToken", configKey: "bot_token", label: "봇 토큰", placeholder: "BotFather에서 받은 토큰", type: "password" },
+      { draftKey: "chatId", configKey: "chat_id", label: "채팅 ID", placeholder: "예: -1001234567890" }
+    ]],
+    setupUrl: "https://appriseit.com/services/telegram/"
+  },
+  slack: {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "Slack 웹훅 주소", placeholder: "https://hooks.slack.com/services/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/slack/"
+  },
+  "google-chat": {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "Google Chat 웹훅 주소", placeholder: "https://chat.googleapis.com/v1/spaces/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/googlechat/"
+  },
+  mattermost: {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "Mattermost 웹훅 주소", placeholder: "https://mattermost.example.com/hooks/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/mattermost/"
+  },
+  ntfy: {
+    defaults: { serverUrl: "https://ntfy.sh" },
+    rows: [
+      [
+        { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://ntfy.sh", type: "url" },
+        { draftKey: "topic", configKey: "topic", label: "토픽", placeholder: "예: plot_updates" }
+      ],
+      [{ draftKey: "accessToken", configKey: "token", label: "액세스 토큰 (선택)", type: "password", optional: true }]
+    ],
+    setupUrl: "https://appriseit.com/services/ntfy/"
+  },
+  gotify: {
+    rows: [[
+      { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://gotify.example.com", type: "url" },
+      { draftKey: "accessToken", configKey: "token", label: "애플리케이션 토큰", type: "password" }
+    ]],
+    setupUrl: "https://appriseit.com/services/gotify/"
+  },
+  pushover: {
+    rows: [[
+      { draftKey: "userKey", configKey: "user_key", label: "사용자/그룹 키", type: "password" },
+      { draftKey: "appToken", configKey: "app_token", label: "애플리케이션 토큰", type: "password" }
+    ]],
+    setupUrl: "https://appriseit.com/services/pushover/"
+  },
+  pushbullet: {
+    rows: [[{ draftKey: "accessToken", configKey: "token", label: "액세스 토큰", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/pushbullet/"
+  },
+  "apprise-api": {
+    rows: [[
+      { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://notify.example.com", type: "url" },
+      { draftKey: "accessToken", configKey: "token", label: "설정 키", type: "password" }
+    ]],
+    setupUrl: "https://appriseit.com/services/apprise_api/"
+  },
+  bark: {
+    defaults: { serverUrl: "https://api.day.app" },
+    rows: [[
+      { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://api.day.app", type: "url" },
+      { draftKey: "accessToken", configKey: "device_key", label: "기기 키", type: "password" }
+    ]],
+    setupUrl: "https://appriseit.com/services/bark/"
+  },
+  chanify: {
+    rows: [[{ draftKey: "accessToken", configKey: "token", label: "토큰", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/chanify/"
+  },
+  guilded: {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "웹훅 주소", placeholder: "https://media.guilded.gg/webhooks/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/guilded/"
+  },
+  "home-assistant": {
+    rows: [
+      [
+        { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://home.example.com", type: "url" },
+        { draftKey: "accessToken", configKey: "access_token", label: "장기 액세스 토큰", type: "password" }
+      ],
+      [{ draftKey: "target", configKey: "target", label: "전송 대상 (선택)", placeholder: "예: mobile_app_phone", optional: true }]
+    ],
+    setupUrl: "https://appriseit.com/services/homeassistant/"
+  },
+  ifttt: {
+    rows: [[
+      { draftKey: "accessToken", configKey: "webhook_key", label: "웹훅 키", type: "password" },
+      { draftKey: "eventName", configKey: "event", label: "이벤트 이름", placeholder: "예: plot_release" }
+    ]],
+    setupUrl: "https://appriseit.com/services/ifttt/"
+  },
+  matrix: {
+    rows: [
+      [
+        { draftKey: "serverUrl", configKey: "server_url", label: "홈서버 주소", placeholder: "https://matrix.example.com", type: "url" },
+        { draftKey: "accessToken", configKey: "access_token", label: "액세스 토큰", type: "password" }
+      ],
+      [{ draftKey: "roomId", configKey: "room", label: "룸 ID 또는 별칭", placeholder: "예: #plot:matrix.example.com" }]
+    ],
+    setupUrl: "https://appriseit.com/services/matrix/"
+  },
+  "rocket-chat": {
+    rows: [[{ draftKey: "webhookUrl", configKey: "webhook_url", label: "수신 웹훅 주소", placeholder: "https://chat.example.com/hooks/…", type: "password" }]],
+    setupUrl: "https://appriseit.com/services/rocketchat/"
+  },
+  "synology-chat": {
+    rows: [[
+      { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://chat.example.com", type: "url" },
+      { draftKey: "accessToken", configKey: "token", label: "수신 웹훅 토큰", type: "password" }
+    ]],
+    setupUrl: "https://appriseit.com/services/synology_chat/"
+  },
+  webex: {
+    rows: [[
+      { draftKey: "accessToken", configKey: "access_token", label: "봇 액세스 토큰", type: "password" },
+      { draftKey: "roomId", configKey: "room_id", label: "룸 ID" }
+    ]],
+    setupUrl: "https://appriseit.com/services/wxteams/"
+  }
+};
 
 const notificationMediaTypes: NotificationMediaType[] = ["movie", "tv", "anime", "manga", "game", "book"];
 
 function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelDraft {
-  return {
+  const draft: ChannelDraft = {
     name: providerOptions.find(([value]) => value === provider)?.[1] ?? "알림",
     webhookUrl: "",
     botToken: "",
     chatId: "",
-    serverUrl: provider === "ntfy" ? "https://ntfy.sh" : "",
+    serverUrl: "",
     topic: "",
     accessToken: "",
     appToken: "",
@@ -101,21 +256,19 @@ function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelD
     username: "",
     password: "",
     fromEmail: "",
-    toEmail: ""
+    toEmail: "",
+    target: "",
+    eventName: "",
+    roomId: ""
   };
+  return { ...draft, ...providerConnectionConfigurations[provider]?.defaults };
 }
 
 function channelConfig(provider: NotificationProvider, draft: ChannelDraft): Record<string, string | number> {
-  if (provider === "discord") return { webhook_url: draft.webhookUrl.trim() };
-  if (provider === "telegram") {
-    return { bot_token: draft.botToken.trim(), chat_id: draft.chatId.trim() };
+  const connection = providerConnectionConfigurations[provider];
+  if (connection) {
+    return Object.fromEntries(connection.rows.flat().map((field) => [field.configKey, draft[field.draftKey].trim()]));
   }
-  if (provider === "ntfy") {
-    return { server_url: draft.serverUrl.trim(), topic: draft.topic.trim(), token: draft.accessToken.trim() };
-  }
-  if (provider === "slack") return { webhook_url: draft.webhookUrl.trim() };
-  if (provider === "gotify") return { server_url: draft.serverUrl.trim(), token: draft.accessToken.trim() };
-  if (provider === "pushover") return { user_key: draft.userKey.trim(), app_token: draft.appToken.trim() };
   return {
     smtp_host: draft.smtpHost.trim(),
     smtp_port: Number(draft.smtpPort),
@@ -129,12 +282,8 @@ function channelConfig(provider: NotificationProvider, draft: ChannelDraft): Rec
 
 function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDraft) {
   if (!draft.name.trim()) return false;
-  if (provider === "discord") return Boolean(draft.webhookUrl.trim());
-  if (provider === "telegram") return Boolean(draft.chatId.trim()) && Boolean(draft.botToken.trim());
-  if (provider === "ntfy") return Boolean(draft.serverUrl.trim()) && Boolean(draft.topic.trim());
-  if (provider === "slack") return Boolean(draft.webhookUrl.trim());
-  if (provider === "gotify") return Boolean(draft.serverUrl.trim()) && Boolean(draft.accessToken.trim());
-  if (provider === "pushover") return Boolean(draft.userKey.trim()) && Boolean(draft.appToken.trim());
+  const connection = providerConnectionConfigurations[provider];
+  if (connection) return connection.rows.flat().every((field) => field.optional || Boolean(draft[field.draftKey].trim()));
   return Boolean(
     draft.smtpHost.trim()
     && draft.smtpPort.trim()
@@ -210,13 +359,13 @@ export default function NotificationSettings() {
     }
   });
   const toggleMutation = useMutation({
-    mutationFn: async ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) => {
-      const [channel, rule] = await Promise.all([
-        updateNotificationChannel(channelId, { enabled }),
-        ruleId ? updateNotificationRule(ruleId, { enabled }) : Promise.resolve(null)
-      ]);
-      return { channel, rule };
-    },
+    mutationFn: ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) =>
+      setNotificationEnabled(channelId, enabled, ruleId),
+    onError: (error) => showToast(error.message || "알림 상태를 저장하지 못했습니다", "error"),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["notification-channels"] }),
+      queryClient.invalidateQueries({ queryKey: ["notification-rules"] })
+    ]),
     onSuccess: ({ channel, rule }) => {
       queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, channel));
       if (rule) queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
@@ -286,7 +435,7 @@ export default function NotificationSettings() {
       <SettingsSection
         className="notificationListSection"
         headingActions={(
-          <ActionButton className="notificationAddButton" onClick={openCreate} size="compact">
+          <ActionButton variant="primary" className="notificationAddButton" onClick={openCreate} size="compact">
             <FontAwesomeIcon icon={faPlus} />알림 추가
           </ActionButton>
         )}
@@ -359,74 +508,32 @@ function ConnectionFields({
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
-  if (provider === "discord") {
-    return (
-      <div className="notificationConnectionFields singleField">
-        <FormField label="Discord 웹훅 주소">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://discord.com/api/webhooks/…" type="password" value={draft.webhookUrl} />
-        )}</FormField>
-      </div>
-    );
-  }
-  if (provider === "telegram") {
-    return (
-      <div className="notificationConnectionFields">
-        <FormField label="봇 토큰">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, botToken: event.target.value }))} placeholder="BotFather에서 받은 토큰" type="password" value={draft.botToken} />
-        )}</FormField>
-        <FormField label="채팅 ID">{(controlId) => (
-          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, chatId: event.target.value }))} placeholder="예: -1001234567890" value={draft.chatId} />
-        )}</FormField>
-      </div>
-    );
-  }
-  if (provider === "ntfy") {
+  const configuration = providerConnectionConfigurations[provider];
+  if (configuration) {
     return (
       <div className="notificationEmailFields">
-        <div className="notificationConnectionFields">
-          <FormField label="서버 주소">{(controlId) => (
-            <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, serverUrl: event.target.value }))} placeholder="https://ntfy.sh" type="url" value={draft.serverUrl} />
-          )}</FormField>
-          <FormField label="토픽">{(controlId) => (
-            <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, topic: event.target.value }))} placeholder="예: plot_updates" value={draft.topic} />
-          )}</FormField>
-        </div>
-        <FormField label="액세스 토큰 (선택)">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, accessToken: event.target.value }))} type="password" value={draft.accessToken} />
-        )}</FormField>
-      </div>
-    );
-  }
-  if (provider === "slack") {
-    return (
-      <div className="notificationConnectionFields singleField">
-        <FormField label="웹훅 주소">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, webhookUrl: event.target.value }))} placeholder="https://hooks.slack.com/services/…" type="password" value={draft.webhookUrl} />
-        )}</FormField>
-      </div>
-    );
-  }
-  if (provider === "gotify") {
-    return (
-      <div className="notificationConnectionFields">
-        <FormField label="서버 주소">{(controlId) => (
-          <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, serverUrl: event.target.value }))} placeholder="https://gotify.example.com" type="url" value={draft.serverUrl} />
-        )}</FormField>
-        <FormField label="애플리케이션 토큰">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, accessToken: event.target.value }))} type="password" value={draft.accessToken} />
-        )}</FormField>
-      </div>
-    );
-  }
-  if (provider === "pushover") {
-    return (
-      <div className="notificationConnectionFields">
-        <FormField label="사용자/그룹 키">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, userKey: event.target.value }))} type="password" value={draft.userKey} />
-        )}</FormField>
-        <FormField label="애플리케이션 토큰">{(controlId) => (
-          <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, appToken: event.target.value }))} type="password" value={draft.appToken} />
-        )}</FormField>
+        {configuration.rows.map((row, rowIndex) => (
+          <div className={`notificationConnectionFields${row.length === 1 ? " singleField" : ""}`} key={rowIndex}>
+            {row.map((field) => (
+              <FormField label={field.label} key={field.configKey}>{(controlId) => (
+                <input
+                  autoComplete={field.type === "password" ? "new-password" : undefined}
+                  className="formControl"
+                  id={controlId}
+                  onChange={(event) => setDraft((current) => ({ ...current, [field.draftKey]: event.target.value }))}
+                  placeholder={field.placeholder}
+                  type={field.type ?? "text"}
+                  value={draft[field.draftKey]}
+                />
+              )}</FormField>
+            ))}
+          </div>
+        ))}
+        {configuration.setupUrl && (
+          <a className="settingsHelpLink" href={configuration.setupUrl} rel="noreferrer" target="_blank">
+            설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+          </a>
+        )}
       </div>
     );
   }
@@ -461,6 +568,9 @@ function ConnectionFields({
           <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, toEmail: event.target.value }))} type="email" value={draft.toEmail} />
         )}</FormField>
       </div>
+      <a className="settingsHelpLink" href="https://appriseit.com/services/email/" rel="noreferrer" target="_blank">
+        설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+      </a>
     </div>
   );
 }
@@ -496,7 +606,7 @@ function NotificationChannelListItem({
         </div>
         <span className="notificationTimingSummary">{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</span>
       </div>
-      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button">
+      <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button" variant="raised">
         <FontAwesomeIcon icon={faPenToSquare} />관리
       </ActionButton>
     </li>
@@ -534,7 +644,7 @@ function NotificationChannelCreateDialog({
         {error && <Notice state="error">{error}</Notice>}
         <div className="notificationDialogActions is-end">
           <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
-          <ActionButton className="notificationPrimaryButton" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
+          <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
             <FontAwesomeIcon icon={faPlus} />추가
           </ActionButton>
         </div>
@@ -627,14 +737,14 @@ function NotificationChannelDialog({
           ) : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
         {saveError && <Notice state="error">{saveError.message}</Notice>}
         <div className="notificationDialogActions">
-          <ActionButton className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">
+          <ActionButton variant="danger" className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">
             <FontAwesomeIcon icon={faTrashCan} />삭제
           </ActionButton>
           <div>
             <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">
               <FontAwesomeIcon icon={faPaperPlane} />테스트
             </ActionButton>
-            <ActionButton className="notificationPrimaryButton" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
+            <ActionButton variant="primary" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
               <FontAwesomeIcon icon={faFloppyDisk} />저장
             </ActionButton>
           </div>

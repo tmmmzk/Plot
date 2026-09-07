@@ -201,12 +201,12 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
             <p className="settingsMuted">남은 복구 코드 {status.recovery_codes_remaining}개</p>
             <div className="securitySectionActions">
               <ActionButton onClick={() => requestAction({ kind: "recovery-regenerate" })}>복구 코드 재발급</ActionButton>
-              <ActionButton className="dangerButton" onClick={() => requestAction({ kind: "totp-disable" })}>2단계 인증 끄기</ActionButton>
+              <ActionButton variant="danger" onClick={() => requestAction({ kind: "totp-disable" })}>2단계 인증 끄기</ActionButton>
             </div>
           </>
         ) : (
           <div className="securitySectionActions">
-            <ActionButton className="securityPrimaryAction" onClick={() => requestAction({ kind: "totp-setup" })}>인증 앱 설정</ActionButton>
+            <ActionButton variant="primary" onClick={() => requestAction({ kind: "totp-setup" })}>인증 앱 설정</ActionButton>
           </div>
         )}
         {securityQuery.error && <Notice state="error">{securityQuery.error.message}</Notice>}
@@ -214,7 +214,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
 
       <SettingsSection className="securitySettings" description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다." title="패스키">
         <div className="securitySectionActions">
-          <ActionButton className="securityPrimaryAction" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })}>
+          <ActionButton variant="primary" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })}>
             패스키 추가
           </ActionButton>
         </div>
@@ -260,7 +260,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                     {confirmMutation.error && <Notice state="error">{confirmMutation.error.message}</Notice>}
                     <div className="securityDialogActions">
                       <ActionButton data-dialog-close type="button">취소</ActionButton>
-                      <ActionButton className="primaryButton" disabled={!setupCode} loading={confirmMutation.isPending} type="submit">{confirmMutation.isPending ? "확인하는 중" : "설정 완료"}</ActionButton>
+                      <ActionButton variant="primary" disabled={!setupCode} loading={confirmMutation.isPending} type="submit">{confirmMutation.isPending ? "확인하는 중" : "설정 완료"}</ActionButton>
                     </div>
                   </div>
                 </form>
@@ -273,7 +273,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {recoveryMutation.error && <Notice state="error">{recoveryMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="primaryButton" data-dialog-initial-focus loading={recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()}>{recoveryMutation.isPending ? "발급하는 중" : "재발급"}</ActionButton>
+                  <ActionButton variant="primary" data-dialog-initial-focus loading={recoveryMutation.isPending} onClick={() => recoveryMutation.mutate()}>{recoveryMutation.isPending ? "발급하는 중" : "재발급"}</ActionButton>
                 </div>
               </div>
             )}
@@ -287,7 +287,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 <div className="recoveryCodesList">{dialog.codes.map((code) => <code key={code}>{code}</code>)}</div>
                 <div className="securityDialogActions">
                   <ActionButton onClick={() => downloadRecoveryCodes(dialog.codes)} type="button"><FontAwesomeIcon icon={faDownload} />텍스트로 다운로드</ActionButton>
-                  <ActionButton className="primaryButton" data-dialog-close data-dialog-initial-focus type="button">보관 완료</ActionButton>
+                  <ActionButton variant="primary" data-dialog-close data-dialog-initial-focus type="button">보관 완료</ActionButton>
                 </div>
               </div>
             )}
@@ -298,7 +298,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {disableMutation.error && <Notice state="error">{disableMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="dangerButton" data-dialog-initial-focus loading={disableMutation.isPending} onClick={() => disableMutation.mutate()}>{disableMutation.isPending ? "끄는 중" : "2단계 인증 끄기"}</ActionButton>
+                  <ActionButton variant="danger" data-dialog-initial-focus loading={disableMutation.isPending} onClick={() => disableMutation.mutate()}>{disableMutation.isPending ? "끄는 중" : "2단계 인증 끄기"}</ActionButton>
                 </div>
               </div>
             )}
@@ -310,7 +310,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="primaryButton" disabled={!passkeyName.trim()} loading={passkeyMutation.isPending} type="submit">{passkeyMutation.isPending ? "등록하는 중" : "패스키 등록"}</ActionButton>
+                  <ActionButton variant="primary" disabled={!passkeyName.trim()} loading={passkeyMutation.isPending} type="submit">{passkeyMutation.isPending ? "등록하는 중" : "패스키 등록"}</ActionButton>
                 </div>
               </form>
             )}
@@ -321,7 +321,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
                 {passkeyDeleteMutation.error && <Notice state="error">{passkeyDeleteMutation.error.message}</Notice>}
                 <div className="securityDialogActions">
                   <ActionButton data-dialog-close type="button">취소</ActionButton>
-                  <ActionButton className="dangerButton" data-dialog-initial-focus loading={passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(dialog.passkey)}>{passkeyDeleteMutation.isPending ? "삭제하는 중" : "패스키 삭제"}</ActionButton>
+                  <ActionButton variant="danger" data-dialog-initial-focus loading={passkeyDeleteMutation.isPending} onClick={() => passkeyDeleteMutation.mutate(dialog.passkey)}>{passkeyDeleteMutation.isPending ? "삭제하는 중" : "패스키 삭제"}</ActionButton>
                 </div>
               </div>
             )}

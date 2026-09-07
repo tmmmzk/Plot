@@ -95,7 +95,7 @@ TMDB를 활성화하고 자격 증명을 설정하면 `설정 > 일반 > 로그�
 
 TMDB·IGDB와 날짜만 제공하는 일정은 정확한 시각이 없으므로 캘린더에는 날짜만 표시합니다.
 
-사용자는 `설정 > 알림`에서 Discord, Telegram, Slack, ntfy, Gotify, Pushover 또는 SMTP 이메일을 받을 곳으로 추가할 수 있습니다. 받을 곳마다 일정 전 개별 알림이나 하루 일정 요약을 고르고, 특정 작품을 알림에서 제외할 수 있습니다. 정확한 시각이 없는 일정의 개별 알림은 해당 날짜 오전 9시에 발송하며, 개별 알림 시각과 하루 요약 시각은 서버 `TZ` 기준입니다.
+사용자는 `설정 > 알림`에서 Discord, Telegram, Slack, Google Chat, Mattermost, ntfy, Gotify, Pushover, Pushbullet, Apprise API, Bark, Chanify, Guilded, Home Assistant, IFTTT, Matrix, Rocket.Chat, Synology Chat, Webex 또는 SMTP 이메일을 받을 곳으로 추가할 수 있습니다. 받을 곳마다 일정 전 개별 알림이나 하루 일정 요약을 고르고, 특정 작품을 알림에서 제외할 수 있습니다. 정확한 시각이 없는 일정의 개별 알림은 해당 날짜 오전 9시에 발송하며, 개별 알림 시각과 하루 요약 시각은 서버 `TZ` 기준입니다.
 
 연결 정보는 제공자 자격 증명과 같은 서버 키로 암호화되며 API 응답에 원문을 포함하지 않습니다. `notifications` Compose 서비스가 일정을 주기적으로 갱신하고 전송 실패를 재시도하며, 개별 알림은 같은 규칙과 일정 조합을 한 번만, 하루 요약은 같은 규칙과 발송일 조합을 한 번만 전송합니다.
 

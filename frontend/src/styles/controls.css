@@ -13,6 +13,23 @@
   font-weight: 600;
   line-height: 1;
   text-align: center;
+  background: var(--control);
+  color: var(--text);
+}
+
+.actionButton[data-variant="primary"] {
+  background: var(--text);
+  color: var(--text-inverse);
+}
+
+.actionButton[data-variant="raised"] {
+  background: var(--control-raised);
+  color: var(--text);
+}
+
+.actionButton[data-variant="danger"] {
+  background: var(--danger-fill);
+  color: var(--danger-text);
 }
 
 .actionButtonContent {
@@ -266,17 +283,6 @@
   height: 12px;
 }
 
-.providerSkeletonHealth {
-  width: 58px;
-  height: 12px;
-}
-
-.providerSkeletonIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-circle);
-}
-
 .providerSkeletonManage {
   width: 70px;
   height: var(--button-height-compact);
@@ -323,6 +329,21 @@
 
 .authPostersSkeleton .authPosterSelectedItem {
   width: 100%;
+}
+
+.authPosterPickerSkeletonArtwork {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+}
+
+.authPosterPickerSkeletonTitle {
+  width: 78%;
+  height: 12px;
+}
+
+.authPosterPickerSkeletonMeta {
+  width: 44%;
+  height: 10px;
 }
 
 @keyframes loadingIndicatorReveal {
@@ -485,4 +506,29 @@ textarea.formControl {
 
 .switchControl input:disabled + .switchTrack {
   cursor: not-allowed;
+}
+
+.status-in_progress {
+  background: var(--status-progress-fill);
+  color: var(--text-inverse);
+}
+
+.status-planned {
+  background: var(--warning-fill);
+  color: var(--warning-text);
+}
+
+.status-completed {
+  background: var(--success-fill);
+  color: var(--success-text);
+}
+
+.status-paused {
+  background: var(--status-paused-fill);
+  color: var(--status-paused-text);
+}
+
+.status-dropped {
+  background: var(--danger-fill);
+  color: var(--danger-text);
 }

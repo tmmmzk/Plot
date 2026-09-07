@@ -1073,6 +1073,67 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
         self.assertEqual(response.json()["metadata"]["page_count"], 275)
 
+    @patch("apps.media.api.fetch_character_detail")
+    def test_character_detail_returns_provider_profile(self, fetch_character_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={
+                "display_name": "AniList",
+                "enabled": True,
+                "media_types": ["anime"],
+                "capabilities": ["search", "details"],
+            },
+        )
+        fetch_character_detail.return_value = {
+            "provider_key": "anilist",
+            "entity_type": "character",
+            "name": "Hero",
+            "native_name": "勇者",
+            "alternative_names": [
+                {"text": "The Hero", "spoiler": False},
+                {"text": "Secret alias", "spoiler": True},
+            ],
+            "role": "MAIN",
+            "image_url": "https://example.com/hero.jpg",
+            "description": "Description",
+            "gender": "",
+            "birth_date": "",
+            "age": "",
+            "height": "161 cm",
+            "blood_type": "",
+            "episode_count": None,
+            "external_url": "https://anilist.co/character/10",
+            "performer": None,
+            "appearances": [],
+        }
+
+        response = self.client.get("/api/media/characters/detail", {
+            "provider_key": "anilist",
+            "media_id": "1",
+            "media_type": "anime",
+            "character_name": "Hero",
+            "entity_id": "10",
+            "role": "MAIN",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["name"], "Hero")
+        self.assertEqual(response.json()["alternative_names"], [
+            {"text": "The Hero", "spoiler": False},
+            {"text": "Secret alias", "spoiler": True},
+        ])
+        self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
+        fetch_character_detail.assert_called_once_with(
+            "anilist",
+            entity_id="10",
+            media_id="1",
+            media_type="anime",
+            character_name="Hero",
+            role="MAIN",
+            credit_id="",
+            episode_count=None,
+        )
+
     @patch("apps.media.api.fetch_provider_structure")
     def test_catalog_structure_returns_provider_structure(self, fetch_structure):
         fetch_structure.return_value = {

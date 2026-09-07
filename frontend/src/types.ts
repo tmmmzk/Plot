@@ -108,25 +108,39 @@ export type Provider = {
   provider_key: string;
   display_name: string;
   enabled: boolean;
-  priority: number;
   media_types: string[];
-  capabilities: string[];
   settings: Record<string, unknown>;
   credentials_configured: boolean;
-  last_health_status: "unknown" | "healthy" | "unhealthy" | "disabled";
-  last_health_message: string;
-  last_health_checked_at: string | null;
 };
 
 export type ProviderPatch = {
   enabled?: boolean;
-  priority?: number;
   settings?: Record<string, unknown>;
   credentials?: Record<string, unknown>;
   clear_credentials?: boolean;
 };
 
-export type NotificationProvider = "discord" | "telegram" | "email" | "ntfy" | "slack" | "gotify" | "pushover";
+export type NotificationProvider =
+  | "discord"
+  | "telegram"
+  | "email"
+  | "ntfy"
+  | "slack"
+  | "google-chat"
+  | "mattermost"
+  | "gotify"
+  | "pushover"
+  | "pushbullet"
+  | "apprise-api"
+  | "bark"
+  | "chanify"
+  | "guilded"
+  | "home-assistant"
+  | "ifttt"
+  | "matrix"
+  | "rocket-chat"
+  | "synology-chat"
+  | "webex";
 export type NotificationDeliveryMode = "before" | "daily_digest";
 export type NotificationEventKind = "episode" | "release";
 export type NotificationMediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book";
@@ -230,11 +244,69 @@ export type SearchResponse = {
 };
 
 export type CharacterCredit = {
+  provider_id: string;
   name: string;
   role: string;
   image_url: string;
+  voice_actor_id: string;
   voice_actor_name: string;
   voice_actor_image_url: string;
+  voice_actor_language: string;
+  credit_id: string;
+  episode_count: number | null;
+};
+
+export type CharacterPerson = {
+  name: string;
+  native_name: string;
+  image_url: string;
+  description: string;
+  language: string;
+  gender: string;
+  birth_date: string;
+  death_date: string;
+  age: string;
+  home_town: string;
+  blood_type: string;
+  occupations: string[];
+  years_active: string;
+  external_url: string;
+};
+
+export type CharacterAppearance = {
+  provider_id: string;
+  title: string;
+  subtitle: string;
+  media_type: string;
+  role: string;
+  image_url: string;
+  release_year: number | null;
+  external_url: string;
+};
+
+export type CharacterAlternativeName = {
+  text: string;
+  spoiler: boolean;
+};
+
+export type CharacterDetail = {
+  provider_key: string;
+  entity_type: "character" | "cast";
+  name: string;
+  native_name: string;
+  alternative_names: CharacterAlternativeName[];
+  role: string;
+  image_url: string;
+  description: string;
+  gender: string;
+  birth_date: string;
+  age: string;
+  height: string;
+  blood_type: string;
+  episode_count: number | null;
+  external_url: string;
+  performer: CharacterPerson | null;
+  appearances: CharacterAppearance[];
 };
 
 export type MediaMetadata = {

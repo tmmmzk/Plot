@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -17,13 +17,52 @@ DISCORD_WEBHOOK_HOSTS = {
 }
 DISCORD_WEBHOOK_PATH = re.compile(r"^/api(?:/v\d+)?/webhooks/(\d+)/([A-Za-z0-9._-]+)/*$")
 SLACK_WEBHOOK_PATH = re.compile(r"^/services/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/*$")
+GOOGLE_CHAT_WEBHOOK_PATH = re.compile(r"^/v1/spaces/([A-Za-z0-9_-]+)/messages/*$")
 TELEGRAM_BOT_TOKEN = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
 TELEGRAM_CHAT_ID = re.compile(r"^-?\d+(?::-?\d+)?$")
 NTFY_TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 GOTIFY_TOKEN = re.compile(r"^[^\s/]{1,255}$")
 PUSHOVER_KEY = re.compile(r"^[A-Za-z0-9]{30}$")
+PUSHBULLET_TOKEN = re.compile(r"^[^\s/]{20,255}$")
 SMTP_HOST = re.compile(r"^(?:localhost|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)$")
 EMAIL_SECURITY_MODES = {"starttls", "ssl", "none"}
+LEGACY_APPRISE_URL_SCHEMAS = {
+    NotificationChannel.Provider.APPRISE_API: {"apprise", "apprises"},
+    NotificationChannel.Provider.BARK: {"bark", "barks"},
+    NotificationChannel.Provider.CHANIFY: {"chanify"},
+    NotificationChannel.Provider.GUILDED: {"guilded"},
+    NotificationChannel.Provider.HOME_ASSISTANT: {"hassio", "hassios"},
+    NotificationChannel.Provider.IFTTT: {"ifttt"},
+    NotificationChannel.Provider.MATRIX: {"matrix", "matrixs"},
+    NotificationChannel.Provider.ROCKET_CHAT: {"rocket", "rockets"},
+    NotificationChannel.Provider.SYNOLOGY_CHAT: {"synology", "synologys"},
+    NotificationChannel.Provider.WEBEX: {"webex", "wxteams"},
+}
+FRIENDLY_APPRISE_PROVIDERS = frozenset(LEGACY_APPRISE_URL_SCHEMAS)
+APPRISE_PUBLIC_FIELDS = {
+    NotificationChannel.Provider.APPRISE_API: (("server_url",), ("token",)),
+    NotificationChannel.Provider.BARK: (("server_url",), ("device_key",)),
+    NotificationChannel.Provider.CHANIFY: ((), ("token",)),
+    NotificationChannel.Provider.GUILDED: ((), ("webhook_url",)),
+    NotificationChannel.Provider.HOME_ASSISTANT: (("server_url", "target"), ("access_token",)),
+    NotificationChannel.Provider.IFTTT: (("event",), ("webhook_key",)),
+    NotificationChannel.Provider.MATRIX: (("server_url", "room"), ("access_token",)),
+    NotificationChannel.Provider.ROCKET_CHAT: ((), ("webhook_url",)),
+    NotificationChannel.Provider.SYNOLOGY_CHAT: (("server_url",), ("token",)),
+    NotificationChannel.Provider.WEBEX: (("room_id",), ("access_token",)),
+}
+APPRISE_API_TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+CHANIFY_TOKEN = re.compile(r"^[A-Za-z0-9._-]{1,512}$")
+HOME_ASSISTANT_TOKEN = re.compile(
+    r"^(?:[0-9a-f]{8}\.[0-9a-f]{64}|[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$",
+    re.IGNORECASE,
+)
+HOME_ASSISTANT_TARGET = re.compile(r"^[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.,-]+)?$")
+IFTTT_VALUE = re.compile(r"^[A-Za-z0-9_-]{1,255}$")
+MATRIX_ROOM = re.compile(r"^[!#][^\s/]{1,254}$")
+SIMPLE_SECRET = re.compile(r"^[^\s/]{1,2048}$")
+GUILDED_WEBHOOK_PATH = re.compile(r"^/webhooks/([-0-9a-f]+)/([A-Za-z0-9_-]+)/*$", re.IGNORECASE)
+ROCKET_CHAT_WEBHOOK_PATH = re.compile(r"^/hooks/([A-Za-z0-9]+)/([A-Za-z0-9]+)/*$")
 
 
 class NotificationConfigurationError(ValueError):
@@ -79,6 +118,175 @@ def _apprise_query(**extra: str) -> str:
     return urlencode({**extra, "overflow": "truncate", "cto": "5", "rto": "10"})
 
 
+def _destination_label(service: str, destination: str) -> str:
+    prefix = f"{service} · "
+    return f"{prefix}{destination[:160 - len(prefix)]}"
+
+
+def _legacy_apprise_service_config(provider: str, config: dict[str, Any]) -> tuple[dict[str, str], str]:
+    service_url = _text(config, "service_url", 4_096)
+    if urlparse(service_url).scheme.lower() not in LEGACY_APPRISE_URL_SCHEMAS[provider]:
+        raise NotificationConfigurationError("선택한 전송 수단과 Apprise URL이 일치하지 않습니다")
+    _validate_apprise_service_url(service_url)
+    label = NotificationChannel.Provider(provider).label
+    return {"service_url": service_url}, _destination_label(label, "Apprise")
+
+
+def _validate_apprise_service_url(service_url: str) -> None:
+    try:
+        import apprise
+
+        service = apprise.Apprise.instantiate(service_url)
+    except Exception as exc:
+        raise NotificationConfigurationError("Apprise URL이 올바르지 않습니다") from exc
+    if service is None:
+        raise NotificationConfigurationError("Apprise URL이 올바르지 않습니다")
+
+
+def _apprise_server_parts(server_url: str, *, insecure: str, secure: str) -> tuple[str, str, str]:
+    parsed = urlparse(server_url)
+    return (secure if parsed.scheme == "https" else insecure, parsed.netloc, parsed.path.rstrip("/"))
+
+
+def _friendly_apprise_url(provider: str, config: dict[str, str]) -> str:
+    query = _apprise_query()
+    if provider == NotificationChannel.Provider.APPRISE_API:
+        scheme, host, path = _apprise_server_parts(config["server_url"], insecure="apprise", secure="apprises")
+        return f"{scheme}://{host}{path}/{quote(config['token'], safe='')}/?{query}"
+    if provider == NotificationChannel.Provider.BARK:
+        scheme, host, _path = _apprise_server_parts(config["server_url"], insecure="bark", secure="barks")
+        return f"{scheme}://{host}/{quote(config['device_key'], safe='')}?{query}"
+    if provider == NotificationChannel.Provider.CHANIFY:
+        return f"chanify://{quote(config['token'], safe='')}/?{query}"
+    if provider == NotificationChannel.Provider.GUILDED:
+        match = GUILDED_WEBHOOK_PATH.fullmatch(urlparse(config["webhook_url"]).path)
+        if not match:
+            raise NotificationConfigurationError("저장된 Guilded 연결 정보가 올바르지 않습니다")
+        webhook_id, webhook_token = match.groups()
+        return f"guilded://{webhook_id}/{webhook_token}/?{query}"
+    if provider == NotificationChannel.Provider.HOME_ASSISTANT:
+        scheme, host, _path = _apprise_server_parts(config["server_url"], insecure="hassio", secure="hassios")
+        target = f"/{quote(config['target'], safe='')}" if config["target"] else ""
+        return f"{scheme}://{host}/{quote(config['access_token'], safe='')}{target}/?{query}"
+    if provider == NotificationChannel.Provider.IFTTT:
+        return f"ifttt://{quote(config['webhook_key'], safe='')}@{quote(config['event'], safe='')}/?{query}"
+    if provider == NotificationChannel.Provider.MATRIX:
+        scheme, host, _path = _apprise_server_parts(config["server_url"], insecure="matrix", secure="matrixs")
+        matrix_query = _apprise_query(e2ee="no")
+        return (
+            f"{scheme}://{quote(config['access_token'], safe='')}@{host}/"
+            f"{quote(config['room'], safe='')}?{matrix_query}"
+        )
+    if provider == NotificationChannel.Provider.ROCKET_CHAT:
+        parsed = urlparse(config["webhook_url"])
+        match = ROCKET_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        if not match:
+            raise NotificationConfigurationError("저장된 Rocket.Chat 연결 정보가 올바르지 않습니다")
+        webhook = quote("/".join(match.groups()), safe="")
+        scheme = "rockets" if parsed.scheme == "https" else "rocket"
+        return f"{scheme}://{webhook}@{parsed.netloc}/?{query}"
+    if provider == NotificationChannel.Provider.SYNOLOGY_CHAT:
+        scheme, host, path = _apprise_server_parts(config["server_url"], insecure="synology", secure="synologys")
+        return f"{scheme}://{host}/{quote(config['token'], safe='')}{path}/?{query}"
+    if provider == NotificationChannel.Provider.WEBEX:
+        webex_query = _apprise_query(mode="bot")
+        return (
+            f"wxteams://{quote(config['access_token'], safe='')}/"
+            f"{quote(config['room_id'], safe='')}/?{webex_query}"
+        )
+    raise NotificationConfigurationError("지원하지 않는 알림 제공자입니다")
+
+
+def _friendly_apprise_service_config(provider: str, config: dict[str, Any]) -> tuple[dict[str, str], str]:
+    if provider == NotificationChannel.Provider.APPRISE_API:
+        server_url = _server_url(_text(config, "server_url", 2_048), "Apprise API 서버", allow_path=True)
+        token = _text(config, "token", 128)
+        if not APPRISE_API_TOKEN.fullmatch(token):
+            raise NotificationConfigurationError("Apprise API 설정 키가 올바르지 않습니다")
+        normalized = {"server_url": server_url, "token": token}
+        label = _destination_label("Apprise API", str(urlparse(server_url).hostname))
+    elif provider == NotificationChannel.Provider.BARK:
+        server_url = _server_url(_text(config, "server_url", 2_048), "Bark 서버")
+        device_key = _text(config, "device_key", 255)
+        if not SIMPLE_SECRET.fullmatch(device_key):
+            raise NotificationConfigurationError("Bark 기기 키가 올바르지 않습니다")
+        normalized = {"server_url": server_url, "device_key": device_key}
+        label = _destination_label("Bark", f"…{device_key[-6:]}")
+    elif provider == NotificationChannel.Provider.CHANIFY:
+        token = _text(config, "token", 512)
+        if not CHANIFY_TOKEN.fullmatch(token):
+            raise NotificationConfigurationError("Chanify 토큰이 올바르지 않습니다")
+        normalized = {"token": token}
+        label = _destination_label("Chanify", f"…{token[-6:]}")
+    elif provider == NotificationChannel.Provider.GUILDED:
+        webhook_url = _server_url(_text(config, "webhook_url", 2_048), "Guilded 웹훅", allow_path=True)
+        parsed = urlparse(webhook_url)
+        match = GUILDED_WEBHOOK_PATH.fullmatch(parsed.path)
+        if parsed.scheme != "https" or parsed.hostname not in {"guilded.gg", "media.guilded.gg"} or not match:
+            raise NotificationConfigurationError("Guilded 웹훅 주소가 올바르지 않습니다")
+        webhook_id, webhook_token = match.groups()
+        normalized = {"webhook_url": f"https://media.guilded.gg/webhooks/{webhook_id}/{webhook_token}"}
+        label = _destination_label("Guilded", f"…{webhook_id[-6:]}")
+    elif provider == NotificationChannel.Provider.HOME_ASSISTANT:
+        server_url = _server_url(_text(config, "server_url", 2_048), "Home Assistant 서버")
+        access_token = _text(config, "access_token", 2_048)
+        target = _text(config, "target", 255)
+        if not HOME_ASSISTANT_TOKEN.fullmatch(access_token):
+            raise NotificationConfigurationError("Home Assistant 장기 액세스 토큰이 올바르지 않습니다")
+        if target and not HOME_ASSISTANT_TARGET.fullmatch(target):
+            raise NotificationConfigurationError("Home Assistant 전송 대상이 올바르지 않습니다")
+        normalized = {"server_url": server_url, "access_token": access_token, "target": target}
+        label = _destination_label("Home Assistant", target or str(urlparse(server_url).hostname))
+    elif provider == NotificationChannel.Provider.IFTTT:
+        webhook_key = _text(config, "webhook_key", 255)
+        event = _text(config, "event", 255)
+        if not IFTTT_VALUE.fullmatch(webhook_key):
+            raise NotificationConfigurationError("IFTTT 웹훅 키가 올바르지 않습니다")
+        if not IFTTT_VALUE.fullmatch(event):
+            raise NotificationConfigurationError("IFTTT 이벤트 이름이 올바르지 않습니다")
+        normalized = {"webhook_key": webhook_key, "event": event}
+        label = _destination_label("IFTTT", event)
+    elif provider == NotificationChannel.Provider.MATRIX:
+        server_url = _server_url(_text(config, "server_url", 2_048), "Matrix 홈서버")
+        access_token = _text(config, "access_token", 2_048)
+        room = _text(config, "room", 255)
+        if not SIMPLE_SECRET.fullmatch(access_token):
+            raise NotificationConfigurationError("Matrix 액세스 토큰이 올바르지 않습니다")
+        if not MATRIX_ROOM.fullmatch(room):
+            raise NotificationConfigurationError("Matrix 룸 ID 또는 별칭이 올바르지 않습니다")
+        normalized = {"server_url": server_url, "access_token": access_token, "room": room}
+        label = _destination_label("Matrix", room)
+    elif provider == NotificationChannel.Provider.ROCKET_CHAT:
+        webhook_url = _server_url(_text(config, "webhook_url", 2_048), "Rocket.Chat 웹훅", allow_path=True)
+        parsed = urlparse(webhook_url)
+        match = ROCKET_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        if not match:
+            raise NotificationConfigurationError("Rocket.Chat 수신 웹훅 주소가 올바르지 않습니다")
+        normalized = {"webhook_url": webhook_url}
+        label = _destination_label("Rocket.Chat", str(parsed.hostname))
+    elif provider == NotificationChannel.Provider.SYNOLOGY_CHAT:
+        server_url = _server_url(_text(config, "server_url", 2_048), "Synology Chat 서버", allow_path=True)
+        token = _text(config, "token", 2_048)
+        if not SIMPLE_SECRET.fullmatch(token):
+            raise NotificationConfigurationError("Synology Chat 웹훅 토큰이 올바르지 않습니다")
+        normalized = {"server_url": server_url, "token": token}
+        label = _destination_label("Synology Chat", str(urlparse(server_url).hostname))
+    elif provider == NotificationChannel.Provider.WEBEX:
+        access_token = _text(config, "access_token", 2_048)
+        room_id = _text(config, "room_id", 512)
+        if not SIMPLE_SECRET.fullmatch(access_token):
+            raise NotificationConfigurationError("Webex 봇 액세스 토큰이 올바르지 않습니다")
+        if not SIMPLE_SECRET.fullmatch(room_id):
+            raise NotificationConfigurationError("Webex 룸 ID가 올바르지 않습니다")
+        normalized = {"access_token": access_token, "room_id": room_id}
+        label = _destination_label("Webex", f"…{room_id[-6:]}")
+    else:
+        raise NotificationConfigurationError("지원하지 않는 알림 제공자입니다")
+
+    _validate_apprise_service_url(_friendly_apprise_url(provider, normalized))
+    return normalized, label
+
+
 def validate_channel_config(
     provider: str,
     config: dict[str, Any],
@@ -129,6 +337,33 @@ def validate_channel_config(
         normalized = f"https://hooks.slack.com/services/{token_a}/{token_b}/{token_c}"
         return {"webhook_url": normalized}, f"Slack · …{token_c[-6:]}"
 
+    if provider == NotificationChannel.Provider.GOOGLE_CHAT:
+        webhook_url = _text(merged, "webhook_url", 2_048)
+        parsed = urlparse(webhook_url)
+        match = GOOGLE_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        if (
+            parsed.scheme != "https"
+            or (parsed.hostname or "").lower() != "chat.googleapis.com"
+            or not match
+            or set(query) != {"key", "token"}
+            or any(len(values) != 1 or not values[0] for values in query.values())
+        ):
+            raise NotificationConfigurationError("Google Chat 웹훅 주소가 올바르지 않습니다")
+        workspace = match.group(1)
+        key = query["key"][0]
+        token = query["token"][0]
+        normalized = f"https://chat.googleapis.com/v1/spaces/{workspace}/messages?{urlencode({'key': key, 'token': token})}"
+        return {"webhook_url": normalized}, f"Google Chat · {workspace}"
+
+    if provider == NotificationChannel.Provider.MATTERMOST:
+        webhook_url = _server_url(_text(merged, "webhook_url", 2_048), "Mattermost 웹훅", allow_path=True)
+        parsed = urlparse(webhook_url)
+        segments = [segment for segment in parsed.path.split("/") if segment]
+        if len(segments) < 2 or segments[-2] != "hooks" or not GOTIFY_TOKEN.fullmatch(segments[-1]):
+            raise NotificationConfigurationError("Mattermost 웹훅 주소가 올바르지 않습니다")
+        return {"webhook_url": webhook_url}, f"Mattermost · {parsed.hostname}"
+
     if provider == NotificationChannel.Provider.GOTIFY:
         server_url = _server_url(_text(merged, "server_url", 2_048), "Gotify 서버", allow_path=True)
         token = _text(merged, "token", 255)
@@ -144,6 +379,17 @@ def validate_channel_config(
         if not PUSHOVER_KEY.fullmatch(app_token):
             raise NotificationConfigurationError("Pushover 애플리케이션 토큰이 올바르지 않습니다")
         return {"user_key": user_key, "app_token": app_token}, f"Pushover · …{user_key[-6:]}"
+
+    if provider == NotificationChannel.Provider.PUSHBULLET:
+        token = _text(merged, "token", 255)
+        if not PUSHBULLET_TOKEN.fullmatch(token):
+            raise NotificationConfigurationError("Pushbullet 액세스 토큰이 올바르지 않습니다")
+        return {"token": token}, "Pushbullet · 모든 기기"
+
+    if provider in FRIENDLY_APPRISE_PROVIDERS:
+        if set(merged) == {"service_url"}:
+            return _legacy_apprise_service_config(provider, merged)
+        return _friendly_apprise_service_config(provider, merged)
 
     if provider == NotificationChannel.Provider.EMAIL:
         smtp_host = _text(merged, "smtp_host", 253)
@@ -195,6 +441,8 @@ def public_channel_settings(channel: NotificationChannel) -> dict[str, Any]:
         }
     if channel.provider == NotificationChannel.Provider.SLACK:
         return {"webhook_configured": bool(config.get("webhook_url"))}
+    if channel.provider in {NotificationChannel.Provider.GOOGLE_CHAT, NotificationChannel.Provider.MATTERMOST}:
+        return {"webhook_configured": bool(config.get("webhook_url"))}
     if channel.provider == NotificationChannel.Provider.GOTIFY:
         return {
             "server_url": str(config.get("server_url") or ""),
@@ -205,6 +453,15 @@ def public_channel_settings(channel: NotificationChannel) -> dict[str, Any]:
             "user_key_configured": bool(config.get("user_key")),
             "app_token_configured": bool(config.get("app_token")),
         }
+    if channel.provider == NotificationChannel.Provider.PUSHBULLET:
+        return {"token_configured": bool(config.get("token"))}
+    if channel.provider in FRIENDLY_APPRISE_PROVIDERS:
+        if config.get("service_url"):
+            return {"service_url_configured": True}
+        visible_fields, secret_fields = APPRISE_PUBLIC_FIELDS[channel.provider]
+        settings = {key: str(config.get(key) or "") for key in visible_fields}
+        settings.update({f"{key}_configured": bool(config.get(key)) for key in secret_fields})
+        return settings
     if channel.provider == NotificationChannel.Provider.EMAIL:
         return {
             "smtp_host": str(config.get("smtp_host") or ""),
@@ -254,6 +511,28 @@ def build_apprise_url(channel: NotificationChannel) -> str:
         token_a, token_b, token_c = match.groups()
         return f"slack://{token_a}/{token_b}/{token_c}/?{_apprise_query()}"
 
+    if channel.provider == NotificationChannel.Provider.GOOGLE_CHAT:
+        validated, _ = validate_channel_config(channel.provider, config)
+        parsed = urlparse(validated["webhook_url"])
+        match = GOOGLE_CHAT_WEBHOOK_PATH.fullmatch(parsed.path)
+        if not match:
+            raise NotificationConfigurationError("저장된 Google Chat 연결 정보가 올바르지 않습니다")
+        query = parse_qs(parsed.query)
+        return (
+            f"gchat://{match.group(1)}/{quote(query['key'][0], safe='')}/{quote(query['token'][0], safe='')}"
+            f"/?{_apprise_query()}"
+        )
+
+    if channel.provider == NotificationChannel.Provider.MATTERMOST:
+        validated, _ = validate_channel_config(channel.provider, config)
+        parsed = urlparse(validated["webhook_url"])
+        segments = [segment for segment in parsed.path.split("/") if segment]
+        token = segments[-1]
+        base_path = "/".join(quote(segment, safe="") for segment in segments[:-2])
+        target = f"/{base_path}" if base_path else ""
+        schema = "mmosts" if parsed.scheme == "https" else "mmost"
+        return f"{schema}://{parsed.netloc}{target}/{quote(token, safe='')}/?{_apprise_query()}"
+
     if channel.provider == NotificationChannel.Provider.GOTIFY:
         validated, _ = validate_channel_config(channel.provider, config)
         parsed = urlparse(validated["server_url"])
@@ -270,6 +549,16 @@ def build_apprise_url(channel: NotificationChannel) -> str:
             f"pover://{validated['user_key']}@{validated['app_token']}/"
             f"?{_apprise_query()}"
         )
+
+    if channel.provider == NotificationChannel.Provider.PUSHBULLET:
+        validated, _ = validate_channel_config(channel.provider, config)
+        return f"pbul://{quote(validated['token'], safe='')}/?{_apprise_query()}"
+
+    if channel.provider in FRIENDLY_APPRISE_PROVIDERS:
+        validated, _ = validate_channel_config(channel.provider, config)
+        if validated.get("service_url"):
+            return validated["service_url"]
+        return _friendly_apprise_url(channel.provider, validated)
 
     if channel.provider == NotificationChannel.Provider.EMAIL:
         validated, _ = validate_channel_config(channel.provider, config)

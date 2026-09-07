@@ -1,3 +1,4 @@
+import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
@@ -151,9 +152,7 @@ export function PosterCard({
     onSuccess: (updated) => {
       queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
       queryClient.setQueryData(["library", updated.id], updated);
-      queryClient.invalidateQueries({ queryKey: ["library"] });
-      queryClient.invalidateQueries({ queryKey: ["media-trackings", updated.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-events", updated.media_id] });
+      void invalidateTrackingQueries(queryClient, updated.media_id);
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";

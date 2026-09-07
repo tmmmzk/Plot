@@ -509,6 +509,7 @@ class NotificationTests(TestCase):
         self.assertIn("to=viewer%40example.com", email_url)
 
     def test_additional_provider_configs_build_apprise_urls_without_exposing_secrets(self):
+        home_assistant_token = f"01234567.{'a' * 64}"
         cases = [
             (
                 NotificationChannel.Provider.NTFY,
@@ -520,6 +521,23 @@ class NotificationTests(TestCase):
                 NotificationChannel.Provider.SLACK,
                 {"webhook_url": "https://hooks.slack.com/services/T12345678/B12345678/abcdefghijklmnopqrstuvwxyz"},
                 "slack://T12345678/B12345678/abcdefghijklmnopqrstuvwxyz/",
+                {"webhook_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.GOOGLE_CHAT,
+                {
+                    "webhook_url": (
+                        "https://chat.googleapis.com/v1/spaces/AAAAkM/messages"
+                        "?key=AIzaSSjMm-WEfqKqqsHI&token=O7bnyri_WEXKcyFk%3D"
+                    )
+                },
+                "gchat://AAAAkM/AIzaSSjMm-WEfqKqqsHI/O7bnyri_WEXKcyFk%3D/",
+                {"webhook_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.MATTERMOST,
+                {"webhook_url": "https://mattermost.example.com/plot/hooks/abcdefghijklmnopqrstuvwxyz"},
+                "mmosts://mattermost.example.com/plot/abcdefghijklmnopqrstuvwxyz/",
                 {"webhook_configured": True},
             ),
             (
@@ -536,6 +554,88 @@ class NotificationTests(TestCase):
                 },
                 "pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi/",
                 {"user_key_configured": True, "app_token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.PUSHBULLET,
+                {"token": "o.abcdefghijklmnopqrstuvwxyz1234567890"},
+                "pbul://o.abcdefghijklmnopqrstuvwxyz1234567890/",
+                {"token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.APPRISE_API,
+                {"server_url": "https://notify.example.com/api", "token": "plot-token"},
+                "apprises://notify.example.com/api/plot-token/",
+                {"server_url": "https://notify.example.com/api", "token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.BARK,
+                {"server_url": "https://api.day.app", "device_key": "abcdefghijklmnopqrstuvwx"},
+                "barks://api.day.app/abcdefghijklmnopqrstuvwx?",
+                {"server_url": "https://api.day.app", "device_key_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.CHANIFY,
+                {"token": "abcdefghijklmnopqrstuvwx"},
+                "chanify://abcdefghijklmnopqrstuvwx/",
+                {"token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.GUILDED,
+                {"webhook_url": "https://media.guilded.gg/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz"},
+                "guilded://1234567890/abcdefghijklmnopqrstuvwxyz/",
+                {"webhook_url_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.HOME_ASSISTANT,
+                {
+                    "server_url": "https://home.example.com",
+                    "access_token": home_assistant_token,
+                    "target": "mobile_app_phone",
+                },
+                f"hassios://home.example.com/{home_assistant_token}/mobile_app_phone/",
+                {
+                    "server_url": "https://home.example.com",
+                    "target": "mobile_app_phone",
+                    "access_token_configured": True,
+                },
+            ),
+            (
+                NotificationChannel.Provider.IFTTT,
+                {"webhook_key": "abcdefghijklmnopqrstuvwxyz", "event": "plot_release"},
+                "ifttt://abcdefghijklmnopqrstuvwxyz@plot_release/",
+                {"event": "plot_release", "webhook_key_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.MATRIX,
+                {
+                    "server_url": "https://matrix.example.com",
+                    "access_token": "abcdefghijklmnopqrstuvwxyz",
+                    "room": "#plot:matrix.example.com",
+                },
+                "matrixs://abcdefghijklmnopqrstuvwxyz@matrix.example.com/%23plot%3Amatrix.example.com?",
+                {
+                    "server_url": "https://matrix.example.com",
+                    "room": "#plot:matrix.example.com",
+                    "access_token_configured": True,
+                },
+            ),
+            (
+                NotificationChannel.Provider.ROCKET_CHAT,
+                {"webhook_url": "https://chat.example.com/hooks/abcd/12345"},
+                "rockets://abcd%2F12345@chat.example.com/",
+                {"webhook_url_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.SYNOLOGY_CHAT,
+                {"server_url": "https://chat.example.com", "token": "abcdefghijklmnopqrstuvwxyz"},
+                "synologys://chat.example.com/abcdefghijklmnopqrstuvwxyz/",
+                {"server_url": "https://chat.example.com", "token_configured": True},
+            ),
+            (
+                NotificationChannel.Provider.WEBEX,
+                {"access_token": "abcdefghijklmnopqrstuvwxyz", "room_id": "room-id"},
+                "wxteams://abcdefghijklmnopqrstuvwxyz/room-id/",
+                {"room_id": "room-id", "access_token_configured": True},
             ),
         ]
 
@@ -557,10 +657,94 @@ class NotificationTests(TestCase):
         invalid_configs = [
             (NotificationChannel.Provider.NTFY, {"server_url": "https://ntfy.sh", "topic": "bad/topic"}),
             (NotificationChannel.Provider.SLACK, {"webhook_url": "https://example.com/services/T/B/secret"}),
+            (
+                NotificationChannel.Provider.GOOGLE_CHAT,
+                {"webhook_url": "https://example.com/v1/spaces/space/messages?key=key&token=token"},
+            ),
+            (NotificationChannel.Provider.MATTERMOST, {"webhook_url": "https://mattermost.example.com/api/posts"}),
             (NotificationChannel.Provider.GOTIFY, {"server_url": "ftp://gotify.example.com", "token": "secret"}),
             (NotificationChannel.Provider.PUSHOVER, {"user_key": "short", "app_token": "also-short"}),
+            (NotificationChannel.Provider.PUSHBULLET, {"token": "short"}),
+            (
+                NotificationChannel.Provider.BARK,
+                {"server_url": "https://api.day.app", "device_key": "bad/device"},
+            ),
+            (
+                NotificationChannel.Provider.GUILDED,
+                {"webhook_url": "https://example.com/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz"},
+            ),
+            (
+                NotificationChannel.Provider.MATRIX,
+                {
+                    "server_url": "https://matrix.example.com",
+                    "access_token": "abcdefghijklmnopqrstuvwxyz",
+                    "room": "plot:matrix.example.com",
+                },
+            ),
+            (
+                NotificationChannel.Provider.ROCKET_CHAT,
+                {"webhook_url": "https://chat.example.com/api/v1/chat.postMessage"},
+            ),
         ]
 
         for provider, config in invalid_configs:
             with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
                 validate_channel_config(provider, config)
+
+    def test_legacy_apprise_url_config_remains_usable(self):
+        service_url = "barks://api.day.app/abcdefghijklmnopqrstuvwx"
+        config, _label = validate_channel_config(
+            NotificationChannel.Provider.BARK,
+            {"service_url": service_url},
+        )
+        channel = NotificationChannel(
+            user=self.user,
+            name="Legacy Bark",
+            provider=NotificationChannel.Provider.BARK,
+            destination_label="Bark · Apprise",
+        )
+        channel.set_config(config)
+        channel.save()
+
+        self.assertEqual(build_apprise_url(channel), service_url)
+        self.assertEqual(public_channel_settings(channel), {"service_url_configured": True})
+
+    def test_channel_toggle_updates_channel_and_rule_together(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        for enabled in (False, True):
+            response = self.client.post(
+                f"/api/notifications/channels/{channel.id}/enabled",
+                data={"enabled": enabled, "rule_id": rule.id}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            channel.refresh_from_db()
+            rule.refresh_from_db()
+            self.assertEqual(channel.enabled, enabled)
+            self.assertEqual(rule.enabled, enabled)
+
+    def test_channel_toggle_rejects_rule_from_another_channel_without_changes(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        other = self.create_discord_channel()
+        response = self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
+            data={"enabled": False, "rule_id": other.rules.first().id}, content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404)
+        channel.refresh_from_db()
+        self.assertTrue(channel.enabled)
+
+    def test_channel_toggle_rolls_back_channel_if_rule_save_fails(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        with patch.object(NotificationRule, "save", side_effect=RuntimeError("save failed")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    f"/api/notifications/channels/{channel.id}/enabled",
+                    data={"enabled": False, "rule_id": rule.id}, content_type="application/json",
+                )
+        channel.refresh_from_db()
+        self.assertTrue(channel.enabled)

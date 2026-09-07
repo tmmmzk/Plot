@@ -85,7 +85,6 @@
   gap: 12px;
   min-height: 38px;
   margin-bottom: 26px;
-  padding-right: 52px;
 }
 
 .trackingDialog > .dialogHeader,
@@ -94,19 +93,18 @@
 }
 
 .dialogHeader h2 {
+  min-width: 0;
   margin: 0;
   font-size: 22px;
   font-weight: 600;
 }
 
 .dialogClose {
-  position: absolute;
-  top: 24px;
-  right: 24px;
   display: grid;
   flex: 0 0 38px;
   width: 38px;
   height: 38px;
+  margin-left: auto;
   padding: 0;
   place-items: center;
   border: 0;
@@ -141,17 +139,11 @@
 
 .destructiveActionDialog .dialogHeader {
   margin-bottom: 20px;
-  padding-right: 48px;
 }
 
 .destructiveActionDialog .dialogHeader h2 {
   font-size: 20px;
   line-height: 1.4;
-}
-
-.destructiveActionDialog .dialogClose {
-  top: 24px;
-  right: 24px;
 }
 
 .destructiveActionConfirm {
@@ -192,20 +184,15 @@
   line-height: 1.4;
 }
 
-.destructiveActionConfirmActions .actionButton:not(.destructiveActionConfirmButton) {
-  background: var(--control);
-  color: var(--text);
-}
-
-.destructiveActionConfirmButton {
-  background: var(--danger-fill);
-  color: var(--danger-text);
-}
-
 .dialogClose svg {
   display: block;
   width: 15px;
   height: 15px;
+}
+
+.dialogClose:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .synopsisDialog {
@@ -518,11 +505,6 @@
   background-color: var(--control);
 }
 
-.homeLayoutAdd button {
-  background: var(--control);
-  color: var(--black);
-}
-
 .homeLayoutSave {
   width: 100%;
   margin-top: 16px;
@@ -666,11 +648,6 @@
   gap: 8px;
 }
 
-.managedUserDialogActions .actionButton:not(.primaryButton) {
-  background: var(--control);
-  color: var(--text);
-}
-
 .managedUserDialogFooter {
   display: flex;
   align-items: center;
@@ -688,8 +665,6 @@
   justify-self: end;
   width: auto;
   min-width: 92px;
-  background: var(--text);
-  color: #ffffff;
 }
 
 .settingsProfileForm {
@@ -697,11 +672,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 12px;
-}
-
-.settingsProfileForm > button {
-  background: var(--black);
-  color: #ffffff;
 }
 
 .avatarEditor {
@@ -719,12 +689,158 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.avatarActions button {
-  background: var(--control);
-  color: var(--black);
+
+.avatarCropDialog {
+  display: grid;
+  width: min(620px, 100%);
 }
-.avatarActions .avatarRemove {
-  color: var(--danger-text);
+
+.avatarCropViewport {
+  position: relative;
+  display: grid;
+  width: min(420px, 100%);
+  margin: 0 auto;
+  overflow: hidden;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--black);
+  isolation: isolate;
+}
+
+.avatarCropViewport .avatarCropSurface {
+  border-radius: inherit;
+  cursor: grab;
+}
+
+.avatarCropViewport.isDragging .avatarCropSurface {
+  cursor: grabbing;
+}
+
+.avatarCropViewport.isBusy .avatarCropSurface {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.avatarCropSurface:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.avatarCropViewport > .loadingSpinner {
+  z-index: 3;
+  color: var(--text-inverse);
+}
+
+.avatarCropImage {
+  max-width: none;
+  user-select: none;
+}
+
+.avatarCropViewport .avatarCropGuide {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.avatarCropZoom {
+  display: grid;
+  grid-template-columns: auto 32px minmax(0, 1fr) 32px 46px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avatarCropZoomButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--text);
+}
+
+.avatarCropZoomButton svg {
+  width: 11px;
+  height: 11px;
+}
+
+.avatarCropZoomButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.avatarCropZoom input {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.avatarCropZoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.avatarCropZoom input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.avatarCropZoom input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.avatarCropZoom input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.avatarCropZoom input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.avatarCropZoom input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.avatarCropZoom input:disabled {
+  cursor: not-allowed;
+}
+
+.avatarCropZoom output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.avatarCropActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.avatarCropReset {
+  margin-right: auto;
 }
 
 .securitySettings {
@@ -768,22 +884,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.securitySectionActions .actionButton {
-  background: var(--control);
-  color: var(--text);
-}
-
-.securitySectionActions .securityPrimaryAction {
-  background: var(--text);
-  color: #fff;
-}
-
-.securitySectionActions .dangerButton,
-.securityDialog .dangerButton {
-  background: color-mix(in srgb, var(--danger-fill) 58%, var(--panel));
-  color: var(--danger-text);
 }
 
 .securityDialog {
@@ -870,11 +970,6 @@
   justify-content: flex-end;
   gap: 8px;
   padding-top: 4px;
-}
-
-.securityDialogActions .actionButton:not(.primaryButton, .dangerButton) {
-  background: var(--control);
-  color: var(--text);
 }
 
 .totpSetup {
@@ -1063,141 +1158,11 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.dataTransferActions .actionButton {
-  background: var(--control);
-  color: var(--black);
-}
 .cacheClearButton {
   justify-self: start;
-  background: var(--control);
-  color: var(--black);
 }
 .cacheClearButton svg {
   width: 13px;
-}
-
-.providerList {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-.providerRow {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  min-width: 0;
-  padding: 20px 24px;
-  border-radius: var(--radius);
-  background: #ffffff;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.providerRow header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-width: 0;
-}
-
-.providerIdentity {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.providerIdentityLine {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-
-.providerIdentityLine .providerIdentity {
-  flex: 1 1 auto;
-}
-
-.providerIdentity span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.providerHeaderActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 0 0 auto;
-}
-
-.providerHealthState {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.providerHealthState i {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-circle);
-  background: #a4a4a4;
-}
-
-.providerHealthState.health-healthy i {
-  background: #6d8b76;
-}
-.providerHealthState.health-unhealthy i {
-  background: #9c6868;
-}
-.providerHealthState.health-disabled i {
-  background: #b7b7b7;
-}
-
-.providerIconButton,
-.providerManageButton {
-  background: var(--control);
-  color: var(--black);
-}
-
-.providerIconButton {
-  width: var(--button-height-compact);
-  height: var(--button-height-compact);
-  border-radius: var(--button-radius-compact);
-}
-
-.providerDetails {
-  display: grid;
-  gap: 16px;
-  padding-top: 4px;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
-}
-
-.providerControls {
-  display: grid;
-  grid-template-columns: minmax(120px, 180px) minmax(180px, 280px);
-  gap: 12px;
-}
-
-.providerHelpLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  justify-self: start;
-  color: var(--black);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.providerHelpLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .authPosterManageActions,
@@ -1206,18 +1171,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.authPosterManageToggle,
-.authPosterManageActions .actionButton,
-.authPosterPickerDialog .actionButton:not(.primaryButton) {
-  background: var(--control);
-  color: var(--black);
-}
-
-.authPosterManageActions .authPosterClearButton {
-  background: color-mix(in srgb, var(--danger-fill) 58%, var(--panel));
-  color: var(--danger-text);
 }
 
 .authPosterManageBar {
@@ -1270,8 +1223,7 @@
   object-fit: cover;
 }
 
-.authPosterSelectedItem > span,
-.authPosterSelectionMark {
+.authPosterSelectedItem > span {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -1390,10 +1342,6 @@
   text-align: left;
 }
 
-.authPosterPickerChoice:disabled.isSelected {
-  opacity: 0.72;
-}
-
 .authPosterPreview {
   display: grid;
   align-content: start;
@@ -1402,11 +1350,36 @@
 }
 
 .authPosterArtwork {
+  position: relative;
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 10px;
   background: var(--control);
+  box-shadow: 0 0 0 2px transparent;
+}
+
+.authPosterPickerChoice:focus-visible {
+  outline: 0;
+}
+
+.authPosterPickerChoice:focus-visible .authPosterArtwork {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.authPosterSelectionMark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  color: var(--text-inverse);
+  font-size: 11px;
+  pointer-events: none;
 }
 
 .authPosterArtwork img {
@@ -1414,6 +1387,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.authPosterPickerChoice:hover:not(:disabled) .authPosterArtwork img {
+  opacity: 0.94;
 }
 
 .authPosterPreviewCopy {
@@ -1527,7 +1505,22 @@
   grid-column: 1 / -1;
 }
 
-.deleteButton {
-  background: var(--danger-fill);
-  color: var(--danger-text);
+.settingsHelpLink {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.settingsHelpLink:hover {
+  color: var(--text);
+}
+
+.settingsHelpLink svg {
+  width: 11px;
 }

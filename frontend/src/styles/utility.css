@@ -261,15 +261,8 @@
   width: min(220px, 46%);
 }
 
-.providerSettings {
-  display: grid;
-  gap: 20px;
-}
-
 .managedUserAddButton {
   flex: 0 0 auto;
-  background: var(--text);
-  color: #ffffff;
 }
 
 .managedUserList {
@@ -379,63 +372,10 @@
   color: var(--danger-text);
 }
 
-.managedUserRow > .actionButton {
-  background: var(--panel);
-  color: var(--text);
-}
-
 .managedUserProtected {
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-}
-
-.providerRow header strong {
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.providerIdentity span,
-.providerControls .formFieldLabel,
-.providerCredentialFields .formFieldLabel {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.providerControls .formControl,
-.providerCredentialFields .formControl {
-  height: 42px;
-  padding: 0 13px;
-  border-radius: 13px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.providerCredentials {
-  display: grid;
-  gap: 12px;
-}
-
-.providerCredentialFields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.providerCredentialActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.providerCredentialActions .actionButton {
-  border-radius: var(--radius-pill);
-  background: var(--control);
-  color: var(--text);
-  font-weight: 700;
 }
 
 .authScreen,
@@ -607,14 +547,8 @@ body:has(.authScreen) {
   box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
 }
 
-.authScreen .primaryButton {
+.authScreen [data-variant="primary"] {
   margin-top: 4px;
-  background: var(--text);
-  color: #ffffff;
-}
-
-.authScreen .primaryButton:hover:not(:disabled) {
-  background: #2a2a28;
 }
 
 .authModePrompt {
@@ -659,12 +593,9 @@ body:has(.authScreen) {
 }
 .passkeyLoginButton {
   border: 1px solid #d3d5db;
-  background: transparent;
-  color: var(--text);
 }
 .passkeyLoginButton:hover:not(:disabled) {
   border-color: #b9bdc6;
-  background: #eceef1;
 }
 
 .serviceErrorPanel {
@@ -714,11 +645,6 @@ body:has(.authScreen) {
 
 .formStack .formControl:focus {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.primaryButton {
-  background: var(--text);
-  color: #ffffff;
 }
 .toastViewport {
   position: fixed;
