@@ -376,6 +376,8 @@ export type LibraryItem = {
   parent_entry_id: number | null;
   season_title: string;
   season_poster_url: string;
+  has_custom_poster: boolean;
+  has_custom_backdrop: boolean;
   next_release: NextRelease | null;
   synced_season_count?: number;
 } & MediaMetadata;

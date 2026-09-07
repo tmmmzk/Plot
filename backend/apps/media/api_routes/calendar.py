@@ -15,6 +15,7 @@ from ..api import (
     time,
     timedelta,
     timezone,
+    user_artwork_map,
 )
 from . import router
 
@@ -46,8 +47,12 @@ def release_calendar(request, start: date, end: date):
         ).select_related("media")
     )
     events = _deduplicate_release_calendar_events(events)
+    artworks = user_artwork_map(request.user.id, entries)
     return {
-        "events": [release_calendar_event_payload(event, entries[event.media_id]) for event in events],
+        "events": [
+            release_calendar_event_payload(event, entries[event.media_id], artworks.get(event.media_id))
+            for event in events
+        ],
         "stale": stale,
         "refreshed_at": refreshed_at,
         "eligible_media_count": len(entries),

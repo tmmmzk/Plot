@@ -67,6 +67,7 @@ from .images import (
     ImageCacheError,
     ImageSourceError,
     clear_proxy_image_cache,
+    custom_artwork_image_url,
     is_proxy_image_url,
     media_image_url,
     normalize_remote_image_url,
@@ -84,6 +85,7 @@ from .models import (
     ReleaseEvent,
     TrackingEntry,
     TrackingEvent,
+    UserMediaArtwork,
 )
 from .releases import (
     ReleaseScheduleError,
@@ -294,18 +296,48 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
     }
 
 
-def entry_payload(entry: TrackingEntry) -> dict:
+_ARTWORK_UNSET = object()
+
+
+def user_artwork_map(user_id: int, media_ids) -> dict[int, UserMediaArtwork]:
+    return {
+        artwork.media_id: artwork
+        for artwork in UserMediaArtwork.objects.filter(user_id=user_id, media_id__in=set(media_ids))
+    }
+
+
+def _entry_artwork(entry: TrackingEntry, artwork):
+    if artwork is not _ARTWORK_UNSET:
+        return artwork
+    return UserMediaArtwork.objects.filter(user_id=entry.user_id, media_id=entry.media_id).first()
+
+
+def _resolved_artwork_urls(
+    entry: TrackingEntry,
+    source_metadata: dict[str, Any],
+    artwork,
+) -> tuple[str, str]:
+    media = entry.media
+    poster_url = media_image_url(media.id, "poster", media.poster_url)
+    backdrop_source = str(source_metadata.get("backdrop_url") or "")
+    backdrop_url = media_image_url(media.id, "backdrop", backdrop_source) if backdrop_source else ""
+    if artwork is not None:
+        if artwork.poster_revision:
+            poster_url = custom_artwork_image_url(media.id, "poster", artwork.poster_revision)
+        if artwork.backdrop_revision:
+            backdrop_url = custom_artwork_image_url(media.id, "backdrop", artwork.backdrop_revision)
+    return poster_url, backdrop_url
+
+
+def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
     media_metadata = public_image_payload(source_metadata)
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, backdrop_url = _resolved_artwork_urls(entry, source_metadata, artwork)
     next_release = next_release_payload(entry, source_metadata)
-    if source_metadata.get("backdrop_url"):
-        media_metadata["backdrop_url"] = media_image_url(
-            media.id,
-            "backdrop",
-            str(source_metadata["backdrop_url"]),
-        )
+    media_metadata["backdrop_url"] = backdrop_url
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -331,7 +363,7 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "created_at": entry.created_at,
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
-        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "poster_url": poster_url,
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
@@ -339,14 +371,22 @@ def entry_payload(entry: TrackingEntry) -> dict:
         "season_number": entry.season_number,
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "has_custom_poster": bool(artwork and artwork.poster_revision),
+        "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
         "next_release": next_release,
         **media_metadata,
     }
 
 
-def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+def library_summary_payload(
+    entry: TrackingEntry,
+    source_metadata: dict[str, Any] | None = None,
+    artwork=_ARTWORK_UNSET,
+) -> dict[str, Any]:
     media = entry.media
     metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, _ = _resolved_artwork_urls(entry, metadata, artwork)
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -370,7 +410,7 @@ def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any
         "created_at": entry.created_at,
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
-        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "poster_url": poster_url,
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
         "parent_entry_id": entry.parent_entry_id,
@@ -384,8 +424,10 @@ def library_summary_payload(entry: TrackingEntry, source_metadata: dict[str, Any
     }
 
 
-def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry) -> dict[str, Any]:
+def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, _ = _resolved_artwork_urls(entry, summary_metadata_from_media(media), artwork)
     return {
         "id": event.id,
         "entry_id": entry.id,
@@ -394,7 +436,7 @@ def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry) ->
         "title": media.title,
         "media_type": media.media_type,
         "status": entry.status,
-        "poster_url": media_image_url(media.id, "poster", media.poster_url),
+        "poster_url": poster_url,
         "source": event.source,
         "kind": event.kind,
         "season_number": event.season_number,
@@ -530,6 +572,7 @@ def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
 
 
 from .api_routes import router as routes_router
+from .api_routes.artwork import delete_library_artwork, upload_library_artwork
 from .api_routes.calendar import (
     refresh_release_calendar,
     release_calendar,

@@ -84,6 +84,34 @@ class MediaItem(models.Model):
         return super().save(*args, **kwargs)
 
 
+class UserMediaArtwork(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="media_artworks",
+        on_delete=models.CASCADE,
+    )
+    media = models.ForeignKey(
+        MediaItem,
+        related_name="user_artworks",
+        on_delete=models.CASCADE,
+    )
+    poster_revision = models.CharField(max_length=20, blank=True)
+    backdrop_revision = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "media"],
+                name="unique_user_media_artwork",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} - {self.media} artwork"
+
+
 class MediaExternalId(models.Model):
     media = models.ForeignKey(MediaItem, related_name="external_ids", on_delete=models.CASCADE)
     provider = models.SlugField(max_length=80)

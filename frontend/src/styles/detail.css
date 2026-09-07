@@ -319,6 +319,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .heroActions > .heroStatus,
+.heroActions > .artworkEditButton,
 .heroActions > .metadataRefreshButton {
   height: var(--button-height-large);
   min-height: var(--button-height-large);
@@ -333,6 +334,7 @@ button.heroScoreCard.personal:focus-visible {
   white-space: nowrap;
 }
 
+.artworkEditButton,
 .metadataRefreshButton {
   display: grid;
   flex: 0 0 var(--button-height-large);
@@ -347,6 +349,238 @@ button.heroScoreCard.personal:focus-visible {
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+.mediaArtworkDialog {
+  width: min(820px, 100%);
+}
+
+.artworkEditorGrid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(320px, 1.28fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.artworkEditorItem {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.artworkEditorHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.artworkEditorHeading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.artworkEditorHeading span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.artworkEditorPreview {
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.artworkEditorItem.is-poster .artworkEditorPreview {
+  max-width: 224px;
+  aspect-ratio: 2 / 3;
+}
+
+.artworkEditorItem.is-backdrop .artworkEditorPreview {
+  aspect-ratio: 16 / 9;
+}
+
+.artworkEditorPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artworkEditorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.artworkEditorFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.artworkEditorFooter > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.artworkCropHelp {
+  width: min(620px, 100%);
+  margin: 0 auto 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.artworkCropViewport {
+  position: relative;
+  display: grid;
+  width: min(620px, 100%);
+  height: min(460px, 56dvh);
+  margin: 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--black);
+  isolation: isolate;
+}
+
+.artworkCropViewport.is-poster {
+  height: min(520px, 60dvh);
+}
+
+.artworkCropViewport.is-backdrop {
+  height: min(420px, 54dvh);
+}
+
+.artworkCropSurface {
+  cursor: grab;
+}
+
+.artworkCropViewport.isDragging .artworkCropSurface {
+  cursor: grabbing;
+}
+
+.artworkCropViewport.isBusy .artworkCropSurface {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.artworkCropSurface:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.artworkCropViewport > .loadingSpinner {
+  z-index: 3;
+  color: var(--text-inverse);
+}
+
+.artworkCropImage {
+  max-width: none;
+  user-select: none;
+}
+
+.artworkCropGuide {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.artworkCropZoom {
+  display: grid;
+  grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.artworkCropZoom .iconButton {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--control);
+  color: var(--text);
+}
+
+.artworkCropZoom input {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.artworkCropZoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.artworkCropZoom input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.artworkCropZoom input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.artworkCropZoom input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--black);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.artworkCropZoom input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.artworkCropZoom input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.artworkCropZoom output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.artworkCropActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.artworkCropActions > :first-child {
+  margin-right: auto;
 }
 
 .detailStateNotice {
@@ -1861,6 +2095,32 @@ button.heroScoreCard.personal:focus-visible {
 
 @media (max-width: 720px) {
 
+  .artworkEditorGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .artworkEditorItem.is-poster .artworkEditorPreview {
+    max-width: 180px;
+  }
+
+  .artworkEditorFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .artworkEditorFooter .actionButton {
+    align-self: flex-end;
+  }
+
+  .artworkCropViewport.is-poster {
+    height: min(440px, 52dvh);
+  }
+
+  .artworkCropViewport.is-backdrop {
+    height: min(340px, 46dvh);
+  }
+
   .detailSection h2 {
     font-size: 18px;
   }
@@ -2088,6 +2348,23 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 @media (max-width: 520px) {
+  .artworkCropZoom {
+    grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
+  }
+
+  .artworkCropZoom > span:first-child {
+    display: none;
+  }
+
+  .artworkCropActions {
+    flex-wrap: wrap;
+  }
+
+  .artworkCropActions > :first-child {
+    width: 100%;
+    margin-right: 0;
+  }
+
   .detailScreen {
     --detail-card-min-height: 112px;
     --font-size-label: 11px;

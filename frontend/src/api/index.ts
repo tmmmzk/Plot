@@ -366,6 +366,16 @@ export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
 }
 
+export function uploadLibraryArtwork(entryId: number, kind: "poster" | "backdrop", file: File): Promise<LibraryItem> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "POST", body });
+}
+
+export function deleteLibraryArtwork(entryId: number, kind: "poster" | "backdrop"): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "DELETE" });
+}
+
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal): Promise<SearchResponse> {
   const params = new URLSearchParams({ query });
   if (mediaType) {

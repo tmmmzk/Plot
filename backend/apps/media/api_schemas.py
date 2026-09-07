@@ -106,6 +106,8 @@ class LibraryItemOut(Schema):
     season_number: int | None
     season_title: str
     season_poster_url: str
+    has_custom_poster: bool = False
+    has_custom_backdrop: bool = False
     description: str
     backdrop_url: str
     genres: list[str]

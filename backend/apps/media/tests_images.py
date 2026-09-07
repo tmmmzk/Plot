@@ -1,8 +1,11 @@
+import io
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 
 from apps.providers.models import ProviderConfig
@@ -15,7 +18,13 @@ from .images import (
     public_image_url,
     unwrap_proxy_image_url,
 )
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, TrackingEntry, UserMediaArtwork
+
+
+def make_image_bytes(size=(1200, 1800), image_format="PNG") -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", size, (76, 104, 132)).save(output, format=image_format)
+    return output.getvalue()
 
 
 class ImageDeliveryTests(TestCase):
@@ -353,6 +362,145 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(disallowed.status_code, 400)
         self.assertEqual(malformed.status_code, 400)
         self.assertFalse(MediaItem.objects.filter(primary_provider_id="/works/OL101W").exists())
+
+    def test_custom_poster_and_backdrop_are_private_and_restore_to_provider_images(self):
+        poster_source = "https://images.example.com/original-poster.jpg"
+        backdrop_source = "https://images.example.com/original-backdrop.jpg"
+        media = MediaItem.objects.create(
+            media_type="movie",
+            title="Custom Artwork Movie",
+            primary_provider="tmdb",
+            primary_provider_id="artwork-1",
+            poster_url=poster_source,
+            metadata={"normalized": {"backdrop_url": backdrop_source}},
+        )
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+        other_user = get_user_model().objects.create_user(
+            username="other-artwork-user",
+            password="Strong-pass-123",
+        )
+        other_entry = TrackingEntry.objects.create(user=other_user, media=media)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            poster_response = self.client.post(
+                f"/api/media/library/{entry.id}/artwork/poster",
+                data={
+                    "file": SimpleUploadedFile(
+                        "poster.png",
+                        make_image_bytes((2000, 3000)),
+                        content_type="image/png",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            backdrop_response = self.client.post(
+                f"/api/media/library/{entry.id}/artwork/backdrop",
+                data={
+                    "file": SimpleUploadedFile(
+                        "backdrop.png",
+                        make_image_bytes((3200, 1800)),
+                        content_type="image/png",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+
+        self.assertEqual(poster_response.status_code, 200)
+        self.assertEqual(backdrop_response.status_code, 200)
+        payload = backdrop_response.json()
+        self.assertTrue(payload["has_custom_poster"])
+        self.assertTrue(payload["has_custom_backdrop"])
+        self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["poster_url"])
+        self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["backdrop_url"])
+        self.assertEqual(
+            self.client.get("/api/media/library").json()[0]["poster_url"],
+            payload["poster_url"],
+        )
+        self.assertEqual(
+            self.client.get("/api/bootstrap").json()["library"][0]["poster_url"],
+            payload["poster_url"],
+        )
+
+        poster_image = self.client.get(payload["poster_url"])
+        backdrop_image = self.client.get(payload["backdrop_url"])
+        with Image.open(io.BytesIO(b"".join(poster_image.streaming_content))) as stored_poster:
+            self.assertEqual(stored_poster.format, "WEBP")
+            self.assertEqual(stored_poster.size, (1600, 2400))
+        with Image.open(io.BytesIO(b"".join(backdrop_image.streaming_content))) as stored_backdrop:
+            self.assertEqual(stored_backdrop.format, "WEBP")
+            self.assertEqual(stored_backdrop.size, (2560, 1440))
+
+        other_client = Client()
+        other_client.force_login(other_user)
+        other_payload = other_client.get(f"/api/media/library/{other_entry.id}").json()
+        self.assertFalse(other_payload["has_custom_poster"])
+        self.assertFalse(other_payload["has_custom_backdrop"])
+        self.assertNotIn("/custom/", other_payload["poster_url"])
+        self.assertNotIn("/custom/", other_payload["backdrop_url"])
+        self.assertEqual(other_client.get(payload["poster_url"]).status_code, 404)
+
+        media.refresh_from_db()
+        self.assertEqual(media.poster_url, poster_source)
+        self.assertEqual(media.metadata["normalized"]["backdrop_url"], backdrop_source)
+        media.poster_url = "https://images.example.com/refreshed-poster.jpg"
+        media.metadata = {"normalized": {"backdrop_url": "https://images.example.com/refreshed-backdrop.jpg"}}
+        media.save(update_fields=["poster_url", "metadata", "updated_at"])
+        after_provider_refresh = self.client.get(f"/api/media/library/{entry.id}").json()
+        self.assertEqual(after_provider_refresh["poster_url"], payload["poster_url"])
+        self.assertEqual(after_provider_refresh["backdrop_url"], payload["backdrop_url"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            restored_poster = self.client.delete(
+                f"/api/media/library/{entry.id}/artwork/poster",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        restored_payload = restored_poster.json()
+        self.assertFalse(restored_payload["has_custom_poster"])
+        self.assertTrue(restored_payload["has_custom_backdrop"])
+        self.assertNotIn("/custom/", restored_payload["poster_url"])
+        self.assertIn("/custom/", restored_payload["backdrop_url"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            restored_backdrop = self.client.delete(
+                f"/api/media/library/{entry.id}/artwork/backdrop",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        self.assertFalse(restored_backdrop.json()["has_custom_backdrop"])
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
+
+    def test_custom_artwork_rejects_unreadable_images(self):
+        media = MediaItem.objects.create(media_type="book", title="Broken Artwork")
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+
+        response = self.client.post(
+            f"/api/media/library/{entry.id}/artwork/poster",
+            data={"file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
+
+    def test_custom_artwork_keeps_smaller_source_resolution(self):
+        media = MediaItem.objects.create(media_type="book", title="Small Artwork")
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+
+        response = self.client.post(
+            f"/api/media/library/{entry.id}/artwork/poster",
+            data={
+                "file": SimpleUploadedFile(
+                    "small-poster.png",
+                    make_image_bytes((600, 900)),
+                    content_type="image/png",
+                )
+            },
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 200)
+        image_response = self.client.get(response.json()["poster_url"])
+        with Image.open(io.BytesIO(b"".join(image_response.streaming_content))) as stored:
+            self.assertEqual(stored.size, (600, 900))
 
     @patch("apps.media.structures.fetch_provider_structure")
     def test_structure_images_are_proxied(self, fetch_structure):

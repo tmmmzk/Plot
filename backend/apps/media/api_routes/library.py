@@ -37,6 +37,7 @@ from ..api import (
     tracking_snapshot,
     transaction,
     update_media_from_detail,
+    user_artwork_map,
     validate_add_payload,
 )
 from . import router
@@ -44,18 +45,19 @@ from . import router
 
 @router.get("/library", response=list[LibrarySummaryOut], auth=django_auth)
 def library(request):
-    entries = (
+    entries = list(
         TrackingEntry.objects.filter(user=request.user)
         .select_related("media")
         .order_by("media__title", "playthrough", "id")
     )
+    artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))
     metadata_by_media: dict[int, dict[str, Any]] = {}
     payloads = []
     for entry in entries:
         if entry.media_id not in metadata_by_media:
             metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
         source_metadata = metadata_by_media[entry.media_id]
-        payloads.append(library_summary_payload(entry, source_metadata))
+        payloads.append(library_summary_payload(entry, source_metadata, artworks.get(entry.media_id)))
     return payloads
 
 

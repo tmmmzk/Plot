@@ -2,7 +2,7 @@ import { seasonOverview } from "./seasonOverview";
 import { CharacterSection } from "./CharacterSection";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faArrowLeft, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faImages, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,6 +18,7 @@ import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
+import { MediaArtworkDialog } from "./MediaArtworkDialog";
 
 export function DetailScreen({
   entryId,
@@ -38,6 +39,7 @@ export function DetailScreen({
   const { showToast } = useToast();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [artworkOpen, setArtworkOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
@@ -229,6 +231,16 @@ export function DetailScreen({
                 </ActionButton>
               )
             )}
+            {!isSeasonDetail && (
+              <IconButton
+                className="artworkEditButton"
+                label="포스터와 배경 이미지 변경"
+                onClick={() => setArtworkOpen(true)}
+                title="이미지 변경"
+              >
+                <FontAwesomeIcon icon={faImages} />
+              </IconButton>
+            )}
             {isRefreshableProvider(item.provider) && (
               <IconButton
                 className="metadataRefreshButton"
@@ -325,6 +337,7 @@ export function DetailScreen({
           onClose={() => setActivityOpen(false)}
         />
       )}
+      {artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}
       {editingEntry && (
         <TrackingEditDialog
           entry={editingEntry}
