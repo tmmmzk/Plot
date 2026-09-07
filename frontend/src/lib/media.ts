@@ -241,6 +241,13 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   return merged;
 }
 
+export function mergeProviderRaw(
+  searchRaw: Record<string, unknown>,
+  detailRaw?: Record<string, unknown>
+): Record<string, unknown> {
+  return { ...searchRaw, ...(detailRaw ?? {}) };
+}
+
 export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) {
   return getDetailRows({ ...metadata, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
 }

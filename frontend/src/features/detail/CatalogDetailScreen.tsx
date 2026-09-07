@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getCatalogDetail, getCatalogStructure } from "../../api";
-import { getCatalogDetailRows, mergeMediaMetadata, relatedToSearchResult } from "../../lib/media";
+import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw, relatedToSearchResult } from "../../lib/media";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
 import {
   GameTimeToBeatSection,
@@ -61,7 +61,7 @@ export function CatalogDetailScreen({
   const metadata = mergeMediaMetadata(result.metadata, detailQuery.data?.metadata);
   const enrichedResult: SearchResult = {
     ...result,
-    raw: detailQuery.data?.raw ?? result.raw,
+    raw: mergeProviderRaw(result.raw, detailQuery.data?.raw),
     metadata
   };
   const selectedSeason = structureQuery.data?.groups.find((group) => group.id === season);
