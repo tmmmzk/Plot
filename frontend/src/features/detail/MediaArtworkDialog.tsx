@@ -30,7 +30,7 @@ function clamp(value: number, minimum: number, maximum: number) {
 }
 
 function cropWindowSize(viewportWidth: number, viewportHeight: number, aspect: number): Size {
-  const inset = viewportWidth < 440 ? 20 : 36;
+  const inset = viewportWidth < 440 ? 16 : 20;
   const availableWidth = Math.max(1, viewportWidth - inset * 2);
   const availableHeight = Math.max(1, viewportHeight - inset * 2);
   if (availableWidth / availableHeight > aspect) {
