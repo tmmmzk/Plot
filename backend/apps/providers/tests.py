@@ -13,6 +13,7 @@ from .normalization import canonical_total, clean_localized_title, normalize_met
 from .search import (
     ProviderSearchError,
     ProviderSearchResult,
+    fetch_yes24_detail,
     fetch_igdb_detail,
     fetch_open_library_detail,
     fetch_tmdb_detail,
@@ -26,6 +27,7 @@ from .search import (
     search_kakao_books,
     search_national_library_korea,
     search_provider_cached,
+    search_yes24_books,
 )
 from .structure import (
     fetch_anilist_structure,
@@ -195,6 +197,38 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["isbn"], "9780000000001")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 312)
+
+    def test_yes24_metadata_uses_extended_book_fields(self):
+        normalized = normalize_metadata(
+            "yes24",
+            "book",
+            {
+                "author": "Writer, Translator",
+                "publisher": "Press",
+                "isbn13": "9780000000001",
+                "publishDate": "2024-02-03",
+                "itemStatus": "판매중",
+                "itemFormat": "152*225mm",
+                "pages": 584,
+                "starScore": 9.4,
+                "contentDetail": {
+                    "bookIntroduction": "Introduction",
+                    "bookSummary": "Synopsis",
+                },
+            },
+        )
+        self.assertEqual(normalized["description"], "Synopsis")
+        self.assertEqual(normalized["creators"], ["Writer", "Translator"])
+        self.assertEqual(normalized["publishers"], ["Press"])
+        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["release_date"], "2024-02-03")
+        self.assertEqual(normalized["page_count"], 584)
+        self.assertEqual(normalized["average_score"], 9.4)
+        self.assertEqual(canonical_total("book", normalized), 584)
+
+    def test_yes24_zero_score_is_treated_as_missing(self):
+        normalized = normalize_metadata("yes24", "book", {"starScore": 0})
+        self.assertIsNone(normalized["average_score"])
 
     def test_igdb_platforms_companies_and_artwork(self):
         normalized = normalize_metadata(
@@ -691,10 +725,105 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(result.year, 2024)
         self.assertEqual(stub_params := client.return_value.calls[0][2]["params"]["cert_key"], "key")
 
+    @patch("apps.providers.search.client")
+    def test_yes24_search_requests_and_maps_extended_book_data(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        client.return_value = StubClient(
+            {
+                "success": True,
+                "data": {
+                    "items": [
+                        {
+                            "itemId": 12345678,
+                            "title": "Book",
+                            "author": "Writer",
+                            "publisher": "Press",
+                            "publishDate": "2024-02-03",
+                            "pages": 584,
+                            "cover": "https://image.yes24.com/goods/12345678/L",
+                            "link": "https://www.yes24.com/product/goods/12345678",
+                            "contentDetail": {"bookSummary": "Synopsis"},
+                        }
+                    ]
+                },
+            }
+        )
+
+        result = search_yes24_books(provider, "Book")[0]
+
+        self.assertEqual(result.provider_id, "12345678")
+        self.assertEqual(result.subtitle, "Writer")
+        self.assertEqual(result.year, 2024)
+        self.assertEqual(result.total, 584)
+        self.assertEqual(result.raw["contentDetail"]["bookSummary"], "Synopsis")
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/goods/itemList"))
+        self.assertEqual(
+            call[2]["params"],
+            {"query": "Book", "category": "BOOK", "page": 1, "pageSize": 10, "detail": "Y"},
+        )
+        self.assertEqual(call[2]["headers"], {"X-Api-Key": "key"})
+
+    @patch("apps.providers.search.client")
+    def test_yes24_search_returns_empty_for_no_results(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        stub = StubClient()
+        stub.responses.append(httpx.Response(
+            404,
+            request=httpx.Request("GET", "https://apis.yes24.com/v1/goods/itemList"),
+            json={"success": False, "errorCode": "SEARCH_001", "message": "검색 결과가 없습니다."},
+        ))
+        client.return_value = stub
+
+        self.assertEqual(search_yes24_books(provider, "Unknown book"), [])
+
+    @patch("apps.providers.search.client")
+    def test_yes24_search_preserves_other_http_errors(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        for status, content in [
+            (401, b'{"errorCode": "AUTH_002"}'),
+            (429, b'{"errorCode": "RATE_LIMIT"}'),
+            (500, b'{"errorCode": "SEARCH_001"}'),
+            (404, b'{"errorCode": "UNKNOWN"}'),
+            (404, b'<html>Not found</html>'),
+        ]:
+            with self.subTest(status=status, content=content):
+                stub = StubClient()
+                stub.responses.append(httpx.Response(
+                    status,
+                    request=httpx.Request("GET", "https://apis.yes24.com/v1/goods/itemList"),
+                    content=content,
+                ))
+                client.return_value = stub
+
+                with self.assertRaises(httpx.HTTPStatusError):
+                    search_yes24_books(provider, "Book")
+
+    @patch("apps.providers.search.client")
+    def test_yes24_detail_uses_item_id_and_requests_extended_data(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        client.return_value = StubClient(
+            {
+                "success": True,
+                "data": {"items": [{"itemId": 12345678, "title": "Book", "pages": 584}]},
+            }
+        )
+
+        detail = fetch_yes24_detail(provider, "12345678")
+
+        self.assertEqual(detail["pages"], 584)
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/goods/itemDetail"))
+        self.assertEqual(
+            call[2]["params"],
+            {"searchType": "ItemId", "query": "12345678", "detail": "Y"},
+        )
+
     def test_keyless_and_certification_key_provider_requirements(self):
         self.assertEqual(missing_required_credentials(self.provider("anilist", ["anime"])), "")
         self.assertEqual(missing_required_credentials(self.provider("open-library", ["book"])), "")
         self.assertIn("certification key", missing_required_credentials(self.provider("national-library-korea", ["book"])))
+        self.assertIn("API key", missing_required_credentials(self.provider("yes24", ["book"])))
 
     @patch("apps.providers.search.client")
     def test_tmdb_detail_uses_series_details_and_aggregate_credits(self, client):

@@ -40,6 +40,13 @@ BUILTIN_PROVIDERS = (
         default_settings={"locale": "ko-KR"},
     ),
     ProviderDefinition(
+        key="yes24",
+        display_name="YES24",
+        media_types=("book",),
+        capabilities=("search", "details", "covers"),
+        default_settings={"locale": "ko-KR"},
+    ),
+    ProviderDefinition(
         key="open-library",
         display_name="Open Library",
         media_types=("book",),

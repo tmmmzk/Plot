@@ -56,6 +56,13 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
       label: "REST API 키 발급 및 관리"
     }
   },
+  yes24: {
+    credentialFields: [{ key: "api_key", label: "API 키" }],
+    helpLink: {
+      href: "https://developers.yes24.com/",
+      label: "API 키 발급 및 관리"
+    }
+  },
   "national-library-korea": {
     credentialFields: [{ key: "cert_key", label: "인증키" }],
     helpLink: {

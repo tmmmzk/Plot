@@ -82,8 +82,11 @@ docker compose ps
 | AniList | 애니메이션, 만화 | 없음 |
 | IGDB | 게임 | Client ID와 Client Secret 또는 액세스 토큰 |
 | Kakao Books | 도서 | REST API 키 |
+| YES24 | 도서 | API 키 |
 | Open Library | 도서 | 없음 |
 | 국립중앙도서관 | 도서 | 인증키 |
+
+`설정 > 검색 소스`에서 만화 검색에 Kakao Books와 YES24의 도서 검색 결과를 포함할 수 있습니다.
 
 제공자는 개별적으로 끄거나 우선순위를 변경할 수 있으며, 새로고침 버튼으로 현재 연결 상태를 확인할 수 있습니다.
 

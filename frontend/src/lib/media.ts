@@ -132,6 +132,7 @@ export const providerNames: Record<string, string> = {
   anilist: "AniList",
   igdb: "IGDB",
   "kakao-books": "Kakao Books",
+  yes24: "YES24",
   "naver-books": "Naver Books",
   "open-library": "Open Library",
   "national-library-korea": "국립중앙도서관"
@@ -284,7 +285,7 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
 }
 
 export function isRefreshableProvider(provider: string) {
-  return ["anilist", "tmdb", "open-library", "igdb"].includes(provider);
+  return ["anilist", "tmdb", "open-library", "igdb", "yes24"].includes(provider);
 }
 
 export function getRelationLabel(relation: string) {

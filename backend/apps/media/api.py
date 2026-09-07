@@ -151,7 +151,7 @@ def metadata_age_seconds(value: Any) -> float | None:
 
 
 def needs_detail_enrichment(media: MediaItem) -> bool:
-    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb"}:
+    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24"}:
         return False
     if not media.primary_provider_id:
         return False
@@ -209,6 +209,11 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         image_id = str(cover.get("image_id") or "")
         poster_url = f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
         title = str(detail.get("name") or "")
+    elif media.primary_provider == "yes24":
+        poster_url = str(detail.get("cover") or "").strip()
+        title = str(detail.get("title") or "").strip()
+        original_title = str(detail.get("author") or "").strip()
+        metadata["external_url"] = metadata.get("external_url") or str(detail.get("link") or "").strip()
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:

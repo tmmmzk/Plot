@@ -194,6 +194,7 @@ PLOT_IMAGE_ALLOWED_HOSTS = [
     "covers.openlibrary.org",
     "search1.kakaocdn.net",
     "search2.kakaocdn.net",
+    "image.yes24.com",
     "shopping-phinf.pstatic.net",
     "nl.go.kr",
     "*.nl.go.kr",
