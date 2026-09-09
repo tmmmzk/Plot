@@ -132,7 +132,7 @@
 }
 
 .settingsTabs button:hover {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgb(var(--panel-rgb) / 0.62);
   color: var(--text);
 }
 
@@ -285,7 +285,7 @@
 }
 
 .managedUserRow.isInactive {
-  background: color-mix(in srgb, var(--surface-subtle) 72%, #ffffff);
+  background: color-mix(in srgb, var(--surface-subtle) 72%, var(--panel));
 }
 
 .managedUserAvatar {
@@ -359,11 +359,11 @@
 
 .managedUserBadge.role-owner {
   background: var(--text);
-  color: #ffffff;
+  color: var(--panel);
 }
 
 .managedUserBadge.role-admin {
-  background: color-mix(in srgb, var(--accent) 14%, #ffffff);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
   color: var(--accent-strong);
 }
 
@@ -511,7 +511,7 @@ body:has(.authScreen) {
   width: min(420px, 100%);
   padding: 32px;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgb(var(--panel-rgb) / 0.78);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.82),
     0 30px 80px rgba(0, 0, 0, 0.32);
@@ -588,7 +588,7 @@ body:has(.authScreen) {
 .authDivider::after {
   flex: 1;
   height: 1px;
-  background: #d9dbe0;
+  background: var(--media-placeholder);
   content: "";
 }
 .passkeyLoginButton {
@@ -637,7 +637,7 @@ body:has(.authScreen) {
 .formStack .formControl {
   min-height: 48px;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgb(var(--panel-rgb) / 0.72);
   box-shadow:
     inset 0 0 0 1px rgba(23, 23, 22, 0.075),
     0 4px 14px rgba(44, 49, 66, 0.035);

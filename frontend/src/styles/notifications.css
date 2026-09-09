@@ -57,7 +57,7 @@
 }
 
 .notificationChannelRow.isInactive {
-  background: color-mix(in srgb, var(--surface-subtle) 72%, #ffffff);
+  background: color-mix(in srgb, var(--surface-subtle) 72%, var(--panel));
 }
 
 .notificationChannelIdentity {

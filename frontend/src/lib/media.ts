@@ -60,6 +60,7 @@ export const statusLabels: Record<TrackingStatus, string> = {
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
 
 export const defaultPreferences: UserPreferences = {
+  theme: "system",
   search_sources: {},
   date_format: "yyyy-mm-dd",
   time_format: "24h",

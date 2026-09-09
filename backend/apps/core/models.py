@@ -17,6 +17,11 @@ def default_webauthn_user_handle() -> str:
 
 
 class UserPreferences(models.Model):
+    class Theme(models.TextChoices):
+        SYSTEM = "system", "System"
+        LIGHT = "light", "Light"
+        DARK = "dark", "Dark"
+
     class DateFormat(models.TextChoices):
         ISO = "yyyy-mm-dd", "YYYY-MM-DD"
         DOT = "yyyy.mm.dd", "YYYY.MM.DD"
@@ -54,6 +59,7 @@ class UserPreferences(models.Model):
         related_name="plot_preferences",
         on_delete=models.CASCADE,
     )
+    theme = models.CharField(max_length=6, choices=Theme.choices, default=Theme.SYSTEM)
     date_format = models.CharField(max_length=20, choices=DateFormat.choices, default=DateFormat.ISO)
     time_format = models.CharField(max_length=4, choices=TimeFormat.choices, default=TimeFormat.HOUR_24)
     week_starts_on = models.CharField(max_length=10, choices=WeekStartsOn.choices, default=WeekStartsOn.MONDAY)

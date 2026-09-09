@@ -1,5 +1,5 @@
 .workspace.hasHomeBackground {
-  background: #ffffff;
+  background: var(--panel);
   isolation: isolate;
 }
 
@@ -49,13 +49,13 @@
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(255, 255, 255, 0.04) 15%,
-    rgba(255, 255, 255, 0.24) 30%,
-    rgba(255, 255, 255, 0.57) 45%,
-    rgba(255, 255, 255, 0.82) 60%,
-    rgba(255, 255, 255, 0.95) 76%,
-    rgba(255, 255, 255, 0.99) 90%,
-    #ffffff 100%
+    rgb(var(--panel-rgb) / 0.04) 15%,
+    rgb(var(--panel-rgb) / 0.24) 30%,
+    rgb(var(--panel-rgb) / 0.57) 45%,
+    rgb(var(--panel-rgb) / 0.82) 60%,
+    rgb(var(--panel-rgb) / 0.95) 76%,
+    rgb(var(--panel-rgb) / 0.99) 90%,
+    var(--panel) 100%
   );
 }
 

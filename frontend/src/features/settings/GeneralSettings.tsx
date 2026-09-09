@@ -21,6 +21,12 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
       <SettingsSection className="displaySettingsSection" title="표시">
         <div className="settingsRows">
           <SettingsSelectRow
+            label="테마"
+            value={preferences.theme ?? "system"}
+            onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
+            options={[["system", "시스템 설정"], ["light", "라이트"], ["dark", "다크"]]}
+          />
+          <SettingsSelectRow
             label="날짜 형식"
             value={preferences.date_format}
             onChange={(value) => patchPreferences({ date_format: value as UserPreferences["date_format"] })}
