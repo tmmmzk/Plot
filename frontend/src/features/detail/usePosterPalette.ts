@@ -1,10 +1,24 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
-type Palette = { background: string; foreground: string };
-type GenreStyle = CSSProperties & { "--genre-background": string; "--genre-foreground": string };
+type Palette = { background: string; foreground: string; darkBackground: string; darkForeground: string };
+type GenreStyle = CSSProperties & {
+  "--genre-background": string;
+  "--genre-foreground": string;
+  "--genre-dark-background": string;
+  "--genre-dark-foreground": string;
+};
 
 const paletteCache = new Map<string, Palette>();
-const neutralPalette: Palette = { background: "hsl(0 0% 92%)", foreground: "hsl(0 0% 26%)" };
+function paletteForHue(hue: number, saturation: number): Palette {
+  return {
+    background: `hsl(${hue} ${saturation}% 92%)`,
+    foreground: `hsl(${hue} ${saturation}% 26%)`,
+    darkBackground: `hsl(${hue} ${Math.min(saturation, 24)}% 20%)`,
+    darkForeground: `hsl(${hue} ${Math.min(saturation, 40)}% 76%)`
+  };
+}
+
+const neutralPalette = paletteForHue(0, 0);
 
 // Group nearby hues so a broad area wins over a small, highly saturated logo or highlight.
 export function selectPosterPalette(pixels: Uint8ClampedArray): Palette {
@@ -55,11 +69,8 @@ export function selectPosterPalette(pixels: Uint8ClampedArray): Palette {
   }
   hue = (Math.round(hue / weight) + 360) % 360;
   saturation = Math.round(Math.min(55, saturation / weight * 100));
-  // A light tint and dark text keep contrast above 4.5:1 across every hue.
-  return {
-    background: `hsl(${hue} ${saturation}% 92%)`,
-    foreground: `hsl(${hue} ${saturation}% 26%)`
-  };
+  // Keep the poster hue in both themes, with subdued dark fills and readable tinted text.
+  return paletteForHue(hue, saturation);
 }
 
 export function usePosterPalette(source: string): GenreStyle | undefined {
@@ -99,5 +110,10 @@ export function usePosterPalette(source: string): GenreStyle | undefined {
   }, [source]);
 
   const palette = result?.source === source ? result.palette : paletteCache.get(source);
-  return palette ? { "--genre-background": palette.background, "--genre-foreground": palette.foreground } : undefined;
+  return palette ? {
+    "--genre-background": palette.background,
+    "--genre-foreground": palette.foreground,
+    "--genre-dark-background": palette.darkBackground,
+    "--genre-dark-foreground": palette.darkForeground
+  } : undefined;
 }
