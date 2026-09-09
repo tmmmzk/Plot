@@ -77,6 +77,7 @@ class UserPreferences(models.Model):
         default=RelatedLinkBehavior.INTERNAL,
     )
     avatar_data_url = models.TextField(blank=True)
+    home_background_revision = models.CharField(max_length=20, blank=True)
     home_sections = models.JSONField(default=default_home_sections, blank=True)
     search_sources = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

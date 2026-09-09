@@ -105,6 +105,16 @@ export function deleteAvatar(): Promise<UserPreferences> {
   return apiFetch<UserPreferences>("/api/auth/avatar", { method: "DELETE" });
 }
 
+export function uploadHomeBackground(file: File): Promise<UserPreferences> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<UserPreferences>("/api/auth/home-background", { method: "POST", body });
+}
+
+export function deleteHomeBackground(): Promise<UserPreferences> {
+  return apiFetch<UserPreferences>("/api/auth/home-background", { method: "DELETE" });
+}
+
 export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/auth/change-password", {
     method: "POST",

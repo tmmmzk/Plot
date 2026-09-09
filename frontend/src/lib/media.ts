@@ -72,6 +72,7 @@ export const defaultPreferences: UserPreferences = {
   duplicate_display: "latest",
   related_link_behavior: "internal",
   avatar_data_url: "",
+  home_background_url: "",
   home_sections: [
     { key: "in_progress", limit: 12 },
     { key: "planned", limit: 12 },

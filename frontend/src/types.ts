@@ -68,6 +68,7 @@ export type UserPreferences = {
   duplicate_display: "latest" | "all";
   related_link_behavior: "internal" | "external";
   avatar_data_url: string;
+  home_background_url: string;
   home_sections: HomeSectionPreference[];
 };
 

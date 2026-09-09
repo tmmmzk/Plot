@@ -1,7 +1,14 @@
 from django.contrib import admin
 from django.urls import path
 
-from apps.media.images import auth_poster_image, media_image, media_season_image, proxy_image, user_media_artwork_image
+from apps.media.images import (
+    auth_poster_image,
+    media_image,
+    media_season_image,
+    proxy_image,
+    user_home_background_image,
+    user_media_artwork_image,
+)
 
 from .api import api
 
@@ -23,6 +30,11 @@ urlpatterns = [
         "images/media/<int:media_id>/custom/<str:kind>/<str:revision>",
         user_media_artwork_image,
         name="user-media-artwork-image",
+    ),
+    path(
+        "images/home-background/<str:revision>",
+        user_home_background_image,
+        name="user-home-background-image",
     ),
     path(
         "images/media/<int:media_id>/<str:kind>/<str:revision>",

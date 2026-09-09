@@ -29,12 +29,14 @@ from django.views.decorators.http import require_GET
 from apps.providers.normalization import normalize_metadata
 
 from .models import MediaItem, TrackingEntry, UserMediaArtwork
+from .home_luminance import dither_luminance as dither_home_background
 
 logger = logging.getLogger(__name__)
 
 IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
 IMAGE_PROXY_PREFIX = "/images/proxy/"
 AUTH_POSTER_PREFIX = "/images/auth-posters/"
+HOME_BACKGROUND_PREFIX = "/images/home-background/"
 TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 TMDB_POSTER_PATH_PATTERN = re.compile(r"^/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 IMAGE_URL_FIELDS = {
@@ -59,6 +61,7 @@ CUSTOM_ARTWORK_SIZES = {
     "backdrop": (2560, 1440),
 }
 CUSTOM_ARTWORK_FORMATS = {"JPEG", "PNG", "WEBP"}
+HOME_BACKGROUND_SIZE = (1280, 640)
 UPSTREAM_HEADERS = {
     "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.8",
     "User-Agent": "Plot-Image-Proxy/1.0",
@@ -177,6 +180,12 @@ def custom_artwork_image_url(media_id: int, kind: str, revision: str) -> str:
     if kind not in CUSTOM_ARTWORK_KINDS or not re.fullmatch(r"[0-9a-f]{20}", revision):
         return ""
     return f"/images/media/{media_id}/custom/{kind}/{revision}"
+
+
+def home_background_image_url(revision: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return ""
+    return f"{HOME_BACKGROUND_PREFIX}{revision}"
 
 
 def season_image_url(media_id: int, season_number: int | None, source_url: str) -> str:
@@ -441,6 +450,10 @@ def _custom_artwork_directory(user_id: int, media_id: int) -> Path:
     return _image_root() / "permanent" / "users" / str(user_id) / "media" / str(media_id)
 
 
+def _home_background_directory(user_id: int) -> Path:
+    return _image_root() / "permanent" / "users" / str(user_id) / "home"
+
+
 def _auth_poster_directory() -> Path:
     return _image_root() / "permanent" / "auth-posters"
 
@@ -568,6 +581,107 @@ def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -
     files = _matching_files(_custom_artwork_directory(user_id, media_id), f"{kind}-{revision}")
     if not files:
         raise ImageSourceError("Custom artwork was not found")
+    return StoredImage(files[0], _content_type_for_path(files[0]))
+
+
+def _normalize_home_background(content: bytes) -> DownloadedImage:
+    if not content:
+        raise ImageSourceError("Image is empty")
+    if len(content) > settings.PLOT_IMAGE_DOWNLOAD_MAX_BYTES:
+        raise ImageSourceError("Image must be 15 MB or smaller")
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(content)) as candidate:
+                if (candidate.format or "").upper() not in CUSTOM_ARTWORK_FORMATS:
+                    raise ImageSourceError("Image must be a PNG, JPEG, or WebP file")
+                width, height = candidate.size
+                if width <= 0 or height <= 0 or width * height > settings.PLOT_IMAGE_DOWNLOAD_MAX_PIXELS:
+                    raise ImageSourceError("Image dimensions are too large")
+                candidate.verify()
+
+            with Image.open(io.BytesIO(content)) as source:
+                source.seek(0)
+                source.load()
+                normalized = ImageOps.exif_transpose(source)
+                if normalized.mode in {"RGBA", "LA"} or "transparency" in normalized.info:
+                    rgba = normalized.convert("RGBA")
+                    flattened = Image.new("RGB", rgba.size, (248, 248, 247))
+                    flattened.paste(rgba, mask=rgba.getchannel("A"))
+                    normalized = flattened
+                else:
+                    normalized = normalized.convert("RGB")
+
+                target_width, target_height = HOME_BACKGROUND_SIZE
+                target_aspect = target_width / target_height
+                width, height = normalized.size
+                source_aspect = width / height
+                if source_aspect > target_aspect:
+                    crop_width = height * target_aspect
+                    left = (width - crop_width) / 2
+                    background = normalized.crop((left, 0, left + crop_width, height))
+                elif source_aspect < target_aspect:
+                    crop_height = width / target_aspect
+                    top = (height - crop_height) / 2
+                    background = normalized.crop((0, top, width, top + crop_height))
+                else:
+                    background = normalized.copy()
+                background.thumbnail(HOME_BACKGROUND_SIZE, resample=Image.Resampling.LANCZOS, reducing_gap=3.0)
+
+                dithered = dither_home_background(background)
+                output = io.BytesIO()
+                dithered.save(output, format="WEBP", lossless=True, method=6)
+    except ImageSourceError:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ImageSourceError("Image could not be decoded") from exc
+
+    return DownloadedImage(output.getvalue(), "image/webp", ".webp")
+
+
+def store_home_background(user_id: int, content: bytes) -> str:
+    image = _normalize_home_background(content)
+    revision = hashlib.sha256(image.content).hexdigest()[:20]
+    directory = _home_background_directory(user_id)
+    with _file_lock(f"home-background:{user_id}"):
+        if not _matching_files(directory, f"background-{revision}"):
+            _atomic_write(directory, f"background-{revision}", image)
+    return revision
+
+
+def prune_home_background(user_id: int) -> None:
+    from django.db import transaction
+    from apps.core.models import UserPreferences
+
+    directory = _home_background_directory(user_id)
+    if not directory.exists():
+        return
+    try:
+        # A newer upload may have committed before this callback runs. Read the
+        # current revision under the same row lock used by uploads/deletions.
+        with transaction.atomic():
+            preferences = UserPreferences.objects.select_for_update().filter(user_id=user_id).first()
+            keep_revision = preferences.home_background_revision if preferences else ""
+            with _file_lock(f"home-background:{user_id}"):
+                for path in directory.glob("background-*.*"):
+                    if not path.is_file() or path.suffix not in VALID_EXTENSIONS:
+                        continue
+                    if keep_revision and path.stem == f"background-{keep_revision}":
+                        continue
+                    path.unlink(missing_ok=True)
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
+    except OSError:
+        logger.warning("Could not prune home background for user %s", user_id)
+
+
+def _get_home_background(user_id: int, revision: str) -> StoredImage:
+    files = _matching_files(_home_background_directory(user_id), f"background-{revision}")
+    if not files:
+        raise ImageSourceError("Home background was not found")
     return StoredImage(files[0], _content_type_for_path(files[0]))
 
 
@@ -855,6 +969,25 @@ def user_media_artwork_image(
         return _not_found()
     try:
         image = _get_custom_artwork(request.user.id, media_id, kind, revision)
+    except (ImageSourceError, ImageCacheError, OSError):
+        return _not_found()
+    return _serve_image(request, image, permanent=True)
+
+
+@require_GET
+def user_home_background_image(request: HttpRequest, revision: str) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return _not_found()
+
+    from apps.core.models import UserPreferences
+
+    preferences = UserPreferences.objects.only("home_background_revision").filter(user=request.user).first()
+    if preferences is None or preferences.home_background_revision != revision:
+        return _not_found()
+    try:
+        image = _get_home_background(request.user.id, revision)
     except (ImageSourceError, ImageCacheError, OSError):
         return _not_found()
     return _serve_image(request, image, permanent=True)

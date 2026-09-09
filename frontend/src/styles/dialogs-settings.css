@@ -363,6 +363,58 @@
   width: min(820px, 100%);
 }
 
+.homeBackgroundEditor,
+.homeSectionsEditor {
+  display: grid;
+  gap: 16px;
+}
+
+.homeSectionsEditor {
+  margin-top: 32px;
+}
+
+.homeLayoutSectionHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.homeLayoutSectionHeading h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.homeBackgroundActions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.homeBackgroundPreview {
+  display: grid;
+  width: 100%;
+  min-height: 176px;
+  max-height: 250px;
+  overflow: hidden;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.homeBackgroundPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .homeLayoutRows {
   display: grid;
   gap: 12px;
@@ -382,7 +434,6 @@
   transition:
     box-shadow var(--motion-control) var(--ease-ui),
     opacity var(--motion-hover) var(--ease-ui);
-  touch-action: none;
 }
 
 .homeLayoutRow.dragging {
@@ -392,6 +443,7 @@
 }
 
 .homeLayoutHandle {
+  touch-action: none;
   display: grid;
   width: 32px;
   height: 40px;
@@ -409,6 +461,8 @@
 }
 
 .homeLayoutRow > strong {
+  min-width: 0;
+  word-break: keep-all;
   font-size: 15px;
   font-weight: 600;
 }

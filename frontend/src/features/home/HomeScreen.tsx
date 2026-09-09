@@ -80,7 +80,7 @@ export function HomeScreen({
   return (
     <section className="pageScreen homeScreen">
       <PageHeading
-        actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => setCustomizing(true)} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
+        actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"
       />
       {loading && sections.slice(0, 2).map((section, index) => (
@@ -103,6 +103,7 @@ export function HomeScreen({
       {customizing && (
         <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="홈 구성 화면을 불러오는 중입니다" /></div>}>
           <HomeLayoutDialog
+            backgroundUrl={preferences.home_background_url}
             error={preferencesMutation.error?.message}
             initialSections={sections}
             pending={preferencesMutation.isPending}

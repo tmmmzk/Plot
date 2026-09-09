@@ -456,6 +456,11 @@ button.heroScoreCard.personal:focus-visible {
   aspect-ratio: 5 / 3;
 }
 
+.artworkCropViewport.is-homeBackground {
+  width: min(620px, 100%, 88dvh);
+  aspect-ratio: 16 / 9;
+}
+
 .artworkCropSurface {
   cursor: grab;
 }

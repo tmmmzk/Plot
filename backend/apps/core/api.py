@@ -27,7 +27,14 @@ from ninja.security import django_auth
 from ninja.utils import check_csrf
 
 from .data_transfer import export_user_data, import_user_data
-from apps.media.images import ImageSourceError, auth_poster_image_url
+from apps.media.images import (
+    ImageCacheError,
+    ImageSourceError,
+    auth_poster_image_url,
+    home_background_image_url,
+    prune_home_background,
+    store_home_background,
+)
 from apps.providers.search_sources import resolved_search_sources, validate_search_sources
 
 from .models import AuthPoster, UserPreferences, get_user_preferences
@@ -87,6 +94,7 @@ class PreferencesOut(Schema):
     duplicate_display: str
     related_link_behavior: str
     avatar_data_url: str
+    home_background_url: str
     home_sections: list[dict[str, Any]]
 
 
@@ -131,6 +139,7 @@ AVATAR_INPUT_MAX_BYTES = 10 * 1024 * 1024
 AVATAR_INPUT_MAX_PIXELS = 40_000_000
 AVATAR_OUTPUT_SIZE = 256
 AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
+HOME_BACKGROUND_INPUT_MAX_BYTES = 15 * 1024 * 1024
 DATA_IMPORT_MAX_BYTES = 25 * 1024 * 1024
 REGISTRATION_ADVISORY_LOCK_ID = 0x545241434B4954
 LOGIN_IDENTIFIER_MAX_LENGTH = max(
@@ -186,6 +195,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "duplicate_display": preferences.duplicate_display,
         "related_link_behavior": preferences.related_link_behavior,
         "avatar_data_url": preferences.avatar_data_url,
+        "home_background_url": home_background_image_url(preferences.home_background_revision),
         "home_sections": preferences.home_sections,
     }
 
@@ -533,6 +543,51 @@ def delete_avatar(request):
     preferences = get_user_preferences(request.user)
     preferences.avatar_data_url = ""
     preferences.save(update_fields=["avatar_data_url", "updated_at"])
+    return preferences_payload(preferences)
+
+
+@router.post("/auth/home-background", response=PreferencesOut, auth=django_auth)
+@transaction.atomic
+def upload_home_background(request, file: File[UploadedFile]):
+    require_csrf(request)
+    if file.size and file.size > HOME_BACKGROUND_INPUT_MAX_BYTES:
+        raise HttpError(400, "배경 이미지는 15MB 이하여야 합니다")
+    try:
+        content = file.read(HOME_BACKGROUND_INPUT_MAX_BYTES + 1)
+    except OSError as exc:
+        raise HttpError(400, "배경 이미지를 읽지 못했습니다") from exc
+    if len(content) > HOME_BACKGROUND_INPUT_MAX_BYTES:
+        raise HttpError(400, "배경 이미지는 15MB 이하여야 합니다")
+    # Serialize the file write with preference changes and post-commit cleanup.
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=request.user)
+    try:
+        revision = store_home_background(request.user.id, content)
+    except ImageSourceError as exc:
+        messages = {
+            "Image is empty": "빈 이미지 파일은 사용할 수 없습니다",
+            "Image must be 15 MB or smaller": "배경 이미지는 15MB 이하여야 합니다",
+            "Image must be a PNG, JPEG, or WebP file": "PNG, JPEG, WebP 이미지만 사용할 수 있습니다",
+            "Image dimensions are too large": "이미지 크기가 너무 큽니다",
+            "Image could not be decoded": "배경 이미지를 처리하지 못했습니다",
+        }
+        raise HttpError(400, messages.get(str(exc), "배경 이미지를 처리하지 못했습니다")) from exc
+    except (ImageCacheError, OSError) as exc:
+        raise HttpError(503, "배경 이미지를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요") from exc
+
+    preferences.home_background_revision = revision
+    preferences.save(update_fields=["home_background_revision", "updated_at"])
+    transaction.on_commit(lambda: prune_home_background(request.user.id))
+    return preferences_payload(preferences)
+
+
+@router.delete("/auth/home-background", response=PreferencesOut, auth=django_auth)
+@transaction.atomic
+def delete_home_background(request):
+    require_csrf(request)
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=request.user)
+    preferences.home_background_revision = ""
+    preferences.save(update_fields=["home_background_revision", "updated_at"])
+    transaction.on_commit(lambda: prune_home_background(request.user.id))
     return preferences_payload(preferences)
 
 
