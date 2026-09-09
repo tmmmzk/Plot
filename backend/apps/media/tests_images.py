@@ -398,7 +398,7 @@ class ImageApiPayloadTests(TestCase):
         delivered = self.client.get(background_url)
         with Image.open(io.BytesIO(b"".join(delivered.streaming_content))) as stored:
             self.assertEqual(stored.format, "WEBP")
-            self.assertEqual(stored.size, (1280, 640))
+            self.assertEqual(stored.size, (1600, 800))
             colors = stored.convert("RGB").getcolors(maxcolors=257)
             self.assertIsNotNone(colors)
             # Partial-strength texture retains intermediate neutral tones.

@@ -61,7 +61,7 @@ CUSTOM_ARTWORK_SIZES = {
     "backdrop": (2560, 1440),
 }
 CUSTOM_ARTWORK_FORMATS = {"JPEG", "PNG", "WEBP"}
-HOME_BACKGROUND_SIZE = (1280, 640)
+HOME_BACKGROUND_SIZE = (1600, 800)
 UPSTREAM_HEADERS = {
     "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.8",
     "User-Agent": "Plot-Image-Proxy/1.0",
