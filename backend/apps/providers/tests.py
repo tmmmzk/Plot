@@ -9,7 +9,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from .characters import fetch_character_detail
 from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refresh_ttl, structure_cache_ttl
 from .models import ProviderConfig
-from .normalization import canonical_total, clean_localized_title, normalize_metadata
+from .normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from .search import (
     ProviderSearchError,
     ProviderSearchResult,
@@ -197,6 +197,44 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["isbn"], "9780000000001")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 312)
+
+    def test_national_library_responsibility_statements(self):
+        cases = [
+            ("저자 : FUJIMOTO Tatsuki", ["FUJIMOTO Tatsuki"]),
+            ("저자: Tatsuki Fujimoto ;역자: 김시내", ["Tatsuki Fujimoto"]),
+            ("저자: [후지모토 타츠키] ;역자: 김시내", ["후지모토 타츠키"]),
+            ("지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁", ["J.K. 롤링", "미나리마"]),
+            ("J.K. 롤링 지음 ;강동혁 옮김", ["J.K. 롤링"]),
+            ("저자 : 투어라이브;저자 : 심연지;", ["투어라이브", "심연지"]),
+            ("지은이：양관수；감수：김철수", ["양관수"]),
+            ("저자: 김하나|이둘^김하나\n역자: 김셋;박넷", ["김하나", "이둘"]),
+            ("옮긴이: 강동혁;지은이: J.K. 롤링", ["J.K. 롤링"]),
+            ("저자: Fujimoto, Tatsuki", ["Fujimoto, Tatsuki"]),
+            ("<b>저자:</b> 윤선경<br>역자: 김철수", ["윤선경"]),
+            ("배창환", ["배창환"]),
+            ("역자: 김시내", []),
+            ("김시내 옮김", []),
+            ("저자: ;역자: 김시내", []),
+            ("", []), (None, []), (123, []),
+        ]
+        for raw, expected in cases:
+            with self.subTest(author=raw):
+                self.assertEqual(national_library_creators(raw), expected)
+                metadata = normalize_metadata("national-library-korea", "book", {"AUTHOR": raw})
+                self.assertEqual(metadata["creators"], expected)
+
+    def test_national_library_reparses_saved_metadata_without_changing_raw(self):
+        raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+        saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
+        for source in [raw, {}]:
+            self.assertEqual(normalize_metadata("national-library-korea", "book", source, saved)["creators"], ["Tatsuki Fujimoto"])
+        self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
+        self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
+        self.assertEqual(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 김시내"}, saved)["creators"], [])
+
+    def test_national_library_rules_do_not_change_other_provider_names(self):
+        raw = {"authors": ["저자: Pen Name", "Fujimoto, Tatsuki"]}
+        self.assertEqual(normalize_metadata("kakao-books", "book", raw)["creators"], raw["authors"])
 
     def test_yes24_metadata_uses_extended_book_fields(self):
         normalized = normalize_metadata(
@@ -724,6 +762,15 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(result.total, 312)
         self.assertEqual(result.year, 2024)
         self.assertEqual(stub_params := client.return_value.calls[0][2]["params"]["cert_key"], "key")
+
+    @patch("apps.providers.search.client")
+    def test_national_library_search_cleans_authors_and_keeps_original_credits(self, client):
+        provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
+        raw = {"TITLE": "체인소 맨", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
+        client.return_value = StubClient({"docs": [raw]})
+        result = search_national_library_korea(provider, "체인소맨")[0]
+        self.assertEqual(result.subtitle, "Tatsuki Fujimoto")
+        self.assertEqual(result.raw, raw)
 
     @patch("apps.providers.search.client")
     def test_yes24_search_requests_and_maps_extended_book_data(self, client):

@@ -26,6 +26,7 @@ from ..api import (
 )
 from . import router
 from apps.providers.classification import classify
+from apps.providers.normalization import national_library_creators
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
@@ -57,6 +58,10 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
             {
                 **result.__dict__,
                 **classify(result.provider_key, result.media_type, result.raw),
+                # Old search cache entries still contain the unparsed responsibility statement.
+                "subtitle": ", ".join(national_library_creators(
+                    result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle
+                )) if result.provider_key == "national-library-korea" else result.subtitle,
                 "poster_url": public_image_url(result.poster_url),
                 "metadata": public_image_payload(
                     normalize_metadata(result.provider_key, result.media_type, result.raw)

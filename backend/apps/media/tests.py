@@ -1048,6 +1048,24 @@ class MediaApiTests(TestCase):
         self.assertEqual(metadata["creators"], ["Writer"])
         self.assertEqual(metadata["page_count"], 240)
 
+    def test_search_cleans_legacy_national_library_cached_subtitles(self):
+        author = "저자: Tatsuki Fujimoto ;역자: 김시내"
+        for raw in [{"AUTHOR": author}, {"author": author}, {}]:
+            with self.subTest(raw=raw):
+                result = ProviderSearchResult(
+                    provider_key="national-library-korea", provider_name="국립중앙도서관",
+                    provider_id="1", media_type="book", title="체인소 맨", subtitle=author, raw=raw,
+                )
+                with patch("apps.media.api.search_enabled_providers", return_value=([result], [], False)):
+                    response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
+                self.assertEqual(response.status_code, 200)
+                item = response.json()["results"][0]
+                self.assertEqual(item["subtitle"], "Tatsuki Fujimoto")
+                if raw:
+                    self.assertEqual(item["metadata"]["creators"], ["Tatsuki Fujimoto"])
+                self.assertEqual(item["raw"], raw)
+                self.assertEqual(result.subtitle, author)
+
     def test_search_normalizes_query_before_provider_calls(self):
         with patch("apps.media.api.search_enabled_providers", return_value=([], [], False)) as search:
             response = self.client.get(

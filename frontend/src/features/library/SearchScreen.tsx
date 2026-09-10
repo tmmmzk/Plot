@@ -6,9 +6,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { searchMedia } from "../../api";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import {
-  getMediaTypeLabel, mediaFormatLabels
-} from "../../lib/media";
+import { getMediaTypeLabel, getSearchResultSummary } from "../../lib/media";
 import type { LibrarySummary, MediaType, SearchResult, SearchResponse, UserPreferences } from "../../types";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
@@ -72,12 +70,7 @@ export function SearchScreen({
       {!!results.length && (
         <div className="searchGrid">
           {results.map((result) => {
-            const editionSummary = [...new Set([
-              result.metadata.publication_format === "전자책" ? "전자책" : "",
-              result.metadata.edition_statement, result.metadata.volume_label, result.metadata.edition_title,
-              result.provider_key === "igdb" && result.metadata.media_format !== "Main Game"
-                ? mediaFormatLabels[result.metadata.media_format] || result.metadata.media_format : ""
-            ].filter((value): value is string => !!value?.trim() && !result.title.includes(value)))].join(" · ");
+            const summary = getSearchResultSummary(result, mediaType);
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
@@ -93,10 +86,9 @@ export function SearchScreen({
                   {result.poster_url ? <img alt="" loading="lazy" src={result.poster_url} /> : <span>{getMediaTypeLabel(result.media_type)}</span>}
                 </button>
                 <button className="searchResultTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
-                <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
-                  {[getMediaTypeLabel(result.library_category || result.media_type), result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
+                <span className="searchResultSummary" title={[summary, result.provider_name].filter(Boolean).join(" · ")}>
+                  {summary}
                 </span>
-                {editionSummary && <span>{editionSummary}</span>}
                 <ActionButton variant="primary"
                   className="searchAction"
                   onClick={() => {

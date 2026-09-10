@@ -268,6 +268,41 @@ export function getMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType as MediaType] ?? mediaType;
 }
 
+export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | ""): string {
+  const { metadata } = result;
+  const category = result.library_category || result.media_type;
+  const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase();
+  const title = compact(result.title);
+  const edition = metadata.edition_statement?.trim() || "";
+  let volume = metadata.volume_label?.trim() || "";
+  const volumeNumber = volume.match(/^(\d+)\s*권?$/);
+  if (volumeNumber) {
+    const number = Number(volumeNumber[1]);
+    volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`;
+  }
+  const details = [
+    metadata.publication_format === "전자책" ? "전자책" : "",
+    /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
+    volume,
+    metadata.edition_title,
+    result.provider_key === "igdb" && metadata.media_format !== "Main Game"
+      ? mediaFormatLabels[metadata.media_format] : "",
+    result.subtitle,
+  ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));
+  const parts = [
+    category !== searchCategory ? getMediaTypeLabel(category) : "",
+    ...details,
+    result.year ? String(result.year) : "",
+  ];
+  const seen = new Set<string>();
+  return parts.filter((value) => {
+    const key = compact(value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((value) => value.trim()).join(" · ");
+}
+
 export function getStatusLabel(status: string) {
   return statusLabels[status as TrackingStatus] ?? status;
 }

@@ -4,6 +4,7 @@ from typing import Any
 
 from .. import search as search_core
 from ..models import ProviderConfig
+from ..normalization import national_library_creators
 from ..search import ProviderSearchError, ProviderSearchResult
 from ..classification import page_count, isbn_identifiers, isbn_keys
 
@@ -43,7 +44,7 @@ def search_national_library_korea(provider: ProviderConfig, query: str, *, page:
                 provider_id=isbn or control_no or title,
                 media_type="book",
                 title=title,
-                subtitle=str(item.get("AUTHOR") or item.get("author") or "").strip(),
+                subtitle=", ".join(national_library_creators(item.get("AUTHOR") or item.get("author"))),
                 year=search_core.year_from_compact_date(publish_date.replace("-", "")),
                 poster_url=cover if cover.startswith(("http://", "https://")) else "",
                 external_url="https://www.nl.go.kr/seoji/",

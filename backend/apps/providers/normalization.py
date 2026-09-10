@@ -224,6 +224,33 @@ def _split_people(value: Any) -> list[str]:
     return [item.strip() for item in re.split(r"[|^,]", value) if item.strip()]
 
 
+def national_library_creators(value: Any) -> list[str]:
+    """Extract creators from NL responsibility statements; keep other credits in raw."""
+    if isinstance(value, list):
+        value = ";".join(string_list(value))
+    if not isinstance(value, str):
+        return []
+    names: list[str] = []
+    is_creator = True
+    for part in re.split(r"[;；|^\n]", clean_text(value)):
+        part = part.strip()
+        prefix = re.match(r"^(저자|지은이|글쓴이|글|그린이|그림|원작|편저자|편자|엮은이|역자|옮긴이|번역자|번역|감수자|감수)\s*[:：]\s*", part)
+        if prefix:
+            is_creator = prefix[1] not in {"역자", "옮긴이", "번역자", "번역", "감수자", "감수"}
+            part = part[prefix.end():]
+        suffix = re.search(r"\s+(지음|저|글|그림|원작|엮음|편저|편|옮김|번역|역|감수)$", part)
+        if suffix:
+            is_creator = suffix[1] not in {"옮김", "번역", "역", "감수"}
+            part = part[:suffix.start()].strip()
+        if not is_creator:
+            continue
+        if part.startswith("[") and part.endswith("]"):
+            part = part[1:-1].strip()
+        if part and part not in names:
+            names.append(part)
+    return names
+
+
 def normalize_metadata(
     provider_key: str,
     media_type: str,
@@ -365,7 +392,7 @@ def normalize_metadata(
     elif provider_key == "national-library-korea":
         normalized.update(
             media_format=str(raw.get("FORM") or normalized["media_format"]),
-            creators=_split_people(str(raw.get("AUTHOR") or "")) or normalized["creators"],
+            creators=national_library_creators(raw.get("AUTHOR") or raw.get("author") or normalized["creators"]),
             publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
             isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
             release_date=api_date(raw.get("REAL_PUBLISH_DATE") or raw.get("PUBLISH_PREDATE")) or normalized["release_date"],

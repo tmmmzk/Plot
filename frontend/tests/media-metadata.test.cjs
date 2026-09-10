@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
-const { mergeProviderRaw, mergeMediaMetadata, getDetailRows } = loadSource('src/lib/media.ts');
+const { mergeProviderRaw, mergeMediaMetadata, getDetailRows, getSearchResultSummary } = loadSource('src/lib/media.ts');
 
 test('empty provider detail keeps synopsis and other search metadata', () => {
   const searchRaw = { contents: '검색에서 받은 시놉시스', isbn: '9788996991342' };
@@ -55,4 +55,76 @@ test('unknown numeric facts are not displayed as invented totals', () => {
     const rows = getDetailRows({ ...mergeMediaMetadata(), media_type, provider: '', total: null });
     assert.ok(!rows.some(([, value]) => ['null', 'undefined', 'NaN', '0'].includes(value)));
   }
+});
+
+const searchResult = (overrides = {}) => ({
+  provider_key: 'national-library-korea', provider_name: '국립중앙도서관', media_type: 'book',
+  library_category: 'manga', title: '체인소 맨 15', subtitle: 'Tatsuki Fujimoto', year: 2026,
+  metadata: {}, ...overrides,
+});
+
+test('search summaries hide the selected category, provider and routine publication data', () => {
+  for (const edition_statement of ['기타', '무선제본', '양장본', '양장', 'PDF', 'EPUB', 'Paperback', 'Hardcover', '일반판']) {
+    const item = searchResult({ metadata: { publication_format: '종이책', edition_statement } });
+    assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
+  }
+});
+
+test('mixed search and differing categories retain the category distinction', () => {
+  assert.equal(getSearchResultSummary(searchResult(), ''), '만화 · Tatsuki Fujimoto · 2026');
+  assert.equal(getSearchResultSummary(searchResult({ library_category: 'book' }), 'manga'), '도서 · Tatsuki Fujimoto · 2026');
+});
+
+test('search summaries keep meaningful edition differences without a separate row', () => {
+  for (const edition_statement of ['개정판', '증보판', '큰글자도서', '큰 글씨 책', '합본', '축약판', 'Large Print', 'Revised Edition']) {
+    const item = searchResult({ metadata: { publication_format: '전자책', edition_statement } });
+    assert.equal(getSearchResultSummary(item, 'manga'), `전자책 · ${edition_statement} · Tatsuki Fujimoto · 2026`);
+  }
+});
+
+test('title, edition and subtitle repetitions are removed ignoring spacing and case', () => {
+  const item = searchResult({ title: 'THE HOBBIT (Revised Edition)', subtitle: 'The Hobbit',
+    metadata: { edition_statement: 'Revised  Edition', edition_title: 'REVISED EDITION' } });
+  assert.equal(getSearchResultSummary(item, 'manga'), '2026');
+  assert.equal(getSearchResultSummary(searchResult({ subtitle: '합본', metadata: { edition_statement: '합본', edition_title: '합본' } }), 'manga'), '합본 · 2026');
+});
+
+test('volume numbers remain meaningful without duplicating title numbers or matching partial digits', () => {
+  const item = searchResult({ title: '체인소 맨', metadata: { volume_label: '15' } });
+  assert.equal(getSearchResultSummary(item, 'manga'), '15권 · Tatsuki Fujimoto · 2026');
+  item.title = '체인소 맨 15';
+  assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
+  item.metadata.volume_label = '1';
+  assert.equal(getSearchResultSummary(item, 'manga'), '1권 · Tatsuki Fujimoto · 2026');
+  item.title = '체인소 맨 08';
+  item.metadata.volume_label = '8권';
+  assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
+});
+
+test('game expansions keep type and platforms but not a repeated edition title or raw type code', () => {
+  const item = searchResult({ provider_key: 'igdb', library_category: 'game', media_type: 'game',
+    title: 'Cyberpunk 2077: Ultimate Edition', subtitle: 'PC (Microsoft Windows), PlayStation 5',
+    metadata: { media_format: 'Bundle', edition_title: 'Ultimate Edition' } });
+  assert.equal(getSearchResultSummary(item, 'game'), '번들 · PC (Microsoft Windows), PlayStation 5 · 2026');
+  for (const media_format of ['Main Game', '3', '']) {
+    item.metadata.media_format = media_format;
+    assert.equal(getSearchResultSummary(item, 'game'), 'PC (Microsoft Windows), PlayStation 5 · 2026');
+  }
+  item.metadata.media_format = 'Expansion';
+  assert.match(getSearchResultSummary(item, 'game'), /^확장팩 ·/);
+});
+
+test('video results hide a repeated original title but retain a different native title', () => {
+  const item = searchResult({ provider_key: 'tmdb', media_type: 'movie', library_category: 'movie',
+    title: '기생충', subtitle: '기생충', year: 2019 });
+  assert.equal(getSearchResultSummary(item, 'movie'), '2019');
+  item.subtitle = 'Parasite';
+  assert.equal(getSearchResultSummary(item, 'movie'), 'Parasite · 2019');
+});
+
+test('empty metadata never adds placeholders and long text remains available to the tooltip', () => {
+  const item = searchResult({ subtitle: '', year: null });
+  assert.equal(getSearchResultSummary(item, 'manga'), '');
+  item.subtitle = 'A long author name '.repeat(15).trim();
+  assert.equal(getSearchResultSummary(item, 'manga'), item.subtitle);
 });

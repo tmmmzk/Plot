@@ -26,7 +26,7 @@ function render(state, props = {}) {
       PageHeading: ({ title }) => React.createElement('h1', null, title),
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
-    '../../lib/media': { getMediaTypeLabel: () => '만화', mediaFormatLabels: {} },
+    '../../lib/media': loadSource('src/lib/media.ts'),
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000 },
   });
   const html = renderToStaticMarkup(React.createElement(SearchScreen, {
@@ -118,4 +118,21 @@ test('request error retains retry and previous-page escape', () => {
   view.buttons.find((b) => b.children === '이전').onClick();
   assert.equal(retries, 1);
   assert.deepEqual(view.navigations, [2]);
+});
+
+test('search cards render one summary block and keep the provider in the tooltip only', () => {
+  const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
+    metadata: { publication_format: '전자책', edition_statement: '기타' } };
+  const { html } = render(data(1, 1, false, [item]));
+  const summaries = [...html.matchAll(/<span class="searchResultSummary" title="([^"]*)">([^<]*)<\/span>/g)];
+  assert.equal(summaries.length, 1);
+  assert.equal(summaries[0][1], '전자책 · Tatsuki Fujimoto · 2026 · YES24');
+  assert.equal(summaries[0][2], '전자책 · Tatsuki Fujimoto · 2026');
+  assert.doesNotMatch(html, /기타|<span>양장본/);
+});
+
+test('missing summary information keeps the card layout without adding filler', () => {
+  const { html } = render(data(1, 1, false, [result('1')]));
+  assert.match(html, /<span class="searchResultSummary" title="YES24"><\/span>/);
+  assert.doesNotMatch(html, /정보 없음|미상|undefined/);
 });
