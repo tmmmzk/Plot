@@ -7,6 +7,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
 import { IconButton } from "../../components/ui";
+import { artworkFocusCoordinate } from "../../lib/artwork";
 import { usePosterPalette } from "./usePosterPalette";
 
 export function MediaHero({
@@ -29,11 +30,19 @@ export function MediaHero({
   const [galleryOpen, setGalleryOpen] = useState(false);
   const genreStyle = usePosterPalette(metadata.genres.length ? posterUrl || metadata.backdrop_url : "");
   const hasBackdrop = Boolean(metadata.backdrop_url);
+  const backdropPosition = [
+    `${artworkFocusCoordinate(metadata.backdrop_focus_x) * 100}%`,
+    `${artworkFocusCoordinate(metadata.backdrop_focus_y) * 100}%`
+  ].join(" ");
   const visibleGenres = metadata.genres.slice(0, 5);
   const hiddenGenreCount = metadata.genres.length - visibleGenres.length;
   return (
     <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
-      {hasBackdrop && <div className="heroMedia" aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
+      {hasBackdrop && (
+        <div className="heroMedia" aria-hidden="true">
+          <img alt="" src={metadata.backdrop_url} style={{ objectPosition: backdropPosition }} />
+        </div>
+      )}
       <div className="heroContent">
         {posterUrl ? (
           <button

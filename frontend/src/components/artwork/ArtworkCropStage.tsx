@@ -44,6 +44,8 @@ export function ArtworkCropStage({
   onCancel,
   onProcessingChange,
   onSave,
+  saveLabel = "자르고 저장",
+  savingLabel = "저장 중",
   saving
 }: {
   error?: string;
@@ -52,6 +54,8 @@ export function ArtworkCropStage({
   onCancel: () => void;
   onProcessingChange?: (processing: boolean) => void;
   onSave: (file: File) => Promise<void>;
+  saveLabel?: string;
+  savingLabel?: string;
   saving: boolean;
 }) {
   const config = artworkConfig[kind];
@@ -249,11 +253,11 @@ export function ArtworkCropStage({
         <ActionButton
           disabled={!imageLoaded || !croppedArea}
           loading={busy}
-          loadingLabel="저장 중"
+          loadingLabel={savingLabel}
           onClick={() => void saveCrop()}
           variant="primary"
         >
-          자르고 저장
+          {saveLabel}
         </ActionButton>
       </div>
     </>

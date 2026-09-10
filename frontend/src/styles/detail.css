@@ -410,7 +410,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .artworkEditorItem.is-backdrop .artworkEditorPreview {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 5 / 2;
 }
 
 .artworkEditorPreview img {
@@ -497,6 +497,138 @@ button.heroScoreCard.personal:focus-visible {
 .artworkCropGuide {
   border: 2px solid rgba(255, 255, 255, 0.9);
   color: rgba(0, 0, 0, 0.38);
+}
+
+.backdropFocusStage {
+  display: grid;
+}
+
+.backdropFocusSelector {
+  position: relative;
+  display: block;
+  width: min(620px, 100%);
+  margin-inline: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--black);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.backdropFocusSelector:disabled {
+  cursor: wait;
+}
+
+.backdropFocusSelector:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.backdropFocusSelector > img,
+.backdropFocusPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+
+.backdropFocusSelector > .loadingSpinner {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: var(--text-inverse);
+}
+
+.backdropFocusMarker {
+  position: absolute;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--text-inverse);
+  border-radius: var(--radius-circle);
+  background: rgba(0, 0, 0, 0.48);
+  color: var(--text-inverse);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.backdropFocusMarker::before,
+.backdropFocusMarker::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: currentColor;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.backdropFocusMarker::before {
+  width: 12px;
+  height: 2px;
+}
+
+.backdropFocusMarker::after {
+  width: 2px;
+  height: 12px;
+}
+
+.backdropFocusPreviews {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 14px;
+  width: min(620px, 100%);
+  margin: 16px auto 0;
+}
+
+.backdropFocusPreviews figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.backdropFocusPreviews figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backdropFocusPreviews figcaption small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.backdropFocusPreview {
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--media-placeholder);
+}
+
+.backdropFocusPreview.is-pc {
+  aspect-ratio: 4 / 1;
+}
+
+.backdropFocusPreview.is-mobile {
+  aspect-ratio: 11 / 5;
+}
+
+.backdropFocusActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.backdropFocusActions > :first-child {
+  margin-right: auto;
 }
 
 .artworkCropZoom {
@@ -2343,6 +2475,19 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 @media (max-width: 520px) {
+  .backdropFocusPreviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backdropFocusActions {
+    flex-wrap: wrap;
+  }
+
+  .backdropFocusActions > :first-child {
+    width: 100%;
+    margin-right: 0;
+  }
+
   .artworkCropZoom {
     grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
   }

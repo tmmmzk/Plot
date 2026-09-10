@@ -97,6 +97,8 @@ class UserMediaArtwork(models.Model):
     )
     poster_revision = models.CharField(max_length=20, blank=True)
     backdrop_revision = models.CharField(max_length=20, blank=True)
+    backdrop_focus_x = models.FloatField(default=0.5)
+    backdrop_focus_y = models.FloatField(default=0.5)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -105,7 +107,14 @@ class UserMediaArtwork(models.Model):
             models.UniqueConstraint(
                 fields=["user", "media"],
                 name="unique_user_media_artwork",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(backdrop_focus_x__gte=0, backdrop_focus_x__lte=1)
+                    & models.Q(backdrop_focus_y__gte=0, backdrop_focus_y__lte=1)
+                ),
+                name="media_artwork_backdrop_focus_range",
+            ),
         ]
 
     def __str__(self) -> str:

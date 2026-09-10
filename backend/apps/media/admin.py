@@ -62,7 +62,15 @@ class TrackingEventAdmin(admin.ModelAdmin):
 
 @admin.register(UserMediaArtwork)
 class UserMediaArtworkAdmin(admin.ModelAdmin):
-    list_display = ("user", "media", "poster_revision", "backdrop_revision", "updated_at")
+    list_display = (
+        "user",
+        "media",
+        "poster_revision",
+        "backdrop_revision",
+        "backdrop_focus_x",
+        "backdrop_focus_y",
+        "updated_at",
+    )
     search_fields = ("user__username", "media__title")
 
 

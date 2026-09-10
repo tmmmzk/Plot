@@ -58,7 +58,7 @@ VALID_EXTENSIONS = tuple(EXTENSION_CONTENT_TYPES)
 CUSTOM_ARTWORK_KINDS = {"poster", "backdrop"}
 CUSTOM_ARTWORK_SIZES = {
     "poster": (1600, 2400),
-    "backdrop": (2560, 1440),
+    "backdrop": (2500, 1000),
 }
 CUSTOM_ARTWORK_FORMATS = {"JPEG", "PNG", "WEBP"}
 HOME_BACKGROUND_SIZE = (1600, 800)

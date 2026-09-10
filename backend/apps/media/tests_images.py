@@ -1,4 +1,5 @@
 import io
+import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -540,7 +541,9 @@ class ImageApiPayloadTests(TestCase):
                         "backdrop.png",
                         make_image_bytes((3200, 1800)),
                         content_type="image/png",
-                    )
+                    ),
+                    "focus_x": "0.72",
+                    "focus_y": "0.28",
                 },
                 HTTP_X_CSRFTOKEN=self.csrf,
             )
@@ -550,6 +553,8 @@ class ImageApiPayloadTests(TestCase):
         payload = backdrop_response.json()
         self.assertTrue(payload["has_custom_poster"])
         self.assertTrue(payload["has_custom_backdrop"])
+        self.assertAlmostEqual(payload["backdrop_focus_x"], 0.72)
+        self.assertAlmostEqual(payload["backdrop_focus_y"], 0.28)
         self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["poster_url"])
         self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["backdrop_url"])
         self.assertEqual(
@@ -568,13 +573,15 @@ class ImageApiPayloadTests(TestCase):
             self.assertEqual(stored_poster.size, (1600, 2400))
         with Image.open(io.BytesIO(b"".join(backdrop_image.streaming_content))) as stored_backdrop:
             self.assertEqual(stored_backdrop.format, "WEBP")
-            self.assertEqual(stored_backdrop.size, (2560, 1440))
+            self.assertEqual(stored_backdrop.size, (2500, 1000))
 
         other_client = Client()
         other_client.force_login(other_user)
         other_payload = other_client.get(f"/api/media/library/{other_entry.id}").json()
         self.assertFalse(other_payload["has_custom_poster"])
         self.assertFalse(other_payload["has_custom_backdrop"])
+        self.assertEqual(other_payload["backdrop_focus_x"], 0.5)
+        self.assertEqual(other_payload["backdrop_focus_y"], 0.5)
         self.assertNotIn("/custom/", other_payload["poster_url"])
         self.assertNotIn("/custom/", other_payload["backdrop_url"])
         self.assertEqual(other_client.get(payload["poster_url"]).status_code, 404)
@@ -588,6 +595,29 @@ class ImageApiPayloadTests(TestCase):
         after_provider_refresh = self.client.get(f"/api/media/library/{entry.id}").json()
         self.assertEqual(after_provider_refresh["poster_url"], payload["poster_url"])
         self.assertEqual(after_provider_refresh["backdrop_url"], payload["backdrop_url"])
+        self.assertAlmostEqual(after_provider_refresh["backdrop_focus_x"], 0.72)
+        self.assertAlmostEqual(after_provider_refresh["backdrop_focus_y"], 0.28)
+
+        focused = self.client.patch(
+            f"/api/media/library/{entry.id}/artwork/backdrop/focus",
+            data=json.dumps({"x": 0.4, "y": 0.75}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(focused.status_code, 200)
+        self.assertAlmostEqual(focused.json()["backdrop_focus_x"], 0.4)
+        self.assertAlmostEqual(focused.json()["backdrop_focus_y"], 0.75)
+
+        invalid_focus = self.client.patch(
+            f"/api/media/library/{entry.id}/artwork/backdrop/focus",
+            data=json.dumps({"x": 1.1, "y": 0.5}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(invalid_focus.status_code, 400)
+        artwork = UserMediaArtwork.objects.get(user=self.user, media=media)
+        self.assertAlmostEqual(artwork.backdrop_focus_x, 0.4)
+        self.assertAlmostEqual(artwork.backdrop_focus_y, 0.75)
 
         with self.captureOnCommitCallbacks(execute=True):
             restored_poster = self.client.delete(
@@ -605,7 +635,10 @@ class ImageApiPayloadTests(TestCase):
                 f"/api/media/library/{entry.id}/artwork/backdrop",
                 HTTP_X_CSRFTOKEN=self.csrf,
             )
-        self.assertFalse(restored_backdrop.json()["has_custom_backdrop"])
+        restored_backdrop_payload = restored_backdrop.json()
+        self.assertFalse(restored_backdrop_payload["has_custom_backdrop"])
+        self.assertEqual(restored_backdrop_payload["backdrop_focus_x"], 0.5)
+        self.assertEqual(restored_backdrop_payload["backdrop_focus_y"], 0.5)
         self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
 
     def test_custom_artwork_rejects_unreadable_images(self):

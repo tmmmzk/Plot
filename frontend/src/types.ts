@@ -326,6 +326,8 @@ export type MediaMetadata = {
   score_scale?: number;
   description: string;
   backdrop_url: string;
+  backdrop_focus_x?: number;
+  backdrop_focus_y?: number;
   genres: string[];
   media_format: string;
   media_status: string;

@@ -384,6 +384,8 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         "has_custom_poster": bool(artwork and artwork.poster_revision),
         "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
+        "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
+        "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,
         **media_metadata,
         "library_category": entry.library_category or media_metadata["library_category"],
@@ -590,7 +592,11 @@ def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
 
 
 from .api_routes import router as routes_router
-from .api_routes.artwork import delete_library_artwork, upload_library_artwork
+from .api_routes.artwork import (
+    delete_library_artwork,
+    update_library_backdrop_focus,
+    upload_library_artwork,
+)
 from .api_routes.calendar import (
     refresh_release_calendar,
     release_calendar,

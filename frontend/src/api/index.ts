@@ -38,6 +38,7 @@ import type {
   UserPreferencesPatch
 } from "../types";
 import { authenticateWithPasskey } from "../lib/passkeys";
+import type { ArtworkFocus } from "../lib/artwork";
 
 import { ApiError, apiFetch } from "./client";
 
@@ -376,10 +377,26 @@ export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
 }
 
-export function uploadLibraryArtwork(entryId: number, kind: "poster" | "backdrop", file: File): Promise<LibraryItem> {
+export function uploadLibraryArtwork(
+  entryId: number,
+  kind: "poster" | "backdrop",
+  file: File,
+  focus?: ArtworkFocus
+): Promise<LibraryItem> {
   const body = new FormData();
   body.append("file", file);
+  if (kind === "backdrop" && focus) {
+    body.append("focus_x", String(focus.x));
+    body.append("focus_y", String(focus.y));
+  }
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "POST", body });
+}
+
+export function updateLibraryBackdropFocus(entryId: number, focus: ArtworkFocus): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/backdrop/focus`, {
+    method: "PATCH",
+    body: JSON.stringify(focus)
+  });
 }
 
 export function deleteLibraryArtwork(entryId: number, kind: "poster" | "backdrop"): Promise<LibraryItem> {

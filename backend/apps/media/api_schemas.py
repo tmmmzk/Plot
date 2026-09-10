@@ -118,6 +118,8 @@ class LibraryItemOut(Schema):
     season_poster_url: str
     has_custom_poster: bool = False
     has_custom_backdrop: bool = False
+    backdrop_focus_x: float = 0.5
+    backdrop_focus_y: float = 0.5
     description: str
     backdrop_url: str
     genres: list[str]

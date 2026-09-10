@@ -1,4 +1,6 @@
-from ninja import File, UploadedFile
+import math
+
+from ninja import File, Schema, UploadedFile
 from ninja.utils import check_csrf
 
 from ..api import (
@@ -16,6 +18,11 @@ from ..images import CUSTOM_ARTWORK_KINDS, prune_custom_artwork, store_custom_ar
 from . import router
 
 
+class ArtworkFocusIn(Schema):
+    x: float
+    y: float
+
+
 def require_csrf(request) -> None:
     response = check_csrf(request)
     if response is not None:
@@ -28,11 +35,31 @@ def validate_artwork_kind(kind: str) -> str:
     return kind
 
 
+def validate_focus_coordinate(value, label: str) -> float:
+    try:
+        coordinate = float(value)
+    except (TypeError, ValueError) as exc:
+        raise HttpError(400, f"{label} 초점 위치가 올바르지 않습니다") from exc
+    if not math.isfinite(coordinate) or not 0 <= coordinate <= 1:
+        raise HttpError(400, f"{label} 초점 위치는 0에서 1 사이여야 합니다")
+    return coordinate
+
+
 @router.post("/library/{entry_id}/artwork/{kind}", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
 def upload_library_artwork(request, entry_id: int, kind: str, file: File[UploadedFile]):
     require_csrf(request)
     kind = validate_artwork_kind(kind)
+    focus_x = (
+        validate_focus_coordinate(request.POST.get("focus_x", 0.5), "가로")
+        if kind == "backdrop"
+        else 0.5
+    )
+    focus_y = (
+        validate_focus_coordinate(request.POST.get("focus_y", 0.5), "세로")
+        if kind == "backdrop"
+        else 0.5
+    )
     entry = get_object_or_404(
         TrackingEntry.objects.select_for_update().select_related("media"),
         id=entry_id,
@@ -65,10 +92,36 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
     )
     revision_field = f"{kind}_revision"
     setattr(artwork, revision_field, revision)
-    artwork.save(update_fields=[revision_field, "updated_at"])
+    update_fields = [revision_field, "updated_at"]
+    if kind == "backdrop":
+        artwork.backdrop_focus_x = focus_x
+        artwork.backdrop_focus_y = focus_y
+        update_fields.extend(["backdrop_focus_x", "backdrop_focus_y"])
+    artwork.save(update_fields=update_fields)
     transaction.on_commit(
         lambda: prune_custom_artwork(request.user.id, entry.media_id, kind, keep_revision=revision)
     )
+    return entry_payload(entry, artwork)
+
+
+@router.patch("/library/{entry_id}/artwork/backdrop/focus", response=LibraryItemOut, auth=django_auth)
+@transaction.atomic
+def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusIn):
+    require_csrf(request)
+    entry = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=request.user,
+    )
+    artwork = get_object_or_404(
+        UserMediaArtwork.objects.select_for_update(),
+        user=request.user,
+        media=entry.media,
+        backdrop_revision__gt="",
+    )
+    artwork.backdrop_focus_x = validate_focus_coordinate(payload.x, "가로")
+    artwork.backdrop_focus_y = validate_focus_coordinate(payload.y, "세로")
+    artwork.save(update_fields=["backdrop_focus_x", "backdrop_focus_y", "updated_at"])
     return entry_payload(entry, artwork)
 
 
@@ -92,7 +145,12 @@ def delete_library_artwork(request, entry_id: int, kind: str):
         setattr(artwork, revision_field, "")
         other_field = "backdrop_revision" if kind == "poster" else "poster_revision"
         if getattr(artwork, other_field):
-            artwork.save(update_fields=[revision_field, "updated_at"])
+            update_fields = [revision_field, "updated_at"]
+            if kind == "backdrop":
+                artwork.backdrop_focus_x = 0.5
+                artwork.backdrop_focus_y = 0.5
+                update_fields.extend(["backdrop_focus_x", "backdrop_focus_y"])
+            artwork.save(update_fields=update_fields)
         else:
             artwork.delete()
             artwork = None
