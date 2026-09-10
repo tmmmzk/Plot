@@ -149,7 +149,7 @@ def metadata_age_seconds(value: Any) -> float | None:
 
 
 def needs_detail_enrichment(media: MediaItem) -> bool:
-    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24"}:
+    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}:
         return False
     if not media.primary_provider_id:
         return False
@@ -218,6 +218,15 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         title = str(detail.get("title") or "").strip()
         original_title = str(detail.get("author") or "").strip()
         metadata["external_url"] = metadata.get("external_url") or str(detail.get("link") or "").strip()
+    elif media.primary_provider == "kakao-books":
+        title = str(detail.get("title") or "").strip()
+        poster_url = str(detail.get("thumbnail") or "").strip()
+        original_title = ", ".join(str(name) for name in detail.get("authors") or [])
+    elif media.primary_provider == "national-library-korea":
+        title = str(detail.get("TITLE") or "").strip()
+        candidate = str(detail.get("TITLE_URL") or "").strip()
+        poster_url = candidate if candidate.startswith(("http://", "https://")) else ""
+        original_title = str(detail.get("AUTHOR") or "").strip()
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import httpx
 
 from .. import search as search_core
 from ..models import ProviderConfig
@@ -119,18 +120,21 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             headers=headers,
         )
         response.raise_for_status()
-        time_response = http.post(
-            "https://api.igdb.com/v4/game_time_to_beats",
-            content=f"fields hastily,normally,completely,count; where game_id = {provider_id}; limit 1;",
-            headers=headers,
-        )
-        time_response.raise_for_status()
+        try:
+            time_response = http.post(
+                "https://api.igdb.com/v4/game_time_to_beats",
+                content=f"fields hastily,normally,completely,count; where game_id = {provider_id}; limit 1;",
+                headers=headers,
+            )
+            time_response.raise_for_status()
+            time_results = time_response.json()
+        except (httpx.HTTPError, ValueError):
+            time_results = []
     results = response.json()
     if not results:
         return {}
     detail = results[0]
-    time_results = time_response.json()
-    if time_results:
+    if isinstance(time_results, list) and time_results and isinstance(time_results[0], dict):
         detail["_time_to_beat"] = time_results[0]
     if detail.get("first_release_date"):
         detail["release_date_text"] = (

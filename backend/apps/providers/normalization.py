@@ -264,6 +264,8 @@ def normalize_metadata(
     }
     normalized.update(classify(provider_key, media_type, raw))
     normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
+    for field in ("publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"):
+        normalized[field] = str(metadata.get(field) or "")
 
     if provider_key == "anilist":
         studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
@@ -366,7 +368,7 @@ def normalize_metadata(
             creators=_split_people(str(raw.get("AUTHOR") or "")) or normalized["creators"],
             publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
             isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
-            release_date=api_date(raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
+            release_date=api_date(raw.get("REAL_PUBLISH_DATE") or raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
             page_count=page_count(raw.get("PAGE")) or normalized["page_count"],
         )
     elif provider_key == "igdb":
@@ -412,6 +414,20 @@ def normalize_metadata(
     if provider_key == "open-library":
         edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         normalized["edition_id"] = edition.get("key") or ""
+        normalized["edition_statement"] = str(edition.get("edition_name") or edition.get("physical_format") or "")
+    if provider_key == "national-library-korea":
+        normalized.update(
+            publication_format=str(raw.get("FORM") or ""),
+            edition_statement=str(raw.get("EDITION_STMT") or raw.get("FORM_DETAIL") or ""),
+            volume_label=str(raw.get("VOL") or ""),
+            series_title=str(raw.get("SERIES_TITLE") or ""),
+        )
+    if provider_key == "yes24":
+        kind = raw.get("goodsType")
+        normalized["publication_format"] = "전자책" if kind == "eBook" or str(raw.get("goodsSortNm") or "").startswith("eBook-") else "종이책" if kind in {"도서", "만화"} else ""
+        normalized["edition_statement"] = str(raw.get("itemFormat") or "")
+    if provider_key == "igdb":
+        normalized["edition_title"] = str(raw.get("version_title") or "")
     if provider_key in {"yes24", "kakao-books"}:
         normalized["availability_status"] = normalized["media_status"]
     return normalized

@@ -314,6 +314,12 @@ export type CharacterDetail = {
 };
 
 export type MediaMetadata = {
+  publication_format?: string;
+  edition_statement?: string;
+  volume_label?: string;
+  series_title?: string;
+  edition_title?: string;
+  availability_status?: string;
   library_category?: string;
   classification_basis?: string;
   score_scale?: number;

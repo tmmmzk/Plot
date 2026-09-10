@@ -5,6 +5,7 @@ from typing import Any
 from .. import search as search_core
 from ..models import ProviderConfig
 from ..search import ProviderSearchError, ProviderSearchResult
+from ..classification import isbn_identifiers, isbn_keys
 
 
 def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
@@ -39,3 +40,23 @@ def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSea
             )
         )
     return results
+
+
+def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
+    identifiers = isbn_identifiers(provider_id)
+    expected = isbn_keys(provider_id)
+    if not identifiers or len(expected) != 1:
+        return {}
+    credentials = provider.get_credentials()
+    api_key = credentials.get("api_key") or credentials.get("rest_api_key")
+    if not api_key:
+        raise ProviderSearchError("Kakao REST API key is required")
+    with search_core.client(provider) as http:
+        response = http.get(
+            "https://dapi.kakao.com/v3/search/book",
+            params={"query": next(iter(expected)), "target": "isbn", "size": 10},
+            headers={"Authorization": f"KakaoAK {api_key}"},
+        )
+        response.raise_for_status()
+    items = response.json().get("documents") or []
+    return next((item for item in items if isinstance(item, dict) and expected == isbn_keys(item.get("isbn"))), {})

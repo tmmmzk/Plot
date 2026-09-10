@@ -78,6 +78,13 @@ class NextReleaseOut(Schema):
 
 
 class LibraryItemOut(Schema):
+    publication_format: str = ""
+    edition_statement: str = ""
+    volume_label: str = ""
+    series_title: str = ""
+    edition_title: str = ""
+    availability_status: str = ""
+    isbn_identifiers: list[str] = []
     library_category: str
     classification_basis: str = "unknown"
     score_scale: int = 10

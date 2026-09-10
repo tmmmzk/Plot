@@ -7,7 +7,7 @@ import { searchMedia } from "../../api";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import {
-  getMediaTypeLabel
+  getMediaTypeLabel, mediaFormatLabels
 } from "../../lib/media";
 import type { LibrarySummary, MediaType, SearchResult, UserPreferences } from "../../types";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
@@ -55,6 +55,11 @@ export function SearchScreen({
       {!!results.length && (
         <div className="searchGrid">
           {results.map((result) => {
+            const editionSummary = [...new Set([
+              result.metadata.publication_format, result.metadata.edition_statement, result.metadata.volume_label,
+              result.metadata.edition_title,
+              result.provider_key === "igdb" ? mediaFormatLabels[result.metadata.media_format] || result.metadata.media_format : ""
+            ].filter(Boolean))].join(" · ");
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
@@ -73,6 +78,7 @@ export function SearchScreen({
                 <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
                   {[getMediaTypeLabel(result.library_category || result.media_type), result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
                 </span>
+                {editionSummary && <span>{editionSummary}</span>}
                 <ActionButton variant="primary"
                   className="searchAction"
                   onClick={() => {

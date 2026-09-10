@@ -105,7 +105,15 @@ export const mediaFormatLabels: Record<string, string> = {
   MUSIC: "뮤직",
   MANGA: "만화",
   NOVEL: "소설",
-  ONE_SHOT: "단편"
+  ONE_SHOT: "단편",
+  "Main Game": "본편",
+  "DLC Addon": "DLC",
+  Expansion: "확장팩",
+  "Standalone Expansion": "독립 확장팩",
+  Bundle: "번들",
+  Remake: "리메이크",
+  Remaster: "리마스터",
+  Port: "이식판"
 };
 
 export const mediaStatusLabels: Record<string, string> = {
@@ -224,7 +232,8 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) };
   if (!detail) return merged;
   const textKeys: Array<keyof MediaMetadata> = [
-    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit", "library_category", "classification_basis"
+    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit", "library_category", "classification_basis",
+    "publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"
   ];
   const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "characters", "creators", "publishers", "platforms"];
   textKeys.forEach((key) => {
@@ -287,7 +296,7 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
 }
 
 export function isRefreshableProvider(provider: string) {
-  return ["anilist", "tmdb", "open-library", "igdb", "yes24"].includes(provider);
+  return ["anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"].includes(provider);
 }
 
 export function getRelationLabel(relation: string) {
@@ -460,6 +469,12 @@ export function getDetailRows(
   { includeAverageScore = true }: { includeAverageScore?: boolean } = {}
 ): Array<[string, string]> {
   const common: Array<[string, string]> = [["분류", getMediaTypeLabel(item.library_category || item.media_type)]];
+  for (const [label, value] of [
+    ["매체", item.publication_format], ["판사항", item.edition_statement], ["권차", item.volume_label],
+    ["총서", item.series_title], ["에디션", item.edition_title], ["판매 상태", item.availability_status]
+  ]) {
+    if (value) common.push([label!, value]);
+  }
   let rows: Array<[string, string]> = [];
 
   if (item.media_type === "book") {
@@ -470,7 +485,19 @@ export function getDetailRows(
       ["페이지", item.page_count !== null ? `${item.page_count}` : item.total !== null ? `${item.total}` : ""],
       ["ISBN", item.isbn],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format]
+      ["형식", item.media_format === item.edition_statement ? "" : mediaFormatLabels[item.media_format] ?? item.media_format]
+    ];
+  } else if (item.media_type === "manga" || item.media_type === "comic") {
+    rows = [
+      ["출간 시작", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["출간 종료", item.end_date],
+      ["연재 상태", item.media_status === "RELEASING" ? "연재 중" : item.media_status === "NOT_YET_RELEASED" ? "출간 예정" : mediaStatusLabels[item.media_status] ?? item.media_status],
+      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
+      ["챕터", item.chapter_count !== null ? `${item.chapter_count}` : ""],
+      ["권", item.volume_count !== null ? `${item.volume_count}` : ""],
+      ["저자", item.creators.join(", ")],
+      ["언어", formatMediaLanguage(item.language, item.provider)],
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else if (item.media_type === "game") {
     rows = [

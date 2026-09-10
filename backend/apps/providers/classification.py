@@ -61,3 +61,15 @@ def isbn_identifiers(value):
         if valid and token not in result:
             result.append(token)
     return sorted(result, key=len, reverse=True)
+
+
+def isbn_keys(value):
+    """Comparable ISBN13 keys, including the equivalent of valid ISBN10 values."""
+    keys = set()
+    for isbn in isbn_identifiers(value):
+        if len(isbn) == 10:
+            base = "978" + isbn[:9]
+            check = (-sum(int(n) * (1 if i % 2 == 0 else 3) for i, n in enumerate(base))) % 10
+            isbn = base + str(check)
+        keys.add(isbn)
+    return keys

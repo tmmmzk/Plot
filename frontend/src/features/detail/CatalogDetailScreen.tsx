@@ -39,7 +39,11 @@ export function CatalogDetailScreen({
 }) {
   const [adding, setAdding] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog(relatedToSearchResult(related, provider));
+  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog({
+    ...relatedToSearchResult(related, provider),
+    ...(provider === "open-library" && related.id.startsWith("/books/")
+      ? { library_category: result.library_category || result.metadata.library_category } : {})
+  });
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);

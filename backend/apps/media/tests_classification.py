@@ -108,3 +108,23 @@ class ClassificationTests(TestCase):
         self.assertEqual(metadata_from_media(media)["page_count"], 207)
         self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
         self.assertIsNone(normalize_metadata("yes24", "book", {"pages": 0})["page_count"])
+
+    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_isbn_refresh_preserves_identity_category_and_custom_total(self, fetch_detail, refresh_structure):
+        for provider, identifier, detail in [
+            ("kakao-books", "8936434594 9788936434595", {"title": "채식주의자", "isbn": "9788936434595"}),
+            ("national-library-korea", "9788936434595", {"TITLE": "채식주의자", "EA_ISBN": "9788936434595", "PAGE": "276 p.", "FORM": "종이책"}),
+        ]:
+            with self.subTest(provider=provider):
+                media = MediaItem.objects.create(media_type="book", title="책", primary_provider=provider, primary_provider_id=identifier)
+                entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
+                fetch_detail.return_value = detail
+                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                self.assertEqual(response.status_code, 200, response.content)
+                item = response.json()
+                self.assertEqual((item["provider_id"], item["library_category"], item["total"], item["progress_unit"]),
+                                 (identifier, "manga", 300, "page"))
+                self.assertEqual(item["isbn"], "9788936434595")
+                entry.refresh_from_db()
+                self.assertEqual(entry.progress, 12)

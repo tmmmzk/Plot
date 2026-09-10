@@ -5,7 +5,7 @@ from typing import Any
 from .. import search as search_core
 from ..models import ProviderConfig
 from ..search import ProviderSearchError, ProviderSearchResult
-from ..classification import page_count
+from ..classification import page_count, isbn_identifiers, isbn_keys
 
 
 def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
@@ -68,3 +68,20 @@ def _national_library_items(payload: Any) -> list[dict[str, Any]]:
             if nested:
                 return nested
     return []
+
+
+def fetch_national_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
+    identifiers = isbn_identifiers(provider_id)
+    expected = isbn_keys(provider_id)
+    if not identifiers or len(expected) != 1:
+        return {}
+    cert_key = provider.get_credentials().get("cert_key")
+    if not cert_key:
+        raise ProviderSearchError("National Library of Korea certification key is required")
+    with search_core.client(provider) as http:
+        response = http.get("https://www.nl.go.kr/seoji/SearchApi.do", params={
+            "cert_key": cert_key, "result_style": "json", "page_no": 1,
+            "page_size": 10, "isbn": next(iter(expected)),
+        })
+        response.raise_for_status()
+    return next((item for item in _national_library_items(response.json()) if expected == isbn_keys(item.get("EA_ISBN"))), {})

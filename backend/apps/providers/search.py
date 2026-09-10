@@ -390,6 +390,10 @@ def fetch_provider_detail(
         detail = fetch_igdb_detail(provider, provider_id)
     elif provider.provider_key == "yes24":
         detail = fetch_yes24_detail(provider, provider_id)
+    elif provider.provider_key == "kakao-books":
+        detail = fetch_kakao_detail(provider, provider_id)
+    elif provider.provider_key == "national-library-korea":
+        detail = fetch_national_library_detail(provider, provider_id)
     else:
         detail = {}
     if detail:
@@ -443,8 +447,8 @@ def escape_apicalypse(value: str) -> str:
 
 from .adapters.anilist import fetch_anilist_detail, search_anilist
 from .adapters.igdb import fetch_igdb_detail, fetch_igdb_token, search_igdb
-from .adapters.kakao_books import search_kakao_books
-from .adapters.national_library import _national_library_items, search_national_library_korea
+from .adapters.kakao_books import fetch_kakao_detail, search_kakao_books
+from .adapters.national_library import fetch_national_library_detail, _national_library_items, search_national_library_korea
 from .adapters.open_library import fetch_open_library_detail, search_open_library
 from .adapters.tmdb import (
     _tmdb_auth,
