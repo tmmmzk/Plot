@@ -592,10 +592,10 @@ body:has(.authScreen) {
   content: "";
 }
 .passkeyLoginButton {
-  border: 1px solid #d3d5db;
+  border: 1px solid var(--line);
 }
 .passkeyLoginButton:hover:not(:disabled) {
-  border-color: #b9bdc6;
+  border-color: var(--icon-muted);
 }
 
 .serviceErrorPanel {

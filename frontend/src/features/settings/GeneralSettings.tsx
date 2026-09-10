@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 
 import { updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import type { User, UserPreferences, UserPreferencesPatch } from "../../types";
 import { SearchSourceSettings } from "./SearchSourceSettings";
@@ -11,6 +12,7 @@ const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"))
 export function GeneralSettings({ preferences, user }: { preferences: UserPreferences; user: User }) {
   const queryClient = useQueryClient();
   const preferencesMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: updatePreferences,
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });

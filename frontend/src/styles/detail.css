@@ -258,7 +258,7 @@ button.heroScoreCard.personal:hover {
 }
 
 button.heroScoreCard.personal:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -541,7 +541,7 @@ button.heroScoreCard.personal:focus-visible {
   margin-top: -7px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
@@ -557,7 +557,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 18px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
@@ -1077,7 +1077,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .recordCardEditTarget:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

@@ -341,7 +341,7 @@
   height: 48px;
   padding: 0 12px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--control) 82%, #dde0e6);
+  background: var(--control);
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -351,8 +351,8 @@
 }
 
 .unknownDateToggle.active span {
-  background: #202020;
-  color: #ffffff;
+  background: var(--text);
+  color: var(--panel);
 }
 
 .trackingDateField input:disabled {
@@ -847,7 +847,7 @@
   margin-top: -7px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
@@ -863,7 +863,7 @@
   height: 18px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
