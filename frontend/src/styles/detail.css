@@ -53,8 +53,8 @@
   content: "";
   background: linear-gradient(
     to bottom,
-    rgba(248, 248, 247, 0) 0%,
-    rgba(248, 248, 247, 0) 48%,
+    transparent 0%,
+    transparent 48%,
     var(--background) 100%
   );
 }
@@ -194,12 +194,17 @@
   color: var(--muted);
 }
 
+:root[data-theme="dark"] .genreList span:not(.skeletonBlock):not(.genreOverflow) {
+  background: var(--genre-dark-background, var(--surface-subtle));
+  color: var(--genre-dark-foreground, var(--muted));
+}
+
 .synopsisPreview {
   display: -webkit-box;
   max-width: 760px;
   margin: 12px 0 0;
   overflow: hidden;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 400;
   line-height: 1.48;
@@ -212,7 +217,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-label);
   font-weight: 600;
 }
@@ -242,18 +247,18 @@
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.58);
+  background: rgb(var(--panel-rgb) / 0.58);
   color: inherit;
   text-align: left;
   white-space: nowrap;
 }
 
 button.heroScoreCard.personal:hover {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgb(var(--panel-rgb) / 0.82);
 }
 
 button.heroScoreCard.personal:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -344,8 +349,8 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgba(255, 255, 255, 0.86);
-  color: var(--black);
+  background: rgb(var(--panel-rgb) / 0.86);
+  color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -536,7 +541,7 @@ button.heroScoreCard.personal:focus-visible {
   margin-top: -7px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
@@ -552,7 +557,7 @@ button.heroScoreCard.personal:focus-visible {
   height: 18px;
   border: 0;
   border-radius: var(--radius-circle);
-  background: var(--black);
+  background: var(--text);
   box-shadow: 0 0 0 3px var(--panel);
 }
 
@@ -684,7 +689,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
 }
 
 .detailHeadingActions {
@@ -734,7 +739,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .nextReleaseContent strong {
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 550;
 }
@@ -964,7 +969,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
 }
 
 .dragRailControls button svg {
@@ -989,7 +994,7 @@ button.heroScoreCard.personal:focus-visible {
   background: linear-gradient(
     to right,
     var(--background),
-    rgba(249, 249, 249, 0)
+    transparent
   );
 }
 .dragRailFrame::after {
@@ -997,7 +1002,7 @@ button.heroScoreCard.personal:focus-visible {
   background: linear-gradient(
     to left,
     var(--background),
-    rgba(249, 249, 249, 0)
+    transparent
   );
 }
 .dragRailFrame.canScrollLeft::before,
@@ -1072,7 +1077,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .recordCardEditTarget:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -1120,7 +1125,7 @@ button.heroScoreCard.personal:focus-visible {
 .factList dd {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 550;
 }
@@ -1185,7 +1190,7 @@ button.heroScoreCard.personal:focus-visible {
   min-width: 0;
 }
 .activityHistoryList strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
@@ -1207,7 +1212,7 @@ button.heroScoreCard.personal:focus-visible {
   color: var(--muted);
 }
 .activityHistoryList li > button:hover:not(:disabled) {
-  background: #dddddd;
+  background: var(--media-placeholder);
   color: var(--danger-text);
 }
 .activityHistoryList li > button:disabled {
@@ -1234,7 +1239,7 @@ button.heroScoreCard.personal:focus-visible {
   display: flex;
   align-items: center;
   margin: 0;
-  color: var(--black);
+  color: var(--text);
   font-size: 18px;
   font-weight: 600;
 }
@@ -1260,7 +1265,7 @@ button.heroScoreCard.personal:focus-visible {
   border-radius: var(--radius-control);
   outline: 0;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   font-size: 14px;
   font-weight: 500;
 }
@@ -1312,7 +1317,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .structureItem strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1369,7 +1374,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: 12px;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -1651,7 +1656,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchMediaSummary strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -1685,7 +1690,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchSectionHeading h3 {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 650;
 }
@@ -1746,7 +1751,7 @@ button.heroScoreCard.personal:focus-visible {
   border-radius: var(--radius-control);
   outline: 0;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
 }
@@ -1764,7 +1769,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchTimeField > div > span {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
 }
@@ -1809,7 +1814,7 @@ button.heroScoreCard.personal:focus-visible {
 
 .episodeWatchHistoryInfo strong {
   overflow: hidden;
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1869,7 +1874,7 @@ button.heroScoreCard.personal:focus-visible {
   flex: 0 0 150px;
   justify-items: center;
   min-width: 0;
-  color: var(--black);
+  color: var(--text);
   text-align: center;
   text-decoration: none;
   scroll-snap-align: start;

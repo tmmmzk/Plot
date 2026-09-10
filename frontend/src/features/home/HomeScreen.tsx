@@ -4,6 +4,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import {
   dateTime,
   defaultPreferences,
@@ -70,6 +71,7 @@ export function HomeScreen({
     return result;
   }, [library, sections]);
   const preferencesMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: (homeSections: HomeSectionPreference[]) => updatePreferences({ home_sections: homeSections }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["preferences"], updated);

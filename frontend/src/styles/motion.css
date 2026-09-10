@@ -1,5 +1,32 @@
 /* Shared motion definitions. */
 
+/* One snapshot fade owns theme changes; controls must not animate independently. */
+:root.themeChanging,
+:root.themeChanging *,
+:root.themeChanging *::before,
+:root.themeChanging *::after {
+  transition: none !important;
+}
+
+:root.themeChanging::view-transition-group(root) {
+  animation-duration: var(--motion-control);
+  animation-timing-function: ease-in-out;
+}
+
+:root.themeChanging::view-transition-old(root),
+:root.themeChanging::view-transition-new(root) {
+  animation-duration: var(--motion-control);
+  animation-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.themeChanging::view-transition-group(root),
+  :root.themeChanging::view-transition-old(root),
+  :root.themeChanging::view-transition-new(root) {
+    animation-duration: 0s;
+  }
+}
+
 @keyframes contentReveal {
   from {
     opacity: 0;

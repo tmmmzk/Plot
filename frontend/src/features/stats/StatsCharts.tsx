@@ -28,6 +28,8 @@ type StatsChartsProps = {
 
 const chartTooltipStyle = {
   border: "none",
+  background: "var(--panel)",
+  color: "var(--text)",
   borderRadius: 12,
   boxShadow: "0 12px 30px rgba(0, 0, 0, 0.08)",
   fontSize: 12,
@@ -57,9 +59,9 @@ export default function StatsCharts({
           <div className="statsBarChart">
             <ResponsiveContainer height="100%" width="100%">
               <BarChart data={mediaStatus} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
-                <XAxis axisLine={false} dataKey="name" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
-                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
-                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
+                <XAxis axisLine={false} dataKey="name" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
                 <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
                 {statusSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
@@ -73,9 +75,9 @@ export default function StatsCharts({
           <div className="statsBarChart">
             <ResponsiveContainer height="100%" width="100%">
               <BarChart data={scoreDistribution} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
-                <XAxis axisLine={false} dataKey="score" tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
-                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "#727272", fontSize: 12 }} tickLine={false} />
-                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "rgba(0, 0, 0, 0.03)" }} />
+                <XAxis axisLine={false} dataKey="score" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
                 <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
                 {mediaSeries.map((series) => (
                   <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />

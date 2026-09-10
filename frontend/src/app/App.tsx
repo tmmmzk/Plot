@@ -11,6 +11,7 @@ import { MobileChrome } from "../components/layout/MobileChrome";
 import { detailScreenForItem, screenPath, useScreenNavigation } from "./routing";
 import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "../types";
 import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "../components/ui";
+import { useTheme } from "../lib/theme";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const CategoryScreen = lazy(() => import("../features/library/CategoryScreen").then((module) => ({ default: module.CategoryScreen })));
@@ -27,6 +28,7 @@ function App() {
     queryKey: ["bootstrap"],
     queryFn: ({ signal }) => getAppBootstrap(signal)
   });
+  useTheme(undefined, !bootstrapQuery.data);
 
   if (bootstrapQuery.isPending || bootstrapQuery.isFetching && !bootstrapQuery.data) {
     return <BootScreen />;
@@ -120,6 +122,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }, [catalogExisting, navigate, screen]);
 
   const preferences = preferencesQuery.data ?? defaultPreferences;
+  useTheme(preferences.theme ?? "system");
   const showHomeBackground = screen.kind === "home"
     && Boolean(preferences.home_background_url)
     && (

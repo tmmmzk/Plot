@@ -82,6 +82,7 @@ class PasswordChangeIn(Schema):
 
 
 class PreferencesOut(Schema):
+    theme: str
     search_sources: dict[str, list[str]]
     date_format: str
     time_format: str
@@ -99,6 +100,7 @@ class PreferencesOut(Schema):
 
 
 class PreferencesPatchIn(Schema):
+    theme: str | None = None
     search_sources: dict[str, list[str]] | None = None
     date_format: str | None = None
     time_format: str | None = None
@@ -183,6 +185,7 @@ def user_payload(user) -> dict:
 
 def preferences_payload(preferences: UserPreferences) -> dict:
     return {
+        "theme": preferences.theme,
         "search_sources": resolved_search_sources(preferences.search_sources),
         "date_format": preferences.date_format,
         "time_format": preferences.time_format,
@@ -442,6 +445,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
     preferences = get_user_preferences(request.user)
     payload_data = payload.dict(exclude_unset=True)
     choices = {
+        "theme": {value for value, _ in UserPreferences.Theme.choices},
         "date_format": {value for value, _ in UserPreferences.DateFormat.choices},
         "time_format": {value for value, _ in UserPreferences.TimeFormat.choices},
         "week_starts_on": {value for value, _ in UserPreferences.WeekStartsOn.choices},

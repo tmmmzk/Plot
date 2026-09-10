@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSearchSourceOptions, updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/media";
 import type { MediaType, UserPreferences } from "../../types";
@@ -18,6 +19,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
     queryFn: ({ signal }) => getSearchSourceOptions(signal)
   });
   const mutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: ({ category, sources }: { category: MediaType; sources: string[] }) => (
       updatePreferences({ search_sources: { [category]: sources } })
     ),

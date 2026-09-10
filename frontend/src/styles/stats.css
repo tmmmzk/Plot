@@ -364,7 +364,7 @@
   border: 0;
   border-radius: 13px;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 650;
 }

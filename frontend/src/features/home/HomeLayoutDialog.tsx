@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { deleteHomeBackground, uploadHomeBackground } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
@@ -37,6 +38,7 @@ export default function HomeLayoutDialog({
   const [cropProcessing, setCropProcessing] = useState(false);
   const [selectionError, setSelectionError] = useState("");
   const backgroundMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: (file: File | null) => file ? uploadHomeBackground(file) : deleteHomeBackground(),
     onSuccess: (updated, file) => {
       queryClient.setQueryData(["preferences"], updated);
