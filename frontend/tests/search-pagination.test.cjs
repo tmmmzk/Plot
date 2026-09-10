@@ -23,7 +23,8 @@ function render(state, props = {}) {
       ActionButton,
       SearchResultsSkeleton: () => React.createElement('div', null, '로딩'),
       Notice: ({ children }) => React.createElement('div', null, children),
-      PageHeading: ({ title }) => React.createElement('h1', null, title),
+      PageHeading: ({ title, subtitle }) => React.createElement('header', null,
+        React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../lib/media': loadSource('src/lib/media.ts'),
@@ -42,10 +43,12 @@ const data = (page, total_pages, has_next, results = []) => ({
 test('search replaces and deduplicates pages using only the numeric page', async () => {
   const view = render(data(2, 5, true, [result('2'), result('2')]), { page: 2 });
   assert.equal((view.html.match(/class="searchCard"/g) || []).length, 1);
+  assert.match(view.html, /<p>만화 검색<\/p>/);
+  assert.doesNotMatch(view.html, /개 결과|2페이지 ·/);
   view.buttons.find((b) => b.children === 5).onClick();
   assert.deepEqual(view.navigations, [5]);
   assert.equal((await view.options.queryFn({ signal: undefined })).args[3], 2);
-  assert.doesNotMatch(view.html, /출처별|필터 적용 전|검색 ·/);
+  assert.doesNotMatch(view.html, /출처별|필터 적용 전/);
 });
 
 test('unknown mixed totals never grow a list of page buttons', () => {
@@ -120,15 +123,26 @@ test('request error retains retry and previous-page escape', () => {
   assert.deepEqual(view.navigations, [2]);
 });
 
-test('search cards render one summary block and keep the provider in the tooltip only', () => {
+test('single-provider search hides the provider and ebook flag from the summary', () => {
   const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
     metadata: { publication_format: '전자책', edition_statement: '기타' } };
   const { html } = render(data(1, 1, false, [item]));
   const summaries = [...html.matchAll(/<span class="searchResultSummary" title="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);
-  assert.equal(summaries[0][1], '전자책 · Tatsuki Fujimoto · 2026 · YES24');
-  assert.equal(summaries[0][2], '전자책 · Tatsuki Fujimoto · 2026');
-  assert.doesNotMatch(html, /기타|<span>양장본/);
+  assert.equal(summaries[0][1], 'Tatsuki Fujimoto · 2026 · YES24');
+  assert.equal(summaries[0][2], 'Tatsuki Fujimoto · 2026');
+  assert.doesNotMatch(html, /전자책|기타|<span>양장본/);
+});
+
+test('mixed-provider search always includes each provider in the summary', () => {
+  const items = [
+    { ...result('1'), subtitle: '저자', provider_name: 'YES24' },
+    { ...result('2'), provider_key: 'kakao-books', provider_name: 'Kakao Books' },
+  ];
+  const { html } = render(data(1, 1, false, items));
+  const summaries = [...html.matchAll(/<span class="searchResultSummary" title="([^"]*)">([^<]*)<\/span>/g)];
+  assert.deepEqual(summaries.map((match) => match[2]), ['저자 · YES24', 'Kakao Books']);
+  assert.deepEqual(summaries.map((match) => match[1]), ['저자 · YES24', 'Kakao Books']);
 });
 
 test('missing summary information keeps the card layout without adding filler', () => {

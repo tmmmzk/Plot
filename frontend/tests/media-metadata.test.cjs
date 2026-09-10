@@ -78,8 +78,14 @@ test('mixed search and differing categories retain the category distinction', ()
 test('search summaries keep meaningful edition differences without a separate row', () => {
   for (const edition_statement of ['개정판', '증보판', '큰글자도서', '큰 글씨 책', '합본', '축약판', 'Large Print', 'Revised Edition']) {
     const item = searchResult({ metadata: { publication_format: '전자책', edition_statement } });
-    assert.equal(getSearchResultSummary(item, 'manga'), `전자책 · ${edition_statement} · Tatsuki Fujimoto · 2026`);
+    assert.equal(getSearchResultSummary(item, 'manga'), `${edition_statement} · Tatsuki Fujimoto · 2026`);
   }
+});
+
+test('search summaries show the provider when results mix providers', () => {
+  const item = searchResult();
+  assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
+  assert.equal(getSearchResultSummary(item, 'manga', true), 'Tatsuki Fujimoto · 2026 · 국립중앙도서관');
 });
 
 test('title, edition and subtitle repetitions are removed ignoring spacing and case', () => {

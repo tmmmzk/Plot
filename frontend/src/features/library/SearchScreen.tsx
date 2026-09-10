@@ -55,10 +55,12 @@ export function SearchScreen({
   });
   const problems = searchQuery.data?.problems ?? [];
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
+  const hasMixedProviders = new Set(results.map((result) => result.provider_key)).size > 1;
+  const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
     <section className="pageScreen searchResultsScreen">
-      <PageHeading title={query} />
+      <PageHeading subtitle={`${scopeLabel} 검색`} title={query} />
       {searchQuery.isLoading && <SearchResultsSkeleton count={8} />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}<ActionButton onClick={() => void searchQuery.refetch()} disabled={searchQuery.isFetching}>다시 시도</ActionButton></Notice>}
       {!!problems.length && (
@@ -70,7 +72,7 @@ export function SearchScreen({
       {!!results.length && (
         <div className="searchGrid">
           {results.map((result) => {
-            const summary = getSearchResultSummary(result, mediaType);
+            const summary = getSearchResultSummary(result, mediaType, hasMixedProviders);
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
@@ -86,7 +88,7 @@ export function SearchScreen({
                   {result.poster_url ? <img alt="" loading="lazy" src={result.poster_url} /> : <span>{getMediaTypeLabel(result.media_type)}</span>}
                 </button>
                 <button className="searchResultTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
-                <span className="searchResultSummary" title={[summary, result.provider_name].filter(Boolean).join(" · ")}>
+                <span className="searchResultSummary" title={hasMixedProviders ? summary : [summary, result.provider_name].filter(Boolean).join(" · ")}>
                   {summary}
                 </span>
                 <ActionButton variant="primary"

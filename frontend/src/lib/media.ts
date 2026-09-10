@@ -268,7 +268,11 @@ export function getMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType as MediaType] ?? mediaType;
 }
 
-export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | ""): string {
+export function getSearchResultSummary(
+  result: SearchResult,
+  searchCategory: MediaType | "",
+  showProvider = false
+): string {
   const { metadata } = result;
   const category = result.library_category || result.media_type;
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase();
@@ -281,7 +285,6 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
     volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`;
   }
   const details = [
-    metadata.publication_format === "전자책" ? "전자책" : "",
     /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
     volume,
     metadata.edition_title,
@@ -293,6 +296,7 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
     category !== searchCategory ? getMediaTypeLabel(category) : "",
     ...details,
     result.year ? String(result.year) : "",
+    showProvider ? result.provider_name || result.provider_key : "",
   ];
   const seen = new Set<string>();
   return parts.filter((value) => {
