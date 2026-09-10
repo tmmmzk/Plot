@@ -1,0 +1,33 @@
+import { Fragment } from "react";
+import { ActionButton } from "./ActionButton";
+
+// Unknown totals deliberately use previous/current/next, not a growing list of
+// visited pages. Both modes use the same page number and navigation callback.
+export function Pagination({ page, totalPages, hasNext, loading = false, onChange }: {
+  page: number;
+  totalPages?: number | null;
+  hasNext: boolean;
+  loading?: boolean;
+  onChange: (page: number) => void;
+}) {
+  const last = totalPages == null ? null : Math.max(1, totalPages);
+  if (page === 1 && !hasNext && (last === null || last === 1)) return null;
+  const start = last === null ? 1 : Math.max(1, Math.min(page - 2, last - 4));
+  const numbers = last === null ? [] : [...new Set([
+    1, ...Array.from({ length: Math.min(5, last) }, (_, index) => start + index), last,
+    ...(page > last ? [page] : [])
+  ])];
+  const change = (target: number) => { if (!loading && target !== page) onChange(target); };
+  return <nav className="pagination" aria-label="검색 페이지">
+    <ActionButton size="compact" disabled={loading || page <= 1} onClick={() => change(page - 1)}>이전</ActionButton>
+    {last === null ? <span className="paginationNumber" aria-current="page" aria-label={`${page}페이지`}>{page}</span>
+      : numbers.map((number, index) => <Fragment key={number}>
+        {index > 0 && number - numbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
+        <ActionButton className="paginationNumber" size="compact" variant={number === page ? "primary" : "secondary"}
+          aria-label={`${number}페이지`} aria-current={number === page ? "page" : undefined}
+          disabled={loading} onClick={() => change(number)}>{number}</ActionButton>
+      </Fragment>)}
+    <ActionButton size="compact" disabled={loading || !hasNext || (last !== null && page >= last)}
+      onClick={() => { if (hasNext && (last === null || page < last)) change(page + 1); }}>다음</ActionButton>
+  </nav>;
+}

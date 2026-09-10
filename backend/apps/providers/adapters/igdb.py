@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import httpx
 
 from .. import search as search_core
 from ..models import ProviderConfig
@@ -9,7 +10,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from datetime import datetime, timezone
 
 
-def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
     client_secret = credentials.get("client_secret")
@@ -23,8 +24,9 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
 
     body = (
         f'search "{search_core.escape_apicalypse(query)}"; '
-        "fields name,first_release_date,cover.image_id,url,platforms.name; "
+        "fields name,first_release_date,cover.image_id,url,platforms.name,game_type.type,parent_game,version_parent,version_title; "
         f"limit {search_core.max_results(provider)};"
+        f"offset {(page - 1) * search_core.max_results(provider)};"
     )
     with search_core.client(provider) as http:
         response = http.post(
@@ -57,7 +59,11 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
                 raw=item,
             )
         )
-    return results
+    # IGDB search can return fewer than limit while later offsets still have hits.
+    # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
+    return search_core.ProviderSearchResults(results, has_more=bool(results), pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), media_type="game")
+    ])
 
 
 def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
@@ -97,6 +103,14 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "franchises.name",
             "version_parent",
             "version_title",
+            "parent_game",
+            "dlcs",
+            "expansions",
+            "standalone_expansions",
+            "remakes",
+            "remasters",
+            "ports",
+            "bundles",
         )
     )
     headers = {
@@ -111,18 +125,21 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             headers=headers,
         )
         response.raise_for_status()
-        time_response = http.post(
-            "https://api.igdb.com/v4/game_time_to_beats",
-            content=f"fields hastily,normally,completely,count; where game_id = {provider_id}; limit 1;",
-            headers=headers,
-        )
-        time_response.raise_for_status()
+        try:
+            time_response = http.post(
+                "https://api.igdb.com/v4/game_time_to_beats",
+                content=f"fields hastily,normally,completely,count; where game_id = {provider_id}; limit 1;",
+                headers=headers,
+            )
+            time_response.raise_for_status()
+            time_results = time_response.json()
+        except (httpx.HTTPError, ValueError):
+            time_results = []
     results = response.json()
     if not results:
         return {}
     detail = results[0]
-    time_results = time_response.json()
-    if time_results:
+    if isinstance(time_results, list) and time_results and isinstance(time_results[0], dict):
         detail["_time_to_beat"] = time_results[0]
     if detail.get("first_release_date"):
         detail["release_date_text"] = (

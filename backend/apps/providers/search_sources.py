@@ -1,6 +1,7 @@
 """Search categories map to provider-native types; saved media keeps its identity."""
 
 from ninja.errors import HttpError
+from .classification import classify
 
 
 SEARCH_SOURCES = {
@@ -10,6 +11,7 @@ SEARCH_SOURCES = {
     "manga": {"yes24": ("book",), "anilist": ("manga",), "kakao-books": ("book",)},
     "game": {"igdb": ("game",)},
     "book": {
+        "anilist": ("manga",),
         "yes24": ("book",),
         "open-library": ("book",),
         "kakao-books": ("book",),
@@ -48,6 +50,11 @@ def matches_search_category(category, result) -> bool:
     native_types = SEARCH_SOURCES.get(category, {}).get(result.provider_key, ())
     if result.media_type not in native_types:
         return False
+    classified = classify(result.provider_key, result.media_type, result.raw)
+    if result.provider_key == "yes24" and classified["classification_basis"] != "unknown":
+        return classified["library_category"] == category
+    if result.provider_key == "anilist" and category in {"book", "manga"}:
+        return classified["library_category"] == category
     if category == "movie" and result.provider_key == "anilist":
         return result.raw.get("format") == "MOVIE"
     if category == "anime" and result.provider_key == "tmdb":

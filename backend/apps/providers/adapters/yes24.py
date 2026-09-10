@@ -30,14 +30,14 @@ def _items(payload: Any) -> list[dict[str, Any]]:
     return [item for item in items if isinstance(item, dict)]
 
 
-def search_yes24_books(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     with search_core.client(provider) as http:
         response = http.get(
             f"{YES24_GOODS_BASE_URL}/itemList",
             params={
                 "query": query,
                 "category": "BOOK",
-                "page": 1,
+                "page": page,
                 "pageSize": search_core.max_results(provider),
                 "detail": "Y",
             },
@@ -52,11 +52,17 @@ def search_yes24_books(provider: ProviderConfig, query: str) -> list[ProviderSea
                 except ValueError:
                     payload = None
                 if isinstance(payload, dict) and payload.get("errorCode") == "SEARCH_001":
-                    return []
+                    return search_core.ProviderSearchResults(pagination=[
+                        search_core.search_page_info(
+                            provider, page, search_core.max_results(provider), total=0, media_type="book"
+                        )
+                    ])
             raise
 
     results: list[ProviderSearchResult] = []
-    for item in _items(response.json()):
+    payload = response.json()
+    items = _items(payload)
+    for item in items:
         provider_id = str(item.get("itemId") or "").strip()
         title = str(item.get("title") or "").strip()
         if not provider_id or not title:
@@ -76,7 +82,11 @@ def search_yes24_books(provider: ProviderConfig, query: str) -> list[ProviderSea
                 raw=item,
             )
         )
-    return results
+    total = payload.get("data", {}).get("totalCount")
+    has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    ])
 
 
 def fetch_yes24_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

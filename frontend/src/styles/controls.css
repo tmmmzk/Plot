@@ -1,5 +1,19 @@
 /* Shared sizing and interaction for standard text action buttons. */
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.paginationNumber {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .actionButton {
   display: inline-flex;
   align-items: center;

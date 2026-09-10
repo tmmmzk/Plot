@@ -59,6 +59,28 @@ class ProviderSearchProblem:
     message: str
 
 
+@dataclass
+class ProviderSearchResults:
+    results: list[ProviderSearchResult] = field(default_factory=list)
+    has_more: bool = False
+    pagination: list[dict[str, Any]] = field(default_factory=list)
+
+
+def search_page_info(provider, page, size, *, total=None, total_pages=None, media_type=None):
+    def number(value):
+        try:
+            return max(0, int(value)) if value is not None else None
+        except (ValueError, TypeError):
+            return None
+    total = number(total)
+    total_pages = number(total_pages)
+    if total_pages is None and total is not None:
+        total_pages = (total + size - 1) // size
+    return {"provider_key": provider.provider_key, "provider_name": provider.display_name,
+            "media_type": media_type, "page": page, "page_size": size,
+            "total_results": total, "total_pages": total_pages}
+
+
 def missing_required_credentials(provider: ProviderConfig) -> str:
     credentials = provider.get_credentials()
     provider_key = provider.provider_key
@@ -94,10 +116,11 @@ def search_enabled_providers(
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
     search_sources: dict[str, list[str]] | None = None,
-) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem]]:
+    page: int = 1,
+) -> tuple[ProviderSearchResults, list[ProviderSearchProblem], bool]:
     query = normalize_search_query(query)
     providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
-    results: list[ProviderSearchResult] = []
+    results = ProviderSearchResults()
     problems: list[ProviderSearchProblem] = []
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
     if selected_sources is not None:
@@ -145,15 +168,26 @@ def search_enabled_providers(
             continue
 
         try:
+            # Bounds are an optimization: a cold cache must not trigger page 1.
+            if page > 1:
+                first = _cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
+                bounds = first["pagination"] if first is not None else []
+                if bounds and all(info["total_pages"] is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
+                    results.pagination.extend(bounds)
+                    continue
             provider_results = search_provider_cached(
                 provider,
                 query,
                 target_types,
                 cache_namespace=cache_namespace,
+                page=page,
             )
-            results.extend(
+            if provider_results.has_more:
+                results.has_more = True
+            results.pagination.extend(provider_results.pagination)
+            results.results.extend(
                 result
-                for result in provider_results
+                for result in provider_results.results
                 if selected_sources is None or any(matches_search_category(category, result) for category in categories)
             )
         except ProviderSearchError as exc:
@@ -172,33 +206,36 @@ def search_enabled_providers(
                     message=f"Network error: {exc.__class__.__name__}",
                 )
             )
+        except json.JSONDecodeError:
+            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
 
-    return results, problems
+    return results, problems, results.has_more
 
 
 def search_provider(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
-) -> list[ProviderSearchResult]:
+    *, page: int = 1,
+) -> ProviderSearchResults:
     query = normalize_search_query(query)
     if not query:
         raise ProviderSearchError("Query is required")
 
     if provider.provider_key == "tmdb":
-        return search_tmdb(provider, query, media_types)
+        return search_tmdb(provider, query, media_types, page=page)
     if provider.provider_key == "anilist":
-        return search_anilist(provider, query, media_types)
+        return search_anilist(provider, query, media_types, page=page)
     if provider.provider_key == "open-library":
-        return search_open_library(provider, query)
+        return search_open_library(provider, query, page=page)
     if provider.provider_key == "kakao-books":
-        return search_kakao_books(provider, query)
+        return search_kakao_books(provider, query, page=page)
     if provider.provider_key == "national-library-korea":
-        return search_national_library_korea(provider, query)
+        return search_national_library_korea(provider, query, page=page)
     if provider.provider_key == "yes24":
-        return search_yes24_books(provider, query)
+        return search_yes24_books(provider, query, page=page)
     if provider.provider_key == "igdb":
-        return search_igdb(provider, query)
+        return search_igdb(provider, query, page=page)
     raise ProviderSearchError("No search adapter implemented")
 
 
@@ -277,42 +314,46 @@ def invalidate_search_cache(user_id: int) -> int:
         raise SearchCacheError("Search cache is unavailable") from exc
 
 
+def _search_cache_key(provider, query, media_types, cache_namespace, page):
+    return _cache_key(
+        "provider-search", "pagination-v3", page, cache_namespace,
+        provider.provider_key, provider.updated_at.isoformat(),
+        normalize_search_query(query).casefold(), sorted(set(media_types)),
+        str(provider.settings.get("locale", "")).strip(),
+    )
+
+
 def search_provider_cached(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
-) -> list[ProviderSearchResult]:
-    normalized_query = normalize_search_query(query)
-    locale = str(provider.settings.get("locale", "")).strip()
-    key = _cache_key(
-        "provider-search",
-        cache_namespace,
-        provider.provider_key,
-        provider.updated_at.isoformat(),
-        normalized_query.casefold(),
-        sorted(set(media_types)),
-        locale,
-    )
+    page: int = 1,
+) -> ProviderSearchResults:
+    key = _search_cache_key(provider, query, media_types, cache_namespace, page)
     cached = _cache_get(key)
-    if isinstance(cached, list):
-        return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
-    results = search_provider(provider, normalized_query, media_types)
+    if cached is not None:
+        return ProviderSearchResults(
+            [ProviderSearchResult(**item) for item in cached["results"]],
+            has_more=cached["has_more"], pagination=cached["pagination"],
+        )
+    results = search_provider(provider, normalize_search_query(query), media_types, page=page)
     _cache_set(
         key,
-        [result.__dict__ for result in results],
+        {"results": [result.__dict__ for result in results.results],
+         "has_more": results.has_more, "pagination": results.pagination},
         int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results
 
 
 def max_results(provider: ProviderConfig) -> int:
-    value = provider.settings.get("max_results", 10)
+    value = provider.settings.get("max_results", 20)
     try:
         return max(1, min(int(value), 20))
     except (TypeError, ValueError):
-        return 10
+        return 20
 
 
 def popular_tmdb_cached(
@@ -369,7 +410,7 @@ def fetch_provider_detail(
         return {}
     key = _cache_key(
         "provider-detail",
-        "v2",
+        "v3",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -389,6 +430,10 @@ def fetch_provider_detail(
         detail = fetch_igdb_detail(provider, provider_id)
     elif provider.provider_key == "yes24":
         detail = fetch_yes24_detail(provider, provider_id)
+    elif provider.provider_key == "kakao-books":
+        detail = fetch_kakao_detail(provider, provider_id)
+    elif provider.provider_key == "national-library-korea":
+        detail = fetch_national_library_detail(provider, provider_id)
     else:
         detail = {}
     if detail:
@@ -442,8 +487,8 @@ def escape_apicalypse(value: str) -> str:
 
 from .adapters.anilist import fetch_anilist_detail, search_anilist
 from .adapters.igdb import fetch_igdb_detail, fetch_igdb_token, search_igdb
-from .adapters.kakao_books import search_kakao_books
-from .adapters.national_library import _national_library_items, search_national_library_korea
+from .adapters.kakao_books import fetch_kakao_detail, search_kakao_books
+from .adapters.national_library import fetch_national_library_detail, _national_library_items, search_national_library_korea
 from .adapters.open_library import fetch_open_library_detail, search_open_library
 from .adapters.tmdb import (
     _tmdb_auth,

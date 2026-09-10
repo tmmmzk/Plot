@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from typing import Any
+from .classification import classify, page_count, isbn_identifiers
 
 
 PROGRESS_UNITS = {
@@ -223,6 +224,33 @@ def _split_people(value: Any) -> list[str]:
     return [item.strip() for item in re.split(r"[|^,]", value) if item.strip()]
 
 
+def national_library_creators(value: Any) -> list[str]:
+    """Extract creators from NL responsibility statements; keep other credits in raw."""
+    if isinstance(value, list):
+        value = ";".join(string_list(value))
+    if not isinstance(value, str):
+        return []
+    names: list[str] = []
+    is_creator = True
+    for part in re.split(r"[;；|^\n]", clean_text(value)):
+        part = part.strip()
+        prefix = re.match(r"^(저자|지은이|글쓴이|글|그린이|그림|원작|편저자|편자|엮은이|역자|옮긴이|번역자|번역|감수자|감수)\s*[:：]\s*", part)
+        if prefix:
+            is_creator = prefix[1] not in {"역자", "옮긴이", "번역자", "번역", "감수자", "감수"}
+            part = part[prefix.end():]
+        suffix = re.search(r"\s+(지음|저|글|그림|원작|엮음|편저|편|옮김|번역|역|감수)$", part)
+        if suffix:
+            is_creator = suffix[1] not in {"옮김", "번역", "역", "감수"}
+            part = part[:suffix.start()].strip()
+        if not is_creator:
+            continue
+        if part.startswith("[") and part.endswith("]"):
+            part = part[1:-1].strip()
+        if part and part not in names:
+            names.append(part)
+    return names
+
+
 def normalize_metadata(
     provider_key: str,
     media_type: str,
@@ -235,8 +263,8 @@ def normalize_metadata(
         "description": clean_text(metadata.get("description")),
         "backdrop_url": str(metadata.get("backdrop_url") or ""),
         "genres": string_list(metadata.get("genres")),
-        "media_format": str(metadata.get("format") or ""),
-        "media_status": str(metadata.get("status") or ""),
+        "media_format": str(metadata.get("media_format") or metadata.get("format") or ""),
+        "media_status": str(metadata.get("media_status") or metadata.get("status") or ""),
         "source": str(metadata.get("source") or ""),
         "studios": string_list(metadata.get("studios")),
         "average_score": first_float(metadata.get("average_score")),
@@ -261,6 +289,10 @@ def normalize_metadata(
         "time_to_beat_count": first_int(metadata.get("time_to_beat_count")),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
+    normalized.update(classify(provider_key, media_type, raw))
+    normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
+    for field in ("publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"):
+        normalized[field] = str(metadata.get(field) or "")
 
     if provider_key == "anilist":
         studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
@@ -347,7 +379,7 @@ def normalize_metadata(
             average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
             isbn=str(raw.get("isbn13") or raw.get("isbn10") or normalized["isbn"]),
             release_date=api_date(raw.get("publishDate")) or normalized["release_date"],
-            page_count=first_int(raw.get("pages"), normalized["page_count"]),
+            page_count=page_count(raw.get("pages")) or normalized["page_count"],
         )
     elif provider_key == "naver-books":
         normalized.update(
@@ -360,11 +392,11 @@ def normalize_metadata(
     elif provider_key == "national-library-korea":
         normalized.update(
             media_format=str(raw.get("FORM") or normalized["media_format"]),
-            creators=_split_people(str(raw.get("AUTHOR") or "")) or normalized["creators"],
+            creators=national_library_creators(raw.get("AUTHOR") or raw.get("author") or normalized["creators"]),
             publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
             isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
-            release_date=api_date(raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
-            page_count=first_int(raw.get("PAGE"), normalized["page_count"]),
+            release_date=api_date(raw.get("REAL_PUBLISH_DATE") or raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
+            page_count=page_count(raw.get("PAGE")) or normalized["page_count"],
         )
     elif provider_key == "igdb":
         companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
@@ -403,6 +435,28 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
         )
 
+    if provider_key == "kakao-books":
+        normalized["isbn_identifiers"] = isbn_identifiers(raw.get("isbn"))
+        normalized["isbn"] = next(iter(normalized["isbn_identifiers"]), normalized["isbn"])
+    if provider_key == "open-library":
+        edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
+        normalized["edition_id"] = edition.get("key") or ""
+        normalized["edition_statement"] = str(edition.get("edition_name") or edition.get("physical_format") or "")
+    if provider_key == "national-library-korea":
+        normalized.update(
+            publication_format=str(raw.get("FORM") or ""),
+            edition_statement=str(raw.get("EDITION_STMT") or raw.get("FORM_DETAIL") or ""),
+            volume_label=str(raw.get("VOL") or ""),
+            series_title=str(raw.get("SERIES_TITLE") or ""),
+        )
+    if provider_key == "yes24":
+        kind = raw.get("goodsType")
+        normalized["publication_format"] = "전자책" if kind == "eBook" or str(raw.get("goodsSortNm") or "").startswith("eBook-") else "종이책" if kind in {"도서", "만화"} else ""
+        normalized["edition_statement"] = str(raw.get("itemFormat") or "")
+    if provider_key == "igdb":
+        normalized["edition_title"] = str(raw.get("version_title") or "")
+    if provider_key in {"yes24", "kakao-books"}:
+        normalized["availability_status"] = normalized["media_status"]
     return normalized
 
 

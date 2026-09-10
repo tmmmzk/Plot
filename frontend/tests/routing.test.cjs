@@ -2,6 +2,22 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 
+test('search page survives refresh without a cursor; invalid page returns to first', () => {
+  const window = { location: new URL('http://localhost'), history: { state: null } };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const screen = { kind: 'search', query: '체인소맨', mediaType: 'manga', page: 3 };
+  window.location = new URL(screenPath(screen), 'http://localhost');
+  assert.equal(screenFromLocation().page, 3);
+  assert.equal(screenFromLocation().cursor, undefined);
+  assert.equal(screenFromLocation().query, screen.query);
+  for (const suffix of ['page=0', 'page=abc', 'page=10001', 'page=1&cursor=x']) {
+    window.location = new URL(`http://localhost/search?query=test&${suffix}`);
+    assert.equal(screenFromLocation().page, 1);
+    assert.equal(screenFromLocation().cursor, undefined);
+  }
+  assert.doesNotMatch(screenPath({ kind: 'search', query: 'new', mediaType: 'manga' }), /page=|cursor=/);
+});
+
 for (const mediaType of ['movie', 'tv', 'book']) {
   test(`catalog ${mediaType} survives a fresh tab with title, provider identity and season`, () => {
     const window = { history: { state: null }, location: new URL('http://localhost/') };
@@ -19,3 +35,25 @@ for (const mediaType of ['movie', 'tv', 'book']) {
     assert.equal(screenPath(restored), screenPath(screen));
   });
 }
+
+test('catalog direct links preserve category independently of native identity', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
+    const screen = { kind: 'catalog', result: {
+      provider_key: provider, provider_id: '123', media_type: native, library_category: category,
+      title: '작품', year: null, total: null
+    } };
+    window.location = new URL(screenPath(screen), 'http://localhost');
+    const restored = screenFromLocation();
+    assert.equal(restored.result.library_category, category);
+    assert.equal(restored.result.media_type, native);
+    assert.equal(restored.result.provider_id, '123');
+    for (const value of ['', 'invalid']) {
+      window.location.searchParams.set('category', value);
+      assert.equal(screenFromLocation().result.library_category, undefined);
+    }
+    window.location.searchParams.delete('category');
+    assert.equal(screenFromLocation().result.library_category, undefined);
+  }
+});

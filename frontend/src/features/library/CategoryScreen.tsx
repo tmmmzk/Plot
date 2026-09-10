@@ -36,7 +36,7 @@ export function CategoryScreen({
   const [sortBy, setSortBy] = useState<LibrarySort>("recent");
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
-  const allOfType = library.filter((item) => item.media_type === mediaType);
+  const allOfType = library.filter((item) => (item.library_category || item.media_type) === mediaType);
   const uniqueOfType = getLatestEntriesByMedia(allOfType);
   const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
     .sort((a, b) => {

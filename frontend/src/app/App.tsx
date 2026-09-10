@@ -154,9 +154,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     navigate({ kind: "catalog", result });
   };
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.media_type ?? screen.mediaType
+    ? detailEntry?.library_category || detailEntry?.media_type || screen.mediaType
     : screen.kind === "catalog"
-      ? screen.result.media_type
+      ? screen.result.library_category || screen.result.media_type
       : "";
   const activeSearchMediaType =
     screen.kind === "category"
@@ -271,6 +271,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "search" && (
               <SearchScreen
+                key={JSON.stringify([screen.query, screen.mediaType, preferences.search_sources])}
+                page={screen.page || 1}
+                onPageChange={(page) => navigate({ kind: "search", query: screen.query, mediaType: screen.mediaType, page })}
                 library={library}
                 mediaType={screen.mediaType}
                 preferences={preferences}

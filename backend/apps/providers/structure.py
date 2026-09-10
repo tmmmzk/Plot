@@ -45,7 +45,7 @@ def fetch_provider_structure(
 
     key = _cache_key(
         "provider-structure",
-        "v3",
+        "v4",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -403,6 +403,17 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
     collection_ids = _ids_from_expanded(detail.get("collections"))
     franchise_ids = _ids_from_expanded(detail.get("franchises"))
     relation_by_id: dict[int, str] = {}
+    for field, label in {
+        "dlcs": "DLC", "expansions": "확장팩", "standalone_expansions": "독립 확장팩",
+        "remakes": "리메이크", "remasters": "리마스터", "ports": "이식판", "bundles": "번들",
+    }.items():
+        for value in detail.get(field) or []:
+            parsed = _int_or_none(value)
+            if parsed is not None:
+                relation_by_id[parsed] = label
+    main_game = _int_or_none(detail.get("parent_game"))
+    if main_game is not None:
+        relation_by_id[main_game] = "본편"
     parent_id = _int_or_none(detail.get("version_parent")) or int(provider_id)
     if parent_id != int(provider_id):
         relation_by_id[parent_id] = "원본"

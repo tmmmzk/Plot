@@ -11,7 +11,7 @@ export type Screen =
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult; season?: string }
-  | { kind: "search"; query: string; mediaType: MediaType | "" }
+  | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
@@ -111,10 +111,12 @@ export function screenFromLocation(): Screen {
     };
   }
   if (parts[0] === "search") {
+    const page = Number(url.searchParams.get("page"));
     return {
       kind: "search",
       query: url.searchParams.get("query") ?? "",
-      mediaType: mediaType(url.searchParams.get("type") ?? undefined)
+      mediaType: mediaType(url.searchParams.get("type") ?? undefined),
+      page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
   if (parts[0] === "calendar") {
@@ -141,6 +143,7 @@ export function screenFromLocation(): Screen {
           provider_name: url.searchParams.get("providerName") || providerKey,
           provider_id: providerId,
           media_type: type,
+          library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
           title: url.searchParams.get("title") || pathTitle.replace(/-/g, " ") || "상세 정보",
           subtitle: url.searchParams.get("subtitle") || "",
           year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
@@ -192,11 +195,15 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "search") {
     const params = new URLSearchParams({ query: screen.query });
     if (screen.mediaType) params.set("type", screen.mediaType);
+    if (screen.page && screen.page > 1) {
+      params.set("page", String(screen.page));
+    }
     return `/search?${params.toString()}`;
   }
   const { result } = screen;
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
+  if (mediaType(result.library_category)) params.set("category", result.library_category!);
   if (result.subtitle) params.set("subtitle", result.subtitle);
   if (result.provider_name) params.set("providerName", result.provider_name);
   if (result.poster_url) params.set("poster", result.poster_url);

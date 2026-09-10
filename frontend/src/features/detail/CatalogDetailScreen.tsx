@@ -39,7 +39,11 @@ export function CatalogDetailScreen({
 }) {
   const [adding, setAdding] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog(relatedToSearchResult(related, provider));
+  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog({
+    ...relatedToSearchResult(related, provider),
+    ...(provider === "open-library" && related.id.startsWith("/books/")
+      ? { library_category: result.library_category || result.metadata.library_category } : {})
+  });
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);
@@ -61,6 +65,8 @@ export function CatalogDetailScreen({
   const metadata = mergeMediaMetadata(result.metadata, detailQuery.data?.metadata);
   const enrichedResult: SearchResult = {
     ...result,
+    library_category: result.library_category || metadata.library_category,
+    total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
     raw: mergeProviderRaw(result.raw, detailQuery.data?.raw),
     metadata
   };
@@ -199,7 +205,16 @@ function CatalogStructureSection({
           {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
           <div className="structureItemList">
             {visibleItems.map((item) => (
-              <StructureItemRow item={item} key={item.id} preferences={preferences} />
+              <div key={item.id}>
+                <StructureItemRow item={item} preferences={preferences} />
+                {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
+                  <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
+                    id: item.id, title: item.title, subtitle: item.subtitle, relation: "판본",
+                    media_type: "book", poster_url: item.image_url, external_url: item.external_url,
+                    release_year: null
+                  }, structure.provider)}>이 판본으로 기록</ActionButton>
+                )}
+              </div>
             ))}
           </div>
           {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}

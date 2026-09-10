@@ -215,6 +215,8 @@ export type AuthPosterManifest = {
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
 
 export type SearchResult = {
+  library_category?: string;
+  classification_basis?: string;
   provider_key: string;
   provider_name: string;
   provider_id: string;
@@ -241,6 +243,7 @@ export type SearchProblem = {
 };
 
 export type SearchResponse = {
+  pagination: { page: number; total_pages: number | null; has_next: boolean };
   results: SearchResult[];
   problems: SearchProblem[];
 };
@@ -312,6 +315,15 @@ export type CharacterDetail = {
 };
 
 export type MediaMetadata = {
+  publication_format?: string;
+  edition_statement?: string;
+  volume_label?: string;
+  series_title?: string;
+  edition_title?: string;
+  availability_status?: string;
+  library_category?: string;
+  classification_basis?: string;
+  score_scale?: number;
   description: string;
   backdrop_url: string;
   genres: string[];
@@ -391,6 +403,7 @@ export type LibrarySummary = Pick<
   | "slug"
   | "title"
   | "media_type"
+  | "library_category"
   | "status"
   | "progress"
   | "total"
@@ -534,6 +547,7 @@ export type LibraryStructuresResponse = {
 };
 
 export type TrackingFields = {
+  library_category?: string;
   status: string;
   progress: number;
   total: number | null;

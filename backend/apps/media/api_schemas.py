@@ -78,6 +78,16 @@ class NextReleaseOut(Schema):
 
 
 class LibraryItemOut(Schema):
+    publication_format: str = ""
+    edition_statement: str = ""
+    volume_label: str = ""
+    series_title: str = ""
+    edition_title: str = ""
+    availability_status: str = ""
+    isbn_identifiers: list[str] = []
+    library_category: str
+    classification_basis: str = "unknown"
+    score_scale: int = 10
     id: int
     media_id: int
     slug: str
@@ -141,6 +151,7 @@ class LibraryItemOut(Schema):
 
 
 class LibrarySummaryOut(Schema):
+    library_category: str
     id: int
     media_id: int
     slug: str
@@ -173,6 +184,8 @@ class LibrarySummaryOut(Schema):
 
 
 class SearchResultOut(Schema):
+    library_category: str
+    classification_basis: str
     provider_key: str
     provider_name: str
     provider_id: str
@@ -193,7 +206,14 @@ class SearchProblemOut(Schema):
     message: str
 
 
+class SearchPaginationOut(Schema):
+    page: int
+    total_pages: int | None = None
+    has_next: bool
+
+
 class SearchResponseOut(Schema):
+    pagination: SearchPaginationOut
     results: list[SearchResultOut]
     problems: list[SearchProblemOut]
 

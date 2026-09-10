@@ -17,7 +17,7 @@ from apps.media.images import (
     public_image_url,
 )
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult
+from apps.providers.search import ProviderSearchResult, ProviderSearchResults
 
 from .models import AuthPoster
 
@@ -91,7 +91,7 @@ class AuthPosterApiTests(TestCase):
 
     @patch("apps.core.admin_api.search_provider_cached")
     def test_search_is_staff_only_and_uses_validated_same_origin_preview(self, search):
-        search.return_value = [
+        search.return_value = ProviderSearchResults([
             ProviderSearchResult(
                 provider_key="tmdb",
                 provider_name="TMDB",
@@ -111,7 +111,7 @@ class AuthPosterApiTests(TestCase):
                 poster_url="https://image.tmdb.org/t/p/w500/invalid.svg",
                 raw={"poster_path": "/invalid.svg"},
             ),
-        ]
+        ])
 
         self.assertEqual(Client().get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 401)
         self.assertEqual(self.user_client.get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 403)
