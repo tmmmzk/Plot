@@ -10,7 +10,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from datetime import datetime, timezone
 
 
-def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
     client_secret = credentials.get("client_secret")
@@ -26,6 +26,7 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
         f'search "{search_core.escape_apicalypse(query)}"; '
         "fields name,first_release_date,cover.image_id,url,platforms.name,game_type.type,parent_game,version_parent,version_title; "
         f"limit {search_core.max_results(provider)};"
+        f"offset {(page - 1) * search_core.max_results(provider)};"
     )
     with search_core.client(provider) as http:
         response = http.post(
@@ -58,7 +59,9 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
                 raw=item,
             )
         )
-    return results
+    # IGDB search can return fewer than limit while later offsets still have hits.
+    # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
+    return search_core.ProviderSearchResults(results, has_more=bool(results))
 
 
 def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

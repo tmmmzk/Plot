@@ -1,5 +1,5 @@
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
@@ -9,7 +9,7 @@ import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import {
   getMediaTypeLabel, mediaFormatLabels
 } from "../../lib/media";
-import type { LibrarySummary, MediaType, SearchResult, UserPreferences } from "../../types";
+import type { LibrarySummary, MediaType, SearchResult, SearchResponse, UserPreferences } from "../../types";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 
 
@@ -29,9 +29,11 @@ export function SearchScreen({
   preferences: UserPreferences;
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
-  const searchQuery = useQuery({
-    queryKey: ["search", query, mediaType, preferences.search_sources],
-    queryFn: ({ signal }) => searchMedia(query, mediaType, signal).then((data) => ({
+  const searchQuery = useInfiniteQuery({
+    queryKey: ["search", "pages", query, mediaType, preferences.search_sources],
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage: SearchResponse) => lastPage.next_cursor || undefined,
+    queryFn: ({ signal, pageParam }): Promise<SearchResponse> => searchMedia(query, mediaType, signal, pageParam).then((data) => ({
       ...data, results: data.results.map((result) => result.classification_basis === "unknown" && mediaType
         ? { ...result, library_category: mediaType } : result)
     })),
@@ -40,18 +42,26 @@ export function SearchScreen({
     gcTime: CLIENT_CACHE_TTL_MS
   });
 
-  const results = searchQuery.data?.results ?? [];
+  const seen = new Set<string>();
+  const results = (searchQuery.data?.pages.flatMap((page) => page.results) ?? []).filter((result) => {
+    const key = `${result.provider_key}:${result.media_type}:${result.provider_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const pages = searchQuery.data?.pages ?? [];
+  const problems = pages[pages.length - 1]?.problems ?? [];
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
     <section className="pageScreen searchResultsScreen">
-      <PageHeading subtitle={searchQuery.isLoading ? `${scopeLabel} 검색 중` : `${scopeLabel} 검색 · ${results.length}개 결과`} title={query} />
+      <PageHeading subtitle={searchQuery.isLoading ? `${scopeLabel} 검색 중` : `${scopeLabel} 검색 · ${results.length}개 표시 중`} title={query} />
       {searchQuery.isLoading && <SearchResultsSkeleton count={8} />}
       {searchQuery.error && <Notice state="error">{searchQuery.error.message}</Notice>}
-      {!!searchQuery.data?.problems.length && (
-        <Notice state="warning">{searchQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>
+      {!!problems.length && (
+        <Notice state="warning">{problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>
       )}
-      {!searchQuery.isLoading && !searchQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
+      {!searchQuery.isLoading && !searchQuery.error && !results.length && <Notice>{searchQuery.hasNextPage ? "현재까지 일치하는 결과가 없습니다. 더 보기를 눌러 계속 검색할 수 있습니다." : "검색 결과가 없습니다"}</Notice>}
       {!!results.length && (
         <div className="searchGrid">
           {results.map((result) => {
@@ -99,6 +109,11 @@ export function SearchScreen({
             );
           })}
         </div>
+      )}
+      {searchQuery.hasNextPage && (
+        <ActionButton onClick={() => void searchQuery.fetchNextPage()} disabled={searchQuery.isFetching}>
+          {searchQuery.isFetchingNextPage ? "불러오는 중…" : "더 보기"}
+        </ActionButton>
       )}
       {addingResult && (
         <AddTrackingDialog

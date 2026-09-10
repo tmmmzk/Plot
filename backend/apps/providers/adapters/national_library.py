@@ -8,7 +8,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from ..classification import page_count, isbn_identifiers, isbn_keys
 
 
-def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_national_library_korea(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
     cert_key = provider.get_credentials().get("cert_key")
     if not cert_key:
         raise ProviderSearchError("National Library of Korea certification key is required")
@@ -19,7 +19,7 @@ def search_national_library_korea(provider: ProviderConfig, query: str) -> list[
             params={
                 "cert_key": cert_key,
                 "result_style": "json",
-                "page_no": 1,
+                "page_no": page,
                 "page_size": search_core.max_results(provider),
                 "title": query,
             },
@@ -51,7 +51,9 @@ def search_national_library_korea(provider: ProviderConfig, query: str) -> list[
                 raw=item,
             )
         )
-    return results
+    total = payload.get("TOTAL_COUNT") if isinstance(payload, dict) else None
+    has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
+    return search_core.ProviderSearchResults(results, has_more=has_more)
 
 
 def _national_library_items(payload: Any) -> list[dict[str, Any]]:

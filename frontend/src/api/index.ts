@@ -386,8 +386,9 @@ export function deleteLibraryArtwork(entryId: number, kind: "poster" | "backdrop
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "DELETE" });
 }
 
-export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal): Promise<SearchResponse> {
+export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, cursor?: string): Promise<SearchResponse> {
   const params = new URLSearchParams({ query });
+  if (cursor) params.set("cursor", cursor);
   if (mediaType) {
     params.set("media_type", mediaType);
   }

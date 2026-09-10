@@ -59,6 +59,13 @@ class ProviderSearchProblem:
     message: str
 
 
+class ProviderSearchResults(list):
+    """A provider page, retaining the existing list interface for adapters."""
+    def __init__(self, results=(), *, has_more=False):
+        super().__init__(results)
+        self.has_more = has_more
+
+
 def missing_required_credentials(provider: ProviderConfig) -> str:
     credentials = provider.get_credentials()
     provider_key = provider.provider_key
@@ -94,11 +101,13 @@ def search_enabled_providers(
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
     search_sources: dict[str, list[str]] | None = None,
-) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem]]:
+    pages: dict[str, int] | None = None,
+) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem], dict[str, int]]:
     query = normalize_search_query(query)
     providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
     results: list[ProviderSearchResult] = []
     problems: list[ProviderSearchProblem] = []
+    next_pages: dict[str, int] = {}
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
     if selected_sources is not None:
         categories = [media_type] if media_type else list(selected_sources)
@@ -119,6 +128,9 @@ def search_enabled_providers(
         )
 
     for provider in providers:
+        if pages is not None and provider.provider_key not in pages:
+            continue
+        page = pages.get(provider.provider_key, 1) if pages is not None else 1
         if "search" not in provider.capabilities:
             continue
         categories = []
@@ -150,13 +162,17 @@ def search_enabled_providers(
                 query,
                 target_types,
                 cache_namespace=cache_namespace,
+                page=page,
             )
+            if getattr(provider_results, "has_more", False):
+                next_pages[provider.provider_key] = page + 1
             results.extend(
                 result
                 for result in provider_results
                 if selected_sources is None or any(matches_search_category(category, result) for category in categories)
             )
         except ProviderSearchError as exc:
+            next_pages[provider.provider_key] = page
             problems.append(
                 ProviderSearchProblem(
                     provider_key=provider.provider_key,
@@ -165,6 +181,7 @@ def search_enabled_providers(
                 )
             )
         except httpx.HTTPError as exc:
+            next_pages[provider.provider_key] = page
             problems.append(
                 ProviderSearchProblem(
                     provider_key=provider.provider_key,
@@ -172,33 +189,37 @@ def search_enabled_providers(
                     message=f"Network error: {exc.__class__.__name__}",
                 )
             )
+        except (ValueError, TypeError, AttributeError):
+            next_pages[provider.provider_key] = page
+            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
 
-    return results, problems
+    return results, problems, next_pages
 
 
 def search_provider(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
+    *, page: int = 1,
 ) -> list[ProviderSearchResult]:
     query = normalize_search_query(query)
     if not query:
         raise ProviderSearchError("Query is required")
 
     if provider.provider_key == "tmdb":
-        return search_tmdb(provider, query, media_types)
+        return search_tmdb(provider, query, media_types, page=page)
     if provider.provider_key == "anilist":
-        return search_anilist(provider, query, media_types)
+        return search_anilist(provider, query, media_types, page=page)
     if provider.provider_key == "open-library":
-        return search_open_library(provider, query)
+        return search_open_library(provider, query, page=page)
     if provider.provider_key == "kakao-books":
-        return search_kakao_books(provider, query)
+        return search_kakao_books(provider, query, page=page)
     if provider.provider_key == "national-library-korea":
-        return search_national_library_korea(provider, query)
+        return search_national_library_korea(provider, query, page=page)
     if provider.provider_key == "yes24":
-        return search_yes24_books(provider, query)
+        return search_yes24_books(provider, query, page=page)
     if provider.provider_key == "igdb":
-        return search_igdb(provider, query)
+        return search_igdb(provider, query, page=page)
     raise ProviderSearchError("No search adapter implemented")
 
 
@@ -283,12 +304,14 @@ def search_provider_cached(
     media_types: list[str],
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
+    page: int = 1,
 ) -> list[ProviderSearchResult]:
     normalized_query = normalize_search_query(query)
     locale = str(provider.settings.get("locale", "")).strip()
     key = _cache_key(
         "provider-search",
-        "classification-v1",
+        "pagination-v2",
+        page,
         cache_namespace,
         provider.provider_key,
         provider.updated_at.isoformat(),
@@ -297,23 +320,23 @@ def search_provider_cached(
         locale,
     )
     cached = _cache_get(key)
-    if isinstance(cached, list):
-        return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
-    results = search_provider(provider, normalized_query, media_types)
+    if isinstance(cached, dict) and isinstance(cached.get("results"), list):
+        return ProviderSearchResults([ProviderSearchResult(**item) for item in cached["results"]], has_more=cached.get("has_more", False))
+    results = search_provider(provider, normalized_query, media_types, **({"page": page} if page != 1 else {}))
     _cache_set(
         key,
-        [result.__dict__ for result in results],
+        {"results": [result.__dict__ for result in results], "has_more": getattr(results, "has_more", False)},
         int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results
 
 
 def max_results(provider: ProviderConfig) -> int:
-    value = provider.settings.get("max_results", 10)
+    value = provider.settings.get("max_results", 20)
     try:
         return max(1, min(int(value), 20))
     except (TypeError, ValueError):
-        return 10
+        return 20
 
 
 def popular_tmdb_cached(

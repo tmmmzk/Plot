@@ -33,10 +33,12 @@ def search_anilist(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
+    *, page: int = 1,
 ) -> list[ProviderSearchResult]:
     graph_query = """
-    query ($search: String, $type: MediaType, $perPage: Int) {
-      Page(page: 1, perPage: $perPage) {
+    query ($search: String, $type: MediaType, $perPage: Int, $page: Int) {
+      Page(page: $page, perPage: $perPage) {
+        pageInfo { hasNextPage }
         media(search: $search, type: $type, sort: SEARCH_MATCH) {
           id
           type
@@ -79,6 +81,7 @@ def search_anilist(
     }
     """
     results: list[ProviderSearchResult] = []
+    has_more = False
 
     with search_core.client(provider) as http:
         for media_type in media_types:
@@ -93,11 +96,15 @@ def search_anilist(
                         "search": query,
                         "type": anilist_type,
                         "perPage": search_core.max_results(provider),
+                        "page": page,
                     },
                 },
             )
             payload = anilist_payload(response, "AniList 검색에 실패했습니다")
-            for item in payload.get("data", {}).get("Page", {}).get("media", []):
+            page_data = payload.get("data", {}).get("Page", {})
+            items = page_data.get("media", [])
+            has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= search_core.max_results(provider))
+            for item in items:
                 title = item.get("title") or {}
                 results.append(
                     ProviderSearchResult(
@@ -114,7 +121,7 @@ def search_anilist(
                         raw=item,
                     )
                 )
-    return results
+    return search_core.ProviderSearchResults(results, has_more=has_more)
 
 
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:

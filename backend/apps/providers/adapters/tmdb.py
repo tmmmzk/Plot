@@ -15,12 +15,14 @@ def search_tmdb(
     provider: ProviderConfig,
     query: str,
     media_types: list[str],
+    *, page: int = 1,
 ) -> list[ProviderSearchResult]:
     api_key, access_token = _tmdb_credentials(provider)
 
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     locale = str(provider.settings.get("locale", "ko-KR"))
     results: list[ProviderSearchResult] = []
+    has_more = False
 
     with search_core.client(provider) as http:
         for media_type in media_types:
@@ -30,7 +32,7 @@ def search_tmdb(
                 "query": query,
                 "language": locale,
                 "include_adult": "false",
-                "page": 1,
+                "page": page,
             }
             if api_key:
                 params["api_key"] = api_key
@@ -40,9 +42,12 @@ def search_tmdb(
                 params=params,
                 headers=headers,
             )
-            for item in response.json().get("results", [])[: search_core.max_results(provider)]:
+            payload = response.json()
+            items = payload.get("results", [])
+            has_more = has_more or (page < min(int(payload["total_pages"]), 500) if payload.get("total_pages") is not None else len(items) >= 20 and page < 500)
+            for item in items:
                 results.append(_tmdb_search_result(provider, media_type, item))
-    return results
+    return search_core.ProviderSearchResults(results, has_more=has_more)
 
 
 def _tmdb_credentials(provider: ProviderConfig) -> tuple[str | None, str | None]:

@@ -26,23 +26,40 @@ from ..api import (
 )
 from . import router
 from apps.providers.classification import classify
+from django.core import signing
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
-def search(request, query: str, media_type: str | None = None):
+def search(request, query: str, media_type: str | None = None, cursor: str | None = None):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
         raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
     if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
     enforce_search_rate_limit(request.user.id)
-    results, problems = media_api.search_enabled_providers(
+    sources = get_user_preferences(request.user).search_sources
+    namespace = search_cache_namespace(request.user.id)
+    context = [query, media_type, sources, namespace]
+    pages = None
+    if cursor:
+        try:
+            state = signing.loads(cursor, salt="media-search-pages", max_age=86400)
+            if state["context"] != context:
+                raise ValueError("Search changed")
+            pages = state["pages"]
+            if not isinstance(pages, dict) or any(type(page) is not int or page < 1 for page in pages.values()):
+                raise ValueError("Invalid pages")
+        except (signing.BadSignature, ValueError, TypeError, KeyError):
+            raise HttpError(400, "검색이 변경되었거나 만료되었습니다. 다시 검색해 주세요.")
+    results, problems, next_pages = media_api.search_enabled_providers(
         query,
         media_type,
-        cache_namespace=search_cache_namespace(request.user.id),
-        search_sources=get_user_preferences(request.user).search_sources,
+        cache_namespace=namespace,
+        search_sources=sources,
+        **({"pages": pages} if pages is not None else {}),
     )
     return {
+        "next_cursor": signing.dumps({"context": context, "pages": next_pages}, salt="media-search-pages", compress=True) if next_pages else None,
         "results": [
             {
                 **result.__dict__,

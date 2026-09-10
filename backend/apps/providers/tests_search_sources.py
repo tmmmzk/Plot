@@ -78,7 +78,7 @@ class SearchSourceTests(TestCase):
             ProviderSearchResult("anilist", "AniList", "1", "anime", "Film", raw={"format": "MOVIE"}),
             ProviderSearchResult("anilist", "AniList", "2", "anime", "Series", raw={"format": "TV"}),
         ]
-        results, _ = search_enabled_providers("test", "movie", search_sources={"movie": ["anilist"]})
+        results, _, _ = search_enabled_providers("test", "movie", search_sources={"movie": ["anilist"]})
         self.assertEqual([item.provider_id for item in results], ["1"])
         self.assertEqual(search.call_args.args[2], ["anime"])
 
@@ -134,7 +134,7 @@ class SearchSourceTests(TestCase):
             )
         ]
 
-        results, _ = search_enabled_providers(
+        results, _, _ = search_enabled_providers(
             "test",
             "manga",
             search_sources={"manga": ["yes24", "anilist"]},
@@ -148,10 +148,10 @@ class SearchSourceTests(TestCase):
     def test_all_search_calls_shared_source_once_and_respects_disabled_categories(self, search, credentials):
         search.return_value = [ProviderSearchResult("kakao-books", "Kakao Books", "isbn", "book", "Book")]
         selections = {"movie": [], "tv": [], "anime": [], "manga": ["kakao-books"], "game": [], "book": ["kakao-books"]}
-        results, _ = search_enabled_providers("test", search_sources=selections)
+        results, _, _ = search_enabled_providers("test", search_sources=selections)
         self.assertEqual(len(results), 1)
         search.assert_called_once()
         search.reset_mock()
-        results, _ = search_enabled_providers("test", "movie", search_sources=selections)
+        results, _, _ = search_enabled_providers("test", "movie", search_sources=selections)
         self.assertEqual(results, [])
         search.assert_not_called()

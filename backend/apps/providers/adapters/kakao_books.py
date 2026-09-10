@@ -8,7 +8,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from ..classification import isbn_identifiers, isbn_keys
 
 
-def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key") or credentials.get("rest_api_key")
     if not api_key:
@@ -17,13 +17,15 @@ def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSea
     with search_core.client(provider) as http:
         response = http.get(
             "https://dapi.kakao.com/v3/search/book",
-            params={"query": query, "size": search_core.max_results(provider)},
+            params={"query": query, "size": search_core.max_results(provider), "page": page},
             headers={"Authorization": f"KakaoAK {api_key}"},
         )
         response.raise_for_status()
 
     results: list[ProviderSearchResult] = []
-    for item in response.json().get("documents", []):
+    payload = response.json()
+    items = payload.get("documents", [])
+    for item in items:
         provider_id = item.get("isbn") or item.get("url") or item.get("title")
         results.append(
             ProviderSearchResult(
@@ -39,7 +41,9 @@ def search_kakao_books(provider: ProviderConfig, query: str) -> list[ProviderSea
                 raw=item,
             )
         )
-    return results
+    is_end = payload.get("meta", {}).get("is_end")
+    has_more = not is_end if isinstance(is_end, bool) else len(items) >= search_core.max_results(provider)
+    return search_core.ProviderSearchResults(results, has_more=has_more and page < 50)
 
 
 def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

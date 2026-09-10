@@ -207,6 +207,7 @@ class SearchProblemOut(Schema):
 
 
 class SearchResponseOut(Schema):
+    next_cursor: str | None = None
     results: list[SearchResultOut]
     problems: list[SearchProblemOut]
 

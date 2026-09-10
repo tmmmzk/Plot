@@ -1,0 +1,842 @@
+{
+  "date": "2026-09-10",
+  "igdb_after_fix": [{"query":"Final Fantasy","page":1,"count":19,"new_ids":19,"overlap":[],"has_more":true},{"query":"Final Fantasy","page":2,"count":19,"new_ids":13,"overlap":["203524","205673","207021","340017","340019","340349"],"has_more":true},{"query":"Final Fantasy","page":3,"count":20,"new_ids":20,"overlap":[],"has_more":true},{"query":"Cyberpunk 2077","page":1,"count":9,"new_ids":9,"overlap":[],"has_more":true},{"query":"Cyberpunk 2077","page":2,"count":0,"new_ids":0,"overlap":[],"has_more":false}],
+  "igdb_recheck": [{"query":"Final Fantasy","page":1,"count":19,"new_ids":19,"overlap":[],"has_more":false},{"query":"Final Fantasy","page":2,"count":19,"new_ids":13,"overlap":["203524","205673","207021","340017","340019","340349"],"has_more":false},{"query":"Final Fantasy","page":3,"count":20,"new_ids":20,"overlap":[],"has_more":true},{"query":"Cyberpunk 2077","page":1,"count":9,"new_ids":9,"overlap":[],"has_more":false},{"query":"Cyberpunk 2077","page":2,"count":0,"new_ids":0,"overlap":[],"has_more":false}],
+  "method": "Live current workspace adapters, local Docker credentials, search cache bypassed. Sample pages only; IDs compared only against sampled pages.",
+  "results": [
+    {
+      "provider": "yes24",
+      "types": [
+        "book"
+      ],
+      "query": "체인소맨",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "102714767"
+        ],
+        [
+          "book",
+          "106207368"
+        ],
+        [
+          "book",
+          "108191992"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "1",
+            "pageSize": "20"
+          },
+          "totalCount": 44,
+          "currentPage": 1,
+          "pageSize": 20,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "yes24",
+      "types": [
+        "book"
+      ],
+      "query": "체인소맨",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "103632833"
+        ],
+        [
+          "book",
+          "105524517"
+        ],
+        [
+          "book",
+          "105536366"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "2",
+            "pageSize": "20"
+          },
+          "totalCount": 44,
+          "currentPage": 2,
+          "pageSize": 20,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "yes24",
+      "types": [
+        "book"
+      ],
+      "query": "체인소맨",
+      "page": 3,
+      "size": 20,
+      "count": 4,
+      "unique_ids": 4,
+      "new_ids": 4,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "book",
+          "101620017"
+        ],
+        [
+          "book",
+          "108192019"
+        ],
+        [
+          "book",
+          "124213550"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "3",
+            "pageSize": "20"
+          },
+          "totalCount": 44,
+          "currentPage": 3,
+          "pageSize": 20,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "kakao-books",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "1136233326 9791136233325"
+        ],
+        [
+          "book",
+          "1136244956 9791136244956"
+        ],
+        [
+          "book",
+          "1136267670 9791136267672"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "1",
+            "size": "20"
+          },
+          "is_end": false,
+          "pageable_count": 1000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "kakao-books",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          " 2090000120479"
+        ],
+        [
+          "book",
+          "1133467229 9791133467228"
+        ],
+        [
+          "book",
+          "1133473547 9791133473540"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "2",
+            "size": "20"
+          },
+          "is_end": false,
+          "pageable_count": 1000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "kakao-books",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 50,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "book",
+          " 2013441000285"
+        ],
+        [
+          "book",
+          " 2013441000308"
+        ],
+        [
+          "book",
+          " 2013441000469"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "50",
+            "size": "20"
+          },
+          "is_end": true,
+          "pageable_count": 1000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "national-library-korea",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "8987053156"
+        ],
+        [
+          "book",
+          "9791132364481"
+        ],
+        [
+          "book",
+          "9791132364603"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page_no": "1",
+            "page_size": "20"
+          },
+          "TOTAL_COUNT": "764",
+          "PAGE_NO": "1",
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "national-library-korea",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "8952804287"
+        ],
+        [
+          "book",
+          "8952873521"
+        ],
+        [
+          "book",
+          "8952886089"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page_no": "2",
+            "page_size": "20"
+          },
+          "TOTAL_COUNT": "764",
+          "PAGE_NO": "2",
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "national-library-korea",
+      "types": [
+        "book"
+      ],
+      "query": "원피스",
+      "page": 39,
+      "size": 20,
+      "count": 4,
+      "unique_ids": 4,
+      "new_ids": 4,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "book",
+          "8952860829"
+        ],
+        [
+          "book",
+          "8952880978"
+        ],
+        [
+          "book",
+          "9791137303621"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page_no": "39",
+            "page_size": "20"
+          },
+          "TOTAL_COUNT": "764",
+          "PAGE_NO": "39",
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "open-library",
+      "types": [
+        "book"
+      ],
+      "query": "tolkien",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "/works/OL14926019W"
+        ],
+        [
+          "book",
+          "/works/OL17755218W"
+        ],
+        [
+          "book",
+          "/works/OL27435W"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "1",
+            "limit": "20"
+          },
+          "numFound": 2063,
+          "num_found": 2063,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "open-library",
+      "types": [
+        "book"
+      ],
+      "query": "tolkien",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "book",
+          "/works/OL16059606W"
+        ],
+        [
+          "book",
+          "/works/OL17351632W"
+        ],
+        [
+          "book",
+          "/works/OL17390381W"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "2",
+            "limit": "20"
+          },
+          "numFound": 2063,
+          "num_found": 2063,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "open-library",
+      "types": [
+        "book"
+      ],
+      "query": "tolkien",
+      "page": 104,
+      "size": 20,
+      "count": 3,
+      "unique_ids": 3,
+      "new_ids": 3,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "book",
+          "/works/OL149142W"
+        ],
+        [
+          "book",
+          "/works/OL14917549W"
+        ],
+        [
+          "book",
+          "/works/OL19864486W"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "104",
+            "limit": "20"
+          },
+          "numFound": 2063,
+          "num_found": 2063,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "movie"
+      ],
+      "query": "love",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "movie",
+          "1032863"
+        ],
+        [
+          "movie",
+          "1033148"
+        ],
+        [
+          "movie",
+          "1226406"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "1"
+          },
+          "page": 1,
+          "total_pages": 500,
+          "total_results": 10000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "movie"
+      ],
+      "query": "love",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "movie",
+          "1143319"
+        ],
+        [
+          "movie",
+          "1162136"
+        ],
+        [
+          "movie",
+          "1227877"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "2"
+          },
+          "page": 2,
+          "total_pages": 500,
+          "total_results": 10000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "movie"
+      ],
+      "query": "love",
+      "page": 500,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "movie",
+          "1173511"
+        ],
+        [
+          "movie",
+          "1187840"
+        ],
+        [
+          "movie",
+          "1194544"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "500"
+          },
+          "page": 500,
+          "total_pages": 500,
+          "total_results": 10000,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "tv"
+      ],
+      "query": "love",
+      "page": 1,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "tv",
+          "124800"
+        ],
+        [
+          "tv",
+          "131142"
+        ],
+        [
+          "tv",
+          "134156"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "1"
+          },
+          "page": 1,
+          "total_pages": 252,
+          "total_results": 5021,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "tv"
+      ],
+      "query": "love",
+      "page": 2,
+      "size": 20,
+      "count": 20,
+      "unique_ids": 20,
+      "new_ids": 20,
+      "overlap_ids": [],
+      "has_more": true,
+      "sample_ids": [
+        [
+          "tv",
+          "100011"
+        ],
+        [
+          "tv",
+          "102316"
+        ],
+        [
+          "tv",
+          "106121"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "2"
+          },
+          "page": 2,
+          "total_pages": 252,
+          "total_results": 5022,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "tmdb",
+      "types": [
+        "tv"
+      ],
+      "query": "love",
+      "page": 252,
+      "size": 20,
+      "count": 2,
+      "unique_ids": 2,
+      "new_ids": 2,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "tv",
+          "331099"
+        ],
+        [
+          "tv",
+          "332606"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "page": "252"
+          },
+          "page": 252,
+          "total_pages": 252,
+          "total_results": 5022,
+          "anilist_outage": false
+        }
+      ]
+    },
+    {
+      "provider": "igdb",
+      "types": [
+        "game"
+      ],
+      "query": "Final Fantasy",
+      "page": 1,
+      "size": 20,
+      "count": 19,
+      "unique_ids": 19,
+      "new_ids": 19,
+      "overlap_ids": [],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "game",
+          "121688"
+        ],
+        [
+          "game",
+          "127879"
+        ],
+        [
+          "game",
+          "158980"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "limit": 20,
+            "offset": 0
+          }
+        }
+      ]
+    },
+    {
+      "provider": "igdb",
+      "types": [
+        "game"
+      ],
+      "query": "Final Fantasy",
+      "page": 2,
+      "size": 20,
+      "count": 19,
+      "unique_ids": 19,
+      "new_ids": 13,
+      "overlap_ids": [
+        [
+          "game",
+          "203524"
+        ],
+        [
+          "game",
+          "205673"
+        ],
+        [
+          "game",
+          "207021"
+        ],
+        [
+          "game",
+          "340017"
+        ],
+        [
+          "game",
+          "340019"
+        ],
+        [
+          "game",
+          "340349"
+        ]
+      ],
+      "has_more": false,
+      "sample_ids": [
+        [
+          "game",
+          "146069"
+        ],
+        [
+          "game",
+          "158981"
+        ],
+        [
+          "game",
+          "158982"
+        ]
+      ],
+      "wire": [
+        {
+          "status": 200,
+          "request": {
+            "limit": 20,
+            "offset": 20
+          }
+        }
+      ]
+    },
+    {
+      "provider": "anilist",
+      "types": [
+        "manga"
+      ],
+      "query": "One Piece",
+      "page": 1,
+      "failure": "ProviderSearchError",
+      "wire": [
+        {
+          "status": 403,
+          "request": {},
+          "anilist_outage": true
+        }
+      ]
+    }
+  ]
+}

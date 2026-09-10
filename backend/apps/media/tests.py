@@ -1041,7 +1041,7 @@ class MediaApiTests(TestCase):
             title="Preview Book",
             raw={"author_name": ["Writer"], "number_of_pages_median": 240},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=([result], [])):
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], {})):
             response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
         self.assertEqual(response.status_code, 200)
         metadata = response.json()["results"][0]["metadata"]
@@ -1049,7 +1049,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(metadata["page_count"], 240)
 
     def test_search_normalizes_query_before_provider_calls(self):
-        with patch("apps.media.api.search_enabled_providers", return_value=([], [])) as search:
+        with patch("apps.media.api.search_enabled_providers", return_value=([], [], {})) as search:
             response = self.client.get(
                 "/api/media/search",
                 {"query": "  Ｆｏｏ\u3000bar ", "media_type": "book"},
@@ -1413,7 +1413,7 @@ class MediaApiTests(TestCase):
 
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_search_is_rate_limited_per_user(self):
-        with patch("apps.media.api.search_enabled_providers", return_value=([], [])):
+        with patch("apps.media.api.search_enabled_providers", return_value=([], [], {})):
             first = self.client.get("/api/media/search", {"query": "first", "media_type": "book"})
             second = self.client.get("/api/media/search", {"query": "second", "media_type": "book"})
         self.assertEqual(first.status_code, 200)

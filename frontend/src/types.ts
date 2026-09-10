@@ -243,6 +243,7 @@ export type SearchProblem = {
 };
 
 export type SearchResponse = {
+  next_cursor?: string | null;
   results: SearchResult[];
   problems: SearchProblem[];
 };
