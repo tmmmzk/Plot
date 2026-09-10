@@ -31,7 +31,10 @@ export function SearchScreen({
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
   const searchQuery = useQuery({
     queryKey: ["search", query, mediaType, preferences.search_sources],
-    queryFn: ({ signal }) => searchMedia(query, mediaType, signal),
+    queryFn: ({ signal }) => searchMedia(query, mediaType, signal).then((data) => ({
+      ...data, results: data.results.map((result) => result.classification_basis === "unknown" && mediaType
+        ? { ...result, library_category: mediaType } : result)
+    })),
     enabled: !!query,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: CLIENT_CACHE_TTL_MS
@@ -68,7 +71,7 @@ export function SearchScreen({
                 </button>
                 <button className="searchResultTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
                 <span title={[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}>
-                  {[result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
+                  {[getMediaTypeLabel(result.library_category || result.media_type), result.subtitle, result.year, result.provider_name].filter(Boolean).join(" · ")}
                 </span>
                 <ActionButton variant="primary"
                   className="searchAction"

@@ -100,6 +100,7 @@ def export_user_data(user) -> dict[str, Any]:
         tracking_payload.append(
             {
                 "media_ref": media_refs[entry.media_id],
+                "library_category": entry.library_category,
                 "season_number": entry.season_number,
                 "season_title": entry.season_title,
                 "season_poster_url": entry.season_poster_url,
@@ -382,6 +383,7 @@ def import_user_data(
         entry.season_poster_url = _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048)
         entry.parent_entry = None
         entry.status = status
+        entry.library_category = _string(item.get("library_category"), "보관 분류", maximum=20)
         entry.progress = _decimal(item.get("progress", 0), "진행도")
         entry.total = _integer(item.get("total"), "전체 분량", minimum=0, optional=True)
         entry.score = _decimal(item.get("score"), "평점", optional=True)

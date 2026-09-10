@@ -39,10 +39,11 @@ export function StatsScreen({ library, onOpenDetail, preferences, trackingEntrie
     const scoreCounts = new Map<string, number>();
     const increment = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (const item of library) {
-      increment(mediaCounts, item.media_type);
+      const category = item.library_category || item.media_type;
+      increment(mediaCounts, category);
       increment(statusCounts, item.status);
-      increment(mediaStatusCounts, `${item.media_type}:${item.status}`);
-      if (item.score !== null) increment(scoreCounts, `${item.media_type}:${Math.round(item.score)}`);
+      increment(mediaStatusCounts, `${category}:${item.status}`);
+      if (item.score !== null) increment(scoreCounts, `${category}:${Math.round(item.score)}`);
     }
     return {
       mediaRatio: mediaTypes

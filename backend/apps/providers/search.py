@@ -288,6 +288,7 @@ def search_provider_cached(
     locale = str(provider.settings.get("locale", "")).strip()
     key = _cache_key(
         "provider-search",
+        "classification-v1",
         cache_namespace,
         provider.provider_key,
         provider.updated_at.isoformat(),
@@ -369,7 +370,7 @@ def fetch_provider_detail(
         return {}
     key = _cache_key(
         "provider-detail",
-        "v2",
+        "v3",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,

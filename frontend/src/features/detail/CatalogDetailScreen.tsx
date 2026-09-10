@@ -61,6 +61,8 @@ export function CatalogDetailScreen({
   const metadata = mergeMediaMetadata(result.metadata, detailQuery.data?.metadata);
   const enrichedResult: SearchResult = {
     ...result,
+    library_category: result.library_category || metadata.library_category,
+    total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
     raw: mergeProviderRaw(result.raw, detailQuery.data?.raw),
     metadata
   };
@@ -199,7 +201,16 @@ function CatalogStructureSection({
           {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
           <div className="structureItemList">
             {visibleItems.map((item) => (
-              <StructureItemRow item={item} key={item.id} preferences={preferences} />
+              <div key={item.id}>
+                <StructureItemRow item={item} preferences={preferences} />
+                {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
+                  <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
+                    id: item.id, title: item.title, subtitle: item.subtitle, relation: "판본",
+                    media_type: "book", poster_url: item.image_url, external_url: item.external_url,
+                    release_year: null
+                  }, structure.provider)}>이 판본으로 기록</ActionButton>
+                )}
+              </div>
             ))}
           </div>
           {visibleCount < structure.items.length && <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)} type="button">더 보기</ActionButton>}

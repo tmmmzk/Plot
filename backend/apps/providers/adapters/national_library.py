@@ -5,6 +5,7 @@ from typing import Any
 from .. import search as search_core
 from ..models import ProviderConfig
 from ..search import ProviderSearchError, ProviderSearchResult
+from ..classification import page_count
 
 
 def search_national_library_korea(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
@@ -46,7 +47,7 @@ def search_national_library_korea(provider: ProviderConfig, query: str) -> list[
                 year=search_core.year_from_compact_date(publish_date.replace("-", "")),
                 poster_url=cover if cover.startswith(("http://", "https://")) else "",
                 external_url="https://www.nl.go.kr/seoji/",
-                total=search_core.first_positive_int(item.get("PAGE") or item.get("page"), 0) or None,
+                total=page_count(item.get("PAGE") or item.get("page")),
                 raw=item,
             )
         )

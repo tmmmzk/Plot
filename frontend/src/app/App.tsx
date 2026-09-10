@@ -154,9 +154,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     navigate({ kind: "catalog", result });
   };
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.media_type ?? screen.mediaType
+    ? detailEntry?.library_category || detailEntry?.media_type || screen.mediaType
     : screen.kind === "catalog"
-      ? screen.result.media_type
+      ? screen.result.library_category || screen.result.media_type
       : "";
   const activeSearchMediaType =
     screen.kind === "category"

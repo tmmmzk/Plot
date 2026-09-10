@@ -25,6 +25,7 @@ from ..api import (
     search_cache_namespace,
 )
 from . import router
+from apps.providers.classification import classify
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
@@ -45,6 +46,7 @@ def search(request, query: str, media_type: str | None = None):
         "results": [
             {
                 **result.__dict__,
+                **classify(result.provider_key, result.media_type, result.raw),
                 "poster_url": public_image_url(result.poster_url),
                 "metadata": public_image_payload(
                     normalize_metadata(result.provider_key, result.media_type, result.raw)

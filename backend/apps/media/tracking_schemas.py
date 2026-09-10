@@ -7,6 +7,7 @@ from .models import TrackingEntry
 
 
 class AddLibraryItemIn(Schema):
+    library_category: str = ""
     provider_key: str
     provider_id: str
     media_type: str
@@ -29,6 +30,7 @@ class AddLibraryItemIn(Schema):
 
 
 class TrackingEntryCreateIn(Schema):
+    library_category: str = ""
     status: str = TrackingEntry.Status.PLANNED
     progress: float = 0
     total: int | None = None
@@ -42,6 +44,7 @@ class TrackingEntryCreateIn(Schema):
 
 
 class TrackingEntryPatchIn(Schema):
+    library_category: str | None = None
     status: str | None = None
     progress: float | None = None
     total: int | None = None

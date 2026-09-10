@@ -174,7 +174,7 @@ export const emptyMediaMetadata: MediaMetadata = {
 
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
-    counts[type.value] = library.filter((item) => item.media_type === type.value).length;
+    counts[type.value] = library.filter((item) => (item.library_category || item.media_type) === type.value).length;
     return counts;
   }, {});
 }
@@ -190,7 +190,7 @@ export function getHomeSectionItems(library: LibrarySummary[], section: HomeSect
   if (section.key === "highly_rated") {
     return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
   }
-  return byUpdated(library.filter((item) => item.media_type === section.key));
+  return byUpdated(library.filter((item) => (item.library_category || item.media_type) === section.key));
 }
 
 export function getHomeSectionLabel(key: HomeSectionKey) {
@@ -224,7 +224,7 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) };
   if (!detail) return merged;
   const textKeys: Array<keyof MediaMetadata> = [
-    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit"
+    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit", "library_category", "classification_basis"
   ];
   const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "characters", "creators", "publishers", "platforms"];
   textKeys.forEach((key) => {
@@ -236,7 +236,7 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   });
   const numberKeys: Array<keyof MediaMetadata> = [
     "average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count",
-    "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count"
+    "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count", "score_scale"
   ];
   numberKeys.forEach((key) => {
     if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number;
@@ -426,13 +426,14 @@ export function formatHours(hours: number) {
   return `${formatHourValue(hours)}시간`;
 }
 
-export function normalizeCommunityScore(score: number | null) {
+export function normalizeCommunityScore(score: number | null, scale?: number) {
   if (score === null) return null;
+  if (scale && scale > 0) return score * 10 / scale;
   return score > 10 ? score / 10 : score;
 }
 
-export function formatAverageScore(score: number | null) {
-  const normalized = normalizeCommunityScore(score);
+export function formatAverageScore(score: number | null, scale?: number) {
+  const normalized = normalizeCommunityScore(score, scale);
   return normalized === null ? "" : `${normalized.toFixed(1)} / 10`;
 }
 
@@ -458,7 +459,7 @@ export function getDetailRows(
   },
   { includeAverageScore = true }: { includeAverageScore?: boolean } = {}
 ): Array<[string, string]> {
-  const common: Array<[string, string]> = [["타입", getMediaTypeLabel(item.media_type)]];
+  const common: Array<[string, string]> = [["분류", getMediaTypeLabel(item.library_category || item.media_type)]];
   let rows: Array<[string, string]> = [];
 
   if (item.media_type === "book") {
@@ -478,7 +479,7 @@ export function getDetailRows(
       ["개발사", item.studios.join(", ")],
       ["배급사", item.publishers.join(", ")],
       ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else if (item.media_type === "movie") {
     rows = [
@@ -488,7 +489,7 @@ export function getDetailRows(
       ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
       ["제작사", item.studios.join(", ")],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else {
     rows = [
@@ -505,7 +506,7 @@ export function getDetailRows(
       ["제작사", item.studios.join(", ")],
       ["제작자", item.creators.join(", ")],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   }
 

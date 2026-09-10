@@ -23,7 +23,7 @@ def search_igdb(provider: ProviderConfig, query: str) -> list[ProviderSearchResu
 
     body = (
         f'search "{search_core.escape_apicalypse(query)}"; '
-        "fields name,first_release_date,cover.image_id,url,platforms.name; "
+        "fields name,first_release_date,cover.image_id,url,platforms.name,game_type.type,parent_game,version_parent,version_title; "
         f"limit {search_core.max_results(provider)};"
     )
     with search_core.client(provider) as http:
@@ -97,6 +97,14 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "franchises.name",
             "version_parent",
             "version_title",
+            "parent_game",
+            "dlcs",
+            "expansions",
+            "standalone_expansions",
+            "remakes",
+            "remasters",
+            "ports",
+            "bundles",
         )
     )
     headers = {

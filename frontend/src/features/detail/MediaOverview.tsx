@@ -250,7 +250,7 @@ export function HeroScoreSummary({
   onPersonalScoreClick?: () => void;
   personalScore: number | null;
 }) {
-  const communityScore = normalizeCommunityScore(item.average_score);
+  const communityScore = normalizeCommunityScore(item.average_score, item.score_scale);
   const source = providerNames[item.provider] ?? item.provider;
   return (
     <div aria-label="점수 및 기록" className="heroScores">

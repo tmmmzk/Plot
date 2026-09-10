@@ -222,6 +222,7 @@ class TrackingEntry(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
+    library_category = models.CharField(max_length=20, blank=True, default="", choices=MediaItem.MediaType.choices)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     season_title = models.CharField(max_length=255, blank=True)
     season_poster_url = models.URLField(blank=True, max_length=2048)

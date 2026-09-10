@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from typing import Any
+from .classification import classify, page_count, isbn_identifiers
 
 
 PROGRESS_UNITS = {
@@ -235,8 +236,8 @@ def normalize_metadata(
         "description": clean_text(metadata.get("description")),
         "backdrop_url": str(metadata.get("backdrop_url") or ""),
         "genres": string_list(metadata.get("genres")),
-        "media_format": str(metadata.get("format") or ""),
-        "media_status": str(metadata.get("status") or ""),
+        "media_format": str(metadata.get("media_format") or metadata.get("format") or ""),
+        "media_status": str(metadata.get("media_status") or metadata.get("status") or ""),
         "source": str(metadata.get("source") or ""),
         "studios": string_list(metadata.get("studios")),
         "average_score": first_float(metadata.get("average_score")),
@@ -261,6 +262,8 @@ def normalize_metadata(
         "time_to_beat_count": first_int(metadata.get("time_to_beat_count")),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
+    normalized.update(classify(provider_key, media_type, raw))
+    normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
 
     if provider_key == "anilist":
         studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
@@ -347,7 +350,7 @@ def normalize_metadata(
             average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
             isbn=str(raw.get("isbn13") or raw.get("isbn10") or normalized["isbn"]),
             release_date=api_date(raw.get("publishDate")) or normalized["release_date"],
-            page_count=first_int(raw.get("pages"), normalized["page_count"]),
+            page_count=page_count(raw.get("pages")) or normalized["page_count"],
         )
     elif provider_key == "naver-books":
         normalized.update(
@@ -364,7 +367,7 @@ def normalize_metadata(
             publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
             isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
             release_date=api_date(raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
-            page_count=first_int(raw.get("PAGE"), normalized["page_count"]),
+            page_count=page_count(raw.get("PAGE")) or normalized["page_count"],
         )
     elif provider_key == "igdb":
         companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
@@ -403,6 +406,14 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
         )
 
+    if provider_key == "kakao-books":
+        normalized["isbn_identifiers"] = isbn_identifiers(raw.get("isbn"))
+        normalized["isbn"] = next(iter(normalized["isbn_identifiers"]), normalized["isbn"])
+    if provider_key == "open-library":
+        edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
+        normalized["edition_id"] = edition.get("key") or ""
+    if provider_key in {"yes24", "kakao-books"}:
+        normalized["availability_status"] = normalized["media_status"]
     return normalized
 
 

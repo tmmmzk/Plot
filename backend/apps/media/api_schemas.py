@@ -78,6 +78,9 @@ class NextReleaseOut(Schema):
 
 
 class LibraryItemOut(Schema):
+    library_category: str
+    classification_basis: str = "unknown"
+    score_scale: int = 10
     id: int
     media_id: int
     slug: str
@@ -141,6 +144,7 @@ class LibraryItemOut(Schema):
 
 
 class LibrarySummaryOut(Schema):
+    library_category: str
     id: int
     media_id: int
     slug: str
@@ -173,6 +177,8 @@ class LibrarySummaryOut(Schema):
 
 
 class SearchResultOut(Schema):
+    library_category: str
+    classification_basis: str
     provider_key: str
     provider_name: str
     provider_id: str
