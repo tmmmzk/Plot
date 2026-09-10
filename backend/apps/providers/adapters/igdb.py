@@ -10,7 +10,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from datetime import datetime, timezone
 
 
-def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
+def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
     client_secret = credentials.get("client_secret")

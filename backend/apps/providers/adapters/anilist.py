@@ -34,7 +34,7 @@ def search_anilist(
     query: str,
     media_types: list[str],
     *, page: int = 1,
-) -> list[ProviderSearchResult]:
+) -> search_core.ProviderSearchResults:
     graph_query = """
     query ($search: String, $type: MediaType, $perPage: Int, $page: Int) {
       Page(page: $page, perPage: $perPage) {

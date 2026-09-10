@@ -8,7 +8,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from ..classification import isbn_identifiers, isbn_keys
 
 
-def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
+def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key") or credentials.get("rest_api_key")
     if not api_key:

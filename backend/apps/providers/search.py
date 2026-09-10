@@ -59,12 +59,11 @@ class ProviderSearchProblem:
     message: str
 
 
-class ProviderSearchResults(list):
-    """A provider page, retaining the existing list interface for adapters."""
-    def __init__(self, results=(), *, has_more=False, pagination=None):
-        super().__init__(results)
-        self.has_more = has_more
-        self.pagination = pagination or []
+@dataclass
+class ProviderSearchResults:
+    results: list[ProviderSearchResult] = field(default_factory=list)
+    has_more: bool = False
+    pagination: list[dict[str, Any]] = field(default_factory=list)
 
 
 def search_page_info(provider, page, size, *, total=None, total_pages=None, media_type=None):
@@ -118,12 +117,11 @@ def search_enabled_providers(
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
     search_sources: dict[str, list[str]] | None = None,
     page: int = 1,
-) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem], bool]:
+) -> tuple[ProviderSearchResults, list[ProviderSearchProblem], bool]:
     query = normalize_search_query(query)
     providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
     results = ProviderSearchResults()
     problems: list[ProviderSearchProblem] = []
-    has_next = False
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
     if selected_sources is not None:
         categories = [media_type] if media_type else list(selected_sources)
@@ -170,12 +168,11 @@ def search_enabled_providers(
             continue
 
         try:
-            # Known provider limits come from the cached first page. Do not send
-            # out-of-range requests when another source has more pages.
+            # Bounds are an optimization: a cold cache must not trigger page 1.
             if page > 1:
-                first = search_provider_cached(provider, query, target_types, cache_namespace=cache_namespace)
-                bounds = getattr(first, "pagination", [])
-                if bounds and all(info.get("total_pages") is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
+                first = _cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
+                bounds = first["pagination"] if first is not None else []
+                if bounds and all(info["total_pages"] is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
                     results.pagination.extend(bounds)
                     continue
             provider_results = search_provider_cached(
@@ -185,12 +182,12 @@ def search_enabled_providers(
                 cache_namespace=cache_namespace,
                 page=page,
             )
-            if getattr(provider_results, "has_more", False):
-                has_next = True
-            results.pagination.extend(getattr(provider_results, "pagination", []))
-            results.extend(
+            if provider_results.has_more:
+                results.has_more = True
+            results.pagination.extend(provider_results.pagination)
+            results.results.extend(
                 result
-                for result in provider_results
+                for result in provider_results.results
                 if selected_sources is None or any(matches_search_category(category, result) for category in categories)
             )
         except ProviderSearchError as exc:
@@ -209,10 +206,10 @@ def search_enabled_providers(
                     message=f"Network error: {exc.__class__.__name__}",
                 )
             )
-        except (ValueError, TypeError, AttributeError):
+        except json.JSONDecodeError:
             problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
 
-    return results, problems, has_next
+    return results, problems, results.has_more
 
 
 def search_provider(
@@ -220,7 +217,7 @@ def search_provider(
     query: str,
     media_types: list[str],
     *, page: int = 1,
-) -> list[ProviderSearchResult]:
+) -> ProviderSearchResults:
     query = normalize_search_query(query)
     if not query:
         raise ProviderSearchError("Query is required")
@@ -317,6 +314,15 @@ def invalidate_search_cache(user_id: int) -> int:
         raise SearchCacheError("Search cache is unavailable") from exc
 
 
+def _search_cache_key(provider, query, media_types, cache_namespace, page):
+    return _cache_key(
+        "provider-search", "pagination-v3", page, cache_namespace,
+        provider.provider_key, provider.updated_at.isoformat(),
+        normalize_search_query(query).casefold(), sorted(set(media_types)),
+        str(provider.settings.get("locale", "")).strip(),
+    )
+
+
 def search_provider_cached(
     provider: ProviderConfig,
     query: str,
@@ -324,27 +330,19 @@ def search_provider_cached(
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
     page: int = 1,
-) -> list[ProviderSearchResult]:
-    normalized_query = normalize_search_query(query)
-    locale = str(provider.settings.get("locale", "")).strip()
-    key = _cache_key(
-        "provider-search",
-        "pagination-v3",
-        page,
-        cache_namespace,
-        provider.provider_key,
-        provider.updated_at.isoformat(),
-        normalized_query.casefold(),
-        sorted(set(media_types)),
-        locale,
-    )
+) -> ProviderSearchResults:
+    key = _search_cache_key(provider, query, media_types, cache_namespace, page)
     cached = _cache_get(key)
-    if isinstance(cached, dict) and isinstance(cached.get("results"), list):
-        return ProviderSearchResults([ProviderSearchResult(**item) for item in cached["results"]], has_more=cached.get("has_more", False), pagination=cached.get("pagination", []))
-    results = search_provider(provider, normalized_query, media_types, **({"page": page} if page != 1 else {}))
+    if cached is not None:
+        return ProviderSearchResults(
+            [ProviderSearchResult(**item) for item in cached["results"]],
+            has_more=cached["has_more"], pagination=cached["pagination"],
+        )
+    results = search_provider(provider, normalize_search_query(query), media_types, page=page)
     _cache_set(
         key,
-        {"results": [result.__dict__ for result in results], "has_more": getattr(results, "has_more", False), "pagination": getattr(results, "pagination", [])},
+        {"results": [result.__dict__ for result in results.results],
+         "has_more": results.has_more, "pagination": results.pagination},
         int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results

@@ -9,7 +9,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from ..classification import page_count, isbn_identifiers, isbn_keys
 
 
-def search_national_library_korea(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
+def search_national_library_korea(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     cert_key = provider.get_credentials().get("cert_key")
     if not cert_key:
         raise ProviderSearchError("National Library of Korea certification key is required")

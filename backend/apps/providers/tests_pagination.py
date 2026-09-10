@@ -82,7 +82,7 @@ class PaginationTests(TestCase):
             ProviderSearchResult("yes24", "YES24", "1", "book", "Novel", raw={"goodsType": "도서"})
         ], has_more=True)
         results, problems, has_next = search_enabled_providers("query", "manga", search_sources={"manga": ["yes24"]})
-        self.assertEqual(results, [])
+        self.assertEqual(results.results, [])
         self.assertTrue(has_next)
 
     @patch("apps.providers.search.search_provider_cached")
@@ -93,15 +93,39 @@ class PaginationTests(TestCase):
             self.assertFalse(has_next)
             self.assertEqual(len(problems), 1)
 
-    @patch("apps.providers.search.search_provider_cached")
-    def test_exhausted_source_keeps_known_total_without_out_of_range_call(self, search):
+    @patch("apps.providers.search.search_provider")
+    def test_exhausted_source_uses_cached_bounds_without_network(self, search):
         search.return_value = ProviderSearchResults(pagination=[{"total_pages": 3}])
+        search_provider_cached(self.provider, "query", ["book"])
+        search.reset_mock()
         results, problems, has_next = search_enabled_providers("query", page=20)
         self.assertEqual(results.pagination, [{"total_pages": 3}])
         self.assertFalse(has_next)
         self.assertEqual(problems, [])
-        self.assertEqual(search.call_count, 1)
-        self.assertNotIn("page", search.call_args.kwargs)
+        search.assert_not_called()
+
+    @patch("apps.providers.search.search_provider")
+    def test_cold_cache_fetches_only_requested_page(self, search):
+        search.return_value = ProviderSearchResults(has_more=True)
+        _, problems, has_next = search_enabled_providers("query", page=7)
+        self.assertEqual(problems, [])
+        self.assertTrue(has_next)
+        search.assert_called_once_with(self.provider, "query", ["book"], page=7)
+
+    @patch("apps.providers.search.search_provider_cached")
+    def test_internal_errors_are_not_disguised_as_provider_failures(self, search):
+        search.side_effect = AttributeError("implementation bug")
+        with self.assertRaises(AttributeError):
+            search_enabled_providers("query")
+
+    @patch("apps.providers.search.client")
+    def test_invalid_json_is_reported_as_provider_failure(self, client):
+        client.return_value.__enter__.return_value.get.return_value = httpx.Response(
+            200, text="not json", request=httpx.Request("GET", "https://example.com"))
+        results, problems, has_next = search_enabled_providers("query")
+        self.assertEqual(results.results, [])
+        self.assertEqual(len(problems), 1)
+        self.assertFalse(has_next)
 
     @patch("apps.providers.search.search_provider_cached")
     def test_all_sources_use_requested_page_not_previous_failure_position(self, search):
@@ -114,7 +138,7 @@ class PaginationTests(TestCase):
         _, problems, has_next = search_enabled_providers("query", "book", page=7)
         self.assertEqual(problems, [])
         self.assertTrue(has_next)
-        self.assertEqual([call.kwargs.get("page", 1) for call in search.call_args_list], [1, 7, 1, 7])
+        self.assertEqual([call.kwargs.get("page", 1) for call in search.call_args_list], [7, 7])
 
     @patch("apps.media.api.search_enabled_providers")
     def test_page_only_api_and_input_validation(self, search):

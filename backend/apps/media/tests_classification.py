@@ -8,7 +8,7 @@ from django.test import TestCase
 from apps.providers.classification import classify, page_count, isbn_identifiers
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
-from apps.providers.search import ProviderSearchResult
+from apps.providers.search import ProviderSearchResult, ProviderSearchResults
 from apps.providers.search_sources import matches_search_category
 from .models import MediaItem, TrackingEntry
 
@@ -77,7 +77,7 @@ class ClassificationTests(TestCase):
 
     def test_search_preserves_native_type_and_supplies_classification(self):
         result = ProviderSearchResult("yes24", "YES24", "64408", "book", "원피스", raw={"goodsType": "만화", "pages": 207})
-        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], False)):
+        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "원피스", "media_type": "manga"})
         item = response.json()["results"][0]
         self.assertEqual((item["media_type"], item["library_category"]), ("book", "manga"))

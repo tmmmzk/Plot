@@ -9,7 +9,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 import re
 
 
-def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
+def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     fields = ",".join(
         (
             "key",

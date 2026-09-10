@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from apps.core.models import get_user_preferences
 
 from .models import ProviderConfig
-from .search import ProviderSearchResult, search_enabled_providers
+from .search import ProviderSearchResult, ProviderSearchResults, search_enabled_providers
 
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
@@ -61,10 +61,10 @@ class SearchSourceTests(TestCase):
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
     def test_cross_category_search_keeps_native_identity_and_filters_genre(self, search, credentials):
-        search.return_value = [
+        search.return_value = ProviderSearchResults([
             ProviderSearchResult("tmdb", "TMDB", "1", "movie", "Animated", raw={"genre_ids": [16]}),
             ProviderSearchResult("tmdb", "TMDB", "2", "tv", "Drama", raw={"genre_ids": [18]}),
-        ]
+        ])
         self.save_sources({"anime": ["tmdb"]})
         response = self.client.get("/api/media/search", {"query": "test", "media_type": "anime"})
         self.assertEqual(response.status_code, 200)
@@ -74,12 +74,12 @@ class SearchSourceTests(TestCase):
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
     def test_movie_anilist_only_includes_films(self, search, credentials):
-        search.return_value = [
+        search.return_value = ProviderSearchResults([
             ProviderSearchResult("anilist", "AniList", "1", "anime", "Film", raw={"format": "MOVIE"}),
             ProviderSearchResult("anilist", "AniList", "2", "anime", "Series", raw={"format": "TV"}),
-        ]
+        ])
         results, _, _ = search_enabled_providers("test", "movie", search_sources={"movie": ["anilist"]})
-        self.assertEqual([item.provider_id for item in results], ["1"])
+        self.assertEqual([item.provider_id for item in results.results], ["1"])
         self.assertEqual(search.call_args.args[2], ["anime"])
 
     @patch("apps.providers.search.search_provider_cached")
@@ -90,7 +90,7 @@ class SearchSourceTests(TestCase):
         )
         provider.set_credentials({"api_key": "key"})
         provider.save()
-        search.return_value = [ProviderSearchResult("yes24", "YES24", "123", "book", "Comic")]
+        search.return_value = ProviderSearchResults([ProviderSearchResult("yes24", "YES24", "123", "book", "Comic")])
         options = self.client.get("/api/providers/search-sources").json()
         manga = next(item for item in options if item["media_type"] == "manga")
         self.assertTrue(next(item for item in manga["sources"] if item["provider_key"] == "yes24")["available"])
@@ -124,7 +124,7 @@ class SearchSourceTests(TestCase):
                 "capabilities": ["search", "details"],
             },
         )
-        search.side_effect = lambda provider, query, media_types, **kwargs: [
+        search.side_effect = lambda provider, query, media_types, **kwargs: ProviderSearchResults([
             ProviderSearchResult(
                 provider.provider_key,
                 provider.display_name,
@@ -132,7 +132,7 @@ class SearchSourceTests(TestCase):
                 "book" if provider.provider_key == "yes24" else "manga",
                 provider.display_name,
             )
-        ]
+        ])
 
         results, _, _ = search_enabled_providers(
             "test",
@@ -140,18 +140,18 @@ class SearchSourceTests(TestCase):
             search_sources={"manga": ["yes24", "anilist"]},
         )
 
-        self.assertEqual([item.provider_key for item in results], ["yes24", "anilist"])
+        self.assertEqual([item.provider_key for item in results.results], ["yes24", "anilist"])
         self.assertEqual([call.args[0].provider_key for call in search.call_args_list], ["yes24", "anilist"])
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
     def test_all_search_calls_shared_source_once_and_respects_disabled_categories(self, search, credentials):
-        search.return_value = [ProviderSearchResult("kakao-books", "Kakao Books", "isbn", "book", "Book")]
+        search.return_value = ProviderSearchResults([ProviderSearchResult("kakao-books", "Kakao Books", "isbn", "book", "Book")])
         selections = {"movie": [], "tv": [], "anime": [], "manga": ["kakao-books"], "game": [], "book": ["kakao-books"]}
         results, _, _ = search_enabled_providers("test", search_sources=selections)
-        self.assertEqual(len(results), 1)
+        self.assertEqual(len(results.results), 1)
         search.assert_called_once()
         search.reset_mock()
         results, _, _ = search_enabled_providers("test", "movie", search_sources=selections)
-        self.assertEqual(results, [])
+        self.assertEqual(results.results, [])
         search.assert_not_called()

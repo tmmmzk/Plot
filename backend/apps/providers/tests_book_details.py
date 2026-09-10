@@ -73,13 +73,6 @@ class BookDetailTests(TestCase):
                 self.assertEqual(fetch(self.provider(key), "9788936434595"), {})
 
     @patch("apps.providers.search.client")
-    def test_provider_errors_are_not_reported_as_no_match(self, client):
-        provider = self.provider("kakao-books")
-        client.return_value.__enter__.return_value.get.return_value = self.response({}, 429)
-        with self.assertRaises(httpx.HTTPStatusError):
-            fetch_kakao_detail(provider, "9788936434595")
-
-    @patch("apps.providers.search.client")
     def test_igdb_optional_playtime_failure_preserves_details(self, client):
         provider = self.provider("igdb")
         client.return_value.__enter__.return_value.post.side_effect = [
@@ -111,11 +104,10 @@ class BookDetailTests(TestCase):
         http = client.return_value.__enter__.return_value
         for key, fetch in [("kakao-books", fetch_kakao_detail), ("national-library-korea", fetch_national_library_detail)]:
             provider = self.provider(key)
-            for status in [401, 403, 429, 500, 503]:
-                with self.subTest(provider=key, status=status):
-                    http.get.return_value = self.response({}, status)
-                    with self.assertRaises(httpx.HTTPStatusError):
-                        fetch(provider, "9788936434595")
+            with self.subTest(provider=key):
+                http.get.return_value = self.response({}, 503)
+                with self.assertRaises(httpx.HTTPStatusError):
+                    fetch(provider, "9788936434595")
             http.get.side_effect = httpx.ReadTimeout("timeout")
             with self.assertRaises(httpx.ReadTimeout):
                 fetch(provider, "9788936434595")

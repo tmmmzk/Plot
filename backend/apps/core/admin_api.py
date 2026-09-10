@@ -315,7 +315,7 @@ def search_auth_posters(request, query: str, media_type: str | None = None):
     except httpx.HTTPError as exc:
         raise HttpError(502, "TMDB 검색 서버에 연결하지 못했습니다") from exc
 
-    return [payload for result in results if (payload := auth_poster_search_payload(result)) is not None]
+    return [payload for result in results.results if (payload := auth_poster_search_payload(result)) is not None]
 
 
 @router.get("/auth-posters/ranking", response=list[AuthPosterOut], auth=django_auth)

@@ -30,7 +30,7 @@ def _items(payload: Any) -> list[dict[str, Any]]:
     return [item for item in items if isinstance(item, dict)]
 
 
-def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -> list[ProviderSearchResult]:
+def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     with search_core.client(provider) as http:
         response = http.get(
             f"{YES24_GOODS_BASE_URL}/itemList",
@@ -52,7 +52,11 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                 except ValueError:
                     payload = None
                 if isinstance(payload, dict) and payload.get("errorCode") == "SEARCH_001":
-                    return []
+                    return search_core.ProviderSearchResults(pagination=[
+                        search_core.search_page_info(
+                            provider, page, search_core.max_results(provider), total=0, media_type="book"
+                        )
+                    ])
             raise
 
     results: list[ProviderSearchResult] = []

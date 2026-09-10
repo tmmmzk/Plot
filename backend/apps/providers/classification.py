@@ -2,9 +2,6 @@
 import re
 
 
-CATEGORIES = {"movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"}
-
-
 def classify(provider, native_type, raw):
     raw = raw if isinstance(raw, dict) else {}
     category, basis = native_type, "provider_type"

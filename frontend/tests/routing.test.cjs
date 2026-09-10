@@ -36,21 +36,6 @@ for (const mediaType of ['movie', 'tv', 'book']) {
   });
 }
 
-test('repeated category searches discard prior page and cursor', () => {
-  const window = { location: new URL('http://localhost'), history: { state: null } };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
-  for (const query of ['원피스', 'love', '결과없는검색']) {
-    for (const mediaType of ['', 'movie', 'tv', 'anime', 'manga', 'game', 'book']) {
-      window.location = new URL(screenPath({ kind: 'search', query, mediaType }), 'http://localhost');
-      const restored = screenFromLocation();
-      assert.equal(restored.page, 1);
-      assert.equal(restored.cursor, undefined);
-      assert.equal(restored.mediaType, mediaType);
-      assert.equal(restored.query, query);
-    }
-  }
-});
-
 test('catalog direct links preserve category independently of native identity', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/') };
   const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });

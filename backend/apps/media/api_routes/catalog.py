@@ -48,7 +48,7 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
         search_sources=sources,
         page=page,
     )
-    pagination = getattr(results, "pagination", [])
+    pagination = results.pagination
     total_pages = None
     if pagination and not problems and all(info.get("total_pages") is not None for info in pagination):
         total_pages = min(10000, max(info["total_pages"] for info in pagination))
@@ -67,7 +67,7 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
                     normalize_metadata(result.provider_key, result.media_type, result.raw)
                 ),
             }
-            for result in results
+            for result in results.results
         ],
         "problems": [problem.__dict__ for problem in problems],
     }

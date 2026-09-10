@@ -16,7 +16,7 @@ def search_tmdb(
     query: str,
     media_types: list[str],
     *, page: int = 1,
-) -> list[ProviderSearchResult]:
+) -> search_core.ProviderSearchResults:
     api_key, access_token = _tmdb_credentials(provider)
 
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}

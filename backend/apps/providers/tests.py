@@ -11,6 +11,7 @@ from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refre
 from .models import ProviderConfig
 from .normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from .search import (
+    ProviderSearchResults,
     ProviderSearchError,
     ProviderSearchResult,
     fetch_yes24_detail,
@@ -353,7 +354,7 @@ class ProviderCacheTests(TestCase):
 
     @patch("apps.providers.search.search_provider")
     def test_search_results_are_cached(self, search_provider):
-        search_provider.return_value = [
+        search_provider.return_value = ProviderSearchResults([
             ProviderSearchResult(
                 provider_key="cache-test",
                 provider_name="Cache test",
@@ -361,11 +362,11 @@ class ProviderCacheTests(TestCase):
                 media_type="book",
                 title="Cached",
             )
-        ]
+        ])
         first = search_provider_cached(self.provider, "query", ["book"])
         second = search_provider_cached(self.provider, "query", ["book"])
-        self.assertEqual(first[0].title, "Cached")
-        self.assertEqual(second[0].title, "Cached")
+        self.assertEqual(first.results[0].title, "Cached")
+        self.assertEqual(second.results[0].title, "Cached")
         self.assertEqual(search_provider.call_count, 1)
 
     @patch("apps.providers.search.popular_tmdb")
@@ -434,7 +435,7 @@ class ProviderCacheTests(TestCase):
 
     @patch("apps.providers.search.search_provider")
     def test_search_cache_normalizes_query_but_separates_result_dimensions(self, search_provider):
-        search_provider.return_value = [
+        search_provider.return_value = ProviderSearchResults([
             ProviderSearchResult(
                 provider_key="cache-test",
                 provider_name="Cache test",
@@ -442,12 +443,12 @@ class ProviderCacheTests(TestCase):
                 media_type="book",
                 title="Cached",
             )
-        ]
+        ])
 
         search_provider_cached(self.provider, "  FOO\u3000bar  ", ["book"])
         search_provider_cached(self.provider, "foo bar", ["book"])
         self.assertEqual(search_provider.call_count, 1)
-        search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"])
+        search_provider.assert_called_once_with(self.provider, "FOO bar", ["book"], page=1)
 
         search_provider_cached(self.provider, "foo bar", ["movie"])
         self.provider.settings = {"locale": "ja-JP"}
@@ -456,14 +457,14 @@ class ProviderCacheTests(TestCase):
 
     @override_settings(PLOT_SEARCH_CACHE_SECONDS=86_400)
     @patch("apps.providers.search._cache_set")
-    @patch("apps.providers.search.search_provider", return_value=[])
+    @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([]))
     def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):
         search_provider_cached(self.provider, "query", ["book"])
         cache_set.assert_called_once_with(cache_set.call_args.args[0], {"results": [], "has_more": False, "pagination": []}, 86_400)
 
     @patch("apps.providers.search.search_provider")
     def test_search_cache_invalidation_is_user_scoped(self, search_provider):
-        search_provider.return_value = [
+        search_provider.return_value = ProviderSearchResults([
             ProviderSearchResult(
                 provider_key="cache-test",
                 provider_name="Cache test",
@@ -471,7 +472,7 @@ class ProviderCacheTests(TestCase):
                 media_type="book",
                 title="Cached",
             )
-        ]
+        ])
         cache.set("unrelated-cache-key", "keep", timeout=None)
         first_user_id = 101
         other_user_id = 202
@@ -713,7 +714,7 @@ class ProviderAdapterTests(TestCase):
                 }
             }
         )
-        result = search_anilist(provider, "title", ["anime"])[0]
+        result = search_anilist(provider, "title", ["anime"]).results[0]
         self.assertEqual(result.title, "English Title")
         self.assertEqual(result.subtitle, "Native Title")
 
@@ -756,7 +757,7 @@ class ProviderAdapterTests(TestCase):
                 ]
             }
         )
-        result = search_national_library_korea(provider, "Book")[0]
+        result = search_national_library_korea(provider, "Book").results[0]
         self.assertEqual(result.title, "Book")
         self.assertEqual(result.subtitle, "Writer")
         self.assertEqual(result.total, 312)
@@ -768,7 +769,7 @@ class ProviderAdapterTests(TestCase):
         provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
         raw = {"TITLE": "체인소 맨", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
         client.return_value = StubClient({"docs": [raw]})
-        result = search_national_library_korea(provider, "체인소맨")[0]
+        result = search_national_library_korea(provider, "체인소맨").results[0]
         self.assertEqual(result.subtitle, "Tatsuki Fujimoto")
         self.assertEqual(result.raw, raw)
 
@@ -796,7 +797,7 @@ class ProviderAdapterTests(TestCase):
             }
         )
 
-        result = search_yes24_books(provider, "Book")[0]
+        result = search_yes24_books(provider, "Book").results[0]
 
         self.assertEqual(result.provider_id, "12345678")
         self.assertEqual(result.subtitle, "Writer")
@@ -822,7 +823,7 @@ class ProviderAdapterTests(TestCase):
         ))
         client.return_value = stub
 
-        self.assertEqual(search_yes24_books(provider, "Unknown book"), [])
+        self.assertEqual(search_yes24_books(provider, "Unknown book").results, [])
 
     @patch("apps.providers.search.client")
     def test_yes24_search_preserves_other_http_errors(self, client):
@@ -934,7 +935,7 @@ class ProviderAdapterTests(TestCase):
             }
         )
         client.return_value = kakao_stub
-        kakao_result = search_kakao_books(kakao, "Book")[0]
+        kakao_result = search_kakao_books(kakao, "Book").results[0]
         self.assertEqual(kakao_result.raw["publisher"], "Press")
 
     @patch("apps.providers.structure.fetch_provider_detail")
