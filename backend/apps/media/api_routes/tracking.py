@@ -27,6 +27,7 @@ from ..api import (
     tracking,
     tracking_event_payload,
     transaction,
+    user_artwork_map,
 )
 from . import router
 
@@ -158,12 +159,13 @@ def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn
 @router.get("/items/{media_id}/trackings", response=list[LibraryItemOut], auth=django_auth)
 def media_trackings(request, media_id: int):
     get_object_or_404(MediaItem, id=media_id)
-    entries = (
+    entries = list(
         TrackingEntry.objects.filter(user=request.user, media_id=media_id)
         .select_related("media")
         .order_by("playthrough", "id")
     )
-    return [entry_payload(entry) for entry in entries]
+    artwork = user_artwork_map(request.user.id, [media_id]).get(media_id)
+    return [entry_payload(entry, artwork) for entry in entries]
 
 
 @router.get("/library/{entry_id}/events", response=list[TrackingEventOut], auth=django_auth)

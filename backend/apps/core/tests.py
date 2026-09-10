@@ -77,6 +77,34 @@ class UserSettingsApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
+    def test_theme_preference_is_validated_saved_and_exported(self):
+        self.assertEqual(self.client.get("/api/auth/preferences").json()["theme"], "system")
+        for theme in ("dark", "light", "system"):
+            response = self.patch("/api/auth/preferences", {"theme": theme})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["theme"], theme)
+            self.assertEqual(self.client.get("/api/bootstrap").json()["preferences"]["theme"], theme)
+        self.assertEqual(self.patch("/api/auth/preferences", {"theme": "invalid"}).status_code, 400)
+        self.patch("/api/auth/preferences", {"theme": "dark"})
+        payload = json.loads(self.client.get("/api/auth/data/export").content)
+        self.assertEqual(payload["preferences"]["theme"], "dark")
+        self.patch("/api/auth/preferences", {"theme": "light"})
+        response = self.client.post(
+            "/api/auth/data/import",
+            {"file": SimpleUploadedFile("backup.json", json.dumps(payload).encode(), content_type="application/json")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(get_user_preferences(self.user).theme, "dark")
+        del payload["preferences"]["theme"]
+        response = self.client.post(
+            "/api/auth/data/import",
+            {"file": SimpleUploadedFile("backup.json", json.dumps(payload).encode(), content_type="application/json")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(get_user_preferences(self.user).theme, "dark")
+
     def test_bootstrap_combines_user_preferences_and_compact_library(self):
         preferences = get_user_preferences(self.user)
         preferences.locale = "ja-JP"
@@ -121,6 +149,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.json()["related_link_behavior"], "internal")
         self.assertFalse(response.json()["complete_all_tv_seasons"])
         self.assertEqual(response.json()["avatar_data_url"], "")
+        self.assertEqual(response.json()["home_background_url"], "")
         self.assertEqual(response.json()["home_sections"][0]["key"], "in_progress")
 
         png_data_url = f"data:image/png;base64,{base64.b64encode(make_image_bytes()).decode('ascii')}"

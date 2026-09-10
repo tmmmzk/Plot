@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { ApiError, changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { UserAvatar } from "../../components/layout/AppChrome";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -51,6 +52,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     }
   });
   const avatarMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: uploadAvatar,
     onSuccess: (updated) => {
       queryClient.setQueryData(["preferences"], updated);
@@ -58,6 +60,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     }
   });
   const avatarDeleteMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: deleteAvatar,
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });

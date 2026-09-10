@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { getLibraryStructures, updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
 import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
@@ -62,6 +63,7 @@ export function TVSeriesScreen({
   const structureError = structuresQuery.error?.message
     ?? structuresQuery.data?.results.find((result) => result.error)?.error;
   const preferenceMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });

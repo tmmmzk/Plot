@@ -1,8 +1,11 @@
+import io
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 
 from apps.providers.models import ProviderConfig
@@ -11,14 +14,29 @@ from apps.providers.search import ProviderSearchResult
 from .images import (
     DownloadedImage,
     ImageFetchError,
+    _normalize_home_background,
     clear_proxy_image_cache,
     public_image_url,
     unwrap_proxy_image_url,
 )
-from .models import MediaItem, TrackingEntry
+from .models import MediaItem, TrackingEntry, UserMediaArtwork
+
+
+def make_image_bytes(size=(1200, 1800), image_format="PNG") -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", size, (76, 104, 132)).save(output, format=image_format)
+    return output.getvalue()
 
 
 class ImageDeliveryTests(TestCase):
+    def test_home_background_handles_solid_color_and_is_deterministic(self):
+        source = make_image_bytes(size=(128, 64))
+        first = _normalize_home_background(source)
+        self.assertEqual(first.content, _normalize_home_background(source).content)
+        with Image.open(io.BytesIO(first.content)) as image:
+            self.assertEqual(image.size, (128, 64))
+            self.assertEqual(len(image.convert("RGB").getcolors()), 1)
+
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.settings_override = override_settings(
@@ -353,6 +371,275 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(disallowed.status_code, 400)
         self.assertEqual(malformed.status_code, 400)
         self.assertFalse(MediaItem.objects.filter(primary_provider_id="/works/OL101W").exists())
+
+    def test_home_background_is_dithered_private_and_removable(self):
+        gradient = Image.frombytes("L", (256, 1), bytes(range(256))).resize((1600, 900)).convert("RGB")
+        source = io.BytesIO()
+        gradient.save(source, format="PNG")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                "/api/auth/home-background",
+                data={
+                    "file": SimpleUploadedFile(
+                        "background.png",
+                        source.getvalue(),
+                        content_type="image/png",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+
+        self.assertEqual(response.status_code, 200)
+        background_url = response.json()["home_background_url"]
+        self.assertTrue(background_url.startswith("/images/home-background/"))
+        self.assertEqual(self.client.get("/api/bootstrap").json()["preferences"]["home_background_url"], background_url)
+
+        delivered = self.client.get(background_url)
+        with Image.open(io.BytesIO(b"".join(delivered.streaming_content))) as stored:
+            self.assertEqual(stored.format, "WEBP")
+            self.assertEqual(stored.size, (1600, 800))
+            colors = stored.convert("RGB").getcolors(maxcolors=257)
+            self.assertIsNotNone(colors)
+            # Partial-strength texture retains intermediate neutral tones.
+            self.assertGreater(len(colors or []), 32)
+            pixels = stored.convert("RGB").load()
+            self.assertTrue(any(len({pixels[x, y] for y in range(stored.height)}) > 1 for x in range(stored.width)))
+            self.assertTrue(any(
+                pixels[x, y] != pixels[x + 2, y]
+                for x in range(0, stored.width - 2, 2)
+                for y in range(0, stored.height, 32)
+            ))
+            self.assertTrue(all(
+                pixels[x, y] == pixels[x, y + 8]
+                for x in range(0, stored.width, 2)
+                for y in range(0, stored.height, 32)
+            ))
+        self.assertEqual(delivered["Cache-Control"], "private, max-age=31536000, immutable")
+
+        other_user = get_user_model().objects.create_user(
+            username="other-home-background-user",
+            password="Strong-pass-123",
+        )
+        other_client = Client()
+        other_client.force_login(other_user)
+        self.assertEqual(other_client.get(background_url).status_code, 404)
+        self.assertEqual(Client().get(background_url).status_code, 401)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            deleted = self.client.delete(
+                "/api/auth/home-background",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(deleted.json()["home_background_url"], "")
+        self.assertEqual(self.client.get(background_url).status_code, 404)
+
+    def test_home_background_rejects_unreadable_images(self):
+        response = self.client.post(
+            "/api/auth/home-background",
+            data={"file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("처리하지 못했습니다", response.json()["detail"])
+
+    def test_delayed_background_cleanup_keeps_the_latest_upload(self):
+        def upload(size):
+            response = self.client.post(
+                "/api/auth/home-background",
+                data={"file": SimpleUploadedFile("background.png", make_image_bytes(size), content_type="image/png")},
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+            self.assertEqual(response.status_code, 200)
+            return response.json()["home_background_url"]
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            first = upload((128, 64))
+            second = upload((64, 32))
+            deleted = self.client.delete("/api/auth/home-background", HTTP_X_CSRFTOKEN=self.csrf)
+            self.assertEqual(deleted.status_code, 200)
+            latest = upload((96, 48))
+
+        # A worker can run an old upload/delete callback after a newer upload.
+        for callback in reversed(callbacks):
+            callback()
+        self.assertEqual(self.client.get(latest).status_code, 200)
+        self.assertEqual(self.client.get(first).status_code, 404)
+        self.assertEqual(self.client.get(second).status_code, 404)
+        files = list(Path(self.temporary_directory.name).glob("permanent/users/*/home/background-*.webp"))
+        self.assertEqual(len(files), 1)
+
+    def test_background_storage_failure_preserves_previous_preferences(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            previous = self.client.post(
+                "/api/auth/home-background",
+                data={"file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png")},
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        previous_url = previous.json()["home_background_url"]
+        with patch("apps.core.api.store_home_background", side_effect=OSError("disk full")):
+            failed = self.client.post(
+                "/api/auth/home-background",
+                data={"file": SimpleUploadedFile("background.png", make_image_bytes((96, 48)), content_type="image/png")},
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(self.client.get("/api/auth/preferences").json()["home_background_url"], previous_url)
+        self.assertEqual(self.client.get(previous_url).status_code, 200)
+
+    def test_home_background_requires_csrf_and_supported_format(self):
+        missing_csrf = self.client.post(
+            "/api/auth/home-background",
+            data={"file": SimpleUploadedFile("background.png", make_image_bytes((64, 32)), content_type="image/png")},
+        )
+        self.assertEqual(missing_csrf.status_code, 403)
+        unsupported = self.client.post(
+            "/api/auth/home-background",
+            data={"file": SimpleUploadedFile("background.gif", make_image_bytes((64, 32), "GIF"), content_type="image/gif")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(unsupported.status_code, 400)
+
+    def test_custom_poster_and_backdrop_are_private_and_restore_to_provider_images(self):
+        poster_source = "https://images.example.com/original-poster.jpg"
+        backdrop_source = "https://images.example.com/original-backdrop.jpg"
+        media = MediaItem.objects.create(
+            media_type="movie",
+            title="Custom Artwork Movie",
+            primary_provider="tmdb",
+            primary_provider_id="artwork-1",
+            poster_url=poster_source,
+            metadata={"normalized": {"backdrop_url": backdrop_source}},
+        )
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+        other_user = get_user_model().objects.create_user(
+            username="other-artwork-user",
+            password="Strong-pass-123",
+        )
+        other_entry = TrackingEntry.objects.create(user=other_user, media=media)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            poster_response = self.client.post(
+                f"/api/media/library/{entry.id}/artwork/poster",
+                data={
+                    "file": SimpleUploadedFile(
+                        "poster.png",
+                        make_image_bytes((2000, 3000)),
+                        content_type="image/png",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            backdrop_response = self.client.post(
+                f"/api/media/library/{entry.id}/artwork/backdrop",
+                data={
+                    "file": SimpleUploadedFile(
+                        "backdrop.png",
+                        make_image_bytes((3200, 1800)),
+                        content_type="image/png",
+                    )
+                },
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+
+        self.assertEqual(poster_response.status_code, 200)
+        self.assertEqual(backdrop_response.status_code, 200)
+        payload = backdrop_response.json()
+        self.assertTrue(payload["has_custom_poster"])
+        self.assertTrue(payload["has_custom_backdrop"])
+        self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["poster_url"])
+        self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["backdrop_url"])
+        self.assertEqual(
+            self.client.get("/api/media/library").json()[0]["poster_url"],
+            payload["poster_url"],
+        )
+        self.assertEqual(
+            self.client.get("/api/bootstrap").json()["library"][0]["poster_url"],
+            payload["poster_url"],
+        )
+
+        poster_image = self.client.get(payload["poster_url"])
+        backdrop_image = self.client.get(payload["backdrop_url"])
+        with Image.open(io.BytesIO(b"".join(poster_image.streaming_content))) as stored_poster:
+            self.assertEqual(stored_poster.format, "WEBP")
+            self.assertEqual(stored_poster.size, (1600, 2400))
+        with Image.open(io.BytesIO(b"".join(backdrop_image.streaming_content))) as stored_backdrop:
+            self.assertEqual(stored_backdrop.format, "WEBP")
+            self.assertEqual(stored_backdrop.size, (2560, 1440))
+
+        other_client = Client()
+        other_client.force_login(other_user)
+        other_payload = other_client.get(f"/api/media/library/{other_entry.id}").json()
+        self.assertFalse(other_payload["has_custom_poster"])
+        self.assertFalse(other_payload["has_custom_backdrop"])
+        self.assertNotIn("/custom/", other_payload["poster_url"])
+        self.assertNotIn("/custom/", other_payload["backdrop_url"])
+        self.assertEqual(other_client.get(payload["poster_url"]).status_code, 404)
+
+        media.refresh_from_db()
+        self.assertEqual(media.poster_url, poster_source)
+        self.assertEqual(media.metadata["normalized"]["backdrop_url"], backdrop_source)
+        media.poster_url = "https://images.example.com/refreshed-poster.jpg"
+        media.metadata = {"normalized": {"backdrop_url": "https://images.example.com/refreshed-backdrop.jpg"}}
+        media.save(update_fields=["poster_url", "metadata", "updated_at"])
+        after_provider_refresh = self.client.get(f"/api/media/library/{entry.id}").json()
+        self.assertEqual(after_provider_refresh["poster_url"], payload["poster_url"])
+        self.assertEqual(after_provider_refresh["backdrop_url"], payload["backdrop_url"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            restored_poster = self.client.delete(
+                f"/api/media/library/{entry.id}/artwork/poster",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        restored_payload = restored_poster.json()
+        self.assertFalse(restored_payload["has_custom_poster"])
+        self.assertTrue(restored_payload["has_custom_backdrop"])
+        self.assertNotIn("/custom/", restored_payload["poster_url"])
+        self.assertIn("/custom/", restored_payload["backdrop_url"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            restored_backdrop = self.client.delete(
+                f"/api/media/library/{entry.id}/artwork/backdrop",
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+        self.assertFalse(restored_backdrop.json()["has_custom_backdrop"])
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
+
+    def test_custom_artwork_rejects_unreadable_images(self):
+        media = MediaItem.objects.create(media_type="book", title="Broken Artwork")
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+
+        response = self.client.post(
+            f"/api/media/library/{entry.id}/artwork/poster",
+            data={"file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
+
+    def test_custom_artwork_keeps_smaller_source_resolution(self):
+        media = MediaItem.objects.create(media_type="book", title="Small Artwork")
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+
+        response = self.client.post(
+            f"/api/media/library/{entry.id}/artwork/poster",
+            data={
+                "file": SimpleUploadedFile(
+                    "small-poster.png",
+                    make_image_bytes((600, 900)),
+                    content_type="image/png",
+                )
+            },
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(response.status_code, 200)
+        image_response = self.client.get(response.json()["poster_url"])
+        with Image.open(io.BytesIO(b"".join(image_response.streaming_content))) as stored:
+            self.assertEqual(stored.size, (600, 900))
 
     @patch("apps.media.structures.fetch_provider_structure")
     def test_structure_images_are_proxied(self, fetch_structure):

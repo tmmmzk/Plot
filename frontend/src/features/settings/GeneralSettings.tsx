@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 
 import { updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import type { User, UserPreferences, UserPreferencesPatch } from "../../types";
 import { SearchSourceSettings } from "./SearchSourceSettings";
@@ -11,6 +12,7 @@ const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"))
 export function GeneralSettings({ preferences, user }: { preferences: UserPreferences; user: User }) {
   const queryClient = useQueryClient();
   const preferencesMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: updatePreferences,
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });
@@ -20,6 +22,12 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
     <div className="settingsTabPanel">
       <SettingsSection className="displaySettingsSection" title="표시">
         <div className="settingsRows">
+          <SettingsSelectRow
+            label="테마"
+            value={preferences.theme ?? "system"}
+            onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
+            options={[["system", "시스템 설정"], ["light", "라이트"], ["dark", "다크"]]}
+          />
           <SettingsSelectRow
             label="날짜 형식"
             value={preferences.date_format}

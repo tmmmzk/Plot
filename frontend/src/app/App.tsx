@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../components/ui/FontAwesomeIcon";
 import { faCalendarDays, faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
 import { ApiError, getAppBootstrap, getMe, getPreferences, listLibrary } from "../api";
@@ -11,6 +11,7 @@ import { MobileChrome } from "../components/layout/MobileChrome";
 import { detailScreenForItem, screenPath, useScreenNavigation } from "./routing";
 import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "../types";
 import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "../components/ui";
+import { useTheme } from "../lib/theme";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const CategoryScreen = lazy(() => import("../features/library/CategoryScreen").then((module) => ({ default: module.CategoryScreen })));
@@ -27,6 +28,7 @@ function App() {
     queryKey: ["bootstrap"],
     queryFn: ({ signal }) => getAppBootstrap(signal)
   });
+  useTheme(undefined, !bootstrapQuery.data);
 
   if (bootstrapQuery.isPending || bootstrapQuery.isFetching && !bootstrapQuery.data) {
     return <BootScreen />;
@@ -44,6 +46,7 @@ function App() {
 }
 
 function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
+  const [failedBackground, setFailedBackground] = useState<{ dataUpdatedAt: number; url: string } | null>(null);
   const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe, initialData: initialData.user });
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: ({ signal }) => listLibrary(signal), initialData: initialData.library });
   const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, initialData: initialData.preferences });
@@ -119,6 +122,14 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }, [catalogExisting, navigate, screen]);
 
   const preferences = preferencesQuery.data ?? defaultPreferences;
+  useTheme(preferences.theme ?? "system");
+  const showHomeBackground = screen.kind === "home"
+    && Boolean(preferences.home_background_url)
+    && (
+      !failedBackground
+      || failedBackground.url !== preferences.home_background_url
+      || failedBackground.dataUpdatedAt !== preferencesQuery.dataUpdatedAt
+    );
   const openDetail = (entryId: number, entry?: LibrarySummary) => {
     const target = entry ?? entriesById.get(entryId);
     if (target?.media_type === "tv" && target.season_number !== null) {
@@ -223,7 +234,20 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         onSearch={(query, mediaType) => navigate({ kind: "search", query, mediaType })}
       />
 
-      <main className="workspace">
+      <main className={`workspace${showHomeBackground ? " hasHomeBackground" : ""}`}>
+        {showHomeBackground && (
+          <div aria-hidden="true" className="homeBackground">
+            <img
+              alt=""
+              key={preferences.home_background_url}
+              onError={() => setFailedBackground({
+                dataUpdatedAt: preferencesQuery.dataUpdatedAt,
+                url: preferences.home_background_url
+              })}
+              src={preferences.home_background_url}
+            />
+          </div>
+        )}
         <div className="desktopSearchChrome">
           <TopSearchBar
             activeMediaType={activeSearchMediaType}

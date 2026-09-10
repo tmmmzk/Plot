@@ -44,9 +44,18 @@ class SearchSourceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         categories = {item["media_type"]: item for item in response.json()}
         movie_sources = {item["provider_key"]: item for item in categories["movie"]["sources"]}
+        book_sources = {item["provider_key"]: item for item in categories["book"]["sources"]}
         self.assertTrue(movie_sources["anilist"]["available"])
         self.assertFalse(movie_sources["tmdb"]["available"])
         self.assertEqual(set(movie_sources["tmdb"]), {"provider_key", "display_name", "available"})
+        self.assertEqual(book_sources["yes24"]["display_name"], "YES24")
+        self.assertFalse(book_sources["yes24"]["available"])
+        self.assertEqual(categories["movie"]["default_sources"], ["tmdb"])
+        self.assertEqual(categories["tv"]["default_sources"], ["tmdb"])
+        self.assertEqual(categories["anime"]["default_sources"], ["anilist"])
+        self.assertEqual(categories["manga"]["default_sources"], ["yes24", "anilist"])
+        self.assertEqual(categories["game"]["default_sources"], ["igdb"])
+        self.assertEqual(categories["book"]["default_sources"], ["yes24", "open-library"])
         self.assertEqual(self.client.get("/api/providers").status_code, 403)
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
@@ -72,6 +81,67 @@ class SearchSourceTests(TestCase):
         results, _ = search_enabled_providers("test", "movie", search_sources={"movie": ["anilist"]})
         self.assertEqual([item.provider_id for item in results], ["1"])
         self.assertEqual(search.call_args.args[2], ["anime"])
+
+    @patch("apps.providers.search.search_provider_cached")
+    def test_yes24_can_be_selected_for_manga_without_duplicate_all_search_results(self, search):
+        provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="yes24",
+            defaults={"display_name": "YES24", "enabled": True, "media_types": ["book"], "capabilities": ["search", "details"]},
+        )
+        provider.set_credentials({"api_key": "key"})
+        provider.save()
+        search.return_value = [ProviderSearchResult("yes24", "YES24", "123", "book", "Comic")]
+        options = self.client.get("/api/providers/search-sources").json()
+        manga = next(item for item in options if item["media_type"] == "manga")
+        self.assertTrue(next(item for item in manga["sources"] if item["provider_key"] == "yes24")["available"])
+        self.assertEqual(manga["default_sources"], ["yes24", "anilist"])
+        selections = {"movie": [], "tv": [], "anime": [], "manga": ["yes24"], "game": [], "book": ["yes24"]}
+        self.assertEqual(self.save_sources(selections).status_code, 200)
+
+        for params in [{"media_type": "manga"}, {}]:
+            with self.subTest(params=params):
+                search.reset_mock()
+                response = self.client.get("/api/media/search", {"query": "Comic", **params})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    [(item["provider_id"], item["media_type"]) for item in response.json()["results"]],
+                    [("123", "book")],
+                )
+                search.assert_called_once()
+                self.assertEqual(search.call_args.args[2], ["book"])
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_category_search_respects_selected_source_priority(self, search, credentials):
+        ProviderConfig.objects.filter(provider_key="anilist").update(priority=20)
+        ProviderConfig.objects.update_or_create(
+            provider_key="yes24",
+            defaults={
+                "display_name": "YES24",
+                "enabled": True,
+                "priority": 50,
+                "media_types": ["book"],
+                "capabilities": ["search", "details"],
+            },
+        )
+        search.side_effect = lambda provider, query, media_types, **kwargs: [
+            ProviderSearchResult(
+                provider.provider_key,
+                provider.display_name,
+                provider.provider_key,
+                "book" if provider.provider_key == "yes24" else "manga",
+                provider.display_name,
+            )
+        ]
+
+        results, _ = search_enabled_providers(
+            "test",
+            "manga",
+            search_sources={"manga": ["yes24", "anilist"]},
+        )
+
+        self.assertEqual([item.provider_key for item in results], ["yes24", "anilist"])
+        self.assertEqual([call.args[0].provider_key for call in search.call_args_list], ["yes24", "anilist"])
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
 import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import {
@@ -46,6 +47,7 @@ export function CategoryScreen({
     });
   const trackingNumbers = getTrackingNumbers(allOfType);
   const preferenceMutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
     onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
   });

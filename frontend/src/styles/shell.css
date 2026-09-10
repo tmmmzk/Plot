@@ -20,7 +20,7 @@
   height: 100vh;
   min-height: 100dvh;
   padding: 28px 16px 24px;
-  background: rgba(240, 240, 238, 0.84);
+  background: rgb(var(--chrome-rgb) / 0.84);
   backdrop-filter: blur(28px) saturate(125%);
   -webkit-backdrop-filter: blur(28px) saturate(125%);
 }
@@ -33,7 +33,7 @@
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
@@ -71,13 +71,13 @@
   border: 0;
   border-radius: 15px;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   text-align: left;
 }
 
 .profileTrigger:hover,
 .profileTrigger[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgb(var(--panel-rgb) / 0.72);
 }
 
 .userAvatar {
@@ -88,8 +88,8 @@
   overflow: hidden;
   place-items: center;
   border-radius: var(--radius-circle);
-  background: #d9d9d9;
-  color: var(--black);
+  background: var(--media-placeholder);
+  color: var(--text);
   font-size: 14px;
   font-weight: 700;
 }
@@ -125,7 +125,7 @@
   width: 220px;
   padding: 10px;
   border-radius: 22px;
-  background: rgba(255, 255, 255);
+  background: rgb(var(--panel-rgb) / 1);
   box-shadow: var(--shadow-float);
   transform-origin: left bottom;
   animation: profileMenuReveal var(--motion-surface) var(--ease-spring-smooth)
@@ -141,13 +141,13 @@
   border: 0;
   border-radius: 13px;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
 .profileFlyout > button:hover {
-  background: #f1f1f1;
+  background: var(--surface-subtle);
 }
 .profileFlyout > .profileLogout {
   color: var(--danger-text);
@@ -178,7 +178,7 @@
   border: 0;
   border-radius: 14px;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: 14px;
   font-weight: 450;
   text-align: left;
@@ -186,11 +186,11 @@
 
 .navItem:hover,
 .navItem.active {
-  background: rgba(255, 255, 255, 0.7);
+  background: rgb(var(--panel-rgb) / 0.7);
 }
 
 .navItem.active {
-  background: #ffffff;
+  background: var(--panel);
   font-weight: 600;
 }
 
@@ -225,7 +225,7 @@
 }
 
 .navItem.active .navLabel svg {
-  color: var(--black);
+  color: var(--text);
 }
 
 .navCount {
@@ -263,7 +263,7 @@
   padding: 0 14px 0 18px;
   border: 0;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.74);
+  background: rgb(var(--panel-rgb) / 0.74);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
@@ -275,7 +275,7 @@
 }
 
 .searchBar:focus-within {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgb(var(--panel-rgb) / 0.88);
   box-shadow: 0 12px 34px rgba(27, 27, 24, 0.11);
 }
 
@@ -291,7 +291,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 400;
   text-align: left;
@@ -314,7 +314,7 @@
   background-repeat: no-repeat;
   background-position: right 8px center;
   background-size: 16px 16px;
-  color: var(--black);
+  color: var(--text);
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
@@ -331,7 +331,7 @@
 
 .pageHeading h1 {
   margin: 0;
-  color: var(--black);
+  color: var(--text);
   font-size: 34px;
   font-weight: 700;
   line-height: 1.08;
@@ -360,7 +360,7 @@
   border: 0;
   border-radius: 14px;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
 }
 
 .categoryControls {
@@ -378,7 +378,7 @@
   border-radius: 14px;
   outline: 0;
   background-color: var(--control);
-  color: var(--black);
+  color: var(--text);
   font-size: 14px;
   font-weight: 500;
 }
@@ -410,7 +410,7 @@
 .posterShelf h2,
 .detailSection h2 {
   margin: 0;
-  color: var(--black);
+  color: var(--text);
   font-size: 19px;
   font-weight: 700;
   line-height: 1.2;
@@ -509,7 +509,7 @@
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.25;
@@ -556,8 +556,8 @@
 }
 
 .posterQuickProgress:hover:not(:disabled) {
-  background: #e7e7e7;
-  color: var(--black);
+  background: var(--media-placeholder);
+  color: var(--text);
 }
 .posterQuickProgress:disabled {
   opacity: 0.35;
@@ -683,8 +683,8 @@
   margin-left: auto;
   padding: 0 10px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.82);
-  color: var(--black);
+  background: rgb(var(--panel-rgb) / 0.82);
+  color: var(--text);
   font-size: 11px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -745,7 +745,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   text-align: left;

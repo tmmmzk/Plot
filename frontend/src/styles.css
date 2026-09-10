@@ -2,6 +2,7 @@
 @import "./styles/controls.css";
 @import "./styles/utility.css";
 @import "./styles/shell.css";
+@import "./styles/home.css";
 @import "./styles/detail.css";
 @import "./styles/character-detail.css";
 @import "./styles/dialogs-settings.css";

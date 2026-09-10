@@ -19,7 +19,7 @@
 
 .actionButton[data-variant="primary"] {
   background: var(--text);
-  color: var(--text-inverse);
+  color: var(--panel);
 }
 
 .actionButton[data-variant="raised"] {
@@ -109,8 +109,8 @@
 }
 
 .passwordInput > .iconButton:hover:not(:disabled) {
-  background: #e7e7e7;
-  color: var(--black);
+  background: var(--media-placeholder);
+  color: var(--text);
 }
 
 .loadingSpinner {
@@ -150,7 +150,7 @@
   overflow: hidden;
   border-radius: var(--radius-control);
   background:
-    linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.72) 48%, transparent 66%),
+    linear-gradient(100deg, transparent 30%, var(--skeleton-highlight) 48%, transparent 66%),
     var(--surface-muted);
   background-position: 130% 0;
   background-size: 250% 100%;
@@ -474,7 +474,7 @@ textarea.formControl {
   width: 48px;
   height: 28px;
   border-radius: var(--radius-pill);
-  background: #d4d4d4;
+  background: var(--control-disabled);
   transition: background-color var(--motion-hover) var(--ease-ui);
 }
 

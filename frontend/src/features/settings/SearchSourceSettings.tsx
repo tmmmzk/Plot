@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSearchSourceOptions, updatePreferences } from "../../api";
+import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/media";
 import type { MediaType, UserPreferences } from "../../types";
@@ -8,7 +9,7 @@ import type { MediaType, UserPreferences } from "../../types";
 const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },
   anime: { tmdb: "영화·TV 중 애니메이션 장르" },
-  manga: { "kakao-books": "도서 검색 결과" }
+  manga: { "kakao-books": "도서 검색 결과", yes24: "도서 검색 결과" }
 };
 
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
@@ -18,6 +19,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
     queryFn: ({ signal }) => getSearchSourceOptions(signal)
   });
   const mutation = useMutation({
+    scope: preferencesMutationScope,
     mutationFn: ({ category, sources }: { category: MediaType; sources: string[] }) => (
       updatePreferences({ search_sources: { [category]: sources } })
     ),

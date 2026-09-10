@@ -53,8 +53,8 @@
   content: "";
   background: linear-gradient(
     to bottom,
-    rgba(248, 248, 247, 0) 0%,
-    rgba(248, 248, 247, 0) 48%,
+    transparent 0%,
+    transparent 48%,
     var(--background) 100%
   );
 }
@@ -194,12 +194,17 @@
   color: var(--muted);
 }
 
+:root[data-theme="dark"] .genreList span:not(.skeletonBlock):not(.genreOverflow) {
+  background: var(--genre-dark-background, var(--surface-subtle));
+  color: var(--genre-dark-foreground, var(--muted));
+}
+
 .synopsisPreview {
   display: -webkit-box;
   max-width: 760px;
   margin: 12px 0 0;
   overflow: hidden;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 400;
   line-height: 1.48;
@@ -212,7 +217,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-label);
   font-weight: 600;
 }
@@ -242,18 +247,18 @@
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.58);
+  background: rgb(var(--panel-rgb) / 0.58);
   color: inherit;
   text-align: left;
   white-space: nowrap;
 }
 
 button.heroScoreCard.personal:hover {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgb(var(--panel-rgb) / 0.82);
 }
 
 button.heroScoreCard.personal:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -319,6 +324,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .heroActions > .heroStatus,
+.heroActions > .artworkEditButton,
 .heroActions > .metadataRefreshButton {
   height: var(--button-height-large);
   min-height: var(--button-height-large);
@@ -333,6 +339,7 @@ button.heroScoreCard.personal:focus-visible {
   white-space: nowrap;
 }
 
+.artworkEditButton,
 .metadataRefreshButton {
   display: grid;
   flex: 0 0 var(--button-height-large);
@@ -342,11 +349,241 @@ button.heroScoreCard.personal:focus-visible {
   place-items: center;
   border: 0;
   border-radius: var(--radius-circle);
-  background: rgba(255, 255, 255, 0.86);
-  color: var(--black);
+  background: rgb(var(--panel-rgb) / 0.86);
+  color: var(--text);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+.mediaArtworkDialog {
+  width: min(820px, 100%);
+}
+
+.artworkEditorGrid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(320px, 1.28fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.artworkEditorItem {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.artworkEditorHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.artworkEditorHeading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.artworkEditorHeading span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.artworkEditorPreview {
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.artworkEditorItem.is-poster .artworkEditorPreview {
+  max-width: 224px;
+  aspect-ratio: 2 / 3;
+}
+
+.artworkEditorItem.is-backdrop .artworkEditorPreview {
+  aspect-ratio: 16 / 9;
+}
+
+.artworkEditorPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artworkEditorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.artworkEditorFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+
+.artworkEditorFooter > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.artworkCropViewport {
+  position: relative;
+  display: grid;
+  margin: 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--black);
+  isolation: isolate;
+}
+
+.artworkCropViewport.is-poster {
+  width: min(360px, 100%, 42dvh);
+  aspect-ratio: 7 / 10;
+}
+
+.artworkCropViewport.is-backdrop {
+  width: min(620px, 100%, 83dvh);
+  aspect-ratio: 5 / 3;
+}
+
+.artworkCropViewport.is-homeBackground {
+  width: min(620px, 100%, 88dvh);
+  aspect-ratio: 16 / 9;
+}
+
+.artworkCropSurface {
+  cursor: grab;
+}
+
+.artworkCropViewport.isDragging .artworkCropSurface {
+  cursor: grabbing;
+}
+
+.artworkCropViewport.isBusy .artworkCropSurface {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.artworkCropSurface:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.artworkCropViewport > .loadingSpinner {
+  z-index: 3;
+  color: var(--text-inverse);
+}
+
+.artworkCropImage {
+  max-width: none;
+  user-select: none;
+}
+
+.artworkCropGuide {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.artworkCropZoom {
+  display: grid;
+  grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.artworkCropZoom .iconButton {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--control);
+  color: var(--text);
+}
+
+.artworkCropZoom input {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.artworkCropZoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.artworkCropZoom input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--text);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.artworkCropZoom input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.artworkCropZoom input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--text);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.artworkCropZoom input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.artworkCropZoom input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
+}
+
+.artworkCropZoom output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.artworkCropActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.artworkCropActions > :first-child {
+  margin-right: auto;
 }
 
 .detailStateNotice {
@@ -452,7 +689,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
 }
 
 .detailHeadingActions {
@@ -502,7 +739,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .nextReleaseContent strong {
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 550;
 }
@@ -732,7 +969,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
 }
 
 .dragRailControls button svg {
@@ -757,7 +994,7 @@ button.heroScoreCard.personal:focus-visible {
   background: linear-gradient(
     to right,
     var(--background),
-    rgba(249, 249, 249, 0)
+    transparent
   );
 }
 .dragRailFrame::after {
@@ -765,7 +1002,7 @@ button.heroScoreCard.personal:focus-visible {
   background: linear-gradient(
     to left,
     var(--background),
-    rgba(249, 249, 249, 0)
+    transparent
   );
 }
 .dragRailFrame.canScrollLeft::before,
@@ -840,7 +1077,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .recordCardEditTarget:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--black) 32%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -888,7 +1125,7 @@ button.heroScoreCard.personal:focus-visible {
 .factList dd {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--black);
+  color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 550;
 }
@@ -953,7 +1190,7 @@ button.heroScoreCard.personal:focus-visible {
   min-width: 0;
 }
 .activityHistoryList strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
@@ -975,7 +1212,7 @@ button.heroScoreCard.personal:focus-visible {
   color: var(--muted);
 }
 .activityHistoryList li > button:hover:not(:disabled) {
-  background: #dddddd;
+  background: var(--media-placeholder);
   color: var(--danger-text);
 }
 .activityHistoryList li > button:disabled {
@@ -1002,7 +1239,7 @@ button.heroScoreCard.personal:focus-visible {
   display: flex;
   align-items: center;
   margin: 0;
-  color: var(--black);
+  color: var(--text);
   font-size: 18px;
   font-weight: 600;
 }
@@ -1028,7 +1265,7 @@ button.heroScoreCard.personal:focus-visible {
   border-radius: var(--radius-control);
   outline: 0;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   font-size: 14px;
   font-weight: 500;
 }
@@ -1080,7 +1317,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .structureItem strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1137,7 +1374,7 @@ button.heroScoreCard.personal:focus-visible {
   border: 0;
   border-radius: 12px;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -1419,7 +1656,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchMediaSummary strong {
-  color: var(--black);
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -1453,7 +1690,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchSectionHeading h3 {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 650;
 }
@@ -1514,7 +1751,7 @@ button.heroScoreCard.personal:focus-visible {
   border-radius: var(--radius-control);
   outline: 0;
   background: var(--control);
-  color: var(--black);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
 }
@@ -1532,7 +1769,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .episodeWatchTimeField > div > span {
-  color: var(--black);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
 }
@@ -1577,7 +1814,7 @@ button.heroScoreCard.personal:focus-visible {
 
 .episodeWatchHistoryInfo strong {
   overflow: hidden;
-  color: var(--black);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1637,7 +1874,7 @@ button.heroScoreCard.personal:focus-visible {
   flex: 0 0 150px;
   justify-items: center;
   min-width: 0;
-  color: var(--black);
+  color: var(--text);
   text-align: center;
   text-decoration: none;
   scroll-snap-align: start;
@@ -1860,6 +2097,24 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 @media (max-width: 720px) {
+
+  .artworkEditorGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .artworkEditorItem.is-poster .artworkEditorPreview {
+    max-width: 180px;
+  }
+
+  .artworkEditorFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .artworkEditorFooter .actionButton {
+    align-self: flex-end;
+  }
 
   .detailSection h2 {
     font-size: 18px;
@@ -2088,6 +2343,23 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 @media (max-width: 520px) {
+  .artworkCropZoom {
+    grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
+  }
+
+  .artworkCropZoom > span:first-child {
+    display: none;
+  }
+
+  .artworkCropActions {
+    flex-wrap: wrap;
+  }
+
+  .artworkCropActions > :first-child {
+    width: 100%;
+    margin-right: 0;
+  }
+
   .detailScreen {
     --detail-card-min-height: 112px;
     --font-size-label: 11px;

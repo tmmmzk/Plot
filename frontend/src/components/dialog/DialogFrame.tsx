@@ -80,9 +80,9 @@ export function DialogFrame({
   }, [closeDisabled, finishClose]);
 
   const requestBack = useCallback(() => {
-    if (closeRequestedRef.current) return;
+    if (closeDisabled || closeRequestedRef.current) return;
     onBack?.();
-  }, [onBack]);
+  }, [closeDisabled, onBack]);
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
@@ -179,7 +179,7 @@ export function DialogFrame({
       >
         <header className="dialogHeader">
           {onBack && (
-            <IconButton className="dialogBack" label={backLabel} onClick={requestBack}>
+            <IconButton className="dialogBack" disabled={closeDisabled} label={backLabel} onClick={requestBack}>
               <FontAwesomeIcon icon={faArrowLeft} />
             </IconButton>
           )}

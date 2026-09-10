@@ -60,6 +60,7 @@ export const statusLabels: Record<TrackingStatus, string> = {
 export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "completed", "paused", "dropped"];
 
 export const defaultPreferences: UserPreferences = {
+  theme: "system",
   search_sources: {},
   date_format: "yyyy-mm-dd",
   time_format: "24h",
@@ -72,6 +73,7 @@ export const defaultPreferences: UserPreferences = {
   duplicate_display: "latest",
   related_link_behavior: "internal",
   avatar_data_url: "",
+  home_background_url: "",
   home_sections: [
     { key: "in_progress", limit: 12 },
     { key: "planned", limit: 12 },
@@ -132,6 +134,7 @@ export const providerNames: Record<string, string> = {
   anilist: "AniList",
   igdb: "IGDB",
   "kakao-books": "Kakao Books",
+  yes24: "YES24",
   "naver-books": "Naver Books",
   "open-library": "Open Library",
   "national-library-korea": "국립중앙도서관"
@@ -241,6 +244,13 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   return merged;
 }
 
+export function mergeProviderRaw(
+  searchRaw: Record<string, unknown>,
+  detailRaw?: Record<string, unknown>
+): Record<string, unknown> {
+  return { ...searchRaw, ...(detailRaw ?? {}) };
+}
+
 export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) {
   return getDetailRows({ ...metadata, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
 }
@@ -277,7 +287,7 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
 }
 
 export function isRefreshableProvider(provider: string) {
-  return ["anilist", "tmdb", "open-library", "igdb"].includes(provider);
+  return ["anilist", "tmdb", "open-library", "igdb", "yes24"].includes(provider);
 }
 
 export function getRelationLabel(relation: string) {

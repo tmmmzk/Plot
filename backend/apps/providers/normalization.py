@@ -334,6 +334,21 @@ def normalize_metadata(
             isbn=str(raw.get("isbn") or normalized["isbn"]),
             release_date=api_date(raw.get("datetime")) or normalized["release_date"],
         )
+    elif provider_key == "yes24":
+        content_detail = raw.get("contentDetail") if isinstance(raw.get("contentDetail"), dict) else {}
+        yes24_score = first_float(raw.get("starScore"))
+        normalized.update(
+            description=clean_text(content_detail.get("bookSummary") or content_detail.get("bookIntroduction"))
+            or normalized["description"],
+            media_format=str(raw.get("itemFormat") or normalized["media_format"]),
+            media_status=str(raw.get("itemStatus") or normalized["media_status"]),
+            creators=_split_people(raw.get("author")) or normalized["creators"],
+            publishers=string_list(raw.get("publisher")) or normalized["publishers"],
+            average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
+            isbn=str(raw.get("isbn13") or raw.get("isbn10") or normalized["isbn"]),
+            release_date=api_date(raw.get("publishDate")) or normalized["release_date"],
+            page_count=first_int(raw.get("pages"), normalized["page_count"]),
+        )
     elif provider_key == "naver-books":
         normalized.update(
             description=clean_text(raw.get("description")) or normalized["description"],

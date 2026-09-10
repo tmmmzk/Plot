@@ -77,6 +77,10 @@ def missing_required_credentials(provider: ProviderConfig) -> str:
         if credentials.get("cert_key"):
             return ""
         return "National Library of Korea certification key is required"
+    if provider_key == "yes24":
+        if credentials.get("api_key"):
+            return ""
+        return "YES24 API key is required"
     if provider_key == "igdb":
         if credentials.get("client_id") and (credentials.get("client_secret") or credentials.get("access_token")):
             return ""
@@ -92,10 +96,27 @@ def search_enabled_providers(
     search_sources: dict[str, list[str]] | None = None,
 ) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem]]:
     query = normalize_search_query(query)
-    providers = ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name")
+    providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
     results: list[ProviderSearchResult] = []
     problems: list[ProviderSearchProblem] = []
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
+    if selected_sources is not None:
+        categories = [media_type] if media_type else list(selected_sources)
+        ordered_keys = list(
+            dict.fromkeys(
+                provider_key
+                for category in categories
+                for provider_key in selected_sources.get(category, [])
+            )
+        )
+        source_priority = {provider_key: index for index, provider_key in enumerate(ordered_keys)}
+        providers.sort(
+            key=lambda provider: (
+                source_priority.get(provider.provider_key, len(source_priority)),
+                provider.priority,
+                provider.display_name,
+            )
+        )
 
     for provider in providers:
         if "search" not in provider.capabilities:
@@ -174,6 +195,8 @@ def search_provider(
         return search_kakao_books(provider, query)
     if provider.provider_key == "national-library-korea":
         return search_national_library_korea(provider, query)
+    if provider.provider_key == "yes24":
+        return search_yes24_books(provider, query)
     if provider.provider_key == "igdb":
         return search_igdb(provider, query)
     raise ProviderSearchError("No search adapter implemented")
@@ -364,6 +387,8 @@ def fetch_provider_detail(
         detail = fetch_open_library_detail(provider, provider_id)
     elif provider.provider_key == "igdb":
         detail = fetch_igdb_detail(provider, provider_id)
+    elif provider.provider_key == "yes24":
+        detail = fetch_yes24_detail(provider, provider_id)
     else:
         detail = {}
     if detail:
@@ -429,3 +454,4 @@ from .adapters.tmdb import (
     popular_tmdb,
     search_tmdb,
 )
+from .adapters.yes24 import fetch_yes24_detail, search_yes24_books

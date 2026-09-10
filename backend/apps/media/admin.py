@@ -9,6 +9,7 @@ from .models import (
     ReleaseScheduleSync,
     TrackingEntry,
     TrackingEvent,
+    UserMediaArtwork,
 )
 
 
@@ -57,6 +58,12 @@ class TrackingEntryAdmin(admin.ModelAdmin):
 class TrackingEventAdmin(admin.ModelAdmin):
     list_display = ("entry", "kind", "occurred_at")
     list_filter = ("kind",)
+
+
+@admin.register(UserMediaArtwork)
+class UserMediaArtworkAdmin(admin.ModelAdmin):
+    list_display = ("user", "media", "poster_revision", "backdrop_revision", "updated_at")
+    search_fields = ("user__username", "media__title")
 
 
 @admin.register(EpisodeWatch)

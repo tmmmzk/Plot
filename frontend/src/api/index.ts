@@ -105,6 +105,16 @@ export function deleteAvatar(): Promise<UserPreferences> {
   return apiFetch<UserPreferences>("/api/auth/avatar", { method: "DELETE" });
 }
 
+export function uploadHomeBackground(file: File): Promise<UserPreferences> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<UserPreferences>("/api/auth/home-background", { method: "POST", body });
+}
+
+export function deleteHomeBackground(): Promise<UserPreferences> {
+  return apiFetch<UserPreferences>("/api/auth/home-background", { method: "DELETE" });
+}
+
 export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/auth/change-password", {
     method: "POST",
@@ -364,6 +374,16 @@ export function deleteEpisodeWatch(watchId: number): Promise<{ ok: boolean }> {
 
 export function refreshLibraryItem(entryId: number): Promise<LibraryItem> {
   return apiFetch<LibraryItem>(`/api/media/library/${entryId}/refresh`, { method: "POST" });
+}
+
+export function uploadLibraryArtwork(entryId: number, kind: "poster" | "backdrop", file: File): Promise<LibraryItem> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "POST", body });
+}
+
+export function deleteLibraryArtwork(entryId: number, kind: "poster" | "backdrop"): Promise<LibraryItem> {
+  return apiFetch<LibraryItem>(`/api/media/library/${entryId}/artwork/${kind}`, { method: "DELETE" });
 }
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal): Promise<SearchResponse> {

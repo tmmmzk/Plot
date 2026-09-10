@@ -56,6 +56,7 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
         "kakao-books",
         "national-library-korea",
         "open-library",
+        "yes24",
     }:
         return "static"
 

@@ -936,6 +936,64 @@ class MediaApiTests(TestCase):
 
     @patch("apps.media.structures.fetch_provider_structure")
     @patch("apps.media.api.fetch_provider_detail")
+    def test_yes24_detail_enrichment_and_manual_refresh_update_saved_book(self, fetch_detail, fetch_structure):
+        self.media.primary_provider = "yes24"
+        self.media.primary_provider_id = "12345678"
+        self.media.metadata = {"raw": {"isbn13": "9780000000001", "pages": 300}}
+        self.media.save()
+        fetch_detail.return_value = {
+            "itemId": 12345678,
+            "title": "Updated Book",
+            "author": "Writer",
+            "cover": "https://example.com/cover.jpg",
+            "link": "https://www.yes24.com/product/goods/12345678",
+            "publishDate": "2024-02-03",
+            "pages": 321,
+            "contentDetail": {"bookSummary": "Updated synopsis"},
+        }
+        fetch_structure.return_value = {
+            "kind": "none", "provider": "yes24", "selected_group": "",
+            "groups": [], "items": [], "related": [],
+        }
+
+        response = self.client.get(f"/api/media/library/{self.entry.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 321)
+        self.assertEqual(response.json()["description"], "Updated synopsis")
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book")
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.title, "Updated Book")
+        self.assertEqual(self.media.original_title, "Writer")
+        self.assertEqual(self.media.poster_url, "https://example.com/cover.jpg")
+        self.assertEqual(self.media.release_year, 2024)
+        self.assertEqual(self.media.metadata["external_url"], fetch_detail.return_value["link"])
+
+        fetch_detail.reset_mock()
+        self.client.get(f"/api/media/library/{self.entry.id}")
+        fetch_detail.assert_not_called()
+        fetch_detail.return_value = {
+            **fetch_detail.return_value,
+            "title": "Refreshed Book",
+            "cover": "https://example.com/new-cover.jpg",
+            "pages": 360,
+            "contentDetail": {"bookSummary": "Refreshed synopsis"},
+        }
+
+        response = self.post_json(f"/api/media/library/{self.entry.id}/refresh", {})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["title"], "Refreshed Book")
+        self.assertEqual(response.json()["description"], "Refreshed synopsis")
+        self.assertEqual(response.json()["total"], 360)
+        self.assertEqual(response.json()["progress"], 12)
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=True)
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.poster_url, "https://example.com/new-cover.jpg")
+        self.assertEqual(self.media.metadata["raw"]["isbn13"], "9780000000001")
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    @patch("apps.media.api.fetch_provider_detail")
     def test_metadata_refresh_forces_provider_fetch(self, fetch_detail, fetch_structure):
         fetch_detail.return_value = {
             "_work": {"title": "Refreshed Book"},

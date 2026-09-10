@@ -7,18 +7,23 @@ SEARCH_SOURCES = {
     "movie": {"tmdb": ("movie",), "anilist": ("anime",)},
     "tv": {"tmdb": ("tv",)},
     "anime": {"anilist": ("anime",), "tmdb": ("movie", "tv")},
-    "manga": {"anilist": ("manga",), "kakao-books": ("book",)},
+    "manga": {"yes24": ("book",), "anilist": ("manga",), "kakao-books": ("book",)},
     "game": {"igdb": ("game",)},
-    "book": {"kakao-books": ("book",), "national-library-korea": ("book",), "open-library": ("book",)},
+    "book": {
+        "yes24": ("book",),
+        "open-library": ("book",),
+        "kakao-books": ("book",),
+        "national-library-korea": ("book",),
+    },
 }
 
 DEFAULT_SEARCH_SOURCES = {
     "movie": ["tmdb"],
     "tv": ["tmdb"],
     "anime": ["anilist"],
-    "manga": ["anilist"],
+    "manga": ["yes24", "anilist"],
     "game": ["igdb"],
-    "book": ["kakao-books", "national-library-korea", "open-library"],
+    "book": ["yes24", "open-library"],
 }
 
 

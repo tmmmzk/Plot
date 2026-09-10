@@ -23,6 +23,7 @@ MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
 
 PREFERENCE_FIELDS = (
+    "theme",
     "search_sources",
     "date_format",
     "time_format",
@@ -252,6 +253,7 @@ def import_user_data(
 
     preferences = get_user_preferences(user)
     choice_fields = {
+        "theme": {value for value, _ in UserPreferences.Theme.choices},
         "date_format": {value for value, _ in UserPreferences.DateFormat.choices},
         "time_format": {value for value, _ in UserPreferences.TimeFormat.choices},
         "week_starts_on": {value for value, _ in UserPreferences.WeekStartsOn.choices},

@@ -58,7 +58,7 @@
     height: var(--mobile-topbar-height);
     padding-top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
-    background: rgba(240, 240, 238, 0.84);
+    background: rgb(var(--chrome-rgb) / 0.84);
     backdrop-filter: blur(28px) saturate(125%);
     -webkit-backdrop-filter: blur(28px) saturate(125%);
     transition: height var(--motion-control) var(--ease-ui);
@@ -85,7 +85,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--black);
+    color: var(--text);
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.03em;
@@ -102,8 +102,8 @@
     place-items: center;
     border: 0;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.72);
-    color: var(--black);
+    background: rgb(var(--panel-rgb) / 0.72);
+    color: var(--text);
     font-size: 17px;
   }
 
@@ -117,7 +117,7 @@
   }
 
   .mobileMenuButton[aria-expanded="true"] {
-    background: #ffffff;
+    background: var(--panel);
   }
 
   .mobileTopBar .sidebarProfile {
@@ -182,7 +182,7 @@
     padding: 22px 18px calc(24px + env(safe-area-inset-bottom, 0px));
     border-right: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
     border-radius: 0 var(--radius-large) var(--radius-large) 0;
-    background: rgba(240, 240, 238, 0.96);
+    background: rgb(var(--chrome-rgb) / 0.96);
     box-shadow: none;
     backdrop-filter: blur(28px) saturate(125%);
     -webkit-backdrop-filter: blur(28px) saturate(125%);
@@ -228,7 +228,7 @@
     border: 0;
     border-radius: 12px;
     background: transparent;
-    color: var(--black);
+    color: var(--text);
     font-size: 14px;
     font-weight: 450;
     text-align: left;
@@ -237,7 +237,7 @@
   .mobileUtilityNavigation button[aria-current="page"],
   .mobileLibraryNavigation button[aria-current="page"] {
     background: var(--panel);
-    color: var(--black);
+    color: var(--text);
     font-weight: 600;
   }
 
@@ -302,7 +302,7 @@
     height: 44px;
     padding: 0 13px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.78);
+    background: rgb(var(--panel-rgb) / 0.78);
     border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
     box-shadow: none;
   }
@@ -319,7 +319,7 @@
     border: 0;
     outline: 0;
     background: transparent;
-    color: var(--black);
+    color: var(--text);
     font-size: 16px;
   }
 
@@ -367,13 +367,13 @@
     border: 0;
     border-radius: 12px;
     background: var(--surface-muted);
-    color: var(--black);
+    color: var(--text);
     font-size: 13px;
     font-weight: 500;
   }
 
   .mobileSearchScopeRail button[aria-pressed="true"] {
-    background: #ffffff;
+    background: var(--panel);
     font-weight: 650;
   }
 
@@ -391,7 +391,7 @@
     border-radius: 15px;
     outline: 0;
     background: var(--control);
-    color: var(--black);
+    color: var(--text);
     font-size: 16px;
   }
 
@@ -697,7 +697,7 @@
     border: 0;
     border-radius: 13px;
     background: var(--control);
-    color: var(--black);
+    color: var(--text);
     font-size: 13px;
     font-weight: 650;
   }

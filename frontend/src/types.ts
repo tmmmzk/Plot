@@ -56,6 +56,7 @@ export type TotpSetup = {
 };
 
 export type UserPreferences = {
+  theme: "system" | "light" | "dark";
   search_sources: Partial<Record<MediaType, string[]>>;
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";
@@ -68,6 +69,7 @@ export type UserPreferences = {
   duplicate_display: "latest" | "all";
   related_link_behavior: "internal" | "external";
   avatar_data_url: string;
+  home_background_url: string;
   home_sections: HomeSectionPreference[];
 };
 
@@ -376,6 +378,8 @@ export type LibraryItem = {
   parent_entry_id: number | null;
   season_title: string;
   season_poster_url: string;
+  has_custom_poster: boolean;
+  has_custom_backdrop: boolean;
   next_release: NextRelease | null;
   synced_season_count?: number;
 } & MediaMetadata;

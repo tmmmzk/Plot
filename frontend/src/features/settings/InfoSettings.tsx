@@ -53,6 +53,12 @@ export function InfoSettings() {
             </span>
             <span className="aboutCreditCopy">도서 검색 결과와 메타데이터는 Kakao 검색 API를 통해 제공됩니다.</span>
           </a>
+          <a href="https://developers.yes24.com/" rel="noreferrer" target="_blank">
+            <span className="aboutCreditLogo">
+              <strong className="aboutCreditName">YES24</strong>
+            </span>
+            <span className="aboutCreditCopy">도서 정보와 이미지는 YES24 Open API를 통해 제공됩니다.</span>
+          </a>
           <a href="https://www.nl.go.kr/NL/contents/N31101010000.do" rel="noreferrer" target="_blank">
             <span className="aboutCreditLogo">
               <strong className="aboutCreditName">국립중앙도서관</strong>
