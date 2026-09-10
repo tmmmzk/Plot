@@ -210,6 +210,7 @@ export type AuthPoster = {
 
 export type AuthPosterManifest = {
   posters: string[];
+  registration_open: boolean;
 };
 
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";

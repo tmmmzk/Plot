@@ -121,6 +121,8 @@ export function AuthScreen() {
     staleTime: AUTH_POSTER_MANIFEST_CACHE_TTL_MS
   });
   const [mode, setMode] = useState<"login" | "register">(() => authModeFromLocation());
+  const registrationOpen = authPostersQuery.data?.registration_open;
+  const activeMode = mode === "register" && registrationOpen === true ? "register" : "login";
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -140,7 +142,7 @@ export function AuthScreen() {
   };
 
   const authMutation = useMutation({
-    mutationFn: () => (mode === "login" ? loginUser(email, password) : register(username, email, password)),
+    mutationFn: () => (activeMode === "login" ? loginUser(email, password) : register(username, email, password)),
     onSuccess: (result) => {
       if ("requires_two_factor" in result) {
         setPassword("");
@@ -198,6 +200,10 @@ export function AuthScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (mode === "register" && registrationOpen === false) navigateToAuth("login", true);
+  }, [mode, registrationOpen]);
+
   const changeMode = (next: "login" | "register") => {
     navigateToAuth(next);
     resetAuthState(next);
@@ -221,7 +227,7 @@ export function AuthScreen() {
       </div>
       <section className="authPanel">
         <div className="authTitle">
-          <h1>{twoFactorRequired ? "인증 코드" : mode === "login" ? "로그인" : "계정 만들기"}</h1>
+          <h1>{twoFactorRequired ? "인증 코드" : activeMode === "login" ? "로그인" : "계정 만들기"}</h1>
           {twoFactorRequired && <p>인증 앱의 6자리 코드 또는 복구 코드를 입력해 주세요.</p>}
         </div>
 
@@ -232,19 +238,19 @@ export function AuthScreen() {
             }
             </FormField>
           ) : <>
-          {mode === "register" && (
+          {activeMode === "register" && (
             <FormField label="사용자 이름">{(controlId) =>
               <input autoComplete="username" className="formControl" id={controlId} maxLength={USERNAME_MAX_LENGTH} name="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
             }
             </FormField>
           )}
           <FormField label="이메일">{(controlId) =>
-            <input autoComplete={mode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={mode === "login" ? "username" : "email"} required type={mode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <input autoComplete={activeMode === "login" ? "username webauthn" : "email"} className="formControl" id={controlId} inputMode="email" maxLength={EMAIL_MAX_LENGTH} name={activeMode === "login" ? "username" : "email"} required type={activeMode === "register" ? "email" : "text"} value={email} onChange={(event) => setEmail(event.target.value)} />
           }
           </FormField>
           <PasswordField
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            key={mode}
+            autoComplete={activeMode === "login" ? "current-password" : "new-password"}
+            key={activeMode}
             label="비밀번호"
             maxLength={PASSWORD_MAX_LENGTH}
             name="password"
@@ -255,12 +261,12 @@ export function AuthScreen() {
 
           {(twoFactorMutation.error || authMutation.error) && <Notice state="error">{(twoFactorMutation.error ?? authMutation.error)!.message}</Notice>}
 
-          <ActionButton variant="primary" loading={authMutation.isPending || twoFactorMutation.isPending} loadingLabel={twoFactorRequired ? "확인 중" : mode === "login" ? "로그인 중" : "계정 만드는 중"} size="large" type="submit">
-            {twoFactorRequired ? "확인" : mode === "login" ? "로그인" : "계정 만들기"}
+          <ActionButton variant="primary" loading={authMutation.isPending || twoFactorMutation.isPending} loadingLabel={twoFactorRequired ? "확인 중" : activeMode === "login" ? "로그인 중" : "계정 만드는 중"} size="large" type="submit">
+            {twoFactorRequired ? "확인" : activeMode === "login" ? "로그인" : "계정 만들기"}
           </ActionButton>
         </form>
 
-        {!twoFactorRequired && mode === "login" && <>
+        {!twoFactorRequired && activeMode === "login" && <>
           <div className="authDivider"><span>또는</span></div>
           <ActionButton
             aria-busy={passkeyMutation.isPending || undefined}
@@ -275,12 +281,13 @@ export function AuthScreen() {
           {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 
-        {twoFactorRequired ? <p className="authModePrompt"><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : <p className="authModePrompt">
-          {mode === "login" ? "처음이신가요?" : "이미 계정이 있나요?"}
-          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode(mode === "login" ? "register" : "login")} type="button">
-            {mode === "login" ? "계정 만들기" : "로그인"}
-          </button>
-        </p>}
+        {twoFactorRequired ? <p className="authModePrompt"><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : activeMode === "register" ? <p className="authModePrompt">
+          이미 계정이 있나요?
+          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("login")} type="button">로그인</button>
+        </p> : registrationOpen === true ? <p className="authModePrompt">
+          처음이신가요?
+          <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("register")} type="button">계정 만들기</button>
+        </p> : null}
       </section>
     </main>
   );
