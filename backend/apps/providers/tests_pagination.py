@@ -75,55 +75,81 @@ class PaginationTests(TestCase):
                 self.assertEqual(results.has_more, bool(ids))
                 self.assertIn(f"offset {(page - 1) * 20};", http.post.call_args.kwargs["content"])
 
-    @patch("apps.providers.search.client")
-    def test_igdb_short_page_keeps_cursor_even_when_cached(self, client):
-        self.provider = ProviderConfig.objects.get(provider_key="igdb")
-        self.provider.enabled = True
-        self.provider.capabilities = ["search"]
-        self.provider.media_types = ["game"]
-        self.provider.set_credentials({"client_id": "test", "access_token": "test"})
-        self.provider.save()
-        client.return_value.__enter__.return_value.post.return_value = self.response([{"id": 1, "name": "Game"}])
-        for _ in range(2):
-            _, problems, pages = search_enabled_providers("Game", "game", pages={"igdb": 2})
-            self.assertEqual(problems, [])
-            self.assertEqual(pages, {"igdb": 3})
-        self.assertEqual(client.return_value.__enter__.return_value.post.call_count, 1)
 
     @patch("apps.providers.search.search_provider_cached")
     def test_filtered_empty_page_keeps_next_page(self, search):
         search.return_value = ProviderSearchResults([
             ProviderSearchResult("yes24", "YES24", "1", "book", "Novel", raw={"goodsType": "도서"})
         ], has_more=True)
-        results, problems, pages = search_enabled_providers("query", "manga", search_sources={"manga": ["yes24"]})
+        results, problems, has_next = search_enabled_providers("query", "manga", search_sources={"manga": ["yes24"]})
         self.assertEqual(results, [])
-        self.assertEqual(pages, {"yes24": 2})
+        self.assertTrue(has_next)
 
     @patch("apps.providers.search.search_provider_cached")
-    def test_exhausted_sources_are_skipped_and_failure_retries_same_page(self, search):
+    def test_failure_is_not_next_page_and_retry_uses_same_page(self, search):
         search.side_effect = ProviderSearchError("temporary")
-        _, problems, pages = search_enabled_providers("query", pages={"yes24": 3})
-        self.assertEqual(pages, {"yes24": 3})
-        self.assertEqual(len(problems), 1)
-        search.reset_mock()
-        self.assertEqual(search_enabled_providers("query", pages={}), ([], [], {}))
-        search.assert_not_called()
+        for _ in range(2):
+            _, problems, has_next = search_enabled_providers("query", page=3)
+            self.assertFalse(has_next)
+            self.assertEqual(len(problems), 1)
+
+    @patch("apps.providers.search.search_provider_cached")
+    def test_exhausted_source_keeps_known_total_without_out_of_range_call(self, search):
+        search.return_value = ProviderSearchResults(pagination=[{"total_pages": 3}])
+        results, problems, has_next = search_enabled_providers("query", page=20)
+        self.assertEqual(results.pagination, [{"total_pages": 3}])
+        self.assertFalse(has_next)
+        self.assertEqual(problems, [])
+        self.assertEqual(search.call_count, 1)
+        self.assertNotIn("page", search.call_args.kwargs)
+
+    @patch("apps.providers.search.search_provider_cached")
+    def test_all_sources_use_requested_page_not_previous_failure_position(self, search):
+        second = ProviderConfig.objects.get(provider_key="open-library")
+        second.enabled = True
+        second.capabilities = ["search"]
+        second.media_types = ["book"]
+        second.save()
+        search.return_value = ProviderSearchResults([], has_more=True, pagination=[{"total_pages": 50}])
+        _, problems, has_next = search_enabled_providers("query", "book", page=7)
+        self.assertEqual(problems, [])
+        self.assertTrue(has_next)
+        self.assertEqual([call.kwargs.get("page", 1) for call in search.call_args_list], [1, 7, 1, 7])
 
     @patch("apps.media.api.search_enabled_providers")
-    def test_cursor_continues_and_rejects_other_search_or_tampering(self, search):
-        search.return_value = ([], [], {"yes24": 2})
-        first = self.client.get("/api/media/search", {"query": "query", "media_type": "manga"})
-        self.assertEqual(first.status_code, 200)
-        cursor = first.json()["next_cursor"]
-        search.return_value = ([], [], {})
-        second = self.client.get("/api/media/search", {"query": "query", "media_type": "manga", "cursor": cursor})
-        self.assertEqual(second.status_code, 200)
-        self.assertEqual(search.call_args.kwargs["pages"], {"yes24": 2})
-        self.assertIsNone(second.json()["next_cursor"])
-        search.reset_mock()
-        for query, token in [("changed", cursor), ("query", cursor + "bad")]:
-            self.assertEqual(self.client.get("/api/media/search", {"query": query, "media_type": "manga", "cursor": token}).status_code, 400)
-        search.assert_not_called()
+    def test_page_only_api_and_input_validation(self, search):
+        search.return_value = (ProviderSearchResults(pagination=[{"total_pages": 30}]), [], True)
+        for category in ["movie", "tv", "anime", "manga", "game", "book"]:
+            result = self.client.get("/api/media/search", {"query": "same", "media_type": category, "page": 20})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(search.call_args.kwargs["page"], 20)
+            self.assertEqual(result.json()["pagination"], {"page": 20, "total_pages": 30, "has_next": True})
+            self.assertNotIn("next_cursor", result.json())
+        for page in ["0", "-1", "10001", "abc", "1.5"]:
+            search.reset_mock()
+            result = self.client.get("/api/media/search", {"query": "same", "page": page})
+            self.assertIn(result.status_code, [400, 422])
+            search.assert_not_called()
+
+    @patch("apps.media.api.search_enabled_providers")
+    def test_total_uses_max_not_sum_and_stays_unknown_if_any_source_unknown(self, search):
+        for totals, expected in [([3, 50], 50), ([3, None], None), ([0], 0)]:
+            search.return_value = (ProviderSearchResults(pagination=[{"total_pages": n} for n in totals]), [], False)
+            data = self.client.get("/api/media/search", {"query": "query"}).json()
+            self.assertEqual(data["pagination"]["total_pages"], expected)
+            self.assertFalse(data["pagination"]["has_next"])
+
+    @patch("apps.media.api.search_enabled_providers")
+    def test_all_failed_and_partial_failure_do_not_fabricate_total(self, search):
+        from .search import ProviderSearchProblem
+        problem = ProviderSearchProblem("anilist", "AniList", "temporary")
+        for results, has_next in [(ProviderSearchResults(), False),
+                                  (ProviderSearchResults(pagination=[{"total_pages": 3}]), True)]:
+            search.return_value = (results, [problem], has_next)
+            data = self.client.get("/api/media/search", {"query": "query"}).json()
+            self.assertIsNone(data["pagination"]["total_pages"])
+            self.assertEqual(data["pagination"]["has_next"], has_next)
+            self.assertEqual(len(data["problems"]), 1)
 
     def test_default_size_is_twenty_and_explicit_setting_is_preserved(self):
         self.assertEqual(max_results(self.provider), 20)

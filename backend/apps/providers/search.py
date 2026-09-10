@@ -117,13 +117,13 @@ def search_enabled_providers(
     *,
     cache_namespace: str = SHARED_SEARCH_CACHE_NAMESPACE,
     search_sources: dict[str, list[str]] | None = None,
-    pages: dict[str, int] | None = None,
-) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem], dict[str, int]]:
+    page: int = 1,
+) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem], bool]:
     query = normalize_search_query(query)
     providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
     results = ProviderSearchResults()
     problems: list[ProviderSearchProblem] = []
-    next_pages: dict[str, int] = {}
+    has_next = False
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
     if selected_sources is not None:
         categories = [media_type] if media_type else list(selected_sources)
@@ -144,9 +144,6 @@ def search_enabled_providers(
         )
 
     for provider in providers:
-        if pages is not None and provider.provider_key not in pages:
-            continue
-        page = pages.get(provider.provider_key, 1) if pages is not None else 1
         if "search" not in provider.capabilities:
             continue
         categories = []
@@ -173,6 +170,14 @@ def search_enabled_providers(
             continue
 
         try:
+            # Known provider limits come from the cached first page. Do not send
+            # out-of-range requests when another source has more pages.
+            if page > 1:
+                first = search_provider_cached(provider, query, target_types, cache_namespace=cache_namespace)
+                bounds = getattr(first, "pagination", [])
+                if bounds and all(info.get("total_pages") is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
+                    results.pagination.extend(bounds)
+                    continue
             provider_results = search_provider_cached(
                 provider,
                 query,
@@ -181,7 +186,7 @@ def search_enabled_providers(
                 page=page,
             )
             if getattr(provider_results, "has_more", False):
-                next_pages[provider.provider_key] = page + 1
+                has_next = True
             results.pagination.extend(getattr(provider_results, "pagination", []))
             results.extend(
                 result
@@ -189,7 +194,6 @@ def search_enabled_providers(
                 if selected_sources is None or any(matches_search_category(category, result) for category in categories)
             )
         except ProviderSearchError as exc:
-            next_pages[provider.provider_key] = page
             problems.append(
                 ProviderSearchProblem(
                     provider_key=provider.provider_key,
@@ -198,7 +202,6 @@ def search_enabled_providers(
                 )
             )
         except httpx.HTTPError as exc:
-            next_pages[provider.provider_key] = page
             problems.append(
                 ProviderSearchProblem(
                     provider_key=provider.provider_key,
@@ -207,10 +210,9 @@ def search_enabled_providers(
                 )
             )
         except (ValueError, TypeError, AttributeError):
-            next_pages[provider.provider_key] = page
             problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
 
-    return results, problems, next_pages
+    return results, problems, has_next
 
 
 def search_provider(

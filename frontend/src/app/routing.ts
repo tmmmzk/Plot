@@ -11,7 +11,7 @@ export type Screen =
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult; season?: string }
-  | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number; cursor?: string }
+  | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
@@ -112,13 +112,11 @@ export function screenFromLocation(): Screen {
   }
   if (parts[0] === "search") {
     const page = Number(url.searchParams.get("page"));
-    const cursor = url.searchParams.get("cursor") || undefined;
     return {
       kind: "search",
       query: url.searchParams.get("query") ?? "",
       mediaType: mediaType(url.searchParams.get("type") ?? undefined),
-      page: cursor && Number.isSafeInteger(page) && page > 1 ? page : 1,
-      cursor: cursor && Number.isSafeInteger(page) && page > 1 ? cursor : undefined
+      page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
   if (parts[0] === "calendar") {
@@ -196,9 +194,8 @@ export function screenPath(screen: Screen) {
   if (screen.kind === "search") {
     const params = new URLSearchParams({ query: screen.query });
     if (screen.mediaType) params.set("type", screen.mediaType);
-    if (screen.cursor && screen.page && screen.page > 1) {
+    if (screen.page && screen.page > 1) {
       params.set("page", String(screen.page));
-      params.set("cursor", screen.cursor);
     }
     return `/search?${params.toString()}`;
   }

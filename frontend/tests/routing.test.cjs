@@ -2,15 +2,15 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 
-test('search page and cursor survive refresh, invalid page state returns to first', () => {
+test('search page survives refresh without a cursor; invalid page returns to first', () => {
   const window = { location: new URL('http://localhost'), history: { state: null } };
   const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
-  const screen = { kind: 'search', query: '체인소맨', mediaType: 'manga', page: 3, cursor: 'signed+cursor/=' };
+  const screen = { kind: 'search', query: '체인소맨', mediaType: 'manga', page: 3 };
   window.location = new URL(screenPath(screen), 'http://localhost');
   assert.equal(screenFromLocation().page, 3);
-  assert.equal(screenFromLocation().cursor, screen.cursor);
+  assert.equal(screenFromLocation().cursor, undefined);
   assert.equal(screenFromLocation().query, screen.query);
-  for (const suffix of ['page=0&cursor=x', 'page=abc&cursor=x', 'page=3', 'page=1&cursor=x']) {
+  for (const suffix of ['page=0', 'page=abc', 'page=10001', 'page=1&cursor=x']) {
     window.location = new URL(`http://localhost/search?query=test&${suffix}`);
     assert.equal(screenFromLocation().page, 1);
     assert.equal(screenFromLocation().cursor, undefined);
@@ -35,3 +35,18 @@ for (const mediaType of ['movie', 'tv', 'book']) {
     assert.equal(screenPath(restored), screenPath(screen));
   });
 }
+
+test('repeated category searches discard prior page and cursor', () => {
+  const window = { location: new URL('http://localhost'), history: { state: null } };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  for (const query of ['원피스', 'love', '결과없는검색']) {
+    for (const mediaType of ['', 'movie', 'tv', 'anime', 'manga', 'game', 'book']) {
+      window.location = new URL(screenPath({ kind: 'search', query, mediaType }), 'http://localhost');
+      const restored = screenFromLocation();
+      assert.equal(restored.page, 1);
+      assert.equal(restored.cursor, undefined);
+      assert.equal(restored.mediaType, mediaType);
+      assert.equal(restored.query, query);
+    }
+  }
+});

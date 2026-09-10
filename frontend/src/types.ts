@@ -243,8 +243,7 @@ export type SearchProblem = {
 };
 
 export type SearchResponse = {
-  pagination?: Array<{ provider_key: string; provider_name: string; media_type: string | null; page: number; page_size: number; total_results: number | null; total_pages: number | null }>;
-  next_cursor?: string | null;
+  pagination: { page: number; total_pages: number | null; has_next: boolean };
   results: SearchResult[];
   problems: SearchProblem[];
 };

@@ -206,9 +206,14 @@ class SearchProblemOut(Schema):
     message: str
 
 
+class SearchPaginationOut(Schema):
+    page: int
+    total_pages: int | None = None
+    has_next: bool
+
+
 class SearchResponseOut(Schema):
-    pagination: list[dict] = []
-    next_cursor: str | None = None
+    pagination: SearchPaginationOut
     results: list[SearchResultOut]
     problems: list[SearchProblemOut]
 

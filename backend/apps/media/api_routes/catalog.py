@@ -26,41 +26,33 @@ from ..api import (
 )
 from . import router
 from apps.providers.classification import classify
-from django.core import signing
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
-def search(request, query: str, media_type: str | None = None, cursor: str | None = None):
+def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
         raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
     if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
+    if page < 1 or page > 10000:
+        raise HttpError(400, "페이지는 1~10000 범위여야 합니다.")
     enforce_search_rate_limit(request.user.id)
     sources = get_user_preferences(request.user).search_sources
     namespace = search_cache_namespace(request.user.id)
-    context = [query, media_type, sources, namespace]
-    pages = None
-    if cursor:
-        try:
-            state = signing.loads(cursor, salt="media-search-pages", max_age=86400)
-            if state["context"] != context:
-                raise ValueError("Search changed")
-            pages = state["pages"]
-            if not isinstance(pages, dict) or any(type(page) is not int or page < 1 for page in pages.values()):
-                raise ValueError("Invalid pages")
-        except (signing.BadSignature, ValueError, TypeError, KeyError):
-            raise HttpError(400, "검색이 변경되었거나 만료되었습니다. 다시 검색해 주세요.")
-    results, problems, next_pages = media_api.search_enabled_providers(
+    results, problems, has_next = media_api.search_enabled_providers(
         query,
         media_type,
         cache_namespace=namespace,
         search_sources=sources,
-        **({"pages": pages} if pages is not None else {}),
+        page=page,
     )
+    pagination = getattr(results, "pagination", [])
+    total_pages = None
+    if pagination and not problems and all(info.get("total_pages") is not None for info in pagination):
+        total_pages = min(10000, max(info["total_pages"] for info in pagination))
     return {
-        "next_cursor": signing.dumps({"context": context, "pages": next_pages}, salt="media-search-pages", compress=True) if next_pages else None,
-        "pagination": getattr(results, "pagination", []),
+        "pagination": {"page": page, "total_pages": total_pages, "has_next": has_next and page < 10000},
         "results": [
             {
                 **result.__dict__,

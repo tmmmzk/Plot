@@ -248,7 +248,7 @@ class ImageApiPayloadTests(TestCase):
                 },
             },
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], {})):
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], False)):
             response = self.client.get("/api/media/search", {"query": "example", "media_type": "anime"})
 
         payload = response.json()["results"][0]
@@ -267,7 +267,7 @@ class ImageApiPayloadTests(TestCase):
             poster_url="http://images.example.com/poster.jpg",
             raw={},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], {})):
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], False)):
             search_response = self.client.get(
                 "/api/media/search",
                 {"query": "HTTP poster", "media_type": "book"},
@@ -303,7 +303,7 @@ class ImageApiPayloadTests(TestCase):
             poster_url="https://[",
             raw={"bannerImage": "https://["},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], {})):
+        with patch("apps.media.api.search_enabled_providers", return_value=([result], [], False)):
             response = self.client.get(
                 "/api/media/search",
                 {"query": "malformed", "media_type": "anime"},
