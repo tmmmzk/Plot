@@ -60,6 +60,7 @@ def search(request, query: str, media_type: str | None = None, cursor: str | Non
     )
     return {
         "next_cursor": signing.dumps({"context": context, "pages": next_pages}, salt="media-search-pages", compress=True) if next_pages else None,
+        "pagination": getattr(results, "pagination", []),
         "results": [
             {
                 **result.__dict__,

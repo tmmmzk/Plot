@@ -61,9 +61,25 @@ class ProviderSearchProblem:
 
 class ProviderSearchResults(list):
     """A provider page, retaining the existing list interface for adapters."""
-    def __init__(self, results=(), *, has_more=False):
+    def __init__(self, results=(), *, has_more=False, pagination=None):
         super().__init__(results)
         self.has_more = has_more
+        self.pagination = pagination or []
+
+
+def search_page_info(provider, page, size, *, total=None, total_pages=None, media_type=None):
+    def number(value):
+        try:
+            return max(0, int(value)) if value is not None else None
+        except (ValueError, TypeError):
+            return None
+    total = number(total)
+    total_pages = number(total_pages)
+    if total_pages is None and total is not None:
+        total_pages = (total + size - 1) // size
+    return {"provider_key": provider.provider_key, "provider_name": provider.display_name,
+            "media_type": media_type, "page": page, "page_size": size,
+            "total_results": total, "total_pages": total_pages}
 
 
 def missing_required_credentials(provider: ProviderConfig) -> str:
@@ -105,7 +121,7 @@ def search_enabled_providers(
 ) -> tuple[list[ProviderSearchResult], list[ProviderSearchProblem], dict[str, int]]:
     query = normalize_search_query(query)
     providers = list(ProviderConfig.objects.filter(enabled=True).order_by("priority", "display_name"))
-    results: list[ProviderSearchResult] = []
+    results = ProviderSearchResults()
     problems: list[ProviderSearchProblem] = []
     next_pages: dict[str, int] = {}
     selected_sources = resolved_search_sources(search_sources) if search_sources is not None else None
@@ -166,6 +182,7 @@ def search_enabled_providers(
             )
             if getattr(provider_results, "has_more", False):
                 next_pages[provider.provider_key] = page + 1
+            results.pagination.extend(getattr(provider_results, "pagination", []))
             results.extend(
                 result
                 for result in provider_results
@@ -310,7 +327,7 @@ def search_provider_cached(
     locale = str(provider.settings.get("locale", "")).strip()
     key = _cache_key(
         "provider-search",
-        "pagination-v2",
+        "pagination-v3",
         page,
         cache_namespace,
         provider.provider_key,
@@ -321,11 +338,11 @@ def search_provider_cached(
     )
     cached = _cache_get(key)
     if isinstance(cached, dict) and isinstance(cached.get("results"), list):
-        return ProviderSearchResults([ProviderSearchResult(**item) for item in cached["results"]], has_more=cached.get("has_more", False))
+        return ProviderSearchResults([ProviderSearchResult(**item) for item in cached["results"]], has_more=cached.get("has_more", False), pagination=cached.get("pagination", []))
     results = search_provider(provider, normalized_query, media_types, **({"page": page} if page != 1 else {}))
     _cache_set(
         key,
-        {"results": [result.__dict__ for result in results], "has_more": getattr(results, "has_more", False)},
+        {"results": [result.__dict__ for result in results], "has_more": getattr(results, "has_more", False), "pagination": getattr(results, "pagination", [])},
         int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results

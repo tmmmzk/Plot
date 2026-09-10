@@ -82,6 +82,7 @@ def search_anilist(
     """
     results: list[ProviderSearchResult] = []
     has_more = False
+    pagination = []
 
     with search_core.client(provider) as http:
         for media_type in media_types:
@@ -103,6 +104,8 @@ def search_anilist(
             payload = anilist_payload(response, "AniList 검색에 실패했습니다")
             page_data = payload.get("data", {}).get("Page", {})
             items = page_data.get("media", [])
+            # AniList total/lastPage are not reliable; retain unknown totals.
+            pagination.append(search_core.search_page_info(provider, page, search_core.max_results(provider), media_type=media_type))
             has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= search_core.max_results(provider))
             for item in items:
                 title = item.get("title") or {}
@@ -121,7 +124,7 @@ def search_anilist(
                         raw=item,
                     )
                 )
-    return search_core.ProviderSearchResults(results, has_more=has_more)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 
 
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:

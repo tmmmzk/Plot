@@ -271,6 +271,10 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "search" && (
               <SearchScreen
+                key={JSON.stringify([screen.query, screen.mediaType, preferences.search_sources])}
+                page={screen.page || 1}
+                cursor={screen.cursor}
+                onPageChange={(page, cursor) => navigate({ kind: "search", query: screen.query, mediaType: screen.mediaType, page, cursor })}
                 library={library}
                 mediaType={screen.mediaType}
                 preferences={preferences}

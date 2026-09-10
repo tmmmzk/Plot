@@ -53,7 +53,9 @@ def search_national_library_korea(provider: ProviderConfig, query: str, *, page:
         )
     total = payload.get("TOTAL_COUNT") if isinstance(payload, dict) else None
     has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
-    return search_core.ProviderSearchResults(results, has_more=has_more)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    ])
 
 
 def _national_library_items(payload: Any) -> list[dict[str, Any]]:

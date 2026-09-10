@@ -43,7 +43,10 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
         )
     is_end = payload.get("meta", {}).get("is_end")
     has_more = not is_end if isinstance(is_end, bool) else len(items) >= search_core.max_results(provider)
-    return search_core.ProviderSearchResults(results, has_more=has_more and page < 50)
+    info = search_core.search_page_info(provider, page, search_core.max_results(provider), total=payload.get("meta", {}).get("pageable_count"), media_type="book")
+    if info["total_pages"] is not None:
+        info["total_pages"] = min(info["total_pages"], 50)
+    return search_core.ProviderSearchResults(results, has_more=has_more and page < 50, pagination=[info])
 
 
 def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

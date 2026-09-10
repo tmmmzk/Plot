@@ -55,7 +55,9 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
         )
     total = payload.get("numFound", payload.get("num_found"))
     has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
-    return search_core.ProviderSearchResults(results, has_more=has_more)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    ])
 
 
 def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

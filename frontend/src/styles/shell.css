@@ -695,6 +695,21 @@
   gap: 34px;
 }
 
+.searchPagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.searchPageNumber {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
 .searchGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, 190px);

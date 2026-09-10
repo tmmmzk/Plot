@@ -421,7 +421,7 @@ class ProviderCacheTests(TestCase):
     @patch("apps.providers.search.search_provider", return_value=[])
     def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):
         search_provider_cached(self.provider, "query", ["book"])
-        cache_set.assert_called_once_with(cache_set.call_args.args[0], {"results": [], "has_more": False}, 86_400)
+        cache_set.assert_called_once_with(cache_set.call_args.args[0], {"results": [], "has_more": False, "pagination": []}, 86_400)
 
     @patch("apps.providers.search.search_provider")
     def test_search_cache_invalidation_is_user_scoped(self, search_provider):

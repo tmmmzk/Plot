@@ -30,7 +30,7 @@ class PaginationTests(TestCase):
         http = client.return_value.__enter__.return_value
         for key, native, payload, page_key in [
             ("yes24", "book", {"data": {"items": [], "totalCount": 20}}, "page"),
-            ("kakao-books", "book", {"documents": [], "meta": {"is_end": True}}, "page"),
+            ("kakao-books", "book", {"documents": [], "meta": {"is_end": True, "pageable_count": 20}}, "page"),
             ("national-library-korea", "book", {"docs": [], "TOTAL_COUNT": "20"}, "page_no"),
             ("open-library", "book", {"docs": [], "numFound": 20}, "page"),
             ("tmdb", "movie", {"results": [], "total_pages": 1}, "page"),
@@ -41,6 +41,8 @@ class PaginationTests(TestCase):
                 results = search_provider(self.provider, "query", [native], page=2)
                 self.assertEqual(http.get.call_args.kwargs["params"][page_key], 2)
                 self.assertFalse(results.has_more)
+                self.assertEqual(results.pagination[0]["page"], 2)
+                self.assertEqual(results.pagination[0]["total_pages"], 1)
         self.provider.provider_key = "igdb"
         http.post.return_value = self.response([])
         self.assertFalse(search_provider(self.provider, "query", ["game"], page=2).has_more)
@@ -52,8 +54,10 @@ class PaginationTests(TestCase):
 
     @patch("apps.providers.search.search_provider")
     def test_cache_separates_pages_and_preserves_continuation(self, search):
-        search.return_value = ProviderSearchResults([], has_more=True)
+        info = [{"provider_key": "yes24", "page": 1, "total_pages": 3, "total_results": 44}]
+        search.return_value = ProviderSearchResults([], has_more=True, pagination=info)
         self.assertTrue(search_provider_cached(self.provider, "query", ["book"]).has_more)
+        self.assertEqual(search_provider_cached(self.provider, "query", ["book"]).pagination, info)
         self.assertTrue(search_provider_cached(self.provider, "query", ["book"]).has_more)
         search_provider_cached(self.provider, "query", ["book"], page=2)
         self.assertEqual(search.call_count, 2)

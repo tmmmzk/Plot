@@ -66,7 +66,7 @@ for key, query, types in cases:
             print(json.dumps({"provider": key, "types": types, "query": query, "page": page, "size": size,
                               "count": len(results), "unique_ids": len(ids), "new_ids": len(ids - seen),
                               "overlap_ids": sorted(ids & seen), "has_more": results.has_more,
-                              "sample_ids": sorted(ids)[:3], "wire": captured}, ensure_ascii=False), flush=True)
+                              "sample_ids": sorted(ids)[:3], "pagination": results.pagination, "wire": captured}, ensure_ascii=False), flush=True)
             seen.update(ids)
             # Also sample the advertised last page, without fetching intervening pages.
             if page == 2 and captured:

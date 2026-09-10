@@ -80,7 +80,9 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
         )
     total = payload.get("data", {}).get("totalCount")
     has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
-    return search_core.ProviderSearchResults(results, has_more=has_more)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    ])
 
 
 def fetch_yes24_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

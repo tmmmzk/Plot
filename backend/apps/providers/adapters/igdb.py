@@ -61,7 +61,9 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> list[
         )
     # IGDB search can return fewer than limit while later offsets still have hits.
     # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
-    return search_core.ProviderSearchResults(results, has_more=bool(results))
+    return search_core.ProviderSearchResults(results, has_more=bool(results), pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), media_type="game")
+    ])
 
 
 def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
