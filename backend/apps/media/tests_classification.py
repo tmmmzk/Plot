@@ -157,3 +157,25 @@ class ClassificationTests(TestCase):
                 self.assertEqual(item["isbn"], "9788936434595")
                 entry.refresh_from_db()
                 self.assertEqual(entry.progress, 12)
+
+    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_national_library_refresh_cleans_author_credits(self, fetch_detail, refresh_structure):
+        media = MediaItem.objects.create(media_type="book", title="책", primary_provider="national-library-korea",
+                                         primary_provider_id="9788936434595", original_title="기존 저자")
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
+        for detail, expected in [
+            ({"AUTHOR": "저자 : FUJIMOTO Tatsuki"}, "FUJIMOTO Tatsuki"),
+            ({"TITLE": "책"}, "FUJIMOTO Tatsuki"),
+            ({"AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}, "Tatsuki Fujimoto"),
+            ({"AUTHOR": "역자: 김시내"}, ""),
+        ]:
+            with self.subTest(detail=detail):
+                fetch_detail.return_value = detail
+                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["original_title"], expected)
+                media.refresh_from_db()
+                self.assertEqual(media.original_title, expected)
+                if "AUTHOR" in detail:
+                    self.assertEqual(media.metadata["raw"]["AUTHOR"], detail["AUTHOR"])

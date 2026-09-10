@@ -19,7 +19,7 @@ from apps.core.models import get_user_preferences
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata
+from apps.providers.normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from apps.providers.search import (
     ProviderSearchError,
     SearchCacheError,
@@ -226,7 +226,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         title = str(detail.get("TITLE") or "").strip()
         candidate = str(detail.get("TITLE_URL") or "").strip()
         poster_url = candidate if candidate.startswith(("http://", "https://")) else ""
-        original_title = str(detail.get("AUTHOR") or "").strip()
+        original_title = ", ".join(national_library_creators(detail.get("AUTHOR")))
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:
@@ -235,7 +235,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if title:
         media.title = title
         update_fields.append("title")
-    if original_title:
+    if original_title or (media.primary_provider == "national-library-korea" and "AUTHOR" in detail):
         media.original_title = original_title
         update_fields.append("original_title")
     release_date = str(normalized.get("release_date") or "")

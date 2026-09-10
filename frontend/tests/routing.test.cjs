@@ -50,3 +50,25 @@ test('repeated category searches discard prior page and cursor', () => {
     }
   }
 });
+
+test('catalog direct links preserve category independently of native identity', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
+    const screen = { kind: 'catalog', result: {
+      provider_key: provider, provider_id: '123', media_type: native, library_category: category,
+      title: '작품', year: null, total: null
+    } };
+    window.location = new URL(screenPath(screen), 'http://localhost');
+    const restored = screenFromLocation();
+    assert.equal(restored.result.library_category, category);
+    assert.equal(restored.result.media_type, native);
+    assert.equal(restored.result.provider_id, '123');
+    for (const value of ['', 'invalid']) {
+      window.location.searchParams.set('category', value);
+      assert.equal(screenFromLocation().result.library_category, undefined);
+    }
+    window.location.searchParams.delete('category');
+    assert.equal(screenFromLocation().result.library_category, undefined);
+  }
+});

@@ -143,6 +143,7 @@ export function screenFromLocation(): Screen {
           provider_name: url.searchParams.get("providerName") || providerKey,
           provider_id: providerId,
           media_type: type,
+          library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
           title: url.searchParams.get("title") || pathTitle.replace(/-/g, " ") || "상세 정보",
           subtitle: url.searchParams.get("subtitle") || "",
           year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
@@ -202,6 +203,7 @@ export function screenPath(screen: Screen) {
   const { result } = screen;
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
+  if (mediaType(result.library_category)) params.set("category", result.library_category!);
   if (result.subtitle) params.set("subtitle", result.subtitle);
   if (result.provider_name) params.set("providerName", result.provider_name);
   if (result.poster_url) params.set("poster", result.poster_url);
