@@ -310,7 +310,7 @@ function TrackingForm({
   return (
     <form className="trackingForm" onSubmit={submit}>
         {seasonField}
-        <FormField label="보관 분류">{(controlId) =>
+        <FormField label="카테고리">{(controlId) =>
           <select className="formControl" id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value)}>
             {!mediaTypes.some((option) => option.value === draft.libraryCategory) && <option value={draft.libraryCategory}>{getMediaTypeLabel(draft.libraryCategory)}</option>}
             {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

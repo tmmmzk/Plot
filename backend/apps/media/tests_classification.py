@@ -1,4 +1,5 @@
 import json
+import httpx
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -45,6 +46,34 @@ class ClassificationTests(TestCase):
         TrackingEntry.objects.create(user=self.user, media=media)
         item = self.client.get("/api/media/library").json()[0]
         self.assertEqual((item["media_type"], item["library_category"], item["progress_unit"]), ("tv", "anime", "episode"))
+
+    def test_repeated_category_moves_preserve_native_identity_and_progress(self):
+        media = MediaItem.objects.create(media_type="book", title="원피스", primary_provider="yes24", primary_provider_id="64408",
+                                         metadata={"raw": {"goodsType": "만화", "pages": 207}})
+        entry = TrackingEntry.objects.create(user=self.user, media=media, total=207, progress=35)
+        for category in ["manga", "book", "manga", "book", "manga"]:
+            response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps({"library_category": category}), content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            item = response.json()
+            self.assertEqual((item["library_category"], item["provider_id"], item["progress_unit"], item["total"]),
+                             (category, "64408", "page", 207))
+            entry.refresh_from_db()
+            self.assertEqual(entry.progress, 35)
+        self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
+
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_failed_refresh_preserves_saved_record(self, fetch_detail):
+        media = MediaItem.objects.create(media_type="book", title="기존 제목", primary_provider="kakao-books",
+                                         primary_provider_id="8936434594 9788936434595", metadata={"raw": {"contents": "소개"}})
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
+        for error in [httpx.ReadTimeout("timeout"), ValueError("invalid JSON")]:
+            fetch_detail.side_effect = error
+            response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+            self.assertEqual(response.status_code, 502)
+            media.refresh_from_db()
+            entry.refresh_from_db()
+            self.assertEqual((media.title, media.metadata["raw"], entry.library_category, entry.total, entry.progress),
+                             ("기존 제목", {"contents": "소개"}, "manga", 300, 12))
 
     def test_search_preserves_native_type_and_supplies_classification(self):
         result = ProviderSearchResult("yes24", "YES24", "64408", "book", "원피스", raw={"goodsType": "만화", "pages": 207})

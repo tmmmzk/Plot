@@ -58,5 +58,8 @@ def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, 
             headers={"Authorization": f"KakaoAK {api_key}"},
         )
         response.raise_for_status()
-    items = response.json().get("documents") or []
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("documents"), list):
+        raise ProviderSearchError("Kakao book response is missing a documents list")
+    items = payload["documents"]
     return next((item for item in items if isinstance(item, dict) and expected == isbn_keys(item.get("isbn"))), {})

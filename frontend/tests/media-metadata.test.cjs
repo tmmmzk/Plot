@@ -37,3 +37,22 @@ test('native manga novels use publication labels without changing identity', () 
   assert.ok(!rows.some(([label]) => label.includes('방영')));
   assert.equal(item.media_type, 'manga');
 });
+
+test('book details hide sales status and duplicate format but retain edition facts', () => {
+  const item = { ...mergeMediaMetadata(), media_type: 'book', library_category: 'manga', provider: 'yes24',
+    publication_format: '종이책', edition_statement: '양장본', media_format: '양장본', availability_status: '품절',
+    page_count: 207, total: 207 };
+  const rows = getDetailRows(item);
+  assert.ok(rows.some(([label, value]) => label === '카테고리' && value === '만화'));
+  assert.ok(rows.some(([label, value]) => label === '페이지' && value === '207'));
+  assert.ok(rows.some(([label, value]) => label === '판사항' && value === '양장본'));
+  assert.ok(!rows.some(([label]) => ['판매 상태', '형식', '보관 분류'].includes(label)));
+  assert.equal(item.availability_status, '품절');
+});
+
+test('unknown numeric facts are not displayed as invented totals', () => {
+  for (const media_type of ['book', 'manga', 'game', 'movie', 'tv']) {
+    const rows = getDetailRows({ ...mergeMediaMetadata(), media_type, provider: '', total: null });
+    assert.ok(!rows.some(([, value]) => ['null', 'undefined', 'NaN', '0'].includes(value)));
+  }
+});

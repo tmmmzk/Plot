@@ -468,10 +468,10 @@ export function getDetailRows(
   },
   { includeAverageScore = true }: { includeAverageScore?: boolean } = {}
 ): Array<[string, string]> {
-  const common: Array<[string, string]> = [["분류", getMediaTypeLabel(item.library_category || item.media_type)]];
+  const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.library_category || item.media_type)]];
   for (const [label, value] of [
     ["매체", item.publication_format], ["판사항", item.edition_statement], ["권차", item.volume_label],
-    ["총서", item.series_title], ["에디션", item.edition_title], ["판매 상태", item.availability_status]
+    ["총서", item.series_title], ["에디션", item.edition_title]
   ]) {
     if (value) common.push([label!, value]);
   }
@@ -485,7 +485,7 @@ export function getDetailRows(
       ["페이지", item.page_count !== null ? `${item.page_count}` : item.total !== null ? `${item.total}` : ""],
       ["ISBN", item.isbn],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["형식", item.media_format === item.edition_statement ? "" : mediaFormatLabels[item.media_format] ?? item.media_format]
+      ["형식", [item.edition_statement, item.publication_format, "도서", "book"].includes(item.media_format) ? "" : mediaFormatLabels[item.media_format] ?? item.media_format]
     ];
   } else if (item.media_type === "manga" || item.media_type === "comic") {
     rows = [

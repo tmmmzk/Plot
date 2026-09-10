@@ -56,10 +56,11 @@ export function SearchScreen({
         <div className="searchGrid">
           {results.map((result) => {
             const editionSummary = [...new Set([
-              result.metadata.publication_format, result.metadata.edition_statement, result.metadata.volume_label,
-              result.metadata.edition_title,
-              result.provider_key === "igdb" ? mediaFormatLabels[result.metadata.media_format] || result.metadata.media_format : ""
-            ].filter(Boolean))].join(" · ");
+              result.metadata.publication_format === "전자책" ? "전자책" : "",
+              result.metadata.edition_statement, result.metadata.volume_label, result.metadata.edition_title,
+              result.provider_key === "igdb" && result.metadata.media_format !== "Main Game"
+                ? mediaFormatLabels[result.metadata.media_format] || result.metadata.media_format : ""
+            ].filter((value): value is string => !!value?.trim() && !result.title.includes(value)))].join(" · ");
             const existing = library.find(
               (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
             );
