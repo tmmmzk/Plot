@@ -12,6 +12,7 @@ export type Screen =
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult; season?: string }
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
+  | { kind: "lists"; listId?: number }
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
@@ -119,6 +120,13 @@ export function screenFromLocation(): Screen {
       page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
+  if (parts[0] === "lists") {
+    const listId = Number(parts[1]);
+    return {
+      kind: "lists",
+      listId: Number.isSafeInteger(listId) && listId > 0 ? listId : undefined
+    };
+  }
   if (parts[0] === "calendar") {
     const month = url.searchParams.get("month") ?? "";
     const view = url.searchParams.get("view") ?? "";
@@ -185,6 +193,7 @@ export function screenPath(screen: Screen) {
     return `/library/entry/${screen.entryId}`;
   }
   if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();
     if (screen.month) params.set("month", screen.month);

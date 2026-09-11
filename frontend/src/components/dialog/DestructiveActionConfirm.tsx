@@ -17,7 +17,7 @@ export function DestructiveActionConfirm({
   error?: string;
   loading: boolean;
   loadingLabel?: string;
-  onCancel: () => void;
+  onCancel?: () => void;
   onConfirm: () => void;
   subject?: ReactNode;
 }) {
@@ -29,7 +29,7 @@ export function DestructiveActionConfirm({
       </div>
       {error && <Notice state="error">{error}</Notice>}
       <div className="destructiveActionConfirmActions">
-        <ActionButton data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">취소</ActionButton>
+        <ActionButton data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">취소</ActionButton>
         <ActionButton variant="danger" loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
           {confirmLabel}
         </ActionButton>

@@ -1,0 +1,199 @@
+import io
+import json
+import shutil
+import tempfile
+
+from PIL import Image
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+
+from apps.providers.models import ProviderConfig
+
+from .models import MediaItem, MediaList, MediaListItem, TrackingEntry
+
+
+def image_upload(name="cover.png"):
+    output = io.BytesIO()
+    Image.new("RGB", (600, 900), (43, 61, 82)).save(output, format="PNG")
+    return SimpleUploadedFile(name, output.getvalue(), content_type="image/png")
+
+
+class MediaListApiTests(TestCase):
+    def setUp(self):
+        self.image_root = tempfile.mkdtemp(prefix="plot-list-test-")
+        self.settings_override = override_settings(PLOT_IMAGE_ROOT=self.image_root)
+        self.settings_override.enable()
+        self.user = get_user_model().objects.create_user(username="list-user", password="test-password")
+        self.other_user = get_user_model().objects.create_user(username="other-list-user", password="test-password")
+        self.client.force_login(self.user)
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"]},
+        )
+        self.entries = []
+        for index, title in enumerate(("First", "Second", "Third"), start=1):
+            media = MediaItem.objects.create(
+                media_type="movie",
+                title=title,
+                primary_provider="tmdb",
+                primary_provider_id=str(index),
+                poster_url=f"https://image.tmdb.org/t/p/w780/{index}.jpg",
+            )
+            self.entries.append(TrackingEntry.objects.create(user=self.user, media=media))
+
+    def tearDown(self):
+        self.settings_override.disable()
+        shutil.rmtree(self.image_root, ignore_errors=True)
+
+    def create_list(self, title="주말 영화"):
+        return self.client.post(
+            "/api/media/lists",
+            data=json.dumps({"title": title, "description": "같이 볼 것"}),
+            content_type="application/json",
+        )
+
+    def test_create_asks_for_metadata_only(self):
+        response = self.create_list("  주말 영화  ")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["title"], "주말 영화")
+        self.assertEqual(payload["description"], "같이 볼 것")
+        self.assertEqual(payload["items"], [])
+        self.assertFalse(payload["has_custom_cover"])
+
+    def test_add_and_save_library_media(self):
+        list_id = self.create_list().json()["id"]
+        first = self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[1].media_id}")
+        second = self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
+        self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[2].media_id}")
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        payload = second.json()
+        self.assertEqual([item["media_id"] for item in payload["items"]], [self.entries[1].media_id, self.entries[0].media_id])
+        self.assertEqual(payload["cover_url"], payload["items"][0]["poster_url"])
+
+        saved = self.client.put(
+            f"/api/media/lists/{list_id}/items",
+            data=json.dumps({"media_ids": [self.entries[0].media_id, self.entries[1].media_id]}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual([item["media_id"] for item in saved.json()["items"]], [self.entries[0].media_id, self.entries[1].media_id])
+        self.assertTrue(TrackingEntry.objects.filter(id=self.entries[2].id).exists())
+
+    def test_catalog_result_can_be_added_without_library_tracking(self):
+        list_id = self.create_list().json()["id"]
+        response = self.client.post(
+            f"/api/media/lists/{list_id}/items",
+            data=json.dumps({
+                "provider_key": "tmdb",
+                "provider_id": "999",
+                "media_type": "movie",
+                "title": "Only in this list",
+                "subtitle": "",
+                "year": 2026,
+                "poster_url": "https://image.tmdb.org/t/p/w780/list-only.jpg",
+                "external_url": "https://www.themoviedb.org/movie/999",
+                "raw": {},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        item = response.json()["items"][0]
+        self.assertIsNone(item["entry_id"])
+        self.assertEqual(item["title"], "Only in this list")
+        media = MediaItem.objects.get(primary_provider_id="999")
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=media).exists())
+        self.assertTrue(MediaListItem.objects.filter(media=media).exists())
+
+    def test_custom_cover_can_be_uploaded_and_reset_to_automatic(self):
+        list_id = self.create_list().json()["id"]
+        self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
+        upload = self.client.post(f"/api/media/lists/{list_id}/cover", data={"file": image_upload()})
+
+        self.assertEqual(upload.status_code, 200)
+        payload = upload.json()
+        self.assertTrue(payload["has_custom_cover"])
+        self.assertIn(f"/images/lists/{list_id}/cover/", payload["cover_url"])
+        cover_response = self.client.get(payload["cover_url"])
+        self.assertEqual(cover_response.status_code, 200)
+        with Image.open(io.BytesIO(b"".join(cover_response.streaming_content))) as cover:
+            self.assertEqual(cover.width, cover.height * 2)
+
+        reset = self.client.delete(f"/api/media/lists/{list_id}/cover")
+        self.assertEqual(reset.status_code, 200)
+        self.assertFalse(reset.json()["has_custom_cover"])
+        self.assertEqual(reset.json()["cover_url"], reset.json()["items"][0]["poster_url"])
+
+    def test_sharing_is_read_only_revocable_and_rotates_links(self):
+        list_id = self.create_list().json()["id"]
+        self.assertEqual(self.client.get(f"/api/media/lists/{list_id}").json()["share_path"], "")
+        self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
+        self.client.post(
+            f"/api/media/library/{self.entries[0].id}/artwork/poster",
+            data={"file": image_upload("poster.png")},
+        )
+        anonymous = Client()
+        self.assertEqual(anonymous.post(f"/api/media/lists/{list_id}/share").status_code, 401)
+        foreign = Client()
+        foreign.force_login(self.other_user)
+        self.assertEqual(foreign.post(f"/api/media/lists/{list_id}/share").status_code, 404)
+        shared = self.client.post(f"/api/media/lists/{list_id}/share").json()
+        token = shared["share_path"].rsplit("/", 1)[1]
+        public_url = f"/api/shared-lists/{token}"
+        response = anonymous.get(public_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        payload = response.json()
+        self.assertEqual(set(payload), {"title", "description", "shared_by", "items"})
+        self.assertEqual(payload["shared_by"], self.user.username)
+        self.assertEqual(set(payload["items"][0]), {"title", "year", "media_type", "poster_url"})
+        poster = anonymous.get(payload["items"][0]["poster_url"])
+        self.assertEqual(poster.status_code, 200)
+        self.assertEqual(poster["Cache-Control"], "no-store")
+        self.assertTrue(b"".join(poster.streaming_content))
+        self.assertEqual(anonymous.get(f"/images/shared-lists/{token}/{self.entries[1].media_id}").status_code, 404)
+        self.assertEqual(anonymous.post(public_url).status_code, 405)
+        self.assertEqual(self.client.post(f"/api/media/lists/{list_id}/share").json()["share_path"], shared["share_path"])
+        self.client.delete(f"/api/media/lists/{list_id}/share")
+        self.assertEqual(anonymous.get(public_url).status_code, 404)
+        self.assertEqual(anonymous.get(payload["items"][0]["poster_url"]).status_code, 404)
+        renewed = self.client.post(f"/api/media/lists/{list_id}/share").json()
+        self.assertNotEqual(renewed["share_path"], shared["share_path"])
+
+    def test_lists_are_private(self):
+        own_id = self.create_list("내 리스트").json()["id"]
+        other_list = MediaList.objects.create(user=self.other_user, title="남의 리스트")
+        MediaListItem.objects.create(media_list=other_list, media=self.entries[0].media, position=0)
+
+        listing = self.client.get("/api/media/lists")
+        foreign_detail = self.client.get(f"/api/media/lists/{other_list.id}")
+        deletion = self.client.delete(f"/api/media/lists/{own_id}")
+
+        self.assertEqual([item["title"] for item in listing.json()], ["내 리스트"])
+        self.assertEqual(foreign_detail.status_code, 404)
+        self.assertEqual(deletion.status_code, 200)
+
+    def test_list_index_uses_a_batched_summary_projection(self):
+        for index, entry in enumerate(self.entries):
+            media_list = MediaList.objects.create(user=self.user, title=f"List {index}")
+            MediaListItem.objects.create(media_list=media_list, media=entry.media, position=0)
+
+        with self.assertNumQueries(5):
+            response = self.client.get("/api/media/lists")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload), 3)
+        self.assertTrue(all(item["item_count"] == 1 for item in payload))
+        self.assertTrue(all("items" not in item for item in payload))
+
+
+class MediaListAuthenticationTests(TestCase):
+    def test_authentication_is_required(self):
+        self.assertEqual(Client().get("/api/media/lists").status_code, 401)

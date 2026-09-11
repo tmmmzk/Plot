@@ -433,6 +433,33 @@ export type LibrarySummary = Pick<
   | "progress_unit"
 >;
 
+export type MediaListItem = SearchResult & {
+  media_id: number;
+  entry_id: number | null;
+  slug: string;
+};
+
+export type MediaListSummary = {
+  id: number;
+  title: string;
+  description: string;
+  cover_url: string;
+  has_custom_cover: boolean;
+  item_count: number;
+};
+
+export type MediaList = MediaListSummary & {
+  share_path: string;
+  items: MediaListItem[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type MediaListWrite = {
+  title: string;
+  description: string;
+};
+
 export type AppBootstrap = {
   user: User;
   preferences: UserPreferences;

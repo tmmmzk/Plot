@@ -8,7 +8,6 @@ from ..api import (
     LibraryItemOut,
     LibraryStructuresOut,
     LibrarySummaryOut,
-    MediaExternalId,
     MediaItem,
     MediaStructureOut,
     MediaStructureSnapshot,
@@ -25,7 +24,6 @@ from ..api import (
     httpx,
     library_summary_payload,
     metadata_from_media,
-    normalize_metadata,
     normalize_progress,
     promote_media_images,
     public_image_payload,
@@ -37,8 +35,8 @@ from ..api import (
     tracking_snapshot,
     transaction,
     update_media_from_detail,
+    upsert_media_from_add_payload,
     user_artwork_map,
-    validate_add_payload,
 )
 from . import router
 
@@ -195,62 +193,7 @@ def refresh_library_item(request, entry_id: int):
 @router.post("/library", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
 def add_to_library(request, payload: AddLibraryItemIn):
-    _, values = validate_add_payload(payload)
-    raw = payload.raw or {}
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
-    media, created = MediaItem.objects.get_or_create(
-        primary_provider=payload.provider_key,
-        primary_provider_id=values["provider_id"],
-        media_type=payload.media_type,
-        defaults={
-            "title": values["title"],
-            "original_title": values["subtitle"],
-            "release_year": payload.year,
-            "poster_url": values["poster_url"],
-            "metadata": {
-                "external_url": values["external_url"],
-                "raw": raw,
-                "normalized": normalized,
-            },
-        },
-    )
-    existing_metadata = media.metadata or {}
-    existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
-    existing_normalized = (
-        existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
-    )
-    effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized)
-    next_metadata = {
-        **existing_metadata,
-        "external_url": existing_metadata.get("external_url") or values["external_url"],
-        "raw": effective_raw,
-        "normalized": normalized,
-    }
-    update_fields: list[str] = []
-    if media.metadata != next_metadata:
-        media.metadata = next_metadata
-        update_fields.append("metadata")
-    if not media.title:
-        media.title = values["title"]
-        update_fields.append("title")
-    if not media.original_title and values["subtitle"]:
-        media.original_title = values["subtitle"]
-        update_fields.append("original_title")
-    if media.release_year is None and payload.year is not None:
-        media.release_year = payload.year
-        update_fields.append("release_year")
-    if not media.poster_url and values["poster_url"]:
-        media.poster_url = values["poster_url"]
-        update_fields.append("poster_url")
-    if update_fields:
-        media.save(update_fields=[*update_fields, "updated_at"])
-    MediaExternalId.objects.get_or_create(
-        media=media,
-        provider=payload.provider_key,
-        provider_id=values["provider_id"],
-        media_type=payload.media_type,
-    )
+    media = upsert_media_from_add_payload(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
     if media.media_type == MediaItem.MediaType.TV:
         try:

@@ -1,12 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { LibrarySummary } from "../types";
 
-/** A tracking mutation can also change its TV parent, episode watches and derived views. */
+/** A tracking mutation can also change its TV parent, episode watches and list projections. */
 export function invalidateTrackingQueries(client: QueryClient, mediaId?: number) {
   const scoped = (key: string) => mediaId === undefined ? [key] : [key, mediaId];
   return Promise.all([
     ["library"], scoped("media-trackings"), scoped("media-events"),
-    scoped("episode-watches"), ["stats-activity"], ["release-calendar"]
+    scoped("episode-watches"), ["stats-activity"], ["release-calendar"],
+    ["mediaLists"], ["mediaList"]
   ].map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 

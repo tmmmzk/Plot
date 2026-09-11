@@ -57,3 +57,23 @@ test('catalog direct links preserve category independently of native identity', 
     assert.equal(screenFromLocation().result.library_category, undefined);
   }
 });
+
+test('list index and detail URLs survive refresh', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/lists') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+
+  assert.equal(screenFromLocation().kind, 'lists');
+  assert.equal(screenFromLocation().listId, undefined);
+  assert.equal(screenPath({ kind: 'lists' }), '/lists');
+
+  window.location = new URL('http://localhost/lists/42');
+  assert.equal(screenFromLocation().kind, 'lists');
+  assert.equal(screenFromLocation().listId, 42);
+  assert.equal(screenPath({ kind: 'lists', listId: 42 }), '/lists/42');
+
+  for (const suffix of ['0', '-1', 'abc']) {
+    window.location = new URL(`http://localhost/lists/${suffix}`);
+    assert.equal(screenFromLocation().kind, 'lists');
+    assert.equal(screenFromLocation().listId, undefined);
+  }
+});

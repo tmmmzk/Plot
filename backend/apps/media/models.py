@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
@@ -286,6 +288,49 @@ class TrackingEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} - {self.media}"
+
+
+class MediaList(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="media_lists",
+        on_delete=models.CASCADE,
+    )
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    backup_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    cover_revision = models.CharField(max_length=20, blank=True)
+    share_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        indexes = [models.Index(fields=["user", "-updated_at"], name="media_list_user_updated_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "backup_id"], name="unique_user_media_list_backup_id"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} - {self.title}"
+
+
+class MediaListItem(models.Model):
+    media_list = models.ForeignKey(MediaList, related_name="items", on_delete=models.CASCADE)
+    media = models.ForeignKey(MediaItem, related_name="list_items", on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        indexes = [models.Index(fields=["media_list", "position"], name="media_list_item_pos_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["media_list", "media"], name="unique_media_list_media"),
+            models.UniqueConstraint(fields=["media_list", "position"], name="unique_media_list_position"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media_list} - {self.media}"
 
 
 class EpisodeWatch(models.Model):

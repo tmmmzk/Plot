@@ -60,10 +60,12 @@ export function UserAvatar({ avatar, username }: { avatar: string; username: str
 }
 
 export function TopSearchBar({
+  inline = false,
   activeMediaType,
   initialQuery,
   onSearch
 }: {
+  inline?: boolean;
   activeMediaType: MediaType | "";
   initialQuery: string;
   onSearch: (query: string, mediaType: MediaType | "") => void;
@@ -90,7 +92,7 @@ export function TopSearchBar({
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
-    <div className="searchOverlay">
+    <div className={inline ? "searchInline" : "searchOverlay"}>
       <form className="searchBar" role="search" onSubmit={submit}>
         <FontAwesomeIcon icon={faMagnifyingGlass} />
         <input

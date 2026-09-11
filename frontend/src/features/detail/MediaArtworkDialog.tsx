@@ -1,6 +1,6 @@
-import { faCamera, faCrosshairs, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
@@ -15,7 +15,6 @@ import {
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { LibraryItem } from "../../types";
 
@@ -182,75 +181,5 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
         </>
       )}
     </DialogFrame>
-  );
-}
-
-function ArtworkOption({
-  custom,
-  disabled,
-  imageUrl,
-  kind,
-  focus,
-  onAdjustFocus,
-  onReset,
-  onSelect,
-  resetting
-}: {
-  custom: boolean;
-  disabled: boolean;
-  imageUrl: string;
-  kind: ArtworkKind;
-  focus?: ArtworkFocus;
-  onAdjustFocus?: () => void;
-  onReset: () => void;
-  onSelect: (file?: File) => void;
-  resetting: boolean;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const config = artworkConfig[kind];
-  return (
-    <section className={`artworkEditorItem is-${kind}`}>
-      <div className="artworkEditorHeading">
-        <h3>{config.label}</h3>
-        <span>{custom ? "사용자 이미지" : "기본 이미지"}</span>
-      </div>
-      <div className="artworkEditorPreview">
-        {imageUrl ? (
-          <img
-            alt={`${config.label} 미리보기`}
-            src={imageUrl}
-            style={focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined}
-          />
-        ) : <span>이미지 없음</span>}
-      </div>
-      <input
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        onChange={(event) => {
-          onSelect(event.target.files?.[0]);
-          event.currentTarget.value = "";
-        }}
-        ref={inputRef}
-        type="file"
-      />
-      <div className="artworkEditorActions">
-        <ActionButton disabled={disabled} onClick={() => inputRef.current?.click()} size="compact">
-          <FontAwesomeIcon icon={faCamera} />
-          {custom ? "교체" : "업로드"}
-        </ActionButton>
-        {custom && kind === "backdrop" && onAdjustFocus && (
-          <ActionButton disabled={disabled} onClick={onAdjustFocus} size="compact">
-            <FontAwesomeIcon icon={faCrosshairs} />
-            위치 조정
-          </ActionButton>
-        )}
-        {custom && (
-          <ActionButton disabled={disabled} loading={resetting} loadingLabel="복원 중" onClick={onReset} size="compact">
-            <FontAwesomeIcon icon={faRotateLeft} />
-            기본으로 복원
-          </ActionButton>
-        )}
-      </div>
-    </section>
   );
 }

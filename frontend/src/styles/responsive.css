@@ -69,6 +69,17 @@
   :root {
     --sidebar-width: 0px;
   }
+  .modalBackdrop {
+    align-items: center;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .dialogPanel {
+    width: min(680px, 100%);
+    max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 26px 22px;
+    border-radius: 20px;
+    box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
+  }
   .navItem {
     flex: 0 0 auto;
     width: auto;

@@ -29,6 +29,7 @@ export function PosterShelfSkeleton({
   layout = "grid",
   quickProgress = false,
   seasonBadge = false,
+  showAction = false,
   showStatusMetadata = false,
   title
 }: {
@@ -37,6 +38,7 @@ export function PosterShelfSkeleton({
   layout?: "grid" | "rail";
   quickProgress?: boolean;
   seasonBadge?: boolean;
+  showAction?: boolean;
   showStatusMetadata?: boolean;
   title?: string;
 }) {
@@ -68,6 +70,7 @@ export function PosterShelfSkeleton({
             ) : (
               <div className="posterMetaRow"><SkeletonBlock className="posterSkeletonMeta" /></div>
             )}
+            {showAction && <SkeletonBlock className="posterSkeletonAction" />}
           </div>
         ))}
       </div>

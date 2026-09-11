@@ -43,6 +43,7 @@ export function DialogFrame({
   className,
   backLabel = "뒤로가기",
   closeDisabled = false,
+  dismiss = false,
   onBack,
   onClose,
   title
@@ -52,6 +53,7 @@ export function DialogFrame({
   className: string;
   backLabel?: string;
   closeDisabled?: boolean;
+  dismiss?: boolean;
   onBack?: () => void;
   onClose: () => void;
   title: string;
@@ -83,6 +85,10 @@ export function DialogFrame({
     if (closeDisabled || closeRequestedRef.current) return;
     onBack?.();
   }, [closeDisabled, onBack]);
+
+  useEffect(() => {
+    if (dismiss) requestClose();
+  }, [dismiss, requestClose]);
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {

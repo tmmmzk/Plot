@@ -23,12 +23,13 @@ import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
 from django.core import signing
+from django.db.models import Q
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 
 from apps.providers.normalization import normalize_metadata
 
-from .models import MediaItem, TrackingEntry, UserMediaArtwork
+from .models import MediaItem, MediaList, TrackingEntry, UserMediaArtwork
 from .home_luminance import dither_luminance as dither_home_background
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
 IMAGE_PROXY_PREFIX = "/images/proxy/"
 AUTH_POSTER_PREFIX = "/images/auth-posters/"
 HOME_BACKGROUND_PREFIX = "/images/home-background/"
+LIST_COVER_PREFIX = "/images/lists/"
 TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 TMDB_POSTER_PATH_PATTERN = re.compile(r"^/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 IMAGE_URL_FIELDS = {
@@ -186,6 +188,12 @@ def home_background_image_url(revision: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{20}", revision):
         return ""
     return f"{HOME_BACKGROUND_PREFIX}{revision}"
+
+
+def list_cover_image_url(list_id: int, revision: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return ""
+    return f"{LIST_COVER_PREFIX}{list_id}/cover/{revision}"
 
 
 def season_image_url(media_id: int, season_number: int | None, source_url: str) -> str:
@@ -454,6 +462,10 @@ def _home_background_directory(user_id: int) -> Path:
     return _image_root() / "permanent" / "users" / str(user_id) / "home"
 
 
+def _list_cover_directory(user_id: int, list_id: int) -> Path:
+    return _image_root() / "permanent" / "users" / str(user_id) / "lists" / str(list_id)
+
+
 def _auth_poster_directory() -> Path:
     return _image_root() / "permanent" / "auth-posters"
 
@@ -489,7 +501,7 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
     promote_media_image(media_id, "backdrop", backdrop_url)
 
 
-def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
+def _normalize_custom_artwork(content: bytes, kind: str, *, target_size: tuple[int, int] | None = None) -> DownloadedImage:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise ImageSourceError("Invalid custom artwork kind")
     if not content:
@@ -514,7 +526,7 @@ def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
                 normalized = ImageOps.exif_transpose(source)
                 if normalized.mode not in {"RGB", "RGBA"}:
                     normalized = normalized.convert("RGBA" if "transparency" in normalized.info else "RGB")
-                maximum_width, maximum_height = CUSTOM_ARTWORK_SIZES[kind]
+                maximum_width, maximum_height = target_size or CUSTOM_ARTWORK_SIZES[kind]
                 target_aspect = maximum_width / maximum_height
                 width, height = normalized.size
                 source_aspect = width / height
@@ -581,6 +593,48 @@ def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -
     files = _matching_files(_custom_artwork_directory(user_id, media_id), f"{kind}-{revision}")
     if not files:
         raise ImageSourceError("Custom artwork was not found")
+    return StoredImage(files[0], _content_type_for_path(files[0]))
+
+
+def store_list_cover(user_id: int, list_id: int, content: bytes) -> str:
+    image = _normalize_custom_artwork(content, "poster", target_size=(1600, 800))
+    revision = hashlib.sha256(image.content).hexdigest()[:20]
+    directory = _list_cover_directory(user_id, list_id)
+    with _file_lock(f"list-cover:{user_id}:{list_id}"):
+        if not _matching_files(directory, f"cover-{revision}"):
+            _atomic_write(directory, f"cover-{revision}", image)
+    return revision
+
+
+def prune_list_cover(user_id: int, list_id: int) -> None:
+    from django.db import transaction
+
+    directory = _list_cover_directory(user_id, list_id)
+    if not directory.exists():
+        return
+    try:
+        with transaction.atomic():
+            media_list = MediaList.objects.select_for_update().filter(id=list_id, user_id=user_id).first()
+            current = media_list.cover_revision if media_list else ""
+            with _file_lock(f"list-cover:{user_id}:{list_id}"):
+                for path in directory.glob("cover-*.*"):
+                    if not path.is_file() or path.suffix not in VALID_EXTENSIONS:
+                        continue
+                    if current and path.stem == f"cover-{current}":
+                        continue
+                    path.unlink(missing_ok=True)
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
+    except OSError:
+        logger.warning("Could not prune list cover for user %s list %s", user_id, list_id)
+
+
+def _get_list_cover(user_id: int, list_id: int, revision: str) -> StoredImage:
+    files = _matching_files(_list_cover_directory(user_id, list_id), f"cover-{revision}")
+    if not files:
+        raise ImageSourceError("List cover was not found")
     return StoredImage(files[0], _content_type_for_path(files[0]))
 
 
@@ -922,11 +976,10 @@ def auth_poster_image(request: HttpRequest, revision: str) -> HttpResponse:
 def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -> HttpResponse:
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
-    media = (
-        MediaItem.objects.filter(id=media_id, tracking_entries__user=request.user)
-        .distinct()
-        .first()
-    )
+    media = MediaItem.objects.filter(
+        Q(tracking_entries__user=request.user) | Q(list_items__media_list__user=request.user),
+        id=media_id,
+    ).distinct().first()
     if media is None or kind not in {"poster", "backdrop"}:
         return _not_found()
     source = media.poster_url if kind == "poster" else str(_media_metadata(media).get("backdrop_url") or "")
@@ -988,6 +1041,22 @@ def user_home_background_image(request: HttpRequest, revision: str) -> HttpRespo
         return _not_found()
     try:
         image = _get_home_background(request.user.id, revision)
+    except (ImageSourceError, ImageCacheError, OSError):
+        return _not_found()
+    return _serve_image(request, image, permanent=True)
+
+
+@require_GET
+def user_list_cover_image(request: HttpRequest, list_id: int, revision: str) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return _not_found()
+    media_list = MediaList.objects.filter(id=list_id, user=request.user).only("cover_revision").first()
+    if media_list is None or media_list.cover_revision != revision:
+        return _not_found()
+    try:
+        image = _get_list_cover(request.user.id, list_id, revision)
     except (ImageSourceError, ImageCacheError, OSError):
         return _not_found()
     return _serve_image(request, image, permanent=True)

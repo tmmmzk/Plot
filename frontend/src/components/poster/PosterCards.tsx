@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
@@ -125,6 +126,29 @@ export function PosterGrid({
   );
 }
 
+export function PosterButton({
+  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false
+}: {
+  title: string;
+  posterUrl: string;
+  placeholder: string;
+  onOpen: () => void;
+  label?: string;
+  badge?: string;
+  children?: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className="posterCard" onClick={onOpen} type="button">
+      <span className="posterArtwork">
+        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className="posterPlaceholder">{placeholder}</span>}
+        {children}
+      </span>
+      <PosterCardTitle badge={badge} title={title} />
+    </button>
+  );
+}
+
 export function PosterCard({
   item,
   onOpen,
@@ -164,9 +188,10 @@ export function PosterCard({
     ?? lastSeason;
   return (
     <article className="posterCardSlot">
-      <button aria-label={`${item.title}: ${summaryText}`} className="posterCard" onClick={onOpen} type="button">
-        <span className="posterArtwork">
-          {item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}
+      <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)} onOpen={onOpen}
+        label={`${item.title}: ${summaryText}`}
+        badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
+      >
           {(showStatusIcon || showDateMetadata && posterDate) && (
             <span className="posterStatusMetadata">
               {showStatusIcon && <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}><FontAwesomeIcon icon={getStatusIcon(item.status)} /></span>}
@@ -178,12 +203,7 @@ export function PosterCard({
               <span style={{ transform: `scaleX(${progress / 100})` }} />
             </span>
           )}
-        </span>
-        <PosterCardTitle
-          badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
-          title={item.title}
-        />
-      </button>
+      </PosterButton>
       <div
         aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
         className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}

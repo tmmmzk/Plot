@@ -185,6 +185,50 @@ class LibrarySummaryOut(Schema):
     progress_unit: str
 
 
+class MediaListWriteIn(Schema):
+    title: str
+    description: str = ""
+
+
+class MediaListItemsIn(Schema):
+    media_ids: list[int]
+
+
+class MediaListItemOut(Schema):
+    media_id: int
+    entry_id: int | None
+    slug: str
+    title: str
+    subtitle: str
+    media_type: str
+    library_category: str
+    provider_key: str
+    provider_name: str
+    provider_id: str
+    year: int | None
+    poster_url: str
+    external_url: str
+    total: int | None
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class MediaListSummaryOut(Schema):
+    id: int
+    title: str
+    description: str
+    cover_url: str
+    has_custom_cover: bool
+    item_count: int
+
+
+class MediaListOut(MediaListSummaryOut):
+    share_path: str = ""
+    items: list[MediaListItemOut]
+    created_at: datetime
+    updated_at: datetime
+
+
 class SearchResultOut(Schema):
     library_category: str
     classification_basis: str

@@ -461,7 +461,8 @@ button.heroScoreCard.personal:focus-visible {
   aspect-ratio: 5 / 3;
 }
 
-.artworkCropViewport.is-homeBackground {
+.artworkCropViewport.is-homeBackground,
+.artworkCropViewport.is-listCover {
   width: min(620px, 100%, 88dvh);
   aspect-ratio: 16 / 9;
 }
@@ -2428,19 +2429,6 @@ button.heroScoreCard.personal:focus-visible {
 
   .factsSection {
     padding: 22px 20px;
-  }
-
-  .modalBackdrop {
-    align-items: center;
-    padding: calc(20px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) calc(20px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .dialogPanel {
-    width: min(680px, 100%);
-    max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: 26px 22px;
-    border-radius: 20px;
-    box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
   }
 
   .detailSkeletonTitle {

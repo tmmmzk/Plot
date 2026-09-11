@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./app/App";
+import { LoadingSpinner } from "./components/ui";
 import { ApiError } from "./api";
 import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { ToastProvider } from "./components/feedback/Toast";
@@ -21,12 +22,14 @@ const queryClient = new QueryClient({
 });
 
 removeLegacyImageCacheWorker();
+const sharedListMatch = window.location.pathname.match(/^\/shared\/lists\/([^/]+)\/?$/);
+const SharedListScreen = React.lazy(() => import("./features/lists/SharedListScreen"));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <App />
+        {sharedListMatch ? <React.Suspense fallback={<LoadingSpinner label="리스트를 불러오는 중입니다" />}><SharedListScreen token={sharedListMatch[1]} /></React.Suspense> : <App />}
       </ToastProvider>
     </QueryClientProvider>
   </React.StrictMode>

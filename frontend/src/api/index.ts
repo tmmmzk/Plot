@@ -11,6 +11,9 @@ import type {
   LibraryItem,
   LibraryStructuresResponse,
   LibrarySummary,
+  MediaList,
+  MediaListSummary,
+  MediaListWrite,
   MediaStructure,
   MediaType,
   LoginResult,
@@ -41,6 +44,10 @@ import { authenticateWithPasskey } from "../lib/passkeys";
 import type { ArtworkFocus } from "../lib/artwork";
 
 import { ApiError, apiFetch } from "./client";
+
+export function setListSharing(id: number, enabled: boolean): Promise<MediaList> {
+  return apiFetch(`/api/media/lists/${id}/share`, { method: enabled ? "POST" : "DELETE" });
+}
 
 export { ApiError, apiFetch } from "./client";
 
@@ -291,6 +298,72 @@ export function updateAuthPosters(posters: AuthPoster[]): Promise<AuthPoster[]> 
 
 export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> {
   return apiFetch<LibrarySummary[]>("/api/media/library", { signal });
+}
+
+export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]> {
+  return apiFetch<MediaListSummary[]>("/api/media/lists", { signal });
+}
+
+export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}`, { signal });
+}
+
+export function createMediaList(payload: MediaListWrite): Promise<MediaList> {
+  return apiFetch<MediaList>("/api/media/lists", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateMediaList(listId: number, payload: MediaListWrite): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}`, {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function deleteMediaList(listId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/media/lists/${listId}`, { method: "DELETE" });
+}
+
+export function addLibraryMediaToList(listId: number, mediaId: number): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/items/${mediaId}`, { method: "POST" });
+}
+
+export function addCatalogMediaToList(listId: number, result: SearchResult): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/items`, {
+    method: "POST",
+    body: JSON.stringify({
+      library_category: result.library_category ?? "",
+      provider_key: result.provider_key,
+      provider_id: result.provider_id,
+      media_type: result.media_type,
+      title: result.title,
+      subtitle: result.subtitle,
+      year: result.year,
+      poster_url: result.poster_url,
+      external_url: result.external_url,
+      total: result.total,
+      raw: result.raw
+    })
+  });
+}
+
+export function saveMediaListItems(listId: number, mediaIds: number[]): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/items`, {
+    method: "PUT",
+    body: JSON.stringify({ media_ids: mediaIds })
+  });
+}
+
+export function uploadMediaListCover(listId: number, file: File): Promise<MediaList> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/cover`, { method: "POST", body });
+}
+
+export function deleteMediaListCover(listId: number): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/cover`, { method: "DELETE" });
 }
 
 export function getReleaseCalendar(start: string, end: string, signal?: AbortSignal): Promise<ReleaseCalendar> {

@@ -17,7 +17,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
+from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 
 from .api import client_address, reserve_login_attempt
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
@@ -263,6 +263,12 @@ class UserSettingsApiTests(TestCase):
         event = TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload={"from": 1, "to": 2})
         occurred_at = timezone.now() - timedelta(days=1)
         TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=occurred_at)
+        media_list = MediaList.objects.create(
+            user=self.user,
+            title="다시 볼 작품",
+            description="백업할 리스트",
+        )
+        MediaListItem.objects.create(media_list=media_list, media=media, position=0)
 
         exported = self.client.get("/api/auth/data/export")
 
@@ -274,6 +280,8 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         self.assertEqual(len(payload["media"]), 1)
         self.assertEqual(len(payload["trackings"]), 2)
+        self.assertEqual(payload["lists"][0]["title"], "다시 볼 작품")
+        self.assertEqual(payload["lists"][0]["items"], [{"media_ref": "media-1"}])
         self.assertNotIn("email", payload)
         self.assertNotIn("password", exported.content.decode("utf-8"))
 
@@ -292,6 +300,12 @@ class UserSettingsApiTests(TestCase):
             media=untouched_media,
             status="planned",
         )
+        same_title_list = MediaList.objects.create(
+            user=imported_user,
+            title="다시 볼 작품",
+            description="기존 사용자의 리스트",
+        )
+        MediaListItem.objects.create(media_list=same_title_list, media=untouched_media, position=0)
 
         def upload_export():
             return imported_client.post(
@@ -327,6 +341,12 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(imported_preferences.locale, "ja-JP")
         self.assertEqual(imported_preferences.home_sections, [{"key": "recent", "limit": 8}])
         self.assertTrue(TrackingEntry.objects.filter(pk=untouched_entry.pk, status="planned").exists())
+        imported_list = MediaList.objects.get(user=imported_user, backup_id=media_list.backup_id)
+        self.assertEqual(imported_list.description, "백업할 리스트")
+        self.assertEqual(imported_list.items.get().media, imported_entry.media)
+        same_title_list.refresh_from_db()
+        self.assertEqual(same_title_list.description, "기존 사용자의 리스트")
+        self.assertEqual(same_title_list.items.get().media, untouched_media)
 
         reimported = upload_export()
         self.assertEqual(reimported.status_code, 200)
@@ -334,6 +354,8 @@ class UserSettingsApiTests(TestCase):
         imported_entry.refresh_from_db()
         self.assertEqual(imported_entry.episode_watches.count(), 1)
         self.assertEqual(imported_entry.events.count(), 1)
+        self.assertEqual(MediaList.objects.filter(user=imported_user, title="다시 볼 작품").count(), 2)
+        self.assertEqual(MediaList.objects.filter(user=imported_user, backup_id=media_list.backup_id).count(), 1)
 
     def test_user_data_import_rejects_invalid_or_untrusted_files(self):
         invalid = SimpleUploadedFile("invalid.json", b"not-json", content_type="application/json")

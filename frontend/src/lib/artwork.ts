@@ -1,7 +1,8 @@
 export const artworkConfig = {
   poster: { aspect: 2 / 3, height: 2400, label: "포스터", width: 1600 },
   backdrop: { aspect: 5 / 2, height: 1000, label: "배경", width: 2500 },
-  homeBackground: { aspect: 2 / 1, height: 800, label: "홈 배경", width: 1600 }
+  homeBackground: { aspect: 2 / 1, height: 800, label: "홈 배경", width: 1600 },
+  listCover: { aspect: 2 / 1, height: 800, label: "리스트 표지", width: 1600 }
 } as const;
 
 export type ArtworkFocus = { x: number; y: number };
