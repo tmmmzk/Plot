@@ -17,6 +17,28 @@ PROGRESS_UNITS = {
     "boardgame": "play",
 }
 
+ANILIST_GENRE_LABELS_KO = {
+    "Action": "액션",
+    "Adventure": "모험",
+    "Comedy": "코미디",
+    "Drama": "드라마",
+    "Ecchi": "에치",
+    "Fantasy": "판타지",
+    "Hentai": "성인",
+    "Horror": "공포",
+    "Mahou Shoujo": "마법소녀",
+    "Mecha": "메카",
+    "Music": "음악",
+    "Mystery": "미스터리",
+    "Psychological": "심리",
+    "Romance": "로맨스",
+    "Sci-Fi": "SF",
+    "Slice of Life": "일상",
+    "Sports": "스포츠",
+    "Supernatural": "초자연",
+    "Thriller": "스릴러",
+}
+
 
 def clean_text(value: Any) -> str:
     if isinstance(value, dict):
@@ -94,6 +116,10 @@ def string_list(value: Any, *, limit: int = 30) -> list[str]:
         if len(result) >= limit:
             break
     return result
+
+
+def _anilist_genres(value: Any) -> list[str]:
+    return [ANILIST_GENRE_LABELS_KO.get(genre, genre) for genre in string_list(value)]
 
 
 def fuzzy_date(value: Any) -> str:
@@ -299,7 +325,7 @@ def normalize_metadata(
         normalized.update(
             description=clean_text(raw.get("description")) or normalized["description"],
             backdrop_url=str(raw.get("bannerImage") or normalized["backdrop_url"]),
-            genres=string_list(raw.get("genres")) or normalized["genres"],
+            genres=_anilist_genres(raw.get("genres") or normalized["genres"]),
             media_format=str(raw.get("format") or normalized["media_format"]),
             media_status=str(raw.get("status") or normalized["media_status"]),
             source=str(raw.get("source") or normalized["source"]),

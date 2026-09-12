@@ -98,6 +98,18 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["studios"], ["Studio"])
         self.assertEqual(canonical_total("anime", normalized), 24)
 
+    def test_anilist_localizes_genres_and_preserves_unknown_values(self):
+        normalized = normalize_metadata(
+            "anilist",
+            "anime",
+            {"genres": ["Action", "Mahou Shoujo", "Sci-Fi", "New Genre"]},
+        )
+
+        self.assertEqual(normalized["genres"], ["액션", "마법소녀", "SF", "New Genre"])
+
+        saved = normalize_metadata("anilist", "anime", {}, {"genres": ["Drama", "Custom"]})
+        self.assertEqual(saved["genres"], ["드라마", "Custom"])
+
     def test_tmdb_tv_progress_credits_and_runtime(self):
         normalized = normalize_metadata(
             "tmdb",
