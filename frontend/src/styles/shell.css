@@ -327,6 +327,11 @@
   line-height: 1;
 }
 
+.searchScope option {
+  background-color: var(--panel);
+  color: var(--text);
+}
+
 .pageScreen {
   display: grid;
   align-content: start;
