@@ -653,6 +653,15 @@
     gap: 10px;
   }
 
+  .settingsSectionHeading:not(.hasDescription) {
+    align-items: center;
+    flex-direction: row;
+  }
+
+  .settingsSectionHeading.hasDescription > .actionButton {
+    align-self: flex-start;
+  }
+
   .statsPanelsSummary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;

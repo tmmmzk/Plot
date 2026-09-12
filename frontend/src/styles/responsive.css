@@ -339,27 +339,13 @@
   }
 
   .managedUserRow {
-    grid-template-columns: 42px minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: center;
   }
 
   .managedUserAvatar {
     width: 42px;
     height: 42px;
-  }
-
-  .managedUserProtected {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .managedUserRow > .actionButton {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .managedUserSkeletonAction {
-    grid-column: 2;
-    justify-self: start;
   }
 
   .managedUserFormGrid {

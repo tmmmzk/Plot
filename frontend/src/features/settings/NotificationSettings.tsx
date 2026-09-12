@@ -433,9 +433,8 @@ export default function NotificationSettings() {
   return (
     <div className="settingsTabPanel notificationSettings">
       <SettingsSection
-        className="notificationListSection"
         headingActions={(
-          <ActionButton variant="primary" className="notificationAddButton" onClick={openCreate} size="compact">
+          <ActionButton variant="primary" onClick={openCreate} size="compact">
             <FontAwesomeIcon icon={faPlus} />알림 추가
           </ActionButton>
         )}

@@ -193,8 +193,17 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
       <SettingsSection
         className="securitySettings"
         description="인증 앱에서 생성되는 일회용 코드로 계정을 한 번 더 보호합니다."
-        headingActions={status?.totp_enabled && <span className="securityBadge">사용 중</span>}
-        title="2단계 인증"
+        headingActions={status && !status.totp_enabled ? (
+          <ActionButton disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "totp-setup" })} size="compact" variant="primary">
+            인증 앱 설정
+          </ActionButton>
+        ) : undefined}
+        title={(
+          <span className="securitySectionTitle">
+            <span>2단계 인증</span>
+            {status?.totp_enabled && <span className="securityBadge">사용 중</span>}
+          </span>
+        )}
       >
         {securityQuery.isLoading ? <SecuritySummarySkeleton /> : status?.totp_enabled ? (
           <>
@@ -204,20 +213,20 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
               <ActionButton variant="danger" onClick={() => requestAction({ kind: "totp-disable" })}>2단계 인증 끄기</ActionButton>
             </div>
           </>
-        ) : (
-          <div className="securitySectionActions">
-            <ActionButton variant="primary" onClick={() => requestAction({ kind: "totp-setup" })}>인증 앱 설정</ActionButton>
-          </div>
-        )}
+        ) : null}
         {securityQuery.error && <Notice state="error">{securityQuery.error.message}</Notice>}
       </SettingsSection>
 
-      <SettingsSection className="securitySettings" description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다." title="패스키">
-        <div className="securitySectionActions">
-          <ActionButton variant="primary" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })}>
+      <SettingsSection
+        className="securitySettings"
+        description="지문, 얼굴 인식 또는 기기 잠금으로 비밀번호 없이 로그인합니다. 운영 환경에서는 HTTPS가 필요합니다."
+        headingActions={(
+          <ActionButton variant="primary" disabled={securityQuery.isLoading} onClick={() => requestAction({ kind: "passkey-add" })} size="compact">
             패스키 추가
           </ActionButton>
-        </div>
+        )}
+        title="패스키"
+      >
         <div className="passkeyList">
           {securityQuery.isLoading && <PasskeyListSkeleton rows={2} />}
           {status?.passkeys.map((passkey) => (
