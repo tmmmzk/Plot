@@ -14,17 +14,27 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 3
     groups:
+      frontend-security-non-major:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
       react-stack:
+        applies-to: version-updates
         patterns:
           - react
           - react-dom
           - "@types/react"
           - "@types/react-dom"
       vite-stack:
+        applies-to: version-updates
         patterns:
           - vite
           - "@vitejs/plugin-react"
       frontend-non-major:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
@@ -44,7 +54,15 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 3
     groups:
+      backend-security-non-major:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
       backend-non-major:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
@@ -62,7 +80,15 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      actions-security-non-major:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
       actions-non-major:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
@@ -82,6 +108,14 @@ updates:
     open-pull-requests-limit: 3
     cooldown:
       default-days: 7
+    groups:
+      container-images-non-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
     ignore:
       - dependency-name: postgres
         update-types:
@@ -102,6 +136,7 @@ updates:
       default-days: 7
     groups:
       datastore-images-non-major:
+        applies-to: version-updates
         patterns:
           - postgres
           - redis
