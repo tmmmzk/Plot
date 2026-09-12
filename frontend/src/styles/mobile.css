@@ -145,16 +145,15 @@
     right: 12px;
     bottom: auto;
     left: auto;
-    width: auto;
-    min-width: 136px;
-    padding: 5px;
-    border-radius: 15px;
+    width: 168px;
+    padding: 8px;
+    border-radius: 18px;
     transform-origin: right top;
   }
 
   .mobileTopBar .profileFlyout > button {
-    min-height: 40px;
-    border-radius: 11px;
+    min-height: 44px;
+    border-radius: 13px;
   }
 
   .mobileChromeScrim {
