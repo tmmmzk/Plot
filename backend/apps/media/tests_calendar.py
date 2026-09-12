@@ -139,6 +139,34 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(next_release["precision"], "datetime")
         enrich_detail.assert_called_once()
 
+    def test_library_summaries_include_next_release_only_for_in_progress_entries(self):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        paused = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.PAUSED,
+            playthrough=2,
+        )
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="summary-next-episode",
+            episode_number=5,
+            airs_at=timezone.now() + timedelta(days=2),
+        )
+        self.client.force_login(self.user)
+
+        for path in ("/api/media/library", "/api/bootstrap"):
+            response = self.client.get(path)
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            items = payload if isinstance(payload, list) else payload["library"]
+            by_id = {item["id"]: item for item in items}
+            self.assertEqual(by_id[self.entry.id]["next_release"]["episode_number"], 5)
+            self.assertIsNone(by_id[paused.id]["next_release"])
+
     @patch("apps.media.releases.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(

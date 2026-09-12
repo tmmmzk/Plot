@@ -294,11 +294,15 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         record_change_events(entry, before, source="metadata_sync")
 
 
+def _has_active_broadcast_status(metadata: dict[str, Any]) -> bool:
+    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
+    return status in ACTIVE_BROADCAST_STATUSES
+
+
 def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
     if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
         return None
-    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
-    if status not in ACTIVE_BROADCAST_STATUSES:
+    if not _has_active_broadcast_status(metadata):
         return None
 
     events = ReleaseEvent.objects.filter(
@@ -311,11 +315,46 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
     event = events.order_by("airs_at", "id").first()
     if event is None:
         return None
+    return _next_release_event_payload(event)
+
+
+def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
     return {
         "season_number": event.season_number,
         "episode_number": event.episode_number,
         "precision": event.precision,
         "airs_at": event.airs_at,
+    }
+
+
+def next_release_payload_map(
+    entries: list[TrackingEntry],
+    metadata_by_media: dict[int, dict[str, Any]],
+) -> dict[int, dict[str, Any]]:
+    eligible = [
+        entry
+        for entry in entries
+        if entry.status == TrackingEntry.Status.IN_PROGRESS
+        and entry.season_number is None
+        and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
+        and _has_active_broadcast_status(metadata_by_media.get(entry.media_id, {}))
+    ]
+    if not eligible:
+        return {}
+
+    first_by_media: dict[int, ReleaseEvent] = {}
+    events = ReleaseEvent.objects.filter(
+        media_id__in={entry.media_id for entry in eligible},
+        kind=ReleaseEvent.Kind.EPISODE,
+        airs_at__gte=timezone.now(),
+    ).order_by("airs_at", "id")
+    for event in events:
+        first_by_media.setdefault(event.media_id, event)
+
+    return {
+        entry.id: _next_release_event_payload(first_by_media[entry.media_id])
+        for entry in eligible
+        if entry.media_id in first_by_media
     }
 
 
@@ -458,6 +497,8 @@ def library_summary_payload(
     entry: TrackingEntry,
     source_metadata: dict[str, Any] | None = None,
     artwork=_ARTWORK_UNSET,
+    *,
+    next_release: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     media = entry.media
     metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
@@ -496,6 +537,7 @@ def library_summary_payload(
         "duration_minutes": first_int(metadata.get("duration_minutes")),
         "media_status": str(metadata.get("media_status") or ""),
         "release_date": str(metadata.get("release_date") or ""),
+        "next_release": next_release,
         "progress_unit": str(metadata.get("progress_unit") or "item"),
         "library_category": entry.library_category or metadata.get("library_category") or metadata_from_media(media)["library_category"],
     }

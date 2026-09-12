@@ -183,6 +183,7 @@ class LibrarySummaryOut(Schema):
     duration_minutes: int | None
     media_status: str
     release_date: str
+    next_release: NextReleaseOut | None = None
     progress_unit: str
 
 

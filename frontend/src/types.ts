@@ -432,6 +432,7 @@ export type LibrarySummary = Pick<
   | "duration_minutes"
   | "media_status"
   | "release_date"
+  | "next_release"
   | "progress_unit"
 >;
 

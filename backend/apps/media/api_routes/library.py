@@ -25,6 +25,7 @@ from ..api import (
     httpx,
     library_summary_payload,
     metadata_from_media,
+    next_release_payload_map,
     normalize_progress,
     promote_media_images,
     public_image_payload,
@@ -51,12 +52,19 @@ def library(request):
     )
     artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))
     metadata_by_media: dict[int, dict[str, Any]] = {}
-    payloads = []
     for entry in entries:
         if entry.media_id not in metadata_by_media:
             metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
+    next_releases = next_release_payload_map(entries, metadata_by_media)
+    payloads = []
+    for entry in entries:
         source_metadata = metadata_by_media[entry.media_id]
-        payloads.append(library_summary_payload(entry, source_metadata, artworks.get(entry.media_id)))
+        payloads.append(library_summary_payload(
+            entry,
+            source_metadata,
+            artworks.get(entry.media_id),
+            next_release=next_releases.get(entry.id),
+        ))
     return payloads
 
 

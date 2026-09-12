@@ -98,6 +98,7 @@ export function HomeScreen({
           preferences={preferences}
           quickProgress
           seasonTrackingsByMedia={seasonTrackingsByMedia}
+          showNextRelease={section.key === "in_progress"}
           title={getHomeSectionLabel(section.key)}
           onOpenDetail={onOpenDetail}
         />
