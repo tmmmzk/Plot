@@ -108,9 +108,8 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   return (
     <div className="settingsTabPanel">
       <SettingsSection
-        className="managedUsersSettings"
         headingActions={(
-          <ActionButton variant="primary" className="managedUserAddButton" onClick={openCreate} size="compact">
+          <ActionButton variant="primary" onClick={openCreate} size="compact">
             <FontAwesomeIcon icon={faPlus} />사용자 추가
           </ActionButton>
         )}

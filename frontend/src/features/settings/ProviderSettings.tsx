@@ -226,7 +226,6 @@ function ProviderSettingsRow({
           )}
           <Switch
             checked={provider.enabled}
-            className="providerToggle"
             disabled={updatesDisabled}
             label={`${provider.display_name} 활성화`}
             onChange={(event) => runUpdate({ enabled: event.target.checked })}

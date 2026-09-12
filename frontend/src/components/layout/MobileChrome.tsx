@@ -1,12 +1,12 @@
 import {
-  faArrowLeft,
   faBars,
   faCalendarDays,
   faChartSimple,
   faGear,
   faHouse,
   faListUl,
-  faMagnifyingGlass
+  faMagnifyingGlass,
+  faXmark
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
@@ -40,10 +40,12 @@ export function MobileChrome({
 }: MobileChromeProps) {
   const [navigationMounted, setNavigationMounted] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [searchMounted, setSearchMounted] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [mediaType, setMediaType] = useState<MediaType | "">(activeMediaType);
   const navigationCloseTimer = useRef<number | null>(null);
+  const searchCloseTimer = useRef<number | null>(null);
 
   const clearNavigationCloseTimer = useCallback(() => {
     if (navigationCloseTimer.current === null) return;
@@ -70,6 +72,31 @@ export function MobileChrome({
     }, 380);
   }, [clearNavigationCloseTimer, navigationMounted]);
 
+  const clearSearchCloseTimer = useCallback(() => {
+    if (searchCloseTimer.current === null) return;
+    window.clearTimeout(searchCloseTimer.current);
+    searchCloseTimer.current = null;
+  }, []);
+
+  const openSearch = useCallback(() => {
+    clearSearchCloseTimer();
+    if (searchMounted) {
+      setSearchOpen(true);
+      return;
+    }
+    setSearchMounted(true);
+  }, [clearSearchCloseTimer, searchMounted]);
+
+  const closeSearch = useCallback(() => {
+    if (!searchMounted) return;
+    clearSearchCloseTimer();
+    setSearchOpen(false);
+    searchCloseTimer.current = window.setTimeout(() => {
+      setSearchMounted(false);
+      searchCloseTimer.current = null;
+    }, 380);
+  }, [clearSearchCloseTimer, searchMounted]);
+
   useEffect(() => {
     setQuery(initialQuery);
   }, [initialQuery]);
@@ -79,16 +106,11 @@ export function MobileChrome({
   }, [activeMediaType]);
 
   useEffect(() => {
-    if (!navigationMounted) return;
+    if (!navigationMounted && !searchMounted) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previousOverflow; };
-  }, [navigationMounted]);
-
-  useEffect(() => {
-    document.body.classList.toggle("mobileSearchOpen", searchOpen);
-    return () => document.body.classList.remove("mobileSearchOpen");
-  }, [searchOpen]);
+  }, [navigationMounted, searchMounted]);
 
   useEffect(() => {
     if (!navigationMounted) return;
@@ -96,22 +118,31 @@ export function MobileChrome({
     return () => window.cancelAnimationFrame(frame);
   }, [navigationMounted]);
 
-  useEffect(() => () => clearNavigationCloseTimer(), [clearNavigationCloseTimer]);
+  useEffect(() => {
+    if (!searchMounted) return;
+    const frame = window.requestAnimationFrame(() => setSearchOpen(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [searchMounted]);
+
+  useEffect(() => () => {
+    clearNavigationCloseTimer();
+    clearSearchCloseTimer();
+  }, [clearNavigationCloseTimer, clearSearchCloseTimer]);
 
   useEffect(() => {
-    if (!navigationMounted && !searchOpen) return;
+    if (!navigationMounted && !searchMounted) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       closeNavigation();
-      setSearchOpen(false);
+      closeSearch();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [closeNavigation, navigationMounted, searchOpen]);
+  }, [closeNavigation, closeSearch, navigationMounted, searchMounted]);
 
   const navigate = (next: Screen) => {
     closeNavigation();
-    setSearchOpen(false);
+    closeSearch();
     onNavigate(next);
   };
 
@@ -119,60 +150,80 @@ export function MobileChrome({
     event.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) return;
-    setSearchOpen(false);
+    closeSearch();
     onSearch(trimmed, mediaType);
   };
 
   return (
     <div className="mobileChrome">
       <header className="mobileTopBar">
-        {searchOpen ? (
-          <form className="mobileSearchHeaderForm" role="search" onSubmit={submitSearch}>
-            <IconButton className="mobileSearchBack" label="검색 닫기" onClick={() => setSearchOpen(false)}>
-              <FontAwesomeIcon icon={faArrowLeft} />
-            </IconButton>
-            <label className="mobileSearchHeaderInput">
-              <span className="srOnly">작품 검색</span>
-              <FontAwesomeIcon icon={faMagnifyingGlass} />
-              <input
-                autoFocus
-                inputMode="search"
-                placeholder="검색"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-          </form>
-        ) : (
-          <div className="mobileTopBarInner">
-            <IconButton
-              aria-controls="mobile-navigation-drawer"
-              aria-expanded={navigationOpen}
-              className="mobileMenuButton"
-              label={navigationOpen ? "메뉴 닫기" : "메뉴 열기"}
-              onClick={() => {
-                if (navigationOpen) closeNavigation();
-                else openNavigation();
-              }}
-            >
-              <FontAwesomeIcon icon={faBars} />
-            </IconButton>
-            <button className="mobileBrand" onClick={() => navigate({ kind: "home" })} type="button">Plot</button>
-            <IconButton
-              className="mobileTopSearch"
-              label="작품 검색 열기"
-              onClick={() => {
-                closeNavigation();
-                setSearchOpen(true);
-              }}
-            >
-              <FontAwesomeIcon icon={faMagnifyingGlass} />
-            </IconButton>
-            <SidebarProfile avatar={avatar} username={username} />
-          </div>
-        )}
-        {searchOpen && (
-          <section aria-label="검색 범위" className="mobileSearchDock">
+        <div className="mobileTopBarInner">
+          <IconButton
+            aria-controls="mobile-navigation-drawer"
+            aria-expanded={navigationOpen}
+            className="mobileMenuButton"
+            label={navigationOpen ? "메뉴 닫기" : "메뉴 열기"}
+            onClick={() => {
+              if (navigationOpen) closeNavigation();
+              else openNavigation();
+            }}
+          >
+            <FontAwesomeIcon icon={faBars} />
+          </IconButton>
+          <button className="mobileBrand" onClick={() => navigate({ kind: "home" })} type="button">Plot</button>
+          <IconButton
+            aria-controls="mobile-search-panel"
+            aria-expanded={searchOpen}
+            className="mobileTopSearch"
+            label="작품 검색 열기"
+            onClick={() => {
+              closeNavigation();
+              openSearch();
+            }}
+          >
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </IconButton>
+          <SidebarProfile avatar={avatar} username={username} />
+        </div>
+      </header>
+
+      {searchMounted && (
+        <>
+          <button
+            aria-hidden={!searchOpen}
+            aria-label="검색 닫기"
+            className={`mobileSearchScrim${searchOpen ? " isOpen" : ""}`}
+            onClick={closeSearch}
+            tabIndex={-1}
+            type="button"
+          />
+          <section
+            aria-hidden={!searchOpen}
+            aria-label="작품 검색"
+            aria-modal="true"
+            className={`mobileSearchPanel${searchOpen ? " isOpen" : ""}`}
+            id="mobile-search-panel"
+            role="dialog"
+            onTransitionEnd={(event) => {
+              if (!searchOpen && event.currentTarget === event.target && event.propertyName === "transform") {
+                clearSearchCloseTimer();
+                setSearchMounted(false);
+              }
+            }}
+          >
+            <form className="mobileSearchPanelForm" role="search" onSubmit={submitSearch}>
+              <label className="mobileSearchHeaderInput">
+                <span className="srOnly">작품 검색</span>
+                <FontAwesomeIcon icon={faMagnifyingGlass} />
+                <input
+                  autoFocus
+                  inputMode="search"
+                  placeholder="검색"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+            </form>
             <div aria-label="검색 분야" className="mobileSearchScopeRail" role="group">
               <button aria-pressed={mediaType === ""} onClick={() => setMediaType("")} type="button">전체</button>
               {mediaTypes.map((type) => (
@@ -187,8 +238,8 @@ export function MobileChrome({
               ))}
             </div>
           </section>
-        )}
-      </header>
+        </>
+      )}
 
       {navigationMounted && (
         <>
@@ -212,6 +263,12 @@ export function MobileChrome({
               }
             }}
           >
+            <header className="mobileNavigationHeader">
+              <strong>Plot</strong>
+              <IconButton className="mobileNavigationClose" label="메뉴 닫기" onClick={closeNavigation}>
+                <FontAwesomeIcon icon={faXmark} />
+              </IconButton>
+            </header>
             <nav aria-label="라이브러리 분류" className="mobileLibraryNavigation">
               <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
                 <FontAwesomeIcon icon={faHouse} />

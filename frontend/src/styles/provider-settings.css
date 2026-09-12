@@ -30,6 +30,7 @@
 
 .providerIdentity {
   display: grid;
+  flex: 1 1 auto;
   gap: var(--space-half);
   min-width: 0;
   transition: opacity var(--motion-hover) var(--ease-ui);
@@ -116,22 +117,6 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-1);
-}
-
-@media (max-width: 720px) {
-  .providerRow header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .providerIdentity,
-  .providerHeaderActions {
-    width: 100%;
-  }
-
-  .providerToggle {
-    margin-left: auto;
-  }
 }
 
 @media (max-width: 460px) {

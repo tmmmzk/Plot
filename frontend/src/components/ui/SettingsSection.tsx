@@ -8,10 +8,11 @@ type SettingsSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
 
 export function SettingsSection({ children, className = "", description, headingActions, title, ...props }: SettingsSectionProps) {
   const classes = ["settingsSection", className].filter(Boolean).join(" ");
+  const headingClasses = ["settingsSectionHeading", description ? "hasDescription" : ""].filter(Boolean).join(" ");
   return (
     <section className={classes} {...props}>
       {title && (
-        <div className="settingsSectionHeading">
+        <div className={headingClasses}>
           {description ? (
             <div className="settingsSectionHeadingCopy">
               <h2>{title}</h2>
