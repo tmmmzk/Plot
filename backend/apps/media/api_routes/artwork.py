@@ -10,6 +10,7 @@ from ..api import (
     TrackingEntry,
     UserMediaArtwork,
     django_auth,
+    ensure_entry_artwork_point_color,
     entry_payload,
     get_object_or_404,
     transaction,
@@ -75,7 +76,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
     if len(content) > maximum_bytes:
         raise HttpError(400, "이미지는 15MB 이하여야 합니다")
     try:
-        revision = store_custom_artwork(request.user.id, entry.media_id, kind, content)
+        revision, point_color = store_custom_artwork(request.user.id, entry.media_id, kind, content)
     except ImageSourceError as exc:
         messages = {
             "Image is empty": "빈 이미지 파일은 사용할 수 없습니다",
@@ -91,8 +92,10 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
         media=entry.media,
     )
     revision_field = f"{kind}_revision"
+    color_field = f"{kind}_point_color"
     setattr(artwork, revision_field, revision)
-    update_fields = [revision_field, "updated_at"]
+    setattr(artwork, color_field, point_color)
+    update_fields = [revision_field, color_field, "updated_at"]
     if kind == "backdrop":
         artwork.backdrop_focus_x = focus_x
         artwork.backdrop_focus_y = focus_y
@@ -101,6 +104,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
     transaction.on_commit(
         lambda: prune_custom_artwork(request.user.id, entry.media_id, kind, keep_revision=revision)
     )
+    artwork = ensure_entry_artwork_point_color(entry, artwork)
     return entry_payload(entry, artwork)
 
 
@@ -142,10 +146,12 @@ def delete_library_artwork(request, entry_id: int, kind: str):
     )
     if artwork is not None:
         revision_field = f"{kind}_revision"
+        color_field = f"{kind}_point_color"
         setattr(artwork, revision_field, "")
+        setattr(artwork, color_field, "")
         other_field = "backdrop_revision" if kind == "poster" else "poster_revision"
         if getattr(artwork, other_field):
-            update_fields = [revision_field, "updated_at"]
+            update_fields = [revision_field, color_field, "updated_at"]
             if kind == "backdrop":
                 artwork.backdrop_focus_x = 0.5
                 artwork.backdrop_focus_y = 0.5
@@ -155,4 +161,5 @@ def delete_library_artwork(request, entry_id: int, kind: str):
             artwork.delete()
             artwork = None
     transaction.on_commit(lambda: prune_custom_artwork(request.user.id, entry.media_id, kind))
+    artwork = ensure_entry_artwork_point_color(entry, artwork)
     return entry_payload(entry, artwork)

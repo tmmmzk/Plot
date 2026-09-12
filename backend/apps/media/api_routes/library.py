@@ -17,6 +17,7 @@ from ..api import (
     create_initial_tv_season,
     create_tracking_entry,
     django_auth,
+    ensure_entry_artwork_point_color,
     empty_structure,
     entry_payload,
     get_object_or_404,
@@ -112,7 +113,8 @@ def library_detail_by_slug(request, media_type: str, slug: str):
         raise Http404("Library item not found")
     media_api.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
-    return entry_payload(entry)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
 
 
 @router.get("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
@@ -124,7 +126,8 @@ def library_detail(request, entry_id: int):
     )
     media_api.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
-    return entry_payload(entry)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
 
 
 @router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=django_auth)
@@ -140,9 +143,8 @@ def library_structure(request, entry_id: int, group: str = ""):
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
 
 
-@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
-def refresh_library_item(request, entry_id: int):
+def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     entry = get_object_or_404(
         TrackingEntry.objects.select_for_update().select_related("media"),
         id=entry_id,
@@ -187,12 +189,18 @@ def refresh_library_item(request, entry_id: int):
             record_change_events(user_entry, before, source="metadata_refresh")
         entry.refresh_from_db()
     sync_entry_total(entry)
-    return entry_payload(entry)
+    return entry
 
 
-@router.post("/library", response=LibraryItemOut, auth=django_auth)
+@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
+def refresh_library_item(request, entry_id: int):
+    entry = _refresh_library_item(request, entry_id)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
+
+
 @transaction.atomic
-def add_to_library(request, payload: AddLibraryItemIn):
+def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     media = upsert_media_from_add_payload(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
     if media.media_type == MediaItem.MediaType.TV:
@@ -213,4 +221,11 @@ def add_to_library(request, payload: AddLibraryItemIn):
             backdrop,
         )
     )
-    return entry_payload(entry)
+    return entry
+
+
+@router.post("/library", response=LibraryItemOut, auth=django_auth)
+def add_to_library(request, payload: AddLibraryItemIn):
+    entry = _add_to_library(request, payload)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)

@@ -1150,6 +1150,23 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
         self.assertEqual(response.json()["metadata"]["page_count"], 275)
 
+    @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
+    @patch("apps.media.api.fetch_provider_detail", return_value={})
+    def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):
+        response = self.client.get(
+            "/api/media/catalog/detail",
+            {
+                "provider_key": "open-library",
+                "provider_id": "/works/OL2W",
+                "media_type": "book",
+                "poster_url": "/images/proxy/signed-poster",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["artwork_point_color"], "#336699")
+        point_color.assert_called_once_with("/images/proxy/signed-poster")
+
     @patch("apps.media.api.fetch_character_detail")
     def test_character_detail_returns_provider_profile(self, fetch_character_detail):
         ProviderConfig.objects.update_or_create(

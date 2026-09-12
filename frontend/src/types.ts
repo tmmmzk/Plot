@@ -235,6 +235,7 @@ export type SearchResult = {
 export type CatalogDetail = {
   raw: Record<string, unknown>;
   metadata: MediaMetadata;
+  artwork_point_color: string;
 };
 
 export type SearchProblem = {
@@ -386,6 +387,7 @@ export type LibraryItem = {
   updated_at: string;
   release_year: number | null;
   poster_url: string;
+  artwork_point_color: string;
   external_url: string;
   provider: string;
   provider_id: string;

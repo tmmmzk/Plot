@@ -182,8 +182,8 @@
   min-height: 23px;
   padding: var(--space-half) var(--space-1);
   border-radius: var(--radius-pill);
-  background: var(--genre-background, color-mix(in srgb, var(--genre) 12%, var(--background)));
-  color: var(--genre-foreground, var(--accent-strong));
+  background: color-mix(in srgb, var(--genre) 12%, var(--background));
+  color: var(--accent-strong);
   font-size: var(--font-size-label);
   font-weight: 600;
   line-height: 1;
@@ -194,9 +194,19 @@
   color: var(--muted);
 }
 
+.genreList.hasPointColor span:not(.skeletonBlock):not(.genreOverflow) {
+  background: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
+  color: color-mix(in srgb, var(--genre-point-color) 52%, var(--text));
+}
+
 :root[data-theme="dark"] .genreList span:not(.skeletonBlock):not(.genreOverflow) {
-  background: var(--genre-dark-background, var(--surface-subtle));
-  color: var(--genre-dark-foreground, var(--muted));
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .genreList.hasPointColor span:not(.skeletonBlock):not(.genreOverflow) {
+  background: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
+  color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
 
 .synopsisPreview {

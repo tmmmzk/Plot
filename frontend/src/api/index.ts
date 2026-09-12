@@ -489,12 +489,13 @@ export function clearSearchCache(): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>("/api/media/search/cache", { method: "DELETE" });
 }
 
-export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal): Promise<CatalogDetail> {
+export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type" | "poster_url">, signal?: AbortSignal): Promise<CatalogDetail> {
   const params = new URLSearchParams({
     provider_key: result.provider_key,
     provider_id: result.provider_id,
     media_type: result.media_type
   });
+  if (result.poster_url) params.set("poster_url", result.poster_url);
   return apiFetch<CatalogDetail>(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 

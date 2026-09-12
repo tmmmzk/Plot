@@ -27,6 +27,7 @@ from ..api import (
 from . import router
 from apps.providers.classification import classify
 from apps.providers.normalization import national_library_creators
+from ..images import remote_artwork_point_color
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
@@ -125,7 +126,7 @@ def character_detail(
 
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
-def catalog_detail(request, provider_key: str, provider_id: str, media_type: str):
+def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
     if media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
@@ -138,6 +139,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     return {
         "raw": raw,
         "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
+        "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }
 
 

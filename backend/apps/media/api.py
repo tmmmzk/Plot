@@ -68,6 +68,8 @@ from .images import (
     ImageSourceError,
     clear_proxy_image_cache,
     custom_artwork_image_url,
+    ensure_custom_artwork_point_color,
+    ensure_media_point_color,
     is_proxy_image_url,
     media_image_url,
     normalize_remote_image_url,
@@ -75,6 +77,7 @@ from .images import (
     public_image_payload,
     public_image_url,
     season_image_url,
+    source_revision,
     unwrap_proxy_image_url,
 )
 from .models import (
@@ -170,6 +173,7 @@ def needs_detail_enrichment(media: MediaItem) -> bool:
 def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if not detail:
         return
+    previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
     metadata = media.metadata or {}
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     merged_raw = {**raw, **detail}
@@ -230,8 +234,16 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:
+        if poster_url != media.poster_url:
+            media.poster_point_color = ""
+            media.poster_point_color_revision = ""
+            update_fields.extend(["poster_point_color", "poster_point_color_revision"])
         media.poster_url = poster_url
         update_fields.append("poster_url")
+    if str(normalized.get("backdrop_url") or "") != previous_backdrop_url:
+        media.backdrop_point_color = ""
+        media.backdrop_point_color_revision = ""
+        update_fields.extend(["backdrop_point_color", "backdrop_point_color_revision"])
     if title:
         media.title = title
         update_fields.append("title")
@@ -323,21 +335,65 @@ def _entry_artwork(entry: TrackingEntry, artwork):
     return UserMediaArtwork.objects.filter(user_id=entry.user_id, media_id=entry.media_id).first()
 
 
-def _resolved_artwork_urls(
+def _stored_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    revision_field = f"{kind}_point_color_revision"
+    if getattr(media, revision_field) != source_revision(source):
+        return ""
+    return getattr(media, f"{kind}_point_color")
+
+
+def _resolved_artwork(
     entry: TrackingEntry,
     source_metadata: dict[str, Any],
     artwork,
-) -> tuple[str, str]:
+) -> tuple[str, str, str]:
     media = entry.media
     poster_url = media_image_url(media.id, "poster", media.poster_url)
     backdrop_source = str(source_metadata.get("backdrop_url") or "")
     backdrop_url = media_image_url(media.id, "backdrop", backdrop_source) if backdrop_source else ""
+    poster_point_color = _stored_media_point_color(media, "poster", media.poster_url)
+    backdrop_point_color = _stored_media_point_color(media, "backdrop", backdrop_source)
+    custom_poster = False
+    custom_backdrop = False
     if artwork is not None:
         if artwork.poster_revision:
             poster_url = custom_artwork_image_url(media.id, "poster", artwork.poster_revision)
+            custom_poster = bool(poster_url)
         if artwork.backdrop_revision:
             backdrop_url = custom_artwork_image_url(media.id, "backdrop", artwork.backdrop_revision)
-    return poster_url, backdrop_url
+            custom_backdrop = bool(backdrop_url)
+    if poster_url:
+        if custom_poster:
+            point_color = artwork.poster_point_color
+        else:
+            point_color = poster_point_color
+    elif backdrop_url:
+        if custom_backdrop:
+            point_color = artwork.backdrop_point_color
+        else:
+            point_color = backdrop_point_color
+    else:
+        point_color = ""
+    return poster_url, backdrop_url, point_color
+
+
+def ensure_entry_artwork_point_color(entry: TrackingEntry, artwork=_ARTWORK_UNSET):
+    artwork = _entry_artwork(entry, artwork)
+    if artwork is not None and artwork.poster_revision:
+        ensure_custom_artwork_point_color(artwork, "poster")
+    elif entry.media.poster_url:
+        ensure_media_point_color(entry.media, "poster", entry.media.poster_url)
+    else:
+        backdrop_source = str(metadata_from_media(entry.media).get("backdrop_url") or "")
+        if artwork is not None and artwork.backdrop_revision:
+            ensure_custom_artwork_point_color(artwork, "backdrop")
+        elif backdrop_source:
+            ensure_media_point_color(entry.media, "backdrop", backdrop_source)
+    return artwork
 
 
 def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
@@ -346,7 +402,11 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
     source_metadata = metadata_from_media(media)
     media_metadata = public_image_payload(source_metadata)
     artwork = _entry_artwork(entry, artwork)
-    poster_url, backdrop_url = _resolved_artwork_urls(entry, source_metadata, artwork)
+    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
+        entry,
+        source_metadata,
+        artwork,
+    )
     next_release = next_release_payload(entry, source_metadata)
     media_metadata["backdrop_url"] = backdrop_url
     return {
@@ -375,6 +435,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
         "poster_url": poster_url,
+        "artwork_point_color": artwork_point_color,
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
@@ -401,7 +462,7 @@ def library_summary_payload(
     media = entry.media
     metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
     artwork = _entry_artwork(entry, artwork)
-    poster_url, _ = _resolved_artwork_urls(entry, metadata, artwork)
+    poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -443,7 +504,7 @@ def library_summary_payload(
 def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
     artwork = _entry_artwork(entry, artwork)
-    poster_url, _ = _resolved_artwork_urls(entry, summary_metadata_from_media(media), artwork)
+    poster_url, _, _ = _resolved_artwork(entry, summary_metadata_from_media(media), artwork)
     return {
         "id": event.id,
         "entry_id": entry.id,

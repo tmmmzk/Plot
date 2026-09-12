@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import atexit
+import colorsys
 import fcntl
 import hashlib
 import io
 import ipaddress
 import logging
+import math
 import os
 import re
 import shutil
@@ -23,6 +25,7 @@ import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
 from django.core import signing
+from django.core.cache import cache
 from django.db.models import Q
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
@@ -35,6 +38,8 @@ from .home_luminance import dither_luminance as dither_home_background
 logger = logging.getLogger(__name__)
 
 IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
+POINT_COLOR_CACHE_PREFIX = "media-point-color:v1"
+POINT_COLOR_FAILURE_CACHE_SECONDS = 300
 IMAGE_PROXY_PREFIX = "/images/proxy/"
 AUTH_POSTER_PREFIX = "/images/auth-posters/"
 HOME_BACKGROUND_PREFIX = "/images/home-background/"
@@ -89,6 +94,7 @@ class DownloadedImage:
     content: bytes
     content_type: str
     extension: str
+    point_color: str = ""
 
 
 @dataclass(frozen=True)
@@ -474,6 +480,210 @@ def _persistent_stem(kind: str, source_url: str) -> str:
     return f"{kind}-{source_revision(source_url)}"
 
 
+def artwork_point_color(image: Image.Image) -> str:
+    sample = image.resize((64, 64), Image.Resampling.LANCZOS).convert("RGBA")
+    buckets = [{"weight": 0.0, "saturation": 0.0} for _ in range(24)]
+    visible = 0
+    chromatic = 0
+    for red, green, blue, alpha in sample.getdata():
+        if alpha < 128:
+            continue
+        visible += 1
+        red /= 255
+        green /= 255
+        blue /= 255
+        maximum = max(red, green, blue)
+        minimum = min(red, green, blue)
+        delta = maximum - minimum
+        lightness = (maximum + minimum) / 2
+        if delta < 0.04 or lightness < 0.08 or lightness > 0.92:
+            continue
+        saturation = delta / (1 - abs(2 * lightness - 1))
+        if saturation < 0.12:
+            continue
+        chromatic += 1
+        hue = colorsys.rgb_to_hsv(red, green, blue)[0] * 360
+        bucket = buckets[math.floor(hue / 15 + 0.5) % len(buckets)]
+        weight = 0.75 + saturation * 0.25
+        bucket["weight"] += weight
+        bucket["saturation"] += saturation * weight
+
+    if not visible or chromatic / visible < 0.12:
+        return "#808080"
+
+    def at(index: int) -> dict[str, float]:
+        return buckets[index % len(buckets)]
+
+    dominant = max(
+        range(len(buckets)),
+        key=lambda index: at(index)["weight"] + 0.5 * (at(index - 1)["weight"] + at(index + 1)["weight"]),
+    )
+    weight = 0.0
+    hue = 0.0
+    saturation = 0.0
+    for offset in (-1, 0, 1):
+        bucket = at(dominant + offset)
+        weight += bucket["weight"]
+        hue += (dominant + offset) * 15 * bucket["weight"]
+        saturation += bucket["saturation"]
+
+    hue = math.floor(hue / weight + 0.5) % 360
+    saturation = math.floor(min(55, saturation / weight * 100) + 0.5)
+    red, green, blue = colorsys.hls_to_rgb(hue / 360, 0.5, saturation / 100)
+    components = (math.floor(value * 255 + 0.5) for value in (red, green, blue))
+    return "#" + "".join(f"{component:02x}" for component in components)
+
+
+def _point_color_cache_key(source_url: str) -> str:
+    return f"{POINT_COLOR_CACHE_PREFIX}:{source_revision(source_url)}"
+
+
+def _cached_point_color(source_url: str) -> str | None:
+    try:
+        value = cache.get(_point_color_cache_key(source_url))
+    except Exception:
+        return None
+    if value == "":
+        return value
+    if isinstance(value, str) and re.fullmatch(r"#[0-9a-f]{6}", value, re.IGNORECASE):
+        return value
+    return None
+
+
+def _cache_point_color(source_url: str, point_color: str) -> None:
+    timeout = (
+        settings.PLOT_IMAGE_PROXY_CACHE_SECONDS
+        if point_color
+        else POINT_COLOR_FAILURE_CACHE_SECONDS
+    )
+    try:
+        cache.set(_point_color_cache_key(source_url), point_color, timeout=timeout)
+    except Exception:
+        return
+
+
+def _point_color_from_path(path: Path) -> str:
+    try:
+        with Image.open(path) as image:
+            image.draft("RGB", (64, 64))
+            return artwork_point_color(image)
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError):
+        return ""
+
+
+def _persist_media_point_color(
+    media: MediaItem,
+    kind: str,
+    source_url: str,
+    path: Path | None = None,
+    *,
+    point_color: str = "",
+) -> None:
+    if kind not in {"poster", "backdrop"}:
+        return
+    revision = source_revision(source_url)
+    color_field = f"{kind}_point_color"
+    revision_field = f"{color_field}_revision"
+    if getattr(media, revision_field) == revision and getattr(media, color_field):
+        return
+    if not point_color and path is not None:
+        point_color = _point_color_from_path(path)
+    _cache_point_color(source_url, point_color)
+    if not point_color:
+        return
+
+    updated = MediaItem.objects.filter(id=media.id).update(
+        **{color_field: point_color, revision_field: revision},
+    )
+    if updated:
+        setattr(media, color_field, point_color)
+        setattr(media, revision_field, revision)
+
+
+def _persist_custom_artwork_point_color(
+    artwork: UserMediaArtwork,
+    kind: str,
+    revision: str,
+    path: Path,
+) -> None:
+    color_field = f"{kind}_point_color"
+    if getattr(artwork, color_field):
+        return
+    point_color = _point_color_from_path(path)
+    if not point_color:
+        return
+
+    updated = UserMediaArtwork.objects.filter(
+        id=artwork.id,
+        **{f"{kind}_revision": revision},
+    ).update(**{color_field: point_color})
+    if updated:
+        setattr(artwork, color_field, point_color)
+
+
+def ensure_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    revision = source_revision(source)
+    color_field = f"{kind}_point_color"
+    if not revision or kind not in {"poster", "backdrop"}:
+        return ""
+    if getattr(media, f"{color_field}_revision") == revision and getattr(media, color_field):
+        return getattr(media, color_field)
+    cached = _cached_point_color(source)
+    if cached is not None:
+        if cached:
+            _persist_media_point_color(media, kind, source, point_color=cached)
+        return cached
+    try:
+        image = _get_persistent_image(media.id, kind, source)
+    except (ImageSourceError, ImageFetchError, ImageCacheError, OSError):
+        _cache_point_color(source, "")
+        return ""
+    if image.matches_source:
+        _persist_media_point_color(media, kind, source, image.path)
+    return getattr(media, color_field)
+
+
+def ensure_custom_artwork_point_color(artwork: UserMediaArtwork, kind: str) -> str:
+    if kind not in CUSTOM_ARTWORK_KINDS:
+        return ""
+    color_field = f"{kind}_point_color"
+    revision = getattr(artwork, f"{kind}_revision", "")
+    if not revision:
+        return ""
+    if getattr(artwork, color_field):
+        return getattr(artwork, color_field)
+    try:
+        image = _get_custom_artwork(artwork.user_id, artwork.media_id, kind, revision)
+    except (ImageSourceError, ImageCacheError, OSError):
+        return ""
+    _persist_custom_artwork_point_color(artwork, kind, revision, image.path)
+    return getattr(artwork, color_field)
+
+
+def remote_artwork_point_color(source_url: str) -> str:
+    if not is_proxy_image_url(source_url):
+        return ""
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    cached = _cached_point_color(source)
+    if cached is not None:
+        return cached
+    try:
+        image = _get_proxy_image(source)
+    except (ImageFetchError, ImageCacheError, OSError):
+        _cache_point_color(source, "")
+        return ""
+    point_color = _point_color_from_path(image.path)
+    _cache_point_color(source, point_color)
+    return point_color
+
+
 def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:
     try:
         source = unwrap_proxy_image_url(source_url)
@@ -501,7 +711,13 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
     promote_media_image(media_id, "backdrop", backdrop_url)
 
 
-def _normalize_custom_artwork(content: bytes, kind: str, *, target_size: tuple[int, int] | None = None) -> DownloadedImage:
+def _normalize_custom_artwork(
+    content: bytes,
+    kind: str,
+    *,
+    target_size: tuple[int, int] | None = None,
+    calculate_point_color: bool = False,
+) -> DownloadedImage:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise ImageSourceError("Invalid custom artwork kind")
     if not content:
@@ -545,6 +761,7 @@ def _normalize_custom_artwork(content: bytes, kind: str, *, target_size: tuple[i
                     resample=Image.Resampling.LANCZOS,
                     reducing_gap=3.0,
                 )
+                point_color = artwork_point_color(output_image) if calculate_point_color else ""
                 output = io.BytesIO()
                 output_image.save(output, format="WEBP", quality=95, method=6)
     except ImageSourceError:
@@ -552,17 +769,17 @@ def _normalize_custom_artwork(content: bytes, kind: str, *, target_size: tuple[i
     except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError) as exc:
         raise ImageSourceError("Image could not be decoded") from exc
 
-    return DownloadedImage(output.getvalue(), "image/webp", ".webp")
+    return DownloadedImage(output.getvalue(), "image/webp", ".webp", point_color)
 
 
-def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> str:
-    image = _normalize_custom_artwork(content, kind)
+def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> tuple[str, str]:
+    image = _normalize_custom_artwork(content, kind, calculate_point_color=True)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _custom_artwork_directory(user_id, media_id)
     with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
         if not _matching_files(directory, f"{kind}-{revision}"):
             _atomic_write(directory, f"{kind}-{revision}", image)
-    return revision
+    return revision, image.point_color
 
 
 def prune_custom_artwork(user_id: int, media_id: int, kind: str, keep_revision: str = "") -> None:

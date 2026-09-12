@@ -48,7 +48,7 @@ export function CatalogDetailScreen({
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);
   const detailQuery = useQuery({
-    queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type],
+    queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type, result.poster_url],
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
     staleTime: mediaClientCacheTtl(result.metadata),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
@@ -95,6 +95,7 @@ export function CatalogDetailScreen({
             </ActionButton>
           </>
         )}
+        artworkPointColor={isSeasonDetail ? undefined : detailQuery.data?.artwork_point_color}
         metadata={displayMetadata}
         originalTitle={result.subtitle}
         posterUrl={selectedSeason?.poster_url || result.poster_url}

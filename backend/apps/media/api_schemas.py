@@ -109,6 +109,7 @@ class LibraryItemOut(Schema):
     updated_at: datetime
     release_year: int | None
     poster_url: str
+    artwork_point_color: str = ""
     external_url: str
     provider: str
     provider_id: str
@@ -267,6 +268,7 @@ class SearchResponseOut(Schema):
 class CatalogDetailOut(Schema):
     raw: dict[str, Any]
     metadata: dict[str, Any]
+    artwork_point_color: str = ""
 
 
 class StructureGroupOut(Schema):
