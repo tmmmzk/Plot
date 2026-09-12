@@ -16,8 +16,9 @@
 @media (max-width: 720px) {
   :root {
     --mobile-topbar-height: calc(56px + env(safe-area-inset-top, 0px));
-    --mobile-search-dock-height: 50px;
     --mobile-page-gutter: 20px;
+    --mobile-chrome-background: rgb(var(--chrome-rgb) / 0.86);
+    --mobile-chrome-backdrop: blur(28px) saturate(125%);
   }
 
   html {
@@ -44,11 +45,6 @@
     min-height: 100dvh;
     margin-left: 0;
     padding-top: var(--mobile-topbar-height);
-    transition: padding-top var(--motion-control) var(--ease-ui);
-  }
-
-  body.mobileSearchOpen .workspace {
-    padding-top: calc(var(--mobile-topbar-height) + var(--mobile-search-dock-height));
   }
 
   .mobileTopBar {
@@ -58,14 +54,9 @@
     height: var(--mobile-topbar-height);
     padding-top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
-    background: rgb(var(--chrome-rgb) / 0.84);
-    backdrop-filter: blur(28px) saturate(125%);
-    -webkit-backdrop-filter: blur(28px) saturate(125%);
-    transition: height var(--motion-control) var(--ease-ui);
-  }
-
-  body.mobileSearchOpen .mobileTopBar {
-    height: calc(var(--mobile-topbar-height) + var(--mobile-search-dock-height));
+    background: var(--mobile-chrome-background);
+    backdrop-filter: var(--mobile-chrome-backdrop);
+    -webkit-backdrop-filter: var(--mobile-chrome-backdrop);
   }
 
   .mobileTopBarInner {
@@ -93,8 +84,7 @@
   }
 
   .mobileMenuButton,
-  .mobileTopSearch,
-  .mobileSearchBack {
+  .mobileTopSearch {
     display: grid;
     width: 44px;
     height: 44px;
@@ -112,7 +102,7 @@
     font-size: 18px;
   }
 
-  .mobileSearchBack {
+  .mobileTopSearch {
     background: transparent;
   }
 
@@ -130,7 +120,13 @@
     min-height: 44px;
     padding: 0;
     place-items: center;
-    border-radius: 14px;
+    border-radius: var(--radius-circle);
+    background: transparent;
+  }
+
+  .mobileTopBar .profileTrigger:hover,
+  .mobileTopBar .profileTrigger[aria-expanded="true"] {
+    background: transparent;
   }
 
   .mobileTopBar .profileTrigger .userAvatar {
@@ -149,14 +145,22 @@
     right: 12px;
     bottom: auto;
     left: auto;
-    width: min(220px, calc(100vw - 24px));
+    width: auto;
+    min-width: 136px;
+    padding: 5px;
+    border-radius: 15px;
     transform-origin: right top;
+  }
+
+  .mobileTopBar .profileFlyout > button {
+    min-height: 40px;
+    border-radius: 11px;
   }
 
   .mobileChromeScrim {
     position: fixed;
-    inset: var(--mobile-topbar-height) 0 0;
-    z-index: 150;
+    inset: 0;
+    z-index: 190;
     width: 100%;
     padding: 0;
     border: 0;
@@ -173,14 +177,13 @@
 
   .mobileNavigationDrawer {
     position: fixed;
-    inset: var(--mobile-topbar-height) auto 0 0;
-    z-index: 160;
+    inset: 0 auto 0 0;
+    z-index: 200;
     display: flex;
     flex-direction: column;
     width: min(312px, calc(100vw - 56px));
     overflow-y: auto;
-    padding: 22px 18px calc(24px + env(safe-area-inset-bottom, 0px));
-    border-right: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     border-radius: 0 var(--radius-large) var(--radius-large) 0;
     background: rgb(var(--chrome-rgb) / 0.96);
     box-shadow: none;
@@ -195,6 +198,35 @@
   .mobileNavigationDrawer.isOpen {
     pointer-events: auto;
     transform: translateX(0);
+  }
+
+  .mobileNavigationHeader {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    min-height: 56px;
+    margin-bottom: 12px;
+  }
+
+  .mobileNavigationHeader .mobileNavigationClose {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--text);
+    font-size: 18px;
+  }
+
+  .mobileNavigationHeader > strong {
+    padding-inline: 4px;
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
   }
 
   .mobileLibraryNavigation,
@@ -217,16 +249,15 @@
   .mobileLibraryNavigation button,
   .mobileUtilityNavigation button {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
     min-width: 0;
-    width: calc(100% - 8px);
-    min-height: 40px;
-    padding: 0 10px;
-    justify-self: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: transparent;
     color: var(--text);
     font-size: 14px;
@@ -243,8 +274,8 @@
 
   .mobileLibraryNavigation button > svg,
   .mobileUtilityNavigation button > svg {
-    width: 18px;
-    justify-self: center;
+    width: 17px;
+    justify-self: start;
     color: var(--icon-muted);
   }
 
@@ -269,8 +300,12 @@
   }
 
   .mobileLibraryNavigation .mobileLibraryNavigationSubItem {
-    min-height: 38px;
+    min-height: 36px;
     font-size: 13px;
+  }
+
+  .mobileLibraryNavigation > button:first-child {
+    margin-bottom: 13px;
   }
 
   .mobileLibraryBranch {
@@ -283,14 +318,51 @@
     border-bottom-left-radius: 4px;
   }
 
-  .mobileSearchHeaderForm {
+  .mobileSearchScrim {
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    padding: 0;
+    border: 0;
+    background: var(--overlay);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-surface) var(--ease-ui);
+  }
+
+  .mobileSearchScrim.isOpen {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobileSearchPanel {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 200;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 14px;
+    border-radius: 0 0 var(--radius-large) var(--radius-large);
+    background: var(--mobile-chrome-background);
+    backdrop-filter: var(--mobile-chrome-backdrop);
+    -webkit-backdrop-filter: var(--mobile-chrome-backdrop);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-100%);
+    transition:
+      opacity var(--motion-control) var(--ease-ui),
+      transform var(--motion-surface) var(--ease-ui);
+    will-change: transform;
+  }
+
+  .mobileSearchPanel.isOpen {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .mobileSearchPanelForm {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
     align-items: center;
-    gap: 4px;
-    height: 56px;
-    padding: 0 12px 0 8px;
-    animation: contentReveal var(--motion-control) var(--ease-ui) both;
+    padding: 0 8px;
   }
 
   .mobileSearchHeaderInput {
@@ -302,7 +374,7 @@
     height: 44px;
     padding: 0 13px;
     border-radius: 16px;
-    background: rgb(var(--panel-rgb) / 0.78);
+    background: var(--panel);
     border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
     box-shadow: none;
   }
@@ -328,31 +400,13 @@
     opacity: 1;
   }
 
-  .mobileSearchDock {
-    position: absolute;
-    inset: var(--mobile-topbar-height) 0 auto;
-    height: var(--mobile-search-dock-height);
-    padding: 7px 0;
-    background: transparent;
-    opacity: 0;
-    transform: translateY(-8px);
-    transition:
-      opacity var(--motion-control) var(--ease-ui),
-      transform var(--motion-control) var(--ease-ui);
-  }
-
-  body.mobileSearchOpen .mobileSearchDock {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   .mobileSearchScopeRail {
     display: flex;
     align-items: center;
     gap: 8px;
     overflow-x: auto;
-    padding: 0 var(--mobile-page-gutter);
-    scroll-padding-inline: var(--mobile-page-gutter);
+    padding: 10px 8px 0;
+    scroll-padding-inline: 8px;
     scrollbar-width: none;
   }
 
@@ -740,13 +794,6 @@
 }
 
 @media (max-width: 360px) {
-  .mobileLibraryNavigation button,
-  .mobileUtilityNavigation button {
-    grid-template-columns: 26px minmax(0, 1fr) auto;
-    gap: 7px;
-    padding-inline: 10px;
-  }
-
   .posterRail > .posterCardSlot {
     flex-basis: 150px;
   }
