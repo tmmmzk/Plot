@@ -4,6 +4,8 @@ from .models import (
     EpisodeWatch,
     MediaExternalId,
     MediaItem,
+    MediaList,
+    MediaListItem,
     MediaStructureSnapshot,
     ReleaseEvent,
     ReleaseScheduleSync,
@@ -16,6 +18,13 @@ from .models import (
 class MediaExternalIdInline(admin.TabularInline):
     model = MediaExternalId
     extra = 0
+
+
+class MediaListItemInline(admin.TabularInline):
+    model = MediaListItem
+    extra = 0
+    ordering = ("position",)
+    raw_id_fields = ("media",)
 
 
 @admin.register(MediaItem)
@@ -31,6 +40,13 @@ class MediaStructureSnapshotAdmin(admin.ModelAdmin):
     list_display = ("media", "group_key", "revision", "refreshed_at")
     list_filter = ("media__media_type", "media__primary_provider")
     search_fields = ("media__title", "media__primary_provider_id", "group_key")
+
+
+@admin.register(MediaList)
+class MediaListAdmin(admin.ModelAdmin):
+    list_display = ("title", "user", "updated_at")
+    search_fields = ("title", "description", "user__username")
+    inlines = [MediaListItemInline]
 
 
 @admin.register(ReleaseEvent)
@@ -62,7 +78,15 @@ class TrackingEventAdmin(admin.ModelAdmin):
 
 @admin.register(UserMediaArtwork)
 class UserMediaArtworkAdmin(admin.ModelAdmin):
-    list_display = ("user", "media", "poster_revision", "backdrop_revision", "updated_at")
+    list_display = (
+        "user",
+        "media",
+        "poster_revision",
+        "backdrop_revision",
+        "backdrop_focus_x",
+        "backdrop_focus_y",
+        "updated_at",
+    )
     search_fields = ("user__username", "media__title")
 
 

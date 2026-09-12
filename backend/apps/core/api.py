@@ -366,8 +366,10 @@ def auth_posters(request):
             poster_urls.append(auth_poster_image_url(poster.poster_path))
         except ImageSourceError:
             continue
-    etag = f'"{hashlib.sha256("|".join(poster_urls).encode()).hexdigest()}"'
-    response = JsonResponse({"posters": poster_urls})
+    registration_open = settings.PLOT_ALLOW_REGISTRATION or not User.objects.exists()
+    etag_value = "|".join([str(int(registration_open)), *poster_urls])
+    etag = f'"{hashlib.sha256(etag_value.encode()).hexdigest()}"'
+    response = JsonResponse({"posters": poster_urls, "registration_open": registration_open})
     response["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     response["ETag"] = etag
     response["X-Content-Type-Options"] = "nosniff"

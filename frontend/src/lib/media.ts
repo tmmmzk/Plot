@@ -105,7 +105,15 @@ export const mediaFormatLabels: Record<string, string> = {
   MUSIC: "뮤직",
   MANGA: "만화",
   NOVEL: "소설",
-  ONE_SHOT: "단편"
+  ONE_SHOT: "단편",
+  "Main Game": "본편",
+  "DLC Addon": "DLC",
+  Expansion: "확장팩",
+  "Standalone Expansion": "독립 확장팩",
+  Bundle: "번들",
+  Remake: "리메이크",
+  Remaster: "리마스터",
+  Port: "이식판"
 };
 
 export const mediaStatusLabels: Record<string, string> = {
@@ -174,7 +182,7 @@ export const emptyMediaMetadata: MediaMetadata = {
 
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
-    counts[type.value] = library.filter((item) => item.media_type === type.value).length;
+    counts[type.value] = library.filter((item) => (item.library_category || item.media_type) === type.value).length;
     return counts;
   }, {});
 }
@@ -190,7 +198,7 @@ export function getHomeSectionItems(library: LibrarySummary[], section: HomeSect
   if (section.key === "highly_rated") {
     return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
   }
-  return byUpdated(library.filter((item) => item.media_type === section.key));
+  return byUpdated(library.filter((item) => (item.library_category || item.media_type) === section.key));
 }
 
 export function getHomeSectionLabel(key: HomeSectionKey) {
@@ -224,7 +232,8 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) };
   if (!detail) return merged;
   const textKeys: Array<keyof MediaMetadata> = [
-    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit"
+    "description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit", "library_category", "classification_basis",
+    "publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"
   ];
   const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "characters", "creators", "publishers", "platforms"];
   textKeys.forEach((key) => {
@@ -236,7 +245,7 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   });
   const numberKeys: Array<keyof MediaMetadata> = [
     "average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count",
-    "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count"
+    "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count", "score_scale"
   ];
   numberKeys.forEach((key) => {
     if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number;
@@ -257,6 +266,45 @@ export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetada
 
 export function getMediaTypeLabel(mediaType: string) {
   return mediaTypeLabels[mediaType as MediaType] ?? mediaType;
+}
+
+export function getSearchResultSummary(
+  result: SearchResult,
+  searchCategory: MediaType | "",
+  showProvider = false
+): string {
+  const { metadata } = result;
+  const category = result.library_category || result.media_type;
+  const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase();
+  const title = compact(result.title);
+  const edition = metadata.edition_statement?.trim() || "";
+  let volume = metadata.volume_label?.trim() || "";
+  const volumeNumber = volume.match(/^(\d+)\s*권?$/);
+  if (volumeNumber) {
+    const number = Number(volumeNumber[1]);
+    volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`;
+  }
+  const details = [
+    /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
+    volume,
+    metadata.edition_title,
+    result.provider_key === "igdb" && metadata.media_format !== "Main Game"
+      ? mediaFormatLabels[metadata.media_format] : "",
+    result.subtitle,
+  ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));
+  const parts = [
+    category !== searchCategory ? getMediaTypeLabel(category) : "",
+    ...details,
+    result.year ? String(result.year) : "",
+    showProvider ? result.provider_name || result.provider_key : "",
+  ];
+  const seen = new Set<string>();
+  return parts.filter((value) => {
+    const key = compact(value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((value) => value.trim()).join(" · ");
 }
 
 export function getStatusLabel(status: string) {
@@ -287,7 +335,7 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
 }
 
 export function isRefreshableProvider(provider: string) {
-  return ["anilist", "tmdb", "open-library", "igdb", "yes24"].includes(provider);
+  return ["anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"].includes(provider);
 }
 
 export function getRelationLabel(relation: string) {
@@ -426,13 +474,14 @@ export function formatHours(hours: number) {
   return `${formatHourValue(hours)}시간`;
 }
 
-export function normalizeCommunityScore(score: number | null) {
+export function normalizeCommunityScore(score: number | null, scale?: number) {
   if (score === null) return null;
+  if (scale && scale > 0) return score * 10 / scale;
   return score > 10 ? score / 10 : score;
 }
 
-export function formatAverageScore(score: number | null) {
-  const normalized = normalizeCommunityScore(score);
+export function formatAverageScore(score: number | null, scale?: number) {
+  const normalized = normalizeCommunityScore(score, scale);
   return normalized === null ? "" : `${normalized.toFixed(1)} / 10`;
 }
 
@@ -458,7 +507,13 @@ export function getDetailRows(
   },
   { includeAverageScore = true }: { includeAverageScore?: boolean } = {}
 ): Array<[string, string]> {
-  const common: Array<[string, string]> = [["타입", getMediaTypeLabel(item.media_type)]];
+  const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.library_category || item.media_type)]];
+  for (const [label, value] of [
+    ["매체", item.publication_format], ["판사항", item.edition_statement], ["권차", item.volume_label],
+    ["총서", item.series_title], ["에디션", item.edition_title]
+  ]) {
+    if (value) common.push([label!, value]);
+  }
   let rows: Array<[string, string]> = [];
 
   if (item.media_type === "book") {
@@ -469,7 +524,19 @@ export function getDetailRows(
       ["페이지", item.page_count !== null ? `${item.page_count}` : item.total !== null ? `${item.total}` : ""],
       ["ISBN", item.isbn],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format]
+      ["형식", [item.edition_statement, item.publication_format, "도서", "book"].includes(item.media_format) ? "" : mediaFormatLabels[item.media_format] ?? item.media_format]
+    ];
+  } else if (item.media_type === "manga" || item.media_type === "comic") {
+    rows = [
+      ["출간 시작", item.release_date || (item.release_year ? `${item.release_year}` : "")],
+      ["출간 종료", item.end_date],
+      ["연재 상태", item.media_status === "RELEASING" ? "연재 중" : item.media_status === "NOT_YET_RELEASED" ? "출간 예정" : mediaStatusLabels[item.media_status] ?? item.media_status],
+      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
+      ["챕터", item.chapter_count !== null ? `${item.chapter_count}` : ""],
+      ["권", item.volume_count !== null ? `${item.volume_count}` : ""],
+      ["저자", item.creators.join(", ")],
+      ["언어", formatMediaLanguage(item.language, item.provider)],
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else if (item.media_type === "game") {
     rows = [
@@ -478,7 +545,7 @@ export function getDetailRows(
       ["개발사", item.studios.join(", ")],
       ["배급사", item.publishers.join(", ")],
       ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else if (item.media_type === "movie") {
     rows = [
@@ -488,7 +555,7 @@ export function getDetailRows(
       ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""],
       ["제작사", item.studios.join(", ")],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   } else {
     rows = [
@@ -505,7 +572,7 @@ export function getDetailRows(
       ["제작사", item.studios.join(", ")],
       ["제작자", item.creators.join(", ")],
       ["언어", formatMediaLanguage(item.language, item.provider)],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score) : ""]
+      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
     ];
   }
 

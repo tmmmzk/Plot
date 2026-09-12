@@ -246,7 +246,7 @@
 }
 
 .trackingForm textarea.formControl {
-  min-height: 120px;
+  min-height: 104px;
 }
 
 .trackingMediaSummary {
@@ -1525,7 +1525,6 @@
 .trackingScoreRepeatRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-column: 1 / -1;
   gap: 16px;
 }
 

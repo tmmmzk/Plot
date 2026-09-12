@@ -210,11 +210,14 @@ export type AuthPoster = {
 
 export type AuthPosterManifest = {
   posters: string[];
+  registration_open: boolean;
 };
 
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
 
 export type SearchResult = {
+  library_category?: string;
+  classification_basis?: string;
   provider_key: string;
   provider_name: string;
   provider_id: string;
@@ -232,6 +235,7 @@ export type SearchResult = {
 export type CatalogDetail = {
   raw: Record<string, unknown>;
   metadata: MediaMetadata;
+  artwork_point_color: string;
 };
 
 export type SearchProblem = {
@@ -241,6 +245,7 @@ export type SearchProblem = {
 };
 
 export type SearchResponse = {
+  pagination: { page: number; total_pages: number | null; has_next: boolean };
   results: SearchResult[];
   problems: SearchProblem[];
 };
@@ -312,8 +317,19 @@ export type CharacterDetail = {
 };
 
 export type MediaMetadata = {
+  publication_format?: string;
+  edition_statement?: string;
+  volume_label?: string;
+  series_title?: string;
+  edition_title?: string;
+  availability_status?: string;
+  library_category?: string;
+  classification_basis?: string;
+  score_scale?: number;
   description: string;
   backdrop_url: string;
+  backdrop_focus_x?: number;
+  backdrop_focus_y?: number;
   genres: string[];
   media_format: string;
   media_status: string;
@@ -371,6 +387,7 @@ export type LibraryItem = {
   updated_at: string;
   release_year: number | null;
   poster_url: string;
+  artwork_point_color: string;
   external_url: string;
   provider: string;
   provider_id: string;
@@ -391,6 +408,7 @@ export type LibrarySummary = Pick<
   | "slug"
   | "title"
   | "media_type"
+  | "library_category"
   | "status"
   | "progress"
   | "total"
@@ -414,8 +432,36 @@ export type LibrarySummary = Pick<
   | "duration_minutes"
   | "media_status"
   | "release_date"
+  | "next_release"
   | "progress_unit"
 >;
+
+export type MediaListItem = SearchResult & {
+  media_id: number;
+  entry_id: number | null;
+  slug: string;
+};
+
+export type MediaListSummary = {
+  id: number;
+  title: string;
+  description: string;
+  cover_url: string;
+  has_custom_cover: boolean;
+  item_count: number;
+};
+
+export type MediaList = MediaListSummary & {
+  share_path: string;
+  items: MediaListItem[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type MediaListWrite = {
+  title: string;
+  description: string;
+};
 
 export type AppBootstrap = {
   user: User;
@@ -534,6 +580,7 @@ export type LibraryStructuresResponse = {
 };
 
 export type TrackingFields = {
+  library_category?: string;
   status: string;
   progress: number;
   total: number | null;

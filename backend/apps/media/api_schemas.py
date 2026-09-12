@@ -78,6 +78,16 @@ class NextReleaseOut(Schema):
 
 
 class LibraryItemOut(Schema):
+    publication_format: str = ""
+    edition_statement: str = ""
+    volume_label: str = ""
+    series_title: str = ""
+    edition_title: str = ""
+    availability_status: str = ""
+    isbn_identifiers: list[str] = []
+    library_category: str
+    classification_basis: str = "unknown"
+    score_scale: int = 10
     id: int
     media_id: int
     slug: str
@@ -99,6 +109,7 @@ class LibraryItemOut(Schema):
     updated_at: datetime
     release_year: int | None
     poster_url: str
+    artwork_point_color: str = ""
     external_url: str
     provider: str
     provider_id: str
@@ -108,6 +119,8 @@ class LibraryItemOut(Schema):
     season_poster_url: str
     has_custom_poster: bool = False
     has_custom_backdrop: bool = False
+    backdrop_focus_x: float = 0.5
+    backdrop_focus_y: float = 0.5
     description: str
     backdrop_url: str
     genres: list[str]
@@ -141,6 +154,7 @@ class LibraryItemOut(Schema):
 
 
 class LibrarySummaryOut(Schema):
+    library_category: str
     id: int
     media_id: int
     slug: str
@@ -169,10 +183,57 @@ class LibrarySummaryOut(Schema):
     duration_minutes: int | None
     media_status: str
     release_date: str
+    next_release: NextReleaseOut | None = None
     progress_unit: str
 
 
+class MediaListWriteIn(Schema):
+    title: str
+    description: str = ""
+
+
+class MediaListItemsIn(Schema):
+    media_ids: list[int]
+
+
+class MediaListItemOut(Schema):
+    media_id: int
+    entry_id: int | None
+    slug: str
+    title: str
+    subtitle: str
+    media_type: str
+    library_category: str
+    provider_key: str
+    provider_name: str
+    provider_id: str
+    year: int | None
+    poster_url: str
+    external_url: str
+    total: int | None
+    raw: dict[str, Any]
+    metadata: dict[str, Any]
+
+
+class MediaListSummaryOut(Schema):
+    id: int
+    title: str
+    description: str
+    cover_url: str
+    has_custom_cover: bool
+    item_count: int
+
+
+class MediaListOut(MediaListSummaryOut):
+    share_path: str = ""
+    items: list[MediaListItemOut]
+    created_at: datetime
+    updated_at: datetime
+
+
 class SearchResultOut(Schema):
+    library_category: str
+    classification_basis: str
     provider_key: str
     provider_name: str
     provider_id: str
@@ -193,7 +254,14 @@ class SearchProblemOut(Schema):
     message: str
 
 
+class SearchPaginationOut(Schema):
+    page: int
+    total_pages: int | None = None
+    has_next: bool
+
+
 class SearchResponseOut(Schema):
+    pagination: SearchPaginationOut
     results: list[SearchResultOut]
     problems: list[SearchProblemOut]
 
@@ -201,6 +269,7 @@ class SearchResponseOut(Schema):
 class CatalogDetailOut(Schema):
     raw: dict[str, Any]
     metadata: dict[str, Any]
+    artwork_point_color: str = ""
 
 
 class StructureGroupOut(Schema):

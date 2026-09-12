@@ -36,7 +36,7 @@ BUILTIN_PROVIDERS = (
         key="kakao-books",
         display_name="Kakao Books",
         media_types=("book",),
-        capabilities=("search", "metadata"),
+        capabilities=("search", "metadata", "details"),
         default_settings={"locale": "ko-KR"},
     ),
     ProviderDefinition(
@@ -57,7 +57,7 @@ BUILTIN_PROVIDERS = (
         key="national-library-korea",
         display_name="국립중앙도서관",
         media_types=("book",),
-        capabilities=("search", "metadata"),
+        capabilities=("search", "metadata", "details"),
         default_settings={"locale": "ko-KR"},
     ),
 )

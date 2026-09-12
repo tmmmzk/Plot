@@ -1,24 +1,33 @@
-import { faCamera, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { deleteLibraryArtwork, uploadLibraryArtwork } from "../../api";
+import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
-import { artworkConfig, artworkSelectionError } from "../../lib/artwork";
+import { BackdropFocusStage } from "../../components/artwork/BackdropFocusStage";
+import {
+  artworkConfig,
+  artworkFocusCoordinate,
+  artworkSelectionError,
+  defaultArtworkFocus,
+  type ArtworkFocus
+} from "../../lib/artwork";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { LibraryItem } from "../../types";
 
 type ArtworkKind = "poster" | "backdrop";
 type CropTarget = { file: File; kind: ArtworkKind };
+type UploadTarget = CropTarget & { focus?: ArtworkFocus };
+type FocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
 
 export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [cropTarget, setCropTarget] = useState<CropTarget>();
+  const [focusTarget, setFocusTarget] = useState<FocusTarget>();
   const [selectionError, setSelectionError] = useState("");
   const [cropProcessing, setCropProcessing] = useState(false);
 
@@ -27,11 +36,20 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
     void invalidateTrackingQueries(queryClient, updated.media_id);
   };
   const uploadMutation = useMutation({
-    mutationFn: ({ file, kind }: CropTarget) => uploadLibraryArtwork(item.id, kind, file),
+    mutationFn: ({ file, focus, kind }: UploadTarget) => uploadLibraryArtwork(item.id, kind, file, focus),
     onSuccess: (updated, variables) => {
       applyUpdatedItem(updated);
       setCropTarget(undefined);
+      setFocusTarget(undefined);
       showToast(`${artworkConfig[variables.kind].label} 이미지를 변경했습니다`);
+    }
+  });
+  const focusMutation = useMutation({
+    mutationFn: (focus: ArtworkFocus) => updateLibraryBackdropFocus(item.id, focus),
+    onSuccess: (updated) => {
+      applyUpdatedItem(updated);
+      setFocusTarget(undefined);
+      showToast("배경 표시 위치를 변경했습니다");
     }
   });
   const resetMutation = useMutation({
@@ -47,32 +65,85 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
     setSelectionError("");
     resetMutation.reset();
     uploadMutation.reset();
+    focusMutation.reset();
     const validationError = artworkSelectionError(file);
     if (validationError) {
       setSelectionError(validationError);
       return;
     }
+    setFocusTarget(undefined);
     setCropTarget({ file, kind });
   };
 
-  const busy = cropProcessing || uploadMutation.isPending || resetMutation.isPending;
+  const cancelAdjustment = () => {
+    setCropTarget(undefined);
+    setFocusTarget(undefined);
+  };
+  const goBack = () => {
+    if (focusTarget) {
+      setFocusTarget(undefined);
+      return;
+    }
+    setCropTarget(undefined);
+  };
+  const adjustExistingBackdrop = () => {
+    focusMutation.reset();
+    setFocusTarget({
+      imageUrl: item.backdrop_url,
+      initialFocus: {
+        x: artworkFocusCoordinate(item.backdrop_focus_x),
+        y: artworkFocusCoordinate(item.backdrop_focus_y)
+      }
+    });
+  };
+  const saveBackdropFocus = async (focus: ArtworkFocus) => {
+    if (!focusTarget) return;
+    if (focusTarget.file) {
+      await uploadMutation.mutateAsync({ file: focusTarget.file, focus, kind: "backdrop" });
+      return;
+    }
+    await focusMutation.mutateAsync(focus);
+  };
+
+  const busy = cropProcessing || uploadMutation.isPending || focusMutation.isPending || resetMutation.isPending;
+  const title = focusTarget
+    ? "배경 위치 조정"
+    : cropTarget ? `${artworkConfig[cropTarget.kind].label} 자르기` : "이미지 변경";
   return (
     <DialogFrame
       className="mediaArtworkDialog"
       closeDisabled={busy}
-      onBack={cropTarget ? () => setCropTarget(undefined) : undefined}
+      onBack={focusTarget || cropTarget ? goBack : undefined}
       onClose={onClose}
-      title={cropTarget ? `${artworkConfig[cropTarget.kind].label} 자르기` : "이미지 변경"}
+      title={title}
     >
-      {cropTarget ? (
+      {focusTarget ? (
+        <BackdropFocusStage
+          busy={uploadMutation.isPending || focusMutation.isPending}
+          error={uploadMutation.error?.message || focusMutation.error?.message}
+          file={focusTarget.file}
+          imageUrl={focusTarget.imageUrl}
+          initialFocus={focusTarget.initialFocus}
+          onCancel={cancelAdjustment}
+          onSave={saveBackdropFocus}
+        />
+      ) : cropTarget ? (
         <ArtworkCropStage
-          error={uploadMutation.error?.message}
+          error={cropTarget.kind === "poster" ? uploadMutation.error?.message : undefined}
           file={cropTarget.file}
           kind={cropTarget.kind}
-          saving={uploadMutation.isPending}
+          saveLabel={cropTarget.kind === "backdrop" ? "다음" : undefined}
+          saving={cropTarget.kind === "poster" && uploadMutation.isPending}
+          savingLabel={cropTarget.kind === "backdrop" ? "이미지 준비 중" : undefined}
           onProcessingChange={setCropProcessing}
-          onCancel={() => setCropTarget(undefined)}
-          onSave={(file) => uploadMutation.mutateAsync({ file, kind: cropTarget.kind }).then(() => undefined)}
+          onCancel={cancelAdjustment}
+          onSave={(file) => {
+            if (cropTarget.kind === "backdrop") {
+              setFocusTarget({ file, initialFocus: defaultArtworkFocus });
+              return Promise.resolve();
+            }
+            return uploadMutation.mutateAsync({ file, kind: cropTarget.kind }).then(() => undefined);
+          }}
         />
       ) : (
         <>
@@ -92,6 +163,11 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
               kind="backdrop"
               resetting={resetMutation.isPending && resetMutation.variables === "backdrop"}
               disabled={busy}
+              focus={{
+                x: artworkFocusCoordinate(item.backdrop_focus_x),
+                y: artworkFocusCoordinate(item.backdrop_focus_y)
+              }}
+              onAdjustFocus={adjustExistingBackdrop}
               onReset={() => resetMutation.mutate("backdrop")}
               onSelect={(file) => selectFile("backdrop", file)}
             />
@@ -105,59 +181,5 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
         </>
       )}
     </DialogFrame>
-  );
-}
-
-function ArtworkOption({
-  custom,
-  disabled,
-  imageUrl,
-  kind,
-  onReset,
-  onSelect,
-  resetting
-}: {
-  custom: boolean;
-  disabled: boolean;
-  imageUrl: string;
-  kind: ArtworkKind;
-  onReset: () => void;
-  onSelect: (file?: File) => void;
-  resetting: boolean;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const config = artworkConfig[kind];
-  return (
-    <section className={`artworkEditorItem is-${kind}`}>
-      <div className="artworkEditorHeading">
-        <h3>{config.label}</h3>
-        <span>{custom ? "사용자 이미지" : "기본 이미지"}</span>
-      </div>
-      <div className="artworkEditorPreview">
-        {imageUrl ? <img alt={`${config.label} 미리보기`} src={imageUrl} /> : <span>이미지 없음</span>}
-      </div>
-      <input
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        onChange={(event) => {
-          onSelect(event.target.files?.[0]);
-          event.currentTarget.value = "";
-        }}
-        ref={inputRef}
-        type="file"
-      />
-      <div className="artworkEditorActions">
-        <ActionButton disabled={disabled} onClick={() => inputRef.current?.click()} size="compact">
-          <FontAwesomeIcon icon={faCamera} />
-          {custom ? "교체" : "업로드"}
-        </ActionButton>
-        {custom && (
-          <ActionButton disabled={disabled} loading={resetting} loadingLabel="복원 중" onClick={onReset} size="compact">
-            <FontAwesomeIcon icon={faRotateLeft} />
-            기본으로 복원
-          </ActionButton>
-        )}
-      </div>
-    </section>
   );
 }

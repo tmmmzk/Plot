@@ -17,7 +17,7 @@ from apps.media.images import (
     public_image_url,
 )
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult
+from apps.providers.search import ProviderSearchResult, ProviderSearchResults
 
 from .models import AuthPoster
 
@@ -91,7 +91,7 @@ class AuthPosterApiTests(TestCase):
 
     @patch("apps.core.admin_api.search_provider_cached")
     def test_search_is_staff_only_and_uses_validated_same_origin_preview(self, search):
-        search.return_value = [
+        search.return_value = ProviderSearchResults([
             ProviderSearchResult(
                 provider_key="tmdb",
                 provider_name="TMDB",
@@ -111,7 +111,7 @@ class AuthPosterApiTests(TestCase):
                 poster_url="https://image.tmdb.org/t/p/w500/invalid.svg",
                 raw={"poster_path": "/invalid.svg"},
             ),
-        ]
+        ])
 
         self.assertEqual(Client().get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 401)
         self.assertEqual(self.user_client.get("/api/admin/auth-posters/search", {"query": "example"}).status_code, 403)
@@ -150,8 +150,9 @@ class AuthPosterApiTests(TestCase):
         public_response = Client().get("/api/auth/posters")
         manifest = public_response.json()
         self.assertEqual(public_response.status_code, 200)
-        self.assertEqual(set(manifest), {"posters"})
+        self.assertEqual(set(manifest), {"posters", "registration_open"})
         self.assertEqual(manifest["posters"], [auth_poster_image_url("/example-poster.jpg")])
+        self.assertFalse(manifest["registration_open"])
         self.assertNotIn("image.tmdb.org", public_response.content.decode())
         self.assertIn("public", public_response["Cache-Control"])
         self.assertIn("ETag", public_response)
@@ -160,6 +161,21 @@ class AuthPosterApiTests(TestCase):
             HTTP_IF_NONE_MATCH=public_response["ETag"],
         )
         self.assertEqual(conditional_response.status_code, 304)
+
+    @override_settings(PLOT_ALLOW_REGISTRATION=False)
+    def test_public_manifest_reports_registration_state(self):
+        User.objects.all().delete()
+        bootstrap_response = Client().get("/api/auth/posters")
+        self.assertTrue(bootstrap_response.json()["registration_open"])
+
+        User.objects.create_user(username="first-user", password="Strong-pass-123!")
+        closed_response = Client().get("/api/auth/posters")
+        self.assertFalse(closed_response.json()["registration_open"])
+        self.assertNotEqual(bootstrap_response["ETag"], closed_response["ETag"])
+
+        with self.settings(PLOT_ALLOW_REGISTRATION=True):
+            open_response = Client().get("/api/auth/posters")
+        self.assertTrue(open_response.json()["registration_open"])
 
     @patch("apps.core.admin_api.popular_tmdb_cached")
     def test_ranking_returns_balanced_validated_tmdb_candidates(self, popular):

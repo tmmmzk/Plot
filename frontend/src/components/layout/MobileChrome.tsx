@@ -5,6 +5,7 @@ import {
   faChartSimple,
   faGear,
   faHouse,
+  faListUl,
   faMagnifyingGlass
 } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -247,6 +248,10 @@ export function MobileChrome({
               ))}
             </nav>
             <nav aria-label="기타 화면" className="mobileUtilityNavigation">
+              <button aria-current={screen.kind === "lists" ? "page" : undefined} onClick={() => navigate({ kind: "lists" })} type="button">
+                <FontAwesomeIcon icon={faListUl} />
+                <span>리스트</span>
+              </button>
               <button aria-current={screen.kind === "calendar" ? "page" : undefined} onClick={() => navigate({ kind: "calendar" })} type="button">
                 <FontAwesomeIcon icon={faCalendarDays} />
                 <span>캘린더</span>

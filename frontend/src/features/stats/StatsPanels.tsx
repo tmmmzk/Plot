@@ -104,7 +104,7 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
     () => scoredItems
-      .filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType)
+      .filter((item) => mediaType === ALL_MEDIA_TYPES || (item.library_category || item.media_type) === mediaType)
       .sort((left, right) => {
         const scoreDifference = (right.score ?? 0) - (left.score ?? 0);
         if (scoreDifference) return scoreDifference;
@@ -170,7 +170,7 @@ export function MonthlyRecordTimeline({
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const groups = useMemo(
     () => buildMonthlyGroups(
-      completedEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || item.media_type === mediaType),
+      completedEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || (item.library_category || item.media_type) === mediaType),
       preferences
     ),
     [completedEntries, mediaType, preferences]
@@ -334,7 +334,7 @@ function Poster({ item }: { item: LibrarySummary }) {
     <img alt="" className="statsPanelsPoster" loading="lazy" src={item.poster_url} />
   ) : (
     <span aria-hidden="true" className="statsPanelsPoster statsPanelsPosterFallback">
-      {(mediaTypeLabels[item.media_type] ?? item.media_type).slice(0, 2)}
+      {(mediaTypeLabels[item.library_category || item.media_type] ?? item.media_type).slice(0, 2)}
     </span>
   );
 }
@@ -353,7 +353,7 @@ function RankingList({ getMediaTypeLabel, items }: { getMediaTypeLabel: (mediaTy
               <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
               <TrackingBadges item={item} />
             </div>
-            <span>{getMediaTypeLabel(item.media_type)}</span>
+            <span>{getMediaTypeLabel(item.library_category || item.media_type)}</span>
           </div>
           <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
             {item.score?.toFixed(1)}
@@ -400,7 +400,7 @@ function formatPlaythroughSuffix(item: LibrarySummary, tvOnly = false) {
 
 function collectMediaTypes(items: LibrarySummary[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
-  const available = [...new Set(items.map((item) => item.media_type).filter(Boolean))];
+  const available = [...new Set(items.map((item) => item.library_category || item.media_type).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);

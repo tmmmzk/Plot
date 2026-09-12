@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
@@ -10,7 +11,15 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
 
-from apps.media.models import EpisodeWatch, MediaExternalId, MediaItem, TrackingEntry, TrackingEvent
+from apps.media.models import (
+    EpisodeWatch,
+    MediaExternalId,
+    MediaItem,
+    MediaList,
+    MediaListItem,
+    TrackingEntry,
+    TrackingEvent,
+)
 from apps.providers.search_sources import validate_search_sources
 
 from .models import UserPreferences, get_user_preferences
@@ -21,6 +30,8 @@ DATA_EXPORT_VERSION = 1
 MAX_MEDIA_ITEMS = 50_000
 MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
+MAX_MEDIA_LISTS = 10_000
+MAX_MEDIA_LIST_ITEMS = 500
 
 PREFERENCE_FIELDS = (
     "theme",
@@ -56,15 +67,32 @@ def export_user_data(user) -> dict[str, Any]:
         .prefetch_related(
             Prefetch("episode_watches", queryset=EpisodeWatch.objects.order_by("id"), to_attr="export_episode_watches"),
             Prefetch("events", queryset=TrackingEvent.objects.order_by("occurred_at", "id"), to_attr="export_events"),
-            Prefetch(
-                "media__external_ids",
-                queryset=MediaExternalId.objects.order_by("provider", "provider_id"),
-                to_attr="export_external_ids",
-            ),
         )
         .order_by("media_id", "season_number", "playthrough", "id")
     )
-    media_items = {entry.media_id: entry.media for entry in entries}
+    media_lists = list(
+        MediaList.objects.filter(user=user)
+        .prefetch_related(
+            Prefetch(
+                "items",
+                queryset=MediaListItem.objects.order_by("position", "id"),
+                to_attr="export_items",
+            )
+        )
+        .order_by("id")
+    )
+    media_ids = {entry.media_id for entry in entries}
+    media_ids.update(item.media_id for media_list in media_lists for item in media_list.export_items)
+    media_items = {
+        media.id: media
+        for media in MediaItem.objects.filter(id__in=media_ids).prefetch_related(
+            Prefetch(
+                "external_ids",
+                queryset=MediaExternalId.objects.order_by("provider", "provider_id"),
+                to_attr="export_external_ids",
+            )
+        )
+    }
     media_refs = {media_id: f"media-{index}" for index, media_id in enumerate(sorted(media_items), start=1)}
 
     media_payload = []
@@ -100,6 +128,7 @@ def export_user_data(user) -> dict[str, Any]:
         tracking_payload.append(
             {
                 "media_ref": media_refs[entry.media_id],
+                "library_category": entry.library_category,
                 "season_number": entry.season_number,
                 "season_title": entry.season_title,
                 "season_poster_url": entry.season_poster_url,
@@ -139,6 +168,22 @@ def export_user_data(user) -> dict[str, Any]:
             }
         )
 
+    list_payload = []
+    for media_list in media_lists:
+        list_payload.append(
+            {
+                "title": media_list.title,
+                "description": media_list.description,
+                "backup_id": str(media_list.backup_id),
+                "items": [
+                    {"media_ref": media_refs[item.media_id]}
+                    for item in media_list.export_items
+                ],
+                "created_at": _datetime_value(media_list.created_at),
+                "updated_at": _datetime_value(media_list.updated_at),
+            }
+        )
+
     return {
         "format": DATA_EXPORT_FORMAT,
         "version": DATA_EXPORT_VERSION,
@@ -146,6 +191,7 @@ def export_user_data(user) -> dict[str, Any]:
         "preferences": {field: getattr(preferences, field) for field in PREFERENCE_FIELDS},
         "media": media_payload,
         "trackings": tracking_payload,
+        "lists": list_payload,
     }
 
 
@@ -220,6 +266,17 @@ def _datetime(value: Any, label: str):
     return parsed
 
 
+def _uuid(value: Any, label: str) -> uuid.UUID | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    try:
+        return uuid.UUID(value)
+    except (ValueError, AttributeError) as exc:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+
+
 def _save_original_timestamps(instance, *, created_at=None, updated_at=None) -> None:
     values = {}
     if created_at is not None:
@@ -249,6 +306,7 @@ def import_user_data(
 
     media_data = _list(root.get("media"), "작품 데이터", maximum=MAX_MEDIA_ITEMS)
     tracking_data = _list(root.get("trackings"), "기록 데이터", maximum=MAX_TRACKING_ENTRIES)
+    media_list_data = _list(root.get("lists", []), "리스트 데이터", maximum=MAX_MEDIA_LISTS)
     preferences_data = _mapping(root.get("preferences", {}), "설정 데이터")
 
     preferences = get_user_preferences(user)
@@ -382,6 +440,7 @@ def import_user_data(
         entry.season_poster_url = _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048)
         entry.parent_entry = None
         entry.status = status
+        entry.library_category = _string(item.get("library_category"), "보관 분류", maximum=20)
         entry.progress = _decimal(item.get("progress", 0), "진행도")
         entry.total = _integer(item.get("total"), "전체 분량", minimum=0, optional=True)
         entry.score = _decimal(item.get("score"), "평점", optional=True)
@@ -528,6 +587,47 @@ def import_user_data(
         entry.parent_entry = parent
         entry.save(update_fields=["parent_entry", "updated_at"])
         claimed_parent_ids.add(parent.id)
+
+    for raw_list in media_list_data:
+        item = _mapping(raw_list, "리스트")
+        title = _string(item.get("title"), "리스트 제목", maximum=160, required=True)
+        description = _string(item.get("description"), "리스트 설명", maximum=10_000)
+        backup_id = _uuid(item.get("backup_id"), "리스트 백업 식별자")
+        raw_items = _list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS)
+        list_media: list[MediaItem] = []
+        list_media_ids: set[int] = set()
+        for raw_list_item in raw_items:
+            list_item = _mapping(raw_list_item, "리스트 작품")
+            media_ref = _string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
+            media = media_by_ref.get(media_ref)
+            if media is None:
+                raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
+            if media.id in list_media_ids:
+                raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
+            list_media.append(media)
+            list_media_ids.add(media.id)
+        media_list = MediaList.objects.filter(user=user, backup_id=backup_id).first() if backup_id else None
+        if media_list is not None:
+            media_list.title = title
+            media_list.description = description
+            media_list.save(update_fields=["title", "description", "updated_at"])
+        else:
+            media_list = MediaList.objects.create(
+                user=user,
+                title=title,
+                description=description,
+                **({"backup_id": backup_id} if backup_id else {}),
+            )
+        media_list.items.all().delete()
+        MediaListItem.objects.bulk_create([
+            MediaListItem(media_list=media_list, media=media, position=position)
+            for position, media in enumerate(list_media)
+        ])
+        _save_original_timestamps(
+            media_list,
+            created_at=_datetime(item.get("created_at"), "리스트 생성 시각"),
+            updated_at=_datetime(item.get("updated_at"), "리스트 수정 시각"),
+        )
 
     return {
         "media_count": len(media_by_ref),

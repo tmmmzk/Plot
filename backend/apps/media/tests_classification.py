@@ -1,0 +1,181 @@
+import json
+import httpx
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from apps.providers.classification import classify, page_count, isbn_identifiers
+from apps.providers.models import ProviderConfig
+from apps.providers.normalization import normalize_metadata
+from apps.providers.search import ProviderSearchResult, ProviderSearchResults
+from apps.providers.search_sources import matches_search_category
+from .models import MediaItem, TrackingEntry
+
+
+class ClassificationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="classification")
+        self.other = get_user_model().objects.create_user(username="other-classification")
+        self.client.force_login(self.user)
+        ProviderConfig.objects.update_or_create(provider_key="yes24", defaults={
+            "display_name": "YES24", "enabled": True, "media_types": ["book"], "capabilities": ["search", "details"],
+        })
+
+    def test_yes24_manga_keeps_book_identity_pages_and_user_category(self):
+        payload = {"provider_key": "yes24", "provider_id": "64408", "media_type": "book",
+                   "title": "원피스 1", "raw": {"goodsType": "만화", "pages": 207}}
+        response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        item = response.json()
+        self.assertEqual((item["media_type"], item["library_category"], item["progress_unit"], item["total"]),
+                         ("book", "manga", "page", 207))
+        media = MediaItem.objects.get(pk=item["media_id"])
+        TrackingEntry.objects.create(user=self.other, media=media)
+        response = self.client.patch(f'/api/media/library/{item["id"]}', json.dumps({"library_category": "book"}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["library_category"], "book")
+        self.assertEqual(response.json()["total"], 207)
+        self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get("/api/media/library").json()[0]["library_category"], "manga")
+
+    def test_tmdb_animation_still_uses_tv_and_episode_progress(self):
+        media = MediaItem.objects.create(media_type="tv", title="애니", primary_provider="tmdb", primary_provider_id="1429",
+                                         metadata={"raw": {"genres": [{"id": 16}], "number_of_episodes": 87}})
+        TrackingEntry.objects.create(user=self.user, media=media)
+        item = self.client.get("/api/media/library").json()[0]
+        self.assertEqual((item["media_type"], item["library_category"], item["progress_unit"]), ("tv", "anime", "episode"))
+
+    def test_repeated_category_moves_preserve_native_identity_and_progress(self):
+        media = MediaItem.objects.create(media_type="book", title="원피스", primary_provider="yes24", primary_provider_id="64408",
+                                         metadata={"raw": {"goodsType": "만화", "pages": 207}})
+        entry = TrackingEntry.objects.create(user=self.user, media=media, total=207, progress=35)
+        for category in ["manga", "book", "manga", "book", "manga"]:
+            response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps({"library_category": category}), content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            item = response.json()
+            self.assertEqual((item["library_category"], item["provider_id"], item["progress_unit"], item["total"]),
+                             (category, "64408", "page", 207))
+            entry.refresh_from_db()
+            self.assertEqual(entry.progress, 35)
+        self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
+
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_failed_refresh_preserves_saved_record(self, fetch_detail):
+        media = MediaItem.objects.create(media_type="book", title="기존 제목", primary_provider="kakao-books",
+                                         primary_provider_id="8936434594 9788936434595", metadata={"raw": {"contents": "소개"}})
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
+        for error in [httpx.ReadTimeout("timeout"), ValueError("invalid JSON")]:
+            fetch_detail.side_effect = error
+            response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+            self.assertEqual(response.status_code, 502)
+            media.refresh_from_db()
+            entry.refresh_from_db()
+            self.assertEqual((media.title, media.metadata["raw"], entry.library_category, entry.total, entry.progress),
+                             ("기존 제목", {"contents": "소개"}, "manga", 300, 12))
+
+    def test_search_preserves_native_type_and_supplies_classification(self):
+        result = ProviderSearchResult("yes24", "YES24", "64408", "book", "원피스", raw={"goodsType": "만화", "pages": 207})
+        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+            response = self.client.get("/api/media/search", {"query": "원피스", "media_type": "manga"})
+        item = response.json()["results"][0]
+        self.assertEqual((item["media_type"], item["library_category"]), ("book", "manga"))
+        self.assertEqual(item["metadata"]["progress_unit"], "page")
+
+    def test_light_novel_and_ebook_paths_are_not_substring_classified(self):
+        for raw, expected in [
+            ({"goodsType": "도서", "goodsSortNm": "국내도서-만화/라이트노벨-라이트노벨"}, "book"),
+            ({"goodsType": "eBook", "goodsSortNm": "eBook-만화-판타지/SF"}, "manga"),
+        ]:
+            self.assertEqual(classify("yes24", "book", raw)["library_category"], expected)
+            result = ProviderSearchResult("yes24", "YES24", "1", "book", "제목", raw=raw)
+            self.assertEqual(matches_search_category("manga", result), expected == "manga")
+
+    def test_anilist_novel_and_ambiguous_open_library_subjects(self):
+        novel = ProviderSearchResult("anilist", "AniList", "1", "manga", "Novel", raw={"format": "NOVEL"})
+        self.assertTrue(matches_search_category("book", novel))
+        self.assertFalse(matches_search_category("manga", novel))
+        self.assertEqual(classify("open-library", "book", {"subject": ["Graphic novels", "Fantasy"]})["classification_basis"], "unknown")
+        self.assertEqual(classify("open-library", "book", {"subject": ["form:manga"]})["library_category"], "manga")
+
+    def test_bibliographic_pages_isbns_and_explicit_score_scale(self):
+        self.assertEqual(page_count("276 p."), 276)
+        for value in ["xii, 276 p.", "2권", "0", True, None]:
+            self.assertIsNone(page_count(value))
+        self.assertEqual(isbn_identifiers("8936434594 9788936434595"), ["9788936434595", "8936434594"])
+        self.assertEqual(isbn_identifiers("9788936434596"), [])
+        self.assertEqual(normalize_metadata("national-library-korea", "book", {"PAGE": "301 p."})["page_count"], 301)
+        self.assertEqual(normalize_metadata("igdb", "game", {"rating": 8})["score_scale"], 100)
+
+    def test_invalid_category_and_export_roundtrip_field(self):
+        media = MediaItem.objects.create(media_type="book", title="책")
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
+        response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps({"library_category": "invalid"}), content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        exported = self.client.get("/api/auth/data/export").json()
+        self.assertIn('"library_category": "manga"', json.dumps(exported))
+
+    def test_category_change_updates_seasons_without_changing_other_users(self):
+        media = MediaItem.objects.create(media_type="tv", title="시리즈")
+        parent = TrackingEntry.objects.create(user=self.user, media=media)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1)
+        other = TrackingEntry.objects.create(user=self.other, media=media)
+        response = self.client.patch(f"/api/media/library/{parent.id}", json.dumps({"library_category": "anime"}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        parent.refresh_from_db()
+        season.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((parent.library_category, season.library_category, other.library_category), ("anime", "anime", ""))
+        self.assertEqual(media.media_type, "tv")
+
+    def test_refresh_does_not_replace_existing_open_library_edition(self):
+        from .api import update_media_from_detail, metadata_from_media
+        media = MediaItem.objects.create(media_type="book", title="책", primary_provider="open-library", primary_provider_id="/works/OL1W",
+            metadata={"raw": {"_edition": {"key": "/books/OL1M", "number_of_pages": 207}}})
+        update_media_from_detail(media, {"_edition": {"key": "/books/OL2M", "number_of_pages": 300}})
+        self.assertEqual(metadata_from_media(media)["page_count"], 207)
+        self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
+        self.assertIsNone(normalize_metadata("yes24", "book", {"pages": 0})["page_count"])
+
+    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_isbn_refresh_preserves_identity_category_and_custom_total(self, fetch_detail, refresh_structure):
+        for provider, identifier, detail in [
+            ("kakao-books", "8936434594 9788936434595", {"title": "채식주의자", "isbn": "9788936434595"}),
+            ("national-library-korea", "9788936434595", {"TITLE": "채식주의자", "EA_ISBN": "9788936434595", "PAGE": "276 p.", "FORM": "종이책"}),
+        ]:
+            with self.subTest(provider=provider):
+                media = MediaItem.objects.create(media_type="book", title="책", primary_provider=provider, primary_provider_id=identifier)
+                entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
+                fetch_detail.return_value = detail
+                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                self.assertEqual(response.status_code, 200, response.content)
+                item = response.json()
+                self.assertEqual((item["provider_id"], item["library_category"], item["total"], item["progress_unit"]),
+                                 (identifier, "manga", 300, "page"))
+                self.assertEqual(item["isbn"], "9788936434595")
+                entry.refresh_from_db()
+                self.assertEqual(entry.progress, 12)
+
+    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api.fetch_provider_detail")
+    def test_national_library_refresh_cleans_author_credits(self, fetch_detail, refresh_structure):
+        media = MediaItem.objects.create(media_type="book", title="책", primary_provider="national-library-korea",
+                                         primary_provider_id="9788936434595", original_title="기존 저자")
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
+        for detail, expected in [
+            ({"AUTHOR": "저자 : FUJIMOTO Tatsuki"}, "FUJIMOTO Tatsuki"),
+            ({"TITLE": "책"}, "FUJIMOTO Tatsuki"),
+            ({"AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}, "Tatsuki Fujimoto"),
+            ({"AUTHOR": "역자: 김시내"}, ""),
+        ]:
+            with self.subTest(detail=detail):
+                fetch_detail.return_value = detail
+                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["original_title"], expected)
+                media.refresh_from_db()
+                self.assertEqual(media.original_title, expected)
+                if "AUTHOR" in detail:
+                    self.assertEqual(media.metadata["raw"]["AUTHOR"], detail["AUTHOR"])

@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
@@ -52,6 +54,10 @@ class MediaItem(models.Model):
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)
+    poster_point_color = models.CharField(max_length=7, blank=True)
+    poster_point_color_revision = models.CharField(max_length=20, blank=True)
+    backdrop_point_color = models.CharField(max_length=7, blank=True)
+    backdrop_point_color_revision = models.CharField(max_length=20, blank=True)
     primary_provider = models.SlugField(max_length=80, blank=True)
     primary_provider_id = models.CharField(max_length=120, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
@@ -97,6 +103,10 @@ class UserMediaArtwork(models.Model):
     )
     poster_revision = models.CharField(max_length=20, blank=True)
     backdrop_revision = models.CharField(max_length=20, blank=True)
+    poster_point_color = models.CharField(max_length=7, blank=True)
+    backdrop_point_color = models.CharField(max_length=7, blank=True)
+    backdrop_focus_x = models.FloatField(default=0.5)
+    backdrop_focus_y = models.FloatField(default=0.5)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -105,7 +115,14 @@ class UserMediaArtwork(models.Model):
             models.UniqueConstraint(
                 fields=["user", "media"],
                 name="unique_user_media_artwork",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(backdrop_focus_x__gte=0, backdrop_focus_x__lte=1)
+                    & models.Q(backdrop_focus_y__gte=0, backdrop_focus_y__lte=1)
+                ),
+                name="media_artwork_backdrop_focus_range",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -222,6 +239,7 @@ class TrackingEntry(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
+    library_category = models.CharField(max_length=20, blank=True, default="", choices=MediaItem.MediaType.choices)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     season_title = models.CharField(max_length=255, blank=True)
     season_poster_url = models.URLField(blank=True, max_length=2048)
@@ -276,6 +294,49 @@ class TrackingEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} - {self.media}"
+
+
+class MediaList(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="media_lists",
+        on_delete=models.CASCADE,
+    )
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    backup_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    cover_revision = models.CharField(max_length=20, blank=True)
+    share_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        indexes = [models.Index(fields=["user", "-updated_at"], name="media_list_user_updated_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "backup_id"], name="unique_user_media_list_backup_id"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} - {self.title}"
+
+
+class MediaListItem(models.Model):
+    media_list = models.ForeignKey(MediaList, related_name="items", on_delete=models.CASCADE)
+    media = models.ForeignKey(MediaItem, related_name="list_items", on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        indexes = [models.Index(fields=["media_list", "position"], name="media_list_item_pos_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["media_list", "media"], name="unique_media_list_media"),
+            models.UniqueConstraint(fields=["media_list", "position"], name="unique_media_list_position"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media_list} - {self.media}"
 
 
 class EpisodeWatch(models.Model):

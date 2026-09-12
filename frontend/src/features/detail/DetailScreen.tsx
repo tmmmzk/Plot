@@ -255,6 +255,7 @@ export function DetailScreen({
             )}
           </>
         }
+        artworkPointColor={isSeasonDetail ? undefined : item.artwork_point_color}
         metadata={seasonMetadata}
         originalTitle={item.original_title}
         posterUrl={seasonMetadata.poster_url}

@@ -19,7 +19,7 @@ from apps.core.models import get_user_preferences
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata
+from apps.providers.normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from apps.providers.search import (
     ProviderSearchError,
     SearchCacheError,
@@ -68,6 +68,8 @@ from .images import (
     ImageSourceError,
     clear_proxy_image_cache,
     custom_artwork_image_url,
+    ensure_custom_artwork_point_color,
+    ensure_media_point_color,
     is_proxy_image_url,
     media_image_url,
     normalize_remote_image_url,
@@ -75,6 +77,7 @@ from .images import (
     public_image_payload,
     public_image_url,
     season_image_url,
+    source_revision,
     unwrap_proxy_image_url,
 )
 from .models import (
@@ -133,10 +136,6 @@ def metadata_from_media(media: MediaItem) -> dict[str, Any]:
 
 
 def summary_metadata_from_media(media: MediaItem) -> dict[str, Any]:
-    metadata = media.metadata or {}
-    normalized = metadata.get("normalized")
-    if isinstance(normalized, dict):
-        return normalized
     return metadata_from_media(media)
 
 
@@ -153,7 +152,7 @@ def metadata_age_seconds(value: Any) -> float | None:
 
 
 def needs_detail_enrichment(media: MediaItem) -> bool:
-    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24"}:
+    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}:
         return False
     if not media.primary_provider_id:
         return False
@@ -174,9 +173,16 @@ def needs_detail_enrichment(media: MediaItem) -> bool:
 def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if not detail:
         return
+    previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
     metadata = media.metadata or {}
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     merged_raw = {**raw, **detail}
+    if media.primary_provider == "open-library":
+        previous_edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
+        next_edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
+        if previous_edition.get("key") and previous_edition.get("key") != next_edition.get("key"):
+            # Refreshing a Work must not silently switch an existing record's edition.
+            merged_raw["_edition"] = previous_edition
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()
     metadata.pop("detail_refresh_failed_at", None)
@@ -200,7 +206,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         title = clean_localized_title(detail.get("title") or detail.get("name"), original_title)
     elif media.primary_provider == "open-library":
         work = detail.get("_work") if isinstance(detail.get("_work"), dict) else {}
-        edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
+        edition = merged_raw.get("_edition") if isinstance(merged_raw.get("_edition"), dict) else {}
         covers = edition.get("covers") or work.get("covers") or []
         if isinstance(covers, list) and covers:
             poster_url = f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg"
@@ -216,15 +222,32 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         title = str(detail.get("title") or "").strip()
         original_title = str(detail.get("author") or "").strip()
         metadata["external_url"] = metadata.get("external_url") or str(detail.get("link") or "").strip()
+    elif media.primary_provider == "kakao-books":
+        title = str(detail.get("title") or "").strip()
+        poster_url = str(detail.get("thumbnail") or "").strip()
+        original_title = ", ".join(str(name) for name in detail.get("authors") or [])
+    elif media.primary_provider == "national-library-korea":
+        title = str(detail.get("TITLE") or "").strip()
+        candidate = str(detail.get("TITLE_URL") or "").strip()
+        poster_url = candidate if candidate.startswith(("http://", "https://")) else ""
+        original_title = ", ".join(national_library_creators(detail.get("AUTHOR")))
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:
+        if poster_url != media.poster_url:
+            media.poster_point_color = ""
+            media.poster_point_color_revision = ""
+            update_fields.extend(["poster_point_color", "poster_point_color_revision"])
         media.poster_url = poster_url
         update_fields.append("poster_url")
+    if str(normalized.get("backdrop_url") or "") != previous_backdrop_url:
+        media.backdrop_point_color = ""
+        media.backdrop_point_color_revision = ""
+        update_fields.extend(["backdrop_point_color", "backdrop_point_color_revision"])
     if title:
         media.title = title
         update_fields.append("title")
-    if original_title:
+    if original_title or (media.primary_provider == "national-library-korea" and "AUTHOR" in detail):
         media.original_title = original_title
         update_fields.append("original_title")
     release_date = str(normalized.get("release_date") or "")
@@ -271,11 +294,15 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         record_change_events(entry, before, source="metadata_sync")
 
 
+def _has_active_broadcast_status(metadata: dict[str, Any]) -> bool:
+    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
+    return status in ACTIVE_BROADCAST_STATUSES
+
+
 def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
     if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
         return None
-    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
-    if status not in ACTIVE_BROADCAST_STATUSES:
+    if not _has_active_broadcast_status(metadata):
         return None
 
     events = ReleaseEvent.objects.filter(
@@ -288,11 +315,46 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
     event = events.order_by("airs_at", "id").first()
     if event is None:
         return None
+    return _next_release_event_payload(event)
+
+
+def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
     return {
         "season_number": event.season_number,
         "episode_number": event.episode_number,
         "precision": event.precision,
         "airs_at": event.airs_at,
+    }
+
+
+def next_release_payload_map(
+    entries: list[TrackingEntry],
+    metadata_by_media: dict[int, dict[str, Any]],
+) -> dict[int, dict[str, Any]]:
+    eligible = [
+        entry
+        for entry in entries
+        if entry.status == TrackingEntry.Status.IN_PROGRESS
+        and entry.season_number is None
+        and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
+        and _has_active_broadcast_status(metadata_by_media.get(entry.media_id, {}))
+    ]
+    if not eligible:
+        return {}
+
+    first_by_media: dict[int, ReleaseEvent] = {}
+    events = ReleaseEvent.objects.filter(
+        media_id__in={entry.media_id for entry in eligible},
+        kind=ReleaseEvent.Kind.EPISODE,
+        airs_at__gte=timezone.now(),
+    ).order_by("airs_at", "id")
+    for event in events:
+        first_by_media.setdefault(event.media_id, event)
+
+    return {
+        entry.id: _next_release_event_payload(first_by_media[entry.media_id])
+        for entry in eligible
+        if entry.media_id in first_by_media
     }
 
 
@@ -312,21 +374,65 @@ def _entry_artwork(entry: TrackingEntry, artwork):
     return UserMediaArtwork.objects.filter(user_id=entry.user_id, media_id=entry.media_id).first()
 
 
-def _resolved_artwork_urls(
+def _stored_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    revision_field = f"{kind}_point_color_revision"
+    if getattr(media, revision_field) != source_revision(source):
+        return ""
+    return getattr(media, f"{kind}_point_color")
+
+
+def _resolved_artwork(
     entry: TrackingEntry,
     source_metadata: dict[str, Any],
     artwork,
-) -> tuple[str, str]:
+) -> tuple[str, str, str]:
     media = entry.media
     poster_url = media_image_url(media.id, "poster", media.poster_url)
     backdrop_source = str(source_metadata.get("backdrop_url") or "")
     backdrop_url = media_image_url(media.id, "backdrop", backdrop_source) if backdrop_source else ""
+    poster_point_color = _stored_media_point_color(media, "poster", media.poster_url)
+    backdrop_point_color = _stored_media_point_color(media, "backdrop", backdrop_source)
+    custom_poster = False
+    custom_backdrop = False
     if artwork is not None:
         if artwork.poster_revision:
             poster_url = custom_artwork_image_url(media.id, "poster", artwork.poster_revision)
+            custom_poster = bool(poster_url)
         if artwork.backdrop_revision:
             backdrop_url = custom_artwork_image_url(media.id, "backdrop", artwork.backdrop_revision)
-    return poster_url, backdrop_url
+            custom_backdrop = bool(backdrop_url)
+    if poster_url:
+        if custom_poster:
+            point_color = artwork.poster_point_color
+        else:
+            point_color = poster_point_color
+    elif backdrop_url:
+        if custom_backdrop:
+            point_color = artwork.backdrop_point_color
+        else:
+            point_color = backdrop_point_color
+    else:
+        point_color = ""
+    return poster_url, backdrop_url, point_color
+
+
+def ensure_entry_artwork_point_color(entry: TrackingEntry, artwork=_ARTWORK_UNSET):
+    artwork = _entry_artwork(entry, artwork)
+    if artwork is not None and artwork.poster_revision:
+        ensure_custom_artwork_point_color(artwork, "poster")
+    elif entry.media.poster_url:
+        ensure_media_point_color(entry.media, "poster", entry.media.poster_url)
+    else:
+        backdrop_source = str(metadata_from_media(entry.media).get("backdrop_url") or "")
+        if artwork is not None and artwork.backdrop_revision:
+            ensure_custom_artwork_point_color(artwork, "backdrop")
+        elif backdrop_source:
+            ensure_media_point_color(entry.media, "backdrop", backdrop_source)
+    return artwork
 
 
 def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
@@ -335,7 +441,11 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
     source_metadata = metadata_from_media(media)
     media_metadata = public_image_payload(source_metadata)
     artwork = _entry_artwork(entry, artwork)
-    poster_url, backdrop_url = _resolved_artwork_urls(entry, source_metadata, artwork)
+    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
+        entry,
+        source_metadata,
+        artwork,
+    )
     next_release = next_release_payload(entry, source_metadata)
     media_metadata["backdrop_url"] = backdrop_url
     return {
@@ -364,6 +474,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
         "poster_url": poster_url,
+        "artwork_point_color": artwork_point_color,
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
@@ -373,8 +484,12 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         "has_custom_poster": bool(artwork and artwork.poster_revision),
         "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
+        "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
+        "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,
         **media_metadata,
+        "library_category": entry.library_category or media_metadata["library_category"],
+        "classification_basis": "user" if entry.library_category else media_metadata["classification_basis"],
     }
 
 
@@ -382,11 +497,13 @@ def library_summary_payload(
     entry: TrackingEntry,
     source_metadata: dict[str, Any] | None = None,
     artwork=_ARTWORK_UNSET,
+    *,
+    next_release: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     media = entry.media
     metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
     artwork = _entry_artwork(entry, artwork)
-    poster_url, _ = _resolved_artwork_urls(entry, metadata, artwork)
+    poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -420,14 +537,16 @@ def library_summary_payload(
         "duration_minutes": first_int(metadata.get("duration_minutes")),
         "media_status": str(metadata.get("media_status") or ""),
         "release_date": str(metadata.get("release_date") or ""),
+        "next_release": next_release,
         "progress_unit": str(metadata.get("progress_unit") or "item"),
+        "library_category": entry.library_category or metadata.get("library_category") or metadata_from_media(media)["library_category"],
     }
 
 
 def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
     artwork = _entry_artwork(entry, artwork)
-    poster_url, _ = _resolved_artwork_urls(entry, summary_metadata_from_media(media), artwork)
+    poster_url, _, _ = _resolved_artwork(entry, summary_metadata_from_media(media), artwork)
     return {
         "id": event.id,
         "entry_id": entry.id,
@@ -538,14 +657,78 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     }
 
 
+def upsert_media_from_add_payload(payload: AddLibraryItemIn) -> MediaItem:
+    _, values = validate_add_payload(payload)
+    raw = payload.raw or {}
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
+    media, created = MediaItem.objects.get_or_create(
+        primary_provider=payload.provider_key,
+        primary_provider_id=values["provider_id"],
+        media_type=payload.media_type,
+        defaults={
+            "title": values["title"],
+            "original_title": values["subtitle"],
+            "release_year": payload.year,
+            "poster_url": values["poster_url"],
+            "metadata": {
+                "external_url": values["external_url"],
+                "raw": raw,
+                "normalized": normalized,
+            },
+        },
+    )
+    existing_metadata = media.metadata or {}
+    existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
+    existing_normalized = (
+        existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
+    )
+    effective_raw = raw if created or not existing_raw else existing_raw
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized)
+    next_metadata = {
+        **existing_metadata,
+        "external_url": existing_metadata.get("external_url") or values["external_url"],
+        "raw": effective_raw,
+        "normalized": normalized,
+    }
+    update_fields: list[str] = []
+    if media.metadata != next_metadata:
+        media.metadata = next_metadata
+        update_fields.append("metadata")
+    if not media.title:
+        media.title = values["title"]
+        update_fields.append("title")
+    if not media.original_title and values["subtitle"]:
+        media.original_title = values["subtitle"]
+        update_fields.append("original_title")
+    if media.release_year is None and payload.year is not None:
+        media.release_year = payload.year
+        update_fields.append("release_year")
+    if not media.poster_url and values["poster_url"]:
+        media.poster_url = values["poster_url"]
+        update_fields.append("poster_url")
+    if update_fields:
+        media.save(update_fields=[*update_fields, "updated_at"])
+    MediaExternalId.objects.get_or_create(
+        media=media,
+        provider=payload.provider_key,
+        provider_id=values["provider_id"],
+        media_type=payload.media_type,
+    )
+    return media
+
+
 def enforce_search_rate_limit(user_id: int) -> None:
-    key = f"media-search-rate:{user_id}"
+    # The time window is part of the key: a missing Redis TTL must never leave
+    # an account blocked indefinitely. Keep keys longer than their active window
+    # so add/incr cannot race with normal expiry within that window.
+    now = int(timezone.now().timestamp())
+    key = f"media-search-rate:v2:{user_id}:{now // 60}"
     try:
-        if cache.add(key, 1, timeout=60):
+        if cache.add(key, 1, timeout=120):
             return
         requests = cache.incr(key)
         if requests > settings.PLOT_SEARCH_REQUESTS_PER_MINUTE:
-            raise HttpError(429, "Search rate limit exceeded")
+            raise HttpError(429, f"검색 요청이 많습니다. {60 - now % 60}초 후 다시 시도해 주세요.")
     except HttpError:
         raise
     except Exception:
@@ -572,7 +755,11 @@ def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
 
 
 from .api_routes import router as routes_router
-from .api_routes.artwork import delete_library_artwork, upload_library_artwork
+from .api_routes.artwork import (
+    delete_library_artwork,
+    update_library_backdrop_focus,
+    upload_library_artwork,
+)
 from .api_routes.calendar import (
     refresh_release_calendar,
     release_calendar,
@@ -592,6 +779,13 @@ from .api_routes.library import (
     library_structure,
     library_structures,
     refresh_library_item,
+)
+from .api_routes.lists import (
+    create_media_list,
+    delete_media_list,
+    media_list_detail,
+    media_lists,
+    update_media_list,
 )
 from .api_routes.stats import stats_activity
 from .api_routes.tracking import (

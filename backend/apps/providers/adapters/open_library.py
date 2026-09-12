@@ -9,7 +9,7 @@ from ..search import ProviderSearchError, ProviderSearchResult
 import re
 
 
-def search_open_library(provider: ProviderConfig, query: str) -> list[ProviderSearchResult]:
+def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
     fields = ",".join(
         (
             "key",
@@ -27,12 +27,14 @@ def search_open_library(provider: ProviderConfig, query: str) -> list[ProviderSe
         )
     )
     locale = str(provider.settings.get("locale", "en")).split("-", 1)[0]
-    params = {"q": query, "limit": search_core.max_results(provider), "fields": fields, "lang": locale}
+    params = {"q": query, "limit": search_core.max_results(provider), "fields": fields, "lang": locale, "page": page}
     with search_core.client(provider) as http:
         response = http.get("https://openlibrary.org/search.json", params=params)
         response.raise_for_status()
     results: list[ProviderSearchResult] = []
-    for item in response.json().get("docs", []):
+    payload = response.json()
+    items = payload.get("docs", [])
+    for item in items:
         key = item.get("key") or ""
         cover_id = item.get("cover_i")
         authors = ", ".join(item.get("author_name", [])[:3])
@@ -51,7 +53,11 @@ def search_open_library(provider: ProviderConfig, query: str) -> list[ProviderSe
                 raw=item,
             )
         )
-    return results
+    total = payload.get("numFound", payload.get("num_found"))
+    has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
+    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
+        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    ])
 
 
 def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:

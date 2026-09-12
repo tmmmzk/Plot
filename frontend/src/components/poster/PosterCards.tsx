@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
@@ -41,6 +42,7 @@ export function PosterShelf({
   preferences,
   quickProgress = false,
   seasonTrackingsByMedia,
+  showNextRelease = false,
   showDateMetadata = false,
   showStatusIcon = false,
   trackingNumbers
@@ -54,6 +56,7 @@ export function PosterShelf({
   preferences: UserPreferences;
   quickProgress?: boolean;
   seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
+  showNextRelease?: boolean;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
   trackingNumbers?: Map<number, number>;
@@ -80,7 +83,7 @@ export function PosterShelf({
           : (
               <DragScrollRail className="posterRail" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
@@ -125,6 +128,29 @@ export function PosterGrid({
   );
 }
 
+export function PosterButton({
+  title, posterUrl, placeholder, onOpen, label, badge, children, disabled = false
+}: {
+  title: string;
+  posterUrl: string;
+  placeholder: string;
+  onOpen: () => void;
+  label?: string;
+  badge?: string;
+  children?: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className="posterCard" onClick={onOpen} type="button">
+      <span className="posterArtwork">
+        {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className="posterPlaceholder">{placeholder}</span>}
+        {children}
+      </span>
+      <PosterCardTitle badge={badge} title={title} />
+    </button>
+  );
+}
+
 export function PosterCard({
   item,
   onOpen,
@@ -132,6 +158,7 @@ export function PosterCard({
   quickProgress,
   seasonTrackings,
   showDateMetadata,
+  showNextRelease = false,
   showStatusIcon,
   trackingNumber
 }: {
@@ -141,6 +168,7 @@ export function PosterCard({
   quickProgress: boolean;
   seasonTrackings?: LibrarySummary[];
   showDateMetadata: boolean;
+  showNextRelease?: boolean;
   showStatusIcon: boolean;
   trackingNumber?: number;
 }) {
@@ -157,6 +185,9 @@ export function PosterCard({
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress });
+  const nextReleaseText = showNextRelease && item.next_release
+    ? formatNextReleaseText(item.next_release, preferences)
+    : "";
   const lastSeason = seasonTrackings?.length ? seasonTrackings[seasonTrackings.length - 1] : undefined;
   const currentSeason = seasonTrackings?.find((season) => season.status === "in_progress")
     ?? seasonTrackings?.find((season) => season.status === "paused")
@@ -164,10 +195,15 @@ export function PosterCard({
     ?? lastSeason;
   return (
     <article className="posterCardSlot">
-      <button aria-label={`${item.title}: ${summaryText}`} className="posterCard" onClick={onOpen} type="button">
-        <span className="posterArtwork">
-          {item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}
-          {(showStatusIcon || showDateMetadata && posterDate) && (
+      <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)} onOpen={onOpen}
+        label={`${item.title}: ${summaryText}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+        badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
+      >
+          {nextReleaseText ? (
+            <span className="posterStatusMetadata posterNextRelease">
+              <time dateTime={item.next_release?.airs_at}>{nextReleaseText}</time>
+            </span>
+          ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className="posterStatusMetadata">
               {showStatusIcon && <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}><FontAwesomeIcon icon={getStatusIcon(item.status)} /></span>}
               {showDateMetadata && posterDate && <time>{posterDate}</time>}
@@ -178,12 +214,7 @@ export function PosterCard({
               <span style={{ transform: `scaleX(${progress / 100})` }} />
             </span>
           )}
-        </span>
-        <PosterCardTitle
-          badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
-          title={item.title}
-        />
-      </button>
+      </PosterButton>
       <div
         aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
         className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
@@ -220,6 +251,26 @@ export function PosterCard({
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
   );
+}
+
+function formatNextReleaseText(nextRelease: NonNullable<LibrarySummary["next_release"]>, preferences: UserPreferences) {
+  const date = new Date(nextRelease.airs_at);
+  if (Number.isNaN(date.getTime())) return `에피소드 ${nextRelease.episode_number}`;
+
+  const now = new Date();
+  const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
+  const dayText = daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
+  const scheduleText = nextRelease.precision === "date"
+    ? dayText
+    : `${dayText} ${new Intl.DateTimeFormat(preferences.locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
+    }).format(date)}`;
+
+  return `에피소드 ${nextRelease.episode_number} · ${scheduleText}`;
 }
 
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {

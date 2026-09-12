@@ -25,32 +25,50 @@ from ..api import (
     search_cache_namespace,
 )
 from . import router
+from apps.providers.classification import classify
+from apps.providers.normalization import national_library_creators
+from ..images import remote_artwork_point_color
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
-def search(request, query: str, media_type: str | None = None):
+def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
         raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
     if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
+    if page < 1 or page > 10000:
+        raise HttpError(400, "페이지는 1~10000 범위여야 합니다.")
     enforce_search_rate_limit(request.user.id)
-    results, problems = media_api.search_enabled_providers(
+    sources = get_user_preferences(request.user).search_sources
+    namespace = search_cache_namespace(request.user.id)
+    results, problems, has_next = media_api.search_enabled_providers(
         query,
         media_type,
-        cache_namespace=search_cache_namespace(request.user.id),
-        search_sources=get_user_preferences(request.user).search_sources,
+        cache_namespace=namespace,
+        search_sources=sources,
+        page=page,
     )
+    pagination = results.pagination
+    total_pages = None
+    if pagination and not problems and all(info.get("total_pages") is not None for info in pagination):
+        total_pages = min(10000, max(info["total_pages"] for info in pagination))
     return {
+        "pagination": {"page": page, "total_pages": total_pages, "has_next": has_next and page < 10000},
         "results": [
             {
                 **result.__dict__,
+                **classify(result.provider_key, result.media_type, result.raw),
+                # Old search cache entries still contain the unparsed responsibility statement.
+                "subtitle": ", ".join(national_library_creators(
+                    result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle
+                )) if result.provider_key == "national-library-korea" else result.subtitle,
                 "poster_url": public_image_url(result.poster_url),
                 "metadata": public_image_payload(
                     normalize_metadata(result.provider_key, result.media_type, result.raw)
                 ),
             }
-            for result in results
+            for result in results.results
         ],
         "problems": [problem.__dict__ for problem in problems],
     }
@@ -108,7 +126,7 @@ def character_detail(
 
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
-def catalog_detail(request, provider_key: str, provider_id: str, media_type: str):
+def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
     if media_type not in ALLOWED_MEDIA_TYPES:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
@@ -121,6 +139,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     return {
         "raw": raw,
         "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
+        "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }
 
 

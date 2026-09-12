@@ -313,6 +313,13 @@ def create_tracking_entry(
     # A media-row lock serializes playthrough allocation for every user/media pair.
     # The database uniqueness constraint remains the final invariant.
     media = MediaItem.objects.select_for_update().get(id=media.id)
+    category = payload.library_category
+    if category and category not in MediaItem.MediaType.values:
+        raise HttpError(400, "보관 분류가 올바르지 않습니다")
+    if not category:
+        category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
+    else:
+        TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
     playthrough = (
         TrackingEntry.objects.filter(user=user, media=media, season_number=season_number).aggregate(value=Max("playthrough"))["value"] or 0
     ) + 1
@@ -346,6 +353,7 @@ def create_tracking_entry(
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         progress = total
     entry = TrackingEntry.objects.create(
+        library_category=category,
         user=user,
         media=media,
         parent_entry=parent_entry,
@@ -881,6 +889,14 @@ def update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
             entry = attached_season
     before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
+    if "library_category" in payload_data:
+        category = payload_data["library_category"]
+        if category not in ["", *MediaItem.MediaType.values]:
+            raise HttpError(400, "보관 분류가 올바르지 않습니다")
+        # Category belongs to this user's title, including all seasons/playthroughs.
+        TrackingEntry.objects.filter(user=user, media=entry.media).update(library_category=category)
+        entry.library_category = category
+        requested_entry.library_category = category
     for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise HttpError(400, f"{field} cannot be null")

@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "../components/ui/FontAwesomeIcon";
-import { faCalendarDays, faChartSimple, faGear, faHouse } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChartSimple, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -19,6 +19,7 @@ const SearchScreen = lazy(() => import("../features/library/SearchScreen").then(
 const TVSeriesScreen = lazy(() => import("../features/library/TVSeriesScreen").then((module) => ({ default: module.TVSeriesScreen })));
 const CatalogDetailScreen = lazy(() => import("../features/detail/CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
 const CalendarScreen = lazy(() => import("../features/calendar/CalendarScreen").then((module) => ({ default: module.CalendarScreen })));
+const ListsScreen = lazy(() => import("../features/lists/ListsScreen").then((module) => ({ default: module.ListsScreen })));
 const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
@@ -154,9 +155,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     navigate({ kind: "catalog", result });
   };
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.media_type ?? screen.mediaType
+    ? detailEntry?.library_category || detailEntry?.media_type || screen.mediaType
     : screen.kind === "catalog"
-      ? screen.result.media_type
+      ? screen.result.library_category || screen.result.media_type
       : "";
   const activeSearchMediaType =
     screen.kind === "category"
@@ -207,6 +208,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           </div>
         </nav>
         <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
+          <button aria-label="리스트" className={screen.kind === "lists" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "lists" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faListUl} /><span className="utilityNavText">리스트</span></span>
+          </button>
           <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
           </button>
@@ -271,6 +275,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             )}
             {screen.kind === "search" && (
               <SearchScreen
+                key={JSON.stringify([screen.query, screen.mediaType, preferences.search_sources])}
+                page={screen.page || 1}
+                onPageChange={(page) => navigate({ kind: "search", query: screen.query, mediaType: screen.mediaType, page })}
                 library={library}
                 mediaType={screen.mediaType}
                 preferences={preferences}
@@ -326,6 +333,18 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 preferences={preferences}
                 view={screen.view}
                 onChange={(month, view) => navigate({ kind: "calendar", month, view })}
+                onOpenDetail={openDetail}
+              />
+            )}
+            {screen.kind === "lists" && (
+              <ListsScreen
+                key={screen.listId ?? "index"}
+                library={library}
+                listId={screen.listId}
+                loadingLibrary={libraryQuery.isLoading}
+                preferences={preferences}
+                onNavigate={(listId) => navigate({ kind: "lists", listId })}
+                onOpenCatalog={openCatalog}
                 onOpenDetail={openDetail}
               />
             )}

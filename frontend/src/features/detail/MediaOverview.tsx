@@ -1,16 +1,19 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, getMediaTypeLabel, getRelationLabel, normalizeCommunityScore, providerNames } from "../../lib/media";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
 import { IconButton } from "../../components/ui";
-import { usePosterPalette } from "./usePosterPalette";
+import { artworkFocusCoordinate } from "../../lib/artwork";
+
+type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
 export function MediaHero({
   actions,
+  artworkPointColor,
   metadata,
   onReadMore,
   originalTitle,
@@ -19,6 +22,7 @@ export function MediaHero({
   title
 }: {
   actions?: ReactNode;
+  artworkPointColor?: string;
   metadata: MediaMetadata;
   onReadMore: () => void;
   originalTitle: string;
@@ -27,13 +31,24 @@ export function MediaHero({
   title: string;
 }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const genreStyle = usePosterPalette(metadata.genres.length ? posterUrl || metadata.backdrop_url : "");
+  const pointColor = artworkPointColor || "";
+  const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
+    ? { "--genre-point-color": pointColor }
+    : undefined;
   const hasBackdrop = Boolean(metadata.backdrop_url);
+  const backdropPosition = [
+    `${artworkFocusCoordinate(metadata.backdrop_focus_x) * 100}%`,
+    `${artworkFocusCoordinate(metadata.backdrop_focus_y) * 100}%`
+  ].join(" ");
   const visibleGenres = metadata.genres.slice(0, 5);
   const hiddenGenreCount = metadata.genres.length - visibleGenres.length;
   return (
     <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
-      {hasBackdrop && <div className="heroMedia" aria-hidden="true"><img alt="" src={metadata.backdrop_url} /></div>}
+      {hasBackdrop && (
+        <div className="heroMedia" aria-hidden="true">
+          <img alt="" src={metadata.backdrop_url} style={{ objectPosition: backdropPosition }} />
+        </div>
+      )}
       <div className="heroContent">
         {posterUrl ? (
           <button
@@ -52,7 +67,7 @@ export function MediaHero({
             {originalTitle && <p className="originalTitle">{originalTitle}</p>}
           </div>
           {!!metadata.genres.length && (
-            <div className="genreList" style={genreStyle}>
+            <div className={`genreList${genreStyle ? " hasPointColor" : ""}`} style={genreStyle}>
               {visibleGenres.map((genre) => <span key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && <span className="genreOverflow" title={metadata.genres.slice(5).join(", ")}>+{hiddenGenreCount}</span>}
             </div>
@@ -250,7 +265,7 @@ export function HeroScoreSummary({
   onPersonalScoreClick?: () => void;
   personalScore: number | null;
 }) {
-  const communityScore = normalizeCommunityScore(item.average_score);
+  const communityScore = normalizeCommunityScore(item.average_score, item.score_scale);
   const source = providerNames[item.provider] ?? item.provider;
   return (
     <div aria-label="점수 및 기록" className="heroScores">

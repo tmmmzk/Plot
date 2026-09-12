@@ -10,6 +10,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "../../types";
 import { ActionButton, FormField, Notice } from "../../components/ui";
+import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
@@ -29,6 +30,7 @@ const statuses: Array<{ value: TrackingStatus; label: string }> = [
 ];
 
 type TrackingDraft = {
+  libraryCategory: string;
   status: TrackingStatus;
   progress: string;
   total: string;
@@ -43,6 +45,7 @@ type TrackingDraft = {
 
 function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
   return {
+    libraryCategory: entry?.library_category || result?.library_category || result?.metadata.library_category || entry?.media_type || result?.media_type || "book",
     status: createNew || result ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
     progress: createNew || result ? "0" : String(entry?.progress ?? 0),
     total: String(result?.total ?? entry?.total ?? ""),
@@ -61,6 +64,7 @@ function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchRes
 function toPayload(draft: TrackingDraft): TrackingFields {
   const parsedTotal = draft.total === "" ? null : Math.max(Number(draft.total) || 0, 0);
   return {
+    library_category: draft.libraryCategory,
     status: draft.status,
     progress: clamp(Number(draft.progress) || 0, 0, parsedTotal ?? undefined),
     total: parsedTotal,
@@ -199,6 +203,7 @@ export function TrackingEditDialog({
           form={form}
           initialFocus={initialFocus}
           mediaType={entry.media_type}
+          progressUnit={entry.progress_unit}
           pending={mutation.isPending}
           preferences={preferences}
           seasonField={isTopTVCreation ? seasonOptions.length ? (
@@ -258,6 +263,7 @@ export function AddTrackingDialog({
         error={mutation.error?.message}
         form={form}
         mediaType={result.media_type}
+        progressUnit={result.metadata.progress_unit}
         pending={mutation.isPending}
         preferences={preferences}
         onSubmit={() => mutation.mutate()}
@@ -267,6 +273,7 @@ export function AddTrackingDialog({
 }
 
 function TrackingForm({
+  progressUnit,
   error,
   form,
   initialFocus = null,
@@ -283,6 +290,7 @@ function TrackingForm({
   form: ReturnType<typeof useTrackingDraft>;
   initialFocus?: "score" | null;
   mediaType: string;
+  progressUnit?: string;
   onDelete?: () => void;
   onSubmit: () => void;
   pending: boolean;
@@ -302,6 +310,12 @@ function TrackingForm({
   return (
     <form className="trackingForm" onSubmit={submit}>
         {seasonField}
+        <FormField label="카테고리">{(controlId) =>
+          <select className="formControl" id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value)}>
+            {!mediaTypes.some((option) => option.value === draft.libraryCategory) && <option value={draft.libraryCategory}>{getMediaTypeLabel(draft.libraryCategory)}</option>}
+            {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        }</FormField>
         <FormField className="trackingStatusField" label="상태">{(controlId) =>
           <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
             {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -309,7 +323,7 @@ function TrackingForm({
         }
         </FormField>
         <fieldset className="formField formFieldGroup trackingProgressField">
-          <legend className="formFieldLabel">{progressLabel(mediaType)}</legend>
+          <legend className="formFieldLabel">{progressUnit === "page" ? "읽은 페이지" : progressUnit === "chapter" ? "진행 챕터" : progressUnit === "issue" ? "읽은 권" : progressLabel(mediaType)}</legend>
           <span className={isGame ? "trackingProgressInputs single" : "trackingProgressInputs"}>
             <input
               aria-label={mediaType === "game" ? "플레이 시간" : "현재 진행량"}

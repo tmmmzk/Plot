@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import atexit
+import colorsys
 import fcntl
 import hashlib
 import io
 import ipaddress
 import logging
+import math
 import os
 import re
 import shutil
@@ -23,20 +25,25 @@ import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
 from django.core import signing
+from django.core.cache import cache
+from django.db.models import Q
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 
 from apps.providers.normalization import normalize_metadata
 
-from .models import MediaItem, TrackingEntry, UserMediaArtwork
+from .models import MediaItem, MediaList, TrackingEntry, UserMediaArtwork
 from .home_luminance import dither_luminance as dither_home_background
 
 logger = logging.getLogger(__name__)
 
 IMAGE_SIGNING_SALT = "plot.media.image-proxy.v1"
+POINT_COLOR_CACHE_PREFIX = "media-point-color:v1"
+POINT_COLOR_FAILURE_CACHE_SECONDS = 300
 IMAGE_PROXY_PREFIX = "/images/proxy/"
 AUTH_POSTER_PREFIX = "/images/auth-posters/"
 HOME_BACKGROUND_PREFIX = "/images/home-background/"
+LIST_COVER_PREFIX = "/images/lists/"
 TMDB_AUTH_POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 TMDB_POSTER_PATH_PATTERN = re.compile(r"^/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 IMAGE_URL_FIELDS = {
@@ -58,7 +65,7 @@ VALID_EXTENSIONS = tuple(EXTENSION_CONTENT_TYPES)
 CUSTOM_ARTWORK_KINDS = {"poster", "backdrop"}
 CUSTOM_ARTWORK_SIZES = {
     "poster": (1600, 2400),
-    "backdrop": (2560, 1440),
+    "backdrop": (2500, 1000),
 }
 CUSTOM_ARTWORK_FORMATS = {"JPEG", "PNG", "WEBP"}
 HOME_BACKGROUND_SIZE = (1600, 800)
@@ -87,6 +94,7 @@ class DownloadedImage:
     content: bytes
     content_type: str
     extension: str
+    point_color: str = ""
 
 
 @dataclass(frozen=True)
@@ -186,6 +194,12 @@ def home_background_image_url(revision: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{20}", revision):
         return ""
     return f"{HOME_BACKGROUND_PREFIX}{revision}"
+
+
+def list_cover_image_url(list_id: int, revision: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return ""
+    return f"{LIST_COVER_PREFIX}{list_id}/cover/{revision}"
 
 
 def season_image_url(media_id: int, season_number: int | None, source_url: str) -> str:
@@ -454,12 +468,220 @@ def _home_background_directory(user_id: int) -> Path:
     return _image_root() / "permanent" / "users" / str(user_id) / "home"
 
 
+def _list_cover_directory(user_id: int, list_id: int) -> Path:
+    return _image_root() / "permanent" / "users" / str(user_id) / "lists" / str(list_id)
+
+
 def _auth_poster_directory() -> Path:
     return _image_root() / "permanent" / "auth-posters"
 
 
 def _persistent_stem(kind: str, source_url: str) -> str:
     return f"{kind}-{source_revision(source_url)}"
+
+
+def artwork_point_color(image: Image.Image) -> str:
+    sample = image.resize((64, 64), Image.Resampling.LANCZOS).convert("RGBA")
+    buckets = [{"weight": 0.0, "saturation": 0.0} for _ in range(24)]
+    visible = 0
+    chromatic = 0
+    for red, green, blue, alpha in sample.getdata():
+        if alpha < 128:
+            continue
+        visible += 1
+        red /= 255
+        green /= 255
+        blue /= 255
+        maximum = max(red, green, blue)
+        minimum = min(red, green, blue)
+        delta = maximum - minimum
+        lightness = (maximum + minimum) / 2
+        if delta < 0.04 or lightness < 0.08 or lightness > 0.92:
+            continue
+        saturation = delta / (1 - abs(2 * lightness - 1))
+        if saturation < 0.12:
+            continue
+        chromatic += 1
+        hue = colorsys.rgb_to_hsv(red, green, blue)[0] * 360
+        bucket = buckets[math.floor(hue / 15 + 0.5) % len(buckets)]
+        weight = 0.75 + saturation * 0.25
+        bucket["weight"] += weight
+        bucket["saturation"] += saturation * weight
+
+    if not visible or chromatic / visible < 0.12:
+        return "#808080"
+
+    def at(index: int) -> dict[str, float]:
+        return buckets[index % len(buckets)]
+
+    dominant = max(
+        range(len(buckets)),
+        key=lambda index: at(index)["weight"] + 0.5 * (at(index - 1)["weight"] + at(index + 1)["weight"]),
+    )
+    weight = 0.0
+    hue = 0.0
+    saturation = 0.0
+    for offset in (-1, 0, 1):
+        bucket = at(dominant + offset)
+        weight += bucket["weight"]
+        hue += (dominant + offset) * 15 * bucket["weight"]
+        saturation += bucket["saturation"]
+
+    hue = math.floor(hue / weight + 0.5) % 360
+    saturation = math.floor(min(55, saturation / weight * 100) + 0.5)
+    red, green, blue = colorsys.hls_to_rgb(hue / 360, 0.5, saturation / 100)
+    components = (math.floor(value * 255 + 0.5) for value in (red, green, blue))
+    return "#" + "".join(f"{component:02x}" for component in components)
+
+
+def _point_color_cache_key(source_url: str) -> str:
+    return f"{POINT_COLOR_CACHE_PREFIX}:{source_revision(source_url)}"
+
+
+def _cached_point_color(source_url: str) -> str | None:
+    try:
+        value = cache.get(_point_color_cache_key(source_url))
+    except Exception:
+        return None
+    if value == "":
+        return value
+    if isinstance(value, str) and re.fullmatch(r"#[0-9a-f]{6}", value, re.IGNORECASE):
+        return value
+    return None
+
+
+def _cache_point_color(source_url: str, point_color: str) -> None:
+    timeout = (
+        settings.PLOT_IMAGE_PROXY_CACHE_SECONDS
+        if point_color
+        else POINT_COLOR_FAILURE_CACHE_SECONDS
+    )
+    try:
+        cache.set(_point_color_cache_key(source_url), point_color, timeout=timeout)
+    except Exception:
+        return
+
+
+def _point_color_from_path(path: Path) -> str:
+    try:
+        with Image.open(path) as image:
+            image.draft("RGB", (64, 64))
+            return artwork_point_color(image)
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError):
+        return ""
+
+
+def _persist_media_point_color(
+    media: MediaItem,
+    kind: str,
+    source_url: str,
+    path: Path | None = None,
+    *,
+    point_color: str = "",
+) -> None:
+    if kind not in {"poster", "backdrop"}:
+        return
+    revision = source_revision(source_url)
+    color_field = f"{kind}_point_color"
+    revision_field = f"{color_field}_revision"
+    if getattr(media, revision_field) == revision and getattr(media, color_field):
+        return
+    if not point_color and path is not None:
+        point_color = _point_color_from_path(path)
+    _cache_point_color(source_url, point_color)
+    if not point_color:
+        return
+
+    updated = MediaItem.objects.filter(id=media.id).update(
+        **{color_field: point_color, revision_field: revision},
+    )
+    if updated:
+        setattr(media, color_field, point_color)
+        setattr(media, revision_field, revision)
+
+
+def _persist_custom_artwork_point_color(
+    artwork: UserMediaArtwork,
+    kind: str,
+    revision: str,
+    path: Path,
+) -> None:
+    color_field = f"{kind}_point_color"
+    if getattr(artwork, color_field):
+        return
+    point_color = _point_color_from_path(path)
+    if not point_color:
+        return
+
+    updated = UserMediaArtwork.objects.filter(
+        id=artwork.id,
+        **{f"{kind}_revision": revision},
+    ).update(**{color_field: point_color})
+    if updated:
+        setattr(artwork, color_field, point_color)
+
+
+def ensure_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    revision = source_revision(source)
+    color_field = f"{kind}_point_color"
+    if not revision or kind not in {"poster", "backdrop"}:
+        return ""
+    if getattr(media, f"{color_field}_revision") == revision and getattr(media, color_field):
+        return getattr(media, color_field)
+    cached = _cached_point_color(source)
+    if cached is not None:
+        if cached:
+            _persist_media_point_color(media, kind, source, point_color=cached)
+        return cached
+    try:
+        image = _get_persistent_image(media.id, kind, source)
+    except (ImageSourceError, ImageFetchError, ImageCacheError, OSError):
+        _cache_point_color(source, "")
+        return ""
+    if image.matches_source:
+        _persist_media_point_color(media, kind, source, image.path)
+    return getattr(media, color_field)
+
+
+def ensure_custom_artwork_point_color(artwork: UserMediaArtwork, kind: str) -> str:
+    if kind not in CUSTOM_ARTWORK_KINDS:
+        return ""
+    color_field = f"{kind}_point_color"
+    revision = getattr(artwork, f"{kind}_revision", "")
+    if not revision:
+        return ""
+    if getattr(artwork, color_field):
+        return getattr(artwork, color_field)
+    try:
+        image = _get_custom_artwork(artwork.user_id, artwork.media_id, kind, revision)
+    except (ImageSourceError, ImageCacheError, OSError):
+        return ""
+    _persist_custom_artwork_point_color(artwork, kind, revision, image.path)
+    return getattr(artwork, color_field)
+
+
+def remote_artwork_point_color(source_url: str) -> str:
+    if not is_proxy_image_url(source_url):
+        return ""
+    try:
+        source = unwrap_proxy_image_url(source_url)
+    except ImageSourceError:
+        return ""
+    cached = _cached_point_color(source)
+    if cached is not None:
+        return cached
+    try:
+        image = _get_proxy_image(source)
+    except (ImageFetchError, ImageCacheError, OSError):
+        _cache_point_color(source, "")
+        return ""
+    point_color = _point_color_from_path(image.path)
+    _cache_point_color(source, point_color)
+    return point_color
 
 
 def promote_media_image(media_id: int, kind: str, source_url: str) -> bool:
@@ -489,7 +711,13 @@ def promote_media_images(media_id: int, poster_url: str, backdrop_url: str) -> N
     promote_media_image(media_id, "backdrop", backdrop_url)
 
 
-def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
+def _normalize_custom_artwork(
+    content: bytes,
+    kind: str,
+    *,
+    target_size: tuple[int, int] | None = None,
+    calculate_point_color: bool = False,
+) -> DownloadedImage:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise ImageSourceError("Invalid custom artwork kind")
     if not content:
@@ -514,7 +742,7 @@ def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
                 normalized = ImageOps.exif_transpose(source)
                 if normalized.mode not in {"RGB", "RGBA"}:
                     normalized = normalized.convert("RGBA" if "transparency" in normalized.info else "RGB")
-                maximum_width, maximum_height = CUSTOM_ARTWORK_SIZES[kind]
+                maximum_width, maximum_height = target_size or CUSTOM_ARTWORK_SIZES[kind]
                 target_aspect = maximum_width / maximum_height
                 width, height = normalized.size
                 source_aspect = width / height
@@ -533,6 +761,7 @@ def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
                     resample=Image.Resampling.LANCZOS,
                     reducing_gap=3.0,
                 )
+                point_color = artwork_point_color(output_image) if calculate_point_color else ""
                 output = io.BytesIO()
                 output_image.save(output, format="WEBP", quality=95, method=6)
     except ImageSourceError:
@@ -540,17 +769,17 @@ def _normalize_custom_artwork(content: bytes, kind: str) -> DownloadedImage:
     except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError) as exc:
         raise ImageSourceError("Image could not be decoded") from exc
 
-    return DownloadedImage(output.getvalue(), "image/webp", ".webp")
+    return DownloadedImage(output.getvalue(), "image/webp", ".webp", point_color)
 
 
-def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> str:
-    image = _normalize_custom_artwork(content, kind)
+def store_custom_artwork(user_id: int, media_id: int, kind: str, content: bytes) -> tuple[str, str]:
+    image = _normalize_custom_artwork(content, kind, calculate_point_color=True)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _custom_artwork_directory(user_id, media_id)
     with _file_lock(f"custom:{user_id}:{media_id}:{kind}"):
         if not _matching_files(directory, f"{kind}-{revision}"):
             _atomic_write(directory, f"{kind}-{revision}", image)
-    return revision
+    return revision, image.point_color
 
 
 def prune_custom_artwork(user_id: int, media_id: int, kind: str, keep_revision: str = "") -> None:
@@ -581,6 +810,48 @@ def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -
     files = _matching_files(_custom_artwork_directory(user_id, media_id), f"{kind}-{revision}")
     if not files:
         raise ImageSourceError("Custom artwork was not found")
+    return StoredImage(files[0], _content_type_for_path(files[0]))
+
+
+def store_list_cover(user_id: int, list_id: int, content: bytes) -> str:
+    image = _normalize_custom_artwork(content, "poster", target_size=(1600, 800))
+    revision = hashlib.sha256(image.content).hexdigest()[:20]
+    directory = _list_cover_directory(user_id, list_id)
+    with _file_lock(f"list-cover:{user_id}:{list_id}"):
+        if not _matching_files(directory, f"cover-{revision}"):
+            _atomic_write(directory, f"cover-{revision}", image)
+    return revision
+
+
+def prune_list_cover(user_id: int, list_id: int) -> None:
+    from django.db import transaction
+
+    directory = _list_cover_directory(user_id, list_id)
+    if not directory.exists():
+        return
+    try:
+        with transaction.atomic():
+            media_list = MediaList.objects.select_for_update().filter(id=list_id, user_id=user_id).first()
+            current = media_list.cover_revision if media_list else ""
+            with _file_lock(f"list-cover:{user_id}:{list_id}"):
+                for path in directory.glob("cover-*.*"):
+                    if not path.is_file() or path.suffix not in VALID_EXTENSIONS:
+                        continue
+                    if current and path.stem == f"cover-{current}":
+                        continue
+                    path.unlink(missing_ok=True)
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
+    except OSError:
+        logger.warning("Could not prune list cover for user %s list %s", user_id, list_id)
+
+
+def _get_list_cover(user_id: int, list_id: int, revision: str) -> StoredImage:
+    files = _matching_files(_list_cover_directory(user_id, list_id), f"cover-{revision}")
+    if not files:
+        raise ImageSourceError("List cover was not found")
     return StoredImage(files[0], _content_type_for_path(files[0]))
 
 
@@ -922,11 +1193,10 @@ def auth_poster_image(request: HttpRequest, revision: str) -> HttpResponse:
 def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -> HttpResponse:
     if not request.user.is_authenticated or not request.user.is_active:
         return _unauthorized()
-    media = (
-        MediaItem.objects.filter(id=media_id, tracking_entries__user=request.user)
-        .distinct()
-        .first()
-    )
+    media = MediaItem.objects.filter(
+        Q(tracking_entries__user=request.user) | Q(list_items__media_list__user=request.user),
+        id=media_id,
+    ).distinct().first()
     if media is None or kind not in {"poster", "backdrop"}:
         return _not_found()
     source = media.poster_url if kind == "poster" else str(_media_metadata(media).get("backdrop_url") or "")
@@ -988,6 +1258,22 @@ def user_home_background_image(request: HttpRequest, revision: str) -> HttpRespo
         return _not_found()
     try:
         image = _get_home_background(request.user.id, revision)
+    except (ImageSourceError, ImageCacheError, OSError):
+        return _not_found()
+    return _serve_image(request, image, permanent=True)
+
+
+@require_GET
+def user_list_cover_image(request: HttpRequest, list_id: int, revision: str) -> HttpResponse:
+    if not request.user.is_authenticated or not request.user.is_active:
+        return _unauthorized()
+    if not re.fullmatch(r"[0-9a-f]{20}", revision):
+        return _not_found()
+    media_list = MediaList.objects.filter(id=list_id, user=request.user).only("cover_revision").first()
+    if media_list is None or media_list.cover_revision != revision:
+        return _not_found()
+    try:
+        image = _get_list_cover(request.user.id, list_id, revision)
     except (ImageSourceError, ImageCacheError, OSError):
         return _not_found()
     return _serve_image(request, image, permanent=True)

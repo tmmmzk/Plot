@@ -8,7 +8,6 @@ from ..api import (
     LibraryItemOut,
     LibraryStructuresOut,
     LibrarySummaryOut,
-    MediaExternalId,
     MediaItem,
     MediaStructureOut,
     MediaStructureSnapshot,
@@ -18,6 +17,7 @@ from ..api import (
     create_initial_tv_season,
     create_tracking_entry,
     django_auth,
+    ensure_entry_artwork_point_color,
     empty_structure,
     entry_payload,
     get_object_or_404,
@@ -25,7 +25,7 @@ from ..api import (
     httpx,
     library_summary_payload,
     metadata_from_media,
-    normalize_metadata,
+    next_release_payload_map,
     normalize_progress,
     promote_media_images,
     public_image_payload,
@@ -37,8 +37,8 @@ from ..api import (
     tracking_snapshot,
     transaction,
     update_media_from_detail,
+    upsert_media_from_add_payload,
     user_artwork_map,
-    validate_add_payload,
 )
 from . import router
 
@@ -52,12 +52,19 @@ def library(request):
     )
     artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))
     metadata_by_media: dict[int, dict[str, Any]] = {}
-    payloads = []
     for entry in entries:
         if entry.media_id not in metadata_by_media:
             metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
+    next_releases = next_release_payload_map(entries, metadata_by_media)
+    payloads = []
+    for entry in entries:
         source_metadata = metadata_by_media[entry.media_id]
-        payloads.append(library_summary_payload(entry, source_metadata, artworks.get(entry.media_id)))
+        payloads.append(library_summary_payload(
+            entry,
+            source_metadata,
+            artworks.get(entry.media_id),
+            next_release=next_releases.get(entry.id),
+        ))
     return payloads
 
 
@@ -114,7 +121,8 @@ def library_detail_by_slug(request, media_type: str, slug: str):
         raise Http404("Library item not found")
     media_api.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
-    return entry_payload(entry)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
 
 
 @router.get("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
@@ -126,7 +134,8 @@ def library_detail(request, entry_id: int):
     )
     media_api.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
-    return entry_payload(entry)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
 
 
 @router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=django_auth)
@@ -142,9 +151,8 @@ def library_structure(request, entry_id: int, group: str = ""):
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
 
 
-@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
 @transaction.atomic
-def refresh_library_item(request, entry_id: int):
+def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     entry = get_object_or_404(
         TrackingEntry.objects.select_for_update().select_related("media"),
         id=entry_id,
@@ -189,68 +197,19 @@ def refresh_library_item(request, entry_id: int):
             record_change_events(user_entry, before, source="metadata_refresh")
         entry.refresh_from_db()
     sync_entry_total(entry)
-    return entry_payload(entry)
+    return entry
 
 
-@router.post("/library", response=LibraryItemOut, auth=django_auth)
+@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
+def refresh_library_item(request, entry_id: int):
+    entry = _refresh_library_item(request, entry_id)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)
+
+
 @transaction.atomic
-def add_to_library(request, payload: AddLibraryItemIn):
-    _, values = validate_add_payload(payload)
-    raw = payload.raw or {}
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
-    media, created = MediaItem.objects.get_or_create(
-        primary_provider=payload.provider_key,
-        primary_provider_id=values["provider_id"],
-        media_type=payload.media_type,
-        defaults={
-            "title": values["title"],
-            "original_title": values["subtitle"],
-            "release_year": payload.year,
-            "poster_url": values["poster_url"],
-            "metadata": {
-                "external_url": values["external_url"],
-                "raw": raw,
-                "normalized": normalized,
-            },
-        },
-    )
-    existing_metadata = media.metadata or {}
-    existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
-    existing_normalized = (
-        existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
-    )
-    effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized)
-    next_metadata = {
-        **existing_metadata,
-        "external_url": existing_metadata.get("external_url") or values["external_url"],
-        "raw": effective_raw,
-        "normalized": normalized,
-    }
-    update_fields: list[str] = []
-    if media.metadata != next_metadata:
-        media.metadata = next_metadata
-        update_fields.append("metadata")
-    if not media.title:
-        media.title = values["title"]
-        update_fields.append("title")
-    if not media.original_title and values["subtitle"]:
-        media.original_title = values["subtitle"]
-        update_fields.append("original_title")
-    if media.release_year is None and payload.year is not None:
-        media.release_year = payload.year
-        update_fields.append("release_year")
-    if not media.poster_url and values["poster_url"]:
-        media.poster_url = values["poster_url"]
-        update_fields.append("poster_url")
-    if update_fields:
-        media.save(update_fields=[*update_fields, "updated_at"])
-    MediaExternalId.objects.get_or_create(
-        media=media,
-        provider=payload.provider_key,
-        provider_id=values["provider_id"],
-        media_type=payload.media_type,
-    )
+def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
+    media = upsert_media_from_add_payload(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
     if media.media_type == MediaItem.MediaType.TV:
         try:
@@ -270,4 +229,11 @@ def add_to_library(request, payload: AddLibraryItemIn):
             backdrop,
         )
     )
-    return entry_payload(entry)
+    return entry
+
+
+@router.post("/library", response=LibraryItemOut, auth=django_auth)
+def add_to_library(request, payload: AddLibraryItemIn):
+    entry = _add_to_library(request, payload)
+    artwork = ensure_entry_artwork_point_color(entry)
+    return entry_payload(entry, artwork)

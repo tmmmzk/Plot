@@ -9,7 +9,8 @@ import type { MediaType, UserPreferences } from "../../types";
 const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },
   anime: { tmdb: "영화·TV 중 애니메이션 장르" },
-  manga: { "kakao-books": "도서 검색 결과", yes24: "도서 검색 결과" }
+  manga: { "kakao-books": "추가할 때 분류 확인", yes24: "만화 분류 기준" },
+  book: { anilist: "라이트노벨" }
 };
 
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {

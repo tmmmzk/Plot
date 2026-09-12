@@ -1,5 +1,19 @@
 /* Shared sizing and interaction for standard text action buttons. */
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.paginationNumber {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .actionButton {
   display: inline-flex;
   align-items: center;
@@ -217,6 +231,12 @@
   width: 24px;
   height: 24px;
   border-radius: var(--radius-circle);
+}
+
+.posterSkeletonAction {
+  width: 100%;
+  height: var(--button-height-compact);
+  margin-top: 12px;
 }
 
 .searchSkeletonCard > .skeletonBlock {
