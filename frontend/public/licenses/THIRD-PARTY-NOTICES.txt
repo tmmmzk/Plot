@@ -140,7 +140,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@fortawesome/fontawesome-common-types@7.3.0
+@fortawesome/fontawesome-common-types@7.3.1
 Declared license: MIT
 Source: https://github.com/FortAwesome/Font-Awesome
 [LICENSE.txt]
@@ -312,7 +312,7 @@ Awesome, nor vice versa. **Please do not use brand logos for any purpose except
 to represent the company, product, or service to which they refer.**
 
 ================================================================================
-@fortawesome/free-solid-svg-icons@7.3.0
+@fortawesome/free-solid-svg-icons@7.3.1
 Declared license: (CC-BY-4.0 AND MIT)
 Source: https://github.com/FortAwesome/Font-Awesome
 [LICENSE.txt]
@@ -484,7 +484,7 @@ Awesome, nor vice versa. **Please do not use brand logos for any purpose except
 to represent the company, product, or service to which they refer.**
 
 ================================================================================
-@number-flow/react@0.6.1
+@number-flow/react@0.6.2
 Declared license: MIT
 Source: https://github.com/barvian/number-flow
 [LICENSE.md]
@@ -596,7 +596,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/query-core@5.101.2
+@tanstack/query-core@5.102.8
 Declared license: MIT
 Source: https://github.com/TanStack/query
 [LICENSE]
@@ -624,7 +624,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/react-query@5.101.2
+@tanstack/react-query@5.102.8
 Declared license: MIT
 Source: https://github.com/TanStack/query
 [LICENSE]
@@ -820,7 +820,7 @@ MIT License
     SOFTWARE
 
 ================================================================================
-@types/d3-shape@3.1.8
+@types/d3-shape@3.2.0
 Declared license: MIT
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped
 [LICENSE]
@@ -1294,7 +1294,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-es-toolkit@1.49.0
+es-toolkit@1.52.0
 Declared license: MIT
 Source: https://github.com/toss/es-toolkit
 [LICENSE]
@@ -1320,6 +1320,48 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+[NOTICE]
+
+es-toolkit
+
+Parts of the test suite and compatibility layer in es-toolkit/compat are
+derived from Lodash (https://github.com/lodash/lodash).
+
+Lodash copyright notice and MIT permission notice:
+
+Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
+
+Based on Underscore.js, copyright Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+This software consists of voluntary contributions made by many
+individuals. For exact contribution history, see the revision history
+available at https://github.com/lodash/lodash
+
+The following license applies to all parts of this software except as
+documented below:
+
+====
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 esm-env@1.2.2
@@ -1364,7 +1406,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-immer@11.1.11
+immer@11.1.18
 Declared license: MIT
 Source: https://github.com/immerjs/immer
 [LICENSE]
@@ -1504,7 +1546,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-number-flow@0.6.1
+number-flow@0.6.2
 Declared license: MIT
 Source: https://github.com/barvian/number-flow
 [LICENSE.md]
@@ -1717,9 +1759,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-react-is@19.2.7
+react-is@19.3.0
 Declared license: MIT
-Source: https://github.com/facebook/react
+Source: https://github.com/react/react
 [LICENSE]
 
 MIT License
@@ -1773,7 +1815,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-recharts@3.9.2
+recharts@3.10.1
 Declared license: MIT
 Source: https://github.com/recharts/recharts
 [LICENSE]
@@ -1960,9 +2002,9 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
-use-sync-external-store@1.6.0
+use-sync-external-store@1.7.0
 Declared license: MIT
-Source: https://github.com/facebook/react
+Source: https://github.com/react/react
 [LICENSE]
 
 MIT License

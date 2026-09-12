@@ -10,8 +10,8 @@ base container image retain the license documentation distributed with that
 image.
 
 ================================================================================
-annotated-types@0.7.0
-Declared license: MIT License
+annotated-types@0.8.0
+Declared license: MIT
 Source: https://github.com/annotated-types/annotated-types
 
 [LICENSE]
@@ -39,7 +39,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-anyio@4.14.2
+anyio@4.15.1
 Declared license: MIT
 Source: https://anyio.readthedocs.io/en/stable/versionhistory.html
 
@@ -67,7 +67,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-apprise@1.12.0
+apprise@1.13.1
 Declared license: BSD-2-Clause
 Source: https://appriseit.com
 
@@ -163,7 +163,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-certifi@2026.6.17
+certifi@2026.7.22
 Declared license: Mozilla Public License 2.0 (MPL 2.0)
 Source: https://github.com/certifi/python-certifi
 
@@ -191,7 +191,7 @@ one at http://mozilla.org/MPL/2.0/.
 @(#) $RCSfile: certdata.txt,v $ $Revision: 1.80 $ $Date: 2011/11/03 15:11:58 $
 
 ================================================================================
-cffi@2.1.0
+cffi@2.1.1
 Declared license: MIT-0
 Source: https://cffi.readthedocs.io/en/latest/whatsnew.html
 
@@ -220,7 +220,7 @@ documentation is licensed as follows:
     DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-charset-normalizer@3.4.9
+charset-normalizer@3.5.1
 Declared license: MIT
 Source: https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md
 
@@ -249,7 +249,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-click@8.4.2
+click@8.5.0
 Declared license: BSD-3-Clause
 Source: https://github.com/pallets/click/
 
@@ -285,7 +285,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-cryptography@48.0.1
+cryptography@50.0.1
 Declared license: Apache-2.0 OR BSD-3-Clause
 Source: https://github.com/pyca/cryptography
 
@@ -296,7 +296,7 @@ found in LICENSE.APACHE or LICENSE.BSD. Contributions to cryptography are made
 under the terms of *both* these licenses.
 
 ================================================================================
-Django@5.2.16
+Django@5.2.17
 Declared license: BSD-3-Clause
 Source: https://www.djangoproject.com/
 
@@ -360,7 +360,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-django-ninja@1.6.2
+django-ninja@1.7.0
 Declared license: MIT License
 Source: https://django-ninja.dev
 
@@ -505,7 +505,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-idna@3.18
+idna@3.19
 Declared license: BSD-3-Clause
 Source: https://github.com/kjd/idna
 
@@ -544,7 +544,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Markdown@3.10.2
+Markdown@3.10.3
 Declared license: BSD-3-Clause
 Source: https://Python-Markdown.github.io/
 
@@ -617,7 +617,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-packaging@26.2
+packaging@26.3
 Declared license: Apache-2.0 OR BSD-2-Clause
 Source: https://github.com/pypa/packaging
 
@@ -2210,7 +2210,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-psycopg@3.3.4
+psycopg@3.3.5
 Declared license: LGPL-3.0-only
 Source: https://psycopg.org/
 
@@ -2383,7 +2383,7 @@ permanent authorization for you to choose that version for the
 Library.
 
 ================================================================================
-psycopg-binary@3.3.4
+psycopg-binary@3.3.5
 Declared license: LGPL-3.0-only
 Source: https://psycopg.org/
 
@@ -2655,7 +2655,7 @@ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
 OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-pydantic@2.13.4
+pydantic@2.13.5
 Declared license: MIT
 Source: https://github.com/pydantic/pydantic
 
@@ -2684,7 +2684,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-pydantic_core@2.46.4
+pydantic_core@2.46.5
 Declared license: MIT
 Source: https://github.com/pydantic
 
@@ -2713,7 +2713,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-pyOpenSSL@26.2.0
+pyOpenSSL@26.4.0
 Declared license: Apache Software License
 Source: https://pyopenssl.org/
 
@@ -3274,7 +3274,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
-sqlparse@0.5.5
+sqlparse@0.6.0
 Declared license: BSD License
 Source: https://github.com/andialbrecht/sqlparse
 
@@ -3307,7 +3307,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-typing-inspection@0.4.2
+typing-inspection@0.4.4
 Declared license: MIT
 Source: https://github.com/pydantic/typing-inspection
 

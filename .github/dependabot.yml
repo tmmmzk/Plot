@@ -60,9 +60,7 @@ updates:
       timezone: Asia/Seoul
     open-pull-requests-limit: 3
     cooldown:
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
+      default-days: 7
     groups:
       actions-non-major:
         patterns:
@@ -75,6 +73,7 @@ updates:
     directories:
       - /backend
       - /frontend
+      - /.github/workflows
     schedule:
       interval: weekly
       day: monday
@@ -82,9 +81,14 @@ updates:
       timezone: Asia/Seoul
     open-pull-requests-limit: 3
     cooldown:
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
+      default-days: 7
+    ignore:
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+      - dependency-name: redis
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker-compose
     directory: /
@@ -95,8 +99,7 @@ updates:
       timezone: Asia/Seoul
     open-pull-requests-limit: 2
     cooldown:
-      semver-minor-days: 7
-      semver-patch-days: 3
+      default-days: 7
     groups:
       datastore-images-non-major:
         patterns:

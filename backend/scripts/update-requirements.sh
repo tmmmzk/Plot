@@ -4,6 +4,12 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 backend_dir=$(dirname "$script_dir")
 upgrade_arg=""
+lock_image=$(awk 'toupper($1) == "FROM" { print $2; exit }' "$backend_dir/Dockerfile")
+
+if [ -z "$lock_image" ]; then
+  echo "Unable to resolve the Python image from backend/Dockerfile" >&2
+  exit 1
+fi
 
 if [ "${1:-}" = "--upgrade" ]; then
   upgrade_arg="--upgrade"
@@ -24,7 +30,7 @@ docker run --rm \
   --env PLOT_PIP_COMPILE_UPGRADE="$upgrade_arg" \
   --volume "$backend_dir:/app" \
   --workdir /app \
-  python:3.12-slim \
+  "$lock_image" \
   sh -c '
     set -eu
     python -m venv /tmp/lock-tools
