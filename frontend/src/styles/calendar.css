@@ -588,10 +588,10 @@
     line-height: 1;
   }
 
-  .calendarDaySheetBackdrop {
+  .modalBackdrop.calendarDaySheetBackdrop {
     display: grid;
     align-items: end;
-    padding: 0px;
+    padding: 0;
   }
 
   .dialogPanel.calendarDaySheet {

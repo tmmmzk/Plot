@@ -33,10 +33,6 @@
   gap: var(--space-1);
 }
 
-.notificationAddButton {
-  flex: 0 0 auto;
-}
-
 .notificationChannelList {
   display: grid;
   gap: var(--space-1);
@@ -50,7 +46,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  min-height: 78px;
   padding: 12px 14px;
   border-radius: 18px;
   background: var(--surface-subtle);
@@ -288,15 +283,6 @@
 }
 
 @media (max-width: 460px) {
-  .notificationChannelRow {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .notificationChannelRow > .actionButton {
-    justify-self: start;
-  }
-
   .notificationChannelTitle small {
     white-space: normal;
   }

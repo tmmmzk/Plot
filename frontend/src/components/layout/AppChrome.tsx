@@ -11,6 +11,7 @@ import { LoadingSpinner } from "../ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
   const queryClient = useQueryClient();
+  const [menuMounted, setMenuMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const logoutMutation = useMutation({
@@ -23,6 +24,12 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
   });
 
   useEffect(() => {
+    if (!menuMounted) return;
+    const frame = window.requestAnimationFrame(() => setOpen(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [menuMounted]);
+
+  useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
@@ -31,16 +38,32 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
+  const toggleMenu = () => {
+    if (open || menuMounted) {
+      setOpen(!open);
+      return;
+    }
+    setMenuMounted(true);
+  };
+
   return (
     <div className="sidebarProfile" ref={rootRef}>
-      <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className="profileTrigger" onClick={() => setOpen((value) => !value)} type="button">
+      <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className="profileTrigger" onClick={toggleMenu} type="button">
         <UserAvatar avatar={avatar} username={username} />
         <span className="profileTriggerName">{username}</span>
         <FontAwesomeIcon className={open ? "profileChevron open" : "profileChevron"} icon={faChevronRight} />
       </button>
-      {open && (
-        <div className="profileFlyout">
-          <button aria-busy={logoutMutation.isPending || undefined} className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} type="button">
+      {menuMounted && (
+        <div
+          aria-hidden={!open}
+          className={`profileFlyout${open ? " isOpen" : ""}`}
+          onTransitionEnd={(event) => {
+            if (!open && event.currentTarget === event.target && event.propertyName === "transform") {
+              setMenuMounted(false);
+            }
+          }}
+        >
+          <button aria-busy={logoutMutation.isPending || undefined} className="profileLogout" disabled={logoutMutation.isPending} onClick={() => logoutMutation.mutate()} tabIndex={open ? undefined : -1} type="button">
             {logoutMutation.isPending ? <LoadingSpinner /> : <FontAwesomeIcon icon={faArrowRightFromBracket} />}
             {logoutMutation.isPending ? "로그아웃 중" : "로그아웃"}
           </button>

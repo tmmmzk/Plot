@@ -127,9 +127,20 @@
   border-radius: 22px;
   background: rgb(var(--panel-rgb) / 1);
   box-shadow: var(--shadow-float);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.975);
   transform-origin: left bottom;
-  animation: profileMenuReveal var(--motion-surface) var(--ease-spring-smooth)
-    both;
+  transition:
+    opacity var(--motion-control) var(--ease-ui),
+    transform var(--motion-surface) var(--ease-spring-smooth);
+  will-change: opacity, transform;
+}
+
+.profileFlyout.isOpen {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
 }
 
 .profileFlyout > button {

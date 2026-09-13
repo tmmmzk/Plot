@@ -899,13 +899,18 @@
 .securitySettings {
   gap: 16px;
 }
+.securitySectionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .settingsSectionHeadingCopy {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 .securityBadge {
-  align-self: flex-start;
+  flex: 0 0 auto;
   padding: 5px 9px;
   border-radius: var(--radius-pill);
   background: var(--success-fill);
