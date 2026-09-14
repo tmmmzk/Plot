@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { getLibraryStructures, updatePreferences } from "../../api";
@@ -35,7 +35,7 @@ export function TVSeriesScreen({
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
-  const [sortBy, setSortBy] = useState<LibrarySort>("recent");
+  const sortBy: LibrarySort = preferences.library_sort ?? "recent";
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
   const series = useMemo(
@@ -117,7 +117,7 @@ export function TVSeriesScreen({
   return (
     <section className="pageScreen tvSeriesScreen">
       <PageHeading
-        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={setSortBy} />}
+        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={loadingStructures ? "시리즈 정보를 확인하는 중" : `${visibleSeriesCount}개 작품 · ${seasonCount}개 시즌`}
         title="TV 시리즈"
       />

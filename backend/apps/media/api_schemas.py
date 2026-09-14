@@ -109,6 +109,7 @@ class LibraryItemOut(Schema):
     updated_at: datetime
     release_year: int | None
     poster_url: str
+    default_poster_url: str = ""
     artwork_point_color: str = ""
     external_url: str
     provider: str
@@ -123,6 +124,7 @@ class LibraryItemOut(Schema):
     backdrop_focus_y: float = 0.5
     description: str
     backdrop_url: str
+    default_backdrop_url: str = ""
     genres: list[str]
     media_format: str
     media_status: str

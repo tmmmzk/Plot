@@ -45,20 +45,6 @@
     grid-column: 1 / -1;
   }
 
-  .authPosterManageBar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .authPosterManageActions {
-    width: 100%;
-  }
-
-  .authPosterManageActions .actionButton {
-    flex: 1;
-  }
-
   .authPosterSelectedGrid {
     grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
   }
@@ -136,6 +122,7 @@
     grid-column: auto;
   }
   .trackingActions {
+    display: grid;
     grid-template-columns: 1fr;
   }
   .authPosterPickerDialog {
@@ -160,7 +147,7 @@
   .settingsProfileForm {
     grid-template-columns: 1fr;
   }
-  .settingsProfileForm > button {
+  .settingsProfileActions {
     justify-self: start;
   }
 }
@@ -262,6 +249,20 @@
   .authPosterSelectionSummary {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .authPosterManageBar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .authPosterManageActions {
+    width: 100%;
+  }
+
+  .authPosterManageActions .actionButton {
+    flex: 1;
   }
 
   .authPosterSelectedGrid {
@@ -377,6 +378,18 @@
   .managedUserDialogFooter {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .destructiveActionConfirmActions,
+  .homeLayoutActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .destructiveActionConfirmActions .actionButton,
+  .homeLayoutActions .actionButton {
+    min-width: 0;
+    width: 100%;
   }
 
   .managedUserPasswordTrigger {

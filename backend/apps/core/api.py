@@ -93,6 +93,7 @@ class PreferencesOut(Schema):
     complete_all_tv_seasons: bool
     library_grouping: str
     duplicate_display: str
+    library_sort: str
     related_link_behavior: str
     avatar_data_url: str
     home_background_url: str
@@ -111,6 +112,7 @@ class PreferencesPatchIn(Schema):
     complete_all_tv_seasons: bool | None = None
     library_grouping: str | None = None
     duplicate_display: str | None = None
+    library_sort: str | None = None
     related_link_behavior: str | None = None
     avatar_data_url: str | None = None
     home_sections: list[dict[str, Any]] | None = None
@@ -196,6 +198,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "complete_all_tv_seasons": preferences.complete_all_tv_seasons,
         "library_grouping": preferences.library_grouping,
         "duplicate_display": preferences.duplicate_display,
+        "library_sort": preferences.library_sort,
         "related_link_behavior": preferences.related_link_behavior,
         "avatar_data_url": preferences.avatar_data_url,
         "home_background_url": home_background_image_url(preferences.home_background_revision),
@@ -454,6 +457,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         "locale": {value for value, _ in UserPreferences.Locale.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
+        "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
         "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
     for field, allowed in choices.items():

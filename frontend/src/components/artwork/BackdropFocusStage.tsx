@@ -25,7 +25,8 @@ export function BackdropFocusStage({
   imageUrl = "",
   initialFocus = defaultArtworkFocus,
   onCancel,
-  onSave
+  onSave,
+  saveLabel = "저장"
 }: {
   busy: boolean;
   error?: string;
@@ -34,6 +35,7 @@ export function BackdropFocusStage({
   initialFocus?: ArtworkFocus;
   onCancel: () => void;
   onSave: (focus: ArtworkFocus) => Promise<void>;
+  saveLabel?: string;
 }) {
   const [focus, setFocus] = useState(() => normalizedFocus(initialFocus));
   const [resolvedImageUrl, setResolvedImageUrl] = useState(imageUrl);
@@ -164,7 +166,7 @@ export function BackdropFocusStage({
           onClick={() => void onSave(focus)}
           variant="primary"
         >
-          저장
+          {saveLabel}
         </ActionButton>
       </div>
     </div>

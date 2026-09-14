@@ -210,7 +210,7 @@ export function AvatarCropDialog({
           onClick={() => void saveCrop()}
           variant="primary"
         >
-          저장
+          변경 적용
         </ActionButton>
       </div>
     </DialogFrame>

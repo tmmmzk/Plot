@@ -446,6 +446,13 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         source_metadata,
         artwork,
     )
+    default_poster_url = media_image_url(media.id, "poster", media.poster_url)
+    default_backdrop_source = str(source_metadata.get("backdrop_url") or "")
+    default_backdrop_url = (
+        media_image_url(media.id, "backdrop", default_backdrop_source)
+        if default_backdrop_source
+        else ""
+    )
     next_release = next_release_payload(entry, source_metadata)
     media_metadata["backdrop_url"] = backdrop_url
     return {
@@ -474,6 +481,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
         "poster_url": poster_url,
+        "default_poster_url": default_poster_url,
         "artwork_point_color": artwork_point_color,
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
@@ -484,6 +492,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         "has_custom_poster": bool(artwork and artwork.poster_revision),
         "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
+        "default_backdrop_url": default_backdrop_url,
         "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
         "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,

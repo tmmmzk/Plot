@@ -67,6 +67,7 @@ export type UserPreferences = {
   complete_all_tv_seasons: boolean;
   library_grouping: "status" | "none";
   duplicate_display: "latest" | "all";
+  library_sort: "recent" | "title" | "release" | "progress";
   related_link_behavior: "internal" | "external";
   avatar_data_url: string;
   home_background_url: string;
@@ -387,6 +388,7 @@ export type LibraryItem = {
   updated_at: string;
   release_year: number | null;
   poster_url: string;
+  default_poster_url: string;
   artwork_point_color: string;
   external_url: string;
   provider: string;
@@ -397,6 +399,7 @@ export type LibraryItem = {
   season_poster_url: string;
   has_custom_poster: boolean;
   has_custom_backdrop: boolean;
+  default_backdrop_url: string;
   next_release: NextRelease | null;
   synced_season_count?: number;
 } & MediaMetadata;

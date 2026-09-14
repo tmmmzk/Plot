@@ -71,6 +71,7 @@ export const defaultPreferences: UserPreferences = {
   complete_all_tv_seasons: false,
   library_grouping: "status",
   duplicate_display: "latest",
+  library_sort: "recent",
   related_link_behavior: "internal",
   avatar_data_url: "",
   home_background_url: "",

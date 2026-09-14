@@ -9,7 +9,7 @@ import {
   faXmark
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
@@ -57,6 +57,11 @@ function replaceCachedList(current: MediaListSummary[] | undefined, updated: Med
   return [updated, ...(current ?? []).filter((item) => item.id !== updated.id)];
 }
 
+type ListCoverUpdate =
+  | { kind: "keep" }
+  | { kind: "remove" }
+  | { kind: "replace"; file: File };
+
 
 export function ListsScreen({
   library,
@@ -101,7 +106,13 @@ export function ListsScreen({
   };
   const createMutation = useMutation({ mutationFn: createMediaList });
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: MediaListWrite }) => updateMediaList(id, payload)
+    mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
+      let updated = await updateMediaList(id, payload);
+      if (cover.kind === "replace") updated = await uploadMediaListCover(id, cover.file);
+      if (cover.kind === "remove") updated = await deleteMediaListCover(id);
+      return updated;
+    },
+    onError: (_error, variables) => queryClient.invalidateQueries({ queryKey: ["mediaList", variables.id] })
   });
   const deleteMutation = useMutation({ mutationFn: deleteMediaList });
   const addLibraryMutation = useMutation({
@@ -126,30 +137,12 @@ export function ListsScreen({
       showToast("작품 목록을 저장했습니다");
     }
   });
-  const uploadCoverMutation = useMutation({
-    mutationFn: ({ targetListId, file }: { targetListId: number; file: File }) => uploadMediaListCover(targetListId, file),
-    onSuccess: (updated) => {
-      applyUpdated(updated);
-      setEditorTarget((current) => current && current !== "new" ? updated : current);
-      showToast("표지를 변경했습니다");
-    }
-  });
-  const resetCoverMutation = useMutation({
-    mutationFn: deleteMediaListCover,
-    onSuccess: (updated) => {
-      applyUpdated(updated);
-      setEditorTarget((current) => current && current !== "new" ? updated : current);
-      showToast("기본 표지로 되돌렸습니다");
-    }
-  });
   const closeEditor = () => {
     const created = editorTarget === "new" ? createMutation.data : undefined;
     const updated = editorTarget && editorTarget !== "new" ? updateMutation.data : undefined;
     setEditorTarget(null);
     createMutation.reset();
     updateMutation.reset();
-    uploadCoverMutation.reset();
-    resetCoverMutation.reset();
     if (created) {
       applyUpdated(created);
       showToast("리스트를 만들었습니다");
@@ -195,7 +188,7 @@ export function ListsScreen({
           <PageHeading title={selectedList.title} subtitle={selectedList.description || undefined} />
           <div className="artworkEditorActions">
             <ActionButton onClick={() => setSharing(true)}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>
-            <ActionButton onClick={() => { updateMutation.reset(); uploadCoverMutation.reset(); resetCoverMutation.reset(); setEditorTarget(selectedList); }}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
+            <ActionButton onClick={() => { updateMutation.reset(); setEditorTarget(selectedList); }}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
             <ActionButton variant="danger" onClick={() => { deleteMutation.reset(); setDeleteTarget(selectedList); }}><FontAwesomeIcon icon={faTrashCan} /> 삭제</ActionButton>
           </div>
           <section className="detailSection">
@@ -275,16 +268,10 @@ export function ListsScreen({
           initial={editorTarget === "new" ? undefined : editorTarget}
           error={editorTarget === "new" ? createMutation.error?.message : updateMutation.error?.message}
           pending={createMutation.isPending || updateMutation.isPending}
-          coverResetError={resetCoverMutation.error?.message}
-          coverResetting={resetCoverMutation.isPending}
-          coverUploadError={uploadCoverMutation.error?.message}
-          coverUploading={uploadCoverMutation.isPending}
           onClose={closeEditor}
-          onCoverReset={editorTarget !== "new" ? () => resetCoverMutation.mutate(editorTarget.id) : undefined}
-          onCoverUpload={editorTarget !== "new" ? (file) => uploadCoverMutation.mutateAsync({ targetListId: editorTarget.id, file }).then(() => undefined) : undefined}
-          onSave={(payload) => editorTarget === "new"
+          onSave={(payload, cover) => editorTarget === "new"
             ? createMutation.mutate(payload)
-            : updateMutation.mutate({ id: editorTarget.id, payload })}
+            : updateMutation.mutate({ cover, id: editorTarget.id, payload })}
         />
       )}
 
@@ -326,38 +313,37 @@ export function ListsScreen({
 
 
 function ListMetadataDialog({
-  coverResetError,
-  coverResetting,
-  coverUploadError,
-  coverUploading,
   dismiss,
   error,
   initial,
   onClose,
-  onCoverReset,
-  onCoverUpload,
   onSave,
   pending
 }: {
-  coverResetError?: string;
-  coverResetting: boolean;
-  coverUploadError?: string;
-  coverUploading: boolean;
   dismiss: boolean;
   error?: string;
   initial?: MediaList;
   onClose: () => void;
-  onCoverReset?: () => void;
-  onCoverUpload?: (file: File) => Promise<void>;
-  onSave: (payload: MediaListWrite) => void;
+  onSave: (payload: MediaListWrite, cover: ListCoverUpdate) => void;
   pending: boolean;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [cropFile, setCropFile] = useState<File>();
+  const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
+  const [replacementPreviewUrl, setReplacementPreviewUrl] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const [processing, setProcessing] = useState(false);
-  const busy = pending || processing || coverUploading || coverResetting;
+  const busy = pending || processing;
+  useEffect(() => {
+    if (coverUpdate.kind !== "replace") {
+      setReplacementPreviewUrl("");
+      return;
+    }
+    const nextUrl = URL.createObjectURL(coverUpdate.file);
+    setReplacementPreviewUrl(nextUrl);
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [coverUpdate]);
   const selectCover = (file?: File) => {
     if (!file) return;
     const validationError = artworkSelectionError(file);
@@ -367,29 +353,39 @@ function ListMetadataDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() || busy) return;
-    onSave({ title, description });
+    onSave({ title, description }, coverUpdate);
   };
+  const previewUrl = coverUpdate.kind === "replace"
+    ? replacementPreviewUrl
+    : coverUpdate.kind === "remove" ? "" : initial?.cover_url ?? "";
+  const customCover = coverUpdate.kind === "replace"
+    || coverUpdate.kind === "keep" && Boolean(initial?.has_custom_cover);
+  const changed = !initial
+    || title !== initial.title
+    || description !== initial.description
+    || coverUpdate.kind !== "keep";
   return (
     <DialogFrame dismiss={dismiss} className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={cropFile ? () => setCropFile(undefined) : undefined} onClose={onClose} title={cropFile ? "표지 자르기" : initial ? "리스트 수정" : "새 리스트"}>
-      {cropFile && onCoverUpload ? <ArtworkCropStage
-        error={coverUploadError}
+      {cropFile ? <ArtworkCropStage
         file={cropFile}
         kind="listCover"
         onCancel={() => setCropFile(undefined)}
         onProcessingChange={setProcessing}
-        onSave={async (file) => { await onCoverUpload(file); setCropFile(undefined); }}
-        saving={coverUploading}
+        onSave={async (file) => { setCoverUpdate({ kind: "replace", file }); setCropFile(undefined); }}
+        saveLabel="변경 적용"
+        saving={false}
       /> : <form className="trackingForm listMetadataForm" onSubmit={submit}>
-        {initial && onCoverReset && onCoverUpload && <div className="listMetadataArtwork">
+        {initial && <div className="listMetadataArtwork">
           <ArtworkOption
-            statusLabel={initial.has_custom_cover ? "사용자 이미지" : "기본 표지"}
+            statusLabel={customCover ? "사용자 이미지" : "기본 표지"}
             kind="listCover" label="표지" resetLabel="기본 표지"
-            custom={initial.has_custom_cover} disabled={busy} imageUrl={initial.cover_url}
-            preview={<div className="listCoverCard listCoverPreview">{initial.cover_url && <img alt="표지 미리보기" src={initial.cover_url} />}</div>}
-            resetting={coverResetting} onReset={onCoverReset} onSelect={selectCover}
+            custom={customCover} disabled={busy} imageUrl={previewUrl}
+            preview={<div className="listCoverCard listCoverPreview">{previewUrl && <img alt="표지 미리보기" src={previewUrl} />}</div>}
+            resetting={false} onReset={() => setCoverUpdate({ kind: "remove" })} onSelect={selectCover}
           />
           <p className="settingsDescription">1600 × 800px (2:1) 권장, JPG/PNG/WebP, 최대 15MB</p>
-          {(selectionError || coverResetError || coverUploadError) && <Notice state="error">{selectionError || coverResetError || coverUploadError}</Notice>}
+          {coverUpdate.kind !== "keep" && <ActionButton onClick={() => setCoverUpdate({ kind: "keep" })} size="compact">표지 변경 취소</ActionButton>}
+          {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
         <FormField className="notesField" label="제목">
           {(controlId) => <input autoFocus className="formControl" id={controlId} maxLength={160} required value={title} onChange={(event) => setTitle(event.target.value)} />}
@@ -399,8 +395,8 @@ function ListMetadataDialog({
         </FormField>
         {error && <Notice state="error">{error}</Notice>}
         <div className="trackingActions">
-          <ActionButton data-dialog-close disabled={busy} size="large">취소</ActionButton>
-          <ActionButton className="saveButton" disabled={!title.trim() || busy} loading={pending} loadingLabel="저장 중" size="large" type="submit" variant="primary">저장</ActionButton>
+          <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>
+          <ActionButton className="saveButton" disabled={!title.trim() || busy || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
         </div>
       </form>}
     </DialogFrame>

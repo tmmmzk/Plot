@@ -168,10 +168,13 @@ function ProviderSettingsRow({
   const localeOptions = configuration?.locale?.options ?? [];
   const currentLocale = typeof provider.settings.locale === "string" ? provider.settings.locale : "";
   const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [enabled, setEnabled] = useState(provider.enabled);
   const [expanded, setExpanded] = useState(false);
   const [locale, setLocale] = useState(currentLocale);
+  const [clearCredentials, setClearCredentials] = useState(false);
 
   useEffect(() => setLocale(currentLocale), [currentLocale]);
+  useEffect(() => setEnabled(provider.enabled), [provider.enabled]);
 
   const changedCredentialCount = credentialFields.filter((field) => credentials[field.key]?.trim()).length;
   const hasCredentialChanges = changedCredentialCount > 0;
@@ -180,31 +183,43 @@ function ProviderSettingsRow({
       ? hasCredentialChanges
       : changedCredentialCount === credentialFields.length;
   const hasLocaleChange = Boolean(localeOptions.length && locale !== currentLocale);
+  const hasEnabledChange = enabled !== provider.enabled;
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
-  const canSaveCredentials = provider.credentials_configured ? hasCredentialChanges : credentialDraftIsComplete;
-  const runUpdate = (patch: ProviderPatch) => {
-    void onUpdate(patch).catch(() => undefined);
+  const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
+  const changed = hasEnabledChange || hasLocaleChange || hasCredentialChanges || clearCredentials;
+  const resetDraft = () => {
+    setCredentials({});
+    setEnabled(provider.enabled);
+    setLocale(currentLocale);
+    setClearCredentials(false);
   };
-  const submitConfiguration = async (event: FormEvent) => {
-    event.preventDefault();
+  const saveConfiguration = async () => {
+    if (hasIncompleteCredentialDraft) return;
     const nextCredentials = Object.fromEntries(
       credentialFields.map((field) => [field.key, credentials[field.key]?.trim() ?? ""]).filter(([, value]) => value)
     );
     const patch: ProviderPatch = {};
     if (Object.keys(nextCredentials).length) patch.credentials = nextCredentials;
+    if (clearCredentials) patch.clear_credentials = true;
     if (hasLocaleChange) patch.settings = { ...provider.settings, locale };
+    if (hasEnabledChange) patch.enabled = enabled;
     if (!Object.keys(patch).length) return;
 
     try {
       await onUpdate(patch);
       setCredentials({});
+      setClearCredentials(false);
     } catch {
       // The shared mutation displays the error and keeps the entered values for retry.
     }
   };
+  const submitConfiguration = (event: FormEvent) => {
+    event.preventDefault();
+    void saveConfiguration();
+  };
 
   return (
-    <article aria-busy={updatePending} className={`providerRow${provider.enabled ? "" : " isDisabled"}`}>
+    <article aria-busy={updatePending} className={`providerRow${enabled ? "" : " isDisabled"}`}>
       <header>
         <div className="providerIdentity">
           <strong>{provider.display_name}</strong>
@@ -224,11 +239,17 @@ function ProviderSettingsRow({
               {expanded ? "설정 닫기" : "설정"}
             </ActionButton>
           )}
+          {!expanded && changed && (
+            <>
+              <ActionButton disabled={updatesDisabled} onClick={resetDraft} size="compact">취소</ActionButton>
+              <ActionButton disabled={updatesDisabled || hasIncompleteCredentialDraft} loading={updatePending} loadingLabel="저장 중" onClick={() => void saveConfiguration()} size="compact" variant="primary">변경 저장</ActionButton>
+            </>
+          )}
           <Switch
-            checked={provider.enabled}
+            checked={enabled}
             disabled={updatesDisabled}
             label={`${provider.display_name} 활성화`}
-            onChange={(event) => runUpdate({ enabled: event.target.checked })}
+            onChange={(event) => setEnabled(event.target.checked)}
           />
         </div>
       </header>
@@ -273,12 +294,13 @@ function ProviderSettingsRow({
                         className="formControl"
                         disabled={updatesDisabled}
                         id={controlId}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          setClearCredentials(false);
                           setCredentials((current) => ({
                             ...current,
                             [field.key]: event.target.value
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
                         type="password"
                         value={credentials[field.key] ?? ""}
@@ -299,24 +321,30 @@ function ProviderSettingsRow({
             {provider.credentials_configured && !!credentialFields.length && (
               <ActionButton
                 disabled={updatesDisabled}
-                onClick={() => runUpdate({ clear_credentials: true })}
+                onClick={() => {
+                  setClearCredentials((current) => !current);
+                  setCredentials({});
+                }}
                 size="compact"
                 type="button"
-                variant="raised"
+                variant={clearCredentials ? "primary" : "raised"}
               >
                 <FontAwesomeIcon icon={faTrashCan} />
-                연결 해제
+                {clearCredentials ? "연결 해제 취소" : "연결 해제"}
               </ActionButton>
             )}
+            <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
+              취소
+            </ActionButton>
             <ActionButton
-              disabled={updatesDisabled || (!canSaveCredentials && !hasLocaleChange)}
+              disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
               loading={updatePending}
               loadingLabel="저장 중"
               size="compact"
               type="submit"
               variant="primary"
             >
-              저장
+              변경 저장
             </ActionButton>
           </div>
         </form>
