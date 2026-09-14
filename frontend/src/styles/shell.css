@@ -21,8 +21,6 @@
   min-height: 100dvh;
   padding: 28px 16px 24px;
   background: rgb(var(--chrome-rgb) / 0.84);
-  backdrop-filter: blur(28px) saturate(125%);
-  -webkit-backdrop-filter: blur(28px) saturate(125%);
 }
 
 .brandButton {
