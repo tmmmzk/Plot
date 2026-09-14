@@ -29,7 +29,17 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        {sharedListMatch ? <React.Suspense fallback={<LoadingSpinner label="리스트를 불러오는 중입니다" />}><SharedListScreen token={sharedListMatch[1]} /></React.Suspense> : <App />}
+        {sharedListMatch ? (
+          <React.Suspense
+            fallback={
+              <div className="screenCodeLoading">
+                <LoadingSpinner label="리스트를 불러오는 중입니다" />
+              </div>
+            }
+          >
+            <SharedListScreen token={sharedListMatch[1]} />
+          </React.Suspense>
+        ) : <App />}
       </ToastProvider>
     </QueryClientProvider>
   </React.StrictMode>
