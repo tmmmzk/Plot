@@ -38,7 +38,7 @@
 }
 
 .dialogPanel.listShareDialog {
-  width: min(640px, 100%);
+  width: min(600px, 100%);
 }
 
 .dialogPanel.listShareDialog.destructiveActionDialog {
@@ -60,17 +60,38 @@
 }
 
 .listShareLinkControl {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px;
-  gap: 10px;
+  position: relative;
 }
 
 .listShareLinkControl .formControl {
   min-width: 0;
+  padding-right: 50px;
 }
 
 .listShareCopyButton {
-  width: 96px;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.listShareCopyButton:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+.listShareCopyButton.isCopied {
+  color: var(--success-text);
+}
+
+.listShareCopyIcon {
+  animation: contentReveal var(--motion-control) var(--ease-ui) both;
 }
 
 .listShareActions {
