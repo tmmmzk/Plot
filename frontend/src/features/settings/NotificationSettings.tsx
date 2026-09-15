@@ -57,6 +57,7 @@ type ChannelDraft = {
   target: string;
   eventName: string;
   roomId: string;
+  serviceUrl: string;
 };
 
 type ConnectionField = {
@@ -112,7 +113,8 @@ const providerOptions: Array<[NotificationProvider, string]> = [
   ["rocket-chat", "Rocket.Chat"],
   ["synology-chat", "Synology Chat"],
   ["webex", "Webex"],
-  ["email", "이메일"]
+  ["email", "이메일"],
+  ["apprise", "Apprise URL"]
 ];
 
 const providerConnectionConfigurations: Partial<Record<NotificationProvider, ProviderConnectionConfiguration>> = {
@@ -174,6 +176,16 @@ const providerConnectionConfigurations: Partial<Record<NotificationProvider, Pro
       { draftKey: "accessToken", configKey: "token", label: "설정 키", type: "password" }
     ]],
     setupUrl: "https://appriseit.com/services/apprise_api/"
+  },
+  apprise: {
+    rows: [[{
+      draftKey: "serviceUrl",
+      configKey: "service_url",
+      label: "Apprise URL",
+      placeholder: "예: discord://…",
+      type: "text"
+    }]],
+    setupUrl: "https://appriseit.com/services/"
   },
   bark: {
     defaults: { serverUrl: "https://api.day.app" },
@@ -260,7 +272,8 @@ function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelD
     toEmail: "",
     target: "",
     eventName: "",
-    roomId: ""
+    roomId: "",
+    serviceUrl: ""
   };
   return { ...draft, ...providerConnectionConfigurations[provider]?.defaults };
 }

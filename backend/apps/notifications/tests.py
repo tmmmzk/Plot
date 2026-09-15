@@ -568,6 +568,12 @@ class NotificationTests(TestCase):
                 {"server_url": "https://notify.example.com/api", "token_configured": True},
             ),
             (
+                NotificationChannel.Provider.APPRISE,
+                {"service_url": "discord://1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
+                "discord://1234567890/abcdefghijklmnopqrstuvwxyz_123456",
+                {"service_url_configured": True},
+            ),
+            (
                 NotificationChannel.Provider.BARK,
                 {"server_url": "https://api.day.app", "device_key": "abcdefghijklmnopqrstuvwx"},
                 "barks://api.day.app/abcdefghijklmnopqrstuvwx?",
@@ -652,6 +658,8 @@ class NotificationTests(TestCase):
                 channel.save()
                 self.assertTrue(build_apprise_url(channel).startswith(expected_prefix))
                 self.assertEqual(public_channel_settings(channel), public_settings)
+                if provider == NotificationChannel.Provider.APPRISE:
+                    self.assertEqual(label, "Apprise URL · discord")
 
     def test_additional_provider_configs_reject_invalid_targets(self):
         invalid_configs = [

@@ -135,6 +135,7 @@ export type NotificationProvider =
   | "pushover"
   | "pushbullet"
   | "apprise-api"
+  | "apprise"
   | "bark"
   | "chanify"
   | "guilded"
