@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from django.core import signing
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.providers.normalization import clean_localized_title, normalize_metadata
@@ -26,16 +25,7 @@ TV_EPISODE_SOURCES = {
     "progress_patch",
 }
 
-CURSOR_SALT = "plot.timeline.cursor.v1"
 SOURCE_RANKS = {"completion": 1, "event": 2, "episode": 3}
-EVENT_BATCH_SIZE = 250
-
-
-@dataclass(frozen=True)
-class ActivityCursor:
-    occurred_at: datetime
-    source_rank: int
-    source_id: int
 
 
 @dataclass(frozen=True)
@@ -79,17 +69,16 @@ def _number(value: Any) -> float | None:
         return None
 
 
-def _completion_entries(user):
+def _completion_entries(user, *, start_date: date | None = None, end_date: date | None = None):
     season_entries = TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk"))
     dated_watches = EpisodeWatch.objects.filter(
         entry_id=OuterRef("pk"),
         watched_at__isnull=False,
         watched_at_unknown=False,
     )
-    return (
+    entries = (
         TrackingEntry.objects.filter(
             user=user,
-            status=TrackingEntry.Status.COMPLETED,
             finished_on__isnull=False,
             finished_on_unknown=False,
         )
@@ -100,6 +89,11 @@ def _completion_entries(user):
         )
         .filter(has_season_entries=False, has_dated_watches=False)
     )
+    if start_date is not None:
+        entries = entries.filter(finished_on__gte=start_date)
+    if end_date is not None:
+        entries = entries.filter(finished_on__lte=end_date)
+    return entries
 
 
 def _is_visible_tracking_event(event: TrackingEvent, completion_entry_ids: set[int]) -> bool:
@@ -128,28 +122,24 @@ def _is_visible_tracking_event(event: TrackingEvent, completion_entry_ids: set[i
     return True
 
 
-def _apply_timestamp_cursor(queryset, field: str, source_rank: int, cursor: ActivityCursor | None):
-    if cursor is None:
-        return queryset
-    condition = Q(**{f"{field}__lt": cursor.occurred_at})
-    if source_rank < cursor.source_rank:
-        condition |= Q(**{field: cursor.occurred_at})
-    elif source_rank == cursor.source_rank:
-        condition |= Q(**{field: cursor.occurred_at, "id__lt": cursor.source_id})
-    return queryset.filter(condition)
-
-
-def _episode_candidates(user, cursor: ActivityCursor | None, count: int) -> list[ActivityCandidate]:
+def _episode_candidates(
+    user,
+    *,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+) -> list[ActivityCandidate]:
     watches = EpisodeWatch.objects.filter(
         entry__user=user,
         watched_at__isnull=False,
         watched_at_unknown=False,
     ).select_related("entry__media")
-    watches = _apply_timestamp_cursor(watches, "watched_at", SOURCE_RANKS["episode"], cursor)
-    watches = watches.order_by("-watched_at", "-id")[:count]
+    if start_at is not None:
+        watches = watches.filter(watched_at__gte=start_at)
+    if end_at is not None:
+        watches = watches.filter(watched_at__lt=end_at)
     return [
         ActivityCandidate("episode", watch.id, watch.watched_at, watch.entry, watch)
-        for watch in watches
+        for watch in watches.order_by("-watched_at", "-id")
         if watch.watched_at is not None
     ]
 
@@ -157,53 +147,29 @@ def _episode_candidates(user, cursor: ActivityCursor | None, count: int) -> list
 def _event_candidates(
     user,
     completion_entry_ids: set[int],
-    cursor: ActivityCursor | None,
-    count: int,
+    *,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
 ) -> list[ActivityCandidate]:
-    events = TrackingEvent.objects.filter(entry__user=user).select_related("entry__media")
-    events = _apply_timestamp_cursor(events, "occurred_at", SOURCE_RANKS["event"], cursor)
-    events = events.order_by("-occurred_at", "-id")
-    candidates: list[ActivityCandidate] = []
-
-    while len(candidates) < count:
-        batch = list(events[: max(EVENT_BATCH_SIZE, count * 2)])
-        if not batch:
-            break
-        candidates.extend(
-            ActivityCandidate("event", event.id, event.occurred_at, event.entry, event)
-            for event in batch
-            if _is_visible_tracking_event(event, completion_entry_ids)
-        )
-        if len(batch) < max(EVENT_BATCH_SIZE, count * 2):
-            break
-        last = batch[-1]
-        events = events.filter(
-            Q(occurred_at__lt=last.occurred_at)
-            | Q(occurred_at=last.occurred_at, id__lt=last.id)
-        )
-    return candidates[:count]
+    events = (
+        TrackingEvent.objects.filter(entry__user=user)
+        .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
+        .exclude(payload__source__startswith="season_")
+        .select_related("entry__media")
+    )
+    if start_at is not None:
+        events = events.filter(occurred_at__gte=start_at)
+    if end_at is not None:
+        events = events.filter(occurred_at__lt=end_at)
+    return [
+        ActivityCandidate("event", event.id, event.occurred_at, event.entry, event)
+        for event in events.order_by("-occurred_at", "-id")
+        if _is_visible_tracking_event(event, completion_entry_ids)
+    ]
 
 
-def _completion_candidates(
-    user,
-    cursor: ActivityCursor | None,
-    count: int,
-) -> list[ActivityCandidate]:
+def _completion_candidates(entries: list[TrackingEntry]) -> list[ActivityCandidate]:
     current_timezone = timezone.get_current_timezone()
-    entries = _completion_entries(user)
-    if cursor is not None:
-        local_cursor = timezone.localtime(cursor.occurred_at, current_timezone)
-        cursor_date = local_cursor.date()
-        if local_cursor.time() > time.min:
-            entries = entries.filter(finished_on__lte=cursor_date)
-        else:
-            condition = Q(finished_on__lt=cursor_date)
-            if SOURCE_RANKS["completion"] < cursor.source_rank:
-                condition |= Q(finished_on=cursor_date)
-            elif SOURCE_RANKS["completion"] == cursor.source_rank:
-                condition |= Q(finished_on=cursor_date, id__lt=cursor.source_id)
-            entries = entries.filter(condition)
-    entries = entries.order_by("-finished_on", "-id")[:count]
     return [
         ActivityCandidate(
             "completion",
@@ -211,36 +177,9 @@ def _completion_candidates(
             timezone.make_aware(datetime.combine(entry.finished_on, time.min), current_timezone),
             entry,
         )
-        for entry in entries
+        for entry in sorted(entries, key=lambda entry: (entry.finished_on, entry.id), reverse=True)
         if entry.finished_on is not None
     ]
-
-
-def _encode_cursor(candidate: ActivityCandidate) -> str:
-    return signing.dumps(
-        {
-            "occurred_at": candidate.occurred_at.isoformat(),
-            "source_rank": candidate.source_rank,
-            "source_id": candidate.source_id,
-        },
-        salt=CURSOR_SALT,
-        compress=True,
-    )
-
-
-def decode_cursor(value: str | None) -> ActivityCursor | None:
-    if not value:
-        return None
-    try:
-        payload = signing.loads(value, salt=CURSOR_SALT)
-        occurred_at = datetime.fromisoformat(str(payload["occurred_at"]))
-        source_rank = int(payload["source_rank"])
-        source_id = int(payload["source_id"])
-    except (KeyError, TypeError, ValueError, signing.BadSignature) as exc:
-        raise ValueError("Invalid timeline cursor") from exc
-    if timezone.is_naive(occurred_at) or source_rank not in SOURCE_RANKS.values() or source_id < 1:
-        raise ValueError("Invalid timeline cursor")
-    return ActivityCursor(occurred_at, source_rank, source_id)
 
 
 def _episode_metadata(
@@ -316,9 +255,7 @@ def _entry_summaries(user_id: int, candidates: list[ActivityCandidate]) -> dict[
             "media_type": entry.media.media_type,
             "library_category": entry.library_category or metadata.get("library_category") or entry.media.media_type,
             "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url) or poster_url,
-            "duration_minutes": first_int(metadata.get("duration_minutes")),
             "progress_unit": str(metadata.get("progress_unit") or "item"),
-            "score": float(entry.score) if entry.score is not None else None,
         }
     return summaries
 
@@ -345,7 +282,6 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
         "playthrough": candidate.entry.playthrough,
         "season_number": candidate.entry.season_number,
         "progress_unit": summary["progress_unit"],
-        "score": summary["score"],
     }
     if candidate.source == "episode":
         watch = candidate.value
@@ -363,11 +299,9 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
             "kind": "episode",
             "episode_number": watch.episode_number,
             "episode_title": str(metadata.get("title") or ""),
-            "duration_minutes": first_int(metadata.get("duration_minutes")) or summary["duration_minutes"],
             "payload": {},
             "occurred_on": local_occurred_at.date(),
             "occurred_at": watch.watched_at,
-            "precision": "datetime",
         }
     if candidate.source == "event":
         event = candidate.value
@@ -382,11 +316,9 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
             "kind": event.kind,
             "episode_number": episode_number,
             "episode_title": "",
-            "duration_minutes": None,
             "payload": _event_display_payload(event),
             "occurred_on": local_occurred_at.date(),
             "occurred_at": event.occurred_at,
-            "precision": "datetime",
         }
     return {
         **common,
@@ -394,30 +326,25 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
         "kind": "completed",
         "episode_number": None,
         "episode_title": "",
-        "duration_minutes": summary["duration_minutes"],
         "payload": {},
         "occurred_on": candidate.entry.finished_on,
         "occurred_at": None,
-        "precision": "date",
     }
 
 
-def timeline_page(user, *, cursor: ActivityCursor | None, limit: int) -> dict[str, Any]:
-    completion_entry_ids = set(_completion_entries(user).values_list("id", flat=True))
-    candidate_count = limit + 1
+def timeline_records(user) -> dict[str, Any]:
+    completion_entries = list(_completion_entries(user))
+    completion_entry_ids = {entry.id for entry in completion_entries}
     candidates = [
-        *_episode_candidates(user, cursor, candidate_count),
-        *_event_candidates(user, completion_entry_ids, cursor, candidate_count),
-        *_completion_candidates(user, cursor, candidate_count),
+        *_episode_candidates(user),
+        *_event_candidates(user, completion_entry_ids),
+        *_completion_candidates(completion_entries),
     ]
     candidates.sort(key=lambda candidate: candidate.sort_key, reverse=True)
-    page = candidates[:limit]
-    has_more = len(candidates) > limit
-    summaries = _entry_summaries(user.id, page)
-    snapshots = _structure_snapshots(page)
+    summaries = _entry_summaries(user.id, candidates)
+    snapshots = _structure_snapshots(candidates)
     return {
-        "records": [_record(candidate, summaries[candidate.entry_id], snapshots) for candidate in page],
-        "next_cursor": _encode_cursor(page[-1]) if has_more and page else None,
+        "records": [_record(candidate, summaries[candidate.entry_id], snapshots) for candidate in candidates],
     }
 
 
@@ -425,32 +352,24 @@ def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[da
     current_timezone = timezone.get_current_timezone()
     start_at = timezone.make_aware(datetime.combine(start_date, time.min), current_timezone)
     end_at = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), current_timezone)
-    completion_entries = _completion_entries(user)
-    completion_entry_ids = set(completion_entries.values_list("id", flat=True))
+    completion_entries = list(_completion_entries(user, start_date=start_date, end_date=end_date))
+    completion_entry_ids = {entry.id for entry in completion_entries}
     keys_by_day: dict[date, set[str]] = defaultdict(set)
 
-    watches = EpisodeWatch.objects.filter(
-        entry__user=user,
-        watched_at__gte=start_at,
-        watched_at__lt=end_at,
-        watched_at_unknown=False,
-    ).select_related("entry")
-    for watch in watches.iterator(chunk_size=500):
-        occurred_at = timezone.localtime(watch.watched_at, current_timezone)
-        key = f"episode:{watch.entry_id}:{watch.watched_at.isoformat()}:{watch.entry.playthrough}"
+    for candidate in _episode_candidates(user, start_at=start_at, end_at=end_at):
+        occurred_at = timezone.localtime(candidate.occurred_at, current_timezone)
+        key = candidate.activity_key
         keys_by_day[occurred_at.date()].add(key)
 
-    events = TrackingEvent.objects.filter(
-        entry__user=user,
-        occurred_at__gte=start_at,
-        occurred_at__lt=end_at,
-    ).select_related("entry__media")
-    for event in events.iterator(chunk_size=500):
-        if not _is_visible_tracking_event(event, completion_entry_ids):
-            continue
-        occurred_at = timezone.localtime(event.occurred_at, current_timezone)
-        keys_by_day[occurred_at.date()].add(f"event:{event.id}")
+    for candidate in _event_candidates(
+        user,
+        completion_entry_ids,
+        start_at=start_at,
+        end_at=end_at,
+    ):
+        occurred_at = timezone.localtime(candidate.occurred_at, current_timezone)
+        keys_by_day[occurred_at.date()].add(candidate.activity_key)
 
-    for entry in completion_entries.filter(finished_on__gte=start_date, finished_on__lte=end_date):
+    for entry in completion_entries:
         keys_by_day[entry.finished_on].add(f"completion:{entry.id}")
     return {day: len(keys) for day, keys in keys_by_day.items()}

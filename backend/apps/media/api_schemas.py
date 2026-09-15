@@ -408,18 +408,14 @@ class TimelineRecordOut(Schema):
     season_number: int | None
     episode_number: int | None
     episode_title: str
-    duration_minutes: int | None
     progress_unit: str
     payload: dict[str, Any]
     occurred_on: date
     occurred_at: datetime | None
-    precision: str
-    score: float | None
 
 
 class TimelineOut(Schema):
     records: list[TimelineRecordOut]
-    next_cursor: str | None
 
 
 class EpisodeWatchOut(Schema):

@@ -1,14 +1,13 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { getTimeline } from "../../api";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
+import { getMediaTypeLabel } from "../../lib/media";
 import type { TimelineRecord, UserPreferences } from "../../types";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
 
-const ALL_MEDIA_TYPES = "__all_media_types__";
 type TimelineActionGroup = {
   key: string;
   records: TimelineRecord[];
@@ -35,25 +34,14 @@ export function TimelineScreen({
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
-  const timelineQuery = useInfiniteQuery({
+  const timelineQuery = useQuery({
     queryKey: ["timeline"],
-    queryFn: ({ pageParam, signal }) => getTimeline(pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
+    queryFn: ({ signal }) => getTimeline(signal)
   });
-  const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
-  const records = useMemo(
-    () => timelineQuery.data?.pages.flatMap((page) => page.records) ?? [],
-    [timelineQuery.data]
-  );
-  const availableMediaTypes = useMemo(() => collectMediaTypes(records), [records]);
-  const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
+  const records = timelineQuery.data?.records ?? [];
   const months = useMemo(
-    () => buildMonths(
-      records.filter((record) => mediaType === ALL_MEDIA_TYPES || record.library_category === mediaType),
-      preferences
-    ),
-    [mediaType, preferences, records]
+    () => buildMonths(records, preferences),
+    [preferences, records]
   );
 
   return (
@@ -61,23 +49,9 @@ export function TimelineScreen({
       <PageHeading title="타임라인" />
       <ActivityHeatmap preferences={preferences} />
 
-      <section aria-labelledby="timeline-records-title" className="statsPanelsPanel timelineRecordsPanel">
-        <header className="statsPanelsHeader">
+      <section aria-labelledby="timeline-records-title" className="timelineRecordsPanel">
+        <header className="timelineRecordsHeader">
           <h2 id="timeline-records-title">활동 히스토리</h2>
-          <label className="statsPanelsFilter">
-            <span className="srOnly">분야</span>
-            <select
-              aria-label="분야"
-              disabled={!availableMediaTypes.length}
-              onChange={(event) => setSelectedMediaType(event.target.value)}
-              value={mediaType}
-            >
-              <option value={ALL_MEDIA_TYPES}>전체 분야</option>
-              {availableMediaTypes.map((type) => (
-                <option key={type} value={type}>{getMediaTypeLabel(type)}</option>
-              ))}
-            </select>
-          </label>
         </header>
 
         {timelineQuery.isLoading && (
@@ -85,11 +59,7 @@ export function TimelineScreen({
         )}
         {timelineQuery.error && <Notice state="error">{timelineQuery.error.message}</Notice>}
         {!timelineQuery.isLoading && !timelineQuery.error && months.length === 0 && (
-          <p className="statsPanelsEmpty">
-            {mediaType === ALL_MEDIA_TYPES
-              ? "아직 날짜가 있는 활동이 없어요"
-              : "이 분야에는 날짜가 있는 활동이 없어요"}
-          </p>
+          <p className="timelineRecordsEmpty">아직 날짜가 있는 활동이 없어요</p>
         )}
         {months.length > 0 && (
           <div className="timelineMonths">
@@ -121,16 +91,6 @@ export function TimelineScreen({
                 </div>
               </section>
             ))}
-            {timelineQuery.hasNextPage && (
-              <button
-                className="timelineMoreButton"
-                disabled={timelineQuery.isFetchingNextPage}
-                onClick={() => void timelineQuery.fetchNextPage()}
-                type="button"
-              >
-                {timelineQuery.isFetchingNextPage ? "지난 기록 불러오는 중" : "지난 기록 더 보기"}
-              </button>
-            )}
           </div>
         )}
       </section>
@@ -249,7 +209,7 @@ function buildMonths(records: TimelineRecord[], preferences: UserPreferences): T
 function groupDayRecords(records: TimelineRecord[]) {
   const groups = new Map<string, TimelineRecord[]>();
   records.forEach((record) => {
-    const key = timelineActionKey(record);
+    const key = record.activity_key;
     const current = groups.get(key);
     if (current) current.push(record);
     else groups.set(key, [record]);
@@ -257,12 +217,8 @@ function groupDayRecords(records: TimelineRecord[]) {
   return [...groups.entries()].map(([key, groupedRecords]) => ({ key, records: groupedRecords }));
 }
 
-function timelineActionKey(record: TimelineRecord) {
-  return record.activity_key;
-}
-
 function formatMonthSummary(records: TimelineRecord[], locale: UserPreferences["locale"]) {
-  const actionCount = new Set(records.map(timelineActionKey)).size;
+  const actionCount = new Set(records.map((record) => record.activity_key)).size;
   const episodeCount = records.filter((record) => record.kind === "episode").length;
   const workCount = new Set(records.map((record) => record.media_id)).size;
   return [
@@ -270,14 +226,6 @@ function formatMonthSummary(records: TimelineRecord[], locale: UserPreferences["
     `작품 ${workCount.toLocaleString(locale)}개`,
     episodeCount ? `에피소드 ${episodeCount.toLocaleString(locale)}편` : null
   ].filter(Boolean).join(" · ");
-}
-
-function collectMediaTypes(records: TimelineRecord[]) {
-  const available = new Set(records.map((record) => record.library_category).filter(Boolean));
-  const configured = mediaTypes.map((type) => type.value).filter((type) => available.has(type));
-  const configuredSet = new Set<string>(configured);
-  const extras = [...available].filter((type) => !configuredSet.has(type)).sort((left, right) => left.localeCompare(right, "ko"));
-  return [...configured, ...extras];
 }
 
 function formatMonth(key: string, locale: UserPreferences["locale"]) {

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/media";
@@ -40,6 +40,7 @@ export function StatsSummaryCards({ library, locale, recordedMinutes }: StatsSum
 /** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
 export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const headingId = useId();
+  const filterId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
   const scoredItems = useMemo(
@@ -65,13 +66,24 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
 
   return (
     <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader headingId={headingId} title="최고 평점 작품">
-        <MediaTypeSelect
-          mediaTypes={availableMediaTypes}
-          onChange={setSelectedMediaType}
-          value={mediaType}
-        />
-      </PanelHeader>
+      <header className="statsPanelsHeader">
+        <h2 id={headingId}>최고 평점 작품</h2>
+        <label className="statsPanelsFilter" htmlFor={filterId}>
+          <span className="srOnly">분야</span>
+          <select
+            aria-label="분야"
+            disabled={!availableMediaTypes.length}
+            id={filterId}
+            onChange={(event) => setSelectedMediaType(event.target.value)}
+            value={mediaType}
+          >
+            <option value={ALL_MEDIA_TYPES}>전체 분야</option>
+            {availableMediaTypes.map((type) => (
+              <option key={type} value={type}>{getMediaTypeLabel(type)}</option>
+            ))}
+          </select>
+        </label>
+      </header>
 
       {ranking.length ? (
         <>
@@ -88,7 +100,9 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
           )}
         </>
       ) : (
-        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}</EmptyState>
+        <p className="statsPanelsEmpty">
+          {mediaType === ALL_MEDIA_TYPES ? "점수가 등록된 항목이 없어요" : "이 분야에 등록된 점수가 없어요"}
+        </p>
       )}
 
       {rankingDialogOpen && (
@@ -109,46 +123,6 @@ function SummaryCard({ label, secondaryValue, unit, value }: { label: string; se
         {(secondaryValue || unit) && <span>{secondaryValue || unit}</span>}
       </dd>
     </div>
-  );
-}
-
-function PanelHeader({
-  children,
-  headingId,
-  title
-}: {
-  children: ReactNode;
-  headingId: string;
-  title: string;
-}) {
-  return (
-    <header className="statsPanelsHeader">
-      <h2 id={headingId}>{title}</h2>
-      {children}
-    </header>
-  );
-}
-
-function MediaTypeSelect({
-  mediaTypes,
-  onChange,
-  value
-}: {
-  mediaTypes: string[];
-  onChange: (mediaType: string) => void;
-  value: string;
-}) {
-  const selectId = useId();
-  return (
-    <label className="statsPanelsFilter" htmlFor={selectId}>
-      <span className="srOnly">분야</span>
-      <select aria-label="분야" disabled={!mediaTypes.length} id={selectId} onChange={(event) => onChange(event.target.value)} value={value}>
-        <option value={ALL_MEDIA_TYPES}>전체 분야</option>
-        {mediaTypes.map((mediaType) => (
-          <option key={mediaType} value={mediaType}>{getMediaTypeLabel(mediaType)}</option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -174,7 +148,7 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
               <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
-              <TrackingBadges item={item} />
+              {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
             </div>
             <span>{getMediaTypeLabel(item.library_category || item.media_type)}</span>
           </div>
@@ -198,18 +172,9 @@ function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
   });
 }
 
-function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="statsPanelsEmpty">{children}</p>;
-}
-
 function formatTrackingTitle(item: LibrarySummary) {
   const season = item.media_type === "tv" ? item.season_number : null;
   return season === null ? item.title : `${item.title} 시즌 ${season}`;
-}
-
-function TrackingBadges({ item, tvOnly = false }: { item: LibrarySummary; tvOnly?: boolean }) {
-  if (tvOnly && item.media_type !== "tv") return null;
-  return item.playthrough > 1 ? <span className="posterSeasonBadge">{item.playthrough}회차</span> : null;
 }
 
 function collectMediaTypes(items: LibrarySummary[]) {

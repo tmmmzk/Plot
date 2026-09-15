@@ -1503,7 +1503,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(episode["occurred_on"], today.isoformat())
         self.assertEqual(episode["episode_number"], 2)
         self.assertEqual(episode["episode_title"], "The Second Day")
-        self.assertEqual(episode["duration_minutes"], 52)
+        self.assertNotIn("duration_minutes", episode)
         anime_progress = records[1]
         self.assertEqual(anime_progress["entry_id"], anime_entry.id)
         self.assertEqual(anime_progress["media_type"], "anime")
@@ -1538,31 +1538,28 @@ class MediaApiTests(TestCase):
         self.assertEqual(completion["occurred_on"], finished_on.isoformat())
         self.assertIsNone(completion["occurred_at"])
 
-    def test_timeline_cursor_returns_each_record_once(self):
-        occurred_at = timezone.now()
-        event_ids = []
-        for offset in range(3):
-            event = TrackingEvent.objects.create(
+        entry.status = TrackingEntry.Status.IN_PROGRESS
+        entry.save(update_fields=["status"])
+        records = self.client.get("/api/media/timeline").json()["records"]
+        self.assertIn(f"completion-{entry.id}", {record["id"] for record in records})
+
+    def test_timeline_returns_all_records_without_pagination(self):
+        events = TrackingEvent.objects.bulk_create([
+            TrackingEvent(
                 entry=self.entry,
                 kind="progress_changed",
                 payload={"from": offset, "to": offset + 1, "source": "patch"},
             )
-            event_at = occurred_at - timedelta(minutes=offset)
-            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=event_at)
-            event_ids.append(f"activity-{event.id}")
+            for offset in range(205)
+        ])
 
-        first = self.client.get("/api/media/timeline", {"limit": 2})
-        second = self.client.get(
-            "/api/media/timeline",
-            {"limit": 2, "cursor": first.json()["next_cursor"]},
-        )
+        response = self.client.get("/api/media/timeline")
 
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 200)
-        returned_ids = [record["id"] for record in [*first.json()["records"], *second.json()["records"]]]
-        self.assertEqual(returned_ids, event_ids)
-        self.assertIsNone(second.json()["next_cursor"])
-        self.assertEqual(self.client.get("/api/media/timeline", {"cursor": "invalid"}).status_code, 400)
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        returned_ids = {record["id"] for record in payload["records"]}
+        self.assertTrue({f"activity-{event.id}" for event in events}.issubset(returned_ids))
+        self.assertNotIn("next_cursor", payload)
 
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})

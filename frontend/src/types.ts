@@ -498,18 +498,14 @@ export type TimelineRecord = {
   season_number: number | null;
   episode_number: number | null;
   episode_title: string;
-  duration_minutes: number | null;
   progress_unit: LibraryItem["progress_unit"];
   payload: TrackingEvent["payload"];
   occurred_on: string;
   occurred_at: string | null;
-  precision: "datetime" | "date";
-  score: number | null;
 };
 
 export type Timeline = {
   records: TimelineRecord[];
-  next_cursor: string | null;
 };
 
 export type ReleaseCalendarEvent = {
