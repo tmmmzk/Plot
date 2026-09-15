@@ -61,6 +61,7 @@ from .api_schemas import (
     StatsActivityOut,
     StructureGroupOut,
     StructureItemOut,
+    TimelineOut,
     TrackingEventOut,
 )
 from .images import (
@@ -797,6 +798,7 @@ from .api_routes.lists import (
     update_media_list,
 )
 from .api_routes.stats import stats_activity
+from .api_routes.timeline import timeline
 from .api_routes.tracking import (
     adjust_library_progress,
     create_episode_watch,

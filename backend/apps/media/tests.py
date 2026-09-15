@@ -1404,6 +1404,114 @@ class MediaApiTests(TestCase):
         self.assertEqual(payload["active_days"], 2)
         self.assertEqual(payload["max_count"], 2)
 
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_timeline_combines_episode_watches_tracking_events_and_completion_fallbacks(self):
+        today = timezone.localdate()
+        watched_at = timezone.make_aware(
+            datetime.combine(today, datetime.min.time()),
+            timezone.get_current_timezone(),
+        ) + timedelta(hours=21)
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Timeline Show",
+            primary_provider="tmdb",
+            primary_provider_id="88421",
+            metadata={"progress_unit": "episode", "duration_minutes": 45},
+        )
+        parent = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            status="completed",
+            finished_on=today,
+        )
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            parent_entry=parent,
+            season_number=1,
+            season_title="Season One",
+            status="completed",
+            finished_on=today,
+            total=2,
+            progress=2,
+        )
+        EpisodeWatch.objects.create(
+            entry=season,
+            episode_number=2,
+            provider_episode_id="episode-2",
+            watched_at=watched_at,
+        )
+        EpisodeWatch.objects.create(
+            entry=season,
+            episode_number=1,
+            watched_at_unknown=True,
+        )
+        MediaStructureSnapshot.objects.create(
+            media=tv,
+            group_key="1",
+            payload={
+                "kind": "episodes",
+                "items": [{"id": "episode-2", "number": 2, "title": "The Second Day", "duration_minutes": 52}],
+            },
+        )
+        derived_tv_event = TrackingEvent.objects.create(
+            entry=season,
+            kind="progress_changed",
+            payload={"from": 1, "to": 2, "source": "progress_adjustment"},
+        )
+        TrackingEvent.objects.filter(pk=derived_tv_event.pk).update(
+            occurred_at=watched_at + timedelta(hours=1),
+        )
+
+        anime = MediaItem.objects.create(
+            media_type="anime",
+            title="Timeline Anime",
+            primary_provider="anilist",
+            primary_provider_id="99214",
+            metadata={"progress_unit": "episode"},
+        )
+        anime_entry = TrackingEntry.objects.create(
+            user=self.user,
+            media=anime,
+            status="in_progress",
+            progress=4,
+        )
+        anime_event = TrackingEvent.objects.create(
+            entry=anime_entry,
+            kind="progress_changed",
+            payload={"from": 3, "to": 4, "source": "progress_adjustment"},
+        )
+        TrackingEvent.objects.filter(pk=anime_event.pk).update(
+            occurred_at=watched_at - timedelta(hours=1),
+        )
+        self.entry.status = "completed"
+        self.entry.finished_on = today - timedelta(days=1)
+        self.entry.save(update_fields=["status", "finished_on"])
+
+        other_tv = TrackingEntry.objects.create(user=self.other_user, media=tv, season_number=2)
+        EpisodeWatch.objects.create(entry=other_tv, episode_number=1, watched_at=watched_at)
+
+        response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        records = response.json()["records"]
+        self.assertEqual([record["kind"] for record in records], ["episode", "progress_changed", "completed"])
+        episode = records[0]
+        self.assertEqual(episode["entry_id"], season.id)
+        self.assertEqual(episode["occurred_on"], today.isoformat())
+        self.assertEqual(episode["episode_number"], 2)
+        self.assertEqual(episode["episode_title"], "The Second Day")
+        self.assertEqual(episode["duration_minutes"], 52)
+        anime_progress = records[1]
+        self.assertEqual(anime_progress["entry_id"], anime_entry.id)
+        self.assertEqual(anime_progress["media_type"], "anime")
+        self.assertEqual(anime_progress["progress_unit"], "episode")
+        self.assertEqual(anime_progress["episode_number"], 4)
+        self.assertEqual(anime_progress["payload"]["to"], 4)
+        self.assertEqual(records[2]["entry_id"], self.entry.id)
+        self.assertNotIn(f"activity-{derived_tv_event.id}", {record["id"] for record in records})
+        self.assertNotIn(parent.id, {record["entry_id"] for record in records})
+
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})
         self.assertEqual(incremented.status_code, 200)

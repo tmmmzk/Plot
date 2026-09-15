@@ -14,6 +14,7 @@ export type Screen =
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   | { kind: "lists"; listId?: number }
   | { kind: "calendar"; month?: string; view?: CalendarView }
+  | { kind: "timeline" }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
 
@@ -172,6 +173,7 @@ export function screenFromLocation(): Screen {
     return { kind: "category", mediaType: rootType };
   }
   if (parts[0] === "stats") return { kind: "stats" };
+  if (parts[0] === "timeline") return { kind: "timeline" };
   if (parts[0] === "settings") {
     const tab = settingsTabs.has(parts[1] as SettingsTab) ? parts[1] as SettingsTab : "account";
     return { kind: "settings", tab };
@@ -193,6 +195,7 @@ export function screenPath(screen: Screen) {
     return `/library/entry/${screen.entryId}`;
   }
   if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "timeline") return "/timeline";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();

@@ -20,7 +20,7 @@ type ActivityCell = {
   visible: boolean;
 };
 
-export default function StatsActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
+export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
   const activityQuery = useQuery({ queryKey: ["stats-activity"], queryFn: getStatsActivity });
   const weeks = useMemo(
     () => activityQuery.data ? buildWeeks(activityQuery.data, preferences.week_starts_on) : [],
@@ -28,30 +28,61 @@ export default function StatsActivityHeatmap({ preferences }: { preferences: Use
   );
 
   return (
-    <section aria-labelledby="stats-activity-title" className="statsActivityPanel">
-      <header className="statsActivityHeader">
-        <h2 id="stats-activity-title">활동 기록</h2>
-        {activityQuery.data && (
-          <span>
-            {activityQuery.data.total_count.toLocaleString(preferences.locale)}건
-            {activityQuery.data.active_days > 0 && ` · ${activityQuery.data.active_days.toLocaleString(preferences.locale)}일 활동`}
-          </span>
+    <section aria-label="활동 기록" className="timelineActivitySection">
+      {activityQuery.data && <ActivitySummary activity={activityQuery.data} preferences={preferences} />}
+      <div className="timelineActivityGraphPanel">
+        <header className="timelineActivityGraphHeader">
+          <h2>활동 기록</h2>
+          {activityQuery.data && (
+            <span>{`${activityQuery.data.active_days.toLocaleString(preferences.locale)}일 활동`}</span>
+          )}
+        </header>
+        {activityQuery.isLoading && (
+          <div className="statsActivityLoading"><LoadingSpinner label="활동 기록 불러오는 중" /></div>
         )}
-      </header>
-
-      {activityQuery.isLoading && (
-        <div className="statsActivityLoading"><LoadingSpinner label="활동 기록 불러오는 중" /></div>
-      )}
-      {activityQuery.error && <Notice state="error">{activityQuery.error.message}</Notice>}
-      {activityQuery.data && (
-        <ActivityGraph
-          activity={activityQuery.data}
-          locale={preferences.locale}
-          weekStartsOn={preferences.week_starts_on}
-          weeks={weeks}
-        />
-      )}
+        {activityQuery.error && <Notice state="error">{activityQuery.error.message}</Notice>}
+        {activityQuery.data && (
+          <ActivityGraph
+            activity={activityQuery.data}
+            locale={preferences.locale}
+            weekStartsOn={preferences.week_starts_on}
+            weeks={weeks}
+          />
+        )}
+      </div>
     </section>
+  );
+}
+
+function ActivitySummary({ activity, preferences }: { activity: StatsActivity; preferences: UserPreferences }) {
+  const currentStreak = calculateCurrentStreak(activity);
+  const activeWeekday = mostActiveWeekday(activity);
+  return (
+    <dl aria-label="활동 요약" className="timelineActivityMetrics">
+      <ActivityMetric
+        label="연속 기록"
+        unit="일"
+        value={currentStreak.toLocaleString(preferences.locale)}
+      />
+      <ActivityMetric
+        label="활동적인 요일"
+        value={activeWeekday === null ? "-" : formatWeekdayName(activeWeekday, preferences.locale)}
+      />
+      <ActivityMetric
+        label="총 활동"
+        unit="건"
+        value={activity.total_count.toLocaleString(preferences.locale)}
+      />
+    </dl>
+  );
+}
+
+function ActivityMetric({ label, unit, value }: { label: string; unit?: string; value: string }) {
+  return (
+    <div className="timelineActivityMetric">
+      <dt>{label}</dt>
+      <dd><strong>{value}</strong>{unit && <span>{unit}</span>}</dd>
+    </div>
   );
 }
 
@@ -166,6 +197,45 @@ function buildWeekdayLabels(weekStartsOn: UserPreferences["week_starts_on"], loc
 function activityLevel(count: number, maxCount: number) {
   if (count < 1 || maxCount < 1) return 0;
   return Math.min(4, Math.max(1, Math.ceil((count / maxCount) * 4)));
+}
+
+function calculateCurrentStreak(activity: StatsActivity) {
+  const days = [...activity.days].sort((left, right) => left.date.localeCompare(right.date));
+  let cursor = days.length - 1;
+  if (days[cursor]?.date === activity.end_date && days[cursor]?.count === 0) cursor -= 1;
+  let current = 0;
+  while (cursor >= 0 && days[cursor].count > 0) {
+    current += 1;
+    cursor -= 1;
+  }
+  return current;
+}
+
+function mostActiveWeekday(activity: StatsActivity) {
+  const counts = Array.from({ length: 7 }, () => 0);
+  const latestDates = Array.from({ length: 7 }, () => "");
+  activity.days.forEach((day) => {
+    const weekday = parseDate(day.date).getUTCDay();
+    counts[weekday] += day.count;
+    if (day.count > 0) latestDates[weekday] = day.date;
+  });
+  let bestWeekday: number | null = null;
+  counts.forEach((count, weekday) => {
+    if (count < 1) return;
+    if (
+      bestWeekday === null
+      || count > counts[bestWeekday]
+      || (count === counts[bestWeekday] && latestDates[weekday] > latestDates[bestWeekday])
+    ) {
+      bestWeekday = weekday;
+    }
+  });
+  return bestWeekday;
+}
+
+function formatWeekdayName(weekday: number, locale: UserPreferences["locale"]) {
+  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
+    .format(new Date(Date.UTC(2024, 0, 7 + weekday)));
 }
 
 function parseDate(value: string) {

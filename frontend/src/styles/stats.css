@@ -21,6 +21,10 @@
   gap: 18px;
 }
 
+.statsOverviewSummary.statsPanelsSummary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .statsPanelsSummaryCard,
 .statsPanelsPanel {
   border-radius: var(--radius-large, 18px);
@@ -31,7 +35,6 @@
   display: grid;
   align-content: space-between;
   gap: 8px;
-  min-height: 112px;
   padding: 22px 24px;
 }
 
@@ -76,27 +79,12 @@
   background: var(--panel);
 }
 
-.statsActivityHeader,
 .statsActivityFooter,
 .statsActivityLegend {
   display: flex;
   align-items: center;
 }
 
-.statsActivityHeader {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-}
-
-.statsActivityHeader h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.statsActivityHeader > span,
 .statsActivityFooter {
   color: var(--muted);
   font-size: 12px;

@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "../components/ui/FontAwesomeIcon";
-import { faCalendarDays, faChartSimple, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChartSimple, faClockRotateLeft, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -19,6 +19,7 @@ const SearchScreen = lazy(() => import("../features/library/SearchScreen").then(
 const TVSeriesScreen = lazy(() => import("../features/library/TVSeriesScreen").then((module) => ({ default: module.TVSeriesScreen })));
 const CatalogDetailScreen = lazy(() => import("../features/detail/CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
 const CalendarScreen = lazy(() => import("../features/calendar/CalendarScreen").then((module) => ({ default: module.CalendarScreen })));
+const TimelineScreen = lazy(() => import("../features/timeline/TimelineScreen").then((module) => ({ default: module.TimelineScreen })));
 const ListsScreen = lazy(() => import("../features/lists/ListsScreen").then((module) => ({ default: module.ListsScreen })));
 const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
@@ -214,6 +215,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
           </button>
+          <button aria-label="타임라인" className={screen.kind === "timeline" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "timeline" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faClockRotateLeft} /><span className="utilityNavText">타임라인</span></span>
+          </button>
           <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
           </button>
@@ -348,7 +352,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 onOpenDetail={openDetail}
               />
             )}
-            {screen.kind === "stats" && <StatsScreen library={library} onOpenDetail={openDetail} preferences={preferences} trackingEntries={statsTrackingEntries} />}
+            {screen.kind === "timeline" && <TimelineScreen onOpenDetail={openDetail} preferences={preferences} />}
+            {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={statsTrackingEntries} />}
             {screen.kind === "settings" && (
               <SettingsScreen
                 activeTab={screen.tab}

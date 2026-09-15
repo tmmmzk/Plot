@@ -77,3 +77,11 @@ test('list index and detail URLs survive refresh', () => {
     assert.equal(screenFromLocation().listId, undefined);
   }
 });
+
+test('timeline has a stable direct URL', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/timeline') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+
+  assert.equal(screenFromLocation().kind, 'timeline');
+  assert.equal(screenPath({ kind: 'timeline' }), '/timeline');
+});

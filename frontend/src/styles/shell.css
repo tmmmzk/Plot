@@ -213,6 +213,42 @@
   font-size: 13px;
 }
 
+@media (min-width: 721px) and (max-height: 800px) {
+  .sidebar {
+    padding-block: 20px 16px;
+  }
+
+  .brandButton {
+    margin-bottom: 28px;
+  }
+
+  .sidebarNav {
+    gap: 10px;
+  }
+
+  .categoryNav,
+  .categoryNavGroup,
+  .sidebarUtilityNav {
+    gap: 1px;
+  }
+
+  .navItem {
+    min-height: 38px;
+  }
+
+  .categoryNav .navSubItem {
+    min-height: 32px;
+  }
+
+  .sidebarUtilityNav {
+    padding-top: 18px;
+  }
+
+  .profileTrigger {
+    min-height: 48px;
+  }
+}
+
 .navBranch {
   width: 10px;
   height: 10px;

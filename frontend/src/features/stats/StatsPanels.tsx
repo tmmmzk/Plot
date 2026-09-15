@@ -1,9 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
-import { getStatsActivity } from "../../api";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import type { LibrarySummary, StatsActivity, UserPreferences } from "../../types";
+import type { LibrarySummary } from "../../types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -18,8 +16,6 @@ const mediaTypeLabels: Record<string, string> = {
   boardgame: "보드게임"
 };
 
-export type StatsDatePreferences = Pick<UserPreferences, "date_format" | "locale">;
-
 export type StatsSummaryCardsProps = {
   library: LibrarySummary[];
 };
@@ -29,38 +25,9 @@ export type ScoreRankingPanelProps = {
   getMediaTypeLabel?: (mediaType: string) => string;
 };
 
-export type MonthlyRecordTimelineProps = {
-  entries: LibrarySummary[];
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
-  preferences: StatsDatePreferences;
-  getMediaTypeLabel?: (mediaType: string) => string;
-};
-
 export type StatsPanelsProps = {
-  library: LibrarySummary[];
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
-  trackingEntries?: LibrarySummary[];
-  preferences: StatsDatePreferences;
+  trackingEntries: LibrarySummary[];
   getMediaTypeLabel?: (mediaType: string) => string;
-};
-
-type CalendarParts = {
-  day: number;
-  month: number;
-  year: number;
-};
-
-type MonthlyRecord = {
-  date: CalendarParts;
-  item: LibrarySummary;
-  monthKey: string;
-  sortValue: number;
-};
-
-type MonthlyRecordGroup = {
-  key: string;
-  label: string;
-  records: MonthlyRecord[];
 };
 
 type RankedLibraryItem = {
@@ -69,24 +36,16 @@ type RankedLibraryItem = {
   showRank: boolean;
 };
 
-/** Compact replacements for the three summary cards at the top of the stats page. */
+/** Compact completion and score summaries at the top of the stats page. */
 export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
-  const activityQuery = useQuery({ queryKey: ["stats-activity"], queryFn: getStatsActivity });
-  const streaks = activityQuery.data ? calculateStreaks(activityQuery.data) : null;
   const completedCount = library.filter((item) => item.status === "completed").length;
   const scores = library.flatMap((item) => item.score === null || !Number.isFinite(item.score) ? [] : [item.score]);
   const averageScore = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
 
   return (
-    <div aria-label="통계 요약" className="statsPanelsSummary">
-      <SummaryCard label="완료" secondaryValue={`/ ${library.length}`} value={String(completedCount)} />
-      <SummaryCard label="평균" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
-      <SummaryCard
-        detail={streaks ? `최장 연속 ${streaks.longest.toLocaleString()}일` : activityQuery.isError ? "활동 기록 없음" : "불러오는 중"}
-        label="연속 기록"
-        secondaryValue="일"
-        value={streaks ? streaks.current.toLocaleString() : "-"}
-      />
+    <div aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
+      <SummaryCard label="완료한 항목" secondaryValue={`/ ${library.length}`} value={String(completedCount)} />
+      <SummaryCard label="평균 점수" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
     </div>
   );
 }
@@ -138,7 +97,7 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
               onClick={() => setRankingDialogOpen(true)}
               type="button"
             >
-              더보기 · {sortedRanking.length - ranking.length}개
+              더보기
             </button>
           )}
         </>
@@ -155,117 +114,14 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
   );
 }
 
-/** Completed tracking records grouped strictly by their known completion month. */
-export function MonthlyRecordTimeline({
-  entries,
-  onOpenDetail,
-  preferences,
-  getMediaTypeLabel = defaultMediaTypeLabel
-}: MonthlyRecordTimelineProps) {
-  const headingId = useId();
-  const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
-  const [expanded, setExpanded] = useState(false);
-  const completedEntries = useMemo(() => entries.filter(isCompletedTimelineRecord), [entries]);
-  const availableMediaTypes = useMemo(() => collectMediaTypes(completedEntries), [completedEntries]);
-  const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
-  const groups = useMemo(
-    () => buildMonthlyGroups(
-      completedEntries.filter((item) => mediaType === ALL_MEDIA_TYPES || (item.library_category || item.media_type) === mediaType),
-      preferences
-    ),
-    [completedEntries, mediaType, preferences]
-  );
-  return (
-    <section aria-labelledby={headingId} className="statsPanelsPanel">
-      <PanelHeader headingId={headingId} title="월별 기록">
-        <MediaTypeSelect
-          getMediaTypeLabel={getMediaTypeLabel}
-          mediaTypes={availableMediaTypes}
-          onChange={(next) => {
-            setSelectedMediaType(next);
-            setExpanded(false);
-          }}
-          value={mediaType}
-        />
-      </PanelHeader>
-
-      {groups.length ? (
-        <div className={`statsCompletedTimeline${expanded ? " isExpanded" : ""}`}>
-          {groups.map((group) => (
-            <section
-              aria-label={`${group.label} 완료 기록 ${group.records.length}개`}
-              className="statsCompletedTimelineEvent"
-              key={group.key}
-            >
-              <header className="statsCompletedMonthHeader">
-                <h3>{group.label}</h3>
-                <span>{group.records.length}개</span>
-              </header>
-              <ol className="statsCompletedRecordGrid">
-                {group.records.map(({ date, item }) => (
-                  <li key={item.id}>
-                    <button
-                      aria-label={`${formatTrackingTitle(item)}${formatPlaythroughSuffix(item, true)} 상세 보기`}
-                      className="statsCompletedRecordCard"
-                      onClick={() => onOpenDetail(item.id, item)}
-                      type="button"
-                    >
-                      <Poster item={item} />
-                      <div className="statsCompletedRecordCopy">
-                        <div className="statsCompletedRecordIdentity">
-                          <div className="statsCompletedRecordTitle">
-                            <strong title={formatTrackingTitle(item)}>
-                              {formatTrackingTitle(item)}
-                              {" "}
-                              <TrackingBadges item={item} tvOnly />
-                            </strong>
-                          </div>
-                          <time dateTime={calendarPartsToIso(date)}>{formatCalendarDate(date, preferences.date_format)}</time>
-                        </div>
-                        <span
-                          aria-label={item.score === null ? "평점 없음" : `평점 ${item.score.toFixed(1)}점`}
-                          className={`statsCompletedRecordScore${item.score === null ? " isEmpty" : ""}`}
-                        >
-                          <span aria-hidden="true">★</span>
-                          {item.score === null ? "평점 없음" : <>{item.score.toFixed(1)}<small>/ 10</small></>}
-                        </span>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-          {groups.length > 6 && (
-            <button className="statsTimelineMore" onClick={() => setExpanded((current) => !current)} type="button">
-              {expanded ? "최근 기록만 보기" : `지난 기록 더 보기 · ${groups.length - 6}개월`}
-            </button>
-          )}
-        </div>
-      ) : (
-        <EmptyState>{mediaType === ALL_MEDIA_TYPES ? "완료일이 등록된 완료 기록이 없어요" : "이 분야에는 완료일이 등록된 기록이 없어요"}</EmptyState>
-      )}
-    </section>
-  );
-}
-
-/** Convenience wrapper for the two detailed panels; summary cards remain independently placeable above charts. */
+/** The detailed ranking panel; summary cards remain independently placeable above charts. */
 export default function StatsPanels({
-  library,
-  onOpenDetail,
-  trackingEntries = library,
-  preferences,
+  trackingEntries,
   getMediaTypeLabel
 }: StatsPanelsProps) {
   return (
     <div className="statsPanelsStack">
       <ScoreRankingPanel entries={trackingEntries} getMediaTypeLabel={getMediaTypeLabel} />
-      <MonthlyRecordTimeline
-        entries={trackingEntries}
-        getMediaTypeLabel={getMediaTypeLabel}
-        onOpenDetail={onOpenDetail}
-        preferences={preferences}
-      />
     </div>
   );
 }
@@ -393,11 +249,6 @@ function TrackingBadges({ item, tvOnly = false }: { item: LibrarySummary; tvOnly
   return item.playthrough > 1 ? <span className="posterSeasonBadge">{item.playthrough}회차</span> : null;
 }
 
-function formatPlaythroughSuffix(item: LibrarySummary, tvOnly = false) {
-  if (tvOnly && item.media_type !== "tv") return "";
-  return item.playthrough > 1 ? ` ${item.playthrough}회차` : "";
-}
-
 function collectMediaTypes(items: LibrarySummary[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
   const available = [...new Set(items.map((item) => item.library_category || item.media_type).filter(Boolean))];
@@ -411,95 +262,7 @@ function collectMediaTypes(items: LibrarySummary[]) {
   });
 }
 
-function isCompletedTimelineRecord(item: LibrarySummary) {
-  return item.status === "completed" && !item.finished_on_unknown && Boolean(item.finished_on);
-}
-
-function buildMonthlyGroups(items: LibrarySummary[], preferences: StatsDatePreferences): MonthlyRecordGroup[] {
-  const records = items.flatMap((item): MonthlyRecord[] => {
-    const recordDate = getRecordDate(item);
-    if (!recordDate) return [];
-    const monthKey = `${recordDate.year}-${String(recordDate.month).padStart(2, "0")}`;
-    return [{
-      date: recordDate,
-      item,
-      monthKey,
-      sortValue: Date.UTC(recordDate.year, recordDate.month - 1, recordDate.day)
-    }];
-  });
-  records.sort((left, right) => right.sortValue - left.sortValue || right.item.id - left.item.id);
-
-  const groups = new Map<string, MonthlyRecord[]>();
-  records.forEach((record) => groups.set(record.monthKey, [...(groups.get(record.monthKey) ?? []), record]));
-  return [...groups.entries()].map(([key, groupedRecords]) => ({
-    key,
-    label: formatMonth(groupedRecords[0].date, preferences.locale),
-    records: groupedRecords
-  }));
-}
-
-function getRecordDate(item: LibrarySummary) {
-  if (item.status !== "completed" || item.finished_on_unknown || !item.finished_on) return null;
-  return parseCalendarParts(item.finished_on);
-}
-
-function parseCalendarParts(value: string): CalendarParts | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (match) {
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const testDate = new Date(Date.UTC(year, month - 1, day));
-    if (testDate.getUTCFullYear() === year && testDate.getUTCMonth() === month - 1 && testDate.getUTCDate() === day) {
-      return { day, month, year };
-    }
-    return null;
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return { day: date.getDate(), month: date.getMonth() + 1, year: date.getFullYear() };
-}
-
-function formatMonth(date: CalendarParts, locale: UserPreferences["locale"]) {
-  return new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC", year: "numeric" })
-    .format(new Date(Date.UTC(date.year, date.month - 1, 1)));
-}
-
-function formatCalendarDate(date: CalendarParts, format: UserPreferences["date_format"]) {
-  const year = String(date.year);
-  const month = String(date.month).padStart(2, "0");
-  const day = String(date.day).padStart(2, "0");
-  if (format === "yyyy.mm.dd") return `${year}.${month}.${day}`;
-  if (format === "dd/mm/yyyy") return `${day}/${month}/${year}`;
-  if (format === "mm/dd/yyyy") return `${month}/${day}/${year}`;
-  return `${year}-${month}-${day}`;
-}
-
-function calendarPartsToIso(date: CalendarParts) {
-  return `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
-}
-
 function timestamp(value: string) {
   const parsed = new Date(value).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-function calculateStreaks(activity: StatsActivity) {
-  const days = [...activity.days].sort((left, right) => left.date.localeCompare(right.date));
-  let longest = 0;
-  let running = 0;
-  days.forEach((day) => {
-    running = day.count > 0 ? running + 1 : 0;
-    longest = Math.max(longest, running);
-  });
-
-  let cursor = days.length - 1;
-  if (days[cursor]?.date === activity.end_date && days[cursor]?.count === 0) cursor -= 1;
-  let current = 0;
-  while (cursor >= 0 && days[cursor].count > 0) {
-    current += 1;
-    cursor -= 1;
-  }
-  return { current, longest };
 }
