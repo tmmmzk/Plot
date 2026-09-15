@@ -277,8 +277,6 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
         )}
         {calendarQuery.isLoading || isInitialSync ? (
           <div className="calendarLoading"><LoadingSpinner label="작품 일정 불러오는 중" /></div>
-        ) : listDays.length === 0 ? (
-          <CalendarEmpty message={emptyMessage} />
         ) : resolvedView === "grid" ? (
           <div className="calendarGridViewport">
             <div className="calendarWeekdays" role="row">
@@ -342,6 +340,8 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
               })}
             </div>
           </div>
+        ) : listDays.length === 0 ? (
+          <CalendarEmpty message={emptyMessage} />
         ) : (
           <div className="calendarList">
             {listDays.map(([key, events]) => {
