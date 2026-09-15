@@ -16,7 +16,6 @@ type TimelineActionGroup = {
 type TimelineDay = {
   key: string;
   label: string;
-  weekday: string;
   groups: TimelineActionGroup[];
 };
 
@@ -74,7 +73,6 @@ export function TimelineScreen({
                     <section className="timelineDay" key={day.key}>
                       <header className="timelineDayHeader">
                         <time dateTime={day.key}>{day.label}</time>
-                        <span>{day.weekday}</span>
                       </header>
                       <div className="timelineDayRecords">
                         {day.groups.map((group) => (
@@ -199,7 +197,6 @@ function buildMonths(records: TimelineRecord[], preferences: UserPreferences): T
       days: [...dayRecords.entries()].map(([dayKey, recordsForDay]) => ({
         key: dayKey,
         label: formatDay(dayKey, preferences.date_format),
-        weekday: formatWeekday(dayKey, preferences.locale),
         groups: groupDayRecords(recordsForDay)
       }))
     };
@@ -240,11 +237,6 @@ function formatDay(key: string, format: UserPreferences["date_format"]) {
   if (format === "dd/mm/yyyy") return `${day}/${month}`;
   if (format === "mm/dd/yyyy") return `${month}/${day}`;
   return `${month}-${day}`;
-}
-
-function formatWeekday(key: string, locale: UserPreferences["locale"]) {
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "short" })
-    .format(new Date(`${key}T00:00:00Z`));
 }
 
 function formatTime(value: string, preferences: UserPreferences) {
