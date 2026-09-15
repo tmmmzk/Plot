@@ -727,7 +727,7 @@ function NotificationChannelDialog({
           <div className="notificationDialogIdentity">
             <div>
               <strong>{channel.name}</strong>
-              <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
+              <span>{channelDestinationIdentifier(channel)}</span>
             </div>
             <Switch
               checked={schedule?.enabled ?? false}
