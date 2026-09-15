@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import type { LibrarySummary } from "../../types";
+import type { LibrarySummary, UserPreferences } from "../../types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -18,6 +18,8 @@ const mediaTypeLabels: Record<string, string> = {
 
 export type StatsSummaryCardsProps = {
   library: LibrarySummary[];
+  locale: UserPreferences["locale"];
+  recordedMinutes: number;
 };
 
 export type ScoreRankingPanelProps = {
@@ -36,17 +38,18 @@ type RankedLibraryItem = {
   showRank: boolean;
 };
 
-/** Compact completion and score summaries at the top of the stats page. */
-export function StatsSummaryCards({ library }: StatsSummaryCardsProps) {
+/** Compact completion, score, and time summaries at the top of the stats page. */
+export function StatsSummaryCards({ library, locale, recordedMinutes }: StatsSummaryCardsProps) {
   const completedCount = library.filter((item) => item.status === "completed").length;
   const scores = library.flatMap((item) => item.score === null || !Number.isFinite(item.score) ? [] : [item.score]);
   const averageScore = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
 
   return (
-    <div aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
-      <SummaryCard label="완료한 항목" secondaryValue={`/ ${library.length}`} value={String(completedCount)} />
+    <dl aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
+      <SummaryCard label="완료한 항목" secondaryValue={`/ ${library.length}`} value={completedCount.toLocaleString(locale)} />
       <SummaryCard label="평균 점수" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
-    </div>
+      <SummaryCard label="활동 시간" unit="분" value={Math.round(recordedMinutes).toLocaleString(locale)} />
+    </dl>
   );
 }
 
@@ -126,20 +129,15 @@ export default function StatsPanels({
   );
 }
 
-function SummaryCard({ detail, label, secondaryValue, value }: { detail?: string; label: string; secondaryValue?: string; value: string }) {
+function SummaryCard({ label, secondaryValue, unit, value }: { label: string; secondaryValue?: string; unit?: string; value: string }) {
   return (
-    <article className="statsPanelsSummaryCard">
-      <span>{label}</span>
-      <div className="statsPanelsSummaryValue">
-        <strong>
-          {value}
-          {secondaryValue && <small>{secondaryValue}</small>}
-        </strong>
-        <small aria-hidden={detail ? undefined : true} className="statsPanelsSummaryDetail">
-          {detail || "\u00a0"}
-        </small>
-      </div>
-    </article>
+    <div className="statsPanelsSummaryCard">
+      <dt>{label}</dt>
+      <dd>
+        <strong>{value}</strong>
+        {(secondaryValue || unit) && <span>{secondaryValue || unit}</span>}
+      </dd>
+    </div>
   );
 }
 

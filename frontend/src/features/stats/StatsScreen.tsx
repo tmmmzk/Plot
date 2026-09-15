@@ -29,8 +29,6 @@ const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLa
 
 export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
   const recordedMinutes = useMemo(() => trackingEntries.reduce((sum, item) => sum + recordedMinutesForEntry(item), 0), [trackingEntries]);
-  const workCount = library.length.toLocaleString(preferences.locale);
-  const minutes = Math.round(recordedMinutes).toLocaleString(preferences.locale);
   const { mediaRatio, progressRatio, mediaStatus, scoreDistribution } = useMemo(() => {
     const mediaCounts = new Map<string, number>();
     const statusCounts = new Map<string, number>();
@@ -64,16 +62,8 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
 
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
-      <PageHeading
-        title={
-          <>
-            <span className="statsPageHeadingNumber">{workCount}</span>개의 작품과
-            <br />
-            <span className="statsPageHeadingNumber">{minutes}</span>분을 함께했어요
-          </>
-        }
-      />
-      <StatsSummaryCards library={library} />
+      <PageHeading title="통계" />
+      <StatsSummaryCards library={library} locale={preferences.locale} recordedMinutes={recordedMinutes} />
 
       <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
         <StatsCharts
