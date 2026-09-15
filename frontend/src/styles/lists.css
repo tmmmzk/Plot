@@ -237,7 +237,7 @@ button.listCoverCard.hasCover:hover::after {
 
 .addToListDialog > .dialogHeader,
 .addToListDialog > .notice,
-.addToListDialog > .artworkEditorFooter {
+.addToListDialog > .dialogActions {
   flex-shrink: 0;
   margin: 0;
 }
@@ -294,7 +294,7 @@ button.listCoverCard.hasCover:hover::after {
 
 .listItemsDialog > .dialogHeader,
 .listItemsDialog > .segmentedControl,
-.listItemsDialog > .artworkEditorFooter,
+.listItemsDialog > .dialogActions,
 .listItemsDialog > .notice {
   flex-shrink: 0;
   margin: 0;

@@ -515,7 +515,7 @@ function AddListItemsDialog({
         </div>
       )}
       {error && <Notice state="error">{error}</Notice>}
-      <div className="artworkEditorFooter"><ActionButton data-dialog-close disabled={!!pendingKey}>닫기</ActionButton></div>
+      <div className="dialogActions"><ActionButton data-dialog-close disabled={!!pendingKey}>닫기</ActionButton></div>
     </DialogFrame>
   );
 }

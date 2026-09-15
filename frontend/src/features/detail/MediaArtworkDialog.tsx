@@ -209,7 +209,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
           {(selectionError || saveMutation.error) && (
             <Notice state="error">{selectionError || saveMutation.error?.message}</Notice>
           )}
-          <div className="artworkEditorFooter">
+          <div className="dialogActions">
             <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>
             <ActionButton
               disabled={busy || !changed}

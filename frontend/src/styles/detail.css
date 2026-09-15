@@ -445,7 +445,7 @@ button.heroScoreCard.personal:focus-visible {
   gap: 8px;
 }
 
-.artworkEditorFooter {
+.dialogActions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -454,7 +454,7 @@ button.heroScoreCard.personal:focus-visible {
   justify-content: flex-end;
 }
 
-.artworkEditorFooter > span {
+.dialogActions > span {
   color: var(--muted);
   font-size: 13px;
 }
@@ -2259,12 +2259,12 @@ button.heroScoreCard.personal:focus-visible {
     max-width: 180px;
   }
 
-  .artworkEditorFooter {
+  .dialogActions {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .artworkEditorFooter .actionButton {
+  .dialogActions .actionButton {
     align-self: flex-end;
   }
 

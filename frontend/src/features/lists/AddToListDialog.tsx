@@ -102,7 +102,7 @@ export function AddToListDialog({ onClose, target }: {
         </div>
       )}
       {addMutation.error && <Notice state="error">{addMutation.error.message}</Notice>}
-      <div className="artworkEditorFooter">
+      <div className="dialogActions">
         <ActionButton data-dialog-close disabled={addMutation.isPending}>닫기</ActionButton>
       </div>
     </DialogFrame>
