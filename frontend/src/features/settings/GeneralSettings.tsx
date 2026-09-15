@@ -21,7 +21,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   return (
     <div className="settingsTabPanel">
       {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
-      <SettingsSection className="displaySettingsSection" description="변경한 값은 바로 저장됩니다." title="표시">
+      <SettingsSection className="displaySettingsSection" title="표시">
         <div className="settingsRows">
           <SettingsSelectRow
             label="테마"
@@ -83,7 +83,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
         </div>
       </SettingsSection>
       <SearchSourceSettings preferences={preferences} />
-      <SettingsSection description="변경한 값은 바로 저장됩니다." title="기록">
+      <SettingsSection title="기록">
         <div className="settingsRows">
           <SettingsToggleRow
             checked={preferences.set_finished_on_complete}
