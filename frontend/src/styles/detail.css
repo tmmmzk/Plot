@@ -334,6 +334,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .heroActions > .heroStatus,
+.heroActions > .libraryAddToListButton,
 .heroActions > .artworkEditButton,
 .heroActions > .metadataRefreshButton {
   height: var(--button-height-large);
@@ -349,6 +350,14 @@ button.heroScoreCard.personal:focus-visible {
   white-space: nowrap;
 }
 
+.heroActions > .catalogAddToListButton {
+  flex: 0 0 var(--button-height-large);
+  width: var(--button-height-large);
+  min-width: var(--button-height-large);
+  padding: 0;
+}
+
+.libraryAddToListButton,
 .artworkEditButton,
 .metadataRefreshButton {
   display: grid;

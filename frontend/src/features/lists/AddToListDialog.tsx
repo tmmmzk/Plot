@@ -1,0 +1,110 @@
+import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists } from "../../api";
+import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { useToast } from "../../components/feedback/Toast";
+import { ActionButton, Notice } from "../../components/ui";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import type { MediaList, MediaListSummary, SearchResult } from "../../types";
+
+type AddToListTarget =
+  | { kind: "library"; mediaId: number }
+  | { kind: "catalog"; result: SearchResult };
+
+export function AddToListDialog({ onClose, target }: {
+  onClose: () => void;
+  target: AddToListTarget;
+}) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const membershipQueryKey = target.kind === "library"
+    ? ["mediaListMemberships", "library", target.mediaId] as const
+    : ["mediaListMemberships", "catalog", target.result.provider_key, target.result.media_type, target.result.provider_id] as const;
+  const listsQuery = useQuery({
+    queryKey: ["mediaLists"],
+    queryFn: ({ signal }) => listMediaLists(signal)
+  });
+  const membershipQuery = useQuery({
+    queryKey: membershipQueryKey,
+    queryFn: ({ signal }) => target.kind === "library"
+      ? listMediaListMemberships({ mediaId: target.mediaId }, signal)
+      : listMediaListMemberships({
+          mediaType: target.result.media_type,
+          providerId: target.result.provider_id,
+          providerKey: target.result.provider_key
+        }, signal)
+  });
+  const addMutation = useMutation({
+    mutationFn: (listId: number) => target.kind === "library"
+      ? addLibraryMediaToList(listId, target.mediaId)
+      : addCatalogMediaToList(listId, target.result),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<MediaList>(["mediaList", updated.id], updated);
+      queryClient.setQueryData<MediaListSummary[]>(["mediaLists"], (current) => (
+        current?.map((item) => item.id === updated.id ? updated : item) ?? [updated]
+      ));
+      queryClient.setQueryData<number[]>(membershipQueryKey, (current) => (
+        current?.includes(updated.id) ? current : [...(current ?? []), updated.id]
+      ));
+      void queryClient.invalidateQueries({ queryKey: ["mediaLists"], refetchType: "none" });
+      showToast(`${updated.title}에 추가했습니다`);
+    }
+  });
+  const lists = listsQuery.data ?? [];
+  const addedListIds = new Set(membershipQuery.data ?? []);
+  const loading = listsQuery.isPending || membershipQuery.isPending;
+  const loadError = listsQuery.error || membershipQuery.error;
+
+  return (
+    <DialogFrame className="addToListDialog" closeDisabled={addMutation.isPending} onClose={onClose} title="리스트에 추가">
+      {loading && <Notice state="loading">리스트를 불러오는 중입니다</Notice>}
+      {loadError && (
+        <>
+          <Notice state="error">{loadError.message}</Notice>
+          <ActionButton onClick={() => {
+            void listsQuery.refetch();
+            void membershipQuery.refetch();
+          }}>다시 시도</ActionButton>
+        </>
+      )}
+      {!loading && !loadError && lists.length === 0 && (
+        <Notice>만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.</Notice>
+      )}
+      {!loading && !loadError && lists.length > 0 && (
+        <div className="addToListOptions" role="list">
+          {lists.map((list) => {
+            const added = addedListIds.has(list.id);
+            const pending = addMutation.isPending && addMutation.variables === list.id;
+            return (
+              <article className="addToListOption" key={list.id} role="listitem">
+                <div className="addToListCover">
+                  {list.cover_url ? <img alt="" src={list.cover_url} /> : <span aria-hidden="true" />}
+                </div>
+                <div className="addToListCopy">
+                  <strong>{list.title}</strong>
+                  <span>{list.item_count}개 항목</span>
+                </div>
+                <ActionButton
+                  disabled={added || addMutation.isPending}
+                  loading={pending}
+                  loadingLabel="추가 중"
+                  size="compact"
+                  variant={added ? "secondary" : "primary"}
+                  onClick={() => addMutation.mutate(list.id)}
+                >
+                  <FontAwesomeIcon icon={added ? faCheck : faPlus} />
+                  {added ? "추가됨" : "추가"}
+                </ActionButton>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {addMutation.error && <Notice state="error">{addMutation.error.message}</Notice>}
+      <div className="artworkEditorFooter">
+        <ActionButton data-dialog-close disabled={addMutation.isPending}>닫기</ActionButton>
+      </div>
+    </DialogFrame>
+  );
+}

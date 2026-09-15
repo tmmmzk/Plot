@@ -304,6 +304,20 @@ export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]
   return apiFetch<MediaListSummary[]>("/api/media/lists", { signal });
 }
 
+export function listMediaListMemberships({ mediaId, mediaType, providerId, providerKey }: {
+  mediaId?: number;
+  mediaType?: string;
+  providerId?: string;
+  providerKey?: string;
+}, signal?: AbortSignal): Promise<number[]> {
+  const params = new URLSearchParams();
+  if (mediaId !== undefined) params.set("media_id", String(mediaId));
+  if (providerKey) params.set("provider_key", providerKey);
+  if (providerId) params.set("provider_id", providerId);
+  if (mediaType) params.set("media_type", mediaType);
+  return apiFetch<number[]>(`/api/media/lists/memberships?${params.toString()}`, { signal });
+}
+
 export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> {
   return apiFetch<MediaList>(`/api/media/lists/${listId}`, { signal });
 }

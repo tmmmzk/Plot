@@ -85,6 +85,29 @@ class MediaListApiTests(TestCase):
         self.assertEqual([item["media_id"] for item in saved.json()["items"]], [self.entries[0].media_id, self.entries[1].media_id])
         self.assertTrue(TrackingEntry.objects.filter(id=self.entries[2].id).exists())
 
+    def test_memberships_find_lists_by_library_or_catalog_identity(self):
+        included_id = self.create_list("담긴 리스트").json()["id"]
+        self.create_list("빈 리스트")
+        self.client.post(f"/api/media/lists/{included_id}/items/{self.entries[0].media_id}")
+
+        by_library = self.client.get(
+            "/api/media/lists/memberships",
+            {"media_id": self.entries[0].media_id},
+        )
+        by_catalog = self.client.get(
+            "/api/media/lists/memberships",
+            {
+                "provider_key": "tmdb",
+                "provider_id": "1",
+                "media_type": "movie",
+            },
+        )
+
+        self.assertEqual(by_library.status_code, 200)
+        self.assertEqual(by_library.json(), [included_id])
+        self.assertEqual(by_catalog.json(), [included_id])
+        self.assertEqual(self.client.get("/api/media/lists/memberships").json(), [])
+
     def test_catalog_result_can_be_added_without_library_tracking(self):
         list_id = self.create_list().json()["id"]
         response = self.client.post(

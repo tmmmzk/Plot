@@ -2,7 +2,7 @@ import { seasonOverview } from "./seasonOverview";
 import { CharacterSection } from "./CharacterSection";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faArrowLeft, faImages, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -19,6 +19,7 @@ import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
+import { AddToListDialog } from "../lists/AddToListDialog";
 
 export function DetailScreen({
   entryId,
@@ -43,6 +44,7 @@ export function DetailScreen({
   const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
+  const [addingToList, setAddingToList] = useState(false);
   const openRelated = (related: RelatedMedia, provider: string) =>
     onOpenCatalog(relatedToSearchResult(related, provider));
   const itemQuery = useQuery({
@@ -231,6 +233,14 @@ export function DetailScreen({
                 </ActionButton>
               )
             )}
+            <IconButton
+              className="libraryAddToListButton"
+              label="리스트에 추가"
+              onClick={() => setAddingToList(true)}
+              title="리스트에 추가"
+            >
+              <FontAwesomeIcon icon={faListUl} />
+            </IconButton>
             {!isSeasonDetail && (
               <IconButton
                 className="artworkEditButton"
@@ -339,6 +349,12 @@ export function DetailScreen({
         />
       )}
       {artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}
+      {addingToList && (
+        <AddToListDialog
+          target={{ kind: "library", mediaId: item.media_id }}
+          onClose={() => setAddingToList(false)}
+        />
+      )}
       {editingEntry && (
         <TrackingEditDialog
           entry={editingEntry}

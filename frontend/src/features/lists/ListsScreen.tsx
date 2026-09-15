@@ -119,6 +119,7 @@ export function ListsScreen({
     mutationFn: ({ targetListId, mediaId }: { targetListId: number; mediaId: number }) => addLibraryMediaToList(targetListId, mediaId),
     onSuccess: (updated) => {
       applyUpdated(updated);
+      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
       showToast("리스트에 추가했습니다");
     }
   });
@@ -126,6 +127,7 @@ export function ListsScreen({
     mutationFn: ({ targetListId, result }: { targetListId: number; result: SearchResult }) => addCatalogMediaToList(targetListId, result),
     onSuccess: (updated) => {
       applyUpdated(updated);
+      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
       showToast("리스트에 추가했습니다");
     }
   });
@@ -133,6 +135,7 @@ export function ListsScreen({
     mutationFn: ({ targetListId, mediaIds }: { targetListId: number; mediaIds: number[] }) => saveMediaListItems(targetListId, mediaIds),
     onSuccess: (updated) => {
       applyUpdated(updated);
+      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
       setManaging(false);
       showToast("작품 목록을 저장했습니다");
     }

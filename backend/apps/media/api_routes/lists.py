@@ -224,6 +224,28 @@ def media_lists(request):
     return _list_summary_payloads(request.user)
 
 
+@router.get("/lists/memberships", response=list[int], auth=django_auth)
+def media_list_memberships(
+    request,
+    media_id: int | None = None,
+    provider_key: str = "",
+    provider_id: str = "",
+    media_type: str = "",
+):
+    memberships = MediaListItem.objects.filter(media_list__user=request.user)
+    if media_id is not None and media_id > 0:
+        memberships = memberships.filter(media_id=media_id)
+    elif provider_key and provider_id and media_type:
+        memberships = memberships.filter(
+            media__primary_provider=provider_key,
+            media__primary_provider_id=provider_id,
+            media__media_type=media_type,
+        )
+    else:
+        return []
+    return list(memberships.values_list("media_list_id", flat=True))
+
+
 @router.get("/lists/{list_id}", response=MediaListOut, auth=django_auth)
 def media_list_detail(request, list_id: int):
     return _list_payload(get_object_or_404(_list_queryset(request.user), id=list_id))
