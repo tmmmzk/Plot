@@ -121,7 +121,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   return (
     <>
       <div className="settingsTabPanel">
-        <SettingsSection className="accountSettings" description="사진과 계정 정보는 저장을 누르면 함께 반영됩니다." title="프로필">
+        <SettingsSection className="accountSettings" title="프로필">
           <div className="avatarEditor">
             <UserAvatar avatar={avatar} username={username || user.username} />
             <div className="avatarActions">
