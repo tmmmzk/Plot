@@ -181,6 +181,11 @@ export function DialogFrame({
           if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
         }}
         onKeyDown={handleKeyDown}
+        onAnimationEnd={(event) => {
+          if (event.currentTarget === event.target && event.animationName === "dialogStageReveal") {
+            setStageTransitioning(false);
+          }
+        }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="dialogHeader">
