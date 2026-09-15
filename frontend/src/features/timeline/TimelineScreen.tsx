@@ -49,10 +49,6 @@ export function TimelineScreen({
       <ActivityHeatmap preferences={preferences} />
 
       <section aria-labelledby="timeline-records-title" className="timelineRecordsPanel">
-        <header className="timelineRecordsHeader">
-          <h2 id="timeline-records-title">활동 히스토리</h2>
-        </header>
-
         {timelineQuery.isLoading && (
           <div className="timelineLoading"><LoadingSpinner label="활동 히스토리 불러오는 중" /></div>
         )}
