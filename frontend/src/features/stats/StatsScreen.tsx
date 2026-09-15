@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from "react";
 
-import { type TrackingStatus, getMediaTypeLabel, mediaTypes, statusLabels, statusOrder } from "../../lib/media";
-import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
+import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/media";
+import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { LibrarySummary, UserPreferences } from "../../types";
 import { LoadingSpinner, PageHeading } from "../../components/ui";
 
@@ -76,10 +76,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
         />
       </Suspense>
 
-      <StatsPanels
-        getMediaTypeLabel={getMediaTypeLabel}
-        trackingEntries={trackingEntries}
-      />
+      <ScoreRankingPanel entries={trackingEntries} />
     </section>
   );
 }

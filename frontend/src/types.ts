@@ -486,6 +486,7 @@ export type StatsActivity = {
 
 export type TimelineRecord = {
   id: string;
+  activity_key: string;
   kind: string;
   entry_id: number;
   media_id: number;
@@ -508,6 +509,7 @@ export type TimelineRecord = {
 
 export type Timeline = {
   records: TimelineRecord[];
+  next_cursor: string | null;
 };
 
 export type ReleaseCalendarEvent = {

@@ -396,6 +396,7 @@ class StatsActivityOut(Schema):
 
 class TimelineRecordOut(Schema):
     id: str
+    activity_key: str
     kind: str
     entry_id: int
     media_id: int
@@ -418,6 +419,7 @@ class TimelineRecordOut(Schema):
 
 class TimelineOut(Schema):
     records: list[TimelineRecordOut]
+    next_cursor: str | None
 
 
 class EpisodeWatchOut(Schema):

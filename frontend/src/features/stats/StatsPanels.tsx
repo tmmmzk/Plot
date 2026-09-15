@@ -1,20 +1,10 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/media";
 import type { LibrarySummary, UserPreferences } from "../../types";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
-
-const mediaTypeLabels: Record<string, string> = {
-  movie: "영화",
-  tv: "TV",
-  anime: "애니메이션",
-  manga: "만화",
-  game: "게임",
-  book: "도서",
-  comic: "코믹",
-  boardgame: "보드게임"
-};
 
 export type StatsSummaryCardsProps = {
   library: LibrarySummary[];
@@ -24,12 +14,6 @@ export type StatsSummaryCardsProps = {
 
 export type ScoreRankingPanelProps = {
   entries: LibrarySummary[];
-  getMediaTypeLabel?: (mediaType: string) => string;
-};
-
-export type StatsPanelsProps = {
-  trackingEntries: LibrarySummary[];
-  getMediaTypeLabel?: (mediaType: string) => string;
 };
 
 type RankedLibraryItem = {
@@ -54,7 +38,7 @@ export function StatsSummaryCards({ library, locale, recordedMinutes }: StatsSum
 }
 
 /** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
-export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTypeLabel }: ScoreRankingPanelProps) {
+export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const headingId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
@@ -83,7 +67,6 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
     <section aria-labelledby={headingId} className="statsPanelsPanel">
       <PanelHeader headingId={headingId} title="최고 평점 작품">
         <MediaTypeSelect
-          getMediaTypeLabel={getMediaTypeLabel}
           mediaTypes={availableMediaTypes}
           onChange={setSelectedMediaType}
           value={mediaType}
@@ -92,7 +75,7 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
 
       {ranking.length ? (
         <>
-          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={rankedItems} />
+          <RankingList items={rankedItems} />
           {sortedRanking.length > ranking.length && (
             <button
               aria-label={`최고 평점 작품 ${sortedRanking.length}개 보기`}
@@ -110,22 +93,10 @@ export function ScoreRankingPanel({ entries, getMediaTypeLabel = defaultMediaTyp
 
       {rankingDialogOpen && (
         <DialogFrame className="statsRankingDialog" onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
-          <RankingList getMediaTypeLabel={getMediaTypeLabel} items={allRankedItems} />
+          <RankingList items={allRankedItems} />
         </DialogFrame>
       )}
     </section>
-  );
-}
-
-/** The detailed ranking panel; summary cards remain independently placeable above charts. */
-export default function StatsPanels({
-  trackingEntries,
-  getMediaTypeLabel
-}: StatsPanelsProps) {
-  return (
-    <div className="statsPanelsStack">
-      <ScoreRankingPanel entries={trackingEntries} getMediaTypeLabel={getMediaTypeLabel} />
-    </div>
   );
 }
 
@@ -159,12 +130,10 @@ function PanelHeader({
 }
 
 function MediaTypeSelect({
-  getMediaTypeLabel,
   mediaTypes,
   onChange,
   value
 }: {
-  getMediaTypeLabel: (mediaType: string) => string;
   mediaTypes: string[];
   onChange: (mediaType: string) => void;
   value: string;
@@ -188,12 +157,12 @@ function Poster({ item }: { item: LibrarySummary }) {
     <img alt="" className="statsPanelsPoster" loading="lazy" src={item.poster_url} />
   ) : (
     <span aria-hidden="true" className="statsPanelsPoster statsPanelsPosterFallback">
-      {(mediaTypeLabels[item.library_category || item.media_type] ?? item.media_type).slice(0, 2)}
+      {getMediaTypeLabel(item.library_category || item.media_type).slice(0, 2)}
     </span>
   );
 }
 
-function RankingList({ getMediaTypeLabel, items }: { getMediaTypeLabel: (mediaType: string) => string; items: RankedLibraryItem[] }) {
+function RankingList({ items }: { items: RankedLibraryItem[] }) {
   return (
     <ol className="statsPanelsRankingList">
       {items.map(({ item, rank, showRank }) => (
@@ -231,10 +200,6 @@ function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
 
 function EmptyState({ children }: { children: ReactNode }) {
   return <p className="statsPanelsEmpty">{children}</p>;
-}
-
-function defaultMediaTypeLabel(mediaType: string) {
-  return mediaTypeLabels[mediaType] ?? mediaType;
 }
 
 function formatTrackingTitle(item: LibrarySummary) {

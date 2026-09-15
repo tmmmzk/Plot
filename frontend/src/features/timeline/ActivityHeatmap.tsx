@@ -69,7 +69,7 @@ function ActivitySummary({ activity, preferences }: { activity: StatsActivity; p
         value={activeWeekday === null ? "-" : formatWeekdayName(activeWeekday, preferences.locale)}
       />
       <ActivityMetric
-        label="총 활동"
+        label="최근 1년 활동"
         unit="건"
         value={activity.total_count.toLocaleString(preferences.locale)}
       />

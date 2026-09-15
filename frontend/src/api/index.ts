@@ -216,8 +216,11 @@ export function getStatsActivity(): Promise<StatsActivity> {
   return apiFetch<StatsActivity>("/api/media/stats/activity");
 }
 
-export function getTimeline(signal?: AbortSignal): Promise<Timeline> {
-  return apiFetch<Timeline>("/api/media/timeline", { signal });
+export function getTimeline(cursor?: string | null, signal?: AbortSignal): Promise<Timeline> {
+  const params = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  const query = params.size ? `?${params.toString()}` : "";
+  return apiFetch<Timeline>(`/api/media/timeline${query}`, { signal });
 }
 
 export function listNotificationChannels(): Promise<NotificationChannel[]> {

@@ -14,6 +14,8 @@ from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult, ProviderSearchResults, SearchCacheError, search_cache_namespace
 
 from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
+from .tracking import create_tracking_entry
+from .tracking_schemas import TrackingEntryCreateIn
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -1511,6 +1513,56 @@ class MediaApiTests(TestCase):
         self.assertEqual(records[2]["entry_id"], self.entry.id)
         self.assertNotIn(f"activity-{derived_tv_event.id}", {record["id"] for record in records})
         self.assertNotIn(parent.id, {record["entry_id"] for record in records})
+
+        activity = self.client.get("/api/media/stats/activity").json()
+        counts = {day["date"]: day["count"] for day in activity["days"]}
+        self.assertEqual(counts[today.isoformat()], 2)
+        self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
+
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_timeline_keeps_completion_date_for_normally_created_tracking(self):
+        finished_on = timezone.localdate() - timedelta(days=30)
+        media = MediaItem.objects.create(media_type="movie", title="Completed on another day")
+        entry = create_tracking_entry(
+            self.user,
+            media,
+            TrackingEntryCreateIn(status="completed", finished_on=finished_on),
+        )
+
+        response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        records = [record for record in response.json()["records"] if record["entry_id"] == entry.id]
+        self.assertEqual({record["kind"] for record in records}, {"created", "completed"})
+        completion = next(record for record in records if record["kind"] == "completed")
+        self.assertEqual(completion["occurred_on"], finished_on.isoformat())
+        self.assertIsNone(completion["occurred_at"])
+
+    def test_timeline_cursor_returns_each_record_once(self):
+        occurred_at = timezone.now()
+        event_ids = []
+        for offset in range(3):
+            event = TrackingEvent.objects.create(
+                entry=self.entry,
+                kind="progress_changed",
+                payload={"from": offset, "to": offset + 1, "source": "patch"},
+            )
+            event_at = occurred_at - timedelta(minutes=offset)
+            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=event_at)
+            event_ids.append(f"activity-{event.id}")
+
+        first = self.client.get("/api/media/timeline", {"limit": 2})
+        second = self.client.get(
+            "/api/media/timeline",
+            {"limit": 2, "cursor": first.json()["next_cursor"]},
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        returned_ids = [record["id"] for record in [*first.json()["records"], *second.json()["records"]]]
+        self.assertEqual(returned_ids, event_ids)
+        self.assertIsNone(second.json()["next_cursor"])
+        self.assertEqual(self.client.get("/api/media/timeline", {"cursor": "invalid"}).status_code, 400)
 
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})

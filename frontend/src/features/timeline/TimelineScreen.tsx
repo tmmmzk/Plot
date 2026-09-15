@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { getTimeline } from "../../api";
@@ -9,8 +9,6 @@ import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
-const INITIAL_MONTH_COUNT = 6;
-
 type TimelineActionGroup = {
   key: string;
   records: TimelineRecord[];
@@ -37,13 +35,17 @@ export function TimelineScreen({
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
-  const timelineQuery = useQuery({
+  const timelineQuery = useInfiniteQuery({
     queryKey: ["timeline"],
-    queryFn: ({ signal }) => getTimeline(signal)
+    queryFn: ({ pageParam, signal }) => getTimeline(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
   });
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
-  const [expanded, setExpanded] = useState(false);
-  const records = timelineQuery.data?.records ?? [];
+  const records = useMemo(
+    () => timelineQuery.data?.pages.flatMap((page) => page.records) ?? [],
+    [timelineQuery.data]
+  );
   const availableMediaTypes = useMemo(() => collectMediaTypes(records), [records]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const months = useMemo(
@@ -53,7 +55,6 @@ export function TimelineScreen({
     ),
     [mediaType, preferences, records]
   );
-  const visibleMonths = expanded ? months : months.slice(0, INITIAL_MONTH_COUNT);
 
   return (
     <section className="pageScreen utilityPage timelinePage">
@@ -68,10 +69,7 @@ export function TimelineScreen({
             <select
               aria-label="분야"
               disabled={!availableMediaTypes.length}
-              onChange={(event) => {
-                setSelectedMediaType(event.target.value);
-                setExpanded(false);
-              }}
+              onChange={(event) => setSelectedMediaType(event.target.value)}
               value={mediaType}
             >
               <option value={ALL_MEDIA_TYPES}>전체 분야</option>
@@ -93,9 +91,9 @@ export function TimelineScreen({
               : "이 분야에는 날짜가 있는 활동이 없어요"}
           </p>
         )}
-        {visibleMonths.length > 0 && (
+        {months.length > 0 && (
           <div className="timelineMonths">
-            {visibleMonths.map((month) => (
+            {months.map((month) => (
               <section aria-label={`${month.label} 활동`} className="timelineMonth" key={month.key}>
                 <header className="timelineMonthHeader">
                   <h3>{month.label}</h3>
@@ -123,9 +121,14 @@ export function TimelineScreen({
                 </div>
               </section>
             ))}
-            {months.length > INITIAL_MONTH_COUNT && (
-              <button className="timelineMoreButton" onClick={() => setExpanded((current) => !current)} type="button">
-                {expanded ? "최근 기록만 보기" : `지난 기록 더 보기 · ${months.length - INITIAL_MONTH_COUNT}개월`}
+            {timelineQuery.hasNextPage && (
+              <button
+                className="timelineMoreButton"
+                disabled={timelineQuery.isFetchingNextPage}
+                onClick={() => void timelineQuery.fetchNextPage()}
+                type="button"
+              >
+                {timelineQuery.isFetchingNextPage ? "지난 기록 불러오는 중" : "지난 기록 더 보기"}
               </button>
             )}
           </div>
@@ -217,13 +220,17 @@ function buildMonths(records: TimelineRecord[], preferences: UserPreferences): T
   const monthRecords = new Map<string, TimelineRecord[]>();
   sorted.forEach((record) => {
     const key = record.occurred_on.slice(0, 7);
-    monthRecords.set(key, [...(monthRecords.get(key) ?? []), record]);
+    const current = monthRecords.get(key);
+    if (current) current.push(record);
+    else monthRecords.set(key, [record]);
   });
 
   return [...monthRecords.entries()].map(([key, groupedRecords]) => {
     const dayRecords = new Map<string, TimelineRecord[]>();
     groupedRecords.forEach((record) => {
-      dayRecords.set(record.occurred_on, [...(dayRecords.get(record.occurred_on) ?? []), record]);
+      const current = dayRecords.get(record.occurred_on);
+      if (current) current.push(record);
+      else dayRecords.set(record.occurred_on, [record]);
     });
     return {
       key,
@@ -243,16 +250,15 @@ function groupDayRecords(records: TimelineRecord[]) {
   const groups = new Map<string, TimelineRecord[]>();
   records.forEach((record) => {
     const key = timelineActionKey(record);
-    groups.set(key, [...(groups.get(key) ?? []), record]);
+    const current = groups.get(key);
+    if (current) current.push(record);
+    else groups.set(key, [record]);
   });
   return [...groups.entries()].map(([key, groupedRecords]) => ({ key, records: groupedRecords }));
 }
 
 function timelineActionKey(record: TimelineRecord) {
-  if (record.kind === "episode") {
-    return `episode:${record.entry_id}:${record.occurred_at ?? record.occurred_on}:${record.playthrough}`;
-  }
-  return record.id;
+  return record.activity_key;
 }
 
 function formatMonthSummary(records: TimelineRecord[], locale: UserPreferences["locale"]) {
