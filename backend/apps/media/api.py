@@ -6,8 +6,7 @@ import httpx
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, F
-from django.db.models.functions import TruncDate
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -57,8 +56,6 @@ from .api_schemas import (
     SearchProblemOut,
     SearchResponseOut,
     SearchResultOut,
-    StatsActivityDayOut,
-    StatsActivityOut,
     StructureGroupOut,
     StructureItemOut,
     TrackingEventOut,
@@ -117,8 +114,6 @@ router = Router(tags=["media"])
 ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
 MAX_QUERY_LENGTH = 200
 MAX_RAW_METADATA_BYTES = 500_000
-STATS_ACTIVITY_DAYS = 371
-AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}
 ACTIVE_BROADCAST_STATUSES = {
     "AIRING",
     "CURRENTLY_AIRING",
@@ -797,6 +792,7 @@ from .api_routes.lists import (
     update_media_list,
 )
 from .api_routes.stats import stats_activity
+from .api_routes.timeline import timeline
 from .api_routes.tracking import (
     adjust_library_progress,
     create_episode_watch,

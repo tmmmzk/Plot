@@ -1,39 +1,18 @@
-from ..api import (
-    AUTOMATED_ACTIVITY_SOURCES,
-    Count,
-    STATS_ACTIVITY_DAYS,
-    StatsActivityOut,
-    TrackingEvent,
-    TruncDate,
-    datetime,
-    django_auth,
-    time,
-    timedelta,
-    timezone,
-)
+from datetime import timedelta
+
+from django.utils import timezone
+from ninja.security import django_auth
+
+from ..activity import STATS_ACTIVITY_DAYS, activity_counts_by_day
+from ..api_schemas import StatsActivityOut
 from . import router
 
 
 @router.get("/stats/activity", response=StatsActivityOut, auth=django_auth)
 def stats_activity(request):
-    current_timezone = timezone.get_current_timezone()
     end_date = timezone.localdate()
     start_date = end_date - timedelta(days=STATS_ACTIVITY_DAYS - 1)
-    start_at = timezone.make_aware(datetime.combine(start_date, time.min), current_timezone)
-    end_at = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), current_timezone)
-    rows = (
-        TrackingEvent.objects.filter(
-            entry__user=request.user,
-            occurred_at__gte=start_at,
-            occurred_at__lt=end_at,
-        )
-        .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .annotate(day=TruncDate("occurred_at", tzinfo=current_timezone))
-        .values("day")
-        .annotate(count=Count("id"))
-        .order_by("day")
-    )
-    counts = {row["day"]: row["count"] for row in rows}
+    counts = activity_counts_by_day(request.user, start_date=start_date, end_date=end_date)
     days = [
         {"date": start_date + timedelta(days=offset), "count": counts.get(start_date + timedelta(days=offset), 0)}
         for offset in range(STATS_ACTIVITY_DAYS)

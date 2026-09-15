@@ -34,6 +34,7 @@ import type {
   SearchCategorySources,
   SearchResult,
   StatsActivity,
+  Timeline,
   TrackingEvent,
   TrackingPatch,
   User,
@@ -213,6 +214,10 @@ export function updateProvider(providerKey: string, patch: ProviderPatch): Promi
 
 export function getStatsActivity(): Promise<StatsActivity> {
   return apiFetch<StatsActivity>("/api/media/stats/activity");
+}
+
+export function getTimeline(signal?: AbortSignal): Promise<Timeline> {
+  return apiFetch<Timeline>("/api/media/timeline", { signal });
 }
 
 export function listNotificationChannels(): Promise<NotificationChannel[]> {

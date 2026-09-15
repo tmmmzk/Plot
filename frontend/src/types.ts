@@ -484,6 +484,30 @@ export type StatsActivity = {
   }>;
 };
 
+export type TimelineRecord = {
+  id: string;
+  activity_key: string;
+  kind: string;
+  entry_id: number;
+  media_id: number;
+  title: string;
+  media_type: MediaType;
+  library_category: string;
+  poster_url: string;
+  playthrough: number;
+  season_number: number | null;
+  episode_number: number | null;
+  episode_title: string;
+  progress_unit: LibraryItem["progress_unit"];
+  payload: TrackingEvent["payload"];
+  occurred_on: string;
+  occurred_at: string | null;
+};
+
+export type Timeline = {
+  records: TimelineRecord[];
+};
+
 export type ReleaseCalendarEvent = {
   id: number;
   entry_id: number;

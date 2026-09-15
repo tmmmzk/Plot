@@ -1,8 +1,7 @@
 import { lazy, Suspense, useMemo } from "react";
 
-import { type TrackingStatus, getMediaTypeLabel, mediaTypes, statusLabels, statusOrder } from "../../lib/media";
-import StatsActivityHeatmap from "./StatsActivityHeatmap";
-import StatsPanels, { StatsSummaryCards } from "./StatsPanels";
+import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/media";
+import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
 import type { LibrarySummary, UserPreferences } from "../../types";
 import { LoadingSpinner, PageHeading } from "../../components/ui";
 
@@ -28,10 +27,8 @@ const statsStatusColors: Record<TrackingStatus, string> = {
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
 const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
 
-export function StatsScreen({ library, onOpenDetail, preferences, trackingEntries }: { library: LibrarySummary[]; onOpenDetail: (entryId: number, entry?: LibrarySummary) => void; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
+export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
   const recordedMinutes = useMemo(() => trackingEntries.reduce((sum, item) => sum + recordedMinutesForEntry(item), 0), [trackingEntries]);
-  const workCount = library.length.toLocaleString(preferences.locale);
-  const minutes = Math.round(recordedMinutes).toLocaleString(preferences.locale);
   const { mediaRatio, progressRatio, mediaStatus, scoreDistribution } = useMemo(() => {
     const mediaCounts = new Map<string, number>();
     const statusCounts = new Map<string, number>();
@@ -65,17 +62,8 @@ export function StatsScreen({ library, onOpenDetail, preferences, trackingEntrie
 
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
-      <PageHeading
-        title={
-          <>
-            <span className="statsPageHeadingNumber">{workCount}</span>개의 작품과
-            <br />
-            <span className="statsPageHeadingNumber">{minutes}</span>분을 함께했어요
-          </>
-        }
-      />
-      <StatsSummaryCards library={library} />
-      <StatsActivityHeatmap preferences={preferences} />
+      <PageHeading title="통계" />
+      <StatsSummaryCards library={library} locale={preferences.locale} recordedMinutes={recordedMinutes} />
 
       <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
         <StatsCharts
@@ -88,13 +76,7 @@ export function StatsScreen({ library, onOpenDetail, preferences, trackingEntrie
         />
       </Suspense>
 
-      <StatsPanels
-        getMediaTypeLabel={getMediaTypeLabel}
-        library={library}
-        onOpenDetail={onOpenDetail}
-        preferences={preferences}
-        trackingEntries={trackingEntries}
-      />
+      <ScoreRankingPanel entries={trackingEntries} />
     </section>
   );
 }

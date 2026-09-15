@@ -394,6 +394,30 @@ class StatsActivityOut(Schema):
     days: list[StatsActivityDayOut]
 
 
+class TimelineRecordOut(Schema):
+    id: str
+    activity_key: str
+    kind: str
+    entry_id: int
+    media_id: int
+    title: str
+    media_type: str
+    library_category: str
+    poster_url: str
+    playthrough: int
+    season_number: int | None
+    episode_number: int | None
+    episode_title: str
+    progress_unit: str
+    payload: dict[str, Any]
+    occurred_on: date
+    occurred_at: datetime | None
+
+
+class TimelineOut(Schema):
+    records: list[TimelineRecordOut]
+
+
 class EpisodeWatchOut(Schema):
     id: int
     entry_id: int
