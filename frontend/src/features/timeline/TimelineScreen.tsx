@@ -120,7 +120,7 @@ function TimelineAction({
       <span className="timelineActionCopy">
         <strong>{action}</strong>
         <span className="timelineActionTitle">{first.title}</span>
-        <span className="timelineActionMeta">{details}</span>
+        {details && <span className="timelineActionMeta">{details}</span>}
       </span>
     </button>
   );
@@ -154,7 +154,7 @@ function timelineActionDetails(records: TimelineRecord[], preferences: UserPrefe
   return [
     records.length === 1 && first.episode_title ? first.episode_title : null,
     first.playthrough > 1 ? `${first.playthrough}회차` : null,
-    first.occurred_at ? formatTime(first.occurred_at, preferences) : "날짜만 기록됨"
+    first.occurred_at ? formatTime(first.occurred_at, preferences) : null
   ].filter(Boolean).join(" · ");
 }
 
