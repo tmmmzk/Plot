@@ -77,6 +77,7 @@ DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
 }
 
 RETRYABLE_DISCOVER_STATUS_CODES = {429, 500, 502, 503, 504}
+DISCOVER_STALE_RETRY_SECONDS = 60
 
 
 @dataclass
@@ -149,6 +150,7 @@ def discover_section_cached(
             raise
         stale = _cache_get(stale_key)
         if isinstance(stale, list):
+            _cache_set(key, stale, DISCOVER_STALE_RETRY_SECONDS)
             return [ProviderSearchResult(**item) for item in stale if isinstance(item, dict)]
         raise
 

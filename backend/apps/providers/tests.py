@@ -36,7 +36,7 @@ from .adapters.anilist import ANILIST_OUTAGE_MESSAGE, anilist_payload, discover_
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
-from .discover import discover_media_type, discover_section_cached
+from .discover import DISCOVER_STALE_RETRY_SECONDS, discover_media_type, discover_section_cached
 from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
@@ -407,24 +407,29 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second[0].title, "Discovered")
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
 
+    @patch("apps.providers.discover._cache_set")
     @patch("apps.providers.discover._cache_get")
     @patch("apps.providers.discover._fetch_discover_section", side_effect=httpx.ReadTimeout("timed out"))
-    def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get):
-        cache_get.side_effect = [
-            None,
-            [ProviderSearchResult(
+    def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get, cache_set):
+        stale = [
+            ProviderSearchResult(
                 provider_key="cache-test",
                 provider_name="Cache test",
                 provider_id="1",
                 media_type="book",
                 title="Stale discovery",
-            ).__dict__],
+            ).__dict__,
         ]
+        cache_get.side_effect = [None, stale]
 
         results = discover_section_cached(self.provider, "book", "popular", limit=10)
 
         self.assertEqual(results[0].title, "Stale discovery")
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+        cache_set.assert_called_once()
+        self.assertEqual(cache_set.call_args.args[0], cache_get.call_args_list[0].args[0])
+        self.assertEqual(cache_set.call_args.args[1], stale)
+        self.assertEqual(cache_set.call_args.args[2], DISCOVER_STALE_RETRY_SECONDS)
 
     @patch("apps.providers.discover._cache_get")
     @patch("apps.providers.discover._fetch_discover_section")
