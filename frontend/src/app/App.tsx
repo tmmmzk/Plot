@@ -173,6 +173,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         : mediaTypes.some((type) => type.value === detailMediaType)
           ? (detailMediaType as MediaType)
           : "";
+  const categoryDiscoverMediaType = screen.kind === "category"
+    ? mediaTypes.find((type) => type.value === screen.mediaType)?.value
+    : undefined;
 
   return (
     <div className="appShell">
@@ -273,7 +276,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </div>
         <div className="screenFrame">
           <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
-            {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={seasonLibraryEntries} onOpenDetail={openDetail} />}
+            {screen.kind === "home" && (
+              <HomeScreen
+                library={library}
+                loading={libraryQuery.isLoading}
+                preferences={preferences}
+                seasonLibrary={seasonLibraryEntries}
+                onOpenDiscover={() => navigate({ kind: "discover", mediaType: "movie" })}
+                onOpenDetail={openDetail}
+              />
+            )}
             {screen.kind === "discover" && (
               <DiscoverScreen
                 mediaType={screen.mediaType}
@@ -282,13 +294,23 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
               />
             )}
             {screen.kind === "category" && (
-              <CategoryScreen library={parentLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
+              <CategoryScreen
+                library={parentLibraryEntries}
+                loading={libraryQuery.isLoading}
+                mediaType={screen.mediaType}
+                preferences={preferences}
+                onOpenDiscover={categoryDiscoverMediaType
+                  ? () => navigate({ kind: "discover", mediaType: categoryDiscoverMediaType })
+                  : undefined}
+                onOpenDetail={openDetail}
+              />
             )}
             {screen.kind === "tv-series" && (
               <TVSeriesScreen
                 library={allLibraryEntries}
                 loading={libraryQuery.isLoading}
                 preferences={preferences}
+                onOpenDiscover={() => navigate({ kind: "discover", mediaType: "tv" })}
                 onOpenSeason={(item, season) => navigate({ ...detailScreenForItem(item), season })}
               />
             )}

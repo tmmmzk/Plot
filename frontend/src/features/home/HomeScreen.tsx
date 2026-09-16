@@ -12,21 +12,24 @@ import {
   getHomeSectionLabel
 } from "../../lib/media";
 import { PosterShelf } from "../../components/poster/PosterCards";
+import { LibraryEmptyState } from "../library/LibraryEmptyState";
 import type { HomeSectionKey, LibrarySummary, UserPreferences } from "../../types";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
-import { IconButton, LoadingSpinner, Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
 export function HomeScreen({
   library,
   loading,
+  onOpenDiscover,
   onOpenDetail,
   preferences,
   seasonLibrary
 }: {
   library: LibrarySummary[];
   loading: boolean;
+  onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   seasonLibrary: LibrarySummary[];
@@ -94,7 +97,7 @@ export function HomeScreen({
       {loading && sections.slice(0, 2).map((section, index) => (
         <PosterShelfSkeleton announce={index === 0} count={7} key={section.key} layout="rail" quickProgress title={getHomeSectionLabel(section.key)} />
       ))}
-      {!loading && !library.length && <Notice>아무런 항목도 없어요</Notice>}
+      {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {!loading && !!library.length && sections.map((section) => (
         <PosterShelf
           emptyLabel="항목이 없습니다"

@@ -13,7 +13,7 @@ import type {
 } from "../../types";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
-const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value as DiscoverMediaType }));
+const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value }));
 
 export function DiscoverScreen({
   mediaType,

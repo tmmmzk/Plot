@@ -22,15 +22,18 @@ import {
 import type { LibrarySummary, MediaStructure, UserPreferences, UserPreferencesPatch } from "../../types";
 
 import { LibraryViewControls } from "./LibraryViewControls";
+import { LibraryEmptyState } from "./LibraryEmptyState";
 
 export function TVSeriesScreen({
   library,
   loading,
+  onOpenDiscover,
   onOpenSeason,
   preferences
 }: {
   library: LibrarySummary[];
   loading: boolean;
+  onOpenDiscover: () => void;
   onOpenSeason: (item: LibrarySummary, season: string) => void;
   preferences: UserPreferences;
 }) {
@@ -123,7 +126,14 @@ export function TVSeriesScreen({
       />
       {(loading || loadingStructures) && <PosterShelfSkeleton count={10} layout="grid" seasonBadge showStatusMetadata />}
       {structureError && <Notice state="error">{structureError}</Notice>}
-      {!loading && !loadingStructures && !structureError && !visibleSeriesCount && <Notice>표시할 TV 시리즈가 없습니다</Notice>}
+      {!loading && !loadingStructures && !structureError && !series.length && (
+        <LibraryEmptyState
+          description="TV 둘러보기에서 시리즈를 찾아 라이브러리에 추가해 보세요."
+          onOpenDiscover={onOpenDiscover}
+          title="아직 추가한 TV 시리즈가 없어요"
+        />
+      )}
+      {!loading && !loadingStructures && !structureError && !!series.length && !visibleSeriesCount && <Notice>표시할 시즌 정보가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
         <section className="posterShelf" key={section.key}>
           <h2>{section.label}</h2>

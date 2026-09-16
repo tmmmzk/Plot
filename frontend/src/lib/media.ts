@@ -17,6 +17,7 @@ import {
 import type {
   HomeSectionKey,
   HomeSectionPreference,
+  DiscoverMediaType,
   LibraryItem,
   LibrarySummary,
   MediaMetadata,
@@ -29,7 +30,7 @@ import type {
 export type LibrarySort = "recent" | "title" | "release" | "progress";
 export type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
-export const mediaTypes: Array<{ value: MediaType; label: string; icon: typeof faHouse }> = [
+export const mediaTypes: Array<{ value: DiscoverMediaType; label: string; icon: typeof faHouse }> = [
   { value: "movie", label: "영화", icon: faFilm },
   { value: "tv", label: "TV", icon: faTv },
   { value: "anime", label: "애니메이션", icon: faWandMagicSparkles },
