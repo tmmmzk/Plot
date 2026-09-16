@@ -153,30 +153,22 @@ def discover_anilist_section(
 
     recent = bool(configuration.get("recent"))
     status = configuration.get("status")
-    status_variable_definition = "$status: MediaStatus" if status else ""
-    status_filter_argument = "status: $status" if status else ""
-    date_variable_definitions = """
-      $startDateGreater: FuzzyDateInt
-      $startDateLesser: FuzzyDateInt
-    """ if recent else ""
-    date_filter_arguments = """
-          startDate_greater: $startDateGreater
-          startDate_lesser: $startDateLesser
-    """ if recent else ""
     graph_query = """
     query (
       $type: MediaType
       $sort: [MediaSort]
-      __STATUS_VARIABLE_DEFINITION__
+      $status: MediaStatus
       $perPage: Int
-      __DATE_VARIABLE_DEFINITIONS__
+      $startDateGreater: FuzzyDateInt
+      $startDateLesser: FuzzyDateInt
     ) {
       Page(page: 1, perPage: $perPage) {
         media(
           type: $type
           sort: $sort
-          __STATUS_FILTER_ARGUMENT__
-          __DATE_FILTER_ARGUMENTS__
+          status: $status
+          startDate_greater: $startDateGreater
+          startDate_lesser: $startDateLesser
           isAdult: false
         ) {
           id
@@ -202,11 +194,7 @@ def discover_anilist_section(
         }
       }
     }
-    """.replace("__STATUS_VARIABLE_DEFINITION__", status_variable_definition).replace(
-        "__STATUS_FILTER_ARGUMENT__", status_filter_argument
-    ).replace("__DATE_VARIABLE_DEFINITIONS__", date_variable_definitions).replace(
-        "__DATE_FILTER_ARGUMENTS__", date_filter_arguments
-    )
+    """
     variables: dict[str, Any] = {
         "type": anilist_type,
         "sort": configuration["sort"],

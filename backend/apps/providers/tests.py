@@ -634,7 +634,7 @@ class ProviderAdapterTests(TestCase):
         self.assertIn("isAdult: false", client.return_value.calls[0][2]["json"]["query"])
 
     @patch("apps.providers.search.client")
-    def test_anilist_discover_omits_empty_optional_filters(self, client):
+    def test_anilist_discover_omits_empty_optional_variable_values(self, client):
         provider = self.provider("anilist", ["anime", "manga"])
         client.return_value = StubClient({"data": {"Page": {"media": []}}})
 
@@ -643,8 +643,6 @@ class ProviderAdapterTests(TestCase):
         request = client.return_value.calls[0][2]["json"]
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
-        self.assertNotIn("$status", request["query"])
-        self.assertNotIn("startDate_greater", request["query"])
 
     @patch("apps.providers.search.client")
     def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
