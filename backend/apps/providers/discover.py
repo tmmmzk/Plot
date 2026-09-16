@@ -36,14 +36,14 @@ DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "tmdb",
         (
             ("trending", "이번 주 인기 TV"),
-            ("on_the_air", "현재 방영 중"),
+            ("on_the_air", "7일 내 방영 TV"),
             ("popular", "인기 TV"),
         ),
     ),
     "anime": (
         "anilist",
         (
-            ("trending", "요즘 인기 애니메이션"),
+            ("trending", "트렌딩 애니메이션"),
             ("airing", "현재 방영 중"),
             ("upcoming", "방영 예정"),
         ),
@@ -51,17 +51,17 @@ DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "manga": (
         "anilist",
         (
-            ("trending", "요즘 인기 만화"),
+            ("trending", "트렌딩 만화"),
             ("popular", "인기 만화"),
-            ("new", "새로 연재된 만화"),
+            ("new", "최근 1년 신작 만화"),
         ),
     ),
     "game": (
         "igdb",
         (
-            ("popular", "지금 인기 있는 게임"),
+            ("popular", "많이 본 게임"),
             ("upcoming", "출시 예정 기대작"),
-            ("recent", "최근 출시"),
+            ("recent", "최근 6개월 출시작"),
         ),
     ),
     "book": (
