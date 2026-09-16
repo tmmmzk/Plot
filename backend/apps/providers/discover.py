@@ -13,6 +13,7 @@ from .search import (
     ProviderSearchError,
     ProviderSearchProblem,
     ProviderSearchResult,
+    ProviderUnavailableError,
     _cache_get,
     _cache_key,
     _cache_set,
@@ -124,7 +125,7 @@ def _discover_cache_key(provider: ProviderConfig, media_type: str, section_key: 
 def _can_use_stale_results(exc: Exception) -> bool:
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code in RETRYABLE_DISCOVER_STATUS_CODES
-    return isinstance(exc, (httpx.RequestError, json.JSONDecodeError))
+    return isinstance(exc, (ProviderUnavailableError, httpx.RequestError, json.JSONDecodeError))
 
 
 def discover_section_cached(

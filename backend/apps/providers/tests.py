@@ -15,6 +15,7 @@ from .search import (
     ProviderSearchResults,
     ProviderSearchError,
     ProviderSearchResult,
+    ProviderUnavailableError,
     fetch_yes24_detail,
     fetch_igdb_detail,
     fetch_open_library_detail,
@@ -31,7 +32,7 @@ from .search import (
     search_provider_cached,
     search_yes24_books,
 )
-from .adapters.anilist import discover_anilist_section
+from .adapters.anilist import ANILIST_OUTAGE_MESSAGE, anilist_payload, discover_anilist_section
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
@@ -477,6 +478,27 @@ class ProviderCacheTests(TestCase):
 
         self.assertEqual(results[0].title, "Stale discovery")
 
+    @patch("apps.providers.discover._cache_get")
+    @patch(
+        "apps.providers.discover._fetch_discover_section",
+        side_effect=ProviderUnavailableError("temporarily unavailable"),
+    )
+    def test_discover_sections_use_stale_results_for_temporary_provider_failure(self, fetch_section, cache_get):
+        cache_get.side_effect = [
+            None,
+            [ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__],
+        ]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+
     @patch("apps.providers.discover.discover_section_cached")
     def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
         provider = ProviderConfig.objects.create(
@@ -675,6 +697,28 @@ class ProviderAdapterTests(TestCase):
             provider.set_credentials(credentials)
             provider.save()
         return provider
+
+    def test_anilist_payload_preserves_retryable_failures(self):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        response = httpx.Response(
+            503,
+            json={"errors": [{"message": "Service unavailable"}]},
+            request=request,
+        )
+        with self.assertRaises(httpx.HTTPStatusError):
+            anilist_payload(response, "fallback")
+
+        response = httpx.Response(200, content=b"not-json", request=request)
+        with self.assertRaisesMessage(ProviderUnavailableError, "fallback"):
+            anilist_payload(response, "fallback")
+
+        response = httpx.Response(
+            200,
+            json={"errors": [{"message": "Temporarily disabled due to severe stability issues"}]},
+            request=request,
+        )
+        with self.assertRaisesMessage(ProviderUnavailableError, ANILIST_OUTAGE_MESSAGE):
+            anilist_payload(response, "fallback")
 
     @patch("apps.providers.search.client")
     def test_tmdb_discover_uses_section_endpoint_and_filters_unsafe_items(self, client):

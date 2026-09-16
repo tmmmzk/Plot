@@ -4,7 +4,7 @@ from typing import Any
 
 from .. import search as search_core
 from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
+from ..search import ProviderSearchError, ProviderSearchResult, ProviderUnavailableError
 
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
@@ -15,17 +15,20 @@ def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
         payload = response.json()
     except (TypeError, ValueError):
         response.raise_for_status()
-        raise ProviderSearchError(fallback_message)
+        raise ProviderUnavailableError(fallback_message)
+
+    # Preserve retryable HTTP status errors even when AniList returns a GraphQL
+    # error payload, so discovery can fall back to its stale cache.
+    response.raise_for_status()
 
     errors = payload.get("errors") if isinstance(payload, dict) else None
     if isinstance(errors, list) and errors:
         first_error = errors[0] if isinstance(errors[0], dict) else {}
         message = str(first_error.get("message") or "")
         if "temporarily disabled due to severe stability issues" in message.lower():
-            raise ProviderSearchError(ANILIST_OUTAGE_MESSAGE)
+            raise ProviderUnavailableError(ANILIST_OUTAGE_MESSAGE)
         raise ProviderSearchError(message or fallback_message)
 
-    response.raise_for_status()
     return payload if isinstance(payload, dict) else {}
 
 
