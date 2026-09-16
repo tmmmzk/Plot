@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "../components/ui/FontAwesomeIcon";
-import { faCalendarDays, faChartSimple, faClockRotateLeft, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChartSimple, faClockRotateLeft, faCompass, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -14,6 +14,7 @@ import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } fr
 import { useTheme } from "../lib/theme";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
+const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
 const CategoryScreen = lazy(() => import("../features/library/CategoryScreen").then((module) => ({ default: module.CategoryScreen })));
 const SearchScreen = lazy(() => import("../features/library/SearchScreen").then((module) => ({ default: module.SearchScreen })));
 const TVSeriesScreen = lazy(() => import("../features/library/TVSeriesScreen").then((module) => ({ default: module.TVSeriesScreen })));
@@ -167,6 +168,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         ? "tv"
       : screen.kind === "search"
         ? screen.mediaType
+        : screen.kind === "discover"
+          ? screen.mediaType
         : mediaTypes.some((type) => type.value === detailMediaType)
           ? (detailMediaType as MediaType)
           : "";
@@ -182,6 +185,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         <nav className="sidebarNav" aria-label="라이브러리">
           <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "home" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
+          </button>
+          <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
           </button>
           <div className="categoryNav">
             {mediaTypes.map((type) => (
@@ -266,6 +272,15 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         <div className="screenFrame">
           <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
             {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={seasonLibraryEntries} onOpenDetail={openDetail} />}
+            {screen.kind === "discover" && (
+              <DiscoverScreen
+                library={library}
+                mediaType={screen.mediaType}
+                onMediaTypeChange={(mediaType) => navigate({ kind: "discover", mediaType })}
+                onOpenCatalog={openCatalog}
+                onOpenDetail={openDetail}
+              />
+            )}
             {screen.kind === "category" && (
               <CategoryScreen library={parentLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
             )}

@@ -1,0 +1,216 @@
+.discoverTypeScroller {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.discoverTypeScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.discoverTypeControl.segmentedControl {
+  min-width: max-content;
+}
+
+.discoverSections {
+  display: grid;
+  gap: 34px;
+  min-width: 0;
+}
+
+.discoverSection {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.discoverSection .dragRailGroup {
+  gap: 18px;
+}
+
+.discoverSection .dragRailHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.discoverSection .dragRailHeading h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.discoverSection .dragRailHeading span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.discoverRail {
+  display: flex;
+  align-items: stretch;
+  gap: 28px;
+  padding-bottom: 12px;
+  scroll-snap-type: x proximity;
+}
+
+.discoverCard {
+  display: grid;
+  flex: 0 0 190px;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.discoverPoster {
+  position: relative;
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 17px;
+  background: var(--media-placeholder);
+  color: var(--muted);
+}
+
+.discoverPoster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity var(--motion-hover) var(--ease-ui), transform var(--motion-surface) var(--ease-ui);
+}
+
+.discoverPoster:hover img {
+  opacity: 0.9;
+  transform: scale(1.015);
+}
+
+.discoverRank {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  display: grid;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 7px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(17 17 16 / 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  backdrop-filter: blur(10px);
+}
+
+.discoverPosterPlaceholder {
+  padding: 16px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.discoverTitle {
+  display: -webkit-box;
+  margin-top: 12px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.discoverSummary {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discoverSkeleton {
+  overflow: hidden;
+}
+
+.discoverSkeleton .discoverRail {
+  overflow: hidden;
+}
+
+.discoverSkeletonHeading {
+  width: 160px;
+  height: 22px;
+  border-radius: 8px;
+}
+
+.discoverSkeletonTitle,
+.discoverSkeletonSummary {
+  display: block;
+  margin-top: 12px;
+  border-radius: 8px;
+}
+
+.discoverSkeletonTitle {
+  width: 82%;
+  height: 18px;
+}
+
+.discoverSkeletonSummary {
+  width: 64%;
+  height: 15px;
+}
+
+@media (max-width: 720px) {
+  .discoverTypeScroller {
+    margin-inline: calc(var(--mobile-page-gutter) * -1);
+    padding-inline: var(--mobile-page-gutter);
+  }
+
+  .discoverTypeControl.segmentedControl button {
+    padding-inline: 12px;
+  }
+
+  .discoverSections {
+    gap: 28px;
+  }
+
+  .discoverSection .dragRailGroup {
+    gap: 14px;
+  }
+
+  .discoverRail {
+    gap: 14px;
+    padding-bottom: 10px;
+  }
+
+  .discoverCard {
+    flex-basis: clamp(152px, 42vw, 164px);
+  }
+
+  .discoverPoster {
+    border-radius: 15px;
+  }
+
+  .discoverTitle {
+    margin-top: 9px;
+    font-size: 14px;
+  }
+
+  .discoverSummary {
+    margin-top: 4px;
+  }
+}

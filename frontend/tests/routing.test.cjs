@@ -85,3 +85,21 @@ test('timeline has a stable direct URL', () => {
   assert.equal(screenFromLocation().kind, 'timeline');
   assert.equal(screenPath({ kind: 'timeline' }), '/timeline');
 });
+
+test('discover media tabs have stable direct URLs', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/discover') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+
+  assert.equal(screenFromLocation().kind, 'discover');
+  assert.equal(screenFromLocation().mediaType, 'movie');
+  assert.equal(screenPath({ kind: 'discover', mediaType: 'movie' }), '/discover');
+
+  window.location = new URL('http://localhost/discover/anime');
+  assert.equal(screenFromLocation().kind, 'discover');
+  assert.equal(screenFromLocation().mediaType, 'anime');
+  assert.equal(screenPath({ kind: 'discover', mediaType: 'anime' }), '/discover/anime');
+
+  window.location = new URL('http://localhost/discover/invalid');
+  assert.equal(screenFromLocation().kind, 'discover');
+  assert.equal(screenFromLocation().mediaType, 'movie');
+});

@@ -30,6 +30,11 @@ from .search import (
     search_provider_cached,
     search_yes24_books,
 )
+from .adapters.anilist import discover_anilist_section
+from .adapters.igdb import discover_igdb_section
+from .adapters.tmdb import discover_tmdb_section
+from .adapters.yes24 import discover_yes24_section
+from .discover import discover_section_cached
 from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
@@ -381,6 +386,44 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second.results[0].title, "Cached")
         self.assertEqual(search_provider.call_count, 1)
 
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_are_shared_and_cached(self, fetch_section):
+        fetch_section.return_value = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Discovered",
+            )
+        ]
+
+        first = discover_section_cached(self.provider, "book", "popular", limit=10)
+        second = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(first[0].title, "Discovered")
+        self.assertEqual(second[0].title, "Discovered")
+        fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section", side_effect=httpx.ReadTimeout("timed out"))
+    def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get):
+        cache_get.side_effect = [
+            None,
+            [ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__],
+        ]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+        fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+
     @patch("apps.providers.search.popular_tmdb")
     def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
         popular.return_value = [
@@ -549,6 +592,107 @@ class ProviderAdapterTests(TestCase):
             provider.set_credentials(credentials)
             provider.save()
         return provider
+
+    @patch("apps.providers.search.client")
+    def test_tmdb_discover_uses_section_endpoint_and_filters_unsafe_items(self, client):
+        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "results": [
+                {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
+                {"id": 2, "title": "No poster", "poster_path": None},
+                {"id": 3, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2026-10-02"},
+            ]
+        })
+
+        results = discover_tmdb_section(provider, "movie", "upcoming", limit=10)
+
+        self.assertEqual([item.title for item in results], ["Movie"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/movie/upcoming"))
+        self.assertEqual(call[2]["params"]["region"], "KR")
+
+    @patch("apps.providers.search.client")
+    def test_anilist_discover_applies_status_and_adult_filter(self, client):
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({
+            "data": {"Page": {"media": [{
+                "id": 11,
+                "title": {"english": "Upcoming", "native": "新作"},
+                "startDate": {"year": 2027},
+                "coverImage": {"large": "https://example.com/anime.jpg"},
+                "siteUrl": "https://anilist.co/anime/11",
+            }]}}
+        })
+
+        results = discover_anilist_section(provider, "anime", "upcoming", limit=12)
+
+        self.assertEqual(results[0].title, "Upcoming")
+        variables = client.return_value.calls[0][2]["json"]["variables"]
+        self.assertEqual(variables["status"], "NOT_YET_RELEASED")
+        self.assertEqual(variables["sort"], ["POPULARITY_DESC"])
+        self.assertEqual(variables["perPage"], 12)
+        self.assertIn("isAdult: false", client.return_value.calls[0][2]["json"]["query"])
+
+    @patch("apps.providers.search.client")
+    def test_anilist_discover_omits_empty_optional_filters(self, client):
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({"data": {"Page": {"media": []}}})
+
+        discover_anilist_section(provider, "anime", "trending", limit=5)
+
+        request = client.return_value.calls[0][2]["json"]
+        self.assertNotIn("status", request["variables"])
+        self.assertNotIn("startDateGreater", request["variables"])
+        self.assertNotIn("$status", request["query"])
+        self.assertNotIn("startDate_greater", request["query"])
+
+    @patch("apps.providers.search.client")
+    def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+        client.return_value = StubClient(
+            [
+                {"game_id": 2, "value": 10},
+                {"game_id": 1, "value": 9},
+                {"game_id": 3, "value": 8},
+            ],
+            [
+                {"id": 1, "name": "Second", "cover": {"image_id": "one"}, "game_type": {"type": "Main Game"}},
+                {"id": 2, "name": "First", "cover": {"image_id": "two"}, "game_type": {"type": "Main Game"}},
+                {"id": 3, "name": "DLC", "cover": {"image_id": "three"}, "game_type": {"type": "DLC Addon"}},
+            ],
+        )
+
+        results = discover_igdb_section(provider, "popular", limit=10)
+
+        self.assertEqual([item.title for item in results], ["First", "Second"])
+        self.assertTrue(client.return_value.calls[0][1].endswith("/popularity_primitives"))
+        self.assertIn("popularity_type = 1", client.return_value.calls[0][2]["content"])
+        self.assertTrue(client.return_value.calls[1][1].endswith("/games"))
+
+    @patch("apps.providers.search.client")
+    def test_yes24_discover_uses_category_api_and_filters_adult_items(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "success": True,
+            "data": {"items": [
+                {"itemId": 1, "title": "Adult", "adultYn": "Y"},
+                {
+                    "itemId": 2,
+                    "title": "Book",
+                    "author": "Writer",
+                    "adultYn": "N",
+                    "cover": "https://example.com/book.jpg",
+                },
+            ]},
+        })
+
+        results = discover_yes24_section(provider, "bestseller", limit=10)
+
+        self.assertEqual([item.title for item in results], ["Book"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/category/bestseller"))
+        self.assertEqual(call[2]["params"]["categoryId"], "001")
+        self.assertEqual(call[2]["params"]["pageSize"], 10)
 
     @patch("apps.providers.search.client")
     def test_tmdb_popular_balances_movie_and_tv_and_skips_unsafe_items(self, client):

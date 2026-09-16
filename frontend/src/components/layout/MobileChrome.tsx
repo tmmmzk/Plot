@@ -3,6 +3,7 @@ import {
   faCalendarDays,
   faChartSimple,
   faClockRotateLeft,
+  faCompass,
   faGear,
   faHouse,
   faListUl,
@@ -274,6 +275,10 @@ export function MobileChrome({
               <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
                 <FontAwesomeIcon icon={faHouse} />
                 <span>홈</span>
+              </button>
+              <button aria-current={screen.kind === "discover" ? "page" : undefined} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+                <FontAwesomeIcon icon={faCompass} />
+                <span>둘러보기</span>
               </button>
               {mediaTypes.map((type) => (
                 <div className="mobileLibraryNavigationGroup" key={type.value}>

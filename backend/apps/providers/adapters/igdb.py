@@ -10,7 +10,13 @@ from ..search import ProviderSearchError, ProviderSearchResult
 from datetime import datetime, timezone
 
 
-def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
+IGDB_GAME_FIELDS = (
+    "name,first_release_date,cover.image_id,url,platforms.name,"
+    "game_type.type,parent_game,version_parent,hypes,total_rating_count"
+)
+
+
+def _igdb_headers(provider: ProviderConfig) -> dict[str, str]:
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
     client_secret = credentials.get("client_secret")
@@ -21,6 +27,45 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> searc
         if not client_secret:
             raise ProviderSearchError("IGDB client_secret or access_token is required")
         access_token = fetch_igdb_token(provider, client_id, client_secret)
+    return {
+        "Client-ID": client_id,
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+    }
+
+
+def _igdb_result(provider: ProviderConfig, item: dict[str, Any]) -> ProviderSearchResult:
+    cover = item.get("cover") or {}
+    image_id = cover.get("image_id")
+    platforms = ", ".join(platform.get("name", "") for platform in item.get("platforms", [])[:3])
+    return ProviderSearchResult(
+        provider_key=provider.provider_key,
+        provider_name=provider.display_name,
+        provider_id=str(item.get("id")),
+        media_type="game",
+        title=item.get("name") or "Untitled",
+        subtitle=platforms,
+        year=search_core.year_from_timestamp(item.get("first_release_date")),
+        poster_url=f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else "",
+        external_url=item.get("url") or "",
+        raw=item,
+    )
+
+
+def _is_discoverable_game(item: dict[str, Any]) -> bool:
+    if item.get("parent_game") or item.get("version_parent") or not (item.get("cover") or {}).get("image_id"):
+        return False
+    game_type = item.get("game_type")
+    if isinstance(game_type, dict):
+        value = str(game_type.get("type") or "").strip().upper().replace(" ", "_")
+        return value not in {"DLC_ADDON", "EXPANSION", "BUNDLE", "MOD", "EPISODE", "SEASON", "PACK", "UPDATE"}
+    if isinstance(game_type, int):
+        return game_type in {0, 4, 8, 9, 10, 11, 12}
+    return True
+
+
+def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
+    headers = _igdb_headers(provider)
 
     body = (
         f'search "{search_core.escape_apicalypse(query)}"; '
@@ -32,33 +77,13 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> searc
         response = http.post(
             "https://api.igdb.com/v4/games",
             content=body,
-            headers={
-                "Client-ID": client_id,
-                "Authorization": f"Bearer {access_token}",
-                "Accept": "application/json",
-            },
+            headers=headers,
         )
         response.raise_for_status()
 
     results: list[ProviderSearchResult] = []
     for item in response.json():
-        cover = item.get("cover") or {}
-        image_id = cover.get("image_id")
-        platforms = ", ".join(platform.get("name", "") for platform in item.get("platforms", [])[:3])
-        results.append(
-            ProviderSearchResult(
-                provider_key=provider.provider_key,
-                provider_name=provider.display_name,
-                provider_id=str(item.get("id")),
-                media_type="game",
-                title=item.get("name") or "Untitled",
-                subtitle=platforms,
-                year=search_core.year_from_timestamp(item.get("first_release_date")),
-                poster_url=f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else "",
-                external_url=item.get("url") or "",
-                raw=item,
-            )
-        )
+        results.append(_igdb_result(provider, item))
     # IGDB search can return fewer than limit while later offsets still have hits.
     # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
     return search_core.ProviderSearchResults(results, has_more=bool(results), pagination=[
@@ -146,6 +171,93 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             datetime.fromtimestamp(detail["first_release_date"], tz=timezone.utc).date().isoformat()
         )
     return detail
+
+
+def discover_igdb_section(
+    provider: ProviderConfig,
+    section_key: str,
+    *,
+    limit: int = 20,
+) -> list[ProviderSearchResult]:
+    if section_key not in {"popular", "upcoming", "recent"}:
+        raise ProviderSearchError("Unsupported IGDB discovery section")
+    headers = _igdb_headers(provider)
+    limit = max(1, min(int(limit), 20))
+    candidate_limit = min(80, max(30, limit * 3))
+    now = int(datetime.now(tz=timezone.utc).timestamp())
+    two_years_from_now = now + 2 * 365 * 24 * 60 * 60
+    six_months_ago = now - 183 * 24 * 60 * 60
+
+    with search_core.client(provider) as http:
+        if section_key == "popular":
+            primitive_response = http.post(
+                "https://api.igdb.com/v4/popularity_primitives",
+                content=(
+                    "fields game_id,value,popularity_type; "
+                    "where popularity_type = 1; sort value desc; "
+                    f"limit {candidate_limit};"
+                ),
+                headers=headers,
+            )
+            primitive_response.raise_for_status()
+            primitives = primitive_response.json()
+            ranked_ids = [
+                int(item["game_id"])
+                for item in primitives if isinstance(item, dict) and str(item.get("game_id", "")).isdigit()
+            ]
+            if not ranked_ids:
+                return []
+            response = http.post(
+                "https://api.igdb.com/v4/games",
+                content=(
+                    f"fields {IGDB_GAME_FIELDS}; where id = ({','.join(map(str, ranked_ids))}); "
+                    f"limit {len(ranked_ids)};"
+                ),
+                headers=headers,
+            )
+            response.raise_for_status()
+            items_by_id = {
+                int(item["id"]): item
+                for item in response.json() if isinstance(item, dict) and str(item.get("id", "")).isdigit()
+            }
+            items = [items_by_id[game_id] for game_id in ranked_ids if game_id in items_by_id]
+        else:
+            if section_key == "upcoming":
+                where = (
+                    f"first_release_date > {now} & first_release_date < {two_years_from_now} "
+                    "& hypes != null & cover != null & parent_game = null & version_parent = null"
+                )
+                sort = "hypes desc"
+            else:
+                where = (
+                    f"first_release_date >= {six_months_ago} & first_release_date <= {now} "
+                    "& cover != null & parent_game = null & version_parent = null"
+                )
+                sort = "first_release_date desc"
+            response = http.post(
+                "https://api.igdb.com/v4/games",
+                content=(
+                    f"fields {IGDB_GAME_FIELDS}; where {where}; sort {sort}; "
+                    f"limit {candidate_limit};"
+                ),
+                headers=headers,
+            )
+            response.raise_for_status()
+            items = response.json()
+
+    results: list[ProviderSearchResult] = []
+    seen_ids: set[str] = set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not _is_discoverable_game(item):
+            continue
+        result = _igdb_result(provider, item)
+        if result.provider_id in seen_ids:
+            continue
+        seen_ids.add(result.provider_id)
+        results.append(result)
+        if len(results) >= limit:
+            break
+    return results
 
 
 def fetch_igdb_token(provider: ProviderConfig, client_id: str, client_secret: str) -> str:

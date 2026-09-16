@@ -127,6 +127,129 @@ def search_anilist(
     return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 
 
+ANILIST_DISCOVER_SECTIONS = {
+    ("anime", "trending"): {"sort": ["TRENDING_DESC"]},
+    ("anime", "airing"): {"sort": ["POPULARITY_DESC"], "status": "RELEASING"},
+    ("anime", "upcoming"): {"sort": ["POPULARITY_DESC"], "status": "NOT_YET_RELEASED"},
+    ("manga", "trending"): {"sort": ["TRENDING_DESC"]},
+    ("manga", "popular"): {"sort": ["POPULARITY_DESC"]},
+    ("manga", "new"): {"sort": ["START_DATE_DESC", "POPULARITY_DESC"], "recent": True},
+}
+
+
+def discover_anilist_section(
+    provider: ProviderConfig,
+    media_type: str,
+    section_key: str,
+    *,
+    limit: int = 20,
+) -> list[ProviderSearchResult]:
+    from datetime import date, timedelta
+
+    configuration = ANILIST_DISCOVER_SECTIONS.get((media_type, section_key))
+    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
+    if not configuration or not anilist_type:
+        raise ProviderSearchError("Unsupported AniList discovery section")
+
+    recent = bool(configuration.get("recent"))
+    status = configuration.get("status")
+    status_variable_definition = "$status: MediaStatus" if status else ""
+    status_filter_argument = "status: $status" if status else ""
+    date_variable_definitions = """
+      $startDateGreater: FuzzyDateInt
+      $startDateLesser: FuzzyDateInt
+    """ if recent else ""
+    date_filter_arguments = """
+          startDate_greater: $startDateGreater
+          startDate_lesser: $startDateLesser
+    """ if recent else ""
+    graph_query = """
+    query (
+      $type: MediaType
+      $sort: [MediaSort]
+      __STATUS_VARIABLE_DEFINITION__
+      $perPage: Int
+      __DATE_VARIABLE_DEFINITIONS__
+    ) {
+      Page(page: 1, perPage: $perPage) {
+        media(
+          type: $type
+          sort: $sort
+          __STATUS_FILTER_ARGUMENT__
+          __DATE_FILTER_ARGUMENTS__
+          isAdult: false
+        ) {
+          id
+          type
+          title { userPreferred romaji english native }
+          startDate { year month day }
+          episodes
+          chapters
+          volumes
+          coverImage { large }
+          bannerImage
+          siteUrl
+          description(asHtml: false)
+          genres
+          averageScore
+          duration
+          format
+          status
+          season
+          seasonYear
+          source
+          studios(isMain: true) { nodes { name } }
+        }
+      }
+    }
+    """.replace("__STATUS_VARIABLE_DEFINITION__", status_variable_definition).replace(
+        "__STATUS_FILTER_ARGUMENT__", status_filter_argument
+    ).replace("__DATE_VARIABLE_DEFINITIONS__", date_variable_definitions).replace(
+        "__DATE_FILTER_ARGUMENTS__", date_filter_arguments
+    )
+    variables: dict[str, Any] = {
+        "type": anilist_type,
+        "sort": configuration["sort"],
+        "perPage": max(1, min(int(limit), 50)),
+    }
+    if status:
+        variables["status"] = status
+    if recent:
+        today = date.today()
+        variables["startDateGreater"] = int((today - timedelta(days=365)).strftime("%Y%m%d"))
+        variables["startDateLesser"] = int(today.strftime("%Y%m%d"))
+
+    with search_core.client(provider) as http:
+        response = http.post(
+            "https://graphql.anilist.co",
+            json={"query": graph_query, "variables": variables},
+        )
+        payload = anilist_payload(response, "AniList 둘러보기를 불러오지 못했습니다")
+
+    items = payload.get("data", {}).get("Page", {}).get("media", [])
+    results: list[ProviderSearchResult] = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title") or {}
+        results.append(
+            ProviderSearchResult(
+                provider_key=provider.provider_key,
+                provider_name=provider.display_name,
+                provider_id=str(item.get("id")),
+                media_type=media_type,
+                title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
+                subtitle=title.get("native") or "",
+                year=(item.get("startDate") or {}).get("year"),
+                poster_url=(item.get("coverImage") or {}).get("large") or "",
+                external_url=item.get("siteUrl") or "",
+                total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
+                raw=item,
+            )
+        )
+    return results
+
+
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:
     anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
     if not anilist_type:

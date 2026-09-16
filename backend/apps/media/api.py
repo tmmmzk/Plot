@@ -17,6 +17,7 @@ from ninja.security import django_auth
 from apps.core.models import get_user_preferences
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
+from apps.providers.discover import discover_media_type
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from apps.providers.search import (
@@ -39,6 +40,7 @@ from .api_schemas import (
     CharacterOut,
     CharacterPersonOut,
     DeleteResponseOut,
+    DiscoverResponseOut,
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
     EpisodeWatchPatchIn,
@@ -775,6 +777,7 @@ from .api_routes.catalog import (
     clear_search_cache,
     search,
 )
+from .api_routes.discover import discover
 from .api_routes.library import (
     add_to_library,
     library,

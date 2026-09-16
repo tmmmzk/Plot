@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
+import type { DiscoverMediaType, LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
 
 export type Screen =
   | { kind: "home" }
+  | { kind: "discover"; mediaType: DiscoverMediaType }
   | { kind: "category"; mediaType: MediaType }
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
@@ -19,6 +20,7 @@ export type Screen =
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
+const discoverMediaTypes = new Set<DiscoverMediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
 const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
 
 const emptyMetadata: MediaMetadata = {
@@ -56,6 +58,10 @@ function mediaType(value: string | undefined): MediaType | "" {
   return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
 }
 
+function discoverMediaType(value: string | undefined): DiscoverMediaType | "" {
+  return value && discoverMediaTypes.has(value as DiscoverMediaType) ? value as DiscoverMediaType : "";
+}
+
 function decodeSegment(value: string | undefined) {
   if (!value) return "";
   try {
@@ -91,6 +97,9 @@ export function screenFromLocation(): Screen {
 
   const url = new URL(window.location.href);
   const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] === "discover") {
+    return { kind: "discover", mediaType: discoverMediaType(parts[1]) || "movie" };
+  }
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
     return { kind: "tv-series" };
   }
@@ -183,6 +192,7 @@ export function screenFromLocation(): Screen {
 
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
+  if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
   if (screen.kind === "tv-series") return "/tv/series";
   if (screen.kind === "detail") {
