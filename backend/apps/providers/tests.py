@@ -1,4 +1,5 @@
 import json
+from threading import Barrier
 from unittest.mock import patch
 
 import httpx
@@ -34,7 +35,7 @@ from .adapters.anilist import discover_anilist_section
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
-from .discover import discover_section_cached
+from .discover import discover_media_type, discover_section_cached
 from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
@@ -423,6 +424,36 @@ class ProviderCacheTests(TestCase):
 
         self.assertEqual(results[0].title, "Stale discovery")
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+
+    @patch("apps.providers.discover.discover_section_cached")
+    def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
+        provider = ProviderConfig.objects.create(
+            provider_key="yes24",
+            display_name="YES24",
+            enabled=True,
+            media_types=["book"],
+        )
+        provider.set_credentials({"api_key": "test"})
+        provider.save()
+        started = Barrier(3)
+
+        def fetch(_provider, media_type, section_key, *, limit):
+            started.wait(timeout=2)
+            return [ProviderSearchResult(
+                provider_key="yes24",
+                provider_name="YES24",
+                provider_id=section_key,
+                media_type=media_type,
+                title=section_key,
+            )]
+
+        fetch_section.side_effect = fetch
+
+        sections, problems = discover_media_type("book", limit=10)
+
+        self.assertEqual(problems, [])
+        self.assertEqual([section.key for section in sections], ["realtime", "bestseller", "new"])
+        self.assertEqual([section.items[0].title for section in sections], ["realtime", "bestseller", "new"])
 
     @patch("apps.providers.search.popular_tmdb")
     def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
