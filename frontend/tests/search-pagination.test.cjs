@@ -13,10 +13,16 @@ function render(state, props = {}) {
     disabled: value.disabled, 'aria-label': value['aria-label'], 'aria-current': value['aria-current'],
   }, value.children); };
   const runtime = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
+  const media = loadSource('src/lib/media.ts');
+  const searchResultCard = loadSource('src/components/search/SearchResultCard.tsx', {}, {
+    ...runtime,
+    '../../lib/media': media,
+  });
   const pagination = loadSource('src/components/ui/Pagination.tsx', {}, { ...runtime, './ActionButton': { ActionButton } });
   const { SearchScreen } = loadSource('src/features/library/SearchScreen.tsx', {}, {
     ...runtime,
     '../../components/ui/Pagination': pagination,
+    '../../components/search/SearchResultCard': searchResultCard,
     '@tanstack/react-query': { useQuery: (value) => { options = value; return state; } },
     '../../api': { searchMedia: async (...args) => ({ results: [], problems: [], args }) },
     '../../components/ui': {
@@ -27,7 +33,7 @@ function render(state, props = {}) {
         React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
-    '../../lib/media': loadSource('src/lib/media.ts'),
+    '../../lib/media': media,
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000 },
   });
   const html = renderToStaticMarkup(React.createElement(SearchScreen, {

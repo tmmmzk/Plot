@@ -3,7 +3,8 @@ import { useMemo } from "react";
 
 import { getDiscover } from "../../api";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { ActionButton, Notice, PageHeading, SegmentedControl } from "../../components/ui";
+import { SearchResultCard } from "../../components/search/SearchResultCard";
+import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
 import { mediaTypes, getMediaTypeLabel, getSearchResultSummary } from "../../lib/media";
 import type {
   DiscoverMediaType,
@@ -106,10 +107,10 @@ function DiscoverRail({
   section: DiscoverSection;
 }) {
   return (
-    <section className="discoverSection">
+    <section className="posterShelf">
       <DragScrollRail
-        className="discoverRail"
-        heading={<><h2>{section.title}</h2><span>{section.provider_name}</span></>}
+        className="posterRail"
+        heading={<h2>{section.title}</h2>}
         itemCount={section.items.length}
         label={section.title}
       >
@@ -122,16 +123,15 @@ function DiscoverRail({
           const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
           const summary = getSearchResultSummary(result, mediaType, false) || result.provider_name;
           return (
-            <article className="discoverCard" key={`${result.provider_key}:${result.media_type}:${result.provider_id}`}>
-              <button aria-label={`${result.title} 상세 보기`} className="discoverPoster" onClick={openResult} type="button">
-                <span className="discoverRank">{index + 1}</span>
-                {result.poster_url
-                  ? <img alt="" loading="lazy" src={result.poster_url} />
-                  : <span className="discoverPosterPlaceholder">{getMediaTypeLabel(result.media_type)}</span>}
-              </button>
-              <button className="discoverTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
-              <span className="discoverSummary" title={summary}>{summary}</span>
-            </article>
+            <SearchResultCard
+              key={`${result.provider_key}:${result.media_type}:${result.provider_id}`}
+              layout="rail"
+              onOpen={openResult}
+              posterOverlay={<span className="discoverRank">{index + 1}</span>}
+              result={result}
+              summary={summary}
+              titleLines={2}
+            />
           );
         })}
       </DragScrollRail>
@@ -151,17 +151,13 @@ function uniqueItems(items: SearchResult[]) {
 
 function DiscoverSkeleton() {
   return (
-    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className="discoverSections discoverSkeleton">
+    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className="discoverSections">
       {Array.from({ length: 3 }, (_, sectionIndex) => (
-        <section className="discoverSection" key={sectionIndex}>
-          <span className="discoverSkeletonHeading skeletonBlock" />
-          <div className="discoverRail">
-            {Array.from({ length: 6 }, (_, itemIndex) => (
-              <div className="discoverCard" key={itemIndex}>
-                <span className="discoverPoster skeletonBlock" />
-                <span className="discoverSkeletonTitle skeletonBlock" />
-                <span className="discoverSkeletonSummary skeletonBlock" />
-              </div>
+        <section className="posterShelf" key={sectionIndex}>
+          <span aria-hidden="true" className="discoverSkeletonHeading skeletonBlock" />
+          <div className="posterRail discoverSkeletonRail">
+            {Array.from({ length: 7 }, (_, itemIndex) => (
+              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
             ))}
           </div>
         </section>

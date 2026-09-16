@@ -573,6 +573,11 @@
     gap: 26px 14px;
   }
 
+  .searchCard.is-rail {
+    flex-basis: clamp(152px, 42vw, 164px);
+    width: auto;
+  }
+
   .searchPoster {
     height: auto;
     aspect-ratio: 2 / 3;

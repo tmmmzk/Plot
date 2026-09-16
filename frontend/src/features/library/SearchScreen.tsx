@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { searchMedia } from "../../api";
+import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getSearchResultSummary } from "../../lib/media";
@@ -78,35 +79,30 @@ export function SearchScreen({
             );
             const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (
-              <article className="searchCard" key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}>
-                <button
-                  className="searchPoster"
-                  aria-label={`${result.title} 상세 보기`}
-                  onClick={openResult}
-                  type="button"
-                >
-                  {result.poster_url ? <img alt="" loading="lazy" src={result.poster_url} /> : <span>{getMediaTypeLabel(result.media_type)}</span>}
-                </button>
-                <button className="searchResultTitle" onClick={openResult} title={result.title} type="button">{result.title}</button>
-                <span className="searchResultSummary" title={hasMixedProviders ? summary : [summary, result.provider_name].filter(Boolean).join(" · ")}>
-                  {summary}
-                </span>
-                <ActionButton variant="primary"
-                  className="searchAction"
-                  onClick={() => {
-                    if (existing) {
-                      onOpenDetail(existing.id, existing);
-                      return;
-                    }
-                    setAddingResult(result);
-                  }}
-                  size="compact"
-                  type="button"
-                >
-                  {!existing && <FontAwesomeIcon icon={faPlus} />}
-                  {existing ? "열기" : "추가"}
-                </ActionButton>
-              </article>
+              <SearchResultCard
+                action={(
+                  <ActionButton variant="primary"
+                    className="searchAction"
+                    onClick={() => {
+                      if (existing) {
+                        onOpenDetail(existing.id, existing);
+                        return;
+                      }
+                      setAddingResult(result);
+                    }}
+                    size="compact"
+                    type="button"
+                  >
+                    {!existing && <FontAwesomeIcon icon={faPlus} />}
+                    {existing ? "열기" : "추가"}
+                  </ActionButton>
+                )}
+                key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}
+                onOpen={openResult}
+                result={result}
+                summary={summary}
+                summaryTitle={hasMixedProviders ? summary : [summary, result.provider_name].filter(Boolean).join(" · ")}
+              />
             );
           })}
         </div>
