@@ -256,8 +256,6 @@ export type SearchResponse = {
 export type DiscoverSection = {
   key: string;
   title: string;
-  provider_key: string;
-  provider_name: string;
   items: SearchResult[];
 };
 

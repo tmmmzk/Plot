@@ -32,6 +32,23 @@ def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
     return payload if isinstance(payload, dict) else {}
 
 
+def _anilist_result(provider: ProviderConfig, media_type: str, item: dict[str, Any]) -> ProviderSearchResult:
+    title = item.get("title") or {}
+    return ProviderSearchResult(
+        provider_key=provider.provider_key,
+        provider_name=provider.display_name,
+        provider_id=str(item.get("id")),
+        media_type=media_type,
+        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
+        subtitle=title.get("native") or "",
+        year=(item.get("startDate") or {}).get("year"),
+        poster_url=(item.get("coverImage") or {}).get("large") or "",
+        external_url=item.get("siteUrl") or "",
+        total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
+        raw=item,
+    )
+
+
 def search_anilist(
     provider: ProviderConfig,
     query: str,
@@ -110,23 +127,7 @@ def search_anilist(
             # AniList total/lastPage are not reliable; retain unknown totals.
             pagination.append(search_core.search_page_info(provider, page, search_core.max_results(provider), media_type=media_type))
             has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= search_core.max_results(provider))
-            for item in items:
-                title = item.get("title") or {}
-                results.append(
-                    ProviderSearchResult(
-                        provider_key=provider.provider_key,
-                        provider_name=provider.display_name,
-                        provider_id=str(item.get("id")),
-                        media_type=media_type,
-                        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
-                        subtitle=title.get("native") or "",
-                        year=(item.get("startDate") or {}).get("year"),
-                        poster_url=(item.get("coverImage") or {}).get("large") or "",
-                        external_url=item.get("siteUrl") or "",
-                        total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
-                        raw=item,
-                    )
-                )
+            results.extend(_anilist_result(provider, media_type, item) for item in items)
     return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 
 
@@ -218,27 +219,9 @@ def discover_anilist_section(
         payload = anilist_payload(response, "AniList 둘러보기를 불러오지 못했습니다")
 
     items = payload.get("data", {}).get("Page", {}).get("media", [])
-    results: list[ProviderSearchResult] = []
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
-            continue
-        title = item.get("title") or {}
-        results.append(
-            ProviderSearchResult(
-                provider_key=provider.provider_key,
-                provider_name=provider.display_name,
-                provider_id=str(item.get("id")),
-                media_type=media_type,
-                title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
-                subtitle=title.get("native") or "",
-                year=(item.get("startDate") or {}).get("year"),
-                poster_url=(item.get("coverImage") or {}).get("large") or "",
-                external_url=item.get("siteUrl") or "",
-                total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
-                raw=item,
-            )
-        )
-    return results
+    if not isinstance(items, list):
+        return []
+    return [_anilist_result(provider, media_type, item) for item in items if isinstance(item, dict)]
 
 
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:

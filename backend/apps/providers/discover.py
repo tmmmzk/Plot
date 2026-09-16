@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import httpx
@@ -84,8 +84,6 @@ DISCOVER_STALE_RETRY_SECONDS = 60
 class DiscoverSection:
     key: str
     title: str
-    provider_key: str
-    provider_name: str
     items: list[ProviderSearchResult] = field(default_factory=list)
 
 
@@ -182,43 +180,29 @@ def discover_media_type(
     problems: list[ProviderSearchProblem] = []
     problem_messages: set[str] = set()
     with ThreadPoolExecutor(max_workers=len(definitions), thread_name_prefix="provider-discover") as executor:
-        section_futures: list[tuple[str, str, Future[list[ProviderSearchResult]]]] = [
-            (
+        section_futures = {
+            section_key: executor.submit(
+                discover_section_cached,
+                provider,
+                media_type,
                 section_key,
-                title,
-                executor.submit(
-                    discover_section_cached,
-                    provider,
-                    media_type,
-                    section_key,
-                    limit=limit,
-                ),
+                limit=limit,
             )
-            for section_key, title in definitions
-        ]
-        for section_key, title, future in section_futures:
+            for section_key, _ in definitions
+        }
+        for section_key, title in definitions:
             try:
-                items = future.result()
-                sections.append(DiscoverSection(
-                    key=section_key,
-                    title=title,
-                    provider_key=provider.provider_key,
-                    provider_name=provider.display_name,
-                    items=items,
-                ))
+                items = section_futures[section_key].result()
             except ProviderSearchError as exc:
                 message = str(exc)
-                if message not in problem_messages:
-                    problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))
-                    problem_messages.add(message)
             except httpx.HTTPError as exc:
                 message = f"Network error: {exc.__class__.__name__}"
-                if message not in problem_messages:
-                    problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))
-                    problem_messages.add(message)
-            except (json.JSONDecodeError, ValueError):
+            except ValueError:
                 message = "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요."
-                if message not in problem_messages:
-                    problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))
-                    problem_messages.add(message)
+            else:
+                sections.append(DiscoverSection(key=section_key, title=title, items=items))
+                continue
+            if message not in problem_messages:
+                problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, message))
+                problem_messages.add(message)
     return sections, problems

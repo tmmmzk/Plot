@@ -94,16 +94,7 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> searc
 def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
     if not provider_id.isdigit():
         return {}
-    credentials = provider.get_credentials()
-    client_id = credentials.get("client_id")
-    client_secret = credentials.get("client_secret")
-    access_token = credentials.get("access_token")
-    if not client_id:
-        raise ProviderSearchError("IGDB client_id is required")
-    if not access_token:
-        if not client_secret:
-            raise ProviderSearchError("IGDB client_secret or access_token is required")
-        access_token = fetch_igdb_token(provider, client_id, client_secret)
+    headers = _igdb_headers(provider)
     fields = ",".join(
         (
             "name",
@@ -138,11 +129,6 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "bundles",
         )
     )
-    headers = {
-        "Client-ID": client_id,
-        "Authorization": f"Bearer {access_token}",
-        "Accept": "application/json",
-    }
     with search_core.client(provider) as http:
         response = http.post(
             "https://api.igdb.com/v4/games",

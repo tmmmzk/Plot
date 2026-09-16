@@ -536,6 +536,35 @@ class ProviderCacheTests(TestCase):
         self.assertEqual([section.key for section in sections], ["realtime", "bestseller", "new"])
         self.assertEqual([section.items[0].title for section in sections], ["realtime", "bestseller", "new"])
 
+    @patch("apps.providers.discover.discover_section_cached")
+    def test_discover_keeps_successful_sections_and_reports_repeated_errors_once(self, fetch_section):
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={"display_name": "AniList", "enabled": True},
+        )
+        result = ProviderSearchResult(
+            provider_key="anilist", provider_name="AniList", provider_id="1",
+            media_type="anime", title="Trending",
+        )
+        for error, message in [
+            (ProviderSearchError("unavailable"), "unavailable"),
+            (httpx.ReadTimeout("timed out"), "Network error: ReadTimeout"),
+            (json.JSONDecodeError("invalid", "", 0), "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요."),
+        ]:
+            with self.subTest(error=type(error).__name__):
+                def fetch(_provider, media_type, section_key, *, limit):
+                    if section_key == "trending":
+                        return [result]
+                    raise error
+
+                fetch_section.side_effect = fetch
+                sections, problems = discover_media_type("anime")
+
+                self.assertEqual([section.key for section in sections], ["trending"])
+                self.assertEqual(sections[0].items, [result])
+                self.assertEqual([problem.message for problem in problems], [message])
+                self.assertEqual(problems[0].provider_name, "AniList")
+
     @patch("apps.providers.search.popular_tmdb")
     def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
         popular.return_value = [

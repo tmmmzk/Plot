@@ -271,8 +271,6 @@ class SearchResponseOut(Schema):
 class DiscoverSectionOut(Schema):
     key: str
     title: str
-    provider_key: str
-    provider_name: str
     items: list[SearchResultOut]
 
 

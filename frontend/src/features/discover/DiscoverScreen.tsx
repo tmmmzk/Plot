@@ -9,7 +9,6 @@ import { mediaTypes, getMediaTypeLabel, getSearchResultSummary } from "../../lib
 import type {
   DiscoverMediaType,
   DiscoverSection,
-  LibrarySummary,
   SearchResult
 } from "../../types";
 
@@ -17,17 +16,13 @@ const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value as DiscoverMediaType }));
 
 export function DiscoverScreen({
-  library,
   mediaType,
   onMediaTypeChange,
-  onOpenCatalog,
-  onOpenDetail
+  onOpenCatalog
 }: {
-  library: LibrarySummary[];
   mediaType: DiscoverMediaType;
   onMediaTypeChange: (mediaType: DiscoverMediaType) => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
 }) {
   const discoverQuery = useQuery({
     queryKey: ["discover", mediaType],
@@ -78,32 +73,25 @@ export function DiscoverScreen({
         <div className="discoverSections">
           {sections.map((section) => (
             <DiscoverRail
-              key={`${mediaType}:${section.provider_key}:${section.key}`}
-              library={library}
+              key={`${mediaType}:${section.key}`}
               mediaType={mediaType}
               section={section}
               onOpenCatalog={onOpenCatalog}
-              onOpenDetail={onOpenDetail}
             />
           ))}
         </div>
       )}
-
     </section>
   );
 }
 
 function DiscoverRail({
-  library,
   mediaType,
   onOpenCatalog,
-  onOpenDetail,
   section
 }: {
-  library: LibrarySummary[];
   mediaType: DiscoverMediaType;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
   section: DiscoverSection;
 }) {
   return (
@@ -115,18 +103,12 @@ function DiscoverRail({
         label={section.title}
       >
         {section.items.map((result, index) => {
-          const existing = library.find((item) => (
-            item.provider === result.provider_key
-              && item.provider_id === result.provider_id
-              && item.media_type === result.media_type
-          ));
-          const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
           const summary = getSearchResultSummary(result, mediaType, false) || result.provider_name;
           return (
             <SearchResultCard
               key={`${result.provider_key}:${result.media_type}:${result.provider_id}`}
               layout="rail"
-              onOpen={openResult}
+              onOpen={() => onOpenCatalog(result)}
               posterOverlay={<span className="discoverRank">{index + 1}</span>}
               result={result}
               summary={summary}

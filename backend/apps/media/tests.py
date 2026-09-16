@@ -1056,8 +1056,6 @@ class MediaApiTests(TestCase):
         sections = [DiscoverSection(
             key="realtime",
             title="실시간 베스트셀러",
-            provider_key="yes24",
-            provider_name="YES24",
             items=[result],
         )]
         with patch("apps.media.api.discover_media_type", return_value=(sections, [])) as discover:

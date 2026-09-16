@@ -276,11 +276,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
             {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={seasonLibraryEntries} onOpenDetail={openDetail} />}
             {screen.kind === "discover" && (
               <DiscoverScreen
-                library={library}
                 mediaType={screen.mediaType}
                 onMediaTypeChange={(mediaType) => navigate({ kind: "discover", mediaType })}
                 onOpenCatalog={openCatalog}
-                onOpenDetail={openDetail}
               />
             )}
             {screen.kind === "category" && (

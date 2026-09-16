@@ -29,8 +29,6 @@ def discover(request, media_type: str = "movie", limit: int = 20):
             {
                 "key": section.key,
                 "title": section.title,
-                "provider_key": section.provider_key,
-                "provider_name": section.provider_name,
                 "items": [
                     {
                         **result.__dict__,
