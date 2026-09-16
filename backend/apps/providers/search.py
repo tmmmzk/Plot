@@ -21,6 +21,10 @@ class ProviderSearchError(Exception):
     pass
 
 
+class ProviderUnavailableError(ProviderSearchError):
+    pass
+
+
 class SearchCacheError(Exception):
     pass
 

@@ -1,6 +1,6 @@
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { IconButton } from "../ui";
 
@@ -52,7 +52,8 @@ export function DragScrollRail({
     rail.scrollBy({ behavior: "smooth", left: direction * distance });
   };
 
-  useEffect(() => {
+  // The controls change the header height, so determine their initial visibility before paint.
+  useLayoutEffect(() => {
     const rail = railRef.current;
     if (!rail) return;
     const observer = new ResizeObserver(updateEdges);

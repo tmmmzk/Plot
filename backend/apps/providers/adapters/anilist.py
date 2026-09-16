@@ -4,7 +4,7 @@ from typing import Any
 
 from .. import search as search_core
 from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
+from ..search import ProviderSearchError, ProviderSearchResult, ProviderUnavailableError
 
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
@@ -15,18 +15,38 @@ def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
         payload = response.json()
     except (TypeError, ValueError):
         response.raise_for_status()
-        raise ProviderSearchError(fallback_message)
+        raise ProviderUnavailableError(fallback_message)
 
     errors = payload.get("errors") if isinstance(payload, dict) else None
     if isinstance(errors, list) and errors:
         first_error = errors[0] if isinstance(errors[0], dict) else {}
         message = str(first_error.get("message") or "")
         if "temporarily disabled due to severe stability issues" in message.lower():
-            raise ProviderSearchError(ANILIST_OUTAGE_MESSAGE)
+            raise ProviderUnavailableError(ANILIST_OUTAGE_MESSAGE)
+        # Preserve retryable HTTP status errors so discovery can use stale data,
+        # while keeping successful GraphQL errors as provider errors.
+        response.raise_for_status()
         raise ProviderSearchError(message or fallback_message)
 
     response.raise_for_status()
     return payload if isinstance(payload, dict) else {}
+
+
+def _anilist_result(provider: ProviderConfig, media_type: str, item: dict[str, Any]) -> ProviderSearchResult:
+    title = item.get("title") or {}
+    return ProviderSearchResult(
+        provider_key=provider.provider_key,
+        provider_name=provider.display_name,
+        provider_id=str(item.get("id")),
+        media_type=media_type,
+        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
+        subtitle=title.get("native") or "",
+        year=(item.get("startDate") or {}).get("year"),
+        poster_url=(item.get("coverImage") or {}).get("large") or "",
+        external_url=item.get("siteUrl") or "",
+        total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
+        raw=item,
+    )
 
 
 def search_anilist(
@@ -107,24 +127,101 @@ def search_anilist(
             # AniList total/lastPage are not reliable; retain unknown totals.
             pagination.append(search_core.search_page_info(provider, page, search_core.max_results(provider), media_type=media_type))
             has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= search_core.max_results(provider))
-            for item in items:
-                title = item.get("title") or {}
-                results.append(
-                    ProviderSearchResult(
-                        provider_key=provider.provider_key,
-                        provider_name=provider.display_name,
-                        provider_id=str(item.get("id")),
-                        media_type=media_type,
-                        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
-                        subtitle=title.get("native") or "",
-                        year=(item.get("startDate") or {}).get("year"),
-                        poster_url=(item.get("coverImage") or {}).get("large") or "",
-                        external_url=item.get("siteUrl") or "",
-                        total=item.get("episodes") if media_type == "anime" else item.get("chapters"),
-                        raw=item,
-                    )
-                )
+            results.extend(_anilist_result(provider, media_type, item) for item in items)
     return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
+
+
+ANILIST_DISCOVER_SECTIONS = {
+    ("anime", "trending"): {"sort": ["TRENDING_DESC"]},
+    ("anime", "airing"): {"sort": ["POPULARITY_DESC"], "status": "RELEASING"},
+    ("anime", "upcoming"): {"sort": ["POPULARITY_DESC"], "status": "NOT_YET_RELEASED"},
+    ("manga", "trending"): {"sort": ["TRENDING_DESC"]},
+    ("manga", "popular"): {"sort": ["POPULARITY_DESC"]},
+    ("manga", "new"): {"sort": ["START_DATE_DESC", "POPULARITY_DESC"], "recent": True},
+}
+
+
+def discover_anilist_section(
+    provider: ProviderConfig,
+    media_type: str,
+    section_key: str,
+    *,
+    limit: int = 20,
+) -> list[ProviderSearchResult]:
+    from datetime import date, timedelta
+
+    configuration = ANILIST_DISCOVER_SECTIONS.get((media_type, section_key))
+    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
+    if not configuration or not anilist_type:
+        raise ProviderSearchError("Unsupported AniList discovery section")
+
+    recent = bool(configuration.get("recent"))
+    status = configuration.get("status")
+    graph_query = """
+    query (
+      $type: MediaType
+      $sort: [MediaSort]
+      $status: MediaStatus
+      $perPage: Int
+      $startDateGreater: FuzzyDateInt
+      $startDateLesser: FuzzyDateInt
+    ) {
+      Page(page: 1, perPage: $perPage) {
+        media(
+          type: $type
+          sort: $sort
+          status: $status
+          startDate_greater: $startDateGreater
+          startDate_lesser: $startDateLesser
+          isAdult: false
+        ) {
+          id
+          type
+          title { userPreferred romaji english native }
+          startDate { year month day }
+          episodes
+          chapters
+          volumes
+          coverImage { large }
+          bannerImage
+          siteUrl
+          description(asHtml: false)
+          genres
+          averageScore
+          duration
+          format
+          status
+          season
+          seasonYear
+          source
+          studios(isMain: true) { nodes { name } }
+        }
+      }
+    }
+    """
+    variables: dict[str, Any] = {
+        "type": anilist_type,
+        "sort": configuration["sort"],
+        "perPage": max(1, min(int(limit), 50)),
+    }
+    if status:
+        variables["status"] = status
+    if recent:
+        today = date.today()
+        variables["startDateGreater"] = int((today - timedelta(days=365)).strftime("%Y%m%d"))
+        variables["startDateLesser"] = int(today.strftime("%Y%m%d"))
+
+    with search_core.client(provider) as http:
+        response = http.post(
+            "https://graphql.anilist.co",
+            json={"query": graph_query, "variables": variables},
+        )
+        payload = anilist_payload(response, "AniList 둘러보기를 불러오지 못했습니다")
+
+    items = payload.get("data", {}).get("Page", {}).get("media", [])
+    if not isinstance(items, list):
+        return []
+    return [_anilist_result(provider, media_type, item) for item in items if isinstance(item, dict)]
 
 
 def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type: str) -> dict[str, Any]:

@@ -268,6 +268,18 @@ class SearchResponseOut(Schema):
     problems: list[SearchProblemOut]
 
 
+class DiscoverSectionOut(Schema):
+    key: str
+    title: str
+    items: list[SearchResultOut]
+
+
+class DiscoverResponseOut(Schema):
+    media_type: str
+    sections: list[DiscoverSectionOut]
+    problems: list[SearchProblemOut]
+
+
 class CatalogDetailOut(Schema):
     raw: dict[str, Any]
     metadata: dict[str, Any]

@@ -16,6 +16,7 @@ export {
   PasskeyListSkeleton,
   PosterShelfSkeleton,
   ProvidersSkeleton,
+  SearchResultCardSkeleton,
   SearchResultsSkeleton,
   SecuritySummarySkeleton,
   StructureSkeleton

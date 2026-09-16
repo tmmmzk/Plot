@@ -78,17 +78,37 @@ export function PosterShelfSkeleton({
   );
 }
 
+export function SearchResultCardSkeleton({
+  layout = "grid",
+  showAction = true,
+  titleLines = 1
+}: {
+  layout?: "grid" | "rail";
+  showAction?: boolean;
+  titleLines?: 1 | 2;
+}) {
+  return (
+    <div className={`searchCard searchSkeletonCard${layout === "rail" ? " is-rail" : ""}`}>
+      <SkeletonBlock className="searchPoster searchSkeletonPoster" />
+      <div className={`searchSkeletonTitleGroup${titleLines === 2 ? " is-multiline" : ""}`}>
+        <SkeletonBlock className="searchSkeletonTitle" />
+        {titleLines === 2 && <SkeletonBlock className="searchSkeletonTitle searchSkeletonTitleSecondary" />}
+      </div>
+      <div className="searchSkeletonMetaGroup">
+        <SkeletonBlock className="searchSkeletonMeta" />
+        <SkeletonBlock className="searchSkeletonMeta searchSkeletonMetaSecondary" />
+      </div>
+      {showAction && <SkeletonBlock className="searchSkeletonAction" />}
+    </div>
+  );
+}
+
 export function SearchResultsSkeleton({ count = 8 }: { count?: number }) {
   return (
     <div aria-busy="true" className="searchGrid searchSkeletonGrid skeletonRegion">
       <LoadingAnnouncement>검색 결과를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => (
-        <div className="searchCard searchSkeletonCard" key={index}>
-          <SkeletonBlock className="searchPoster searchSkeletonPoster" />
-          <SkeletonBlock className="searchSkeletonTitle" />
-          <SkeletonBlock className="searchSkeletonMeta" />
-          <SkeletonBlock className="searchSkeletonAction" />
-        </div>
+        <SearchResultCardSkeleton key={index} />
       ))}
     </div>
   );

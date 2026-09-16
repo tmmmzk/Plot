@@ -7,6 +7,8 @@ import type {
   CharacterCredit,
   CharacterDetail,
   DataImportResult,
+  DiscoverMediaType,
+  DiscoverResponse,
   EpisodeWatch,
   LibraryItem,
   LibraryStructuresResponse,
@@ -502,6 +504,11 @@ export function searchMedia(query: string, mediaType: MediaType | "", signal?: A
     params.set("media_type", mediaType);
   }
   return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`, { signal });
+}
+
+export function getDiscover(mediaType: DiscoverMediaType, signal?: AbortSignal): Promise<DiscoverResponse> {
+  const params = new URLSearchParams({ media_type: mediaType });
+  return apiFetch<DiscoverResponse>(`/api/media/discover?${params.toString()}`, { signal });
 }
 
 export function clearSearchCache(): Promise<{ ok: boolean }> {

@@ -216,6 +216,7 @@ export type AuthPosterManifest = {
 };
 
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
 
 export type SearchResult = {
   library_category?: string;
@@ -249,6 +250,18 @@ export type SearchProblem = {
 export type SearchResponse = {
   pagination: { page: number; total_pages: number | null; has_next: boolean };
   results: SearchResult[];
+  problems: SearchProblem[];
+};
+
+export type DiscoverSection = {
+  key: string;
+  title: string;
+  items: SearchResult[];
+};
+
+export type DiscoverResponse = {
+  media_type: DiscoverMediaType;
+  sections: DiscoverSection[];
   problems: SearchProblem[];
 };
 

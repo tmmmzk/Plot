@@ -38,12 +38,17 @@
 }
 
 .sidebarNav,
-.categoryNav {
+.categoryNav,
+.sidebarPrimaryNav {
   display: grid;
 }
 
 .sidebarNav {
   gap: 16px;
+}
+
+.sidebarPrimaryNav {
+  gap: 3px;
 }
 
 .sidebarUtilityNav {
@@ -228,6 +233,7 @@
 
   .categoryNav,
   .categoryNavGroup,
+  .sidebarPrimaryNav,
   .sidebarUtilityNav {
     gap: 1px;
   }
@@ -776,6 +782,7 @@
 }
 
 .searchPoster {
+  position: relative;
   display: block;
   width: 100%;
   height: 285px;
@@ -799,9 +806,6 @@
 }
 
 .searchResultTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   width: 100%;
   margin-top: 12px;
   padding: 0;
@@ -811,6 +815,31 @@
   font-size: 15px;
   font-weight: 600;
   text-align: left;
+}
+
+.searchResultTitle > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchResultTitle.is-multiline > span {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.searchCard.is-rail {
+  flex: 0 0 190px;
+  scroll-snap-align: start;
+}
+
+.searchCard.is-rail .searchPoster {
+  height: auto;
+  aspect-ratio: 2 / 3;
 }
 
 .searchResultSummary {

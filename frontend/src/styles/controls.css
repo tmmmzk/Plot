@@ -239,20 +239,50 @@
   margin-top: 12px;
 }
 
-.searchSkeletonCard > .skeletonBlock {
+.searchSkeletonCard > .skeletonBlock,
+.searchSkeletonTitleGroup > .skeletonBlock,
+.searchSkeletonMetaGroup > .skeletonBlock {
   display: block;
+}
+
+.searchSkeletonTitleGroup {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  min-height: 15px;
+  margin-top: 12px;
+}
+
+.searchSkeletonTitleGroup.is-multiline {
+  min-height: 38px;
 }
 
 .searchSkeletonTitle {
   width: 78%;
   height: 15px;
-  margin-top: 12px;
+}
+
+.searchSkeletonTitleSecondary {
+  width: 56%;
+}
+
+.searchSkeletonMetaGroup {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 6px;
 }
 
 .searchSkeletonMeta {
   width: 92%;
   height: 12px;
-  margin-top: 6px;
+}
+
+.searchSkeletonMetaSecondary {
+  width: 68%;
 }
 
 .searchSkeletonAction {

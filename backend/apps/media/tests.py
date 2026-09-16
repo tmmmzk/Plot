@@ -10,6 +10,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
+from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult, ProviderSearchResults, SearchCacheError, search_cache_namespace
 
@@ -1033,6 +1034,43 @@ class MediaApiTests(TestCase):
             response = self.client.get("/api/media/search", {"query": "book", "media_type": "invalid"})
         self.assertEqual(response.status_code, 400)
         search.assert_not_called()
+
+    def test_discover_rejects_invalid_media_type_before_provider_calls(self):
+        with patch("apps.media.api.discover_media_type") as discover:
+            response = self.client.get("/api/media/discover", {"media_type": "comic"})
+        self.assertEqual(response.status_code, 400)
+        discover.assert_not_called()
+
+    def test_discover_returns_normalized_section_items(self):
+        result = ProviderSearchResult(
+            provider_key="yes24",
+            provider_name="YES24",
+            provider_id="123",
+            media_type="book",
+            title="New Book",
+            subtitle="Writer",
+            year=2026,
+            poster_url="https://example.com/book.jpg",
+            raw={"author": "Writer", "pages": 320},
+        )
+        sections = [DiscoverSection(
+            key="realtime",
+            title="실시간 베스트셀러",
+            items=[result],
+        )]
+        with patch("apps.media.api.discover_media_type", return_value=(sections, [])) as discover:
+            response = self.client.get("/api/media/discover", {"media_type": "book"})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["media_type"], "book")
+        self.assertEqual(payload["sections"][0]["key"], "realtime")
+        self.assertEqual(payload["sections"][0]["items"][0]["metadata"]["page_count"], 320)
+        discover.assert_called_once_with("book", limit=20)
+
+    def test_discover_requires_authentication(self):
+        response = Client().get("/api/media/discover", {"media_type": "movie"})
+        self.assertEqual(response.status_code, 401)
 
     def test_search_results_include_normalized_preview_metadata(self):
         result = ProviderSearchResult(
