@@ -425,6 +425,58 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(results[0].title, "Stale discovery")
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
 
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_do_not_hide_client_errors_with_stale_results(self, fetch_section, cache_get):
+        request = httpx.Request("GET", "https://example.com")
+        response = httpx.Response(401, request=request)
+        fetch_section.side_effect = httpx.HTTPStatusError(
+            "unauthorized",
+            request=request,
+            response=response,
+        )
+        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
+
+        with self.assertRaises(httpx.HTTPStatusError):
+            discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        cache_get.assert_called_once()
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section", side_effect=ProviderSearchError("invalid request"))
+    def test_discover_sections_do_not_hide_provider_errors_with_stale_results(self, fetch_section, cache_get):
+        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
+
+        with self.assertRaisesMessage(ProviderSearchError, "invalid request"):
+            discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        cache_get.assert_called_once()
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_use_stale_results_for_retryable_status(self, fetch_section, cache_get):
+        request = httpx.Request("GET", "https://example.com")
+        response = httpx.Response(503, request=request)
+        fetch_section.side_effect = httpx.HTTPStatusError(
+            "unavailable",
+            request=request,
+            response=response,
+        )
+        cache_get.side_effect = [
+            None,
+            [ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__],
+        ]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+
     @patch("apps.providers.discover.discover_section_cached")
     def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
         provider = ProviderConfig.objects.create(

@@ -75,6 +75,8 @@ DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     ),
 }
 
+RETRYABLE_DISCOVER_STATUS_CODES = {429, 500, 502, 503, 504}
+
 
 @dataclass
 class DiscoverSection:
@@ -119,6 +121,12 @@ def _discover_cache_key(provider: ProviderConfig, media_type: str, section_key: 
     )
 
 
+def _can_use_stale_results(exc: Exception) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in RETRYABLE_DISCOVER_STATUS_CODES
+    return isinstance(exc, (httpx.RequestError, json.JSONDecodeError))
+
+
 def discover_section_cached(
     provider: ProviderConfig,
     media_type: str,
@@ -135,7 +143,9 @@ def discover_section_cached(
 
     try:
         results = _fetch_discover_section(provider, media_type, section_key, limit=limit)
-    except (ProviderSearchError, httpx.HTTPError, json.JSONDecodeError, ValueError):
+    except (httpx.HTTPError, json.JSONDecodeError) as exc:
+        if not _can_use_stale_results(exc):
+            raise
         stale = _cache_get(stale_key)
         if isinstance(stale, list):
             return [ProviderSearchResult(**item) for item in stale if isinstance(item, dict)]
