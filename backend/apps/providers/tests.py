@@ -501,11 +501,13 @@ class ProviderCacheTests(TestCase):
 
     @patch("apps.providers.discover.discover_section_cached")
     def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
-        provider = ProviderConfig.objects.create(
+        provider, _ = ProviderConfig.objects.update_or_create(
             provider_key="yes24",
-            display_name="YES24",
-            enabled=True,
-            media_types=["book"],
+            defaults={
+                "display_name": "YES24",
+                "enabled": True,
+                "media_types": ["book"],
+            },
         )
         provider.set_credentials({"api_key": "test"})
         provider.save()

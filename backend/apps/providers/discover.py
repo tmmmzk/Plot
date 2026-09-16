@@ -144,7 +144,7 @@ def discover_section_cached(
 
     try:
         results = _fetch_discover_section(provider, media_type, section_key, limit=limit)
-    except (httpx.HTTPError, json.JSONDecodeError) as exc:
+    except (ProviderUnavailableError, httpx.HTTPError, json.JSONDecodeError) as exc:
         if not _can_use_stale_results(exc):
             raise
         stale = _cache_get(stale_key)

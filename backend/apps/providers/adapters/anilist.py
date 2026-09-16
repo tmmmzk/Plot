@@ -17,18 +17,18 @@ def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
         response.raise_for_status()
         raise ProviderUnavailableError(fallback_message)
 
-    # Preserve retryable HTTP status errors even when AniList returns a GraphQL
-    # error payload, so discovery can fall back to its stale cache.
-    response.raise_for_status()
-
     errors = payload.get("errors") if isinstance(payload, dict) else None
     if isinstance(errors, list) and errors:
         first_error = errors[0] if isinstance(errors[0], dict) else {}
         message = str(first_error.get("message") or "")
         if "temporarily disabled due to severe stability issues" in message.lower():
             raise ProviderUnavailableError(ANILIST_OUTAGE_MESSAGE)
+        # Preserve retryable HTTP status errors so discovery can use stale data,
+        # while keeping successful GraphQL errors as provider errors.
+        response.raise_for_status()
         raise ProviderSearchError(message or fallback_message)
 
+    response.raise_for_status()
     return payload if isinstance(payload, dict) else {}
 
 
