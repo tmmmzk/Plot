@@ -38,12 +38,17 @@
 }
 
 .sidebarNav,
-.categoryNav {
+.categoryNav,
+.sidebarPrimaryNav {
   display: grid;
 }
 
 .sidebarNav {
   gap: 16px;
+}
+
+.sidebarPrimaryNav {
+  gap: 3px;
 }
 
 .sidebarUtilityNav {
@@ -228,6 +233,7 @@
 
   .categoryNav,
   .categoryNavGroup,
+  .sidebarPrimaryNav,
   .sidebarUtilityNav {
     gap: 1px;
   }

@@ -272,14 +272,16 @@ export function MobileChrome({
               </IconButton>
             </header>
             <nav aria-label="라이브러리 분류" className="mobileLibraryNavigation">
-              <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
-                <FontAwesomeIcon icon={faHouse} />
-                <span>홈</span>
-              </button>
-              <button aria-current={screen.kind === "discover" ? "page" : undefined} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
-                <FontAwesomeIcon icon={faCompass} />
-                <span>둘러보기</span>
-              </button>
+              <div className="mobileLibraryNavigationPrimary">
+                <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
+                  <FontAwesomeIcon icon={faHouse} />
+                  <span>홈</span>
+                </button>
+                <button aria-current={screen.kind === "discover" ? "page" : undefined} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+                  <FontAwesomeIcon icon={faCompass} />
+                  <span>둘러보기</span>
+                </button>
+              </div>
               {mediaTypes.map((type) => (
                 <div className="mobileLibraryNavigationGroup" key={type.value}>
                   <button

@@ -183,12 +183,14 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </button>
 
         <nav className="sidebarNav" aria-label="라이브러리">
-          <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "home" })} type="button">
-            <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
-          </button>
-          <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
-            <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
-          </button>
+          <div className="sidebarPrimaryNav">
+            <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "home" })} type="button">
+              <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
+            </button>
+            <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+              <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
+            </button>
+          </div>
           <div className="categoryNav">
             {mediaTypes.map((type) => (
               <div className={type.value === "tv" ? "categoryNavGroup" : undefined} key={type.value}>

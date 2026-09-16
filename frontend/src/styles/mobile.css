@@ -235,6 +235,12 @@
     animation: contentReveal var(--motion-control) var(--ease-ui) both;
   }
 
+  .mobileLibraryNavigationPrimary {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 13px;
+  }
+
   .mobileUtilityNavigation {
     margin-top: auto;
     padding-top: 18px;
@@ -301,10 +307,6 @@
   .mobileLibraryNavigation .mobileLibraryNavigationSubItem {
     min-height: 36px;
     font-size: 13px;
-  }
-
-  .mobileLibraryNavigation > button:first-child {
-    margin-bottom: 13px;
   }
 
   .mobileLibraryBranch {
