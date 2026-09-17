@@ -1,0 +1,194 @@
+.notFoundScreen {
+  display: grid;
+  min-height: 100dvh;
+  padding: 104px 48px 72px;
+  place-items: center;
+  text-align: center;
+  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+}
+
+.notFoundContent {
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  width: min(700px, 100%);
+}
+
+.notFoundVisual {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1.55;
+  min-height: 0;
+  isolation: isolate;
+  place-items: center;
+}
+
+.notFoundCode {
+  position: relative;
+  pointer-events: none;
+  z-index: 10;
+  color: var(--text);
+  font-size: clamp(96px, 14vw, 164px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.8;
+}
+
+.notFoundCopy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.notFoundCopy h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 700;
+}
+
+.notFoundCopy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.notFoundActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.notFoundPosterRing {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.notFoundRingPoster {
+  position: absolute;
+  z-index: var(--poster-layer);
+  left: var(--poster-x);
+  top: var(--poster-y);
+  width: var(--poster-size);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  opacity: var(--poster-opacity);
+  transform: translate(-50%, -50%) rotate(var(--poster-angle)) scale(var(--poster-scale, 1));
+}
+
+.notFoundPosterSlot {
+  display: contents;
+}
+
+/* Crossfade the overlap before changing hit-test order; z-index itself cannot fade. */
+.notFoundPosterFront {
+  z-index: 7;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-soft);
+  transition:
+    opacity var(--motion-hover) var(--ease-ui),
+    transform var(--motion-control) var(--ease-spring-smooth);
+}
+
+.notFoundPosterButton {
+  padding: 0;
+  border: 0;
+  background: var(--media-placeholder);
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-hover) var(--ease-ui),
+    box-shadow var(--motion-control) var(--ease-ui),
+    transform var(--motion-control) var(--ease-spring-smooth),
+    z-index 0s;
+}
+
+.notFoundPosterButton img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: inherit;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notFoundPosterButton:hover {
+    --poster-scale: 1.02;
+    z-index: 6;
+    opacity: 1;
+    box-shadow: var(--shadow-soft);
+    transition-delay: 0s, 0s, 0s, var(--motion-control);
+  }
+
+  .notFoundPosterButton:hover + .notFoundPosterFront {
+    --poster-scale: 1.02;
+    opacity: 1;
+  }
+}
+
+.notFoundPosterButton:active:not(:disabled) {
+  opacity: var(--poster-opacity);
+}
+
+.notFoundPosterButton:active:not(:disabled) img {
+  opacity: 0.78;
+}
+
+.notFoundPosterButton:active:not(:disabled) + .notFoundPosterFront {
+  opacity: 0;
+}
+
+.notFoundPosterButton:focus-visible {
+  --poster-scale: 1.02;
+  z-index: 6;
+  opacity: 1;
+  box-shadow: var(--shadow-soft);
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  transition-delay: 0s, 0s, 0s, var(--motion-control);
+}
+
+.notFoundPosterButton:focus-visible + .notFoundPosterFront {
+  --poster-scale: 1.02;
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notFoundScreen { animation: none; }
+  .notFoundPosterButton,
+  .notFoundPosterFront,
+  .notFoundPosterButton img,
+  .notFoundActions .actionButton { transition: none; }
+  .notFoundPosterButton:is(:hover, :focus-visible),
+  .notFoundPosterButton:is(:hover, :focus-visible) + .notFoundPosterFront { --poster-scale: 1; }
+}
+
+@media (max-width: 720px) {
+  .notFoundVisual { aspect-ratio: 1.25; }
+  .notFoundCode { font-size: clamp(88px, 24vw, 144px); }
+  .notFoundRingPoster {
+    width: calc(var(--poster-size) + 3%);
+    border-radius: 5px;
+  }
+  .notFoundScreen {
+    min-height: calc(100dvh - var(--mobile-topbar-height));
+    padding: 88px 24px 48px;
+  }
+}
+
+@media (max-width: 420px) {
+  .notFoundActions {
+    display: grid;
+    width: min(280px, 100%);
+  }
+}

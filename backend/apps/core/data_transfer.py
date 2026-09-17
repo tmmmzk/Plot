@@ -45,6 +45,7 @@ PREFERENCE_FIELDS = (
     "complete_all_tv_seasons",
     "library_grouping",
     "duplicate_display",
+    "library_sort",
     "related_link_behavior",
     "avatar_data_url",
     "home_sections",
@@ -318,6 +319,7 @@ def import_user_data(
         "locale": {value for value, _ in UserPreferences.Locale.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
+        "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
         "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
     boolean_fields = {"set_finished_on_complete", "set_started_on_progress", "complete_all_tv_seasons"}

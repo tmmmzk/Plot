@@ -1,13 +1,16 @@
 @import "./styles/base.css";
 @import "./styles/controls.css";
 @import "./styles/utility.css";
+@import "./styles/errors.css";
 @import "./styles/shell.css";
 @import "./styles/home.css";
+@import "./styles/discover.css";
 @import "./styles/detail.css";
 @import "./styles/character-detail.css";
 @import "./styles/dialogs-settings.css";
 @import "./styles/provider-settings.css";
 @import "./styles/stats.css";
+@import "./styles/timeline.css";
 @import "./styles/calendar.css";
 @import "./styles/lists.css";
 @import "./styles/notifications.css";

@@ -56,35 +56,39 @@ export default function StatsCharts({
 
       <div className="statsBarGrid">
         <StatsPanel title="미디어 타입">
-          <div className="statsBarChart">
-            <ResponsiveContainer height="100%" width="100%">
-              <BarChart data={mediaStatus} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
-                <XAxis axisLine={false} dataKey="name" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
-                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
-                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
-                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
-                {statusSeries.map((series) => (
-                  <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {hasChartData(mediaStatus) ? (
+            <div className="statsBarChart">
+              <ResponsiveContainer height="100%" width="100%">
+                <BarChart data={mediaStatus} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
+                  <XAxis axisLine={false} dataKey="name" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                  <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
+                  <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
+                  {statusSeries.map((series) => (
+                    <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="status" />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : <Notice>표시할 데이터가 없어요</Notice>}
         </StatsPanel>
 
         <StatsPanel title="점수 분포">
-          <div className="statsBarChart">
-            <ResponsiveContainer height="100%" width="100%">
-              <BarChart data={scoreDistribution} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
-                <XAxis axisLine={false} dataKey="score" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
-                <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
-                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
-                <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
-                {mediaSeries.map((series) => (
-                  <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {hasChartData(scoreDistribution) ? (
+            <div className="statsBarChart">
+              <ResponsiveContainer height="100%" width="100%">
+                <BarChart data={scoreDistribution} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
+                  <XAxis axisLine={false} dataKey="score" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                  <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
+                  <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
+                  {mediaSeries.map((series) => (
+                    <Bar dataKey={series.key} fill={series.color} key={series.key} name={series.label} stackId="media" />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : <Notice>표시할 데이터가 없어요</Notice>}
         </StatsPanel>
       </div>
     </>
@@ -113,4 +117,8 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
       </ResponsiveContainer>
     </div>
   );
+}
+
+function hasChartData(data: ChartRow[]) {
+  return data.some((row) => Object.values(row).some((value) => typeof value === "number" && value > 0));
 }

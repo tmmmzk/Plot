@@ -93,6 +93,7 @@ class PreferencesOut(Schema):
     complete_all_tv_seasons: bool
     library_grouping: str
     duplicate_display: str
+    library_sort: str
     related_link_behavior: str
     avatar_data_url: str
     home_background_url: str
@@ -111,6 +112,7 @@ class PreferencesPatchIn(Schema):
     complete_all_tv_seasons: bool | None = None
     library_grouping: str | None = None
     duplicate_display: str | None = None
+    library_sort: str | None = None
     related_link_behavior: str | None = None
     avatar_data_url: str | None = None
     home_sections: list[dict[str, Any]] | None = None
@@ -196,6 +198,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "complete_all_tv_seasons": preferences.complete_all_tv_seasons,
         "library_grouping": preferences.library_grouping,
         "duplicate_display": preferences.duplicate_display,
+        "library_sort": preferences.library_sort,
         "related_link_behavior": preferences.related_link_behavior,
         "avatar_data_url": preferences.avatar_data_url,
         "home_background_url": home_background_image_url(preferences.home_background_revision),
@@ -361,15 +364,25 @@ def csrf(request):
 @router.get("/auth/posters", auth=None)
 def auth_posters(request):
     poster_urls: list[str] = []
-    for poster in AuthPoster.objects.only("poster_path").order_by("position"):
+    items: list[dict[str, Any]] = []
+    for poster in AuthPoster.objects.only("poster_path", "tmdb_id", "media_type", "title", "year").order_by("position"):
         try:
-            poster_urls.append(auth_poster_image_url(poster.poster_path))
+            image_url = auth_poster_image_url(poster.poster_path)
         except ImageSourceError:
             continue
+        poster_urls.append(image_url)
+        items.append({
+            "tmdb_id": poster.tmdb_id,
+            "media_type": poster.media_type,
+            "title": poster.title,
+            "year": poster.year,
+            "image_url": image_url,
+        })
     registration_open = settings.PLOT_ALLOW_REGISTRATION or not User.objects.exists()
-    etag_value = "|".join([str(int(registration_open)), *poster_urls])
+    payload = {"posters": poster_urls, "items": items, "registration_open": registration_open}
+    etag_value = json.dumps(payload, sort_keys=True)
     etag = f'"{hashlib.sha256(etag_value.encode()).hexdigest()}"'
-    response = JsonResponse({"posters": poster_urls, "registration_open": registration_open})
+    response = JsonResponse(payload)
     response["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     response["ETag"] = etag
     response["X-Content-Type-Options"] = "nosniff"
@@ -454,6 +467,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         "locale": {value for value, _ in UserPreferences.Locale.choices},
         "library_grouping": {value for value, _ in UserPreferences.LibraryGrouping.choices},
         "duplicate_display": {value for value, _ in UserPreferences.DuplicateDisplay.choices},
+        "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
         "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
     for field, allowed in choices.items():

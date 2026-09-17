@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faKey } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import {
   completeTwoFactorLogin,
@@ -12,7 +12,7 @@ import {
 } from "../../api";
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
 import { authModeFromLocation, navigateToAuth } from "../../app/routing";
-import type { User } from "../../types";
+import { completeAuthTransition } from "../../lib/authSession";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "../../components/ui";
 
 export function BootScreen() {
@@ -114,7 +114,6 @@ function AuthPosterWall({ sources }: { sources: string[] }) {
 }
 
 export function AuthScreen() {
-  const queryClient = useQueryClient();
   const authPostersQuery = useQuery({
     queryKey: ["auth-posters", "public"],
     queryFn: getAuthPosterManifest,
@@ -130,15 +129,12 @@ export function AuthScreen() {
   const [securityCode, setSecurityCode] = useState("");
   const passkeyAbortController = useRef<AbortController | null>(null);
 
-  const finishLogin = (user: User) => {
+  const finishLogin = () => {
     passkeyAbortController.current?.abort();
     passkeyAbortController.current = null;
     setPassword("");
     setSecurityCode("");
-    navigateToAuth("login", true);
-    window.history.replaceState({ screen: { kind: "home" } }, "", "/");
-    queryClient.setQueryData(["me"], user);
-    queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    completeAuthTransition("/");
   };
 
   const authMutation = useMutation({
@@ -150,7 +146,7 @@ export function AuthScreen() {
         setSecurityCode("");
         return;
       }
-      finishLogin(result);
+      finishLogin();
     }
   });
   const twoFactorMutation = useMutation({

@@ -2,7 +2,7 @@ import { seasonOverview } from "./seasonOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { faArrowLeft, faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -19,6 +19,7 @@ import {
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibrarySummary, MediaStructure, RelatedMedia, SearchResult, UserPreferences } from "../../types";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
+import { AddToListDialog } from "../lists/AddToListDialog";
 
 export function CatalogDetailScreen({
   initialSeason,
@@ -38,6 +39,7 @@ export function CatalogDetailScreen({
   result: SearchResult;
 }) {
   const [adding, setAdding] = useState(false);
+  const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog({
     ...relatedToSearchResult(related, provider),
@@ -92,6 +94,17 @@ export function CatalogDetailScreen({
             {isSeasonDetail && <ActionButton onClick={() => onSeasonChanged()} size="large"><FontAwesomeIcon icon={faArrowLeft} />시즌 목록</ActionButton>}
             <ActionButton variant="primary" className="catalogPrimaryAction" onClick={() => existing ? onOpenDetail(existing.id, existing) : setAdding(true)} size="large" type="button">
               {existing ? "기록 열기" : <><FontAwesomeIcon icon={faPlus} />{isSeasonDetail ? "시리즈 추가" : "추가"}</>}
+            </ActionButton>
+            <ActionButton
+              aria-label="리스트에 추가"
+              className="catalogAddToListButton"
+              onClick={() => setAddingToList(true)}
+              size="large"
+              title="리스트에 추가"
+              type="button"
+              variant="primary"
+            >
+              <FontAwesomeIcon icon={faListUl} />
             </ActionButton>
           </>
         )}
@@ -154,6 +167,12 @@ export function CatalogDetailScreen({
           result={enrichedResult}
           onAdded={(entry) => onOpenDetail(entry.id, entry)}
           onClose={() => setAdding(false)}
+        />
+      )}
+      {addingToList && (
+        <AddToListDialog
+          target={{ kind: "catalog", result: enrichedResult }}
+          onClose={() => setAddingToList(false)}
         />
       )}
     </section>

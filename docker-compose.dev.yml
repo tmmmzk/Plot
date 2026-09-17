@@ -1,0 +1,24 @@
+services:
+  backend:
+    image: plot-backend:dev
+    pull_policy: build
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: dev
+
+  notifications:
+    image: plot-backend:dev
+    pull_policy: build
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: dev
+
+  frontend:
+    image: plot-frontend:dev
+    pull_policy: build
+    build:
+      context: ./frontend
+      args:
+        APP_VERSION: dev

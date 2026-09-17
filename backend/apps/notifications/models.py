@@ -31,6 +31,7 @@ class NotificationChannel(models.Model):
         PUSHOVER = "pushover", "Pushover"
         PUSHBULLET = "pushbullet", "Pushbullet"
         APPRISE_API = "apprise-api", "Apprise API"
+        APPRISE = "apprise", "Apprise URL"
         BARK = "bark", "Bark"
         CHANIFY = "chanify", "Chanify"
         GUILDED = "guilded", "Guilded"

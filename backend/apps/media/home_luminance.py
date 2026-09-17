@@ -1,10 +1,3 @@
-"""Ordered luminance residuals; keep source color and fine detail intact.
-
-Multiple tone bands let sparse dots, checks and sparse holes recur in shadows
-as well as highlights, unlike blending the source with a binary image.
-This is a screenshot-informed approximation, not the reference's shader.
-"""
-
 from PIL import Image, ImageChops
 
 BAYER_4 = (
@@ -19,8 +12,6 @@ BAYER_THRESHOLDS = tuple(
 )
 PIXEL_SIZE = 2
 LUMINANCE_LEVELS = 5
-# Keep the recovered pattern, but retain more tone detail on other artwork.
-# Unit strength remains callable for reference comparisons.
 TEXTURE_MIX = 0.8
 LUMA_WEIGHTS = (0.2126, 0.7152, 0.0722)
 
@@ -33,7 +24,6 @@ def dither_luminance(image: Image.Image, *, strength: float = TEXTURE_MIX) -> Im
         return source.copy()
 
     size = tuple((side + PIXEL_SIZE - 1) // PIXEL_SIZE for side in source.size)
-    # Average each texture cell without Lanczos ringing around line art.
     sampled = source.resize(size, Image.Resampling.BOX)
     width, height = size
     values = sampled.tobytes()

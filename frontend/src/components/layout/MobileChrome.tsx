@@ -2,6 +2,8 @@ import {
   faBars,
   faCalendarDays,
   faChartSimple,
+  faClockRotateLeft,
+  faCompass,
   faGear,
   faHouse,
   faListUl,
@@ -270,10 +272,16 @@ export function MobileChrome({
               </IconButton>
             </header>
             <nav aria-label="라이브러리 분류" className="mobileLibraryNavigation">
-              <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
-                <FontAwesomeIcon icon={faHouse} />
-                <span>홈</span>
-              </button>
+              <div className="mobileLibraryNavigationPrimary">
+                <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
+                  <FontAwesomeIcon icon={faHouse} />
+                  <span>홈</span>
+                </button>
+                <button aria-current={screen.kind === "discover" ? "page" : undefined} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+                  <FontAwesomeIcon icon={faCompass} />
+                  <span>둘러보기</span>
+                </button>
+              </div>
               {mediaTypes.map((type) => (
                 <div className="mobileLibraryNavigationGroup" key={type.value}>
                   <button
@@ -312,6 +320,10 @@ export function MobileChrome({
               <button aria-current={screen.kind === "calendar" ? "page" : undefined} onClick={() => navigate({ kind: "calendar" })} type="button">
                 <FontAwesomeIcon icon={faCalendarDays} />
                 <span>캘린더</span>
+              </button>
+              <button aria-current={screen.kind === "timeline" ? "page" : undefined} onClick={() => navigate({ kind: "timeline" })} type="button">
+                <FontAwesomeIcon icon={faClockRotateLeft} />
+                <span>타임라인</span>
               </button>
               <button aria-current={screen.kind === "stats" ? "page" : undefined} onClick={() => navigate({ kind: "stats" })} type="button">
                 <FontAwesomeIcon icon={faChartSimple} />

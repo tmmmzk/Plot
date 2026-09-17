@@ -334,6 +334,7 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 .heroActions > .heroStatus,
+.heroActions > .libraryAddToListButton,
 .heroActions > .artworkEditButton,
 .heroActions > .metadataRefreshButton {
   height: var(--button-height-large);
@@ -349,6 +350,14 @@ button.heroScoreCard.personal:focus-visible {
   white-space: nowrap;
 }
 
+.heroActions > .catalogAddToListButton {
+  flex: 0 0 var(--button-height-large);
+  width: var(--button-height-large);
+  min-width: var(--button-height-large);
+  padding: 0;
+}
+
+.libraryAddToListButton,
 .artworkEditButton,
 .metadataRefreshButton {
   display: grid;
@@ -436,7 +445,7 @@ button.heroScoreCard.personal:focus-visible {
   gap: 8px;
 }
 
-.artworkEditorFooter {
+.dialogActions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -445,7 +454,7 @@ button.heroScoreCard.personal:focus-visible {
   justify-content: flex-end;
 }
 
-.artworkEditorFooter > span {
+.dialogActions > span {
   color: var(--muted);
   font-size: 13px;
 }
@@ -2250,12 +2259,12 @@ button.heroScoreCard.personal:focus-visible {
     max-width: 180px;
   }
 
-  .artworkEditorFooter {
+  .dialogActions {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .artworkEditorFooter .actionButton {
+  .dialogActions .actionButton {
     align-self: flex-end;
   }
 

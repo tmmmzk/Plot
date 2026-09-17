@@ -6,10 +6,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
-import { dateTime, formatDate, getProgressUnit, getStatusLabel } from "../../lib/media";
+import { dateTime } from "../../lib/media";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent, UserPreferences } from "../../types";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { activityEventText, formatActivityTime } from "./activityText";
 
 export function EpisodeWatchDialog({
   entryId,
@@ -235,6 +236,7 @@ export function ActivityHistoryDialog({
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: ["stats-activity"] });
+      void queryClient.invalidateQueries({ queryKey: ["timeline"] });
       setDeletingEvent(null);
     }
   });
@@ -287,43 +289,4 @@ export function ActivityHistoryDialog({
       )}
     </DialogFrame>
   );
-}
-
-function activityEventText(event: TrackingEvent, item: LibraryItem) {
-  const from = event.payload.from;
-  const to = event.payload.to;
-  if (event.kind === "created") return "기록을 추가했어요";
-  if (event.kind === "score_changed") {
-    if (to === null || to === "") return "별점을 삭제했어요";
-    if (from === null || from === "") return `별점 ${to}점을 추가했어요`;
-    return `별점을 ${from}점에서 ${to}점으로 변경했어요`;
-  }
-  if (event.kind === "progress_changed") {
-    const unit = getProgressUnit(item);
-    if (item.media_type === "tv" || item.media_type === "anime") return `에피소드 ${to}까지 봤어요`;
-    if (item.media_type === "manga" || item.media_type === "comic") return `${unit} ${to}까지 읽었어요`;
-    if (item.media_type === "book") return `${to}페이지까지 읽었어요`;
-    if (item.media_type === "game") return `플레이 시간을 ${to}시간으로 변경했어요`;
-    return `진행량을 ${to}${unit}로 변경했어요`;
-  }
-  if (event.kind === "status_changed") return `상태를 ${getStatusLabel(String(to))} 상태로 변경했어요`;
-  if (event.kind === "total_changed") return to === null ? "전체 진행량을 제거했어요" : `전체 진행량을 ${to}로 변경했어요`;
-  if (event.kind === "started_on_changed") return to ? `시작 날짜를 ${to}로 변경했어요` : "시작 날짜를 삭제했어요";
-  if (event.kind === "finished_on_changed") return to ? `종료 날짜를 ${to}로 변경했어요` : "종료 날짜를 삭제했어요";
-  if (event.kind === "notes_changed") return to ? "노트를 수정했어요" : "노트를 삭제했어요";
-  if (event.kind === "repeats_changed") return `회차 정보를 ${to}로 변경했어요`;
-  if (event.kind.endsWith("_unknown_changed")) return "날짜의 미상 여부를 변경했어요";
-  return "기록 정보를 변경했어요";
-}
-
-function formatActivityTime(value: string, preferences: UserPreferences) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const datePart = formatDate(value, preferences);
-  const timePart = new Intl.DateTimeFormat(preferences.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-  }).format(date);
-  return `${datePart} ${timePart}`;
 }

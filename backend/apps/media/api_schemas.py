@@ -109,6 +109,7 @@ class LibraryItemOut(Schema):
     updated_at: datetime
     release_year: int | None
     poster_url: str
+    default_poster_url: str = ""
     artwork_point_color: str = ""
     external_url: str
     provider: str
@@ -123,6 +124,7 @@ class LibraryItemOut(Schema):
     backdrop_focus_y: float = 0.5
     description: str
     backdrop_url: str
+    default_backdrop_url: str = ""
     genres: list[str]
     media_format: str
     media_status: str
@@ -266,6 +268,18 @@ class SearchResponseOut(Schema):
     problems: list[SearchProblemOut]
 
 
+class DiscoverSectionOut(Schema):
+    key: str
+    title: str
+    items: list[SearchResultOut]
+
+
+class DiscoverResponseOut(Schema):
+    media_type: str
+    sections: list[DiscoverSectionOut]
+    problems: list[SearchProblemOut]
+
+
 class CatalogDetailOut(Schema):
     raw: dict[str, Any]
     metadata: dict[str, Any]
@@ -390,6 +404,30 @@ class StatsActivityOut(Schema):
     active_days: int
     max_count: int
     days: list[StatsActivityDayOut]
+
+
+class TimelineRecordOut(Schema):
+    id: str
+    activity_key: str
+    kind: str
+    entry_id: int
+    media_id: int
+    title: str
+    media_type: str
+    library_category: str
+    poster_url: str
+    playthrough: int
+    season_number: int | None
+    episode_number: int | None
+    episode_title: str
+    progress_unit: str
+    payload: dict[str, Any]
+    occurred_on: date
+    occurred_at: datetime | None
+
+
+class TimelineOut(Schema):
+    records: list[TimelineRecordOut]
 
 
 class EpisodeWatchOut(Schema):

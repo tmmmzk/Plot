@@ -146,6 +146,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.json()["date_format"], "yyyy-mm-dd")
         self.assertEqual(response.json()["library_grouping"], "status")
         self.assertEqual(response.json()["duplicate_display"], "latest")
+        self.assertEqual(response.json()["library_sort"], "recent")
         self.assertEqual(response.json()["related_link_behavior"], "internal")
         self.assertFalse(response.json()["complete_all_tv_seasons"])
         self.assertEqual(response.json()["avatar_data_url"], "")
@@ -164,6 +165,7 @@ class UserSettingsApiTests(TestCase):
                 "complete_all_tv_seasons": True,
                 "library_grouping": "none",
                 "duplicate_display": "all",
+                "library_sort": "progress",
                 "related_link_behavior": "external",
                 "avatar_data_url": png_data_url,
                 "home_sections": [{"key": "recent", "limit": 8}, {"key": "book", "limit": 6}],
@@ -176,6 +178,7 @@ class UserSettingsApiTests(TestCase):
         self.assertTrue(preferences.complete_all_tv_seasons)
         self.assertEqual(preferences.library_grouping, "none")
         self.assertEqual(preferences.duplicate_display, "all")
+        self.assertEqual(preferences.library_sort, "progress")
         self.assertEqual(preferences.related_link_behavior, "external")
         self.assertTrue(preferences.avatar_data_url.startswith("data:image/webp;base64,"))
         self.assertEqual(preferences.home_sections, [{"key": "recent", "limit": 8}, {"key": "book", "limit": 6}])
@@ -188,6 +191,8 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(undecodable_avatar.status_code, 400)
         invalid_behavior = self.patch("/api/auth/preferences", {"related_link_behavior": "new-tab"})
         self.assertEqual(invalid_behavior.status_code, 400)
+        invalid_sort = self.patch("/api/auth/preferences", {"library_sort": "random"})
+        self.assertEqual(invalid_sort.status_code, 400)
 
         response = self.patch(
             "/api/auth/profile",
@@ -226,8 +231,9 @@ class UserSettingsApiTests(TestCase):
     def test_user_data_can_be_exported_imported_and_reimported(self):
         preferences = get_user_preferences(self.user)
         preferences.locale = "ja-JP"
+        preferences.library_sort = "progress"
         preferences.home_sections = [{"key": "recent", "limit": 8}]
-        preferences.save(update_fields=["locale", "home_sections", "updated_at"])
+        preferences.save(update_fields=["locale", "library_sort", "home_sections", "updated_at"])
         media = MediaItem.objects.create(
             media_type="tv",
             title="Backup TV",
@@ -278,6 +284,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(payload["format"], "plot-data-export")
         self.assertEqual(payload["version"], 1)
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
+        self.assertEqual(payload["preferences"]["library_sort"], "progress")
         self.assertEqual(len(payload["media"]), 1)
         self.assertEqual(len(payload["trackings"]), 2)
         self.assertEqual(payload["lists"][0]["title"], "다시 볼 작품")
@@ -339,6 +346,7 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(imported_event.occurred_at, occurred_at)
         imported_preferences = get_user_preferences(imported_user)
         self.assertEqual(imported_preferences.locale, "ja-JP")
+        self.assertEqual(imported_preferences.library_sort, "progress")
         self.assertEqual(imported_preferences.home_sections, [{"key": "recent", "limit": 8}])
         self.assertTrue(TrackingEntry.objects.filter(pk=untouched_entry.pk, status="planned").exists())
         imported_list = MediaList.objects.get(user=imported_user, backup_id=media_list.backup_id)

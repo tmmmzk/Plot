@@ -67,6 +67,7 @@ export type UserPreferences = {
   complete_all_tv_seasons: boolean;
   library_grouping: "status" | "none";
   duplicate_display: "latest" | "all";
+  library_sort: "recent" | "title" | "release" | "progress";
   related_link_behavior: "internal" | "external";
   avatar_data_url: string;
   home_background_url: string;
@@ -134,6 +135,7 @@ export type NotificationProvider =
   | "pushover"
   | "pushbullet"
   | "apprise-api"
+  | "apprise"
   | "bark"
   | "chanify"
   | "guilded"
@@ -210,10 +212,12 @@ export type AuthPoster = {
 
 export type AuthPosterManifest = {
   posters: string[];
+  items?: Omit<AuthPoster, "poster_path">[];
   registration_open: boolean;
 };
 
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
 
 export type SearchResult = {
   library_category?: string;
@@ -247,6 +251,18 @@ export type SearchProblem = {
 export type SearchResponse = {
   pagination: { page: number; total_pages: number | null; has_next: boolean };
   results: SearchResult[];
+  problems: SearchProblem[];
+};
+
+export type DiscoverSection = {
+  key: string;
+  title: string;
+  items: SearchResult[];
+};
+
+export type DiscoverResponse = {
+  media_type: DiscoverMediaType;
+  sections: DiscoverSection[];
   problems: SearchProblem[];
 };
 
@@ -387,6 +403,7 @@ export type LibraryItem = {
   updated_at: string;
   release_year: number | null;
   poster_url: string;
+  default_poster_url: string;
   artwork_point_color: string;
   external_url: string;
   provider: string;
@@ -397,6 +414,7 @@ export type LibraryItem = {
   season_poster_url: string;
   has_custom_poster: boolean;
   has_custom_backdrop: boolean;
+  default_backdrop_url: string;
   next_release: NextRelease | null;
   synced_season_count?: number;
 } & MediaMetadata;
@@ -479,6 +497,30 @@ export type StatsActivity = {
     date: string;
     count: number;
   }>;
+};
+
+export type TimelineRecord = {
+  id: string;
+  activity_key: string;
+  kind: string;
+  entry_id: number;
+  media_id: number;
+  title: string;
+  media_type: MediaType;
+  library_category: string;
+  poster_url: string;
+  playthrough: number;
+  season_number: number | null;
+  episode_number: number | null;
+  episode_title: string;
+  progress_unit: LibraryItem["progress_unit"];
+  payload: TrackingEvent["payload"];
+  occurred_on: string;
+  occurred_at: string | null;
+};
+
+export type Timeline = {
+  records: TimelineRecord[];
 };
 
 export type ReleaseCalendarEvent = {

@@ -1,4 +1,5 @@
 import json
+from threading import Barrier
 from unittest.mock import patch
 
 import httpx
@@ -14,6 +15,7 @@ from .search import (
     ProviderSearchResults,
     ProviderSearchError,
     ProviderSearchResult,
+    ProviderUnavailableError,
     fetch_yes24_detail,
     fetch_igdb_detail,
     fetch_open_library_detail,
@@ -30,6 +32,11 @@ from .search import (
     search_provider_cached,
     search_yes24_books,
 )
+from .adapters.anilist import ANILIST_OUTAGE_MESSAGE, anilist_payload, discover_anilist_section
+from .adapters.igdb import discover_igdb_section
+from .adapters.tmdb import discover_tmdb_section
+from .adapters.yes24 import discover_yes24_section
+from .discover import DISCOVER_STALE_RETRY_SECONDS, discover_media_type, discover_section_cached
 from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
@@ -381,6 +388,183 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second.results[0].title, "Cached")
         self.assertEqual(search_provider.call_count, 1)
 
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_are_shared_and_cached(self, fetch_section):
+        fetch_section.return_value = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Discovered",
+            )
+        ]
+
+        first = discover_section_cached(self.provider, "book", "popular", limit=10)
+        second = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(first[0].title, "Discovered")
+        self.assertEqual(second[0].title, "Discovered")
+        fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+
+    @patch("apps.providers.discover._cache_set")
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section", side_effect=httpx.ReadTimeout("timed out"))
+    def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get, cache_set):
+        stale = [
+            ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__,
+        ]
+        cache_get.side_effect = [None, stale]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+        fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
+        cache_set.assert_called_once()
+        self.assertEqual(cache_set.call_args.args[0], cache_get.call_args_list[0].args[0])
+        self.assertEqual(cache_set.call_args.args[1], stale)
+        self.assertEqual(cache_set.call_args.args[2], DISCOVER_STALE_RETRY_SECONDS)
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_do_not_hide_client_errors_with_stale_results(self, fetch_section, cache_get):
+        request = httpx.Request("GET", "https://example.com")
+        response = httpx.Response(401, request=request)
+        fetch_section.side_effect = httpx.HTTPStatusError(
+            "unauthorized",
+            request=request,
+            response=response,
+        )
+        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
+
+        with self.assertRaises(httpx.HTTPStatusError):
+            discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        cache_get.assert_called_once()
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section", side_effect=ProviderSearchError("invalid request"))
+    def test_discover_sections_do_not_hide_provider_errors_with_stale_results(self, fetch_section, cache_get):
+        cache_get.side_effect = [None, [{"title": "Must not be used"}]]
+
+        with self.assertRaisesMessage(ProviderSearchError, "invalid request"):
+            discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        cache_get.assert_called_once()
+
+    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover._fetch_discover_section")
+    def test_discover_sections_use_stale_results_for_retryable_status(self, fetch_section, cache_get):
+        request = httpx.Request("GET", "https://example.com")
+        response = httpx.Response(503, request=request)
+        fetch_section.side_effect = httpx.HTTPStatusError(
+            "unavailable",
+            request=request,
+            response=response,
+        )
+        cache_get.side_effect = [
+            None,
+            [ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__],
+        ]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+
+    @patch("apps.providers.discover._cache_get")
+    @patch(
+        "apps.providers.discover._fetch_discover_section",
+        side_effect=ProviderUnavailableError("temporarily unavailable"),
+    )
+    def test_discover_sections_use_stale_results_for_temporary_provider_failure(self, fetch_section, cache_get):
+        cache_get.side_effect = [
+            None,
+            [ProviderSearchResult(
+                provider_key="cache-test",
+                provider_name="Cache test",
+                provider_id="1",
+                media_type="book",
+                title="Stale discovery",
+            ).__dict__],
+        ]
+
+        results = discover_section_cached(self.provider, "book", "popular", limit=10)
+
+        self.assertEqual(results[0].title, "Stale discovery")
+
+    @patch("apps.providers.discover.discover_section_cached")
+    def test_discover_media_type_fetches_sections_concurrently_in_display_order(self, fetch_section):
+        provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="yes24",
+            defaults={
+                "display_name": "YES24",
+                "enabled": True,
+                "media_types": ["book"],
+            },
+        )
+        provider.set_credentials({"api_key": "test"})
+        provider.save()
+        started = Barrier(3)
+
+        def fetch(_provider, media_type, section_key, *, limit):
+            started.wait(timeout=2)
+            return [ProviderSearchResult(
+                provider_key="yes24",
+                provider_name="YES24",
+                provider_id=section_key,
+                media_type=media_type,
+                title=section_key,
+            )]
+
+        fetch_section.side_effect = fetch
+
+        sections, problems = discover_media_type("book", limit=10)
+
+        self.assertEqual(problems, [])
+        self.assertEqual([section.key for section in sections], ["realtime", "bestseller", "new"])
+        self.assertEqual([section.items[0].title for section in sections], ["realtime", "bestseller", "new"])
+
+    @patch("apps.providers.discover.discover_section_cached")
+    def test_discover_keeps_successful_sections_and_reports_repeated_errors_once(self, fetch_section):
+        ProviderConfig.objects.update_or_create(
+            provider_key="anilist",
+            defaults={"display_name": "AniList", "enabled": True},
+        )
+        result = ProviderSearchResult(
+            provider_key="anilist", provider_name="AniList", provider_id="1",
+            media_type="anime", title="Trending",
+        )
+        for error, message in [
+            (ProviderSearchError("unavailable"), "unavailable"),
+            (httpx.ReadTimeout("timed out"), "Network error: ReadTimeout"),
+            (json.JSONDecodeError("invalid", "", 0), "공급자 응답을 읽지 못했습니다. 다시 시도해 주세요."),
+        ]:
+            with self.subTest(error=type(error).__name__):
+                def fetch(_provider, media_type, section_key, *, limit):
+                    if section_key == "trending":
+                        return [result]
+                    raise error
+
+                fetch_section.side_effect = fetch
+                sections, problems = discover_media_type("anime")
+
+                self.assertEqual([section.key for section in sections], ["trending"])
+                self.assertEqual(sections[0].items, [result])
+                self.assertEqual([problem.message for problem in problems], [message])
+                self.assertEqual(problems[0].provider_name, "AniList")
+
     @patch("apps.providers.search.popular_tmdb")
     def test_tmdb_popular_results_are_cached_for_the_ranking_picker(self, popular):
         popular.return_value = [
@@ -549,6 +733,127 @@ class ProviderAdapterTests(TestCase):
             provider.set_credentials(credentials)
             provider.save()
         return provider
+
+    def test_anilist_payload_preserves_retryable_failures(self):
+        request = httpx.Request("POST", "https://graphql.anilist.co")
+        response = httpx.Response(
+            503,
+            json={"errors": [{"message": "Service unavailable"}]},
+            request=request,
+        )
+        with self.assertRaises(httpx.HTTPStatusError):
+            anilist_payload(response, "fallback")
+
+        response = httpx.Response(200, content=b"not-json", request=request)
+        with self.assertRaisesMessage(ProviderUnavailableError, "fallback"):
+            anilist_payload(response, "fallback")
+
+        response = httpx.Response(
+            200,
+            json={"errors": [{"message": "Temporarily disabled due to severe stability issues"}]},
+            request=request,
+        )
+        with self.assertRaisesMessage(ProviderUnavailableError, ANILIST_OUTAGE_MESSAGE):
+            anilist_payload(response, "fallback")
+
+    @patch("apps.providers.search.client")
+    def test_tmdb_discover_uses_section_endpoint_and_filters_unsafe_items(self, client):
+        provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "results": [
+                {"id": 1, "title": "Adult", "poster_path": "/adult.jpg", "adult": True},
+                {"id": 2, "title": "No poster", "poster_path": None},
+                {"id": 3, "title": "Movie", "poster_path": "/movie.jpg", "release_date": "2026-10-02"},
+            ]
+        })
+
+        results = discover_tmdb_section(provider, "movie", "upcoming", limit=10)
+
+        self.assertEqual([item.title for item in results], ["Movie"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/movie/upcoming"))
+        self.assertEqual(call[2]["params"]["region"], "KR")
+
+    @patch("apps.providers.search.client")
+    def test_anilist_discover_applies_status_and_adult_filter(self, client):
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({
+            "data": {"Page": {"media": [{
+                "id": 11,
+                "title": {"english": "Upcoming", "native": "新作"},
+                "startDate": {"year": 2027},
+                "coverImage": {"large": "https://example.com/anime.jpg"},
+                "siteUrl": "https://anilist.co/anime/11",
+            }]}}
+        })
+
+        results = discover_anilist_section(provider, "anime", "upcoming", limit=12)
+
+        self.assertEqual(results[0].title, "Upcoming")
+        variables = client.return_value.calls[0][2]["json"]["variables"]
+        self.assertEqual(variables["status"], "NOT_YET_RELEASED")
+        self.assertEqual(variables["sort"], ["POPULARITY_DESC"])
+        self.assertEqual(variables["perPage"], 12)
+        self.assertIn("isAdult: false", client.return_value.calls[0][2]["json"]["query"])
+
+    @patch("apps.providers.search.client")
+    def test_anilist_discover_omits_empty_optional_variable_values(self, client):
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({"data": {"Page": {"media": []}}})
+
+        discover_anilist_section(provider, "anime", "trending", limit=5)
+
+        request = client.return_value.calls[0][2]["json"]
+        self.assertNotIn("status", request["variables"])
+        self.assertNotIn("startDateGreater", request["variables"])
+
+    @patch("apps.providers.search.client")
+    def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
+        provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
+        client.return_value = StubClient(
+            [
+                {"game_id": 2, "value": 10},
+                {"game_id": 1, "value": 9},
+                {"game_id": 3, "value": 8},
+            ],
+            [
+                {"id": 1, "name": "Second", "cover": {"image_id": "one"}, "game_type": {"type": "Main Game"}},
+                {"id": 2, "name": "First", "cover": {"image_id": "two"}, "game_type": {"type": "Main Game"}},
+                {"id": 3, "name": "DLC", "cover": {"image_id": "three"}, "game_type": {"type": "DLC Addon"}},
+            ],
+        )
+
+        results = discover_igdb_section(provider, "popular", limit=10)
+
+        self.assertEqual([item.title for item in results], ["First", "Second"])
+        self.assertTrue(client.return_value.calls[0][1].endswith("/popularity_primitives"))
+        self.assertIn("popularity_type = 1", client.return_value.calls[0][2]["content"])
+        self.assertTrue(client.return_value.calls[1][1].endswith("/games"))
+
+    @patch("apps.providers.search.client")
+    def test_yes24_discover_uses_category_api_and_filters_adult_items(self, client):
+        provider = self.provider("yes24", ["book"], {"api_key": "key"})
+        client.return_value = StubClient({
+            "success": True,
+            "data": {"items": [
+                {"itemId": 1, "title": "Adult", "adultYn": "Y"},
+                {
+                    "itemId": 2,
+                    "title": "Book",
+                    "author": "Writer",
+                    "adultYn": "N",
+                    "cover": "https://example.com/book.jpg",
+                },
+            ]},
+        })
+
+        results = discover_yes24_section(provider, "bestseller", limit=10)
+
+        self.assertEqual([item.title for item in results], ["Book"])
+        call = client.return_value.calls[0]
+        self.assertTrue(call[1].endswith("/category/bestseller"))
+        self.assertEqual(call[2]["params"]["categoryId"], "001")
+        self.assertEqual(call[2]["params"]["pageSize"], 10)
 
     @patch("apps.providers.search.client")
     def test_tmdb_popular_balances_movie_and_tv_and_skips_unsafe_items(self, client):

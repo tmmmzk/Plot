@@ -6,8 +6,7 @@ import httpx
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, F
-from django.db.models.functions import TruncDate
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -18,6 +17,7 @@ from ninja.security import django_auth
 from apps.core.models import get_user_preferences
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
+from apps.providers.discover import discover_media_type
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
 from apps.providers.search import (
@@ -40,6 +40,7 @@ from .api_schemas import (
     CharacterOut,
     CharacterPersonOut,
     DeleteResponseOut,
+    DiscoverResponseOut,
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
     EpisodeWatchPatchIn,
@@ -57,8 +58,6 @@ from .api_schemas import (
     SearchProblemOut,
     SearchResponseOut,
     SearchResultOut,
-    StatsActivityDayOut,
-    StatsActivityOut,
     StructureGroupOut,
     StructureItemOut,
     TrackingEventOut,
@@ -117,8 +116,6 @@ router = Router(tags=["media"])
 ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
 MAX_QUERY_LENGTH = 200
 MAX_RAW_METADATA_BYTES = 500_000
-STATS_ACTIVITY_DAYS = 371
-AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}
 ACTIVE_BROADCAST_STATUSES = {
     "AIRING",
     "CURRENTLY_AIRING",
@@ -446,6 +443,13 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         source_metadata,
         artwork,
     )
+    default_poster_url = media_image_url(media.id, "poster", media.poster_url)
+    default_backdrop_source = str(source_metadata.get("backdrop_url") or "")
+    default_backdrop_url = (
+        media_image_url(media.id, "backdrop", default_backdrop_source)
+        if default_backdrop_source
+        else ""
+    )
     next_release = next_release_payload(entry, source_metadata)
     media_metadata["backdrop_url"] = backdrop_url
     return {
@@ -474,6 +478,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "updated_at": entry.updated_at,
         "release_year": media.release_year,
         "poster_url": poster_url,
+        "default_poster_url": default_poster_url,
         "artwork_point_color": artwork_point_color,
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
@@ -484,6 +489,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         "has_custom_poster": bool(artwork and artwork.poster_revision),
         "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
+        "default_backdrop_url": default_backdrop_url,
         "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
         "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,
@@ -771,6 +777,7 @@ from .api_routes.catalog import (
     clear_search_cache,
     search,
 )
+from .api_routes.discover import discover
 from .api_routes.library import (
     add_to_library,
     library,
@@ -788,6 +795,7 @@ from .api_routes.lists import (
     update_media_list,
 )
 from .api_routes.stats import stats_activity
+from .api_routes.timeline import timeline
 from .api_routes.tracking import (
     adjust_library_progress,
     create_episode_watch,

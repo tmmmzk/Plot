@@ -43,8 +43,17 @@ POSTGRES_PASSWORD=replace-with-a-strong-database-password
 
 키가 필요하면 `openssl rand -hex 32`로 생성할 수 있습니다. `PLOT_CREDENTIAL_SECRET`은 저장된 제공자 자격 증명과 TOTP 비밀값을 복호화하는 데 사용되므로 설치 후 변경하지 말고 안전하게 백업해야 합니다.
 
+이 저장소와 GitHub Container Registry 패키지가 private이므로, 처음 설치하는 서버에서 `read:packages` 권한이 있는 personal access token (classic)으로 한 번 로그인합니다. 토큰은 `.env`에 저장하지 마세요.
+
 ```bash
-docker compose up -d --build
+export CR_PAT=YOUR_GITHUB_TOKEN
+echo "$CR_PAT" | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+unset CR_PAT
+```
+
+```bash
+docker compose pull
+docker compose up -d
 ```
 
 브라우저에서 <http://localhost:8080>을 엽니다. 최초로 가입한 계정이 소유자가 되며, 그 뒤에는 기본적으로 공개 회원가입이 닫힙니다.
@@ -156,9 +165,9 @@ docker compose ps
 # 로그 확인
 docker compose logs -f backend frontend notifications
 
-# 최신 코드 반영
-git pull --ff-only
-docker compose up -d --build
+# 최신 릴리스 반영
+docker compose pull
+docker compose up -d --remove-orphans
 
 # 중지와 재시작
 docker compose stop
@@ -166,6 +175,8 @@ docker compose start
 ```
 
 백엔드 컨테이너가 시작될 때 데이터베이스 마이그레이션과 정적 파일 수집을 자동으로 수행합니다. `docker compose down -v`는 PostgreSQL 볼륨까지 삭제하므로 데이터를 지우려는 경우가 아니면 사용하지 마세요.
+
+PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀌 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 
 ## 캐시 정책
 
@@ -190,10 +201,10 @@ docker compose start
 
 ## 개발과 검사
 
-전체 개발 환경은 Docker Compose로 실행할 수 있습니다. 프론트엔드를 Vite 개발 서버로 실행할 때는 먼저 백엔드 스택을 실행한 뒤 다음 명령을 사용합니다.
+배포용 `docker-compose.yml`은 GHCR에 게시된 릴리스 이미지를 사용합니다. 로컬 소스를 빌드하려면 `docker-compose.dev.yml`을 같이 지정합니다. 프론트엔드를 Vite 개발 서버로 실행할 때는 먼저 백엔드 스택을 실행한 뒤 다음 명령을 사용합니다.
 
 ```bash
-docker compose up -d --build db redis backend notifications
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build db redis backend notifications
 cd frontend
 npm ci
 npm run dev
@@ -230,8 +241,8 @@ npm run build
 
 ```bash
 ./backend/scripts/update-requirements.sh --upgrade
-docker compose build backend
-docker compose run --rm --no-deps --entrypoint python backend manage.py test
+docker compose -f docker-compose.yml -f docker-compose.dev.yml build backend
+docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --no-deps --entrypoint python backend manage.py test
 ```
 
 업데이트 스크립트는 Python 3.12 컨테이너에서 직접·전이 의존성의 버전과 해시를 다시 잠그고, 백엔드 서드파티 고지도 함께 갱신합니다. 일부 의존성만 추가하거나 범위를 조정하면서 나머지 잠금 버전을 유지하려면 `--upgrade` 없이 실행합니다.
@@ -247,7 +258,7 @@ git tag -a v1.0.0 -m "v1.0.0"
 git push origin v1.0.0
 ```
 
-태그 워크플로는 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다.
+태그 워크플로는 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다. Compose는 기본적으로 `latest`를 사용하며, 특정 릴리스로 고정하려면 `.env`의 `PLOT_IMAGE_TAG`를 `0.5.2`처럼 설정합니다.
 
 ## 서드파티 고지
 

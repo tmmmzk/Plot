@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { updatePreferences } from "../../api";
 import { preferencesMutationScope } from "../../lib/preferences";
@@ -18,22 +17,25 @@ import {
 import type { LibrarySummary, MediaType, UserPreferences, UserPreferencesPatch } from "../../types";
 
 import { LibraryViewControls } from "./LibraryViewControls";
+import { LibraryEmptyState } from "./LibraryEmptyState";
 
 export function CategoryScreen({
   library,
   loading,
   mediaType,
+  onOpenDiscover,
   onOpenDetail,
   preferences
 }: {
   library: LibrarySummary[];
   loading: boolean;
   mediaType: MediaType;
+  onOpenDiscover?: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
-  const [sortBy, setSortBy] = useState<LibrarySort>("recent");
+  const sortBy: LibrarySort = preferences.library_sort ?? "recent";
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
   const allOfType = library.filter((item) => (item.library_category || item.media_type) === mediaType);
@@ -58,12 +60,19 @@ export function CategoryScreen({
   return (
     <section className="pageScreen">
       <PageHeading
-        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={setSortBy} />}
+        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={loading ? "라이브러리를 불러오는 중" : duplicateDisplay === "all" && allOfType.length !== uniqueOfType.length ? `${uniqueOfType.length}개 작품 · ${allOfType.length}개 기록` : `${uniqueOfType.length}개 항목`}
         title={getMediaTypeLabel(mediaType)}
       />
       {loading && <PosterShelfSkeleton count={10} layout="grid" showStatusMetadata />}
-      {!loading && !allOfType.length && <Notice>아직 항목이 없습니다</Notice>}
+      {!loading && !allOfType.length && (onOpenDiscover
+        ? <LibraryEmptyState
+            description={`${getMediaTypeLabel(mediaType)} 둘러보기에서 작품을 찾아 라이브러리에 추가해 보세요.`}
+            onOpenDiscover={onOpenDiscover}
+            title={`${getMediaTypeLabel(mediaType)} 라이브러리가 비어 있어요`}
+          />
+        : <Notice>아직 항목이 없습니다</Notice>
+      )}
       {!loading && !!visible.length && grouping === "status" && grouped.map((group) => (
         <PosterShelf
           emptyLabel=""
@@ -73,6 +82,7 @@ export function CategoryScreen({
           loading={false}
           preferences={preferences}
           showDateMetadata
+          showStatusSummary={false}
           title={getStatusLabel(group.status)}
           trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
           onOpenDetail={onOpenDetail}

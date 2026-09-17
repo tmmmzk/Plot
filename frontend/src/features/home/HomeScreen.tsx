@@ -3,7 +3,7 @@ import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { updatePreferences } from "../../api";
+import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api";
 import { preferencesMutationScope } from "../../lib/preferences";
 import {
   dateTime,
@@ -12,20 +12,24 @@ import {
   getHomeSectionLabel
 } from "../../lib/media";
 import { PosterShelf } from "../../components/poster/PosterCards";
-import type { HomeSectionKey, HomeSectionPreference, LibrarySummary, UserPreferences } from "../../types";
-import { IconButton, LoadingSpinner, Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { LibraryEmptyState } from "../library/LibraryEmptyState";
+import type { HomeSectionKey, LibrarySummary, UserPreferences } from "../../types";
+import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
+import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
 export function HomeScreen({
   library,
   loading,
+  onOpenDiscover,
   onOpenDetail,
   preferences,
   seasonLibrary
 }: {
   library: LibrarySummary[];
   loading: boolean;
+  onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   seasonLibrary: LibrarySummary[];
@@ -72,11 +76,16 @@ export function HomeScreen({
   }, [library, sections]);
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
-    mutationFn: (homeSections: HomeSectionPreference[]) => updatePreferences({ home_sections: homeSections }),
+    mutationFn: async ({ background, sections }: HomeLayoutUpdate) => {
+      if (background.kind === "replace") await uploadHomeBackground(background.file);
+      if (background.kind === "remove") await deleteHomeBackground();
+      return updatePreferences({ home_sections: sections });
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["preferences"], updated);
       setCustomizing(false);
-    }
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: ["preferences"] })
   });
 
   return (
@@ -88,7 +97,7 @@ export function HomeScreen({
       {loading && sections.slice(0, 2).map((section, index) => (
         <PosterShelfSkeleton announce={index === 0} count={7} key={section.key} layout="rail" quickProgress title={getHomeSectionLabel(section.key)} />
       ))}
-      {!loading && !library.length && <Notice>아무런 항목도 없어요</Notice>}
+      {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {!loading && !!library.length && sections.map((section) => (
         <PosterShelf
           emptyLabel="항목이 없습니다"
@@ -99,6 +108,7 @@ export function HomeScreen({
           quickProgress
           seasonTrackingsByMedia={seasonTrackingsByMedia}
           showNextRelease={section.key === "in_progress"}
+          showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
           title={getHomeSectionLabel(section.key)}
           onOpenDetail={onOpenDetail}
         />

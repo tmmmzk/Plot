@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "../components/ui/FontAwesomeIcon";
-import { faCalendarDays, faChartSimple, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChartSimple, faClockRotateLeft, faCompass, faGear, faHouse, faListUl } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
@@ -14,15 +14,18 @@ import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } fr
 import { useTheme } from "../lib/theme";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
+const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
 const CategoryScreen = lazy(() => import("../features/library/CategoryScreen").then((module) => ({ default: module.CategoryScreen })));
 const SearchScreen = lazy(() => import("../features/library/SearchScreen").then((module) => ({ default: module.SearchScreen })));
 const TVSeriesScreen = lazy(() => import("../features/library/TVSeriesScreen").then((module) => ({ default: module.TVSeriesScreen })));
 const CatalogDetailScreen = lazy(() => import("../features/detail/CatalogDetailScreen").then((module) => ({ default: module.CatalogDetailScreen })));
 const CalendarScreen = lazy(() => import("../features/calendar/CalendarScreen").then((module) => ({ default: module.CalendarScreen })));
+const TimelineScreen = lazy(() => import("../features/timeline/TimelineScreen").then((module) => ({ default: module.TimelineScreen })));
 const ListsScreen = lazy(() => import("../features/lists/ListsScreen").then((module) => ({ default: module.ListsScreen })));
 const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
+const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 function App() {
   const bootstrapQuery = useQuery<AppBootstrap | null>({
@@ -39,11 +42,11 @@ function App() {
     return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => bootstrapQuery.refetch()} />;
   }
 
-  if (!bootstrapQuery.data) {
+  if (!bootstrapQuery.data || bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.status === 401) {
     return <AuthScreen />;
   }
 
-  return <AuthenticatedApp initialData={bootstrapQuery.data} />;
+  return <AuthenticatedApp key={bootstrapQuery.data.user.id} initialData={bootstrapQuery.data} />;
 }
 
 function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
@@ -166,9 +169,14 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         ? "tv"
       : screen.kind === "search"
         ? screen.mediaType
+        : screen.kind === "discover"
+          ? screen.mediaType
         : mediaTypes.some((type) => type.value === detailMediaType)
           ? (detailMediaType as MediaType)
           : "";
+  const categoryDiscoverMediaType = screen.kind === "category"
+    ? mediaTypes.find((type) => type.value === screen.mediaType)?.value
+    : undefined;
 
   return (
     <div className="appShell">
@@ -179,9 +187,14 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </button>
 
         <nav className="sidebarNav" aria-label="라이브러리">
-          <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "home" })} type="button">
-            <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
-          </button>
+          <div className="sidebarPrimaryNav">
+            <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "home" })} type="button">
+              <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
+            </button>
+            <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
+              <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
+            </button>
+          </div>
           <div className="categoryNav">
             {mediaTypes.map((type) => (
               <div className={type.value === "tv" ? "categoryNavGroup" : undefined} key={type.value}>
@@ -213,6 +226,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
           </button>
           <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "calendar" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
+          </button>
+          <button aria-label="타임라인" className={screen.kind === "timeline" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "timeline" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faClockRotateLeft} /><span className="utilityNavText">타임라인</span></span>
           </button>
           <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => navigate({ kind: "stats" })} type="button">
             <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
@@ -261,15 +277,50 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </div>
         <div className="screenFrame">
           <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
-            {screen.kind === "home" && <HomeScreen library={library} loading={libraryQuery.isLoading} preferences={preferences} seasonLibrary={seasonLibraryEntries} onOpenDetail={openDetail} />}
+            {screen.kind === "not-found" && (
+              <NotFoundScreen
+                posterItems={library}
+                onOpenDetail={openDetail}
+                onOpenCatalog={openCatalog}
+                onBack={() => window.history.back()}
+                onGoHome={() => navigate({ kind: "home" })}
+              />
+            )}
+            {screen.kind === "home" && (
+              <HomeScreen
+                library={library}
+                loading={libraryQuery.isLoading}
+                preferences={preferences}
+                seasonLibrary={seasonLibraryEntries}
+                onOpenDiscover={() => navigate({ kind: "discover", mediaType: "movie" })}
+                onOpenDetail={openDetail}
+              />
+            )}
+            {screen.kind === "discover" && (
+              <DiscoverScreen
+                mediaType={screen.mediaType}
+                onMediaTypeChange={(mediaType) => navigate({ kind: "discover", mediaType })}
+                onOpenCatalog={openCatalog}
+              />
+            )}
             {screen.kind === "category" && (
-              <CategoryScreen library={parentLibraryEntries} loading={libraryQuery.isLoading} mediaType={screen.mediaType} preferences={preferences} onOpenDetail={openDetail} />
+              <CategoryScreen
+                library={parentLibraryEntries}
+                loading={libraryQuery.isLoading}
+                mediaType={screen.mediaType}
+                preferences={preferences}
+                onOpenDiscover={categoryDiscoverMediaType
+                  ? () => navigate({ kind: "discover", mediaType: categoryDiscoverMediaType })
+                  : undefined}
+                onOpenDetail={openDetail}
+              />
             )}
             {screen.kind === "tv-series" && (
               <TVSeriesScreen
                 library={allLibraryEntries}
                 loading={libraryQuery.isLoading}
                 preferences={preferences}
+                onOpenDiscover={() => navigate({ kind: "discover", mediaType: "tv" })}
                 onOpenSeason={(item, season) => navigate({ ...detailScreenForItem(item), season })}
               />
             )}
@@ -314,7 +365,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
               />
             )}
             {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <DetailSkeleton />}
-            {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
+            {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && (
+              <NotFoundScreen
+                kind="library-item"
+                posterItems={library}
+                onOpenDetail={openDetail}
+                onOpenCatalog={openCatalog}
+                onBack={() => window.history.back()}
+                onGoHome={() => navigate({ kind: "home" })}
+              />
+            )}
             {screen.kind === "catalog" && catalogExisting && (
               <DetailScreen
                 entryId={catalogExisting.id}
@@ -348,7 +408,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
                 onOpenDetail={openDetail}
               />
             )}
-            {screen.kind === "stats" && <StatsScreen library={library} onOpenDetail={openDetail} preferences={preferences} trackingEntries={statsTrackingEntries} />}
+            {screen.kind === "timeline" && <TimelineScreen onOpenDetail={openDetail} preferences={preferences} />}
+            {screen.kind === "stats" && <StatsScreen library={library} preferences={preferences} trackingEntries={statsTrackingEntries} />}
             {screen.kind === "settings" && (
               <SettingsScreen
                 activeTab={screen.tab}

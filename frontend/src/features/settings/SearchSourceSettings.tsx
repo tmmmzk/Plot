@@ -33,7 +33,7 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
   return (
     <SettingsSection
       title="검색 소스"
-      description="카테고리별로 검색할 소스를 켜세요. 여러 개를 선택할 수 있고, 전체 검색에도 적용됩니다."
+      description="카테고리 별로 검색 시 사용할 소스를 선택합니다."
     >
       {optionsQuery.isPending && <LoadingSpinner label="검색 소스 불러오는 중" />}
       {optionsQuery.error && <Notice state="error">{optionsQuery.error.message}</Notice>}

@@ -130,16 +130,12 @@ function PosterPickerGrid({
 }
 
 function AddPosterDialog({
-  error,
   onApply,
   onClose,
-  saving,
   selected
 }: {
-  error?: Error | null;
-  onApply: (posters: AuthPoster[]) => Promise<void>;
+  onApply: (posters: AuthPoster[]) => void;
   onClose: () => void;
-  saving: boolean;
   selected: AuthPoster[];
 }) {
   const [source, setSource] = useState<PosterSource>("search");
@@ -176,13 +172,9 @@ function AddPosterDialog({
         : current.length < MAX_AUTH_POSTERS ? [...current, poster] : current;
     });
   };
-  const saveAndClose = async (posters: AuthPoster[]) => {
-    try {
-      await onApply(posters);
-      onClose();
-    } catch {
-      // The mutation error is rendered below and the dialog remains open.
-    }
+  const applyAndClose = (posters: AuthPoster[]) => {
+    onApply(posters);
+    onClose();
   };
 
   return (
@@ -262,23 +254,21 @@ function AddPosterDialog({
         )}
       </div>
 
-      {error && <Notice state="error">{error.message}</Notice>}
       <div className={`authPosterDialogActions${source === "popular" ? " authPosterPopularActions" : ""}`}>
         <span>{selection.length} / {MAX_AUTH_POSTERS}</span>
         <div>
-          <ActionButton data-dialog-close disabled={saving}>취소</ActionButton>
+          <ActionButton data-dialog-close>취소</ActionButton>
           {source === "popular" && (
-            <ActionButton disabled={!allPopularSelectionChanged} loading={saving} onClick={() => saveAndClose(allPopularPosters)}>
-              {saving ? "추가하는 중" : "전체 추가"}
+            <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)}>
+              전체 선택
             </ActionButton>
           )}
           <ActionButton
             disabled={!selectionChanged}
-            loading={saving}
-            onClick={() => saveAndClose(selection)}
+            onClick={() => applyAndClose(selection)}
             variant="primary"
           >
-            {saving ? "저장하는 중" : "선택 항목 적용"}
+            선택 완료
           </ActionButton>
         </div>
       </div>
@@ -320,30 +310,42 @@ export default function AuthPosterSettings() {
   const queryClient = useQueryClient();
   const selectedQuery = useQuery({ queryKey: ["auth-posters", "admin"], queryFn: listAuthPosters });
   const [managing, setManaging] = useState(false);
+  const [draftPosters, setDraftPosters] = useState<AuthPoster[] | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const saveMutation = useMutation({
     mutationFn: updateAuthPosters,
     onSuccess: async (updated) => {
       queryClient.setQueryData(["auth-posters", "admin"], updated);
+      setDraftPosters(null);
+      setManaging(false);
       await queryClient.invalidateQueries({ queryKey: ["auth-posters", "public"] });
     }
   });
-  const posters = selectedQuery.data ?? [];
+  const savedPosters = selectedQuery.data ?? [];
+  const posters = draftPosters ?? savedPosters;
+  const changed = !samePosterList(posters, savedPosters);
 
-  const openAddDialog = () => {
+  const startManaging = () => {
     saveMutation.reset();
+    setDraftPosters(savedPosters.map((poster) => ({ ...poster })));
+    setManaging(true);
+  };
+  const cancelManaging = () => {
+    setDraftPosters(null);
+    setManaging(false);
+    saveMutation.reset();
+  };
+  const openAddDialog = () => {
     setAddDialogOpen(true);
   };
-  const applyPosters = async (nextPosters: AuthPoster[]) => {
-    await saveMutation.mutateAsync(nextPosters);
+  const applyPosters = (nextPosters: AuthPoster[]) => {
+    setDraftPosters(nextPosters);
   };
   const removePoster = (poster: AuthPoster) => {
-    saveMutation.reset();
-    saveMutation.mutate(posters.filter((item) => posterKey(item) !== posterKey(poster)));
+    setDraftPosters(posters.filter((item) => posterKey(item) !== posterKey(poster)));
   };
   const clearPosters = () => {
-    saveMutation.reset();
-    saveMutation.mutate([]);
+    setDraftPosters([]);
   };
 
   return (
@@ -352,14 +354,31 @@ export default function AuthPosterSettings() {
         className="authPosterSettings"
         description="로그인 화면 배경에 사용할 포스터를 선택합니다."
         headingActions={(
-          <ActionButton
-            className="authPosterManageToggle"
-            disabled={selectedQuery.isLoading || !!selectedQuery.error || saveMutation.isPending}
-            onClick={() => setManaging((current) => !current)}
-            size="compact"
-          >
-            {managing ? "완료" : "관리"}
-          </ActionButton>
+          managing ? (
+            <div className="authPosterManageActions">
+              <ActionButton disabled={saveMutation.isPending} onClick={cancelManaging} size="compact">취소</ActionButton>
+              <ActionButton
+                className="authPosterManageToggle"
+                disabled={!changed || saveMutation.isPending}
+                loading={saveMutation.isPending}
+                loadingLabel="저장 중"
+                onClick={() => saveMutation.mutate(posters)}
+                size="compact"
+                variant="primary"
+              >
+                변경 저장
+              </ActionButton>
+            </div>
+          ) : (
+            <ActionButton
+              className="authPosterManageToggle"
+              disabled={selectedQuery.isLoading || !!selectedQuery.error}
+              onClick={startManaging}
+              size="compact"
+            >
+              관리
+            </ActionButton>
+          )
         )}
         title="로그인 배경"
       >
@@ -373,8 +392,8 @@ export default function AuthPosterSettings() {
                   <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
                 </div>
                 <div className="authPosterManageActions">
-                  <ActionButton variant="danger" disabled={!posters.length} loading={saveMutation.isPending} onClick={clearPosters} size="compact">
-                    {saveMutation.isPending ? "저장 중" : "전체 삭제"}
+                  <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
+                    전체 선택 해제
                   </ActionButton>
                   <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
                 </div>
@@ -383,17 +402,15 @@ export default function AuthPosterSettings() {
             {posters.length
               ? <SelectedPosterGrid managing={managing} onRemove={removePoster} pending={saveMutation.isPending} posters={posters} />
               : <p className="authPosterEmpty">선택된 포스터가 없어 기본 배경을 사용합니다.</p>}
-            {saveMutation.error && !addDialogOpen && <Notice state="error">{saveMutation.error.message}</Notice>}
+            {saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}
           </>
         )}
       </SettingsSection>
 
       {addDialogOpen && (
         <AddPosterDialog
-          error={saveMutation.error}
           onApply={applyPosters}
           onClose={() => setAddDialogOpen(false)}
-          saving={saveMutation.isPending}
           selected={posters}
         />
       )}

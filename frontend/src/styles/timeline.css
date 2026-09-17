@@ -1,0 +1,426 @@
+/* Past activity grouped by month and day. */
+
+.timelinePage {
+  gap: 34px;
+}
+
+.timelineRecordsPanel {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.timelineRecordsEmpty {
+  margin: 0;
+}
+.timelineRecordsEmpty {
+  padding: 18px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.timelineActivitySection,
+.timelineActivityGraphPanel {
+  display: grid;
+  min-width: 0;
+}
+
+.timelineActivityGraphPanel,
+.timelineActivityMetrics {
+  padding: 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.timelineActivityGraphPanel {
+  gap: var(--space-2);
+}
+
+.timelineActivityGraphHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.timelineActivityGraphHeader h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.timelineActivityGraphHeader span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.timelineActivityFooter,
+.timelineActivityLegend {
+  display: flex;
+  align-items: center;
+}
+
+.timelineActivityFooter {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.timelineActivityLegend {
+  gap: var(--space-half);
+}
+
+.timelineActivityLoading {
+  display: grid;
+  min-height: 156px;
+  place-items: center;
+}
+
+.timelineActivityScroller {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: var(--space-half);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.timelineActivityGraph {
+  --activity-cell-gap: 3px;
+  --activity-cell-size: 12px;
+  display: grid;
+  width: max-content;
+  grid-template-columns: 30px auto;
+  grid-template-rows: 18px auto;
+  gap: var(--space-half) var(--space-1);
+}
+
+.timelineActivityMonths {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(53, var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.timelineActivityMonths span {
+  overflow: visible;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.timelineActivityWeekdays {
+  display: grid;
+  grid-row: 2;
+  grid-template-rows: repeat(7, var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.timelineActivityWeekdays span {
+  align-content: center;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: var(--activity-cell-size);
+}
+
+.timelineActivityWeeks {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  gap: var(--activity-cell-gap);
+}
+
+.timelineActivityWeek {
+  display: grid;
+  grid-template-rows: repeat(7, var(--activity-cell-size));
+  gap: var(--activity-cell-gap);
+}
+
+.timelineActivityCell {
+  display: block;
+  width: var(--activity-cell-size, 11px);
+  height: var(--activity-cell-size, 11px);
+  border-radius: 3px;
+  background: var(--surface-muted);
+}
+
+.timelineActivityWeeks .timelineActivityCell:not(.isOutside):hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 42%, transparent);
+}
+
+.timelineActivityCell.level1 {
+  background: color-mix(in srgb, var(--success-text) 22%, var(--success-fill));
+}
+
+.timelineActivityCell.level2 {
+  background: color-mix(in srgb, var(--success-text) 42%, var(--success-fill));
+}
+
+.timelineActivityCell.level3 {
+  background: color-mix(in srgb, var(--success-text) 68%, var(--success-fill));
+}
+
+.timelineActivityCell.level4 {
+  background: var(--success-text);
+}
+
+.timelineActivityCell.isOutside {
+  visibility: hidden;
+}
+
+.timelineActivityLegend .timelineActivityCell {
+  --activity-cell-size: 10px;
+}
+
+.timelineActivityMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0 0 12px;
+}
+
+.timelineActivityMetric {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timelineActivityMetric dt {
+  grid-row: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timelineActivityMetric dd {
+  display: flex;
+  grid-row: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+}
+
+.timelineActivityMetric dd strong {
+  overflow: hidden;
+  font-size: clamp(20px, 2.5vw, 26px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timelineActivityMetric dd span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.timelineLoading {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+}
+
+.timelineMonths,
+.timelineMonth,
+.timelineDays,
+.timelineDayRecords {
+  display: grid;
+  min-width: 0;
+}
+
+.timelineMonths {
+  gap: 42px;
+}
+
+.timelineMonth {
+  gap: 20px;
+}
+
+.timelineMonthHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.timelineMonthHeader h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.timelineMonthHeader span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.timelineDays {
+  gap: 18px;
+}
+
+.timelineDay {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.timelineDayHeader {
+  padding-top: 15px;
+}
+
+.timelineDayHeader time {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.timelineDayRecords {
+  gap: 8px;
+}
+
+.timelineAction {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  text-align: left;
+}
+
+.timelineAction:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.timelineAction:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.timelinePoster {
+  display: grid;
+  width: 44px;
+  height: 60px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--panel-soft);
+  object-fit: cover;
+}
+
+.timelinePosterFallback {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.timelineActionCopy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.timelineActionCopy strong,
+.timelineActionTitle,
+.timelineActionMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timelineActionCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.timelineActionTitle {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+
+.timelineActionMeta {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .timelineActivityGraphPanel,
+  .timelineActivityMetrics,
+  .timelineRecordsPanel {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .timelineRecordsPanel {
+    gap: 14px;
+  }
+
+  .timelineActivityMetrics {
+    gap: 12px;
+  }
+
+  .timelineActivityMetric dt {
+    font-size: 11px;
+  }
+
+  .timelineActivityMetric dd strong {
+    font-size: clamp(17px, 5vw, 21px);
+  }
+
+  .timelineMonthHeader {
+    display: grid;
+    gap: 5px;
+  }
+
+  .timelineMonthHeader span {
+    text-align: left;
+  }
+
+  .timelineDay {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .timelineDayHeader {
+    padding-top: 0;
+  }
+}

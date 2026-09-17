@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
+import type { DiscoverMediaType, LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
 
 export type Screen =
   | { kind: "home" }
+  | { kind: "not-found" }
+  | { kind: "discover"; mediaType: DiscoverMediaType }
   | { kind: "category"; mediaType: MediaType }
   | { kind: "tv-series" }
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
@@ -14,10 +16,12 @@ export type Screen =
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
   | { kind: "lists"; listId?: number }
   | { kind: "calendar"; month?: string; view?: CalendarView }
+  | { kind: "timeline" }
   | { kind: "stats" }
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
+const discoverMediaTypes = new Set<DiscoverMediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
 const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
 
 const emptyMetadata: MediaMetadata = {
@@ -55,6 +59,10 @@ function mediaType(value: string | undefined): MediaType | "" {
   return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
 }
 
+function discoverMediaType(value: string | undefined): DiscoverMediaType | "" {
+  return value && discoverMediaTypes.has(value as DiscoverMediaType) ? value as DiscoverMediaType : "";
+}
+
 function decodeSegment(value: string | undefined) {
   if (!value) return "";
   try {
@@ -90,20 +98,27 @@ export function screenFromLocation(): Screen {
 
   const url = new URL(window.location.href);
   const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length === 0 || (parts.length === 1 && (parts[0] === "login" || parts[0] === "register"))) {
+    return { kind: "home" };
+  }
+  if (parts[0] === "discover" && parts.length <= 2) {
+    const type = discoverMediaType(parts[1]);
+    if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
+  }
   if (parts[0] === "tv" && parts[1] === "series" && parts.length === 2) {
     return { kind: "tv-series" };
   }
-  if (parts[0] === "library" && parts[1] === "entry") {
+  if (parts[0] === "library" && parts[1] === "entry" && parts.length === 3) {
     const entryId = Number(parts[2]);
     if (Number.isInteger(entryId) && entryId > 0) return { kind: "detail", entryId };
   }
-  if (parts[0] === "library") {
+  if (parts[0] === "library" && parts.length <= 3) {
     const type = mediaType(parts[1]);
     const slug = decodeSegment(parts[2]);
     if (type && slug) return { kind: "detail", mediaType: type, slug };
     if (type) return { kind: "category", mediaType: type };
   }
-  if (parts[0] === "tv" && parts[2] === "season" && parts[1] && parts[3]) {
+  if (parts[0] === "tv" && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
     return {
       kind: "detail",
       mediaType: "tv",
@@ -111,7 +126,7 @@ export function screenFromLocation(): Screen {
       season: decodeSegment(parts[3])
     };
   }
-  if (parts[0] === "search") {
+  if (parts[0] === "search" && parts.length === 1) {
     const page = Number(url.searchParams.get("page"));
     return {
       kind: "search",
@@ -120,14 +135,15 @@ export function screenFromLocation(): Screen {
       page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
-  if (parts[0] === "lists") {
+  if (parts[0] === "lists" && parts.length <= 2) {
     const listId = Number(parts[1]);
+    if (parts.length === 2 && (!Number.isSafeInteger(listId) || listId <= 0)) return { kind: "not-found" };
     return {
       kind: "lists",
       listId: Number.isSafeInteger(listId) && listId > 0 ? listId : undefined
     };
   }
-  if (parts[0] === "calendar") {
+  if (parts[0] === "calendar" && parts.length === 1) {
     const month = url.searchParams.get("month") ?? "";
     const view = url.searchParams.get("view") ?? "";
     return {
@@ -136,7 +152,7 @@ export function screenFromLocation(): Screen {
       view: view === "grid" || view === "list" ? view : undefined
     };
   }
-  if (parts[0] === "catalog") {
+  if (parts[0] === "catalog" && (parts.length === 4 || parts.length === 5)) {
     const type = mediaType(parts[1]);
     const providerKey = decodeSegment(parts[2]);
     const providerId = decodeSegment(parts[3]);
@@ -166,21 +182,24 @@ export function screenFromLocation(): Screen {
     }
   }
   const rootType = mediaType(parts[0]);
-  if (rootType) {
+  if (rootType && parts.length <= 2) {
     const slug = decodeSegment(parts[1]);
     if (slug) return { kind: "detail", mediaType: rootType, slug };
     return { kind: "category", mediaType: rootType };
   }
-  if (parts[0] === "stats") return { kind: "stats" };
-  if (parts[0] === "settings") {
-    const tab = settingsTabs.has(parts[1] as SettingsTab) ? parts[1] as SettingsTab : "account";
-    return { kind: "settings", tab };
+  if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
+  if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
+  if (parts[0] === "settings" && parts.length <= 2) {
+    if (parts.length === 1) return { kind: "settings", tab: "account" };
+    if (settingsTabs.has(parts[1] as SettingsTab)) return { kind: "settings", tab: parts[1] as SettingsTab };
   }
-  return { kind: "home" };
+  return { kind: "not-found" };
 }
 
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
+  if (screen.kind === "not-found") return "/404";
+  if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
   if (screen.kind === "tv-series") return "/tv/series";
   if (screen.kind === "detail") {
@@ -193,6 +212,7 @@ export function screenPath(screen: Screen) {
     return `/library/entry/${screen.entryId}`;
   }
   if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "timeline") return "/timeline";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {
     const params = new URLSearchParams();

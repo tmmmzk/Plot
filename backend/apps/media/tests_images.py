@@ -633,6 +633,8 @@ class ImageApiPayloadTests(TestCase):
         self.assertAlmostEqual(payload["backdrop_focus_y"], 0.28)
         self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["poster_url"])
         self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["backdrop_url"])
+        self.assertNotIn("/custom/", payload["default_poster_url"])
+        self.assertNotIn("/custom/", payload["default_backdrop_url"])
         self.assertEqual(
             self.client.get("/api/media/library").json()[0]["poster_url"],
             payload["poster_url"],
@@ -712,6 +714,7 @@ class ImageApiPayloadTests(TestCase):
         self.assertTrue(restored_payload["has_custom_backdrop"])
         self.assertNotIn("/custom/", restored_payload["poster_url"])
         self.assertIn("/custom/", restored_payload["backdrop_url"])
+        self.assertEqual(restored_payload["poster_url"], restored_payload["default_poster_url"])
 
         with self.captureOnCommitCallbacks(execute=True):
             restored_backdrop = self.client.delete(
@@ -720,6 +723,7 @@ class ImageApiPayloadTests(TestCase):
             )
         restored_backdrop_payload = restored_backdrop.json()
         self.assertFalse(restored_backdrop_payload["has_custom_backdrop"])
+        self.assertEqual(restored_backdrop_payload["backdrop_url"], restored_backdrop_payload["default_backdrop_url"])
         self.assertEqual(restored_backdrop_payload["backdrop_focus_x"], 0.5)
         self.assertEqual(restored_backdrop_payload["backdrop_focus_y"], 0.5)
         self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())

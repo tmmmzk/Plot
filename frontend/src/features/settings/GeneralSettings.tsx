@@ -20,6 +20,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
 
   return (
     <div className="settingsTabPanel">
+      {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
       <SettingsSection className="displaySettingsSection" title="표시">
         <div className="settingsRows">
           <SettingsSelectRow
@@ -80,7 +81,6 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             ]}
           />
         </div>
-        {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
       </SettingsSection>
       <SearchSourceSettings preferences={preferences} />
       <SettingsSection title="기록">

@@ -386,6 +386,12 @@ def validate_channel_config(
             raise NotificationConfigurationError("Pushbullet 액세스 토큰이 올바르지 않습니다")
         return {"token": token}, "Pushbullet · 모든 기기"
 
+    if provider == NotificationChannel.Provider.APPRISE:
+        service_url = _text(merged, "service_url", 4_096)
+        _validate_apprise_service_url(service_url)
+        service = urlparse(service_url).scheme.lower()
+        return {"service_url": service_url}, _destination_label("Apprise URL", service)
+
     if provider in FRIENDLY_APPRISE_PROVIDERS:
         if set(merged) == {"service_url"}:
             return _legacy_apprise_service_config(provider, merged)
@@ -455,6 +461,8 @@ def public_channel_settings(channel: NotificationChannel) -> dict[str, Any]:
         }
     if channel.provider == NotificationChannel.Provider.PUSHBULLET:
         return {"token_configured": bool(config.get("token"))}
+    if channel.provider == NotificationChannel.Provider.APPRISE:
+        return {"service_url_configured": bool(config.get("service_url"))}
     if channel.provider in FRIENDLY_APPRISE_PROVIDERS:
         if config.get("service_url"):
             return {"service_url_configured": True}
@@ -553,6 +561,10 @@ def build_apprise_url(channel: NotificationChannel) -> str:
     if channel.provider == NotificationChannel.Provider.PUSHBULLET:
         validated, _ = validate_channel_config(channel.provider, config)
         return f"pbul://{quote(validated['token'], safe='')}/?{_apprise_query()}"
+
+    if channel.provider == NotificationChannel.Provider.APPRISE:
+        validated, _ = validate_channel_config(channel.provider, config)
+        return validated["service_url"]
 
     if channel.provider in FRIENDLY_APPRISE_PROVIDERS:
         validated, _ = validate_channel_config(channel.provider, config)

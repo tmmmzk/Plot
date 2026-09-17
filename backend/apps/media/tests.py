@@ -10,10 +10,13 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
+from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
 from apps.providers.search import ProviderSearchResult, ProviderSearchResults, SearchCacheError, search_cache_namespace
 
 from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
+from .tracking import create_tracking_entry
+from .tracking_schemas import TrackingEntryCreateIn
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -1032,6 +1035,43 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         search.assert_not_called()
 
+    def test_discover_rejects_invalid_media_type_before_provider_calls(self):
+        with patch("apps.media.api.discover_media_type") as discover:
+            response = self.client.get("/api/media/discover", {"media_type": "comic"})
+        self.assertEqual(response.status_code, 400)
+        discover.assert_not_called()
+
+    def test_discover_returns_normalized_section_items(self):
+        result = ProviderSearchResult(
+            provider_key="yes24",
+            provider_name="YES24",
+            provider_id="123",
+            media_type="book",
+            title="New Book",
+            subtitle="Writer",
+            year=2026,
+            poster_url="https://example.com/book.jpg",
+            raw={"author": "Writer", "pages": 320},
+        )
+        sections = [DiscoverSection(
+            key="realtime",
+            title="실시간 베스트셀러",
+            items=[result],
+        )]
+        with patch("apps.media.api.discover_media_type", return_value=(sections, [])) as discover:
+            response = self.client.get("/api/media/discover", {"media_type": "book"})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["media_type"], "book")
+        self.assertEqual(payload["sections"][0]["key"], "realtime")
+        self.assertEqual(payload["sections"][0]["items"][0]["metadata"]["page_count"], 320)
+        discover.assert_called_once_with("book", limit=20)
+
+    def test_discover_requires_authentication(self):
+        response = Client().get("/api/media/discover", {"media_type": "movie"})
+        self.assertEqual(response.status_code, 401)
+
     def test_search_results_include_normalized_preview_metadata(self):
         result = ProviderSearchResult(
             provider_key="open-library",
@@ -1403,6 +1443,161 @@ class MediaApiTests(TestCase):
         self.assertEqual(payload["total_count"], 3)
         self.assertEqual(payload["active_days"], 2)
         self.assertEqual(payload["max_count"], 2)
+
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_timeline_combines_episode_watches_tracking_events_and_completion_fallbacks(self):
+        today = timezone.localdate()
+        watched_at = timezone.make_aware(
+            datetime.combine(today, datetime.min.time()),
+            timezone.get_current_timezone(),
+        ) + timedelta(hours=21)
+        tv = MediaItem.objects.create(
+            media_type="tv",
+            title="Timeline Show",
+            primary_provider="tmdb",
+            primary_provider_id="88421",
+            metadata={"progress_unit": "episode", "duration_minutes": 45},
+        )
+        parent = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            status="completed",
+            finished_on=today,
+        )
+        season = TrackingEntry.objects.create(
+            user=self.user,
+            media=tv,
+            parent_entry=parent,
+            season_number=1,
+            season_title="Season One",
+            status="completed",
+            finished_on=today,
+            total=2,
+            progress=2,
+        )
+        EpisodeWatch.objects.create(
+            entry=season,
+            episode_number=2,
+            provider_episode_id="episode-2",
+            watched_at=watched_at,
+        )
+        EpisodeWatch.objects.create(
+            entry=season,
+            episode_number=1,
+            watched_at_unknown=True,
+        )
+        MediaStructureSnapshot.objects.create(
+            media=tv,
+            group_key="1",
+            payload={
+                "kind": "episodes",
+                "items": [{"id": "episode-2", "number": 2, "title": "The Second Day", "duration_minutes": 52}],
+            },
+        )
+        derived_tv_event = TrackingEvent.objects.create(
+            entry=season,
+            kind="progress_changed",
+            payload={"from": 1, "to": 2, "source": "progress_adjustment"},
+        )
+        TrackingEvent.objects.filter(pk=derived_tv_event.pk).update(
+            occurred_at=watched_at + timedelta(hours=1),
+        )
+
+        anime = MediaItem.objects.create(
+            media_type="anime",
+            title="Timeline Anime",
+            primary_provider="anilist",
+            primary_provider_id="99214",
+            metadata={"progress_unit": "episode"},
+        )
+        anime_entry = TrackingEntry.objects.create(
+            user=self.user,
+            media=anime,
+            status="in_progress",
+            progress=4,
+        )
+        anime_event = TrackingEvent.objects.create(
+            entry=anime_entry,
+            kind="progress_changed",
+            payload={"from": 3, "to": 4, "source": "progress_adjustment"},
+        )
+        TrackingEvent.objects.filter(pk=anime_event.pk).update(
+            occurred_at=watched_at - timedelta(hours=1),
+        )
+        self.entry.status = "completed"
+        self.entry.finished_on = today - timedelta(days=1)
+        self.entry.save(update_fields=["status", "finished_on"])
+
+        other_tv = TrackingEntry.objects.create(user=self.other_user, media=tv, season_number=2)
+        EpisodeWatch.objects.create(entry=other_tv, episode_number=1, watched_at=watched_at)
+
+        response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        records = response.json()["records"]
+        self.assertEqual([record["kind"] for record in records], ["episode", "progress_changed", "completed"])
+        episode = records[0]
+        self.assertEqual(episode["entry_id"], season.id)
+        self.assertEqual(episode["occurred_on"], today.isoformat())
+        self.assertEqual(episode["episode_number"], 2)
+        self.assertEqual(episode["episode_title"], "The Second Day")
+        self.assertNotIn("duration_minutes", episode)
+        anime_progress = records[1]
+        self.assertEqual(anime_progress["entry_id"], anime_entry.id)
+        self.assertEqual(anime_progress["media_type"], "anime")
+        self.assertEqual(anime_progress["progress_unit"], "episode")
+        self.assertEqual(anime_progress["episode_number"], 4)
+        self.assertEqual(anime_progress["payload"]["to"], 4)
+        self.assertEqual(records[2]["entry_id"], self.entry.id)
+        self.assertNotIn(f"activity-{derived_tv_event.id}", {record["id"] for record in records})
+        self.assertNotIn(parent.id, {record["entry_id"] for record in records})
+
+        activity = self.client.get("/api/media/stats/activity").json()
+        counts = {day["date"]: day["count"] for day in activity["days"]}
+        self.assertEqual(counts[today.isoformat()], 2)
+        self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
+
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_timeline_keeps_completion_date_for_normally_created_tracking(self):
+        finished_on = timezone.localdate() - timedelta(days=30)
+        media = MediaItem.objects.create(media_type="movie", title="Completed on another day")
+        entry = create_tracking_entry(
+            self.user,
+            media,
+            TrackingEntryCreateIn(status="completed", finished_on=finished_on),
+        )
+
+        response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        records = [record for record in response.json()["records"] if record["entry_id"] == entry.id]
+        self.assertEqual({record["kind"] for record in records}, {"created", "completed"})
+        completion = next(record for record in records if record["kind"] == "completed")
+        self.assertEqual(completion["occurred_on"], finished_on.isoformat())
+        self.assertIsNone(completion["occurred_at"])
+
+        entry.status = TrackingEntry.Status.IN_PROGRESS
+        entry.save(update_fields=["status"])
+        records = self.client.get("/api/media/timeline").json()["records"]
+        self.assertIn(f"completion-{entry.id}", {record["id"] for record in records})
+
+    def test_timeline_returns_all_records_without_pagination(self):
+        events = TrackingEvent.objects.bulk_create([
+            TrackingEvent(
+                entry=self.entry,
+                kind="progress_changed",
+                payload={"from": offset, "to": offset + 1, "source": "patch"},
+            )
+            for offset in range(205)
+        ])
+
+        response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        returned_ids = {record["id"] for record in payload["records"]}
+        self.assertTrue({f"activity-{event.id}" for event in events}.issubset(returned_ids))
+        self.assertNotIn("next_cursor", payload)
 
     def test_progress_adjustment_is_bounded_and_records_effective_delta(self):
         incremented = self.post_json(f"/api/media/library/{self.entry.id}/progress", {"delta": 1})

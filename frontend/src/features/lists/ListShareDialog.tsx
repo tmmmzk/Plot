@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { setListSharing } from "../../api";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice } from "../../components/ui";
+import { ActionButton, FormField, IconButton, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList } from "../../types";
 
@@ -92,10 +92,18 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
           value={url}
           onFocus={(event) => event.currentTarget.select()}
         />
-        <ActionButton className="listShareCopyButton" variant="primary" disabled={mutation.isPending} onClick={() => void copy()}>
-          <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
-          {copied ? "복사됨" : "복사"}
-        </ActionButton>
+        <IconButton
+          className={`listShareCopyButton${copied ? " isCopied" : ""}`}
+          disabled={mutation.isPending}
+          label={copied ? "링크 복사됨" : "공유 링크 복사"}
+          onClick={() => void copy()}
+        >
+          <FontAwesomeIcon
+            className="listShareCopyIcon"
+            icon={copied ? faCheck : faCopy}
+            key={copied ? "copied" : "copy"}
+          />
+        </IconButton>
       </div>}</FormField>}
       {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
       {copyError && <Notice state="error">{copyError}</Notice>}

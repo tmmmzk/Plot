@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { getLibraryStructures, updatePreferences } from "../../api";
@@ -22,20 +22,23 @@ import {
 import type { LibrarySummary, MediaStructure, UserPreferences, UserPreferencesPatch } from "../../types";
 
 import { LibraryViewControls } from "./LibraryViewControls";
+import { LibraryEmptyState } from "./LibraryEmptyState";
 
 export function TVSeriesScreen({
   library,
   loading,
+  onOpenDiscover,
   onOpenSeason,
   preferences
 }: {
   library: LibrarySummary[];
   loading: boolean;
+  onOpenDiscover: () => void;
   onOpenSeason: (item: LibrarySummary, season: string) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
-  const [sortBy, setSortBy] = useState<LibrarySort>("recent");
+  const sortBy: LibrarySort = preferences.library_sort ?? "recent";
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
   const series = useMemo(
@@ -117,13 +120,20 @@ export function TVSeriesScreen({
   return (
     <section className="pageScreen tvSeriesScreen">
       <PageHeading
-        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={setSortBy} />}
+        actions={<LibraryViewControls duplicateDisplay={duplicateDisplay} grouping={grouping} sortBy={sortBy} onDuplicateDisplayChange={(value) => preferenceMutation.mutate({ duplicate_display: value })} onGroupingChange={(value) => preferenceMutation.mutate({ library_grouping: value })} onSortChange={(value) => preferenceMutation.mutate({ library_sort: value })} />}
         subtitle={loadingStructures ? "시리즈 정보를 확인하는 중" : `${visibleSeriesCount}개 작품 · ${seasonCount}개 시즌`}
         title="TV 시리즈"
       />
       {(loading || loadingStructures) && <PosterShelfSkeleton count={10} layout="grid" seasonBadge showStatusMetadata />}
       {structureError && <Notice state="error">{structureError}</Notice>}
-      {!loading && !loadingStructures && !structureError && !visibleSeriesCount && <Notice>표시할 TV 시리즈가 없습니다</Notice>}
+      {!loading && !loadingStructures && !structureError && !series.length && (
+        <LibraryEmptyState
+          description="TV 둘러보기에서 시리즈를 찾아 라이브러리에 추가해 보세요."
+          onOpenDiscover={onOpenDiscover}
+          title="아직 추가한 TV 시리즈가 없어요"
+        />
+      )}
+      {!loading && !loadingStructures && !structureError && !!series.length && !visibleSeriesCount && <Notice>표시할 시즌 정보가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
         <section className="posterShelf" key={section.key}>
           <h2>{section.label}</h2>
@@ -135,6 +145,7 @@ export function TVSeriesScreen({
                 key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
                 preferences={preferences}
                 showStatusIcon={false}
+                showStatusSummary={false}
                 tracking={tracking}
                 trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
                 onOpen={() => onOpenSeason(item, group.id)}
@@ -152,6 +163,7 @@ export function TVSeriesScreen({
               key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
               preferences={preferences}
               showStatusIcon
+              showStatusSummary
               tracking={tracking}
               trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
               onOpen={() => onOpenSeason(item, group.id)}
@@ -169,6 +181,7 @@ function TVSeasonCard({
   onOpen,
   preferences,
   showStatusIcon,
+  showStatusSummary,
   tracking,
   trackingNumber
 }: {
@@ -177,16 +190,19 @@ function TVSeasonCard({
   onOpen: () => void;
   preferences: UserPreferences;
   showStatusIcon: boolean;
+  showStatusSummary: boolean;
   tracking?: LibrarySummary;
   trackingNumber?: number;
 }) {
   const progress = tracking ? getProgressPercent(tracking) : 0;
   const title = `${item.title} · ${group.title}`;
-  const summary = tracking ? getPosterSummaryText(tracking, trackingNumber) : "기록 없음";
+  const summary = tracking
+    ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
+    : showStatusSummary ? "기록 없음" : "";
   const posterDate = tracking ? getPosterDate(tracking, preferences) : group.release_date ? formatLooseDate(group.release_date, preferences) : "";
   return (
     <article className="posterCardSlot">
-      <button aria-label={`${title}: ${summary}`} className="posterCard" onClick={onOpen} type="button">
+      <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">
         <span className="posterArtwork">
           {group.poster_url || item.poster_url
             ? <img alt="" loading="lazy" src={group.poster_url || item.poster_url} />
@@ -196,7 +212,7 @@ function TVSeasonCard({
         </span>
         <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
       </button>
-      <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} trackingNumber={trackingNumber} /> : summary}</span></div>
+      {summary && <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</span></div>}
     </article>
   );
 }

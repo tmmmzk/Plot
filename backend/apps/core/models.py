@@ -50,6 +50,12 @@ class UserPreferences(models.Model):
         LATEST = "latest", "Latest tracking only"
         ALL = "all", "All trackings"
 
+    class LibrarySort(models.TextChoices):
+        RECENT = "recent", "Recently updated"
+        TITLE = "title", "Title"
+        RELEASE = "release", "Release date"
+        PROGRESS = "progress", "Progress"
+
     class RelatedLinkBehavior(models.TextChoices):
         INTERNAL = "internal", "Open inside Plot"
         EXTERNAL = "external", "Open the provider page"
@@ -76,6 +82,11 @@ class UserPreferences(models.Model):
         max_length=10,
         choices=DuplicateDisplay.choices,
         default=DuplicateDisplay.LATEST,
+    )
+    library_sort = models.CharField(
+        max_length=10,
+        choices=LibrarySort.choices,
+        default=LibrarySort.RECENT,
     )
     related_link_behavior = models.CharField(
         max_length=10,

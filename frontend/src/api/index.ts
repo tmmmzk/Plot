@@ -7,6 +7,8 @@ import type {
   CharacterCredit,
   CharacterDetail,
   DataImportResult,
+  DiscoverMediaType,
+  DiscoverResponse,
   EpisodeWatch,
   LibraryItem,
   LibraryStructuresResponse,
@@ -34,6 +36,7 @@ import type {
   SearchCategorySources,
   SearchResult,
   StatsActivity,
+  Timeline,
   TrackingEvent,
   TrackingPatch,
   User,
@@ -58,7 +61,7 @@ export function getMe(): Promise<User> {
 }
 
 export function getAppBootstrap(signal?: AbortSignal): Promise<AppBootstrap> {
-  return apiFetch<AppBootstrap>("/api/bootstrap", { signal });
+  return apiFetch<AppBootstrap>("/api/bootstrap", { signal, cache: "no-store" });
 }
 
 export function login(email: string, password: string): Promise<LoginResult> {
@@ -215,6 +218,10 @@ export function getStatsActivity(): Promise<StatsActivity> {
   return apiFetch<StatsActivity>("/api/media/stats/activity");
 }
 
+export function getTimeline(signal?: AbortSignal): Promise<Timeline> {
+  return apiFetch<Timeline>("/api/media/timeline", { signal });
+}
+
 export function listNotificationChannels(): Promise<NotificationChannel[]> {
   return apiFetch<NotificationChannel[]>("/api/notifications/channels");
 }
@@ -302,6 +309,20 @@ export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> {
 
 export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]> {
   return apiFetch<MediaListSummary[]>("/api/media/lists", { signal });
+}
+
+export function listMediaListMemberships({ mediaId, mediaType, providerId, providerKey }: {
+  mediaId?: number;
+  mediaType?: string;
+  providerId?: string;
+  providerKey?: string;
+}, signal?: AbortSignal): Promise<number[]> {
+  const params = new URLSearchParams();
+  if (mediaId !== undefined) params.set("media_id", String(mediaId));
+  if (providerKey) params.set("provider_key", providerKey);
+  if (providerId) params.set("provider_id", providerId);
+  if (mediaType) params.set("media_type", mediaType);
+  return apiFetch<number[]>(`/api/media/lists/memberships?${params.toString()}`, { signal });
 }
 
 export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> {
@@ -483,6 +504,11 @@ export function searchMedia(query: string, mediaType: MediaType | "", signal?: A
     params.set("media_type", mediaType);
   }
   return apiFetch<SearchResponse>(`/api/media/search?${params.toString()}`, { signal });
+}
+
+export function getDiscover(mediaType: DiscoverMediaType, signal?: AbortSignal): Promise<DiscoverResponse> {
+  const params = new URLSearchParams({ media_type: mediaType });
+  return apiFetch<DiscoverResponse>(`/api/media/discover?${params.toString()}`, { signal });
 }
 
 export function clearSearchCache(): Promise<{ ok: boolean }> {

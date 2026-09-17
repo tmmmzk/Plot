@@ -21,8 +21,6 @@
   min-height: 100dvh;
   padding: 28px 16px 24px;
   background: rgb(var(--chrome-rgb) / 0.84);
-  backdrop-filter: blur(28px) saturate(125%);
-  -webkit-backdrop-filter: blur(28px) saturate(125%);
 }
 
 .brandButton {
@@ -40,12 +38,17 @@
 }
 
 .sidebarNav,
-.categoryNav {
+.categoryNav,
+.sidebarPrimaryNav {
   display: grid;
 }
 
 .sidebarNav {
   gap: 16px;
+}
+
+.sidebarPrimaryNav {
+  gap: 3px;
 }
 
 .sidebarUtilityNav {
@@ -215,6 +218,43 @@
   font-size: 13px;
 }
 
+@media (min-width: 721px) and (max-height: 800px) {
+  .sidebar {
+    padding-block: 20px 16px;
+  }
+
+  .brandButton {
+    margin-bottom: 28px;
+  }
+
+  .sidebarNav {
+    gap: 10px;
+  }
+
+  .categoryNav,
+  .categoryNavGroup,
+  .sidebarPrimaryNav,
+  .sidebarUtilityNav {
+    gap: 1px;
+  }
+
+  .navItem {
+    min-height: 38px;
+  }
+
+  .categoryNav .navSubItem {
+    min-height: 32px;
+  }
+
+  .sidebarUtilityNav {
+    padding-top: 18px;
+  }
+
+  .profileTrigger {
+    min-height: 48px;
+  }
+}
+
 .navBranch {
   width: 10px;
   height: 10px;
@@ -350,6 +390,38 @@
   min-height: 100dvh;
   padding: 104px 48px 72px;
   animation: contentReveal var(--motion-control) var(--ease-ui) both;
+}
+
+.pageScreen:has(> .libraryEmptyState) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.libraryEmptyState {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 0 clamp(24px, 6vh, 56px);
+  text-align: center;
+}
+
+.libraryEmptyCopy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.libraryEmptyCopy strong {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.libraryEmptyCopy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .pageHeading h1 {
@@ -742,6 +814,7 @@
 }
 
 .searchPoster {
+  position: relative;
   display: block;
   width: 100%;
   height: 285px;
@@ -765,9 +838,6 @@
 }
 
 .searchResultTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   width: 100%;
   margin-top: 12px;
   padding: 0;
@@ -777,6 +847,31 @@
   font-size: 15px;
   font-weight: 600;
   text-align: left;
+}
+
+.searchResultTitle > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchResultTitle.is-multiline > span {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.searchCard.is-rail {
+  flex: 0 0 190px;
+  scroll-snap-align: start;
+}
+
+.searchCard.is-rail .searchPoster {
+  height: auto;
+  aspect-ratio: 2 / 3;
 }
 
 .searchResultSummary {

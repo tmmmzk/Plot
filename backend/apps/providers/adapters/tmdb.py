@@ -168,6 +168,64 @@ def popular_tmdb(
     return results[:limit]
 
 
+TMDB_DISCOVER_ENDPOINTS = {
+    ("movie", "trending"): "/trending/movie/week",
+    ("movie", "now_playing"): "/movie/now_playing",
+    ("movie", "upcoming"): "/movie/upcoming",
+    ("tv", "trending"): "/trending/tv/week",
+    ("tv", "on_the_air"): "/tv/on_the_air",
+    ("tv", "popular"): "/tv/popular",
+}
+
+
+def discover_tmdb_section(
+    provider: ProviderConfig,
+    media_type: str,
+    section_key: str,
+    *,
+    limit: int = 20,
+) -> list[ProviderSearchResult]:
+    endpoint = TMDB_DISCOVER_ENDPOINTS.get((media_type, section_key))
+    if not endpoint:
+        raise ProviderSearchError("Unsupported TMDB discovery section")
+
+    api_key, access_token = _tmdb_credentials(provider)
+    headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
+    params: dict[str, Any] = {
+        "language": str(provider.settings.get("locale", "ko-KR")),
+        "page": 1,
+    }
+    if api_key:
+        params["api_key"] = api_key
+    if media_type == "movie" and section_key in {"now_playing", "upcoming"}:
+        params["region"] = str(provider.settings.get("region", "KR"))
+    if media_type == "tv" and section_key == "on_the_air":
+        params["timezone"] = str(provider.settings.get("timezone", "Asia/Seoul"))
+
+    with search_core.client(provider) as http:
+        response = _tmdb_get(
+            http,
+            f"https://api.themoviedb.org/3{endpoint}",
+            params=params,
+            headers=headers,
+        )
+        items = response.json().get("results", [])
+
+    results: list[ProviderSearchResult] = []
+    seen_ids: set[str] = set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or item.get("adult") is True or not item.get("poster_path"):
+            continue
+        result = _tmdb_search_result(provider, media_type, item)
+        if result.provider_id in seen_ids:
+            continue
+        seen_ids.add(result.provider_id)
+        results.append(result)
+        if len(results) >= limit:
+            break
+    return results
+
+
 def _tmdb_auth(provider: ProviderConfig) -> tuple[dict[str, str], dict[str, Any]]:
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key")

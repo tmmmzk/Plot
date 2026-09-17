@@ -57,6 +57,7 @@ type ChannelDraft = {
   target: string;
   eventName: string;
   roomId: string;
+  serviceUrl: string;
 };
 
 type ConnectionField = {
@@ -75,6 +76,7 @@ type ProviderConnectionConfiguration = {
 };
 
 type ScheduleDraft = {
+  enabled: boolean;
   deliveryMode: NotificationDeliveryMode;
   leadMinutes: number;
   digestTime: string;
@@ -111,7 +113,8 @@ const providerOptions: Array<[NotificationProvider, string]> = [
   ["rocket-chat", "Rocket.Chat"],
   ["synology-chat", "Synology Chat"],
   ["webex", "Webex"],
-  ["email", "이메일"]
+  ["email", "이메일"],
+  ["apprise", "Apprise URL"]
 ];
 
 const providerConnectionConfigurations: Partial<Record<NotificationProvider, ProviderConnectionConfiguration>> = {
@@ -173,6 +176,16 @@ const providerConnectionConfigurations: Partial<Record<NotificationProvider, Pro
       { draftKey: "accessToken", configKey: "token", label: "설정 키", type: "password" }
     ]],
     setupUrl: "https://appriseit.com/services/apprise_api/"
+  },
+  apprise: {
+    rows: [[{
+      draftKey: "serviceUrl",
+      configKey: "service_url",
+      label: "Apprise URL",
+      placeholder: "예: discord://…",
+      type: "text"
+    }]],
+    setupUrl: "https://appriseit.com/services/"
   },
   bark: {
     defaults: { serverUrl: "https://api.day.app" },
@@ -259,7 +272,8 @@ function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelD
     toEmail: "",
     target: "",
     eventName: "",
-    roomId: ""
+    roomId: "",
+    serviceUrl: ""
   };
   return { ...draft, ...providerConnectionConfigurations[provider]?.defaults };
 }
@@ -293,8 +307,9 @@ function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDr
   );
 }
 
-function scheduleDraft(rule: NotificationRule): ScheduleDraft {
+function scheduleDraft(channel: NotificationChannel, rule: NotificationRule): ScheduleDraft {
   return {
+    enabled: channel.enabled && rule.enabled,
     deliveryMode: rule.delivery_mode,
     leadMinutes: rule.lead_minutes,
     digestTime: rule.digest_time.slice(0, 5),
@@ -308,12 +323,22 @@ function scheduleDraftIsComplete(draft: ScheduleDraft) {
 
 function schedulePatch(draft: ScheduleDraft): NotificationRulePatch {
   return {
+    enabled: draft.enabled,
     delivery_mode: draft.deliveryMode,
     lead_minutes: draft.leadMinutes,
     digest_time: draft.digestTime,
     digest_days_ahead: 0,
     excluded_media_ids: draft.excludedMediaIds
   };
+}
+
+function sameSchedule(left: ScheduleDraft, right: ScheduleDraft) {
+  return left.enabled === right.enabled
+    && left.deliveryMode === right.deliveryMode
+    && left.leadMinutes === right.leadMinutes
+    && left.digestTime === right.digestTime
+    && left.excludedMediaIds.length === right.excludedMediaIds.length
+    && left.excludedMediaIds.every((mediaId, index) => mediaId === right.excludedMediaIds[index]);
 }
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {
@@ -358,30 +383,27 @@ export default function NotificationSettings() {
       showToast("알림 채널을 추가했습니다");
     }
   });
-  const toggleMutation = useMutation({
-    mutationFn: ({ channelId, enabled, ruleId }: { channelId: number; enabled: boolean; ruleId?: number }) =>
-      setNotificationEnabled(channelId, enabled, ruleId),
-    onError: (error) => showToast(error.message || "알림 상태를 저장하지 못했습니다", "error"),
-    onSettled: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["notification-channels"] }),
-      queryClient.invalidateQueries({ queryKey: ["notification-rules"] })
-    ]),
-    onSuccess: ({ channel, rule }) => {
-      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, channel));
-      if (rule) queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
-    }
-  });
   const saveMutation = useMutation({
-    mutationFn: ({ ruleId, rulePatch }: {
+    mutationFn: async ({ channelId, enabled, ruleId, rulePatch }: {
       channelId: number;
+      enabled: boolean;
       ruleId: number;
       rulePatch: NotificationRulePatch;
-    }) => updateNotificationRule(ruleId, rulePatch),
-    onSuccess: (rule) => {
+    }) => {
+      const enabledResult = await setNotificationEnabled(channelId, enabled, ruleId);
+      const rule = await updateNotificationRule(ruleId, rulePatch);
+      return { channel: enabledResult.channel, rule };
+    },
+    onSuccess: ({ channel, rule }) => {
+      queryClient.setQueryData<NotificationChannel[]>(["notification-channels"], (channels) => replaceChannel(channels, channel));
       queryClient.setQueryData<NotificationRule[]>(["notification-rules"], (rules) => replaceRule(rules, rule));
       setSelectedChannelId(null);
       showToast("알림 설정을 저장했습니다");
-    }
+    },
+    onError: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["notification-channels"] }),
+      queryClient.invalidateQueries({ queryKey: ["notification-rules"] })
+    ])
   });
   const testMutation = useMutation({
     mutationFn: testNotificationChannel,
@@ -483,15 +505,18 @@ export default function NotificationSettings() {
           saveError={saveMutation.variables?.channelId === selectedChannel.id ? saveMutation.error : null}
           savePending={saveMutation.isPending && saveMutation.variables?.channelId === selectedChannel.id}
           testPending={testMutation.isPending && testMutation.variables === selectedChannel.id}
-          togglePending={toggleMutation.isPending && toggleMutation.variables?.channelId === selectedChannel.id}
           onClose={() => setSelectedChannelId(null)}
           onDelete={() => deleteChannelMutation.mutate(selectedChannel.id)}
           onSave={(rulePatch) => {
             if (!selectedRule) return;
-            saveMutation.mutate({ channelId: selectedChannel.id, ruleId: selectedRule.id, rulePatch });
+            saveMutation.mutate({
+              channelId: selectedChannel.id,
+              enabled: rulePatch.enabled ?? selectedChannel.enabled,
+              ruleId: selectedRule.id,
+              rulePatch
+            });
           }}
           onTest={() => testMutation.mutate(selectedChannel.id)}
-          onToggle={(enabled) => toggleMutation.mutate({ channelId: selectedChannel.id, enabled, ruleId: selectedRule?.id })}
         />
       )}
     </div>
@@ -661,12 +686,10 @@ function NotificationChannelDialog({
   onDelete,
   onSave,
   onTest,
-  onToggle,
   rule,
   saveError,
   savePending,
-  testPending,
-  togglePending
+  testPending
 }: {
   channel: NotificationChannel;
   deleteError: Error | null;
@@ -676,20 +699,19 @@ function NotificationChannelDialog({
   onDelete: () => void;
   onSave: (rulePatch: NotificationRulePatch) => void;
   onTest: () => void;
-  onToggle: (enabled: boolean) => void;
   rule?: NotificationRule;
   saveError: Error | null;
   savePending: boolean;
   testPending: boolean;
-  togglePending: boolean;
 }) {
-  const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? scheduleDraft(rule) : null);
+  const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? scheduleDraft(channel, rule) : null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => {
-    setSchedule(rule ? scheduleDraft(rule) : null);
+    setSchedule(rule ? scheduleDraft(channel, rule) : null);
     setConfirmingDelete(false);
   }, [channel.id, rule]);
-  const pending = deletePending || savePending || testPending || togglePending;
+  const pending = deletePending || savePending || testPending;
+  const changed = Boolean(schedule && rule && !sameSchedule(schedule, scheduleDraft(channel, rule)));
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
@@ -718,13 +740,13 @@ function NotificationChannelDialog({
           <div className="notificationDialogIdentity">
             <div>
               <strong>{channel.name}</strong>
-              <span>{channel.provider_label} · {channelDestinationIdentifier(channel)}</span>
+              <span>{channelDestinationIdentifier(channel)}</span>
             </div>
             <Switch
-              checked={channel.enabled && (rule?.enabled ?? true)}
+              checked={schedule?.enabled ?? false}
               disabled={pending || !rule}
               label={`${channel.name} 활성화`}
-              onChange={(event) => onToggle(event.target.checked)}
+              onChange={(event) => setSchedule((current) => current ? { ...current, enabled: event.target.checked } : current)}
             />
           </div>
           {schedule ? (
@@ -740,11 +762,12 @@ function NotificationChannelDialog({
             <FontAwesomeIcon icon={faTrashCan} />삭제
           </ActionButton>
           <div>
+            <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
             <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">
               <FontAwesomeIcon icon={faPaperPlane} />테스트
             </ActionButton>
-            <ActionButton variant="primary" disabled={pending || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
-              <FontAwesomeIcon icon={faFloppyDisk} />저장
+            <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">
+              <FontAwesomeIcon icon={faFloppyDisk} />변경 저장
             </ActionButton>
           </div>
         </div>
