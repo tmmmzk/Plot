@@ -145,6 +145,7 @@ export function TVSeriesScreen({
                 key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
                 preferences={preferences}
                 showStatusIcon={false}
+                showStatusSummary={false}
                 tracking={tracking}
                 trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
                 onOpen={() => onOpenSeason(item, group.id)}
@@ -162,6 +163,7 @@ export function TVSeriesScreen({
               key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
               preferences={preferences}
               showStatusIcon
+              showStatusSummary
               tracking={tracking}
               trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
               onOpen={() => onOpenSeason(item, group.id)}
@@ -179,6 +181,7 @@ function TVSeasonCard({
   onOpen,
   preferences,
   showStatusIcon,
+  showStatusSummary,
   tracking,
   trackingNumber
 }: {
@@ -187,16 +190,19 @@ function TVSeasonCard({
   onOpen: () => void;
   preferences: UserPreferences;
   showStatusIcon: boolean;
+  showStatusSummary: boolean;
   tracking?: LibrarySummary;
   trackingNumber?: number;
 }) {
   const progress = tracking ? getProgressPercent(tracking) : 0;
   const title = `${item.title} · ${group.title}`;
-  const summary = tracking ? getPosterSummaryText(tracking, trackingNumber) : "기록 없음";
+  const summary = tracking
+    ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
+    : showStatusSummary ? "기록 없음" : "";
   const posterDate = tracking ? getPosterDate(tracking, preferences) : group.release_date ? formatLooseDate(group.release_date, preferences) : "";
   return (
     <article className="posterCardSlot">
-      <button aria-label={`${title}: ${summary}`} className="posterCard" onClick={onOpen} type="button">
+      <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">
         <span className="posterArtwork">
           {group.poster_url || item.poster_url
             ? <img alt="" loading="lazy" src={group.poster_url || item.poster_url} />
@@ -206,7 +212,7 @@ function TVSeasonCard({
         </span>
         <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
       </button>
-      <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} trackingNumber={trackingNumber} /> : summary}</span></div>
+      {summary && <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</span></div>}
     </article>
   );
 }

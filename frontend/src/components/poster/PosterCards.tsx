@@ -7,16 +7,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { adjustLibraryProgress } from "../../api";
 import {
-  formatHours,
   getMediaTypeLabel,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
   getProgressUnit,
-  getShortProgress,
   getStatusIcon,
-  getStatusLabel,
-  statusLabels
+  getStatusLabel
 } from "../../lib/media";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibrarySummary, UserPreferences } from "../../types";
@@ -45,6 +42,7 @@ export function PosterShelf({
   showNextRelease = false,
   showDateMetadata = false,
   showStatusIcon = false,
+  showStatusSummary = true,
   trackingNumbers
 }: {
   title: string;
@@ -59,6 +57,7 @@ export function PosterShelf({
   showNextRelease?: boolean;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
+  showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
 }) {
   if (loading) {
@@ -79,11 +78,11 @@ export function PosterShelf({
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
         layout === "grid"
-          ? <PosterGrid items={items} preferences={preferences} seasonTrackingsByMedia={seasonTrackingsByMedia} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
+          ? <PosterGrid items={items} preferences={preferences} seasonTrackingsByMedia={seasonTrackingsByMedia} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
               <DragScrollRail className="posterRail" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
@@ -99,6 +98,7 @@ export function PosterGrid({
   seasonTrackingsByMedia,
   showDateMetadata = true,
   showStatusIcon = true,
+  showStatusSummary = true,
   trackingNumbers
 }: {
   items: LibrarySummary[];
@@ -107,6 +107,7 @@ export function PosterGrid({
   seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
+  showStatusSummary?: boolean;
   trackingNumbers?: Map<number, number>;
 }) {
   return (
@@ -120,6 +121,7 @@ export function PosterGrid({
           seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)}
           showDateMetadata={showDateMetadata}
           showStatusIcon={showStatusIcon}
+          showStatusSummary={showStatusSummary}
           trackingNumber={trackingNumbers?.get(item.id)}
           onOpen={() => onOpenDetail(item.id)}
         />
@@ -160,6 +162,7 @@ export function PosterCard({
   showDateMetadata,
   showNextRelease = false,
   showStatusIcon,
+  showStatusSummary,
   trackingNumber
 }: {
   item: LibrarySummary;
@@ -170,6 +173,7 @@ export function PosterCard({
   showDateMetadata: boolean;
   showNextRelease?: boolean;
   showStatusIcon: boolean;
+  showStatusSummary: boolean;
   trackingNumber?: number;
 }) {
   const queryClient = useQueryClient();
@@ -184,7 +188,7 @@ export function PosterCard({
     }
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
-  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress });
+  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary });
   const nextReleaseText = showNextRelease && item.next_release
     ? formatNextReleaseText(item.next_release, preferences)
     : "";
@@ -196,7 +200,7 @@ export function PosterCard({
   return (
     <article className="posterCardSlot">
       <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)} onOpen={onOpen}
-        label={`${item.title}: ${summaryText}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+        label={`${item.title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
         badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
       >
           {nextReleaseText ? (
@@ -215,39 +219,41 @@ export function PosterCard({
             </span>
           )}
       </PosterButton>
-      <div
-        aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
-        className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
-        role={showQuickProgress ? "group" : undefined}
-      >
-        {showQuickProgress && (
-          <button
-            aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
-            aria-label={`${item.title} 진행량 1 감소`}
-            className="posterQuickProgress"
-            disabled={progressMutation.isPending || item.progress <= 0}
-            onClick={() => progressMutation.mutate(-1)}
-            type="button"
-          >
-            {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
-          </button>
-        )}
-        <span className="posterSummary">
-          {showQuickProgress ? <PosterProgressValue item={item} /> : <PosterTrackingSummary item={item} trackingNumber={trackingNumber} />}
-        </span>
-        {showQuickProgress && (
-          <button
-            aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
-            aria-label={`${item.title} 진행량 1 증가`}
-            className="posterQuickProgress"
-            disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)}
-            onClick={() => progressMutation.mutate(1)}
-            type="button"
-          >
-            {progressMutation.isPending && progressMutation.variables === 1 ? <LoadingSpinner /> : "+"}
-          </button>
-        )}
-      </div>
+      {(showQuickProgress || summaryText) && (
+        <div
+          aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
+          className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
+          role={showQuickProgress ? "group" : undefined}
+        >
+          {showQuickProgress && (
+            <button
+              aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
+              aria-label={`${item.title} 진행량 1 감소`}
+              className="posterQuickProgress"
+              disabled={progressMutation.isPending || item.progress <= 0}
+              onClick={() => progressMutation.mutate(-1)}
+              type="button"
+            >
+              {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
+            </button>
+          )}
+          <span className="posterSummary">
+            {showQuickProgress ? <PosterProgressValue item={item} /> : <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />}
+          </span>
+          {showQuickProgress && (
+            <button
+              aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
+              aria-label={`${item.title} 진행량 1 증가`}
+              className="posterQuickProgress"
+              disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)}
+              onClick={() => progressMutation.mutate(1)}
+              type="button"
+            >
+              {progressMutation.isPending && progressMutation.variables === 1 ? <LoadingSpinner /> : "+"}
+            </button>
+          )}
+        </div>
+      )}
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
   );
@@ -282,15 +288,12 @@ export function PosterCardTitle({ badge, title }: { badge?: string; title: strin
   );
 }
 
-export function PosterTrackingSummary({ item, trackingNumber }: { item: LibrarySummary; trackingNumber?: number }) {
-  const completedPlaytime = item.media_type === "game" && item.progress > 0 ? ` · ${formatHours(item.progress)}` : "";
+export function PosterTrackingSummary({ item, showStatus = true, trackingNumber }: { item: LibrarySummary; showStatus?: boolean; trackingNumber?: number }) {
+  const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: false, includeStatus: showStatus });
   return (
     <>
-      {item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1 && <>{trackingNumber}회차 · </>}
-      {item.status === "completed"
-        ? <>{statusLabels.completed}{completedPlaytime}</>
-        : getShortProgress(item)}
-      {item.score !== null && <> · <FontAwesomeIcon icon={faStar} /> {item.score}</>}
+      {summaryText}
+      {item.score !== null && <>{summaryText && " · "}<FontAwesomeIcon icon={faStar} /> {item.score}</>}
     </>
   );
 }

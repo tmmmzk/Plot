@@ -82,6 +82,7 @@ export function CategoryScreen({
           loading={false}
           preferences={preferences}
           showDateMetadata
+          showStatusSummary={false}
           title={getStatusLabel(group.status)}
           trackingNumbers={duplicateDisplay === "all" ? trackingNumbers : undefined}
           onOpenDetail={onOpenDetail}

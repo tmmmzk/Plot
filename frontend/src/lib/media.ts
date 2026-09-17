@@ -428,15 +428,22 @@ export function getSeasonTrackingSummary(item: LibrarySummary) {
   return `${status} · ${getRecordProgressText(item)}`;
 }
 
-export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number, { includeScore = true }: { includeScore?: boolean } = {}) {
-  const trackingPrefix = item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1
-    ? `${trackingNumber}회차 · `
-    : "";
-  const completedPlaytime = item.status === "completed" && item.media_type === "game" && item.progress > 0
-    ? ` · ${formatHours(item.progress)}`
-    : "";
-  const score = includeScore && item.score !== null ? ` · ${item.score}점` : "";
-  return `${trackingPrefix}${getShortProgress(item)}${completedPlaytime}${score}`;
+export function getPosterSummaryText(
+  item: LibrarySummary,
+  trackingNumber?: number,
+  { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}
+) {
+  const parts: string[] = [];
+  if (item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1) {
+    parts.push(`${trackingNumber}회차`);
+  }
+  const progress = getShortProgress(item, { includeStatus });
+  if (progress) parts.push(progress);
+  if (item.status === "completed" && item.media_type === "game" && item.progress > 0) {
+    parts.push(formatHours(item.progress));
+  }
+  if (includeScore && item.score !== null) parts.push(`${item.score}점`);
+  return parts.join(" · ");
 }
 
 export function getRecordSectionLabel(mediaType: string) {
@@ -445,11 +452,11 @@ export function getRecordSectionLabel(mediaType: string) {
   return "시청 기록";
 }
 
-export function getShortProgress(item: LibrarySummary) {
+export function getShortProgress(item: LibrarySummary, { includeStatus = true }: { includeStatus?: boolean } = {}) {
   const status = getStatusLabel(item.status);
-  if (item.status === "planned" || item.status === "completed" || item.progress <= 0) return status;
+  if (item.status === "planned" || item.status === "completed" || item.progress <= 0) return includeStatus ? status : "";
   const progress = getProgressText(item);
-  if (item.status === "paused" || item.status === "dropped") return `${status} · ${progress}`;
+  if (item.status === "paused" || item.status === "dropped") return includeStatus ? `${status} · ${progress}` : progress;
   return progress;
 }
 
