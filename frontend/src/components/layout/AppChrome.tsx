@@ -1,26 +1,21 @@
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faArrowRightFromBracket, faChevronRight, faMagnifyingGlass, faUser } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import { logout } from "../../api";
 import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
-import { navigateToAuth } from "../../app/routing";
+import { completeAuthTransition } from "../../lib/authSession";
 import type { MediaType } from "../../types";
 import { LoadingSpinner } from "../ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
-  const queryClient = useQueryClient();
   const [menuMounted, setMenuMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const logoutMutation = useMutation({
     mutationFn: logout,
-    onSuccess: () => {
-      queryClient.setQueryData(["bootstrap"], null);
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "bootstrap" });
-      navigateToAuth("login", true);
-    }
+    onSuccess: () => completeAuthTransition("/login")
   });
 
   useEffect(() => {

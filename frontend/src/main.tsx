@@ -6,6 +6,7 @@ import App from "./app/App";
 import { LoadingSpinner } from "./components/ui";
 import { ApiError } from "./api";
 import { removeLegacyImageCacheWorker } from "./lib/cache";
+import { installAuthSessionSync } from "./lib/authSession";
 import { ToastProvider } from "./components/feedback/Toast";
 import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
 import "./styles.css";
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 });
 
 removeLegacyImageCacheWorker();
+installAuthSessionSync();
 const sharedListMatch = window.location.pathname.match(/^\/shared\/lists\/([^/]+)\/?$/);
 const SharedListScreen = React.lazy(() => import("./features/lists/SharedListScreen"));
 

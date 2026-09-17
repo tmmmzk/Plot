@@ -1,0 +1,77 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
+
+function setup(storageAvailable = true) {
+  const navigations = [], markers = [], listeners = {};
+  const window = {
+    localStorage: { setItem: (...args) => {
+      if (!storageAvailable) throw new Error('Storage blocked');
+      markers.push(args);
+    } },
+    location: { replace: path => navigations.push(path), reload: () => navigations.push('reload') },
+    addEventListener: (name, listener) => { listeners[name] = listener; },
+  };
+  const session = loadSource('src/lib/authSession.ts', { window });
+  return { session, navigations, markers, listeners };
+}
+
+const jsx = (type, props) => ({ type, props });
+const runtime = {
+  'react/jsx-runtime': { jsx, jsxs: jsx },
+  react: {
+    useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
+    useRef: current => ({ current }),
+    useEffect: () => {},
+    lazy: () => () => null,
+  },
+};
+
+test('logout and every completed login start a new document even with storage blocked', () => {
+  for (const storageAvailable of [true, false]) {
+    const { session, navigations } = setup(storageAvailable);
+    const mutations = [];
+    const imports = {
+      ...runtime,
+      '../../lib/authSession': session,
+      '@tanstack/react-query': {
+        useMutation: options => { mutations.push(options); return {}; },
+        useQuery: () => ({ data: { registration_open: true } }),
+      },
+      '../../app/routing': { authModeFromLocation: () => 'login' },
+    };
+    loadSource('src/components/layout/AppChrome.tsx', {}, imports).SidebarProfile({ username: 'A', avatar: '' });
+    mutations.shift().onSuccess();
+    loadSource('src/features/auth/AuthScreen.tsx', {}, imports).AuthScreen();
+    mutations[0].onSuccess({ requires_two_factor: true });
+    assert.deepEqual(navigations, ['/login']);
+    for (const mutation of mutations) mutation.onSuccess({ id: 2, username: 'B' });
+    assert.deepEqual(navigations, ['/login', '/', '/', '/']);
+  }
+});
+
+test('other tabs and restored documents reload without broadcasting again', () => {
+  const { session, navigations, markers, listeners } = setup();
+  session.installAuthSessionSync();
+  session.completeAuthTransition('/login');
+  listeners.storage({ key: 'unrelated-setting' });
+  listeners.pageshow({ persisted: false });
+  assert.deepEqual(navigations, ['/login']);
+  listeners.storage({ key: markers[0][0] });
+  listeners.pageshow({ persisted: true });
+  assert.deepEqual(navigations, ['/login', 'reload', 'reload']);
+  assert.equal(markers.length, 1);
+});
+
+test('an unauthorized bootstrap cannot render cached account data', () => {
+  class ApiError extends Error { constructor(status) { super(); this.status = status; } }
+  const AuthScreen = () => null;
+  const App = loadSource('src/app/App.tsx', {}, {
+    ...runtime,
+    '@tanstack/react-query': { useQuery: () => ({ data: { user: { id: 1 } }, error: new ApiError(401) }) },
+    '../api': { ApiError },
+    '../lib/theme': { useTheme: () => {} },
+    '../features/auth/AuthScreen': { AuthScreen },
+  }).default;
+  assert.equal(App().type, AuthScreen);
+});

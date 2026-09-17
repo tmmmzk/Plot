@@ -61,7 +61,7 @@ export function getMe(): Promise<User> {
 }
 
 export function getAppBootstrap(signal?: AbortSignal): Promise<AppBootstrap> {
-  return apiFetch<AppBootstrap>("/api/bootstrap", { signal });
+  return apiFetch<AppBootstrap>("/api/bootstrap", { signal, cache: "no-store" });
 }
 
 export function login(email: string, password: string): Promise<LoginResult> {

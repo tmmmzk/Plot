@@ -41,11 +41,11 @@ function App() {
     return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => bootstrapQuery.refetch()} />;
   }
 
-  if (!bootstrapQuery.data) {
+  if (!bootstrapQuery.data || bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.status === 401) {
     return <AuthScreen />;
   }
 
-  return <AuthenticatedApp initialData={bootstrapQuery.data} />;
+  return <AuthenticatedApp key={bootstrapQuery.data.user.id} initialData={bootstrapQuery.data} />;
 }
 
 function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
