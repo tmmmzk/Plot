@@ -4,6 +4,19 @@
   gap: 24px;
 }
 
+.listDialogLoading,
+.listPickerLoading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 22px;
+}
+
+.listDialogLoading {
+  flex: 1;
+  min-height: 180px;
+}
+
 .sharedListPage {
   width: 100%;
   max-width: 1104px;
@@ -325,6 +338,10 @@ button.listCoverCard.hasCover:hover::after {
   scrollbar-gutter: stable;
   align-content: start;
   padding: 4px;
+}
+
+.listItemsDialog .listPickerLoading {
+  align-content: center;
 }
 
 .listManageInline {

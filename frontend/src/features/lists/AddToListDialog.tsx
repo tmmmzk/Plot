@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists } from "../../api";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList, MediaListSummary, SearchResult } from "../../types";
 
@@ -58,7 +58,7 @@ export function AddToListDialog({ onClose, target }: {
 
   return (
     <DialogFrame className="addToListDialog" closeDisabled={addMutation.isPending} onClose={onClose} title="리스트에 추가">
-      {loading && <Notice state="loading">리스트를 불러오는 중입니다</Notice>}
+      {loading && <div className="listDialogLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>}
       {loadError && (
         <>
           <Notice state="error">{loadError.message}</Notice>

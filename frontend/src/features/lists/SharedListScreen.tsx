@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
-import { ActionButton, Notice, PageHeading } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { PosterCardTitle } from "../../components/poster/PosterCards";
 import { getMediaTypeLabel } from "../../lib/media";
 
@@ -35,8 +35,10 @@ export default function SharedListScreen({ token }: { token: string }) {
     document.title = `${query.data.title} · Plot`;
     return () => { document.title = previousTitle; };
   }, [query.data]);
+  if (query.isPending) {
+    return <main className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></main>;
+  }
   return <main className="sharedListPage pageScreen">
-    {query.isPending && <Notice state="loading">리스트를 불러오는 중입니다</Notice>}
     {query.error && <><Notice state="error">공유가 중단되었거나 리스트를 불러올 수 없습니다.</Notice><ActionButton onClick={() => void query.refetch()}>다시 시도</ActionButton></>}
     {query.data && !query.error && <>
       <div className="sharedListHeading">

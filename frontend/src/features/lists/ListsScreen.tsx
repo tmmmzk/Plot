@@ -35,7 +35,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { PosterButton } from "../../components/poster/PosterCards";
-import { ActionButton, FormField, IconButton, Notice, PageHeading, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
+import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeading, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { artworkSelectionError } from "../../lib/artwork";
@@ -166,8 +166,8 @@ export function ListsScreen({
     onNavigate();
   };
 
-  if (listId && detailQuery.isPending) {
-    return <section className="pageScreen"><Notice state="loading">리스트를 불러오는 중입니다</Notice></section>;
+  if (listId ? detailQuery.isPending : listsQuery.isPending) {
+    return <div className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>;
   }
 
   if (listId && !selectedList) {
@@ -241,7 +241,6 @@ export function ListsScreen({
             actions={<ActionButton variant="primary" onClick={() => { createMutation.reset(); setEditorTarget("new"); }}><FontAwesomeIcon icon={faPlus} /> 새 리스트</ActionButton>}
             title="리스트"
           />
-          {listsQuery.isPending && <Notice state="loading">리스트를 불러오는 중입니다</Notice>}
           {listsQuery.error && <Notice state="error">{listsQuery.error.message}</Notice>}
           {!listsQuery.isPending && !listsQuery.error && lists.length === 0 && (
             <Notice>
@@ -466,22 +465,27 @@ function AddListItemsDialog({
       {source === "library" ? (
         <div className="listPickerBody">
           <input aria-label="라이브러리 작품 검색" autoFocus className="formControl" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
-          {loadingLibrary && <Notice state="loading">라이브러리를 불러오는 중입니다</Notice>}
-          {!loadingLibrary && !filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
-          <div className="posterGrid listPickerScroll">
-            {filteredLibrary.map((item) => (
-              <MediaPickerItem
-                added={currentMediaIds.has(item.media_id)}
-                key={item.media_id}
-                meta={[item.release_year, getMediaTypeLabel(item.library_category || item.media_type)].filter(Boolean).join(" · ")}
-                pending={pendingKey === `media:${item.media_id}`}
-                disabled={!!pendingKey}
-                posterUrl={item.poster_url}
-                title={item.title}
-                onAdd={() => onAddLibrary(item.media_id)}
-              />
-            ))}
-          </div>
+          {loadingLibrary ? (
+            <div className="listPickerScroll listPickerLoading"><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div>
+          ) : (
+            <>
+              {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
+              <div className="posterGrid listPickerScroll">
+                {filteredLibrary.map((item) => (
+                  <MediaPickerItem
+                    added={currentMediaIds.has(item.media_id)}
+                    key={item.media_id}
+                    meta={[item.release_year, getMediaTypeLabel(item.library_category || item.media_type)].filter(Boolean).join(" · ")}
+                    pending={pendingKey === `media:${item.media_id}`}
+                    disabled={!!pendingKey}
+                    posterUrl={item.poster_url}
+                    title={item.title}
+                    onAdd={() => onAddLibrary(item.media_id)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <div className="listPickerBody">
