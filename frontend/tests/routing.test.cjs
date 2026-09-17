@@ -73,8 +73,7 @@ test('list index and detail URLs survive refresh', () => {
 
   for (const suffix of ['0', '-1', 'abc']) {
     window.location = new URL(`http://localhost/lists/${suffix}`);
-    assert.equal(screenFromLocation().kind, 'lists');
-    assert.equal(screenFromLocation().listId, undefined);
+    assert.equal(screenFromLocation().kind, 'not-found');
   }
 });
 
@@ -100,6 +99,18 @@ test('discover media tabs have stable direct URLs', () => {
   assert.equal(screenPath({ kind: 'discover', mediaType: 'anime' }), '/discover/anime');
 
   window.location = new URL('http://localhost/discover/invalid');
-  assert.equal(screenFromLocation().kind, 'discover');
-  assert.equal(screenFromLocation().mediaType, 'movie');
+  assert.equal(screenFromLocation().kind, 'not-found');
+});
+
+test('unknown and malformed paths render the not-found screen instead of home', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/missing') };
+  const { screenFromLocation } = loadSource('src/app/routing.ts', { window });
+
+  for (const path of ['/missing', '/movie/example/extra', '/settings/unknown', '/tv/example/season']) {
+    window.location = new URL(path, 'http://localhost');
+    assert.equal(screenFromLocation().kind, 'not-found', path);
+  }
+
+  window.location = new URL('/', 'http://localhost');
+  assert.equal(screenFromLocation().kind, 'home');
 });

@@ -150,8 +150,15 @@ class AuthPosterApiTests(TestCase):
         public_response = Client().get("/api/auth/posters")
         manifest = public_response.json()
         self.assertEqual(public_response.status_code, 200)
-        self.assertEqual(set(manifest), {"posters", "registration_open"})
+        self.assertEqual(set(manifest), {"posters", "items", "registration_open"})
         self.assertEqual(manifest["posters"], [auth_poster_image_url("/example-poster.jpg")])
+        self.assertEqual(manifest["items"], [{
+            "tmdb_id": 101,
+            "media_type": "movie",
+            "title": "Example Movie",
+            "year": 2025,
+            "image_url": manifest["posters"][0],
+        }])
         self.assertFalse(manifest["registration_open"])
         self.assertNotIn("image.tmdb.org", public_response.content.decode())
         self.assertIn("public", public_response["Cache-Control"])
@@ -161,6 +168,12 @@ class AuthPosterApiTests(TestCase):
             HTTP_IF_NONE_MATCH=public_response["ETag"],
         )
         self.assertEqual(conditional_response.status_code, 304)
+
+        AuthPoster.objects.update(title="Updated title")
+        updated_response = Client().get("/api/auth/posters", HTTP_IF_NONE_MATCH=public_response["ETag"])
+        self.assertEqual(updated_response.status_code, 200)
+        self.assertEqual(updated_response.json()["items"][0]["title"], "Updated title")
+        self.assertNotEqual(updated_response["ETag"], public_response["ETag"])
 
     @override_settings(PLOT_ALLOW_REGISTRATION=False)
     def test_public_manifest_reports_registration_state(self):

@@ -212,6 +212,7 @@ export type AuthPoster = {
 
 export type AuthPosterManifest = {
   posters: string[];
+  items?: Omit<AuthPoster, "poster_path">[];
   registration_open: boolean;
 };
 

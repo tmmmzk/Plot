@@ -25,6 +25,7 @@ const ListsScreen = lazy(() => import("../features/lists/ListsScreen").then((mod
 const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
+const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 function App() {
   const bootstrapQuery = useQuery<AppBootstrap | null>({
@@ -276,6 +277,15 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
         </div>
         <div className="screenFrame">
           <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="화면을 불러오는 중입니다" /></div>}>
+            {screen.kind === "not-found" && (
+              <NotFoundScreen
+                posterItems={library}
+                onOpenDetail={openDetail}
+                onOpenCatalog={openCatalog}
+                onBack={() => window.history.back()}
+                onGoHome={() => navigate({ kind: "home" })}
+              />
+            )}
             {screen.kind === "home" && (
               <HomeScreen
                 library={library}
@@ -355,7 +365,16 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
               />
             )}
             {screen.kind === "detail" && !detailEntry && libraryQuery.isLoading && <DetailSkeleton />}
-            {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && <Notice state="error">해당 작품을 라이브러리에서 찾지 못했습니다.</Notice>}
+            {screen.kind === "detail" && !detailEntry && !libraryQuery.isLoading && (
+              <NotFoundScreen
+                kind="library-item"
+                posterItems={library}
+                onOpenDetail={openDetail}
+                onOpenCatalog={openCatalog}
+                onBack={() => window.history.back()}
+                onGoHome={() => navigate({ kind: "home" })}
+              />
+            )}
             {screen.kind === "catalog" && catalogExisting && (
               <DetailScreen
                 entryId={catalogExisting.id}

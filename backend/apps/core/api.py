@@ -364,15 +364,25 @@ def csrf(request):
 @router.get("/auth/posters", auth=None)
 def auth_posters(request):
     poster_urls: list[str] = []
-    for poster in AuthPoster.objects.only("poster_path").order_by("position"):
+    items: list[dict[str, Any]] = []
+    for poster in AuthPoster.objects.only("poster_path", "tmdb_id", "media_type", "title", "year").order_by("position"):
         try:
-            poster_urls.append(auth_poster_image_url(poster.poster_path))
+            image_url = auth_poster_image_url(poster.poster_path)
         except ImageSourceError:
             continue
+        poster_urls.append(image_url)
+        items.append({
+            "tmdb_id": poster.tmdb_id,
+            "media_type": poster.media_type,
+            "title": poster.title,
+            "year": poster.year,
+            "image_url": image_url,
+        })
     registration_open = settings.PLOT_ALLOW_REGISTRATION or not User.objects.exists()
-    etag_value = "|".join([str(int(registration_open)), *poster_urls])
+    payload = {"posters": poster_urls, "items": items, "registration_open": registration_open}
+    etag_value = json.dumps(payload, sort_keys=True)
     etag = f'"{hashlib.sha256(etag_value.encode()).hexdigest()}"'
-    response = JsonResponse({"posters": poster_urls, "registration_open": registration_open})
+    response = JsonResponse(payload)
     response["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     response["ETag"] = etag
     response["X-Content-Type-Options"] = "nosniff"
