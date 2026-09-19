@@ -1,0 +1,18 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+import type { MediaList, MediaListSummary } from "../types";
+import { queryKeys } from "./queryKeys";
+
+export function cacheMediaList(client: QueryClient, updated: MediaList, moveToFront = true) {
+  client.setQueryData<MediaList>(queryKeys.lists.detail(updated.id), updated);
+  client.setQueryData<MediaListSummary[]>(queryKeys.lists.all, (current) => {
+    if (!moveToFront) {
+      return current?.map((item) => item.id === updated.id ? updated : item) ?? [updated];
+    }
+    return [updated, ...(current ?? []).filter((item) => item.id !== updated.id)];
+  });
+}
+
+export function invalidateListMemberships(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: queryKeys.lists.memberships });
+}

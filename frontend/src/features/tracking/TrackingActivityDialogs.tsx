@@ -11,6 +11,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent, UserPreferences } from "../../types";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
+import { queryKeys } from "../../lib/queryKeys";
 
 export function EpisodeWatchDialog({
   entryId,
@@ -234,9 +235,9 @@ export function ActivityHistoryDialog({
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
-      void queryClient.invalidateQueries({ queryKey: ["stats-activity"] });
-      void queryClient.invalidateQueries({ queryKey: ["timeline"] });
+      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.media_id), (current) => current?.filter((event) => event.id !== eventId));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
     }
   });

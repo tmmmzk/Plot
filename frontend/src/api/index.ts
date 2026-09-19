@@ -612,9 +612,14 @@ export function adjustLibraryProgress(entryId: number, delta: -1 | 1): Promise<L
   });
 }
 
-export function setNotificationEnabled(channelId: number, enabled: boolean, ruleId?: number): Promise<{ channel: NotificationChannel; rule: NotificationRule | null }> {
+export function setNotificationEnabled(
+  channelId: number,
+  enabled: boolean,
+  ruleId?: number,
+  rulePatch?: NotificationRulePatch
+): Promise<{ channel: NotificationChannel; rule: NotificationRule | null }> {
   return apiFetch(`/api/notifications/channels/${channelId}/enabled`, {
     method: "POST",
-    body: JSON.stringify({ enabled, rule_id: ruleId ?? null })
+    body: JSON.stringify({ enabled, rule_id: ruleId ?? null, rule_patch: rulePatch })
   });
 }

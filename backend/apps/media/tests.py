@@ -1009,11 +1009,11 @@ class MediaApiTests(TestCase):
     @patch("apps.media.structures.fetch_provider_structure")
     @patch("apps.providers.search.fetch_provider_detail")
     def test_metadata_refresh_forces_provider_fetch(self, fetch_detail, fetch_structure):
-        fetch_detail.return_value = {
+        detail = {
             "_work": {"title": "Refreshed Book"},
             "_edition": {"number_of_pages": 360},
         }
-        fetch_structure.return_value = {
+        structure = {
             "kind": "editions",
             "provider": "open-library",
             "selected_group": "",
@@ -1021,6 +1021,19 @@ class MediaApiTests(TestCase):
             "items": [],
             "related": [],
         }
+        transaction_depth = len(connection.atomic_blocks)
+        provider_call_depths = []
+
+        def detail_response(*args, **kwargs):
+            provider_call_depths.append(len(connection.atomic_blocks))
+            return detail
+
+        def structure_response(*args, **kwargs):
+            provider_call_depths.append(len(connection.atomic_blocks))
+            return structure
+
+        fetch_detail.side_effect = detail_response
+        fetch_structure.side_effect = structure_response
         MediaStructureSnapshot.objects.create(
             media=self.media,
             group_key="legacy",
@@ -1037,8 +1050,30 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["total"], 360)
         fetch_detail.assert_called_once_with("open-library", "/works/OL1W", "book", force=True)
         fetch_structure.assert_called_once()
+        self.assertGreaterEqual(len(provider_call_depths), 2)
+        self.assertTrue(all(depth == transaction_depth for depth in provider_call_depths))
         self.assertTrue(MediaStructureSnapshot.objects.filter(media=self.media, group_key="").exists())
         self.assertFalse(MediaStructureSnapshot.objects.filter(media=self.media, group_key="legacy").exists())
+
+    @patch("apps.media.api_routes.library.fetch_structure", return_value={})
+    @patch("apps.providers.search.fetch_provider_detail")
+    def test_metadata_refresh_rejects_concurrent_media_change(self, fetch_detail, _fetch_structure):
+        def concurrent_update(*args, **kwargs):
+            MediaItem.objects.filter(id=self.media.id).update(title="다른 요청의 제목", updated_at=timezone.now())
+            return {"_work": {"title": "늦게 도착한 제목"}, "_edition": {"number_of_pages": 360}}
+
+        fetch_detail.side_effect = concurrent_update
+
+        response = self.client.post(
+            f"/api/media/library/{self.entry.id}/refresh",
+            data="{}",
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.title, "다른 요청의 제목")
 
     def test_search_rejects_invalid_media_type_before_provider_calls(self):
         with patch("apps.providers.search.search_enabled_providers") as search:

@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { getLibraryStructure } from "../../api";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
 import type { LibraryItem, MediaStructure } from "../../types";
+import { queryKeys } from "../../lib/queryKeys";
 
 export function useLibraryDetailStructure(entryId: number, item: LibraryItem | undefined, requestedGroup?: string) {
   const baseQuery = useQuery({
-    queryKey: ["media-structure", item?.media_id, "base"],
+    queryKey: queryKeys.library.structureBase(item?.media_id),
     queryFn: ({ signal }) => getLibraryStructure(entryId, "", signal),
     enabled: !!item,
     staleTime: mediaClientCacheTtl(item),
@@ -15,7 +16,7 @@ export function useLibraryDetailStructure(entryId: number, item: LibraryItem | u
   });
   const selectedGroup = requestedGroup ?? baseQuery.data?.selected_group ?? "";
   const groupQuery = useQuery({
-    queryKey: ["media-structure", item?.media_id, "group", selectedGroup],
+    queryKey: queryKeys.library.structureGroup(item?.media_id, selectedGroup),
     queryFn: ({ signal }) => getLibraryStructure(entryId, selectedGroup, signal),
     enabled: !!item && !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
     staleTime: mediaClientCacheTtl(item),

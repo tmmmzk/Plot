@@ -20,6 +20,7 @@ import {
   statusOrder
 } from "../../lib/media";
 import type { LibrarySummary, MediaStructure, UserPreferences, UserPreferencesPatch } from "../../types";
+import { queryKeys } from "../../lib/queryKeys";
 
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
@@ -48,7 +49,7 @@ export function TVSeriesScreen({
   );
   const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
   const structuresQuery = useQuery({
-    queryKey: ["media-structures", seriesEntryIds],
+    queryKey: queryKeys.library.structures(seriesEntryIds),
     queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
     enabled: seriesEntryIds.length > 0,
     staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item))) : 0,
