@@ -801,7 +801,7 @@
 
 .searchGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 190px);
+  grid-template-columns: repeat(auto-fill, minmax(170px, 190px));
   gap: 30px 28px;
   width: 100%;
 }
@@ -811,6 +811,15 @@
   align-content: start;
   min-width: 0;
   width: 190px;
+}
+
+.searchGrid > .searchCard {
+  width: 100%;
+}
+
+.searchGrid .searchPoster {
+  height: auto;
+  aspect-ratio: 2 / 3;
 }
 
 .searchPoster {
@@ -838,22 +847,31 @@
 }
 
 .searchResultTitle {
+  min-width: 0;
   width: 100%;
   margin-top: 12px;
   padding: 0;
+  overflow: hidden;
   border: 0;
   background: transparent;
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .searchResultTitle > span {
   display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.searchResultTitle.is-multiline {
+  white-space: normal;
 }
 
 .searchResultTitle.is-multiline > span {
@@ -876,7 +894,9 @@
 
 .searchResultSummary {
   display: -webkit-box;
+  min-width: 0;
   min-height: 3em;
+  max-width: 100%;
   margin-top: 6px;
   overflow: hidden;
   color: var(--muted);
@@ -891,4 +911,9 @@
 .searchAction,
 .saveButton {
   margin-top: 12px;
+}
+
+.searchGrid .searchAction {
+  min-width: 0;
+  width: 100%;
 }
