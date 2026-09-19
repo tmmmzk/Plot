@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
-from apps.providers.pagination import max_results
+from apps.providers.parsing import max_results
 from apps.providers.search import (
     search_enabled_providers,
     search_provider,

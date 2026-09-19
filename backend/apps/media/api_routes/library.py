@@ -19,7 +19,6 @@ from apps.media.artwork_service import (
     ensure_entry_artwork_point_color,
     user_artwork_map,
 )
-from apps.media.constants import ALLOWED_MEDIA_TYPES
 from apps.media.images import promote_media_images, public_image_payload
 from apps.media.library_service import sync_entry_total, upsert_media_from_add_payload
 from apps.media.metadata import (
@@ -111,7 +110,7 @@ def library_structures(request, entry_ids: str):
 
 @router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
 def library_detail_by_slug(request, media_type: str, slug: str):
-    if media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type not in MediaItem.MediaType.values:
         raise HttpError(404, "Library item not found")
     entry = (
         TrackingEntry.objects.select_related("media")

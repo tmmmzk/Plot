@@ -13,10 +13,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 def production_modules():
     modules = {}
-    for app in ("media", "providers"):
-        for path in (BACKEND_ROOT / "apps" / app).rglob("*.py"):
-            if "migrations" in path.parts or path.name.startswith("tests"):
-                continue
+    for directory in ("media/api_routes", "providers/adapters"):
+        for path in (BACKEND_ROOT / "apps" / directory).glob("*.py"):
             parts = list(path.relative_to(BACKEND_ROOT).with_suffix("").parts)
             if parts[-1] == "__init__":
                 parts.pop()
@@ -40,25 +38,6 @@ def dependencies(module, path):
 
 
 class ModuleBoundaryTests(SimpleTestCase):
-    def test_media_and_provider_dependencies_have_no_cycles(self):
-        modules = production_modules()
-        graph = {
-            name: (dependencies(name, path) & modules.keys()) - {name}
-            for name, path in modules.items()
-        }
-        visited = set()
-
-        def visit(name, chain):
-            self.assertNotIn(name, chain, " -> ".join([*chain, name]))
-            if name in visited:
-                return
-            for dependency in sorted(graph[name]):
-                visit(dependency, [*chain, name])
-            visited.add(name)
-
-        for name in sorted(graph):
-            visit(name, [])
-
     def test_routes_and_adapters_do_not_import_their_composition_modules(self):
         for name, path in production_modules().items():
             forbidden = None

@@ -4,7 +4,7 @@ from typing import Any
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
-from .. import http_client, pagination, parsing, types
+from .. import http_client, parsing, types
 from ..classification import isbn_identifiers, isbn_keys
 from ..models import ProviderConfig
 
@@ -18,7 +18,7 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
     with http_client.client(provider) as http:
         response = http.get(
             "https://dapi.kakao.com/v3/search/book",
-            params={"query": query, "size": pagination.max_results(provider), "page": page},
+            params={"query": query, "size": parsing.max_results(provider), "page": page},
             headers={"Authorization": f"KakaoAK {api_key}"},
         )
         response.raise_for_status()
@@ -43,8 +43,8 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
             )
         )
     is_end = payload.get("meta", {}).get("is_end")
-    has_more = not is_end if isinstance(is_end, bool) else len(items) >= pagination.max_results(provider)
-    info = pagination.search_page_info(provider, page, pagination.max_results(provider), total=payload.get("meta", {}).get("pageable_count"), media_type="book")
+    has_more = not is_end if isinstance(is_end, bool) else len(items) >= parsing.max_results(provider)
+    info = parsing.search_page_info(provider, page, parsing.max_results(provider), total=payload.get("meta", {}).get("pageable_count"), media_type="book")
     if info["total_pages"] is not None:
         info["total_pages"] = min(info["total_pages"], 50)
     return types.ProviderSearchResults(results, has_more=has_more and page < 50, pagination=[info])

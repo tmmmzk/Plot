@@ -4,7 +4,7 @@ from typing import Any
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
-from .. import http_client, pagination, parsing, types
+from .. import http_client, parsing, types
 from ..classification import isbn_identifiers, isbn_keys, page_count
 from ..models import ProviderConfig
 from ..normalization import national_library_creators
@@ -22,7 +22,7 @@ def search_national_library_korea(provider: ProviderConfig, query: str, *, page:
                 "cert_key": cert_key,
                 "result_style": "json",
                 "page_no": page,
-                "page_size": pagination.max_results(provider),
+                "page_size": parsing.max_results(provider),
                 "title": query,
             },
         )
@@ -54,9 +54,9 @@ def search_national_library_korea(provider: ProviderConfig, query: str, *, page:
             )
         )
     total = payload.get("TOTAL_COUNT") if isinstance(payload, dict) else None
-    has_more = page * pagination.max_results(provider) < int(total) if total is not None else len(items) >= pagination.max_results(provider)
+    has_more = page * parsing.max_results(provider) < int(total) if total is not None else len(items) >= parsing.max_results(provider)
     return types.ProviderSearchResults(results, has_more=has_more, pagination=[
-        pagination.search_page_info(provider, page, pagination.max_results(provider), total=total, media_type="book")
+        parsing.search_page_info(provider, page, parsing.max_results(provider), total=total, media_type="book")
     ])
 
 

@@ -6,7 +6,7 @@ import httpx
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
-from .. import http_client, pagination, parsing, types
+from .. import http_client, parsing, types
 from ..models import ProviderConfig
 
 YES24_GOODS_BASE_URL = "https://apis.yes24.com/v1/goods"
@@ -59,7 +59,7 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                 "query": query,
                 "category": "BOOK",
                 "page": page,
-                "pageSize": pagination.max_results(provider),
+                "pageSize": parsing.max_results(provider),
                 "detail": "Y",
             },
             headers={"X-Api-Key": _api_key(provider)},
@@ -74,8 +74,8 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                     payload = None
                 if isinstance(payload, dict) and payload.get("errorCode") == "SEARCH_001":
                     return types.ProviderSearchResults(pagination=[
-                        pagination.search_page_info(
-                            provider, page, pagination.max_results(provider), total=0, media_type="book"
+                        parsing.search_page_info(
+                            provider, page, parsing.max_results(provider), total=0, media_type="book"
                         )
                     ])
             raise
@@ -88,9 +88,9 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
         if result:
             results.append(result)
     total = payload.get("data", {}).get("totalCount")
-    has_more = page * pagination.max_results(provider) < int(total) if total is not None else len(items) >= pagination.max_results(provider)
+    has_more = page * parsing.max_results(provider) < int(total) if total is not None else len(items) >= parsing.max_results(provider)
     return types.ProviderSearchResults(results, has_more=has_more, pagination=[
-        pagination.search_page_info(provider, page, pagination.max_results(provider), total=total, media_type="book")
+        parsing.search_page_info(provider, page, parsing.max_results(provider), total=total, media_type="book")
     ])
 
 

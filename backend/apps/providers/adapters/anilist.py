@@ -8,8 +8,7 @@ from apps.providers.types import (
     ProviderUnavailableError,
 )
 
-from .. import http_client, types
-from .. import pagination as provider_pagination
+from .. import http_client, parsing, types
 from ..models import ProviderConfig
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
@@ -121,7 +120,7 @@ def search_anilist(
                     "variables": {
                         "search": query,
                         "type": anilist_type,
-                        "perPage": provider_pagination.max_results(provider),
+                        "perPage": parsing.max_results(provider),
                         "page": page,
                     },
                 },
@@ -130,8 +129,8 @@ def search_anilist(
             page_data = payload.get("data", {}).get("Page", {})
             items = page_data.get("media", [])
             # AniList total/lastPage are not reliable; retain unknown totals.
-            pagination.append(provider_pagination.search_page_info(provider, page, provider_pagination.max_results(provider), media_type=media_type))
-            has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= provider_pagination.max_results(provider))
+            pagination.append(parsing.search_page_info(provider, page, parsing.max_results(provider), media_type=media_type))
+            has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= parsing.max_results(provider))
             results.extend(_anilist_result(provider, media_type, item) for item in items)
     return types.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 

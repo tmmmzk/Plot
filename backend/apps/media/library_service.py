@@ -5,7 +5,6 @@ from typing import Any
 
 from ninja.errors import HttpError
 
-from apps.media.constants import ALLOWED_MEDIA_TYPES
 from apps.media.images import (
     ImageSourceError,
     is_proxy_image_url,
@@ -60,7 +59,7 @@ def normalize_optional_image_url(value: str, label: str) -> str:
 
 
 def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dict[str, Any]]:
-    if payload.media_type not in ALLOWED_MEDIA_TYPES:
+    if payload.media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=payload.provider_key, enabled=True).first()
     if not provider or payload.media_type not in provider.media_types:

@@ -5,7 +5,7 @@ from typing import Any
 
 from apps.providers.types import ProviderSearchResult
 
-from .. import http_client, pagination, types
+from .. import http_client, parsing, types
 from ..models import ProviderConfig
 
 
@@ -27,7 +27,7 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
         )
     )
     locale = str(provider.settings.get("locale", "en")).split("-", 1)[0]
-    params = {"q": query, "limit": pagination.max_results(provider), "fields": fields, "lang": locale, "page": page}
+    params = {"q": query, "limit": parsing.max_results(provider), "fields": fields, "lang": locale, "page": page}
     with http_client.client(provider) as http:
         response = http.get("https://openlibrary.org/search.json", params=params)
         response.raise_for_status()
@@ -54,9 +54,9 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
             )
         )
     total = payload.get("numFound", payload.get("num_found"))
-    has_more = page * pagination.max_results(provider) < int(total) if total is not None else len(items) >= pagination.max_results(provider)
+    has_more = page * parsing.max_results(provider) < int(total) if total is not None else len(items) >= parsing.max_results(provider)
     return types.ProviderSearchResults(results, has_more=has_more, pagination=[
-        pagination.search_page_info(provider, page, pagination.max_results(provider), total=total, media_type="book")
+        parsing.search_page_info(provider, page, parsing.max_results(provider), total=total, media_type="book")
     ])
 
 

@@ -14,8 +14,8 @@ from apps.media.api_schemas import (
     MediaStructureOut,
     SearchResponseOut,
 )
-from apps.media.constants import ALLOWED_MEDIA_TYPES, MAX_QUERY_LENGTH
 from apps.media.images import ImageCacheError, public_image_payload, public_image_url
+from apps.media.models import MediaItem
 from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
@@ -33,13 +33,15 @@ from apps.providers.types import (
 from ..images import remote_artwork_point_color
 from . import router
 
+MAX_QUERY_LENGTH = 200
+
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
 def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
         raise HttpError(400, f"Query must be between 1 and {MAX_QUERY_LENGTH} characters")
-    if media_type is not None and media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type is not None and media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     if page < 1 or page > 10000:
         raise HttpError(400, "페이지는 1~10000 범위여야 합니다.")
@@ -105,7 +107,7 @@ def character_detail(
     credit_id: str = "",
     episode_count: int | None = None,
 ):
-    if media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     if not character_name.strip() or len(character_name) > 200:
         raise HttpError(400, "Invalid character name")
@@ -131,7 +133,7 @@ def character_detail(
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
 def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
-    if media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if not provider or media_type not in provider.media_types:
@@ -149,7 +151,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
 
 @router.get("/catalog/structure", response=MediaStructureOut, auth=django_auth)
 def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):
-    if media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if not provider or media_type not in provider.media_types:

@@ -7,7 +7,6 @@ import httpx
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
 from .. import http_client, parsing, types
-from .. import pagination as provider_pagination
 from ..models import ProviderConfig
 from ..normalization import clean_localized_title
 
@@ -48,7 +47,7 @@ def search_tmdb(
             )
             payload = response.json()
             items = payload.get("results", [])
-            info = provider_pagination.search_page_info(provider, page, 20, total=payload.get("total_results"), total_pages=payload.get("total_pages"), media_type=media_type)
+            info = parsing.search_page_info(provider, page, 20, total=payload.get("total_results"), total_pages=payload.get("total_pages"), media_type=media_type)
             if info["total_pages"] is not None:
                 info["total_pages"] = min(info["total_pages"], 500)
             pagination.append(info)

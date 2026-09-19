@@ -7,7 +7,7 @@ import httpx
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
-from .. import cache, http_client, pagination, parsing, types
+from .. import cache, http_client, parsing, types
 from ..models import ProviderConfig
 
 IGDB_GAME_FIELDS = (
@@ -70,8 +70,8 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> types
     body = (
         f'search "{parsing.escape_apicalypse(query)}"; '
         "fields name,first_release_date,cover.image_id,url,platforms.name,game_type.type,parent_game,version_parent,version_title; "
-        f"limit {pagination.max_results(provider)};"
-        f"offset {(page - 1) * pagination.max_results(provider)};"
+        f"limit {parsing.max_results(provider)};"
+        f"offset {(page - 1) * parsing.max_results(provider)};"
     )
     with http_client.client(provider) as http:
         response = http.post(
@@ -87,7 +87,7 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> types
     # IGDB search can return fewer than limit while later offsets still have hits.
     # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
     return types.ProviderSearchResults(results, has_more=bool(results), pagination=[
-        pagination.search_page_info(provider, page, pagination.max_results(provider), media_type="game")
+        parsing.search_page_info(provider, page, parsing.max_results(provider), media_type="game")
     ])
 
 
