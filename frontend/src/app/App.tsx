@@ -26,6 +26,7 @@ const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
+const SetupScreen = lazy(() => import("../features/setup/SetupScreen").then((module) => ({ default: module.SetupScreen })));
 
 function App() {
   const bootstrapQuery = useQuery<AppBootstrap | null>({
@@ -92,6 +93,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       ? entriesById.get(screen.entryId)
       : library.find((item) => item.media_type === screen.mediaType && item.slug === screen.slug)
     : undefined;
+  const preferences = preferencesQuery.data ?? defaultPreferences;
 
   useEffect(() => {
     if (meQuery.data && (window.location.pathname === "/login" || window.location.pathname === "/register")) {
@@ -118,6 +120,12 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }, [navigate, screen]);
 
   useEffect(() => {
+    if (!preferences.setup_completed && screen.kind !== "setup") {
+      navigate({ kind: "setup" }, true);
+    }
+  }, [navigate, preferences.setup_completed, screen.kind]);
+
+  useEffect(() => {
     if (screen.kind === "catalog" && catalogExisting) {
       navigate({ ...detailScreenForItem(catalogExisting), season: screen.season }, true);
     } else if (screen.kind === "catalog" && window.location.pathname + window.location.search !== screenPath(screen)) {
@@ -125,8 +133,19 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
     }
   }, [catalogExisting, navigate, screen]);
 
-  const preferences = preferencesQuery.data ?? defaultPreferences;
   useTheme(preferences.theme ?? "system");
+  const setupRequired = !preferences.setup_completed;
+  if (screen.kind === "setup" || setupRequired) {
+    return (
+      <Suspense fallback={<div className="screenCodeLoading"><LoadingSpinner label="초기 설정을 불러오는 중입니다" /></div>}>
+        <SetupScreen
+          isStaff={meQuery.data.is_staff}
+          preferences={preferences}
+          onFinish={() => navigate({ kind: "home" }, true)}
+        />
+      </Suspense>
+    );
+  }
   const showHomeBackground = screen.kind === "home"
     && Boolean(preferences.home_background_url)
     && (

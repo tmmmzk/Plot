@@ -1,6 +1,6 @@
 import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { listProviders, updateProvider } from "../../api";
 import { useToast } from "../../components/feedback/Toast";
@@ -81,7 +81,13 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
   }
 };
 
-export function ProviderSettings() {
+export function ProviderSettings({ onNavigationBlockedChange }: {
+  onNavigationBlockedChange?: (blocked: boolean) => void;
+} = {}) {
+  const [dirtyProviders, setDirtyProviders] = useState<Record<string, boolean>>({});
+  const reportDirty = useCallback((key: string, dirty: boolean) => {
+    setDirtyProviders((current) => current[key] === dirty ? current : { ...current, [key]: dirty });
+  }, []);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const providersQuery = useQuery({
@@ -121,6 +127,11 @@ export function ProviderSettings() {
     }
   });
   const pendingProviderKey = updateMutation.isPending ? updateMutation.variables?.providerKey : undefined;
+  const navigationBlocked = updateMutation.isPending || Object.values(dirtyProviders).some(Boolean);
+  useEffect(() => {
+    onNavigationBlockedChange?.(navigationBlocked);
+  }, [navigationBlocked, onNavigationBlockedChange]);
+  useEffect(() => () => onNavigationBlockedChange?.(false), [onNavigationBlockedChange]);
 
   return (
     <SettingsSection
@@ -137,6 +148,7 @@ export function ProviderSettings() {
               key={provider.provider_key}
               updatesDisabled={updateMutation.isPending}
               provider={provider}
+              onDirtyChange={reportDirty}
               updatePending={pendingProviderKey === provider.provider_key}
               onUpdate={(patch) =>
                 updateMutation.mutateAsync({
@@ -156,11 +168,13 @@ function ProviderSettingsRow({
   provider,
   updatesDisabled,
   updatePending,
+  onDirtyChange,
   onUpdate
 }: {
   provider: Provider;
   updatesDisabled: boolean;
   updatePending: boolean;
+  onDirtyChange: (key: string, dirty: boolean) => void;
   onUpdate: (patch: ProviderPatch) => Promise<Provider>;
 }) {
   const configuration = providerConfigurations[provider.provider_key];
@@ -187,6 +201,10 @@ function ProviderSettingsRow({
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasEnabledChange || hasLocaleChange || hasCredentialChanges || clearCredentials;
+  useEffect(() => {
+    onDirtyChange(provider.provider_key, changed);
+    return () => onDirtyChange(provider.provider_key, false);
+  }, [changed, onDirtyChange, provider.provider_key]);
   const resetDraft = () => {
     setCredentials({});
     setEnabled(provider.enabled);

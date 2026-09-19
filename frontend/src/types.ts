@@ -57,6 +57,7 @@ export type TotpSetup = {
 
 export type UserPreferences = {
   theme: "system" | "light" | "dark";
+  setup_completed: boolean;
   search_sources: Partial<Record<MediaType, string[]>>;
   date_format: "yyyy-mm-dd" | "yyyy.mm.dd" | "dd/mm/yyyy" | "mm/dd/yyyy";
   time_format: "24h" | "12h";

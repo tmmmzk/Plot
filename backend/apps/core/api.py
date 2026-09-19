@@ -83,6 +83,7 @@ class PasswordChangeIn(Schema):
 
 class PreferencesOut(Schema):
     theme: str
+    setup_completed: bool
     search_sources: dict[str, list[str]]
     date_format: str
     time_format: str
@@ -102,6 +103,7 @@ class PreferencesOut(Schema):
 
 class PreferencesPatchIn(Schema):
     theme: str | None = None
+    setup_completed: bool | None = None
     search_sources: dict[str, list[str]] | None = None
     date_format: str | None = None
     time_format: str | None = None
@@ -188,6 +190,7 @@ def user_payload(user) -> dict:
 def preferences_payload(preferences: UserPreferences) -> dict:
     return {
         "theme": preferences.theme,
+        "setup_completed": preferences.setup_completed,
         "search_sources": resolved_search_sources(preferences.search_sources),
         "date_format": preferences.date_format,
         "time_format": preferences.time_format,
@@ -675,6 +678,7 @@ def register(request, payload: RegisterIn):
                 is_staff=is_first_user,
                 is_superuser=is_first_user,
             )
+            UserPreferences.objects.create(user=user)
     except IntegrityError as exc:
         raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
     login(request, user)

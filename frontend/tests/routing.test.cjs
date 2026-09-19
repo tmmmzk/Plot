@@ -85,6 +85,14 @@ test('timeline has a stable direct URL', () => {
   assert.equal(screenPath({ kind: 'timeline' }), '/timeline');
 });
 
+test('setup has a stable direct URL', () => {
+  const window = { history: { state: null }, location: new URL('http://localhost/setup') };
+  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+
+  assert.equal(screenFromLocation().kind, 'setup');
+  assert.equal(screenPath({ kind: 'setup' }), '/setup');
+});
+
 test('discover media tabs have stable direct URLs', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/discover') };
   const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });

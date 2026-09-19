@@ -7,6 +7,7 @@ export type CalendarView = "grid" | "list";
 
 export type Screen =
   | { kind: "home" }
+  | { kind: "setup" }
   | { kind: "not-found" }
   | { kind: "discover"; mediaType: DiscoverMediaType }
   | { kind: "category"; mediaType: MediaType }
@@ -101,6 +102,7 @@ export function screenFromLocation(): Screen {
   if (parts.length === 0 || (parts.length === 1 && (parts[0] === "login" || parts[0] === "register"))) {
     return { kind: "home" };
   }
+  if (parts[0] === "setup" && parts.length === 1) return { kind: "setup" };
   if (parts[0] === "discover" && parts.length <= 2) {
     const type = discoverMediaType(parts[1]);
     if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
@@ -198,6 +200,7 @@ export function screenFromLocation(): Screen {
 
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
+  if (screen.kind === "setup") return "/setup";
   if (screen.kind === "not-found") return "/404";
   if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;

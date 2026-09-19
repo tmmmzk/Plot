@@ -143,6 +143,7 @@ class UserSettingsApiTests(TestCase):
     def test_preferences_profile_and_password_are_persisted(self):
         response = self.client.get("/api/auth/preferences")
         self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["setup_completed"])
         self.assertEqual(response.json()["date_format"], "yyyy-mm-dd")
         self.assertEqual(response.json()["library_grouping"], "status")
         self.assertEqual(response.json()["duplicate_display"], "latest")
@@ -157,6 +158,7 @@ class UserSettingsApiTests(TestCase):
         response = self.patch(
             "/api/auth/preferences",
             {
+                "setup_completed": True,
                 "date_format": "yyyy.mm.dd",
                 "time_format": "12h",
                 "week_starts_on": "sunday",
@@ -173,6 +175,7 @@ class UserSettingsApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         preferences = UserPreferences.objects.get(user=self.user)
+        self.assertTrue(preferences.setup_completed)
         self.assertEqual(preferences.date_format, "yyyy.mm.dd")
         self.assertFalse(preferences.set_finished_on_complete)
         self.assertTrue(preferences.complete_all_tv_seasons)
@@ -990,6 +993,24 @@ class RegistrationAndLogoutTests(TestCase):
         )
         self.assertEqual(created.status_code, 200)
         self.assertEqual(created.json()["email"], "new.user@example.com")
+        self.assertFalse(get_user_preferences(get_user_model().objects.get(username="new-user")).setup_completed)
+
+    def test_first_owner_starts_with_setup_incomplete(self):
+        self.existing.delete()
+
+        created = self.post(
+            "/api/auth/register",
+            {
+                "username": "owner",
+                "email": "owner@example.com",
+                "password": "Owner-pass-123",
+            },
+        )
+
+        self.assertEqual(created.status_code, 200)
+        owner = get_user_model().objects.get(username="owner")
+        self.assertTrue(owner.is_superuser)
+        self.assertFalse(get_user_preferences(owner).setup_completed)
 
     def test_logout_flushes_the_authenticated_session(self):
         self.client.force_login(self.existing)
@@ -997,6 +1018,46 @@ class RegistrationAndLogoutTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True})
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+
+class SetupCompletedMigrationTests(TransactionTestCase):
+    migrate_from = [("core", "0014_drop_legacy_search_providers")]
+    migrate_to = [("core", "0015_userpreferences_setup_completed")]
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        OldUser = old_apps.get_model("auth", "User")
+        OldPreferences = old_apps.get_model("core", "UserPreferences")
+
+        user_with_preferences = OldUser.objects.create(username="existing-with-preferences")
+        OldPreferences.objects.create(user_id=user_with_preferences.id)
+        OldUser.objects.create(username="existing-without-preferences")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+        self.apps = executor.loader.project_state(self.migrate_to).apps
+
+    def test_existing_users_are_complete_and_new_preferences_are_not(self):
+        User = self.apps.get_model("auth", "User")
+        Preferences = self.apps.get_model("core", "UserPreferences")
+
+        existing_states = dict(
+            Preferences.objects.filter(user__username__startswith="existing-")
+            .values_list("user__username", "setup_completed")
+        )
+        self.assertEqual(
+            existing_states,
+            {
+                "existing-with-preferences": True,
+                "existing-without-preferences": True,
+            },
+        )
+
+        new_user = User.objects.create(username="created-after-migration")
+        self.assertFalse(Preferences.objects.create(user_id=new_user.id).setup_completed)
 
 
 class EmailPolicyMigrationTests(TransactionTestCase):

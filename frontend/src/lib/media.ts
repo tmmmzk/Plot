@@ -62,6 +62,7 @@ export const statusOrder: TrackingStatus[] = ["in_progress", "planned", "complet
 
 export const defaultPreferences: UserPreferences = {
   theme: "system",
+  setup_completed: true,
   search_sources: {},
   date_format: "yyyy-mm-dd",
   time_format: "24h",

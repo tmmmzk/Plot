@@ -42,7 +42,7 @@ from .api import (
     record_failed_login,
     require_csrf,
 )
-from .models import AuthPoster, UserSecurity
+from .models import AuthPoster, UserPreferences, UserSecurity
 
 
 router = Router(tags=["admin"])
@@ -404,6 +404,7 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
                 is_staff=payload.role == "admin",
                 is_superuser=False,
             )
+            UserPreferences.objects.create(user=user)
     except IntegrityError as exc:
         raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
 

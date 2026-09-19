@@ -127,7 +127,9 @@ class AdminUserManagementApiTests(TestCase):
         created = self.post(self.admin_client, self.admin_csrf, path, payload)
         self.assertEqual(created.status_code, 200)
         self.assertEqual(created.json()["role"], "user")
-        self.assertTrue(User.objects.get(username="created-user").check_password("Created-pass-123!"))
+        created_user = User.objects.get(username="created-user")
+        self.assertTrue(created_user.check_password("Created-pass-123!"))
+        self.assertFalse(UserPreferences.objects.get(user=created_user).setup_completed)
 
         admin_attempt = self.post(
             self.admin_client,
@@ -157,6 +159,8 @@ class AdminUserManagementApiTests(TestCase):
         )
         self.assertEqual(owner_created.status_code, 200)
         self.assertEqual(owner_created.json()["role"], "admin")
+        created_admin = User.objects.get(username="created-admin")
+        self.assertFalse(UserPreferences.objects.get(user=created_admin).setup_completed)
 
         weak_password = self.post(
             self.owner_client,
