@@ -222,6 +222,8 @@ class MediaListSummaryOut(Schema):
     title: str
     description: str
     cover_url: str
+    cover_focus_x: float
+    cover_focus_y: float
     has_custom_cover: bool
     item_count: int
 

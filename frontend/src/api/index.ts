@@ -377,10 +377,19 @@ export function saveMediaListItems(listId: number, mediaIds: number[]): Promise<
   });
 }
 
-export function uploadMediaListCover(listId: number, file: File): Promise<MediaList> {
+export function uploadMediaListCover(listId: number, file: File, focus: { x: number; y: number }): Promise<MediaList> {
   const body = new FormData();
   body.append("file", file);
+  body.append("focus_x", String(focus.x));
+  body.append("focus_y", String(focus.y));
   return apiFetch<MediaList>(`/api/media/lists/${listId}/cover`, { method: "POST", body });
+}
+
+export function updateMediaListCoverFocus(listId: number, focus: { x: number; y: number }): Promise<MediaList> {
+  return apiFetch<MediaList>(`/api/media/lists/${listId}/cover/focus`, {
+    method: "PATCH",
+    body: JSON.stringify(focus)
+  });
 }
 
 export function deleteMediaListCover(listId: number): Promise<MediaList> {

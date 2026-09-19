@@ -137,20 +137,36 @@ class MediaListApiTests(TestCase):
     def test_custom_cover_can_be_uploaded_and_reset_to_automatic(self):
         list_id = self.create_list().json()["id"]
         self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
-        upload = self.client.post(f"/api/media/lists/{list_id}/cover", data={"file": image_upload()})
+        upload = self.client.post(
+            f"/api/media/lists/{list_id}/cover",
+            data={"file": image_upload(), "focus_x": "0.25", "focus_y": "0.75"},
+        )
 
         self.assertEqual(upload.status_code, 200)
         payload = upload.json()
         self.assertTrue(payload["has_custom_cover"])
+        self.assertEqual(payload["cover_focus_x"], 0.25)
+        self.assertEqual(payload["cover_focus_y"], 0.75)
         self.assertIn(f"/images/lists/{list_id}/cover/", payload["cover_url"])
         cover_response = self.client.get(payload["cover_url"])
         self.assertEqual(cover_response.status_code, 200)
         with Image.open(io.BytesIO(b"".join(cover_response.streaming_content))) as cover:
-            self.assertEqual(cover.width, cover.height * 2)
+            self.assertLess(cover.width, cover.height)
+
+        adjusted = self.client.patch(
+            f"/api/media/lists/{list_id}/cover/focus",
+            data=json.dumps({"x": 0.8, "y": 0.2}),
+            content_type="application/json",
+        )
+        self.assertEqual(adjusted.status_code, 200)
+        self.assertEqual(adjusted.json()["cover_focus_x"], 0.8)
+        self.assertEqual(adjusted.json()["cover_focus_y"], 0.2)
 
         reset = self.client.delete(f"/api/media/lists/{list_id}/cover")
         self.assertEqual(reset.status_code, 200)
         self.assertFalse(reset.json()["has_custom_cover"])
+        self.assertEqual(reset.json()["cover_focus_x"], 0.5)
+        self.assertEqual(reset.json()["cover_focus_y"], 0.5)
         self.assertEqual(reset.json()["cover_url"], reset.json()["items"][0]["poster_url"])
 
     def test_sharing_is_read_only_revocable_and_rotates_links(self):

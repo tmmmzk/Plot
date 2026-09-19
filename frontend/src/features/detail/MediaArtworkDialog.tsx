@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
-import { BackdropFocusStage } from "../../components/artwork/BackdropFocusStage";
+import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import {
   artworkConfig,
   artworkFocusCoordinate,
@@ -155,7 +155,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
       title={title}
     >
       {focusTarget ? (
-        <BackdropFocusStage
+        <ArtworkFocusStage
           busy={false}
           file={focusTarget.file}
           imageUrl={focusTarget.imageUrl}

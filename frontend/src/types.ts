@@ -466,6 +466,8 @@ export type MediaListSummary = {
   title: string;
   description: string;
   cover_url: string;
+  cover_focus_x: number;
+  cover_focus_y: number;
   has_custom_cover: boolean;
   item_count: number;
 };

@@ -212,6 +212,21 @@ button.listCoverCard.hasCover:hover::after {
   grid-template-columns: 1fr;
 }
 
+.dialogPanel.listMetadataDialog {
+  width: min(600px, 100%);
+}
+
+.listMetadataArtwork .artworkEditorActions {
+  align-items: center;
+}
+
+.listMetadataArtwork .artworkEditorActionsDescription {
+  flex: 1 0 100%;
+  width: 100%;
+  margin: 0;
+  font-size: var(--font-size-label);
+}
+
 .listMetadataArtwork {
   display: grid;
   grid-column: 1 / -1;

@@ -519,11 +519,11 @@ button.heroScoreCard.personal:focus-visible {
   color: rgba(0, 0, 0, 0.38);
 }
 
-.backdropFocusStage {
+.artworkFocusStage {
   display: grid;
 }
 
-.backdropFocusSelector {
+.artworkFocusSelector {
   position: relative;
   display: block;
   width: min(620px, 100%);
@@ -537,17 +537,17 @@ button.heroScoreCard.personal:focus-visible {
   touch-action: none;
 }
 
-.backdropFocusSelector:disabled {
+.artworkFocusSelector:disabled {
   cursor: wait;
 }
 
-.backdropFocusSelector:focus-visible {
+.artworkFocusSelector:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
-.backdropFocusSelector > img,
-.backdropFocusPreview img {
+.artworkFocusSelector > img,
+.artworkFocusPreview img {
   display: block;
   width: 100%;
   height: 100%;
@@ -556,14 +556,14 @@ button.heroScoreCard.personal:focus-visible {
   pointer-events: none;
 }
 
-.backdropFocusSelector > .loadingSpinner {
+.artworkFocusSelector > .loadingSpinner {
   position: absolute;
   inset: 0;
   z-index: 2;
   color: var(--text-inverse);
 }
 
-.backdropFocusMarker {
+.artworkFocusMarker {
   position: absolute;
   z-index: 3;
   width: 34px;
@@ -576,8 +576,8 @@ button.heroScoreCard.personal:focus-visible {
   pointer-events: none;
 }
 
-.backdropFocusMarker::before,
-.backdropFocusMarker::after {
+.artworkFocusMarker::before,
+.artworkFocusMarker::after {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -586,17 +586,17 @@ button.heroScoreCard.personal:focus-visible {
   transform: translate(-50%, -50%);
 }
 
-.backdropFocusMarker::before {
+.artworkFocusMarker::before {
   width: 12px;
   height: 2px;
 }
 
-.backdropFocusMarker::after {
+.artworkFocusMarker::after {
   width: 2px;
   height: 12px;
 }
 
-.backdropFocusPreviews {
+.artworkFocusPreviews {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: 14px;
@@ -604,12 +604,20 @@ button.heroScoreCard.personal:focus-visible {
   margin: 16px auto 0;
 }
 
-.backdropFocusPreviews figure {
+.artworkFocusPreviews.is-listCover {
+  grid-template-columns: 1fr;
+}
+
+.artworkFocusPreview.is-listCover {
+  aspect-ratio: 2 / 1;
+}
+
+.artworkFocusPreviews figure {
   min-width: 0;
   margin: 0;
 }
 
-.backdropFocusPreviews figcaption {
+.artworkFocusPreviews figcaption {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -619,35 +627,35 @@ button.heroScoreCard.personal:focus-visible {
   font-weight: 600;
 }
 
-.backdropFocusPreviews figcaption small {
+.artworkFocusPreviews figcaption small {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.backdropFocusPreview {
+.artworkFocusPreview {
   width: 100%;
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--media-placeholder);
 }
 
-.backdropFocusPreview.is-pc {
+.artworkFocusPreview.is-pc {
   aspect-ratio: 4 / 1;
 }
 
-.backdropFocusPreview.is-mobile {
+.artworkFocusPreview.is-mobile {
   aspect-ratio: 11 / 5;
 }
 
-.backdropFocusActions {
+.artworkFocusActions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
 }
 
-.backdropFocusActions > :first-child {
+.artworkFocusActions > :first-child {
   margin-right: auto;
 }
 
@@ -2488,15 +2496,15 @@ button.heroScoreCard.personal:focus-visible {
 }
 
 @media (max-width: 520px) {
-  .backdropFocusPreviews {
+  .artworkFocusPreviews {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .backdropFocusActions {
+  .artworkFocusActions {
     flex-wrap: wrap;
   }
 
-  .backdropFocusActions > :first-child {
+  .artworkFocusActions > :first-child {
     width: 100%;
     margin-right: 0;
   }

@@ -717,6 +717,7 @@ def _normalize_custom_artwork(
     *,
     target_size: tuple[int, int] | None = None,
     calculate_point_color: bool = False,
+    preserve_aspect: bool = False,
 ) -> DownloadedImage:
     if kind not in CUSTOM_ARTWORK_KINDS:
         raise ImageSourceError("Invalid custom artwork kind")
@@ -743,19 +744,22 @@ def _normalize_custom_artwork(
                 if normalized.mode not in {"RGB", "RGBA"}:
                     normalized = normalized.convert("RGBA" if "transparency" in normalized.info else "RGB")
                 maximum_width, maximum_height = target_size or CUSTOM_ARTWORK_SIZES[kind]
-                target_aspect = maximum_width / maximum_height
-                width, height = normalized.size
-                source_aspect = width / height
-                if source_aspect > target_aspect:
-                    crop_width = height * target_aspect
-                    left = (width - crop_width) / 2
-                    output_image = normalized.crop((left, 0, left + crop_width, height))
-                elif source_aspect < target_aspect:
-                    crop_height = width / target_aspect
-                    top = (height - crop_height) / 2
-                    output_image = normalized.crop((0, top, width, top + crop_height))
-                else:
+                if preserve_aspect:
                     output_image = normalized.copy()
+                else:
+                    target_aspect = maximum_width / maximum_height
+                    width, height = normalized.size
+                    source_aspect = width / height
+                    if source_aspect > target_aspect:
+                        crop_width = height * target_aspect
+                        left = (width - crop_width) / 2
+                        output_image = normalized.crop((left, 0, left + crop_width, height))
+                    elif source_aspect < target_aspect:
+                        crop_height = width / target_aspect
+                        top = (height - crop_height) / 2
+                        output_image = normalized.crop((0, top, width, top + crop_height))
+                    else:
+                        output_image = normalized.copy()
                 output_image.thumbnail(
                     (maximum_width, maximum_height),
                     resample=Image.Resampling.LANCZOS,
@@ -814,7 +818,7 @@ def _get_custom_artwork(user_id: int, media_id: int, kind: str, revision: str) -
 
 
 def store_list_cover(user_id: int, list_id: int, content: bytes) -> str:
-    image = _normalize_custom_artwork(content, "poster", target_size=(1600, 800))
+    image = _normalize_custom_artwork(content, "poster", target_size=(2400, 2400), preserve_aspect=True)
     revision = hashlib.sha256(image.content).hexdigest()[:20]
     directory = _list_cover_directory(user_id, list_id)
     with _file_lock(f"list-cover:{user_id}:{list_id}"):

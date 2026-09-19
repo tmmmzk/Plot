@@ -25,12 +25,13 @@ import {
   saveMediaListItems,
   searchMedia,
   updateMediaList,
+  updateMediaListCoverFocus,
   uploadMediaListCover
 } from "../../api";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
+import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { ListShareDialog } from "./ListShareDialog";
 import { TopSearchBar } from "../../components/layout/AppChrome";
-import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
@@ -38,7 +39,7 @@ import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { artworkSelectionError } from "../../lib/artwork";
+import { artworkFocusCoordinate, artworkSelectionError, defaultArtworkFocus, type ArtworkFocus } from "../../lib/artwork";
 import { getMediaTypeLabel } from "../../lib/media";
 import type {
   LibrarySummary,
@@ -60,7 +61,10 @@ function replaceCachedList(current: MediaListSummary[] | undefined, updated: Med
 type ListCoverUpdate =
   | { kind: "keep" }
   | { kind: "remove" }
-  | { kind: "replace"; file: File };
+  | { kind: "replace"; file: File; focus: ArtworkFocus }
+  | { kind: "focus"; focus: ArtworkFocus };
+
+type ListCoverFocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
 
 
 export function ListsScreen({
@@ -108,7 +112,8 @@ export function ListsScreen({
   const updateMutation = useMutation({
     mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
       let updated = await updateMediaList(id, payload);
-      if (cover.kind === "replace") updated = await uploadMediaListCover(id, cover.file);
+      if (cover.kind === "replace") updated = await uploadMediaListCover(id, cover.file, cover.focus);
+      if (cover.kind === "focus") updated = await updateMediaListCoverFocus(id, cover.focus);
       if (cover.kind === "remove") updated = await deleteMediaListCover(id);
       return updated;
     },
@@ -251,7 +256,7 @@ export function ListsScreen({
             <div className="listCoverGrid">
               {lists.map((item) => (
                 <button className={`listCoverCard${item.cover_url ? " hasCover" : ""}`} key={item.id} onClick={() => onNavigate(item.id)} type="button">
-                  {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} />}
+                  {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} style={{ objectPosition: `${item.cover_focus_x * 100}% ${item.cover_focus_y * 100}%` }} />}
                   <span className="listCoverCopy">
                     <OverflowText as="strong" focusParent lines={2} tooltip={item.title}>{item.title}</OverflowText>
                     {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
@@ -331,12 +336,11 @@ function ListMetadataDialog({
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [cropFile, setCropFile] = useState<File>();
+  const [focusTarget, setFocusTarget] = useState<ListCoverFocusTarget>();
   const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
   const [replacementPreviewUrl, setReplacementPreviewUrl] = useState("");
   const [selectionError, setSelectionError] = useState("");
-  const [processing, setProcessing] = useState(false);
-  const busy = pending || processing;
+  const busy = pending;
   useEffect(() => {
     if (coverUpdate.kind !== "replace") {
       setReplacementPreviewUrl("");
@@ -350,7 +354,7 @@ function ListMetadataDialog({
     if (!file) return;
     const validationError = artworkSelectionError(file);
     setSelectionError(validationError);
-    if (!validationError) setCropFile(file);
+    if (!validationError) setFocusTarget({ file, initialFocus: defaultArtworkFocus });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -361,32 +365,56 @@ function ListMetadataDialog({
     ? replacementPreviewUrl
     : coverUpdate.kind === "remove" ? "" : initial?.cover_url ?? "";
   const customCover = coverUpdate.kind === "replace"
+    || coverUpdate.kind === "focus"
     || coverUpdate.kind === "keep" && Boolean(initial?.has_custom_cover);
+  const coverFocus = coverUpdate.kind === "replace" || coverUpdate.kind === "focus"
+    ? coverUpdate.focus
+    : coverUpdate.kind === "remove" ? defaultArtworkFocus : {
+        x: artworkFocusCoordinate(initial?.cover_focus_x),
+        y: artworkFocusCoordinate(initial?.cover_focus_y)
+      };
+  const adjustCover = () => {
+    if (busy || !previewUrl || !customCover) return;
+    setSelectionError("");
+    if (coverUpdate.kind === "replace") {
+      setFocusTarget({ file: coverUpdate.file, initialFocus: coverFocus });
+      return;
+    }
+    setFocusTarget({ imageUrl: previewUrl, initialFocus: coverFocus });
+  };
+  const applyCoverFocus = async (focus: ArtworkFocus) => {
+    if (!focusTarget) return;
+    setCoverUpdate(focusTarget.file
+      ? { kind: "replace", file: focusTarget.file, focus }
+      : { kind: "focus", focus });
+    setFocusTarget(undefined);
+  };
   const changed = !initial
     || title !== initial.title
     || description !== initial.description
     || coverUpdate.kind !== "keep";
   return (
-    <DialogFrame dismiss={dismiss} className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={cropFile ? () => setCropFile(undefined) : undefined} onClose={onClose} title={cropFile ? "표지 자르기" : initial ? "리스트 수정" : "새 리스트"}>
-      {cropFile ? <ArtworkCropStage
-        file={cropFile}
-        kind="listCover"
-        onCancel={() => setCropFile(undefined)}
-        onProcessingChange={setProcessing}
-        onSave={async (file) => { setCoverUpdate({ kind: "replace", file }); setCropFile(undefined); }}
+    <DialogFrame dismiss={dismiss} className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={focusTarget ? () => setFocusTarget(undefined) : undefined} onClose={onClose} title={focusTarget ? "표지 위치 조정" : initial ? "리스트 수정" : "새 리스트"}>
+      {focusTarget ? <ArtworkFocusStage
+        busy={false}
+        file={focusTarget.file}
+        imageUrl={focusTarget.imageUrl}
+        initialFocus={focusTarget.initialFocus}
+        onCancel={() => setFocusTarget(undefined)}
+        onSave={applyCoverFocus}
+        previewKind="listCover"
         saveLabel="변경 적용"
-        saving={false}
       /> : <form className="trackingForm listMetadataForm" onSubmit={submit}>
         {initial && <div className="listMetadataArtwork">
           <ArtworkOption
             statusLabel={customCover ? "사용자 이미지" : "기본 표지"}
             kind="listCover" label="표지" resetLabel="기본 표지"
+            actionsDescription="1600 × 800px (2:1) 권장 · JPG/PNG/WebP · 최대 15MB"
+            focus={coverFocus} onAdjustFocus={adjustCover}
             custom={customCover} disabled={busy} imageUrl={previewUrl}
-            preview={<div className="listCoverCard listCoverPreview">{previewUrl && <img alt="표지 미리보기" src={previewUrl} />}</div>}
+            preview={<div className="listCoverCard listCoverPreview">{previewUrl && <img alt="표지 미리보기" src={previewUrl} style={{ objectPosition: `${coverFocus.x * 100}% ${coverFocus.y * 100}%` }} />}</div>}
             resetting={false} onReset={() => setCoverUpdate({ kind: "remove" })} onSelect={selectCover}
           />
-          <p className="settingsDescription">1600 × 800px (2:1) 권장, JPG/PNG/WebP, 최대 15MB</p>
-          {coverUpdate.kind !== "keep" && <ActionButton onClick={() => setCoverUpdate({ kind: "keep" })} size="compact">표지 변경 취소</ActionButton>}
           {selectionError && <Notice state="error">{selectionError}</Notice>}
         </div>}
         <FormField className="notesField" label="제목">

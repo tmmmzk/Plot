@@ -79,7 +79,7 @@ export function AddToListDialog({ onClose, target }: {
             return (
               <article className="addToListOption" key={list.id} role="listitem">
                 <div className="addToListCover">
-                  {list.cover_url ? <img alt="" src={list.cover_url} /> : <span aria-hidden="true" />}
+                  {list.cover_url ? <img alt="" src={list.cover_url} style={{ objectPosition: `${list.cover_focus_x * 100}% ${list.cover_focus_y * 100}%` }} /> : <span aria-hidden="true" />}
                 </div>
                 <div className="addToListCopy">
                   <OverflowText as="strong" tooltip={list.title}>{list.title}</OverflowText>

@@ -11,6 +11,7 @@ export function ArtworkOption({
   kind,
   label,
   statusLabel,
+  actionsDescription,
   preview,
   resetLabel = "기본으로 복원",
   focus,
@@ -25,6 +26,7 @@ export function ArtworkOption({
   kind: "poster" | "backdrop" | "listCover";
   label?: string;
   statusLabel?: string;
+  actionsDescription?: string;
   preview?: ReactNode;
   resetLabel?: string;
   focus?: ArtworkFocus;
@@ -65,7 +67,7 @@ export function ArtworkOption({
           <FontAwesomeIcon icon={faCamera} />
           {custom ? "교체" : "업로드"}
         </ActionButton>
-        {custom && kind === "backdrop" && onAdjustFocus && (
+        {custom && imageUrl && onAdjustFocus && (
           <ActionButton disabled={disabled} onClick={onAdjustFocus} size="compact">
             <FontAwesomeIcon icon={faCrosshairs} />
             위치 조정
@@ -77,6 +79,7 @@ export function ArtworkOption({
             {resetLabel}
           </ActionButton>
         )}
+        {actionsDescription && <p className="artworkEditorActionsDescription settingsDescription">{actionsDescription}</p>}
       </div>
     </section>
   );
