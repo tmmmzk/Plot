@@ -26,6 +26,8 @@ type TooltipPosition = {
   top: number;
 };
 
+type TooltipPhase = "closed" | "open" | "closing";
+
 const viewportMargin = 10;
 const anchorGap = 8;
 
@@ -50,7 +52,7 @@ export function Tooltip({
   const pointerInsideTooltipRef = useRef(false);
   const focusInsideRef = useRef(false);
   const dismissedRef = useRef(false);
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<TooltipPhase>("closed");
   const [position, setPosition] = useState<TooltipPosition | null>(null);
 
   const clearOpenTimer = useCallback(() => {
@@ -63,30 +65,38 @@ export function Tooltip({
     closeTimerRef.current = null;
   }, []);
 
+  const finishHide = useCallback(() => {
+    setPhase("closed");
+    setPosition(null);
+  }, []);
+
   const hide = useCallback((dismiss = false) => {
     clearOpenTimer();
     clearCloseTimer();
     if (dismiss) dismissedRef.current = true;
     pointerInsideTooltipRef.current = false;
-    setOpen(false);
-    setPosition(null);
-  }, [clearCloseTimer, clearOpenTimer]);
+    if (phase === "closed") {
+      setPosition(null);
+      return;
+    }
+    setPhase("closing");
+  }, [clearCloseTimer, clearOpenTimer, phase]);
 
   const requestOpen = useCallback((immediate = false) => {
     if (disabled || dismissedRef.current) return;
     clearCloseTimer();
-    if (open) return;
-    if (immediate) {
+    if (phase === "open") return;
+    if (immediate || phase === "closing") {
       clearOpenTimer();
-      setOpen(true);
+      setPhase("open");
       return;
     }
     if (openTimerRef.current !== null) return;
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
-      setOpen(true);
+      setPhase("open");
     }, 300);
-  }, [clearCloseTimer, clearOpenTimer, disabled, open]);
+  }, [clearCloseTimer, clearOpenTimer, disabled, phase]);
 
   const requestClose = useCallback(() => {
     clearOpenTimer();
@@ -120,11 +130,11 @@ export function Tooltip({
   }, []);
 
   useLayoutEffect(() => {
-    if (open) updatePosition();
-  }, [open, updatePosition]);
+    if (phase === "open") updatePosition();
+  }, [phase, updatePosition]);
 
   useEffect(() => {
-    if (!open) return;
+    if (phase !== "open") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide(true);
     };
@@ -140,7 +150,7 @@ export function Tooltip({
       document.removeEventListener("scroll", updatePosition, true);
       observer?.disconnect();
     };
-  }, [hide, open, updatePosition]);
+  }, [hide, phase, updatePosition]);
 
   useEffect(() => {
     if (disabled) hide();
@@ -168,7 +178,7 @@ export function Tooltip({
   }, [requestClose]);
 
   const triggerProps: TooltipTriggerProps = {
-    "aria-describedby": announce && open ? tooltipId : undefined,
+    "aria-describedby": announce && phase === "open" ? tooltipId : undefined,
     ref: setAnchor,
     onPointerEnter: (event) => {
       if (event.pointerType === "touch") return;
@@ -191,9 +201,9 @@ export function Tooltip({
   return (
     <>
       {children(triggerProps)}
-      {open && createPortal(
+      {phase !== "closed" && createPortal(
         <div
-          className="uiTooltip"
+          className={`uiTooltip${phase === "closing" ? " isClosing" : ""}`}
           id={tooltipId}
           ref={tooltipRef}
           role="tooltip"
@@ -205,10 +215,14 @@ export function Tooltip({
           onPointerEnter={() => {
             pointerInsideTooltipRef.current = true;
             clearCloseTimer();
+            requestOpen(true);
           }}
           onPointerLeave={() => {
             pointerInsideTooltipRef.current = false;
             requestClose();
+          }}
+          onAnimationEnd={(event) => {
+            if (event.currentTarget === event.target && phase === "closing") finishHide();
           }}
         >
           {content}

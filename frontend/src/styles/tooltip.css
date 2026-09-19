@@ -14,7 +14,18 @@
   overflow-wrap: anywhere;
   text-align: left;
   white-space: normal;
-  animation: tooltipReveal 120ms var(--ease-ui) both;
+  animation: tooltipReveal var(--motion-hover) var(--ease-ui) both;
+  transform-origin: center;
+}
+
+:root[data-theme="dark"] .uiTooltip {
+  background: var(--panel-soft);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.36);
+}
+
+.uiTooltip.isClosing {
+  animation: tooltipDismiss 100ms var(--ease-exit) both;
+  pointer-events: none;
 }
 
 .overflowText {
@@ -34,12 +45,23 @@
 }
 
 @keyframes tooltipReveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .uiTooltip {
-    animation: none;
+@keyframes tooltipDismiss {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
   }
 }
