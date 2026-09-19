@@ -73,7 +73,7 @@ function OverflowTextElement({
   triggerProps: TooltipTriggerProps;
 }) {
   const elementRef = useRef<HTMLElement | null>(null);
-  const { ref: triggerRef, onFocus, onBlur } = triggerProps;
+  const { ref: triggerRef, onFocus, onBlur, onPointerDown } = triggerProps;
   const Component = as as ElementType;
   const measure = useCallback(() => {
     const element = elementRef.current;
@@ -107,11 +107,13 @@ function OverflowTextElement({
 
     focusParentElement.addEventListener("focus", onFocus);
     focusParentElement.addEventListener("blur", onBlur);
+    focusParentElement.addEventListener("pointerdown", onPointerDown);
     return () => {
       focusParentElement.removeEventListener("focus", onFocus);
       focusParentElement.removeEventListener("blur", onBlur);
+      focusParentElement.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [focusParent, onFocus, onBlur]);
+  }, [focusParent, onFocus, onBlur, onPointerDown]);
 
   const lineStyle = lines > 1
     ? {
@@ -133,7 +135,11 @@ function OverflowTextElement({
       }}
       onFocus={(event: React.FocusEvent<HTMLElement>) => {
         props.onFocus?.(event);
-        onFocus();
+        onFocus(event);
+      }}
+      onPointerDown={(event: React.PointerEvent<HTMLElement>) => {
+        props.onPointerDown?.(event);
+        onPointerDown();
       }}
       onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
         props.onKeyDown?.(event);

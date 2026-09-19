@@ -14,7 +14,8 @@ import { createPortal } from "react-dom";
 export type TooltipTriggerProps = {
   "aria-describedby"?: string;
   onBlur: () => void;
-  onFocus: () => void;
+  onFocus: (event: { currentTarget: EventTarget | null }) => void;
+  onPointerDown: () => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -165,7 +166,8 @@ export function Tooltip({
     anchorRef.current = element;
   }, []);
 
-  const onFocus = useCallback(() => {
+  const onFocus = useCallback((event: { currentTarget: EventTarget | null }) => {
+    if (!(event.currentTarget as HTMLElement | null)?.matches(":focus-visible")) return;
     focusInsideRef.current = true;
     dismissedRef.current = false;
     requestOpen(true);
@@ -177,9 +179,15 @@ export function Tooltip({
     requestClose();
   }, [requestClose]);
 
+  const onPointerDown = useCallback(() => {
+    focusInsideRef.current = false;
+    hide(true);
+  }, [hide]);
+
   const triggerProps: TooltipTriggerProps = {
     "aria-describedby": announce && phase === "open" ? tooltipId : undefined,
     ref: setAnchor,
+    onPointerDown,
     onPointerEnter: (event) => {
       if (event.pointerType === "touch") return;
       pointerInsideTriggerRef.current = true;
