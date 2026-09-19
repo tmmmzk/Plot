@@ -6,6 +6,7 @@ import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { adjustLibraryProgress } from "../../api";
+import { formatNextRelease } from "../../lib/nextRelease";
 import {
   getMediaTypeLabel,
   getPosterDate,
@@ -264,23 +265,8 @@ export function PosterCard({
 }
 
 function formatNextReleaseText(nextRelease: NonNullable<LibrarySummary["next_release"]>, preferences: UserPreferences) {
-  const date = new Date(nextRelease.airs_at);
-  if (Number.isNaN(date.getTime())) return `에피소드 ${nextRelease.episode_number}`;
-
-  const now = new Date();
-  const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
-  const dayText = daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
-  const scheduleText = nextRelease.precision === "date"
-    ? dayText
-    : `${dayText} ${new Intl.DateTimeFormat(preferences.locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-    }).format(date)}`;
-
-  return `에피소드 ${nextRelease.episode_number} · ${scheduleText}`;
+  const schedule = formatNextRelease(nextRelease, preferences);
+  return `에피소드 ${nextRelease.episode_number}${schedule ? ` · ${schedule.relative}` : ""}`;
 }
 
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {

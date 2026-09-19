@@ -899,6 +899,12 @@ button.heroScoreCard.personal:focus-visible {
 .nextReleaseContent time {
   color: var(--muted);
   font-size: var(--font-size-body);
+  cursor: help;
+}
+
+.nextReleaseContent time:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 .charactersSection {
