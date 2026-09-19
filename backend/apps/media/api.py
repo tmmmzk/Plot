@@ -15,7 +15,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.core.models import get_user_preferences
-from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES, metadata_refresh_ttl
 from apps.providers.characters import CharacterDetailNotFound, fetch_character_detail
 from apps.providers.discover import discover_media_type
 from apps.providers.models import ProviderConfig
@@ -116,12 +116,9 @@ router = Router(tags=["media"])
 ALLOWED_MEDIA_TYPES = {value for value, _ in MediaItem.MediaType.choices}
 MAX_QUERY_LENGTH = 200
 MAX_RAW_METADATA_BYTES = 500_000
-ACTIVE_BROADCAST_STATUSES = {
+BROADCAST_SCHEDULE_STATUSES = ACTIVE_STATUSES | UPCOMING_STATUSES | {
     "AIRING",
     "CURRENTLY_AIRING",
-    "ONGOING",
-    "RELEASING",
-    "RETURNING_SERIES",
 }
 
 
@@ -291,15 +288,15 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         record_change_events(entry, before, source="metadata_sync")
 
 
-def _has_active_broadcast_status(metadata: dict[str, Any]) -> bool:
+def _has_broadcast_schedule_status(metadata: dict[str, Any]) -> bool:
     status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
-    return status in ACTIVE_BROADCAST_STATUSES
+    return status in BROADCAST_SCHEDULE_STATUSES
 
 
 def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
     if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
         return None
-    if not _has_active_broadcast_status(metadata):
+    if not _has_broadcast_schedule_status(metadata):
         return None
 
     events = ReleaseEvent.objects.filter(
@@ -334,7 +331,7 @@ def next_release_payload_map(
         if entry.status == TrackingEntry.Status.IN_PROGRESS
         and entry.season_number is None
         and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
-        and _has_active_broadcast_status(metadata_by_media.get(entry.media_id, {}))
+        and _has_broadcast_schedule_status(metadata_by_media.get(entry.media_id, {}))
     ]
     if not eligible:
         return {}

@@ -139,6 +139,29 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(next_release["precision"], "datetime")
         enrich_detail.assert_called_once()
 
+    @patch("apps.media.api.enrich_media_for_detail")
+    def test_library_detail_includes_first_release_for_upcoming_anime(self, enrich_detail):
+        airing_at = timezone.now() + timedelta(days=10)
+        ReleaseEvent.objects.create(
+            media=self.media,
+            source="anilist",
+            source_event_id="first-episode",
+            episode_number=1,
+            airs_at=airing_at,
+        )
+        self.client.force_login(self.user)
+
+        for status in ("NOT_YET_RELEASED", "Planned", "In Production", "UPCOMING", "PILOT"):
+            with self.subTest(status=status):
+                self.media.metadata = {"raw": {"status": status}}
+                self.media.save(update_fields=["metadata"])
+                response = self.client.get(f"/api/media/library/{self.entry.id}")
+
+                self.assertEqual(response.status_code, 200)
+                next_release = response.json()["next_release"]
+                self.assertEqual(next_release["episode_number"], 1)
+                self.assertEqual(next_release["precision"], "datetime")
+
     def test_library_summaries_include_next_release_only_for_in_progress_entries(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
         self.media.save(update_fields=["metadata"])
