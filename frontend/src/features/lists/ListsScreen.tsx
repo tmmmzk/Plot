@@ -91,7 +91,7 @@ export function ListsScreen({
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList }>();
+  const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const detailQuery = useQuery({
     queryKey: queryKeys.lists.detail(listId),
@@ -108,8 +108,8 @@ export function ListsScreen({
   const updateMutation = useMutation({
     mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
       const canResume = partialListSave?.id === id
-        && partialListSave.value.title === payload.title
-        && partialListSave.value.description === payload.description;
+        && partialListSave.payload.title === payload.title
+        && partialListSave.payload.description === payload.description;
       const initial = canResume
         ? partialListSave.value
         : queryClient.getQueryData<MediaList>(queryKeys.lists.detail(id)) ?? editorTarget as MediaList;
@@ -124,7 +124,7 @@ export function ListsScreen({
     onError: (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
         cacheMediaList(queryClient, error.savedValue, false);
-        setPartialListSave({ id: variables.id, value: error.savedValue });
+        setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
       }
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
     }

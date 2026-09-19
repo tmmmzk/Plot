@@ -485,6 +485,54 @@ class MediaApiTests(TestCase):
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=parent.media, season_number=2).exists())
 
     @patch("apps.media.structures.fetch_provider_structure")
+    def test_tv_notes_and_score_do_not_load_provider_structure(self, fetch_structure):
+        self.media.media_type = "tv"
+        self.media.save(update_fields=["media_type"])
+        response = self.patch_entry({
+            "notes": "메모", "score": 8,
+            "status": self.entry.status, "progress": float(self.entry.progress),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.notes, "메모")
+        self.assertEqual(self.entry.score, 8)
+        fetch_structure.assert_not_called()
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    def test_tv_readd_preserves_current_structure_and_group_snapshots(self, fetch_structure):
+        self.test_adding_tv_creates_only_a_synced_season_one_tracking()
+        media = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="501")
+        media.metadata = {**media.metadata, "detail_refreshed_at": "new-revision"}
+        media.save()
+        latest = {"groups": [{"id": "1", "number": 1, "item_count": 15}]}
+        MediaStructureSnapshot.objects.update_or_create(
+            media=media, group_key="", defaults={"payload": latest, "revision": "new-revision"},
+        )
+        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision="new-revision")
+        response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
+        self.assertEqual(response.status_code, 200)
+        fetch_structure.assert_not_called()
+        self.assertEqual(MediaStructureSnapshot.objects.get(media=media, group_key="").payload, latest)
+        self.assertTrue(MediaStructureSnapshot.objects.filter(media=media, group_key="2").exists())
+        self.assertEqual(TrackingEntry.objects.filter(media=media, season_number=1).latest("id").total, 15)
+
+    @patch("apps.media.structures.fetch_provider_structure")
+    def test_tv_add_rejects_revision_changed_during_collection(self, fetch_structure):
+        self.test_adding_tv_creates_only_a_synced_season_one_tracking()
+        media = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="501")
+        media.metadata = {**media.metadata, "detail_refreshed_at": "before"}
+        media.save()
+        count = TrackingEntry.objects.filter(media=media).count()
+        def collect(*args, **kwargs):
+            self.assertEqual(kwargs["cache_revision"], "before")
+            MediaItem.objects.filter(pk=media.pk).update(metadata={**media.metadata, "detail_refreshed_at": "after"})
+            return {"groups": []}
+        fetch_structure.side_effect = collect
+        response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(TrackingEntry.objects.filter(media=media).count(), count)
+
+    @patch("apps.media.structures.fetch_provider_structure")
     def test_tv_parent_status_syncs_to_attached_season(self, fetch_structure):
         tv = MediaItem.objects.create(
             media_type="tv",

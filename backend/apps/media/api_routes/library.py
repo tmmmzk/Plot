@@ -34,7 +34,7 @@ from apps.media.serializers import (
     next_release_payload_map,
     structure_payload,
 )
-from apps.media.structures import fetch_structure, store_structure_snapshot
+from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import (
     create_initial_tv_season,
     create_tracking_entry,
@@ -234,22 +234,36 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     initial_tv_structure: dict[str, Any] | None = None
     if payload.media_type == MediaItem.MediaType.TV:
         _, values = validate_add_payload(payload)
-        media_probe = MediaItem(
+        identity = dict(
             primary_provider=payload.provider_key,
             primary_provider_id=values["provider_id"],
             media_type=payload.media_type,
         )
+        media_probe = MediaItem.objects.filter(**identity).first() or MediaItem(**identity)
+        observed_revision = structure_revision(media_probe)
+        snapshot = stored_structure_snapshot(media_probe) if media_probe.pk else None
         try:
-            initial_tv_structure = fetch_structure(media_probe)
+            initial_tv_structure = (
+                snapshot.payload
+                if snapshot is not None and snapshot.revision == observed_revision and isinstance(snapshot.payload, dict)
+                else fetch_structure(media_probe)
+            )
             initial_tv_groups = [
                 item for item in initial_tv_structure.get("groups", []) if isinstance(item, dict)
             ]
         except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
             initial_tv_groups = []
     with transaction.atomic():
+        if initial_tv_structure is not None:
+            current_media = MediaItem.objects.select_for_update().filter(**identity).first()
+            if current_media is not None and structure_revision(current_media) != observed_revision:
+                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
         media = upsert_media_from_add_payload(payload)
         if initial_tv_structure is not None:
-            store_structure_snapshot(media, initial_tv_structure, clear_group_snapshots=True)
+            media = MediaItem.objects.select_for_update().get(pk=media.pk)
+            if structure_revision(media) != observed_revision:
+                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
+            store_structure_snapshot(media, initial_tv_structure)
         entry = create_tracking_entry(request.user, media, payload)
         sync_entry_total(entry)
         create_initial_tv_season(entry, payload, initial_tv_groups)

@@ -843,7 +843,12 @@ def update_library_item(user, entry_id: int, payload: TrackingEntryPatchIn):
     )
     groups = (
         load_tv_season_groups(current.media)
-        if current.media.media_type == MediaItem.MediaType.TV and current.season_number is None
+        if current.media.media_type == MediaItem.MediaType.TV
+        and current.season_number is None
+        and (
+            payload.status is not None and payload.status != current.status
+            or payload.progress is not None and payload.progress != float(current.progress)
+        )
         else None
     )
     with transaction.atomic():

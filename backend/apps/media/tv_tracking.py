@@ -13,8 +13,10 @@ def season_groups(structure: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def episode_progress_status(current: str, progress: int, total: int | None, *, resume: bool) -> str:
-    if progress == 0 and current in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}:
-        return TrackingEntry.Status.PLANNED
+    if progress == 0:
+        if current in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.COMPLETED}:
+            return TrackingEntry.Status.PLANNED
+        return current
     if total is not None and progress >= total:
         return TrackingEntry.Status.COMPLETED
     if progress > 0 and (resume or current == TrackingEntry.Status.COMPLETED):

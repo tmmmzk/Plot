@@ -10,6 +10,13 @@ from .tv_tracking import episode_progress_status, released_season_groups
 
 
 class TrackingStateRuleTests(SimpleTestCase):
+    def test_zero_episode_progress_never_completes_an_empty_season(self):
+        for status in TrackingEntry.Status.values:
+            for total in (0, None, 12):
+                with self.subTest(status=status, total=total):
+                    expected = "planned" if status in {"in_progress", "completed"} else status
+                    self.assertEqual(episode_progress_status(status, 0, total, resume=True), expected)
+
     def test_completion_uses_same_dates_and_progress_invariants(self):
         entry = TrackingEntry(
             status=TrackingEntry.Status.COMPLETED,
