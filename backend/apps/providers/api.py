@@ -7,8 +7,11 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.providers.credentials import missing_required_credentials
+from apps.providers.search import search_provider
+from apps.providers.types import ProviderSearchError
+
 from .models import ProviderConfig
-from .search import ProviderSearchError, missing_required_credentials, search_provider
 from .registry import BUILTIN_PROVIDERS
 from .search_sources import DEFAULT_SEARCH_SOURCES, SEARCH_SOURCES
 

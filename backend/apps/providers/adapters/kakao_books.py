@@ -2,22 +2,23 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import search as search_core
-from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
+from apps.providers.types import ProviderSearchError, ProviderSearchResult
+
+from .. import http_client, pagination, parsing, types
 from ..classification import isbn_identifiers, isbn_keys
+from ..models import ProviderConfig
 
 
-def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
+def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -> types.ProviderSearchResults:
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key") or credentials.get("rest_api_key")
     if not api_key:
         raise ProviderSearchError("Kakao REST API key is required")
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.get(
             "https://dapi.kakao.com/v3/search/book",
-            params={"query": query, "size": search_core.max_results(provider), "page": page},
+            params={"query": query, "size": pagination.max_results(provider), "page": page},
             headers={"Authorization": f"KakaoAK {api_key}"},
         )
         response.raise_for_status()
@@ -35,18 +36,18 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                 media_type="book",
                 title=item.get("title") or "Untitled",
                 subtitle=", ".join(item.get("authors") or []),
-                year=search_core.year_from_iso_date(item.get("datetime")),
+                year=parsing.year_from_iso_date(item.get("datetime")),
                 poster_url=item.get("thumbnail") or "",
                 external_url=item.get("url") or "",
                 raw=item,
             )
         )
     is_end = payload.get("meta", {}).get("is_end")
-    has_more = not is_end if isinstance(is_end, bool) else len(items) >= search_core.max_results(provider)
-    info = search_core.search_page_info(provider, page, search_core.max_results(provider), total=payload.get("meta", {}).get("pageable_count"), media_type="book")
+    has_more = not is_end if isinstance(is_end, bool) else len(items) >= pagination.max_results(provider)
+    info = pagination.search_page_info(provider, page, pagination.max_results(provider), total=payload.get("meta", {}).get("pageable_count"), media_type="book")
     if info["total_pages"] is not None:
         info["total_pages"] = min(info["total_pages"], 50)
-    return search_core.ProviderSearchResults(results, has_more=has_more and page < 50, pagination=[info])
+    return types.ProviderSearchResults(results, has_more=has_more and page < 50, pagination=[info])
 
 
 def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
@@ -58,7 +59,7 @@ def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, 
     api_key = credentials.get("api_key") or credentials.get("rest_api_key")
     if not api_key:
         raise ProviderSearchError("Kakao REST API key is required")
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.get(
             "https://dapi.kakao.com/v3/search/book",
             params={"query": next(iter(expected)), "target": "isbn", "size": 10},

@@ -1,33 +1,37 @@
-from .. import api as media_api
-from ..api import (
-    ALLOWED_MEDIA_TYPES,
+import httpx
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+import apps.media.images as media_images
+import apps.providers.characters as providers_characters
+import apps.providers.search as providers_search
+import apps.providers.structure as providers_structure
+from apps.core.models import get_user_preferences
+from apps.media.api_schemas import (
     CatalogDetailOut,
-    CharacterDetailNotFound,
     CharacterDetailOut,
     DeleteResponseOut,
-    HttpError,
-    ImageCacheError,
-    MAX_QUERY_LENGTH,
     MediaStructureOut,
-    ProviderConfig,
+    SearchResponseOut,
+)
+from apps.media.constants import ALLOWED_MEDIA_TYPES, MAX_QUERY_LENGTH
+from apps.media.images import ImageCacheError, public_image_payload, public_image_url
+from apps.media.rate_limits import enforce_search_rate_limit
+from apps.providers import cache as provider_cache
+from apps.providers.cache import search_cache_namespace
+from apps.providers.characters import CharacterDetailNotFound
+from apps.providers.classification import classify
+from apps.providers.models import ProviderConfig
+from apps.providers.normalization import national_library_creators, normalize_metadata
+from apps.providers.parsing import normalize_search_query
+from apps.providers.types import (
     ProviderSearchError,
     SearchCacheError,
     SearchCacheRateLimitError,
-    SearchResponseOut,
-    django_auth,
-    enforce_search_rate_limit,
-    get_user_preferences,
-    httpx,
-    normalize_metadata,
-    normalize_search_query,
-    public_image_payload,
-    public_image_url,
-    search_cache_namespace,
 )
-from . import router
-from apps.providers.classification import classify
-from apps.providers.normalization import national_library_creators
+
 from ..images import remote_artwork_point_color
+from . import router
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
@@ -42,7 +46,7 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
     enforce_search_rate_limit(request.user.id)
     sources = get_user_preferences(request.user).search_sources
     namespace = search_cache_namespace(request.user.id)
-    results, problems, has_next = media_api.search_enabled_providers(
+    results, problems, has_next = providers_search.search_enabled_providers(
         query,
         media_type,
         cache_namespace=namespace,
@@ -77,9 +81,9 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
 @router.delete("/search/cache", response=DeleteResponseOut, auth=django_auth)
 def clear_search_cache(request):
     try:
-        media_api.invalidate_search_cache(request.user.id)
+        provider_cache.invalidate_search_cache(request.user.id)
         if request.user.is_staff:
-            media_api.clear_proxy_image_cache()
+            media_images.clear_proxy_image_cache()
     except SearchCacheRateLimitError as exc:
         raise HttpError(429, "검색 캐시는 60초에 한 번만 삭제할 수 있습니다") from exc
     except SearchCacheError as exc:
@@ -108,7 +112,7 @@ def character_detail(
     if len(media_id) > 120 or any(len(value) > 120 for value in (entity_id, credit_id)):
         raise HttpError(400, "Invalid character identifier")
     try:
-        detail = media_api.fetch_character_detail(
+        detail = providers_characters.fetch_character_detail(
             provider_key,
             entity_id=entity_id,
             media_id=media_id,
@@ -133,7 +137,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     if not provider or media_type not in provider.media_types:
         raise HttpError(404, "Provider item not found")
     try:
-        raw = media_api.fetch_provider_detail(provider_key, provider_id[:120], media_type)
+        raw = providers_search.fetch_provider_detail(provider_key, provider_id[:120], media_type)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
     return {
@@ -151,7 +155,7 @@ def catalog_structure(request, provider_key: str, provider_id: str, media_type: 
     if not provider or media_type not in provider.media_types:
         raise HttpError(404, "Provider item not found")
     try:
-        structure = media_api.fetch_provider_structure(
+        structure = providers_structure.fetch_provider_structure(
             provider_key,
             provider_id[:120],
             media_type,

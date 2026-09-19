@@ -8,18 +8,22 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.media.artwork_service import user_artwork_map
+from apps.media.images import public_image_payload
+from apps.media.library_service import upsert_media_from_add_payload
+from apps.media.metadata import metadata_from_media
+from apps.media.serializers import library_summary_payload
+from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
+from apps.providers.normalization import canonical_total
 
-from ..api import (
-    AddLibraryItemIn,
-    canonical_total,
-    library_summary_payload,
-    metadata_from_media,
-    public_image_payload,
-    upsert_media_from_add_payload,
-    user_artwork_map,
+from ..api_schemas import (
+    DeleteResponseOut,
+    MediaListItemsIn,
+    MediaListOut,
+    MediaListSummaryOut,
+    MediaListWriteIn,
 )
-from ..api_schemas import DeleteResponseOut, MediaListItemsIn, MediaListOut, MediaListSummaryOut, MediaListWriteIn
 from ..images import (
     ImageSourceError,
     list_cover_image_url,
@@ -30,7 +34,6 @@ from ..images import (
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from . import router
 from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate
-
 
 MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640

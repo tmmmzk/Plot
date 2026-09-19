@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
+
 import httpx
 
-from .. import search as search_core
+from apps.providers.types import ProviderSearchError, ProviderSearchResult
+
+from .. import cache, http_client, pagination, parsing, types
 from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
-
-from datetime import datetime, timezone
-
 
 IGDB_GAME_FIELDS = (
     "name,first_release_date,cover.image_id,url,platforms.name,"
@@ -45,7 +45,7 @@ def _igdb_result(provider: ProviderConfig, item: dict[str, Any]) -> ProviderSear
         media_type="game",
         title=item.get("name") or "Untitled",
         subtitle=platforms,
-        year=search_core.year_from_timestamp(item.get("first_release_date")),
+        year=parsing.year_from_timestamp(item.get("first_release_date")),
         poster_url=f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else "",
         external_url=item.get("url") or "",
         raw=item,
@@ -64,16 +64,16 @@ def _is_discoverable_game(item: dict[str, Any]) -> bool:
     return True
 
 
-def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
+def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> types.ProviderSearchResults:
     headers = _igdb_headers(provider)
 
     body = (
-        f'search "{search_core.escape_apicalypse(query)}"; '
+        f'search "{parsing.escape_apicalypse(query)}"; '
         "fields name,first_release_date,cover.image_id,url,platforms.name,game_type.type,parent_game,version_parent,version_title; "
-        f"limit {search_core.max_results(provider)};"
-        f"offset {(page - 1) * search_core.max_results(provider)};"
+        f"limit {pagination.max_results(provider)};"
+        f"offset {(page - 1) * pagination.max_results(provider)};"
     )
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.post(
             "https://api.igdb.com/v4/games",
             content=body,
@@ -86,8 +86,8 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> searc
         results.append(_igdb_result(provider, item))
     # IGDB search can return fewer than limit while later offsets still have hits.
     # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
-    return search_core.ProviderSearchResults(results, has_more=bool(results), pagination=[
-        search_core.search_page_info(provider, page, search_core.max_results(provider), media_type="game")
+    return types.ProviderSearchResults(results, has_more=bool(results), pagination=[
+        pagination.search_page_info(provider, page, pagination.max_results(provider), media_type="game")
     ])
 
 
@@ -129,7 +129,7 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "bundles",
         )
     )
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.post(
             "https://api.igdb.com/v4/games",
             content=f"fields {fields}; where id = {provider_id}; limit 1;",
@@ -174,7 +174,7 @@ def discover_igdb_section(
     two_years_from_now = now + 2 * 365 * 24 * 60 * 60
     six_months_ago = now - 183 * 24 * 60 * 60
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         if section_key == "popular":
             primitive_response = http.post(
                 "https://api.igdb.com/v4/popularity_primitives",
@@ -247,11 +247,11 @@ def discover_igdb_section(
 
 
 def fetch_igdb_token(provider: ProviderConfig, client_id: str, client_secret: str) -> str:
-    key = search_core._cache_key("igdb-token", client_id)
-    cached = search_core._cache_get(key)
+    key = cache.cache_key("igdb-token", client_id)
+    cached = cache.cache_get(key)
     if isinstance(cached, str) and cached:
         return cached
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.post(
             "https://id.twitch.tv/oauth2/token",
             params={
@@ -265,6 +265,6 @@ def fetch_igdb_token(provider: ProviderConfig, client_id: str, client_secret: st
     token = payload.get("access_token")
     if not token:
         raise ProviderSearchError("IGDB token response did not include access_token")
-    expires_in = max(60, search_core.first_positive_int(payload.get("expires_in"), 3600) - 60)
-    search_core._cache_set(key, token, expires_in)
+    expires_in = max(60, parsing.first_positive_int(payload.get("expires_in"), 3600) - 60)
+    cache.cache_set(key, token, expires_in)
     return token

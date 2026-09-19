@@ -10,11 +10,22 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
+from apps.providers.cache import search_cache_namespace
 from apps.providers.discover import DiscoverSection
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult, ProviderSearchResults, SearchCacheError, search_cache_namespace
+from apps.providers.types import (
+    ProviderSearchResult,
+    ProviderSearchResults,
+    SearchCacheError,
+)
 
-from .models import EpisodeWatch, MediaItem, MediaStructureSnapshot, TrackingEntry, TrackingEvent
+from .models import (
+    EpisodeWatch,
+    MediaItem,
+    MediaStructureSnapshot,
+    TrackingEntry,
+    TrackingEvent,
+)
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 
@@ -72,7 +83,7 @@ class MediaApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_book_detail_enriches_edition_and_syncs_page_total(self, fetch_detail):
         fetch_detail.return_value = {
             "_work": {"title": "A Book", "description": {"value": "Description"}, "subjects": ["Fiction"]},
@@ -98,7 +109,7 @@ class MediaApiTests(TestCase):
         self.assertIn("detail_refreshed_at", self.entry.media.metadata)
 
     @override_settings(PLOT_METADATA_RETRY_SECONDS=300)
-    @patch("apps.media.api.fetch_provider_detail", return_value={})
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_failed_detail_refresh_uses_retry_cooldown(self, fetch_detail):
         first = self.client.get(f"/api/media/library/{self.entry.id}")
         second = self.client.get(f"/api/media/library/{self.entry.id}")
@@ -114,7 +125,7 @@ class MediaApiTests(TestCase):
         response = other_client.get(f"/api/media/library/{self.entry.id}")
         self.assertEqual(response.status_code, 404)
 
-    @patch("apps.media.api.fetch_provider_detail", return_value={})
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_library_item_can_be_opened_by_stable_slug(self, fetch_detail):
         second = TrackingEntry.objects.create(
             user=self.user,
@@ -938,7 +949,7 @@ class MediaApiTests(TestCase):
         self.assertIsNone(watch.watched_at)
 
     @patch("apps.media.structures.fetch_provider_structure")
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_yes24_detail_enrichment_and_manual_refresh_update_saved_book(self, fetch_detail, fetch_structure):
         self.media.primary_provider = "yes24"
         self.media.primary_provider_id = "12345678"
@@ -996,7 +1007,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(self.media.metadata["raw"]["isbn13"], "9780000000001")
 
     @patch("apps.media.structures.fetch_provider_structure")
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_metadata_refresh_forces_provider_fetch(self, fetch_detail, fetch_structure):
         fetch_detail.return_value = {
             "_work": {"title": "Refreshed Book"},
@@ -1030,13 +1041,13 @@ class MediaApiTests(TestCase):
         self.assertFalse(MediaStructureSnapshot.objects.filter(media=self.media, group_key="legacy").exists())
 
     def test_search_rejects_invalid_media_type_before_provider_calls(self):
-        with patch("apps.media.api.search_enabled_providers") as search:
+        with patch("apps.providers.search.search_enabled_providers") as search:
             response = self.client.get("/api/media/search", {"query": "book", "media_type": "invalid"})
         self.assertEqual(response.status_code, 400)
         search.assert_not_called()
 
     def test_discover_rejects_invalid_media_type_before_provider_calls(self):
-        with patch("apps.media.api.discover_media_type") as discover:
+        with patch("apps.providers.discover.discover_media_type") as discover:
             response = self.client.get("/api/media/discover", {"media_type": "comic"})
         self.assertEqual(response.status_code, 400)
         discover.assert_not_called()
@@ -1058,7 +1069,7 @@ class MediaApiTests(TestCase):
             title="실시간 베스트셀러",
             items=[result],
         )]
-        with patch("apps.media.api.discover_media_type", return_value=(sections, [])) as discover:
+        with patch("apps.providers.discover.discover_media_type", return_value=(sections, [])) as discover:
             response = self.client.get("/api/media/discover", {"media_type": "book"})
 
         self.assertEqual(response.status_code, 200)
@@ -1081,7 +1092,7 @@ class MediaApiTests(TestCase):
             title="Preview Book",
             raw={"author_name": ["Writer"], "number_of_pages_median": 240},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
         self.assertEqual(response.status_code, 200)
         metadata = response.json()["results"][0]["metadata"]
@@ -1096,7 +1107,7 @@ class MediaApiTests(TestCase):
                     provider_key="national-library-korea", provider_name="국립중앙도서관",
                     provider_id="1", media_type="book", title="체인소 맨", subtitle=author, raw=raw,
                 )
-                with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+                with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
                 self.assertEqual(response.status_code, 200)
                 item = response.json()["results"][0]
@@ -1107,7 +1118,7 @@ class MediaApiTests(TestCase):
                 self.assertEqual(result.subtitle, author)
 
     def test_search_normalizes_query_before_provider_calls(self):
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)) as search:
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)) as search:
             response = self.client.get(
                 "/api/media/search",
                 {"query": "  Ｆｏｏ\u3000bar ", "media_type": "book"},
@@ -1121,7 +1132,7 @@ class MediaApiTests(TestCase):
             page=1,
         )
 
-    @patch("apps.media.api.clear_proxy_image_cache")
+    @patch("apps.media.images.clear_proxy_image_cache")
     def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self, clear_images):
         cache.set("unrelated-cache-key", "keep", timeout=None)
         previous_namespace = search_cache_namespace(self.user.id)
@@ -1139,7 +1150,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(cache.get("unrelated-cache-key"), "keep")
         clear_images.assert_not_called()
 
-    @patch("apps.media.api.clear_proxy_image_cache")
+    @patch("apps.media.images.clear_proxy_image_cache")
     def test_staff_can_clear_shared_image_cache(self, clear_images):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
@@ -1168,7 +1179,7 @@ class MediaApiTests(TestCase):
         response = Client().delete("/api/media/search/cache")
         self.assertEqual(response.status_code, 401)
 
-    @patch("apps.media.api.invalidate_search_cache", side_effect=SearchCacheError)
+    @patch("apps.providers.cache.invalidate_search_cache", side_effect=SearchCacheError)
     def test_search_cache_clear_reports_cache_outage(self, invalidate):
         response = self.client.delete(
             "/api/media/search/cache",
@@ -1176,7 +1187,7 @@ class MediaApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 503)
 
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_catalog_detail_returns_normalized_provider_metadata(self, fetch_detail):
         fetch_detail.return_value = {
             "_work": {"description": "Preview description", "subjects": ["Fiction"]},
@@ -1191,7 +1202,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["page_count"], 275)
 
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
-    @patch("apps.media.api.fetch_provider_detail", return_value={})
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):
         response = self.client.get(
             "/api/media/catalog/detail",
@@ -1207,7 +1218,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["artwork_point_color"], "#336699")
         point_color.assert_called_once_with("/images/proxy/signed-poster")
 
-    @patch("apps.media.api.fetch_character_detail")
+    @patch("apps.providers.characters.fetch_character_detail")
     def test_character_detail_returns_provider_profile(self, fetch_character_detail):
         ProviderConfig.objects.update_or_create(
             provider_key="anilist",
@@ -1268,7 +1279,7 @@ class MediaApiTests(TestCase):
             episode_count=None,
         )
 
-    @patch("apps.media.api.fetch_provider_structure")
+    @patch("apps.providers.structure.fetch_provider_structure")
     def test_catalog_structure_returns_provider_structure(self, fetch_structure):
         fetch_structure.return_value = {
             "kind": "editions",
@@ -1644,7 +1655,7 @@ class MediaApiTests(TestCase):
 
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_search_is_rate_limited_per_user(self):
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)):
             first = self.client.get("/api/media/search", {"query": "first", "media_type": "book"})
             second = self.client.get("/api/media/search", {"query": "second", "media_type": "book"})
         self.assertEqual(first.status_code, 200)

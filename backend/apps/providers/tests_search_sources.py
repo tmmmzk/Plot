@@ -5,9 +5,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from apps.core.models import get_user_preferences
+from apps.providers.search import search_enabled_providers
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import ProviderConfig
-from .search import ProviderSearchResult, ProviderSearchResults, search_enabled_providers
 
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})

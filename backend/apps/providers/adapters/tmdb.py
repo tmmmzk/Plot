@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import search as search_core
-from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
-
 import httpx
 
+from apps.providers.types import ProviderSearchError, ProviderSearchResult
+
+from .. import http_client, parsing, types
+from .. import pagination as provider_pagination
+from ..models import ProviderConfig
 from ..normalization import clean_localized_title
+
+TMDB_REQUEST_ATTEMPTS = 2
 
 
 def search_tmdb(
@@ -16,7 +19,7 @@ def search_tmdb(
     query: str,
     media_types: list[str],
     *, page: int = 1,
-) -> search_core.ProviderSearchResults:
+) -> types.ProviderSearchResults:
     api_key, access_token = _tmdb_credentials(provider)
 
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
@@ -25,7 +28,7 @@ def search_tmdb(
     has_more = False
     pagination = []
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         for media_type in media_types:
             if media_type not in {"movie", "tv"}:
                 continue
@@ -45,14 +48,14 @@ def search_tmdb(
             )
             payload = response.json()
             items = payload.get("results", [])
-            info = search_core.search_page_info(provider, page, 20, total=payload.get("total_results"), total_pages=payload.get("total_pages"), media_type=media_type)
+            info = provider_pagination.search_page_info(provider, page, 20, total=payload.get("total_results"), total_pages=payload.get("total_pages"), media_type=media_type)
             if info["total_pages"] is not None:
                 info["total_pages"] = min(info["total_pages"], 500)
             pagination.append(info)
             has_more = has_more or (page < min(int(payload["total_pages"]), 500) if payload.get("total_pages") is not None else len(items) >= 20 and page < 500)
             for item in items:
                 results.append(_tmdb_search_result(provider, media_type, item))
-    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
+    return types.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 
 
 def _tmdb_credentials(provider: ProviderConfig) -> tuple[str | None, str | None]:
@@ -72,17 +75,17 @@ def _tmdb_get(
     headers: dict[str, str],
 ) -> httpx.Response:
     last_transport_error: httpx.TransportError | None = None
-    for attempt in range(search_core.TMDB_REQUEST_ATTEMPTS):
+    for attempt in range(TMDB_REQUEST_ATTEMPTS):
         try:
             response = http.get(url, params=params, headers=headers)
             status_code = int(getattr(response, "status_code", 200))
-            if status_code in {500, 502, 503, 504} and attempt + 1 < search_core.TMDB_REQUEST_ATTEMPTS:
+            if status_code in {500, 502, 503, 504} and attempt + 1 < TMDB_REQUEST_ATTEMPTS:
                 continue
             response.raise_for_status()
             return response
         except httpx.TransportError as exc:
             last_transport_error = exc
-            if attempt + 1 >= search_core.TMDB_REQUEST_ATTEMPTS:
+            if attempt + 1 >= TMDB_REQUEST_ATTEMPTS:
                 raise
     assert last_transport_error is not None
     raise last_transport_error
@@ -105,7 +108,7 @@ def _tmdb_search_result(
         media_type=media_type,
         title=title or original_title or "Untitled",
         subtitle=original_title or "",
-        year=search_core.year_from_iso_date(date_value),
+        year=parsing.year_from_iso_date(date_value),
         poster_url=f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else "",
         external_url=f"https://www.themoviedb.org/{media_type}/{item.get('id')}",
         raw=item,
@@ -131,7 +134,7 @@ def popular_tmdb(
     }
     ranked: dict[str, list[ProviderSearchResult]] = {media_type: [] for media_type in requested_types}
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         for media_type in requested_types:
             seen_ids: set[str] = set()
             page = 1
@@ -202,7 +205,7 @@ def discover_tmdb_section(
     if media_type == "tv" and section_key == "on_the_air":
         params["timezone"] = str(provider.settings.get("timezone", "Asia/Seoul"))
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = _tmdb_get(
             http,
             f"https://api.themoviedb.org/3{endpoint}",
@@ -249,7 +252,7 @@ def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: st
         "language": locale,
         "append_to_response": "aggregate_credits" if media_type == "tv" else "credits",
     }
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.get(f"https://api.themoviedb.org/3/{media_type}/{provider_id}", params=params, headers=headers)
         response.raise_for_status()
         detail = response.json()

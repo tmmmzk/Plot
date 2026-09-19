@@ -4,11 +4,15 @@ from unittest.mock import patch
 import httpx
 from django.test import TestCase
 
-from .search import fetch_kakao_detail, fetch_national_library_detail, fetch_igdb_detail
+from apps.providers.adapters.igdb import fetch_igdb_detail
+from apps.providers.adapters.kakao_books import fetch_kakao_detail
+from apps.providers.adapters.national_library import fetch_national_library_detail
+from apps.providers.search import fetch_provider_detail
+from apps.providers.types import ProviderSearchError
+
 from .classification import isbn_keys
 from .models import ProviderConfig
 from .normalization import normalize_metadata
-from .search import fetch_provider_detail, ProviderSearchError
 
 
 class BookDetailTests(TestCase):
@@ -23,7 +27,7 @@ class BookDetailTests(TestCase):
     def response(self, payload, status=200):
         return httpx.Response(status, content=json.dumps(payload), request=httpx.Request("GET", "https://example.com"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_kakao_selects_exact_isbn_not_first_result(self, client):
         provider = self.provider("kakao-books")
         http = client.return_value.__enter__.return_value
@@ -36,7 +40,7 @@ class BookDetailTests(TestCase):
         self.assertEqual(http.get.call_args.kwargs["params"], {"query": "9788936434595", "target": "isbn", "size": 10})
         self.assertEqual(isbn_keys("8936434594"), {"9788936434595"})
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_no_match_and_invalid_ids_do_not_select_unrelated_books(self, client):
         provider = self.provider("kakao-books")
         http = client.return_value.__enter__.return_value
@@ -47,7 +51,7 @@ class BookDetailTests(TestCase):
             self.assertEqual(fetch_kakao_detail(provider, identifier), {})
         client.assert_not_called()
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_national_library_exact_isbn_normalizes_extent_and_actual_date(self, client):
         provider = self.provider("national-library-korea")
         http = client.return_value.__enter__.return_value
@@ -61,7 +65,7 @@ class BookDetailTests(TestCase):
         self.assertEqual((normalized["page_count"], normalized["release_date"], normalized["edition_statement"]), (276, "2022-03-28", "양장본"))
         self.assertEqual(http.get.call_args.kwargs["params"]["isbn"], "9788936434595")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_conflicting_response_isbns_are_not_accepted(self, client):
         http = client.return_value.__enter__.return_value
         for key, fetch, envelope, isbn_field in [
@@ -72,7 +76,7 @@ class BookDetailTests(TestCase):
                 http.get.return_value = self.response({envelope: [{isbn_field: "9788936434595 9788936433598"}]})
                 self.assertEqual(fetch(self.provider(key), "9788936434595"), {})
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_igdb_optional_playtime_failure_preserves_details(self, client):
         provider = self.provider("igdb")
         client.return_value.__enter__.return_value.post.side_effect = [
@@ -87,7 +91,7 @@ class BookDetailTests(TestCase):
         value = normalize_metadata("yes24", "book", {"goodsType": "eBook", "goodsSortNm": "eBook-만화-판타지/SF"})
         self.assertEqual((value["publication_format"], value["library_category"]), ("전자책", "manga"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_empty_and_malformed_kakao_responses_are_distinct(self, client):
         provider = self.provider("kakao-books")
         http = client.return_value.__enter__.return_value
@@ -99,7 +103,7 @@ class BookDetailTests(TestCase):
                 with self.assertRaises(ProviderSearchError):
                     fetch_kakao_detail(provider, "9788936434595")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_book_transport_errors_remain_errors(self, client):
         http = client.return_value.__enter__.return_value
         for key, fetch in [("kakao-books", fetch_kakao_detail), ("national-library-korea", fetch_national_library_detail)]:
@@ -113,7 +117,7 @@ class BookDetailTests(TestCase):
                 fetch(provider, "9788936434595")
             http.get.side_effect = None
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_missing_credentials_never_call_network(self, client):
         for key, fetch in [("kakao-books", fetch_kakao_detail), ("national-library-korea", fetch_national_library_detail)]:
             provider = self.provider(key)
@@ -122,7 +126,7 @@ class BookDetailTests(TestCase):
                 fetch(provider, "9788936434595")
         client.assert_not_called()
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_igdb_optional_response_matrix_and_required_failure(self, client):
         provider = self.provider("igdb")
         http = client.return_value.__enter__.return_value

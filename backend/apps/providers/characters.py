@@ -1,23 +1,19 @@
 from __future__ import annotations
 
-from datetime import date
 import re
+from datetime import date
 from typing import Any
 
 from django.conf import settings
 
+from apps.providers.adapters.tmdb import _tmdb_auth, _tmdb_get
+from apps.providers.cache import cache_get, cache_key, cache_set
+from apps.providers.http_client import client
+from apps.providers.types import ProviderSearchError
+
+from .adapters.anilist import anilist_payload
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
-from .search import (
-    ProviderSearchError,
-    _cache_get,
-    _cache_key,
-    _cache_set,
-    _tmdb_auth,
-    _tmdb_get,
-    client,
-)
-from .adapters.anilist import anilist_payload
 
 
 class CharacterDetailNotFound(ProviderSearchError):
@@ -39,7 +35,7 @@ def fetch_character_detail(
     if not provider or "details" not in provider.capabilities or provider_key not in {"anilist", "tmdb"}:
         raise CharacterDetailNotFound("Character provider is unavailable")
 
-    cache_key = _cache_key(
+    key = cache_key(
         "character-detail",
         "v5",
         provider.provider_key,
@@ -52,7 +48,7 @@ def fetch_character_detail(
         credit_id,
         episode_count,
     )
-    cached = _cache_get(cache_key)
+    cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
 
@@ -77,7 +73,7 @@ def fetch_character_detail(
         )
 
     ttl = int(getattr(settings, "PLOT_CHARACTER_DETAIL_CACHE_SECONDS", 2_592_000))
-    _cache_set(cache_key, detail, max(3_600, ttl))
+    cache_set(key, detail, max(3_600, ttl))
     return detail
 
 

@@ -1,10 +1,19 @@
-const { test } = require('node:test');
+const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadSource } = require('./load-source.cjs');
+const routing = require('../src/app/routing.ts');
+const originalWindow = globalThis.window;
+afterEach(() => {
+  if (originalWindow === undefined) delete globalThis.window;
+  else globalThis.window = originalWindow;
+});
+function routingWithWindow(window) {
+  globalThis.window = window;
+  return routing;
+}
 
 test('search page survives refresh without a cursor; invalid page returns to first', () => {
   const window = { location: new URL('http://localhost'), history: { state: null } };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
   const screen = { kind: 'search', query: '체인소맨', mediaType: 'manga', page: 3 };
   window.location = new URL(screenPath(screen), 'http://localhost');
   assert.equal(screenFromLocation().page, 3);
@@ -18,10 +27,31 @@ test('search page survives refresh without a cursor; invalid page returns to fir
   assert.doesNotMatch(screenPath({ kind: 'search', query: 'new', mediaType: 'manga' }), /page=|cursor=/);
 });
 
+test('library details and TV seasons survive direct navigation without history state', () => {
+  const window = { location: new URL('http://localhost/'), history: { state: null } };
+  const { screenPath, screenFromLocation, detailScreenForItem } = routingWithWindow(window);
+  for (const mediaType of ['movie', 'book', 'tv']) {
+    const screen = detailScreenForItem({ id: 42, media_type: mediaType, slug: '작품-42' });
+    window.location = new URL(screenPath(screen), 'http://localhost');
+    assert.equal(screenFromLocation().kind, 'detail');
+    assert.equal(screenFromLocation().mediaType, mediaType);
+    assert.equal(screenFromLocation().slug, '작품-42');
+    if (mediaType === 'tv') {
+      for (const season of ['0', '2']) {
+        window.location = new URL(screenPath({ ...screen, season }), 'http://localhost');
+        assert.equal(screenFromLocation().season, season);
+        assert.equal(screenFromLocation().slug, '작품-42');
+      }
+    }
+  }
+  window.location = new URL(screenPath({ kind: 'detail', entryId: 42 }), 'http://localhost');
+  assert.equal(screenFromLocation().entryId, 42);
+});
+
 for (const mediaType of ['movie', 'tv', 'book']) {
   test(`catalog ${mediaType} survives a fresh tab with title, provider identity and season`, () => {
     const window = { history: { state: null }, location: new URL('http://localhost/') };
-    const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+    const { screenPath, screenFromLocation } = routingWithWindow(window);
     const screen = { kind: 'catalog', season: mediaType === 'tv' ? '0' : undefined, result: {
       provider_key: 'open-library', provider_id: '/works/OL123W', media_type: mediaType,
       title: 'A: 작품 - 원제!', subtitle: 'Original Title', provider_name: 'Open Library',
@@ -38,7 +68,7 @@ for (const mediaType of ['movie', 'tv', 'book']) {
 
 test('catalog direct links preserve category independently of native identity', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/') };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
   for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
     const screen = { kind: 'catalog', result: {
       provider_key: provider, provider_id: '123', media_type: native, library_category: category,
@@ -60,7 +90,7 @@ test('catalog direct links preserve category independently of native identity', 
 
 test('list index and detail URLs survive refresh', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/lists') };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
 
   assert.equal(screenFromLocation().kind, 'lists');
   assert.equal(screenFromLocation().listId, undefined);
@@ -79,7 +109,7 @@ test('list index and detail URLs survive refresh', () => {
 
 test('timeline has a stable direct URL', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/timeline') };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
 
   assert.equal(screenFromLocation().kind, 'timeline');
   assert.equal(screenPath({ kind: 'timeline' }), '/timeline');
@@ -87,7 +117,7 @@ test('timeline has a stable direct URL', () => {
 
 test('setup has a stable direct URL', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/setup') };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
 
   assert.equal(screenFromLocation().kind, 'setup');
   assert.equal(screenPath({ kind: 'setup' }), '/setup');
@@ -95,7 +125,7 @@ test('setup has a stable direct URL', () => {
 
 test('discover media tabs have stable direct URLs', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/discover') };
-  const { screenPath, screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenPath, screenFromLocation } = routingWithWindow(window);
 
   assert.equal(screenFromLocation().kind, 'discover');
   assert.equal(screenFromLocation().mediaType, 'movie');
@@ -112,7 +142,7 @@ test('discover media tabs have stable direct URLs', () => {
 
 test('unknown and malformed paths render the not-found screen instead of home', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/missing') };
-  const { screenFromLocation } = loadSource('src/app/routing.ts', { window });
+  const { screenFromLocation } = routingWithWindow(window);
 
   for (const path of ['/missing', '/movie/example/extra', '/settings/unknown', '/tv/example/season']) {
     window.location = new URL(path, 'http://localhost');

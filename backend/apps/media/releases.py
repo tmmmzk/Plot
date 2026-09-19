@@ -11,9 +11,11 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.providers.adapters.igdb import fetch_igdb_token
+from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
-from apps.providers.search import ProviderSearchError, client, fetch_igdb_token
+from apps.providers.types import ProviderSearchError
 
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
 

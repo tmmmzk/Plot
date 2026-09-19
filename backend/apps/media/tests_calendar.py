@@ -117,7 +117,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(events[0].airs_at, datetime.fromtimestamp(int(airing_at.timestamp()), tz=UTC))
         self.assertEqual(result.removed_event_count, 1)
 
-    @patch("apps.media.api.enrich_media_for_detail")
+    @patch("apps.media.metadata.enrich_media_for_detail")
     def test_library_detail_includes_next_release_for_airing_anime(self, enrich_detail):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
         self.media.save(update_fields=["metadata"])
@@ -139,7 +139,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(next_release["precision"], "datetime")
         enrich_detail.assert_called_once()
 
-    @patch("apps.media.api.enrich_media_for_detail")
+    @patch("apps.media.metadata.enrich_media_for_detail")
     def test_library_detail_includes_first_release_for_upcoming_anime(self, enrich_detail):
         airing_at = timezone.now() + timedelta(days=10)
         ReleaseEvent.objects.create(
@@ -478,7 +478,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(events[0]["id"], latest_event.id)
         self.assertNotEqual(events[0]["id"], old_event.id)
 
-    @patch("apps.media.api.refresh_release_events_for_user")
+    @patch("apps.media.releases.refresh_release_events_for_user")
     def test_calendar_refresh_api_returns_sync_summary(self, refresh):
         refreshed_at = timezone.now()
         refresh.return_value = ReleaseSyncResult(

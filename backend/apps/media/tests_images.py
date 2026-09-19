@@ -4,13 +4,13 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
+from PIL import Image
 
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult, ProviderSearchResults
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .images import (
     DownloadedImage,
@@ -321,7 +321,7 @@ class ImageApiPayloadTests(TestCase):
                 },
             },
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "example", "media_type": "anime"})
 
         payload = response.json()["results"][0]
@@ -340,7 +340,7 @@ class ImageApiPayloadTests(TestCase):
             poster_url="http://images.example.com/poster.jpg",
             raw={},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             search_response = self.client.get(
                 "/api/media/search",
                 {"query": "HTTP poster", "media_type": "book"},
@@ -376,7 +376,7 @@ class ImageApiPayloadTests(TestCase):
             poster_url="https://[",
             raw={"bannerImage": "https://["},
         )
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get(
                 "/api/media/search",
                 {"query": "malformed", "media_type": "anime"},

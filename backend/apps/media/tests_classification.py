@@ -1,15 +1,16 @@
 import json
-import httpx
 from unittest.mock import patch
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from apps.providers.classification import classify, page_count, isbn_identifiers
+from apps.providers.classification import classify, isbn_identifiers, page_count
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
-from apps.providers.search import ProviderSearchResult, ProviderSearchResults
 from apps.providers.search_sources import matches_search_category
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults
+
 from .models import MediaItem, TrackingEntry
 
 
@@ -61,7 +62,7 @@ class ClassificationTests(TestCase):
             self.assertEqual(entry.progress, 35)
         self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
 
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_failed_refresh_preserves_saved_record(self, fetch_detail):
         media = MediaItem.objects.create(media_type="book", title="기존 제목", primary_provider="kakao-books",
                                          primary_provider_id="8936434594 9788936434595", metadata={"raw": {"contents": "소개"}})
@@ -77,7 +78,7 @@ class ClassificationTests(TestCase):
 
     def test_search_preserves_native_type_and_supplies_classification(self):
         result = ProviderSearchResult("yes24", "YES24", "64408", "book", "원피스", raw={"goodsType": "만화", "pages": 207})
-        with patch("apps.media.api.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
+        with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "원피스", "media_type": "manga"})
         item = response.json()["results"][0]
         self.assertEqual((item["media_type"], item["library_category"]), ("book", "manga"))
@@ -130,7 +131,7 @@ class ClassificationTests(TestCase):
         self.assertEqual(media.media_type, "tv")
 
     def test_refresh_does_not_replace_existing_open_library_edition(self):
-        from .api import update_media_from_detail, metadata_from_media
+        from .metadata import metadata_from_media, update_media_from_detail
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="open-library", primary_provider_id="/works/OL1W",
             metadata={"raw": {"_edition": {"key": "/books/OL1M", "number_of_pages": 207}}})
         update_media_from_detail(media, {"_edition": {"key": "/books/OL2M", "number_of_pages": 300}})
@@ -139,7 +140,7 @@ class ClassificationTests(TestCase):
         self.assertIsNone(normalize_metadata("yes24", "book", {"pages": 0})["page_count"])
 
     @patch("apps.media.api_routes.library.refresh_structure_snapshot")
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_isbn_refresh_preserves_identity_category_and_custom_total(self, fetch_detail, refresh_structure):
         for provider, identifier, detail in [
             ("kakao-books", "8936434594 9788936434595", {"title": "채식주의자", "isbn": "9788936434595"}),
@@ -159,7 +160,7 @@ class ClassificationTests(TestCase):
                 self.assertEqual(entry.progress, 12)
 
     @patch("apps.media.api_routes.library.refresh_structure_snapshot")
-    @patch("apps.media.api.fetch_provider_detail")
+    @patch("apps.providers.search.fetch_provider_detail")
     def test_national_library_refresh_cleans_author_credits(self, fetch_detail, refresh_structure):
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="national-library-korea",
                                          primary_provider_id="9788936434595", original_title="기존 저자")

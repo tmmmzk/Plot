@@ -2,10 +2,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import search as search_core
-from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult, ProviderUnavailableError
+from apps.providers.types import (
+    ProviderSearchError,
+    ProviderSearchResult,
+    ProviderUnavailableError,
+)
 
+from .. import http_client, types
+from .. import pagination as provider_pagination
+from ..models import ProviderConfig
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
 
@@ -54,7 +59,7 @@ def search_anilist(
     query: str,
     media_types: list[str],
     *, page: int = 1,
-) -> search_core.ProviderSearchResults:
+) -> types.ProviderSearchResults:
     graph_query = """
     query ($search: String, $type: MediaType, $perPage: Int, $page: Int) {
       Page(page: $page, perPage: $perPage) {
@@ -104,7 +109,7 @@ def search_anilist(
     has_more = False
     pagination = []
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         for media_type in media_types:
             anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
             if not anilist_type:
@@ -116,7 +121,7 @@ def search_anilist(
                     "variables": {
                         "search": query,
                         "type": anilist_type,
-                        "perPage": search_core.max_results(provider),
+                        "perPage": provider_pagination.max_results(provider),
                         "page": page,
                     },
                 },
@@ -125,10 +130,10 @@ def search_anilist(
             page_data = payload.get("data", {}).get("Page", {})
             items = page_data.get("media", [])
             # AniList total/lastPage are not reliable; retain unknown totals.
-            pagination.append(search_core.search_page_info(provider, page, search_core.max_results(provider), media_type=media_type))
-            has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= search_core.max_results(provider))
+            pagination.append(provider_pagination.search_page_info(provider, page, provider_pagination.max_results(provider), media_type=media_type))
+            has_more = has_more or page_data.get("pageInfo", {}).get("hasNextPage", len(items) >= provider_pagination.max_results(provider))
             results.extend(_anilist_result(provider, media_type, item) for item in items)
-    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
+    return types.ProviderSearchResults(results, has_more=has_more, pagination=pagination)
 
 
 ANILIST_DISCOVER_SECTIONS = {
@@ -211,7 +216,7 @@ def discover_anilist_section(
         variables["startDateGreater"] = int((today - timedelta(days=365)).strftime("%Y%m%d"))
         variables["startDateLesser"] = int(today.strftime("%Y%m%d"))
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.post(
             "https://graphql.anilist.co",
             json={"query": graph_query, "variables": variables},
@@ -290,7 +295,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
       }
     }
     """
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.post(
             "https://graphql.anilist.co",
             json={

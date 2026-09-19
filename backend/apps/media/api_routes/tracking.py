@@ -1,34 +1,39 @@
-from ..api import (
+from django.db import transaction
+from django.db.models import F
+from django.shortcuts import get_object_or_404
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+from apps.media import tracking
+from apps.media.api_schemas import (
     DeleteResponseOut,
-    EpisodeWatch,
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
     EpisodeWatchPatchIn,
-    F,
-    HttpError,
     LibraryDeleteOut,
     LibraryItemOut,
-    MediaItem,
-    ProgressAdjustmentIn,
-    TrackingEntry,
-    TrackingEntryCreateIn,
-    TrackingEntryPatchIn,
-    TrackingEvent,
     TrackingEventOut,
-    create_tracking_entry,
-    django_auth,
-    ensure_episode_season_entry,
+)
+from apps.media.artwork_service import user_artwork_map
+from apps.media.library_service import sync_entry_total
+from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
+from apps.media.serializers import (
     entry_payload,
     episode_watch_payload,
-    get_object_or_404,
+    tracking_event_payload,
+)
+from apps.media.tracking import (
+    create_tracking_entry,
+    ensure_episode_season_entry,
     normalize_watched_at,
     sync_entry_from_episode_watches,
-    sync_entry_total,
-    tracking,
-    tracking_event_payload,
-    transaction,
-    user_artwork_map,
 )
+from apps.media.tracking_schemas import (
+    ProgressAdjustmentIn,
+    TrackingEntryCreateIn,
+    TrackingEntryPatchIn,
+)
+
 from . import router
 
 

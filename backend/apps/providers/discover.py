@@ -7,23 +7,21 @@ from dataclasses import dataclass, field
 import httpx
 from django.conf import settings
 
-from .models import ProviderConfig
-from .registry import provider_definition
-from .search import (
+from apps.providers.cache import cache_get, cache_key, cache_set
+from apps.providers.credentials import missing_required_credentials
+from apps.providers.types import (
     ProviderSearchError,
     ProviderSearchProblem,
     ProviderSearchResult,
     ProviderUnavailableError,
-    _cache_get,
-    _cache_key,
-    _cache_set,
-    missing_required_credentials,
 )
+
 from .adapters.anilist import discover_anilist_section
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
-
+from .models import ProviderConfig
+from .registry import provider_definition
 
 DISCOVER_SECTIONS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "movie": (
@@ -106,7 +104,7 @@ def _fetch_discover_section(
 
 
 def _discover_cache_key(provider: ProviderConfig, media_type: str, section_key: str, limit: int, *, stale: bool) -> str:
-    return _cache_key(
+    return cache_key(
         "provider-discover-stale" if stale else "provider-discover",
         "v2",
         provider.provider_key,
@@ -137,7 +135,7 @@ def discover_section_cached(
     limit = max(1, min(int(limit), 20))
     key = _discover_cache_key(provider, media_type, section_key, limit, stale=False)
     stale_key = _discover_cache_key(provider, media_type, section_key, limit, stale=True)
-    cached = _cache_get(key)
+    cached = cache_get(key)
     if isinstance(cached, list):
         return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
 
@@ -146,15 +144,15 @@ def discover_section_cached(
     except (ProviderUnavailableError, httpx.HTTPError, json.JSONDecodeError) as exc:
         if not _can_use_stale_results(exc):
             raise
-        stale = _cache_get(stale_key)
+        stale = cache_get(stale_key)
         if isinstance(stale, list):
-            _cache_set(key, stale, DISCOVER_STALE_RETRY_SECONDS)
+            cache_set(key, stale, DISCOVER_STALE_RETRY_SECONDS)
             return [ProviderSearchResult(**item) for item in stale if isinstance(item, dict)]
         raise
 
     serialized = [result.__dict__ for result in results]
-    _cache_set(key, serialized, int(getattr(settings, "PLOT_DISCOVER_CACHE_SECONDS", 3_600)))
-    _cache_set(stale_key, serialized, int(getattr(settings, "PLOT_DISCOVER_STALE_SECONDS", 604_800)))
+    cache_set(key, serialized, int(getattr(settings, "PLOT_DISCOVER_CACHE_SECONDS", 3_600)))
+    cache_set(stale_key, serialized, int(getattr(settings, "PLOT_DISCOVER_STALE_SECONDS", 604_800)))
     return results
 
 
