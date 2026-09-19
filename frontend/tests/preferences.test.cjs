@@ -1,8 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { QueryClient, MutationObserver } = require('@tanstack/react-query');
-const { loadSource } = require('./load-source.cjs');
-const { preferencesMutationScope } = loadSource('src/lib/preferences.ts');
+const { preferencesMutationScope } = require('../src/lib/preferences.ts');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 

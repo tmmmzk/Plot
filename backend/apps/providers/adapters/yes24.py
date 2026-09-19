@@ -4,10 +4,10 @@ from typing import Any
 
 import httpx
 
-from .. import search as search_core
-from ..models import ProviderConfig
-from ..search import ProviderSearchError, ProviderSearchResult
+from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
+from .. import http_client, parsing, types
+from ..models import ProviderConfig
 
 YES24_GOODS_BASE_URL = "https://apis.yes24.com/v1/goods"
 YES24_CATEGORY_BASE_URL = "https://apis.yes24.com/v1/category"
@@ -43,23 +43,23 @@ def _yes24_result(provider: ProviderConfig, item: dict[str, Any]) -> ProviderSea
         media_type="book",
         title=title,
         subtitle=str(item.get("author") or "").strip(),
-        year=search_core.year_from_iso_date(item.get("publishDate")),
+        year=parsing.year_from_iso_date(item.get("publishDate")),
         poster_url=str(item.get("cover") or "").strip(),
         external_url=str(item.get("link") or "").strip(),
-        total=search_core.first_positive_int(item.get("pages"), 0) or None,
+        total=parsing.first_positive_int(item.get("pages"), 0) or None,
         raw=item,
     )
 
 
-def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -> search_core.ProviderSearchResults:
-    with search_core.client(provider) as http:
+def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -> types.ProviderSearchResults:
+    with http_client.client(provider) as http:
         response = http.get(
             f"{YES24_GOODS_BASE_URL}/itemList",
             params={
                 "query": query,
                 "category": "BOOK",
                 "page": page,
-                "pageSize": search_core.max_results(provider),
+                "pageSize": parsing.max_results(provider),
                 "detail": "Y",
             },
             headers={"X-Api-Key": _api_key(provider)},
@@ -73,9 +73,9 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                 except ValueError:
                     payload = None
                 if isinstance(payload, dict) and payload.get("errorCode") == "SEARCH_001":
-                    return search_core.ProviderSearchResults(pagination=[
-                        search_core.search_page_info(
-                            provider, page, search_core.max_results(provider), total=0, media_type="book"
+                    return types.ProviderSearchResults(pagination=[
+                        parsing.search_page_info(
+                            provider, page, parsing.max_results(provider), total=0, media_type="book"
                         )
                     ])
             raise
@@ -88,14 +88,14 @@ def search_yes24_books(provider: ProviderConfig, query: str, *, page: int = 1) -
         if result:
             results.append(result)
     total = payload.get("data", {}).get("totalCount")
-    has_more = page * search_core.max_results(provider) < int(total) if total is not None else len(items) >= search_core.max_results(provider)
-    return search_core.ProviderSearchResults(results, has_more=has_more, pagination=[
-        search_core.search_page_info(provider, page, search_core.max_results(provider), total=total, media_type="book")
+    has_more = page * parsing.max_results(provider) < int(total) if total is not None else len(items) >= parsing.max_results(provider)
+    return types.ProviderSearchResults(results, has_more=has_more, pagination=[
+        parsing.search_page_info(provider, page, parsing.max_results(provider), total=total, media_type="book")
     ])
 
 
 def fetch_yes24_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.get(
             f"{YES24_GOODS_BASE_URL}/itemDetail",
             params={"searchType": "ItemId", "query": provider_id, "detail": "Y"},
@@ -131,7 +131,7 @@ def discover_yes24_section(
     if section_key == "new":
         params["sort"] = "RegDate"
 
-    with search_core.client(provider) as http:
+    with http_client.client(provider) as http:
         response = http.get(
             f"{YES24_CATEGORY_BASE_URL}/{endpoint}",
             params=params,

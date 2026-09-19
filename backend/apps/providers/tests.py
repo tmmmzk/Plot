@@ -7,36 +7,51 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
-from .characters import fetch_character_detail
-from .cache_policy import classify_media_state, detail_cache_ttl, metadata_refresh_ttl, structure_cache_ttl
-from .models import ProviderConfig
-from .normalization import canonical_total, clean_localized_title, national_library_creators, normalize_metadata
-from .search import (
-    ProviderSearchResults,
+from apps.providers.adapters.anilist import search_anilist
+from apps.providers.adapters.igdb import fetch_igdb_detail
+from apps.providers.adapters.kakao_books import search_kakao_books
+from apps.providers.adapters.national_library import search_national_library_korea
+from apps.providers.adapters.open_library import fetch_open_library_detail
+from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb
+from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
+from apps.providers.cache import invalidate_search_cache, search_cache_namespace
+from apps.providers.credentials import missing_required_credentials
+from apps.providers.parsing import normalize_search_query
+from apps.providers.search import popular_tmdb_cached, search_provider_cached
+from apps.providers.types import (
     ProviderSearchError,
     ProviderSearchResult,
+    ProviderSearchResults,
     ProviderUnavailableError,
-    fetch_yes24_detail,
-    fetch_igdb_detail,
-    fetch_open_library_detail,
-    fetch_tmdb_detail,
-    invalidate_search_cache,
-    missing_required_credentials,
-    normalize_search_query,
-    popular_tmdb,
-    popular_tmdb_cached,
-    search_cache_namespace,
-    search_anilist,
-    search_kakao_books,
-    search_national_library_korea,
-    search_provider_cached,
-    search_yes24_books,
 )
-from .adapters.anilist import ANILIST_OUTAGE_MESSAGE, anilist_payload, discover_anilist_section
+
+from .adapters.anilist import (
+    ANILIST_OUTAGE_MESSAGE,
+    anilist_payload,
+    discover_anilist_section,
+)
 from .adapters.igdb import discover_igdb_section
 from .adapters.tmdb import discover_tmdb_section
 from .adapters.yes24 import discover_yes24_section
-from .discover import DISCOVER_STALE_RETRY_SECONDS, discover_media_type, discover_section_cached
+from .cache_policy import (
+    classify_media_state,
+    detail_cache_ttl,
+    metadata_refresh_ttl,
+    structure_cache_ttl,
+)
+from .characters import fetch_character_detail
+from .discover import (
+    DISCOVER_STALE_RETRY_SECONDS,
+    discover_media_type,
+    discover_section_cached,
+)
+from .models import ProviderConfig
+from .normalization import (
+    canonical_total,
+    clean_localized_title,
+    national_library_creators,
+    normalize_metadata,
+)
 from .structure import (
     fetch_anilist_structure,
     fetch_igdb_structure,
@@ -407,8 +422,8 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second[0].title, "Discovered")
         fetch_section.assert_called_once_with(self.provider, "book", "popular", limit=10)
 
-    @patch("apps.providers.discover._cache_set")
-    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover.cache_set")
+    @patch("apps.providers.discover.cache_get")
     @patch("apps.providers.discover._fetch_discover_section", side_effect=httpx.ReadTimeout("timed out"))
     def test_discover_sections_use_stale_results_during_upstream_failure(self, fetch_section, cache_get, cache_set):
         stale = [
@@ -431,7 +446,7 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(cache_set.call_args.args[1], stale)
         self.assertEqual(cache_set.call_args.args[2], DISCOVER_STALE_RETRY_SECONDS)
 
-    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover.cache_get")
     @patch("apps.providers.discover._fetch_discover_section")
     def test_discover_sections_do_not_hide_client_errors_with_stale_results(self, fetch_section, cache_get):
         request = httpx.Request("GET", "https://example.com")
@@ -448,7 +463,7 @@ class ProviderCacheTests(TestCase):
 
         cache_get.assert_called_once()
 
-    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover.cache_get")
     @patch("apps.providers.discover._fetch_discover_section", side_effect=ProviderSearchError("invalid request"))
     def test_discover_sections_do_not_hide_provider_errors_with_stale_results(self, fetch_section, cache_get):
         cache_get.side_effect = [None, [{"title": "Must not be used"}]]
@@ -458,7 +473,7 @@ class ProviderCacheTests(TestCase):
 
         cache_get.assert_called_once()
 
-    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover.cache_get")
     @patch("apps.providers.discover._fetch_discover_section")
     def test_discover_sections_use_stale_results_for_retryable_status(self, fetch_section, cache_get):
         request = httpx.Request("GET", "https://example.com")
@@ -483,7 +498,7 @@ class ProviderCacheTests(TestCase):
 
         self.assertEqual(results[0].title, "Stale discovery")
 
-    @patch("apps.providers.discover._cache_get")
+    @patch("apps.providers.discover.cache_get")
     @patch(
         "apps.providers.discover._fetch_discover_section",
         side_effect=ProviderUnavailableError("temporarily unavailable"),
@@ -584,7 +599,7 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(second[0].title, "Popular")
         popular.assert_called_once_with(self.provider, ["movie"], limit=30)
 
-    @patch("apps.providers.search._cache_get")
+    @patch("apps.providers.search.cache_get")
     @patch("apps.providers.search.popular_tmdb", side_effect=httpx.ReadTimeout("timed out"))
     def test_tmdb_popular_uses_stale_results_when_upstream_times_out(self, popular, cache_get):
         cache_get.side_effect = [
@@ -605,7 +620,7 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(results[0].title, "Stale popular")
         popular.assert_called_once_with(self.provider, ["movie"], limit=30)
 
-    @patch("apps.providers.search._cache_get")
+    @patch("apps.providers.search.cache_get")
     @patch("apps.providers.search.popular_tmdb")
     def test_tmdb_popular_uses_stale_results_for_retryable_upstream_status(self, popular, cache_get):
         request = httpx.Request("GET", "https://api.themoviedb.org/3/movie/popular")
@@ -652,7 +667,7 @@ class ProviderCacheTests(TestCase):
         self.assertEqual(search_provider.call_count, 3)
 
     @override_settings(PLOT_SEARCH_CACHE_SECONDS=86_400)
-    @patch("apps.providers.search._cache_set")
+    @patch("apps.providers.search.cache_set")
     @patch("apps.providers.search.search_provider", return_value=ProviderSearchResults([]))
     def test_search_cache_uses_configured_24_hour_ttl(self, search_provider, cache_set):
         search_provider_cached(self.provider, "query", ["book"])
@@ -756,7 +771,7 @@ class ProviderAdapterTests(TestCase):
         with self.assertRaisesMessage(ProviderUnavailableError, ANILIST_OUTAGE_MESSAGE):
             anilist_payload(response, "fallback")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_tmdb_discover_uses_section_endpoint_and_filters_unsafe_items(self, client):
         provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
         client.return_value = StubClient({
@@ -774,7 +789,7 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(call[1].endswith("/movie/upcoming"))
         self.assertEqual(call[2]["params"]["region"], "KR")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_anilist_discover_applies_status_and_adult_filter(self, client):
         provider = self.provider("anilist", ["anime", "manga"])
         client.return_value = StubClient({
@@ -796,7 +811,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(variables["perPage"], 12)
         self.assertIn("isAdult: false", client.return_value.calls[0][2]["json"]["query"])
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_anilist_discover_omits_empty_optional_variable_values(self, client):
         provider = self.provider("anilist", ["anime", "manga"])
         client.return_value = StubClient({"data": {"Page": {"media": []}}})
@@ -807,7 +822,7 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
         client.return_value = StubClient(
@@ -830,7 +845,7 @@ class ProviderAdapterTests(TestCase):
         self.assertIn("popularity_type = 1", client.return_value.calls[0][2]["content"])
         self.assertTrue(client.return_value.calls[1][1].endswith("/games"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_yes24_discover_uses_category_api_and_filters_adult_items(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         client.return_value = StubClient({
@@ -855,7 +870,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(call[2]["params"]["categoryId"], "001")
         self.assertEqual(call[2]["params"]["pageSize"], 10)
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_tmdb_popular_balances_movie_and_tv_and_skips_unsafe_items(self, client):
         provider = self.provider("tmdb", ["movie", "tv"], {"api_key": "key"})
         http = StubClient(
@@ -992,7 +1007,7 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(stub.calls[0][1].endswith("/tv/7/aggregate_credits"))
         self.assertTrue(stub.calls[1][1].endswith("/person/30"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_tmdb_popular_retries_a_transient_timeout(self, client):
         provider = self.provider("tmdb", ["movie"], {"api_key": "key"})
         http = StubClient(
@@ -1006,7 +1021,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(results[0].title, "Movie")
         self.assertEqual(len(http.calls), 2)
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_anilist_prefers_english_translated_title(self, client):
         provider = self.provider("anilist", ["anime"])
         client.return_value = StubClient(
@@ -1035,7 +1050,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(result.title, "English Title")
         self.assertEqual(result.subtitle, "Native Title")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_anilist_reports_upstream_outage_message(self, client):
         provider = self.provider("anilist", ["anime"])
         response = httpx.Response(
@@ -1056,7 +1071,7 @@ class ProviderAdapterTests(TestCase):
         with self.assertRaisesRegex(ProviderSearchError, "서비스 안정성 문제로 API가 일시 중단"):
             search_anilist(provider, "title", ["anime"])
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_national_library_search_maps_official_response(self, client):
         provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
         client.return_value = StubClient(
@@ -1079,9 +1094,9 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(result.subtitle, "Writer")
         self.assertEqual(result.total, 312)
         self.assertEqual(result.year, 2024)
-        self.assertEqual(stub_params := client.return_value.calls[0][2]["params"]["cert_key"], "key")
+        self.assertEqual(client.return_value.calls[0][2]["params"]["cert_key"], "key")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_national_library_search_cleans_authors_and_keeps_original_credits(self, client):
         provider = self.provider("national-library-korea", ["book"], {"cert_key": "key"})
         raw = {"TITLE": "체인소 맨", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
@@ -1090,7 +1105,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(result.subtitle, "Tatsuki Fujimoto")
         self.assertEqual(result.raw, raw)
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_yes24_search_requests_and_maps_extended_book_data(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         client.return_value = StubClient(
@@ -1129,7 +1144,7 @@ class ProviderAdapterTests(TestCase):
         )
         self.assertEqual(call[2]["headers"], {"X-Api-Key": "key"})
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_yes24_search_returns_empty_for_no_results(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         stub = StubClient()
@@ -1142,7 +1157,7 @@ class ProviderAdapterTests(TestCase):
 
         self.assertEqual(search_yes24_books(provider, "Unknown book").results, [])
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_yes24_search_preserves_other_http_errors(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         for status, content in [
@@ -1164,7 +1179,7 @@ class ProviderAdapterTests(TestCase):
                 with self.assertRaises(httpx.HTTPStatusError):
                     search_yes24_books(provider, "Book")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_yes24_detail_uses_item_id_and_requests_extended_data(self, client):
         provider = self.provider("yes24", ["book"], {"api_key": "key"})
         client.return_value = StubClient(
@@ -1190,7 +1205,7 @@ class ProviderAdapterTests(TestCase):
         self.assertIn("certification key", missing_required_credentials(self.provider("national-library-korea", ["book"])))
         self.assertIn("API key", missing_required_credentials(self.provider("yes24", ["book"])))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_tmdb_detail_uses_series_details_and_aggregate_credits(self, client):
         provider = self.provider("tmdb", ["tv"], {"api_key": "secret"})
         stub = StubClient({"id": 7, "overview": "Overview", "number_of_episodes": 12})
@@ -1200,7 +1215,7 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(stub.calls[0][1].endswith("/tv/7"))
         self.assertEqual(stub.calls[0][2]["params"]["append_to_response"], "aggregate_credits")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_open_library_detail_selects_page_count_edition(self, client):
         provider = self.provider("open-library", ["book"])
         stub = StubClient(
@@ -1217,7 +1232,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(detail["_edition"]["number_of_pages"], 240)
         self.assertTrue(stub.calls[1][1].endswith("/works/OL1W/editions.json"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_igdb_detail_requests_nested_metadata(self, client):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
         stub = StubClient(
@@ -1235,7 +1250,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(stub.calls[1][1], "https://api.igdb.com/v4/game_time_to_beats")
         self.assertIn("where game_id = 9", stub.calls[1][2]["content"])
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_kakao_keeps_official_book_metadata(self, client):
         kakao = self.provider("kakao-books", ["book"], {"api_key": "key"})
         kakao_stub = StubClient(

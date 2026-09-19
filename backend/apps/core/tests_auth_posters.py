@@ -17,10 +17,9 @@ from apps.media.images import (
     public_image_url,
 )
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult, ProviderSearchResults
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import AuthPoster
-
 
 User = get_user_model()
 

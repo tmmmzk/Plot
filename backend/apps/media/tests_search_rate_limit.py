@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from ninja.errors import HttpError
 
-from .api import enforce_search_rate_limit
+from .rate_limits import enforce_search_rate_limit
 
 
 @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=2)
@@ -19,7 +19,7 @@ class SearchRateLimitTests(SimpleTestCase):
         cache.clear()
 
     def at(self, seconds):
-        return patch("apps.media.api.timezone.now", return_value=datetime.fromtimestamp(seconds, tz=timezone.utc))
+        return patch("apps.media.rate_limits.timezone.now", return_value=datetime.fromtimestamp(seconds, tz=timezone.utc))
 
     def test_limit_is_per_account(self):
         with self.at(600):
@@ -57,7 +57,7 @@ class SearchRateLimitTests(SimpleTestCase):
             enforce_search_rate_limit(1)
 
     def test_counter_expires_after_its_active_window(self):
-        with self.at(659), patch("apps.media.api.cache.add", wraps=cache.add) as add:
+        with self.at(659), patch("apps.media.rate_limits.cache.add", wraps=cache.add) as add:
             enforce_search_rate_limit(1)
         add.assert_called_once_with("media-search-rate:v2:1:10", 1, timeout=120)
 
@@ -73,5 +73,5 @@ class SearchRateLimitTests(SimpleTestCase):
             self.assertEqual(sum(pool.map(attempt, range(50))), 30)
 
     def test_cache_outage_does_not_break_search(self):
-        with patch("apps.media.api.cache.add", side_effect=ConnectionError):
+        with patch("apps.media.rate_limits.cache.add", side_effect=ConnectionError):
             enforce_search_rate_limit(1)

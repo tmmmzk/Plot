@@ -1,22 +1,23 @@
-from .. import api as media_api
-from ..api import (
-    HttpError,
-    ReleaseCalendarOut,
-    ReleaseCalendarRefreshOut,
-    ReleaseEvent,
+from datetime import date, datetime, time, timedelta
+
+from django.utils import timezone
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+import apps.media.releases as media_releases
+from apps.media.api_schemas import ReleaseCalendarOut, ReleaseCalendarRefreshOut
+from apps.media.artwork_service import user_artwork_map
+from apps.media.models import ReleaseEvent
+from apps.media.releases import (
     ReleaseScheduleError,
-    _deduplicate_release_calendar_events,
-    date,
-    datetime,
-    django_auth,
     latest_calendar_entries,
-    release_calendar_event_payload,
     release_schedule_freshness,
-    time,
-    timedelta,
-    timezone,
-    user_artwork_map,
 )
+from apps.media.serializers import (
+    _deduplicate_release_calendar_events,
+    release_calendar_event_payload,
+)
+
 from . import router
 
 
@@ -62,7 +63,7 @@ def release_calendar(request, start: date, end: date):
 @router.post("/calendar/refresh", response=ReleaseCalendarRefreshOut, auth=django_auth)
 def refresh_release_calendar(request):
     try:
-        result = media_api.refresh_release_events_for_user(request.user)
+        result = media_releases.refresh_release_events_for_user(request.user)
     except ReleaseScheduleError as exc:
         raise HttpError(502, str(exc)) from exc
     return {

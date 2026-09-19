@@ -25,14 +25,11 @@ from apps.media.images import (
     prune_auth_poster_cache,
     public_image_url,
 )
+from apps.providers.credentials import missing_required_credentials
 from apps.providers.models import ProviderConfig
-from apps.providers.search import (
-    ProviderSearchError,
-    missing_required_credentials,
-    normalize_search_query,
-    popular_tmdb_cached,
-    search_provider_cached,
-)
+from apps.providers.parsing import normalize_search_query
+from apps.providers.search import popular_tmdb_cached, search_provider_cached
+from apps.providers.types import ProviderSearchError
 
 from .api import (
     clear_failed_logins,
@@ -43,7 +40,6 @@ from .api import (
     require_csrf,
 )
 from .models import AuthPoster, UserPreferences, UserSecurity
-
 
 router = Router(tags=["admin"])
 User = get_user_model()

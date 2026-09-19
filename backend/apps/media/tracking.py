@@ -18,12 +18,16 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.core.models import get_user_preferences
-from apps.providers.search import ProviderSearchError
+from apps.providers.types import ProviderSearchError
 
 from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from .structures import get_or_refresh_structure
-from .tracking_schemas import AddLibraryItemIn, TrackingEntryCreateIn, TrackingEntryPatchIn, ProgressAdjustmentIn
-
+from .tracking_schemas import (
+    AddLibraryItemIn,
+    ProgressAdjustmentIn,
+    TrackingEntryCreateIn,
+    TrackingEntryPatchIn,
+)
 
 MAX_PROGRESS = 10_000_000
 MAX_REPEATS = 10_000
