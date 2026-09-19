@@ -9,7 +9,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { dateTime } from "../../lib/media";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent, UserPreferences } from "../../types";
-import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
 
 export function EpisodeWatchDialog({
@@ -88,7 +88,7 @@ export function EpisodeWatchDialog({
       <div className="episodeWatchMediaSummary">
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className="episodeWatchImagePlaceholder">E{episode.number}</span>}
         <div>
-          <strong>{episode.title}</strong>
+          <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
           <span>시즌 {seasonNumber} · 에피소드 {episode.number}</span>
           <em>시청 {watches.length}회</em>
         </div>

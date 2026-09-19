@@ -12,7 +12,7 @@ import {
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types";
-import { ActionButton, FormField, ManagedUsersSkeleton, Notice, SettingsSection, Switch } from "../../../components/ui";
+import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
   owner: "소유자",
@@ -127,12 +127,12 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
                   <ManagedUserAvatar target={target} />
                   <div className="managedUserIdentity">
                     <div className="managedUserNameLine">
-                      <strong>{target.username}</strong>
+                      <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
                       <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
                       {!target.is_active && <span className="managedUserBadge state-inactive">비활성</span>}
                     </div>
-                    <span>{target.email}</span>
-                    <small>최근 로그인 · {formatManagedUserTime(target.last_login)}</small>
+                    <OverflowText tooltip={target.email}>{target.email}</OverflowText>
+                    <OverflowText as="small" tooltip={`최근 로그인 · ${formatManagedUserTime(target.last_login)}`}>최근 로그인 · {formatManagedUserTime(target.last_login)}</OverflowText>
                   </div>
                   {manageable ? (
                     <ActionButton aria-label={`${target.username} 계정 관리`} onClick={() => openManage(target)} size="compact" variant="raised">
@@ -348,8 +348,8 @@ function ManagedUserEditForm({
       <div className="managedUserDialogIdentity">
         <ManagedUserAvatar target={target} />
         <div>
-          <strong>{target.username}</strong>
-          <span>{target.email}</span>
+          <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
+          <OverflowText tooltip={target.email}>{target.email}</OverflowText>
         </div>
         <div className="managedUserDialogBadges">
           <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>

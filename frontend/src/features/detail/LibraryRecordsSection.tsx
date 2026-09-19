@@ -1,7 +1,7 @@
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { IconButton, Notice } from "../../components/ui";
+import { IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import {
   formatDateRange,
@@ -99,7 +99,13 @@ export function LibraryRecordsSection({
                 </p>
               </div>
               <div className="gameRecordFoot">
-                <span>
+                <OverflowText tooltip={formatDateRange(
+                  entry.started_on,
+                  entry.finished_on,
+                  preferences,
+                  entry.started_on_unknown,
+                  entry.finished_on_unknown
+                )}>
                   <FontAwesomeIcon icon={faCalendarDays} />
                   {formatDateRange(
                     entry.started_on,
@@ -108,7 +114,7 @@ export function LibraryRecordsSection({
                     entry.started_on_unknown,
                     entry.finished_on_unknown
                   )}
-                </span>
+                </OverflowText>
               </div>
             </article>
           ) : (

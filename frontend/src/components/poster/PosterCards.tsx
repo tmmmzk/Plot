@@ -17,7 +17,7 @@ import {
 } from "../../lib/media";
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibrarySummary, UserPreferences } from "../../types";
-import { LoadingSpinner, Notice, PosterShelfSkeleton } from "../ui";
+import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton } from "../ui";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -237,9 +237,13 @@ export function PosterCard({
               {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
             </button>
           )}
-          <span className="posterSummary">
-            {showQuickProgress ? <PosterProgressValue item={item} /> : <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />}
-          </span>
+          {showQuickProgress ? (
+            <span className="posterSummary"><PosterProgressValue item={item} /></span>
+          ) : (
+            <OverflowText className="posterSummary" tooltip={summaryText}>
+              <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />
+            </OverflowText>
+          )}
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
@@ -282,7 +286,7 @@ function formatNextReleaseText(nextRelease: NonNullable<LibrarySummary["next_rel
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
   return (
     <span className="posterCardTitle">
-      <strong>{title}</strong>
+      <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
       {badge && <span className="posterSeasonBadge">{badge}</span>}
     </span>
   );

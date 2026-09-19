@@ -35,7 +35,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { PosterButton } from "../../components/poster/PosterCards";
-import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, PageHeading, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
+import { ActionButton, FormField, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { artworkSelectionError } from "../../lib/artwork";
@@ -222,7 +222,7 @@ export function ListsScreen({
                           posterUrl={item.poster_url}
                           title={item.title}
                         />
-                        <div className="posterMetaRow"><span className="posterSummary posterSummaryText">{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</span></div>
+                        <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
                       </article>
                     ))}
                   </div>
@@ -253,8 +253,8 @@ export function ListsScreen({
                 <button className={`listCoverCard${item.cover_url ? " hasCover" : ""}`} key={item.id} onClick={() => onNavigate(item.id)} type="button">
                   {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} />}
                   <span className="listCoverCopy">
-                    <strong>{item.title}</strong>
-                    {item.description && <span>{item.description}</span>}
+                    <OverflowText as="strong" focusParent lines={2} tooltip={item.title}>{item.title}</OverflowText>
+                    {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
                   </span>
                   <span className="listCoverCount">{item.item_count}개 항목</span>
                 </button>
@@ -545,7 +545,7 @@ function MediaPickerItem({
   return (
     <article className="posterCardSlot">
       <PosterButton disabled={added || disabled} title={title} label={added ? `${title}: 이미 담긴 작품` : `${title} 리스트에 추가`} posterUrl={posterUrl} placeholder="작품" onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
-      <div className="posterMetaRow"><span className="posterSummary posterSummaryText" title={meta}>{meta}</span></div>
+      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={meta}>{meta}</OverflowText></div>
       <ActionButton className="searchAction" disabled={added || disabled} loading={pending} loadingLabel="추가 중" onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
         <FontAwesomeIcon icon={added ? faCheck : faPlus} /> {added ? "담김" : "추가"}
       </ActionButton>
@@ -563,7 +563,7 @@ function SortablePosterItem({ item, pending, onRemove }: {
   return (
     <article ref={setNodeRef} className={`posterCardSlot listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
       <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.library_category || item.media_type)} posterUrl={item.poster_url} title={item.title} />
-      <div className="posterMetaRow"><span className="posterSummary posterSummaryText">{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</span></div>
+      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
       <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className="listManagePosterDrag" disabled={pending} title="드래그하여 순서 변경" type="button" />
       <IconButton className="listManageRemove" disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
     </article>

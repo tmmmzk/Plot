@@ -7,7 +7,7 @@ import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPo
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import type { AuthPoster } from "../../../types";
-import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, SegmentedControl, SettingsSection } from "../../../components/ui";
+import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection } from "../../../components/ui";
 
 const MAX_AUTH_POSTERS = 30;
 type PosterSource = "search" | "popular";
@@ -45,7 +45,7 @@ function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selec
         {selected && <span aria-hidden="true" className="authPosterSelectionMark"><FontAwesomeIcon icon={faCheck} /></span>}
       </span>
       <span className="authPosterPreviewCopy">
-        <strong title={poster.title}>{poster.title}</strong>
+        <OverflowText as="strong" tooltip={poster.title}>{poster.title}</OverflowText>
         <span>{poster.media_type === "movie" ? "영화" : "TV"}{poster.year ? ` · ${poster.year}` : ""}</span>
       </span>
     </article>

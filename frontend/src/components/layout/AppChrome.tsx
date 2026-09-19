@@ -7,7 +7,7 @@ import { logout } from "../../api";
 import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
 import { completeAuthTransition } from "../../lib/authSession";
 import type { MediaType } from "../../types";
-import { LoadingSpinner } from "../ui";
+import { LoadingSpinner, OverflowText } from "../ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
   const [menuMounted, setMenuMounted] = useState(false);
@@ -45,7 +45,7 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
     <div className="sidebarProfile" ref={rootRef}>
       <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className="profileTrigger" onClick={toggleMenu} type="button">
         <UserAvatar avatar={avatar} username={username} />
-        <span className="profileTriggerName">{username}</span>
+        <OverflowText className="profileTriggerName" focusParent tooltip={username}>{username}</OverflowText>
         <FontAwesomeIcon className={open ? "profileChevron open" : "profileChevron"} icon={faChevronRight} />
       </button>
       {menuMounted && (

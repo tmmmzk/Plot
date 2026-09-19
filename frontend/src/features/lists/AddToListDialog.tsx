@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists } from "../../api";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList, MediaListSummary, SearchResult } from "../../types";
 
@@ -82,7 +82,7 @@ export function AddToListDialog({ onClose, target }: {
                   {list.cover_url ? <img alt="" src={list.cover_url} /> : <span aria-hidden="true" />}
                 </div>
                 <div className="addToListCopy">
-                  <strong>{list.title}</strong>
+                  <OverflowText as="strong" tooltip={list.title}>{list.title}</OverflowText>
                   <span>{list.item_count}개 항목</span>
                 </div>
                 <ActionButton

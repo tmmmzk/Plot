@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 
 import { getCharacterDetail } from "../../api";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, Notice } from "../../components/ui";
+import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
@@ -54,9 +54,9 @@ export function CharacterSection({
           >
             <Portrait imageUrl={character.image_url} label={character.name} />
             <div>
-              <strong>{character.name}</strong>
-              {character.role && <span>{characterRoleLabels[character.role] ?? character.role}</span>}
-              {character.voice_actor_name && <em>{provider === "tmdb" ? "배우" : "VA"}: {character.voice_actor_name}</em>}
+              <OverflowText as="strong" focusParent tooltip={character.name}>{character.name}</OverflowText>
+              {character.role && <OverflowText tooltip={characterRoleLabels[character.role] ?? character.role}>{characterRoleLabels[character.role] ?? character.role}</OverflowText>}
+              {character.voice_actor_name && <OverflowText as="em" tooltip={`${provider === "tmdb" ? "배우" : "VA"}: ${character.voice_actor_name}`}>{provider === "tmdb" ? "배우" : "VA"}: {character.voice_actor_name}</OverflowText>}
             </div>
           </button>
         ))}
@@ -208,17 +208,18 @@ function AppearanceCard({
   onOpen: () => void;
   openExternally: boolean;
 }) {
+  const metadata = [
+    appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
+    appearance.release_year
+  ].filter(Boolean).join(" · ");
   const content = (
     <>
       <span className="characterAppearanceImage">
         {appearance.image_url ? <img alt="" loading="lazy" src={appearance.image_url} /> : appearance.title.slice(0, 1)}
       </span>
       <span>
-        <strong>{appearance.title}</strong>
-        <em>{[
-          appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
-          appearance.release_year
-        ].filter(Boolean).join(" · ")}</em>
+        <OverflowText as="strong" focusParent tooltip={appearance.title}>{appearance.title}</OverflowText>
+        <OverflowText as="em" tooltip={metadata}>{metadata}</OverflowText>
       </span>
       {openExternally && appearance.external_url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
     </>

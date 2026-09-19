@@ -6,7 +6,7 @@ import { formatHourValue, getMediaTypeLabel, getRelationLabel, normalizeCommunit
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
-import { IconButton } from "../../components/ui";
+import { IconButton, OverflowText } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
@@ -241,14 +241,14 @@ export function RelatedMediaRail({
         {related.map((item) => preferences.related_link_behavior === "external" ? (
           <a className="relatedMediaCard" href={item.external_url || undefined} key={`${item.media_type}:${item.id}`} rel="noreferrer" target="_blank">
             <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <strong>{item.title}</strong>
-            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
+            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </a>
         ) : (
           <button className="relatedMediaCard" key={`${item.media_type}:${item.id}`} onClick={() => onOpenRelated(item, provider)} type="button">
             <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
-            <strong>{item.title}</strong>
-            <em>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</em>
+            <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
+            <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </button>
         ))}
       </DragScrollRail>

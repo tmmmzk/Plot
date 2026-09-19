@@ -12,11 +12,18 @@ function render(state, props = {}) {
   const ActionButton = (value) => { buttons.push(value); return React.createElement('button', {
     disabled: value.disabled, 'aria-label': value['aria-label'], 'aria-current': value['aria-current'],
   }, value.children); };
+  const OverflowText = ({ as = 'span', children, className, tooltip }) => React.createElement(
+    as,
+    { className, 'data-tooltip': tooltip },
+    children,
+  );
+  const Tooltip = ({ children, content }) => React.cloneElement(children({}), { 'data-tooltip': content });
   const runtime = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
   const media = loadSource('src/lib/media.ts');
   const searchResultCard = loadSource('src/components/search/SearchResultCard.tsx', {}, {
     ...runtime,
     '../../lib/media': media,
+    '../ui': { OverflowText, Tooltip },
   });
   const pagination = loadSource('src/components/ui/Pagination.tsx', {}, { ...runtime, './ActionButton': { ActionButton } });
   const { SearchScreen } = loadSource('src/features/library/SearchScreen.tsx', {}, {
@@ -133,9 +140,10 @@ test('single-provider search hides the provider and ebook flag from the summary'
   const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
     metadata: { publication_format: '전자책', edition_statement: '기타' } };
   const { html } = render(data(1, 1, false, [item]));
-  const summaries = [...html.matchAll(/<span class="searchResultSummary" title="([^"]*)">([^<]*)<\/span>/g)];
+  const summaries = [...html.matchAll(/<span class="searchResultSummary" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);
   assert.equal(summaries[0][1], 'Tatsuki Fujimoto · 2026 · YES24');
+  assert.match(html, /aria-label="책 1 상세 보기 · Tatsuki Fujimoto · 2026 · YES24"/);
   assert.equal(summaries[0][2], 'Tatsuki Fujimoto · 2026');
   assert.doesNotMatch(html, /전자책|기타|<span>양장본/);
 });
@@ -146,13 +154,14 @@ test('mixed-provider search always includes each provider in the summary', () =>
     { ...result('2'), provider_key: 'kakao-books', provider_name: 'Kakao Books' },
   ];
   const { html } = render(data(1, 1, false, items));
-  const summaries = [...html.matchAll(/<span class="searchResultSummary" title="([^"]*)">([^<]*)<\/span>/g)];
+  const summaries = [...html.matchAll(/<span class="searchResultSummary" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.deepEqual(summaries.map((match) => match[2]), ['저자 · YES24', 'Kakao Books']);
   assert.deepEqual(summaries.map((match) => match[1]), ['저자 · YES24', 'Kakao Books']);
 });
 
 test('missing summary information keeps the card layout without adding filler', () => {
   const { html } = render(data(1, 1, false, [result('1')]));
-  assert.match(html, /<span class="searchResultSummary" title="YES24"><\/span>/);
+  assert.match(html, /<span class="searchResultSummary" data-tooltip="YES24"><\/span>/);
+  assert.match(html, /aria-label="책 1 상세 보기 · YES24"/);
   assert.doesNotMatch(html, /정보 없음|미상|undefined/);
 });

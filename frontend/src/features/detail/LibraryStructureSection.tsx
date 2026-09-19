@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { createEpisodeWatch, listEpisodeWatches } from "../../api";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, IconButton, LoadingSpinner, Notice, StructureSkeleton } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, StructureSkeleton } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/media";
@@ -203,8 +203,10 @@ export function LibraryStructureSection({
                           onClick={() => setSelectedEpisode(structureItem)}
                           type="button"
                         >
-                          최근 {formatEpisodeWatchTime(lastWatch, preferences)}
-                          {watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
+                          <OverflowText focusParent tooltip={`최근 ${formatEpisodeWatchTime(lastWatch, preferences)}${watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}`}>
+                            최근 {formatEpisodeWatchTime(lastWatch, preferences)}
+                            {watches.length > 1 ? ` · ${watches.length}회 시청` : " · 시청 완료"}
+                          </OverflowText>
                         </button>
                       )}
                     </StructureItemRow>

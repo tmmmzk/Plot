@@ -9,7 +9,7 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "../../types";
-import { ActionButton, FormField, Notice } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
 import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
@@ -257,7 +257,7 @@ export function AddTrackingDialog({
     <DialogFrame className="trackingDialog" title="라이브러리에 추가" onClose={onClose}>
       <div className="trackingMediaSummary">
         {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
-        <div><strong>{result.title}</strong>{result.subtitle && <span>{result.subtitle}</span>}</div>
+        <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{result.subtitle && <OverflowText tooltip={result.subtitle}>{result.subtitle}</OverflowText>}</div>
       </div>
       <TrackingForm
         error={mutation.error?.message}

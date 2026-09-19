@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getTimeline } from "../../api";
-import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/media";
 import type { TimelineRecord, UserPreferences } from "../../types";
 import { activityEventText } from "../tracking/activityText";
@@ -115,8 +115,8 @@ function TimelineAction({
       <TimelinePoster record={first} />
       <span className="timelineActionCopy">
         <strong>{action}</strong>
-        <span className="timelineActionTitle">{first.title}</span>
-        {details && <span className="timelineActionMeta">{details}</span>}
+        <OverflowText className="timelineActionTitle" focusParent tooltip={first.title}>{first.title}</OverflowText>
+        {details && <OverflowText className="timelineActionMeta" tooltip={details}>{details}</OverflowText>}
       </span>
     </button>
   );

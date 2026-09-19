@@ -34,7 +34,7 @@ import type {
   NotificationRulePatch
 } from "../../types";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, LoadingSpinner, Notice, OverflowText, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 type ChannelDraft = {
@@ -625,10 +625,10 @@ function NotificationChannelListItem({
     <li className={`notificationChannelRow${enabled ? "" : " isInactive"}`}>
       <div className="notificationChannelIdentity">
         <div className="notificationChannelTitle">
-          <strong>{channel.name}</strong>
-          <small>{channelDestinationIdentifier(channel)}</small>
+          <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
+          <OverflowText as="small" tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
         </div>
-        <span className="notificationTimingSummary">{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</span>
+        <OverflowText className="notificationTimingSummary" tooltip={`${ruleTimingLabel(rule)} · ${enabled ? "사용 중" : "꺼짐"}`}>{ruleTimingLabel(rule)} · {enabled ? "사용 중" : "꺼짐"}</OverflowText>
       </div>
       <ActionButton aria-label={`${channel.name} 알림 관리`} disabled={!rule} onClick={onManage} size="compact" type="button" variant="raised">
         <FontAwesomeIcon icon={faPenToSquare} />관리
@@ -739,8 +739,8 @@ function NotificationChannelDialog({
         <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
           <div className="notificationDialogIdentity">
             <div>
-              <strong>{channel.name}</strong>
-              <span>{channelDestinationIdentifier(channel)}</span>
+              <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
+              <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
             </div>
             <Switch
               checked={schedule?.enabled ?? false}

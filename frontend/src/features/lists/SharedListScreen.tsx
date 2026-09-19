@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
-import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { PosterCardTitle } from "../../components/poster/PosterCards";
 import { getMediaTypeLabel } from "../../lib/media";
 
@@ -52,7 +52,7 @@ export default function SharedListScreen({ token }: { token: string }) {
             <span className="posterArtwork">{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type)}</span>}</span>
             <PosterCardTitle title={item.title} />
           </div>
-          <div className="posterMetaRow"><span className="posterSummary posterSummaryText">{[getMediaTypeLabel(item.media_type), item.year].filter(Boolean).join(" · ")}</span></div>
+          <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.media_type), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.media_type), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
         </article>)}
       </div>}
     </>}

@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getLibraryStructures, updatePreferences } from "../../api";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
-import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
 import {
   type LibrarySort,
@@ -212,7 +212,7 @@ function TVSeasonCard({
         </span>
         <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
       </button>
-      {summary && <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</span></div>}
+      {summary && <div className="posterMetaRow"><OverflowText className="posterSummary" tooltip={summary}>{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</OverflowText></div>}
     </article>
   );
 }

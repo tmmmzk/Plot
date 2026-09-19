@@ -15,7 +15,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseCalendarEvent, UserPreferences } from "../../types";
-import { ActionButton, IconButton, LoadingSpinner, Notice, PageHeading, SegmentedControl } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 type CalendarScreenProps = {
@@ -115,8 +115,8 @@ function CalendarEventButton({
             : <FontAwesomeIcon icon={faWandMagicSparkles} />}
         </span>
         <span className="calendarListCopy">
-          <strong>{event.title}</strong>
-          <span>{details}</span>
+          <OverflowText as="strong" focusParent tooltip={event.title}>{event.title}</OverflowText>
+          <OverflowText tooltip={details}>{details}</OverflowText>
         </span>
         {time && <time dateTime={event.airs_at}>{time}</time>}
       </button>
@@ -124,17 +124,22 @@ function CalendarEventButton({
   }
 
   return (
-    <button
-      className="calendarGridEvent"
-      onClick={() => onOpenDetail(event.entry_id)}
-      title={`${event.title} · ${details}`}
-      type="button"
-    >
-      <span className="calendarGridEventCopy">
-        <strong>{event.title}</strong>
-        <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
-      </span>
-    </button>
+    <Tooltip announce={false} content={`${event.title} · ${details}`}>
+      {(triggerProps) => (
+        <button
+          {...triggerProps}
+          aria-label={`${event.title} · ${details}`}
+          className="calendarGridEvent"
+          onClick={() => onOpenDetail(event.entry_id)}
+          type="button"
+        >
+          <span className="calendarGridEventCopy">
+            <strong>{event.title}</strong>
+            <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+          </span>
+        </button>
+      )}
+    </Tooltip>
   );
 }
 

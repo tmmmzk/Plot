@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { listProviders, updateProvider } from "../../api";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/media";
 import type { Provider, ProviderPatch } from "../../types";
@@ -240,8 +240,8 @@ function ProviderSettingsRow({
     <article aria-busy={updatePending} className={`providerRow${enabled ? "" : " isDisabled"}`}>
       <header>
         <div className="providerIdentity">
-          <strong>{provider.display_name}</strong>
-          <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</span>
+          <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
+          <OverflowText tooltip={provider.media_types.map(getMediaTypeLabel).join(" · ")}>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</OverflowText>
         </div>
         <div className="providerHeaderActions">
           {hasConfiguration && (
