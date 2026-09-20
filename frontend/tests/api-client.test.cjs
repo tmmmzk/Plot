@@ -53,3 +53,39 @@ test('시간 제한은 CSRF 준비에도 적용된다', async () => {
   const client = loadClient(fetch);
   await assert.rejects(client.apiFetch('/api/test', { method: 'POST' }, 1), (error) => error.status === 408);
 });
+
+test('사용자 지정 사유로 취소해도 요청의 모든 단계에서 AbortError를 전달한다', async () => {
+  for (const phase of ['before', 'csrf', 'fetch', 'body']) {
+    for (const reason of [new Error('화면 이동'), '화면 이동']) {
+      const controller = new AbortController();
+      let reached;
+      const started = new Promise(resolve => { reached = resolve; });
+      const waitForAbort = signal => new Promise((_resolve, reject) => {
+        if (signal.aborted) reject(signal.reason);
+        else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        reached();
+      });
+      const paths = [];
+      const client = loadClient(async (path, { signal }) => {
+        paths.push(path);
+        if (phase === 'body') {
+          return { ok: true, status: 200, text: () => waitForAbort(signal) };
+        }
+        return waitForAbort(signal);
+      });
+      if (phase === 'before') controller.abort(reason);
+      const pending = client.apiFetch('/api/test', {
+        method: phase === 'csrf' ? 'POST' : 'GET', signal: controller.signal
+      });
+      const rejected = assert.rejects(pending, error => {
+        assert.equal(error.name, 'AbortError', phase);
+        assert.equal(error instanceof client.ApiError, false, phase);
+        return true;
+      });
+      await started;
+      controller.abort(reason);
+      await rejected;
+      assert.deepEqual(paths, [phase === 'csrf' ? '/api/auth/csrf' : '/api/test']);
+    }
+  }
+});

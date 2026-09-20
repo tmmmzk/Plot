@@ -78,7 +78,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
   const headers = new Headers(options.headers);
   const requestController = new AbortController();
   let timedOut = false;
-  const abortFromCaller = () => requestController.abort(options.signal?.reason);
+  // Keep caller cancellation recognizable even when its reason is not an AbortError.
+  const abortFromCaller = () => requestController.abort();
   if (options.signal?.aborted) abortFromCaller();
   else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
   const timeout = window.setTimeout(() => {
