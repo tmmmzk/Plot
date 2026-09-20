@@ -47,7 +47,11 @@ export const queryKeys = {
     all: ["providers"] as const,
     search: ["search"] as const,
     catalog: ["catalog"] as const,
+    catalogDetail: (providerKey: string, providerId: string, mediaType: string, posterUrl: string) =>
+      ["catalog", providerKey, providerId, mediaType, posterUrl] as const,
     catalogStructure: ["catalog-structure"] as const,
+    catalogStructureDetail: (providerKey: string, providerId: string, mediaType: string, group: string) =>
+      ["catalog-structure", providerKey, providerId, mediaType, group] as const,
     searchSourceOptions: ["search-source-options"] as const
   },
   statsActivity: ["stats-activity"] as const,

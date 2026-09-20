@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { QueryClient } = require('@tanstack/react-query');
+const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
 const { loadSource } = require('./load-source.cjs');
 
 test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재시도하고 수정된 입력은 다시 저장한다', async () => {
@@ -65,4 +65,104 @@ test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재�
     await act(async () => renderer.unmount());
     client.clear();
   }
+});
+
+test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이동한다', async () => {
+  const keys = loadSource('src/lib/queryKeys.ts');
+  const ordered = loadSource('src/lib/orderedSave.ts');
+  const listCache = loadSource('src/lib/listCache.ts', {}, { './queryKeys': keys });
+  const created = { id: 7, title: '새 리스트', description: '', items: [], item_count: 0 };
+  const api = {
+    addCatalogMediaToList: async () => created,
+    addLibraryMediaToList: async () => created,
+    createMediaList: async () => created,
+    deleteMediaList: async () => undefined,
+    deleteMediaListCover: async () => created,
+    getMediaList: async () => created,
+    listMediaLists: async () => [],
+    saveMediaListItems: async () => created,
+    updateMediaList: async () => created,
+    updateMediaListCoverFocus: async () => created,
+    uploadMediaListCover: async () => created
+  };
+  const { ListsScreen } = loadSource('src/features/lists/ListsScreen.tsx', {}, {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    '@tanstack/react-query': require('@tanstack/react-query'),
+    '../../api': api,
+    '../../components/dialog/DestructiveActionConfirm': {
+      DestructiveActionConfirm: ({ onConfirm }) => React.createElement('button', { id: 'confirm-delete', onClick: onConfirm })
+    },
+    '../../components/dialog/DialogFrame': {
+      DialogFrame: (props) => React.createElement('delete-dialog', props, props.children)
+    },
+    '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
+    '../../components/ui': {
+      ActionButton: 'button', LoadingSpinner: 'span', Notice: 'div', PageHeading: 'h1'
+    },
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../../lib/listCache': listCache,
+    '../../lib/orderedSave': ordered,
+    '../../lib/queryKeys': keys,
+    './ListItemsEditors': { AddListItemsDialog: () => null },
+    './ListMetadataDialog': {
+      ListMetadataDialog: (props) => React.createElement('list-metadata-dialog', props)
+    },
+    './ListShareDialog': { ListShareDialog: () => null },
+    './ListViews': {
+      ListIndexView: ({ onCreate }) => React.createElement('button', { id: 'create-list', onClick: onCreate }),
+      ListDetailView: ({ onDelete }) => React.createElement('button', { id: 'delete-list', onClick: onDelete })
+    }
+  });
+
+  const renderScreen = async (client, navigations, listId) => {
+    let renderer;
+    await act(async () => {
+      renderer = create(React.createElement(
+        QueryClientProvider,
+        { client },
+        React.createElement(ListsScreen, {
+          library: [], listId, loadingLibrary: false,
+          onNavigate: (target) => navigations.push(target),
+          onOpenCatalog() {}, onOpenDetail() {}, preferences: {}
+        })
+      ));
+    });
+    return renderer;
+  };
+
+  const createClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  createClient.setQueryData(keys.queryKeys.lists.all, []);
+  const createNavigations = [];
+  const createRenderer = await renderScreen(createClient, createNavigations, undefined);
+  await act(async () => createRenderer.root.findByProps({ id: 'create-list' }).props.onClick());
+  await act(async () => {
+    createRenderer.root.findByType('list-metadata-dialog').props.onSave({ title: created.title, description: '' }, { kind: 'keep' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.deepEqual(createNavigations, []);
+  const createDialog = createRenderer.root.findByType('list-metadata-dialog');
+  assert.equal(createDialog.props.dismiss, true);
+  await act(async () => createDialog.props.onClose());
+  assert.deepEqual(createNavigations, [created.id]);
+  await act(async () => createRenderer.unmount());
+  createClient.clear();
+
+  const deleteClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  deleteClient.setQueryData(keys.queryKeys.lists.all, [created]);
+  deleteClient.setQueryData(keys.queryKeys.lists.detail(created.id), created);
+  const deleteNavigations = [];
+  const deleteRenderer = await renderScreen(deleteClient, deleteNavigations, created.id);
+  await act(async () => deleteRenderer.root.findByProps({ id: 'delete-list' }).props.onClick());
+  await act(async () => {
+    deleteRenderer.root.findByProps({ id: 'confirm-delete' }).props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.deepEqual(deleteNavigations, []);
+  const deleteDialog = deleteRenderer.root.findByType('delete-dialog');
+  assert.equal(deleteDialog.props.dismiss, true);
+  await act(async () => deleteDialog.props.onClose());
+  assert.deepEqual(deleteNavigations, [undefined]);
+  await act(async () => deleteRenderer.unmount());
+  deleteClient.clear();
 });

@@ -16,3 +16,9 @@ export function cacheMediaList(client: QueryClient, updated: MediaList, moveToFr
 export function invalidateListMemberships(client: QueryClient) {
   return client.invalidateQueries({ queryKey: queryKeys.lists.memberships });
 }
+
+export function removeMediaList(client: QueryClient, listId: number) {
+  client.setQueryData<MediaListSummary[]>(queryKeys.lists.all, (current) => current?.filter((item) => item.id !== listId));
+  client.removeQueries({ exact: true, queryKey: queryKeys.lists.detail(listId) });
+  return invalidateListMemberships(client);
+}
