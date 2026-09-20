@@ -160,6 +160,7 @@ test('URL parsing is independent from browser state and rejects malformed path e
     kind: 'search', query: 'test', mediaType: '', page: 1
   });
   assert.equal(screenFromUrl(new URL('http://localhost/movie/%E0%A4%A')).kind, 'not-found');
+  assert.equal(screenFromUrl(new URL('http://localhost/catalog/movie/tmdb/42/%E0%A4%A')).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/library/entry/1e2')).kind, 'not-found');
   assert.equal(publicRouteFromPath('/shared/lists/%E0%A4%A'), null);
   assert.deepEqual(publicRouteFromPath('/shared/lists/list%20token/'), { kind: 'shared-list', token: 'list token' });
@@ -174,7 +175,9 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
 
   assert.equal(authModeFromPath('/register'), 'register');
   assert.equal(authModeFromPath('/login'), 'login');
-  assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }), catalog);
+  assert.equal(screenFromUrl(new URL('http://localhost/movie/%EC%9E%91%ED%92%88'), { screen: catalog }), catalog);
+  assert.equal(screenFromUrl(new URL('http://localhost/movie'), { screen: catalog }).kind, 'category');
+  assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
 });
 

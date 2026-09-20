@@ -88,6 +88,13 @@ function titleSlug(value: string) {
     .replace(/^-+|-+$/g, "") || "detail";
 }
 
+function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
+  const path = `/${screen.result.media_type}/${encodeURIComponent(titleSlug(screen.result.title))}`;
+  return screen.result.media_type === "tv" && screen.season !== undefined
+    ? `${path}/season/${encodeURIComponent(screen.season)}`
+    : path;
+}
+
 export function detailScreenForItem(
   item: Pick<LibraryItem, "id" | "media_type" | "slug">
 ): Extract<Screen, { kind: "detail" }> {
@@ -102,7 +109,12 @@ export function detailScreenForItem(
 export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   const state = historyState as { screen?: Screen } | null;
   // Preserve old in-app links long enough for App to replace them with a self-contained URL.
-  if (state?.screen?.kind === "catalog" && (!url.pathname.startsWith("/catalog/") || screenPath(state.screen) === url.pathname + url.search)) return state.screen;
+  if (state?.screen?.kind === "catalog") {
+    const currentPath = url.pathname + url.search;
+    if (currentPath === screenPath(state.screen) || currentPath === legacyCatalogPath(state.screen)) {
+      return state.screen;
+    }
+  }
 
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts.length === 0 || (parts.length === 1 && (parts[0] === "login" || parts[0] === "register"))) {
@@ -161,9 +173,10 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     const type = mediaType(parts[1]);
     const providerKey = decodeSegment(parts[2]);
     const providerId = decodeSegment(parts[3]);
+    const pathTitle = parts.length === 5 ? decodeSegment(parts[4]) : undefined;
+    if (parts.length === 5 && !pathTitle) return { kind: "not-found" };
     if (type && providerKey && providerId) {
       const parsedYear = Number(url.searchParams.get("year"));
-      const pathTitle = decodeSegment(parts[4]);
       const identity = {
         provider_key: providerKey,
         provider_id: providerId,
