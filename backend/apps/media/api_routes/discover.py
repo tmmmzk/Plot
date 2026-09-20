@@ -3,7 +3,7 @@ from ninja.security import django_auth
 
 import apps.providers.discover as providers_discover
 from apps.media.api_schemas import DiscoverResponseOut
-from apps.media.images import public_image_payload, public_image_url
+from apps.media.image_sources import public_image_payload, public_image_url
 from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers.classification import classify
 from apps.providers.discover import DISCOVER_SECTIONS

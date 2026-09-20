@@ -13,7 +13,12 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 def production_modules():
     modules = {}
-    for directory in ("media/api_routes", "providers/adapters"):
+    for directory in (
+        "core/api_routes",
+        "media/api_routes",
+        "media/release_providers",
+        "providers/adapters",
+    ):
         for path in (BACKEND_ROOT / "apps" / directory).glob("*.py"):
             parts = list(path.relative_to(BACKEND_ROOT).with_suffix("").parts)
             if parts[-1] == "__init__":
@@ -43,6 +48,10 @@ class ModuleBoundaryTests(SimpleTestCase):
             forbidden = None
             if name.startswith("apps.media.api_routes."):
                 forbidden = "apps.media.api"
+            elif name.startswith("apps.core.api_routes."):
+                forbidden = "apps.core.api"
+            elif name.startswith("apps.media.release_providers."):
+                forbidden = "apps.media.releases"
             elif name.startswith("apps.providers.adapters."):
                 forbidden = "apps.providers.search"
             if forbidden:
@@ -67,6 +76,15 @@ for name in (
     'apps.providers.adapters.yes24',
     'apps.media.api_routes.library',
     'apps.media.api_routes.catalog',
+    'apps.core.api_routes.auth',
+    'apps.core.api_routes.preferences',
+    'apps.media.release_providers.anilist',
+    'apps.media.release_providers.tmdb',
+    'apps.media.release_providers.igdb',
+    'apps.media.image_sources',
+    'apps.media.image_processing',
+    'apps.media.image_storage',
+    'apps.media.image_views',
     'plot.api',
 ):
     import_module(name)

@@ -20,7 +20,8 @@ from apps.media.artwork_service import (
     ensure_entry_artwork_point_color,
     user_artwork_map,
 )
-from apps.media.images import promote_media_images, public_image_payload
+from apps.media.image_sources import public_image_payload
+from apps.media.image_storage import promote_media_images
 from apps.media.library_service import sync_entry_total, upsert_media_from_add_payload, validate_add_payload
 from apps.media.metadata import (
     metadata_from_media,

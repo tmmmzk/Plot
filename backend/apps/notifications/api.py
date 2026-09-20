@@ -10,7 +10,7 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from apps.core.api import require_csrf
+from apps.core.api_common import require_csrf
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 
 from .config import NotificationConfigurationError, public_channel_settings, validate_channel_config

@@ -16,10 +16,13 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 
-from .api import client_address, reserve_login_attempt
+from .login_service import client_address, reserve_login_attempt
+from .data_transfer import import_user_data
+from .data_transfer_validation import validate_backup_document
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
     SECURITY_SUDO_SESSION_KEY,
@@ -422,6 +425,75 @@ class UserSettingsApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_backup_validation_reports_duplicate_references_and_invalid_dates_before_apply(self):
+        duplicate = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {},
+            "media": [
+                {"ref": "same", "media_type": "movie", "title": "First"},
+                {"ref": "same", "media_type": "movie", "title": "Second"},
+            ],
+            "trackings": [],
+        }
+        with self.assertRaisesMessage(HttpError, "작품 참조가 중복되었습니다"):
+            validate_backup_document(duplicate)
+
+        invalid_date = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {},
+            "media": [{"ref": "media-1", "media_type": "movie", "title": "Movie"}],
+            "trackings": [{
+                "media_ref": "media-1",
+                "status": "planned",
+                "playthrough": 1,
+                "started_on": "2026-02-30",
+            }],
+        }
+        with self.assertRaisesMessage(HttpError, "시작 날짜 값이 올바르지 않습니다"):
+            validate_backup_document(invalid_date)
+
+    def test_backup_apply_rolls_back_preferences_media_and_tracking_after_late_failure(self):
+        payload = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {"theme": "dark"},
+            "media": [{
+                "ref": "media-1",
+                "media_type": "movie",
+                "title": "Rollback Movie",
+                "slug": "rollback-movie",
+                "external_ids": [],
+            }],
+            "trackings": [{
+                "media_ref": "media-1",
+                "status": "planned",
+                "playthrough": 1,
+            }],
+            "lists": [{
+                "title": "Rollback List",
+                "description": "",
+                "items": [{"media_ref": "media-1"}],
+            }],
+        }
+        with patch(
+            "apps.core.data_transfer_apply.MediaListItem.objects.bulk_create",
+            side_effect=RuntimeError("late apply failure"),
+        ):
+            with self.assertRaisesMessage(RuntimeError, "late apply failure"):
+                import_user_data(
+                    self.user,
+                    payload,
+                    validate_home_sections=lambda value: value,
+                    validate_avatar=lambda value: value,
+                )
+
+        self.assertEqual(get_user_preferences(self.user).theme, "system")
+        self.assertFalse(MediaItem.objects.filter(title="Rollback Movie").exists())
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user).exists())
+        self.assertFalse(MediaList.objects.filter(user=self.user, title="Rollback List").exists())
 
     def test_profile_email_is_required_when_changed_and_unique_case_insensitively(self):
         get_user_model().objects.create_user(

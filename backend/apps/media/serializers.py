@@ -5,7 +5,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork
-from apps.media.images import media_image_url, public_image_payload, season_image_url
+from apps.media.image_sources import media_image_url, public_image_payload, season_image_url
 from apps.media.metadata import metadata_from_media, summary_metadata_from_media
 from apps.media.models import (
     EpisodeWatch,

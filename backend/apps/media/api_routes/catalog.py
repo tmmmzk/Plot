@@ -2,7 +2,7 @@ import httpx
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-import apps.media.images as media_images
+import apps.media.image_storage as media_images
 import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
@@ -14,7 +14,8 @@ from apps.media.api_schemas import (
     MediaStructureOut,
     SearchResponseOut,
 )
-from apps.media.images import ImageCacheError, public_image_payload, public_image_url
+from apps.media.image_sources import ImageCacheError, public_image_payload, public_image_url
+from apps.media.image_storage import remote_artwork_point_color
 from apps.media.models import MediaItem
 from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
@@ -30,7 +31,6 @@ from apps.providers.types import (
     SearchCacheRateLimitError,
 )
 
-from ..images import remote_artwork_point_color
 from . import router
 
 MAX_QUERY_LENGTH = 200

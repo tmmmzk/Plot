@@ -2,15 +2,14 @@
 
 from typing import Any
 
-from apps.media.images import (
+from apps.media.image_sources import (
     ImageSourceError,
     custom_artwork_image_url,
-    ensure_custom_artwork_point_color,
-    ensure_media_point_color,
     media_image_url,
     source_revision,
     unwrap_proxy_image_url,
 )
+from apps.media.image_storage import ensure_custom_artwork_point_color, ensure_media_point_color
 from apps.media.metadata import metadata_from_media
 from apps.media.models import MediaItem, TrackingEntry, UserMediaArtwork
 

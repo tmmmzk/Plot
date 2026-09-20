@@ -5,7 +5,7 @@ from typing import Any
 
 from ninja.errors import HttpError
 
-from apps.media.images import (
+from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
     normalize_remote_image_url,
