@@ -1,6 +1,10 @@
 import type { UserPreferences } from "../types";
 
 export const queryKeys = {
+  app: {
+    bootstrap: ["bootstrap"] as const,
+    user: ["me"] as const
+  },
   preferences: ["preferences"] as const,
   library: {
     all: ["library"] as const,

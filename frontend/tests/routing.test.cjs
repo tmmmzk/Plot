@@ -101,7 +101,7 @@ test('list index and detail URLs survive refresh', () => {
   assert.equal(screenFromLocation().listId, 42);
   assert.equal(screenPath({ kind: 'lists', listId: 42 }), '/lists/42');
 
-  for (const suffix of ['0', '-1', 'abc']) {
+  for (const suffix of ['0', '-1', '1e2', 'abc']) {
     window.location = new URL(`http://localhost/lists/${suffix}`);
     assert.equal(screenFromLocation().kind, 'not-found');
   }
@@ -151,4 +151,69 @@ test('unknown and malformed paths render the not-found screen instead of home', 
 
   window.location = new URL('/', 'http://localhost');
   assert.equal(screenFromLocation().kind, 'home');
+});
+
+test('URL parsing is independent from browser state and rejects malformed path encoding', () => {
+  const { publicRouteFromPath, screenFromUrl } = routing;
+
+  assert.deepEqual(screenFromUrl(new URL('http://localhost/search?query=%20test%20&type=invalid&page=abc')), {
+    kind: 'search', query: 'test', mediaType: '', page: 1
+  });
+  assert.equal(screenFromUrl(new URL('http://localhost/movie/%E0%A4%A')).kind, 'not-found');
+  assert.equal(screenFromUrl(new URL('http://localhost/catalog/movie/tmdb/42/%E0%A4%A')).kind, 'not-found');
+  assert.equal(screenFromUrl(new URL('http://localhost/library/entry/1e2')).kind, 'not-found');
+  assert.equal(publicRouteFromPath('/shared/lists/%E0%A4%A'), null);
+  assert.deepEqual(publicRouteFromPath('/shared/lists/list%20token/'), { kind: 'shared-list', token: 'list token' });
+});
+
+test('auth paths and legacy catalog history state have explicit boundaries', () => {
+  const { authModeFromPath, screenFromUrl } = routing;
+  const catalog = { kind: 'catalog', result: {
+    provider_key: 'tmdb', provider_id: '42', media_type: 'movie', title: '작품',
+    provider_name: 'TMDB', subtitle: '', year: null, poster_url: '', external_url: '', total: null
+  } };
+
+  assert.equal(authModeFromPath('/register'), 'register');
+  assert.equal(authModeFromPath('/login'), 'login');
+  assert.equal(screenFromUrl(new URL('http://localhost/movie/%EC%9E%91%ED%92%88'), { screen: catalog }), catalog);
+  assert.equal(screenFromUrl(new URL('http://localhost/movie'), { screen: catalog }).kind, 'category');
+  assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }).kind, 'not-found');
+  assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
+});
+
+test('screen navigation restores the URL-derived screen on popstate', () => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const listeners = new Map();
+  let url = new URL('http://localhost/');
+  let state = null;
+  const window = {
+    get location() { return url; },
+    history: {
+      get state() { return state; },
+      pushState(nextState, _title, path) { state = nextState; url = new URL(path, url); },
+      replaceState(nextState, _title, path) { state = nextState; url = new URL(path, url); }
+    },
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    removeEventListener(type) { listeners.delete(type); },
+    scrollTo() {}
+  };
+  globalThis.window = window;
+  let navigation;
+  function Harness() {
+    navigation = routing.useScreenNavigation();
+    return null;
+  }
+
+  let renderer;
+  act(() => { renderer = create(React.createElement(Harness)); });
+  act(() => navigation.navigate({ kind: 'category', mediaType: 'movie' }));
+  assert.equal(url.pathname, '/movie');
+  assert.equal(navigation.screen.kind, 'category');
+
+  url = new URL('http://localhost/tv/series');
+  state = null;
+  act(() => listeners.get('popstate')());
+  assert.equal(navigation.screen.kind, 'tv-series');
+  act(() => renderer.unmount());
 });

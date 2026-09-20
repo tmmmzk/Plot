@@ -68,10 +68,15 @@ test('an unauthorized bootstrap cannot render cached account data', () => {
   const AuthScreen = () => null;
   const App = loadSource('src/app/App.tsx', {}, {
     ...runtime,
-    '@tanstack/react-query': { useQuery: () => ({ data: { user: { id: 1 } }, error: new ApiError(401) }) },
     '../api': { ApiError },
     '../lib/theme': { useTheme: () => {} },
     '../features/auth/AuthScreen': { AuthScreen },
+    './useAppData': {
+      useAppBootstrap: () => ({
+        data: { user: { id: 1 } }, error: new ApiError(401),
+        isPending: false, isFetching: false
+      })
+    },
   }).default;
   assert.equal(App().type, AuthScreen);
 });
