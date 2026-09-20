@@ -51,7 +51,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     enabled: listId !== undefined
   });
   const lists = listsQuery.data ?? [];
-  const selectedList = detailQuery.data;
+  const selectedList = detailQuery.data ?? (dialog?.kind === "delete" ? dialog.list : undefined);
   const editorTarget = dialog?.kind === "edit" ? dialog.list : undefined;
 
   const createMutation = useMutation({
@@ -59,7 +59,6 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     onSuccess: (created) => {
       cacheMediaList(queryClient, created);
       showToast("리스트를 만들었습니다");
-      onNavigate(created.id);
     }
   });
   const updateMutation = useMutation({
@@ -95,7 +94,6 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     onSuccess: (_result, deletedId) => {
       void removeMediaList(queryClient, deletedId);
       showToast("리스트를 삭제했습니다");
-      onNavigate();
     }
   });
   const addLibraryMutation = useMutation({
@@ -126,6 +124,8 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
 
   const closeDialog = () => {
     const closing = dialog?.kind;
+    const createdListId = closing === "create" && createMutation.isSuccess ? createMutation.data.id : undefined;
+    const deletedList = closing === "delete" && deleteMutation.isSuccess;
     setDialog(null);
     if (closing === "create") createMutation.reset();
     if (closing === "edit") {
@@ -137,9 +137,11 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       addLibraryMutation.reset();
       addCatalogMutation.reset();
     }
+    if (createdListId !== undefined) onNavigate(createdListId);
+    if (deletedList) onNavigate();
   };
 
-  if (listId !== undefined ? detailQuery.isPending : listsQuery.isPending) {
+  if (listId !== undefined ? detailQuery.isPending && dialog?.kind !== "delete" : listsQuery.isPending) {
     return <div className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>;
   }
   if (listId !== undefined && !selectedList) {
