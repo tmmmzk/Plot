@@ -8,6 +8,7 @@ import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, Structu
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/media";
+import { queryKeys } from "../../lib/queryKeys";
 import type {
   EpisodeWatch,
   LibraryItem,
@@ -58,7 +59,7 @@ export function LibraryStructureSection({
     structure?.kind === "episodes" &&
     structure.selected_group === selectedGroup;
   const episodeWatchesQuery = useQuery({
-    queryKey: ["episode-watches", item.media_id, seasonNumber],
+    queryKey: queryKeys.library.episodeWatches(item.media_id, seasonNumber ?? undefined),
     queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
     enabled: canTrackEpisodes
   });
@@ -66,7 +67,7 @@ export function LibraryStructureSection({
     mutationFn: ({ episode, season }: { episode: StructureItem; season: number }) =>
       createEpisodeWatch(item.id, season, episode.number!, episode.id, new Date().toISOString()),
     onSuccess: (watch, { season }) => {
-      queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, season], (current) => [
+      queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, season), (current) => [
         watch,
         ...(current ?? []).filter((entry) => entry.id !== watch.id)
       ]);
@@ -244,13 +245,13 @@ export function LibraryStructureSection({
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
           onDeleted={(watchId) => {
-            queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, seasonNumber], (current) =>
+            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, seasonNumber), (current) =>
               current?.filter((watch) => watch.id !== watchId)
             );
             showToast("에피소드 시청 기록을 삭제했습니다");
           }}
           onSaved={(watch) => {
-            queryClient.setQueryData<EpisodeWatch[]>(["episode-watches", item.media_id, seasonNumber], (current) => {
+            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, seasonNumber), (current) => {
               const next = [watch, ...(current ?? []).filter((item) => item.id !== watch.id)];
               return next.sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
             });

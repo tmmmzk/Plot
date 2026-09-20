@@ -1,0 +1,92 @@
+"""Input normalization and state invariants shared by every tracking mutation."""
+
+import math
+from datetime import date
+from decimal import Decimal
+
+from django.utils import timezone
+from ninja.errors import HttpError
+
+from .models import TrackingEntry
+
+MAX_PROGRESS = 10_000_000
+MAX_REPEATS = 10_000
+MAX_NOTES_LENGTH = 20_000
+
+
+def first_int(*values) -> int | None:
+    for value in values:
+        if value in (None, ""):
+            continue
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def validate_status(status: str) -> str:
+    allowed = {choice for choice, _ in TrackingEntry.Status.choices}
+    if status not in allowed:
+        raise HttpError(400, "Invalid tracking status")
+    return status
+
+
+def normalize_score(score: float | None) -> Decimal | None:
+    if score is None:
+        return None
+    if not math.isfinite(score) or score < 0 or score > 10:
+        raise HttpError(400, "Score must be between 0 and 10")
+    return Decimal(str(score)).quantize(Decimal("0.1"))
+
+
+def normalize_progress(progress: float | Decimal, total: int | None) -> Decimal:
+    if not math.isfinite(float(progress)):
+        raise HttpError(400, "Progress must be a finite number")
+    value = Decimal(str(progress)).quantize(Decimal("0.1"))
+    value = min(max(value, Decimal("0")), Decimal(MAX_PROGRESS))
+    if total is not None:
+        return min(value, Decimal(total))
+    return value
+
+
+def normalize_total(total: int | None) -> int | None:
+    if total is None:
+        return None
+    if total < 0 or total > MAX_PROGRESS:
+        raise HttpError(400, f"Total must be between 0 and {MAX_PROGRESS}")
+    return total
+
+
+def normalize_notes(notes: str) -> str:
+    if len(notes) > MAX_NOTES_LENGTH:
+        raise HttpError(400, f"Notes cannot exceed {MAX_NOTES_LENGTH} characters")
+    return notes
+
+
+def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
+    if started_on and finished_on and started_on > finished_on:
+        raise HttpError(400, "Start date cannot be after finish date")
+
+
+def apply_status_invariants(entry: TrackingEntry, previous_status: str | None, preferences) -> None:
+    """Apply the same automatic dates and completion progress on create, patch and TV sync."""
+    if entry.status != previous_status:
+        if (
+            entry.status == TrackingEntry.Status.IN_PROGRESS
+            and preferences.set_started_on_progress
+            and entry.started_on is None
+            and not entry.started_on_unknown
+        ):
+            entry.started_on = timezone.localdate()
+        if (
+            entry.status == TrackingEntry.Status.COMPLETED
+            and preferences.set_finished_on_complete
+            and entry.finished_on is None
+            and not entry.finished_on_unknown
+        ):
+            entry.finished_on = timezone.localdate()
+    if entry.status == TrackingEntry.Status.COMPLETED and entry.total is not None:
+        entry.progress = entry.total
+    entry.progress = normalize_progress(entry.progress, entry.total)
+    validate_date_range(entry.started_on, entry.finished_on)

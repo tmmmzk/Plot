@@ -25,6 +25,7 @@ from apps.media.serializers import (
 from apps.media.tracking import (
     create_tracking_entry,
     ensure_episode_season_entry,
+    load_tv_season_groups,
     normalize_watched_at,
     sync_entry_from_episode_watches,
 )
@@ -82,10 +83,9 @@ def episode_watches(request, entry_id: int, season_number: int):
     response=EpisodeWatchOut,
     auth=django_auth,
 )
-@transaction.atomic
 def create_episode_watch(request, entry_id: int, season_number: int, payload: EpisodeWatchCreateIn):
     parent = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
+        TrackingEntry.objects.select_related("media"),
         id=entry_id,
         user=request.user,
         season_number__isnull=True,
@@ -96,7 +96,20 @@ def create_episode_watch(request, entry_id: int, season_number: int, payload: Ep
     provider_episode_id = payload.provider_episode_id.strip()
     if len(provider_episode_id) > 120:
         raise HttpError(400, "Episode provider ID is too long")
-    entry = ensure_episode_season_entry(parent, season_number)
+    groups = load_tv_season_groups(parent.media)
+    return _create_episode_watch(request.user, entry_id, season_number, payload, provider_episode_id, groups)
+
+
+@transaction.atomic
+def _create_episode_watch(user, entry_id, season_number, payload, provider_episode_id, groups):
+    parent = get_object_or_404(
+        TrackingEntry.objects.select_for_update().select_related("media"),
+        id=entry_id,
+        user=user,
+        season_number__isnull=True,
+        media__media_type=MediaItem.MediaType.TV,
+    )
+    entry = ensure_episode_season_entry(parent, season_number, groups)
     watch = (
         EpisodeWatch.objects.select_for_update()
         .filter(entry=entry, episode_number=payload.episode_number, watched_at_unknown=True)

@@ -41,6 +41,9 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { artworkFocusCoordinate, artworkSelectionError, defaultArtworkFocus, type ArtworkFocus } from "../../lib/artwork";
 import { getMediaTypeLabel } from "../../lib/media";
+import { cacheMediaList, invalidateListMemberships } from "../../lib/listCache";
+import { queryKeys } from "../../lib/queryKeys";
+import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import type {
   LibrarySummary,
   MediaList,
@@ -54,10 +57,6 @@ import type {
 } from "../../types";
 
 
-function replaceCachedList(current: MediaListSummary[] | undefined, updated: MediaListSummary): MediaListSummary[] {
-  return [updated, ...(current ?? []).filter((item) => item.id !== updated.id)];
-}
-
 type ListCoverUpdate =
   | { kind: "keep" }
   | { kind: "remove" }
@@ -65,6 +64,7 @@ type ListCoverUpdate =
   | { kind: "focus"; focus: ArtworkFocus };
 
 type ListCoverFocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
+type ListSaveStep = "details" | "cover";
 
 
 export function ListsScreen({
@@ -91,9 +91,10 @@ export function ListsScreen({
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const listsQuery = useQuery({ queryKey: ["mediaLists"], queryFn: ({ signal }) => listMediaLists(signal) });
+  const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
+  const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
   const detailQuery = useQuery({
-    queryKey: ["mediaList", listId],
+    queryKey: queryKeys.lists.detail(listId),
     queryFn: ({ signal }) => getMediaList(listId!, signal),
     enabled: listId !== undefined
   });
@@ -101,30 +102,39 @@ export function ListsScreen({
   const selectedList = detailQuery.data;
 
   const applyUpdated = (updated: MediaList, moveToFront = true) => {
-    queryClient.setQueryData<MediaList>(["mediaList", updated.id], updated);
-    queryClient.setQueryData<MediaListSummary[]>(["mediaLists"], (current) => (
-      moveToFront
-        ? replaceCachedList(current, updated)
-        : current?.map((item) => item.id === updated.id ? updated : item) ?? [updated]
-    ));
+    cacheMediaList(queryClient, updated, moveToFront);
   };
   const createMutation = useMutation({ mutationFn: createMediaList });
   const updateMutation = useMutation({
     mutationFn: async ({ cover, id, payload }: { cover: ListCoverUpdate; id: number; payload: MediaListWrite }) => {
-      let updated = await updateMediaList(id, payload);
-      if (cover.kind === "replace") updated = await uploadMediaListCover(id, cover.file, cover.focus);
-      if (cover.kind === "focus") updated = await updateMediaListCoverFocus(id, cover.focus);
-      if (cover.kind === "remove") updated = await deleteMediaListCover(id);
-      return updated;
+      const canResume = partialListSave?.id === id
+        && partialListSave.payload.title === payload.title
+        && partialListSave.payload.description === payload.description;
+      const initial = canResume
+        ? partialListSave.value
+        : queryClient.getQueryData<MediaList>(queryKeys.lists.detail(id)) ?? editorTarget as MediaList;
+      const steps: SaveStep<MediaList, ListSaveStep>[] = [];
+      if (!canResume) steps.push({ key: "details", run: () => updateMediaList(id, payload) });
+      if (cover.kind === "replace") steps.push({ key: "cover", run: () => uploadMediaListCover(id, cover.file, cover.focus) });
+      if (cover.kind === "focus") steps.push({ key: "cover", run: () => updateMediaListCoverFocus(id, cover.focus) });
+      if (cover.kind === "remove") steps.push({ key: "cover", run: () => deleteMediaListCover(id) });
+      return runOrderedSave(initial, steps);
     },
-    onError: (_error, variables) => queryClient.invalidateQueries({ queryKey: ["mediaList", variables.id] })
+    onSuccess: () => setPartialListSave(undefined),
+    onError: (error, variables) => {
+      if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
+        cacheMediaList(queryClient, error.savedValue, false);
+        setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
+      }
+      return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
+    }
   });
   const deleteMutation = useMutation({ mutationFn: deleteMediaList });
   const addLibraryMutation = useMutation({
     mutationFn: ({ targetListId, mediaId }: { targetListId: number; mediaId: number }) => addLibraryMediaToList(targetListId, mediaId),
     onSuccess: (updated) => {
       applyUpdated(updated);
-      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
+      void invalidateListMemberships(queryClient);
       showToast("리스트에 추가했습니다");
     }
   });
@@ -132,7 +142,7 @@ export function ListsScreen({
     mutationFn: ({ targetListId, result }: { targetListId: number; result: SearchResult }) => addCatalogMediaToList(targetListId, result),
     onSuccess: (updated) => {
       applyUpdated(updated);
-      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
+      void invalidateListMemberships(queryClient);
       showToast("리스트에 추가했습니다");
     }
   });
@@ -140,15 +150,16 @@ export function ListsScreen({
     mutationFn: ({ targetListId, mediaIds }: { targetListId: number; mediaIds: number[] }) => saveMediaListItems(targetListId, mediaIds),
     onSuccess: (updated) => {
       applyUpdated(updated);
-      void queryClient.invalidateQueries({ queryKey: ["mediaListMemberships"] });
+      void invalidateListMemberships(queryClient);
       setManaging(false);
       showToast("작품 목록을 저장했습니다");
     }
   });
   const closeEditor = () => {
     const created = editorTarget === "new" ? createMutation.data : undefined;
-    const updated = editorTarget && editorTarget !== "new" ? updateMutation.data : undefined;
+    const updated = editorTarget && editorTarget !== "new" ? updateMutation.data?.value : undefined;
     setEditorTarget(null);
+    setPartialListSave(undefined);
     createMutation.reset();
     updateMutation.reset();
     if (created) {
@@ -165,8 +176,8 @@ export function ListsScreen({
     setDeleteTarget(null);
     deleteMutation.reset();
     if (deletedId === undefined) return;
-    queryClient.setQueryData<MediaListSummary[]>(["mediaLists"], (current) => current?.filter((item) => item.id !== deletedId));
-    queryClient.removeQueries({ exact: true, queryKey: ["mediaList", deletedId] });
+    queryClient.setQueryData<MediaListSummary[]>(queryKeys.lists.all, (current) => current?.filter((item) => item.id !== deletedId));
+    queryClient.removeQueries({ exact: true, queryKey: queryKeys.lists.detail(deletedId) });
     showToast("리스트를 삭제했습니다");
     onNavigate();
   };
@@ -196,7 +207,7 @@ export function ListsScreen({
           <PageHeading title={selectedList.title} subtitle={selectedList.description || undefined} />
           <div className="artworkEditorActions">
             <ActionButton onClick={() => setSharing(true)}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>
-            <ActionButton onClick={() => { updateMutation.reset(); setEditorTarget(selectedList); }}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
+            <ActionButton onClick={() => { updateMutation.reset(); setPartialListSave(undefined); setEditorTarget(selectedList); }}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
             <ActionButton variant="danger" onClick={() => { deleteMutation.reset(); setDeleteTarget(selectedList); }}><FontAwesomeIcon icon={faTrashCan} /> 삭제</ActionButton>
           </div>
           <section className="detailSection">
@@ -273,7 +284,11 @@ export function ListsScreen({
         <ListMetadataDialog
           dismiss={editorTarget === "new" ? createMutation.isSuccess : updateMutation.isSuccess}
           initial={editorTarget === "new" ? undefined : editorTarget}
-          error={editorTarget === "new" ? createMutation.error?.message : updateMutation.error?.message}
+          error={editorTarget === "new" ? createMutation.error?.message : (
+            updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
+              ? `리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. (${updateMutation.error.message})`
+              : updateMutation.error?.message
+          )}
           pending={createMutation.isPending || updateMutation.isPending}
           onClose={closeEditor}
           onSave={(payload, cover) => editorTarget === "new"
@@ -468,7 +483,7 @@ function AddListItemsDialog({
     !normalizedLibraryQuery || `${item.title} ${item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery)
   ));
   const catalogQuery = useQuery({
-    queryKey: ["search", "list-picker", searchTerm, mediaType, preferences.search_sources],
+    queryKey: queryKeys.lists.pickerSearch(searchTerm, mediaType, preferences.search_sources),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(searchTerm, mediaType, signal),
     enabled: source === "search" && !!searchTerm,
     staleTime: CLIENT_CACHE_TTL_MS,

@@ -16,6 +16,8 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
+import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryItem } from "../../types";
 
 type ArtworkKind = "poster" | "backdrop";
@@ -55,29 +57,34 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      let updated = item;
+      const steps: SaveStep<LibraryItem, ArtworkKind>[] = [];
       if (posterUpdate.kind === "replace") {
-        updated = await uploadLibraryArtwork(item.id, "poster", posterUpdate.file);
+        steps.push({ key: "poster", run: () => uploadLibraryArtwork(item.id, "poster", posterUpdate.file) });
       } else if (posterUpdate.kind === "remove") {
-        updated = await deleteLibraryArtwork(item.id, "poster");
+        steps.push({ key: "poster", run: () => deleteLibraryArtwork(item.id, "poster") });
       }
       if (backdropUpdate.kind === "replace") {
-        updated = await uploadLibraryArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus);
+        steps.push({ key: "backdrop", run: () => uploadLibraryArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus) });
       } else if (backdropUpdate.kind === "remove") {
-        updated = await deleteLibraryArtwork(item.id, "backdrop");
+        steps.push({ key: "backdrop", run: () => deleteLibraryArtwork(item.id, "backdrop") });
       } else if (backdropUpdate.kind === "focus") {
-        updated = await updateLibraryBackdropFocus(item.id, backdropUpdate.focus);
+        steps.push({ key: "backdrop", run: () => updateLibraryBackdropFocus(item.id, backdropUpdate.focus) });
       }
-      return updated;
+      return runOrderedSave(item, steps);
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["library", item.id], updated);
+    onSuccess: ({ value: updated }) => {
+      queryClient.setQueryData(queryKeys.library.detail(item.id), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
       showToast("이미지 변경을 저장했습니다");
       onClose();
     },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ["library", item.id] });
+    onError: (error) => {
+      if (error instanceof PartialSaveError) {
+        queryClient.setQueryData(queryKeys.library.detail(item.id), error.savedValue);
+        if (error.completedSteps.includes("poster")) setPosterUpdate({ kind: "keep" });
+        if (error.completedSteps.includes("backdrop")) setBackdropUpdate({ kind: "keep" });
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.detail(item.id) });
       void invalidateTrackingQueries(queryClient, item.media_id);
     }
   });
@@ -207,7 +214,11 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
             />
           </div>
           {(selectionError || saveMutation.error) && (
-            <Notice state="error">{selectionError || saveMutation.error?.message}</Notice>
+            <Notice state="error">{selectionError || (
+              saveMutation.error instanceof PartialSaveError && saveMutation.error.completedSteps.length
+                ? `일부 이미지는 저장했습니다. 남은 변경만 다시 저장해 주세요. (${saveMutation.error.message})`
+                : saveMutation.error?.message
+            )}</Notice>
           )}
           <div className="dialogActions">
             <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>

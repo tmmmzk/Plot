@@ -18,32 +18,60 @@ def stored_structure_snapshot(media: MediaItem, group: str = "") -> MediaStructu
     return MediaStructureSnapshot.objects.filter(media=media, group_key=group[:40]).first()
 
 
-@transaction.atomic
-def refresh_structure_snapshot(
+def fetch_structure(
     media: MediaItem,
     group: str = "",
     *,
-    clear_group_snapshots: bool = False,
+    force: bool = False,
+    cache_revision: str | None = None,
 ) -> dict[str, Any]:
     group_key = group[:40]
-    revision = structure_revision(media)
     structure = fetch_provider_structure(
         media.primary_provider,
         media.primary_provider_id,
         media.media_type,
         group=group_key,
-        cache_revision=revision,
+        cache_revision=structure_revision(media) if cache_revision is None else cache_revision,
+        force=force,
     )
     if not isinstance(structure, dict):
         structure = empty_structure(media.primary_provider)
+    return structure
+
+
+@transaction.atomic
+def store_structure_snapshot(
+    media: MediaItem,
+    structure: dict[str, Any],
+    group: str = "",
+    *,
+    clear_group_snapshots: bool = False,
+) -> dict[str, Any]:
+    group_key = group[:40]
     MediaStructureSnapshot.objects.update_or_create(
         media=media,
         group_key=group_key,
-        defaults={"payload": structure, "revision": revision},
+        defaults={"payload": structure, "revision": structure_revision(media)},
     )
     if clear_group_snapshots and not group_key:
         MediaStructureSnapshot.objects.filter(media=media).exclude(group_key="").delete()
     return structure
+
+
+def refresh_structure_snapshot(
+    media: MediaItem,
+    group: str = "",
+    *,
+    clear_group_snapshots: bool = False,
+    force: bool = False,
+) -> dict[str, Any]:
+    structure = fetch_structure(media, group, force=force)
+    return store_structure_snapshot(
+        media,
+        structure,
+        group,
+        clear_group_snapshots=clear_group_snapshots,
+    )
 
 
 def get_or_refresh_structure(media: MediaItem, group: str = "") -> dict[str, Any]:

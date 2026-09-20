@@ -19,6 +19,7 @@ import {
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibrarySummary, UserPreferences } from "../../types";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton } from "../ui";
+import { queryKeys } from "../../lib/queryKeys";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -183,8 +184,8 @@ export function PosterCard({
   const progressMutation = useMutation({
     mutationFn: (delta: -1 | 1) => adjustLibraryProgress(item.id, delta),
     onSuccess: (updated) => {
-      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
-      queryClient.setQueryData(["library", updated.id], updated);
+      queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
+      queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
     }
   });

@@ -12,6 +12,7 @@ import { detailScreenForItem, screenPath, useScreenNavigation } from "./routing"
 import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "../types";
 import { BackgroundRefreshIndicator, DetailSkeleton, LoadingSpinner, Notice } from "../components/ui";
 import { useTheme } from "../lib/theme";
+import { queryKeys } from "../lib/queryKeys";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));
@@ -53,8 +54,8 @@ function App() {
 function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const [failedBackground, setFailedBackground] = useState<{ dataUpdatedAt: number; url: string } | null>(null);
   const meQuery = useQuery({ queryKey: ["me"], queryFn: getMe, initialData: initialData.user });
-  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: ({ signal }) => listLibrary(signal), initialData: initialData.library });
-  const preferencesQuery = useQuery({ queryKey: ["preferences"], queryFn: getPreferences, initialData: initialData.preferences });
+  const libraryQuery = useQuery({ queryKey: queryKeys.library.all, queryFn: ({ signal }) => listLibrary(signal), initialData: initialData.library });
+  const preferencesQuery = useQuery({ queryKey: queryKeys.preferences, queryFn: getPreferences, initialData: initialData.preferences });
   const backgroundFetchCount = useIsFetching({
     predicate: (query) => query.state.fetchStatus === "fetching" && query.state.dataUpdatedAt > 0
   });

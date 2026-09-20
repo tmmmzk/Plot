@@ -11,6 +11,7 @@ import { useToast } from "../../components/feedback/Toast";
 import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "../../types";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
 import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
+import { queryKeys } from "../../lib/queryKeys";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
@@ -156,7 +157,7 @@ export function TrackingEditDialog({
         : createLibraryTracking(entry.id, toPayload(form.draft));
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(["library", updated.id], updated);
+      queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
       if ((updated.synced_season_count ?? 0) > 0) {
         showToast(`공개된 시즌 ${updated.synced_season_count}개를 일괄 완료했습니다`);
@@ -245,8 +246,8 @@ export function AddTrackingDialog({
       return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
-      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => [...(current ?? []), entry]);
-      queryClient.setQueryData(["library", entry.id], entry);
+      queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => [...(current ?? []), entry]);
+      queryClient.setQueryData(queryKeys.library.detail(entry.id), entry);
       void invalidateTrackingQueries(queryClient, entry.media_id);
       onClose();
       onAdded(entry);

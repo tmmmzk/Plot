@@ -7,6 +7,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/media";
+import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types";
 
 type CredentialField = { key: string; label: string };
@@ -91,7 +92,7 @@ export function ProviderSettings({ onNavigationBlockedChange }: {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const providersQuery = useQuery({
-    queryKey: ["providers"],
+    queryKey: queryKeys.providers.all,
     queryFn: listProviders
   });
   const updateMutation = useMutation({
@@ -99,9 +100,9 @@ export function ProviderSettings({ onNavigationBlockedChange }: {
       updateProvider(providerKey, patch),
     onMutate: async ({ providerKey, patch }) => {
       if (patch.enabled === undefined) return undefined;
-      await queryClient.cancelQueries({ queryKey: ["providers"] });
-      const previousProviders = queryClient.getQueryData<Provider[]>(["providers"]);
-      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+      await queryClient.cancelQueries({ queryKey: queryKeys.providers.all });
+      const previousProviders = queryClient.getQueryData<Provider[]>(queryKeys.providers.all);
+      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
         providers?.map((provider) =>
           provider.provider_key === providerKey ? { ...provider, enabled: patch.enabled! } : provider
         )
@@ -109,20 +110,20 @@ export function ProviderSettings({ onNavigationBlockedChange }: {
       return { previousProviders };
     },
     onError: (error, _variables, context) => {
-      if (context?.previousProviders) queryClient.setQueryData(["providers"], context.previousProviders);
+      if (context?.previousProviders) queryClient.setQueryData(queryKeys.providers.all, context.previousProviders);
       showToast(error.message || "제공자 설정을 저장하지 못했습니다", "error");
     },
     onSuccess: async (updated) => {
-      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
         providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["search"] }),
-        queryClient.invalidateQueries({ queryKey: ["catalog"] }),
-        queryClient.invalidateQueries({ queryKey: ["media-structure"] }),
-        queryClient.invalidateQueries({ queryKey: ["catalog-structure"] }),
-        queryClient.invalidateQueries({ queryKey: ["media-structures"] }),
-        queryClient.invalidateQueries({ queryKey: ["search-source-options"] })
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.search }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
       ]);
     }
   });

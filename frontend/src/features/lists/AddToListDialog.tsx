@@ -6,7 +6,9 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import type { MediaList, MediaListSummary, SearchResult } from "../../types";
+import { cacheMediaList } from "../../lib/listCache";
+import { queryKeys } from "../../lib/queryKeys";
+import type { SearchResult } from "../../types";
 
 type AddToListTarget =
   | { kind: "library"; mediaId: number }
@@ -19,10 +21,10 @@ export function AddToListDialog({ onClose, target }: {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const membershipQueryKey = target.kind === "library"
-    ? ["mediaListMemberships", "library", target.mediaId] as const
-    : ["mediaListMemberships", "catalog", target.result.provider_key, target.result.media_type, target.result.provider_id] as const;
+    ? queryKeys.lists.libraryMemberships(target.mediaId)
+    : queryKeys.lists.catalogMemberships(target.result.provider_key, target.result.media_type, target.result.provider_id);
   const listsQuery = useQuery({
-    queryKey: ["mediaLists"],
+    queryKey: queryKeys.lists.all,
     queryFn: ({ signal }) => listMediaLists(signal)
   });
   const membershipQuery = useQuery({
@@ -40,14 +42,11 @@ export function AddToListDialog({ onClose, target }: {
       ? addLibraryMediaToList(listId, target.mediaId)
       : addCatalogMediaToList(listId, target.result),
     onSuccess: (updated) => {
-      queryClient.setQueryData<MediaList>(["mediaList", updated.id], updated);
-      queryClient.setQueryData<MediaListSummary[]>(["mediaLists"], (current) => (
-        current?.map((item) => item.id === updated.id ? updated : item) ?? [updated]
-      ));
+      cacheMediaList(queryClient, updated, false);
       queryClient.setQueryData<number[]>(membershipQueryKey, (current) => (
         current?.includes(updated.id) ? current : [...(current ?? []), updated.id]
       ));
-      void queryClient.invalidateQueries({ queryKey: ["mediaLists"], refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all, refetchType: "none" });
       showToast(`${updated.title}에 추가했습니다`);
     }
   });

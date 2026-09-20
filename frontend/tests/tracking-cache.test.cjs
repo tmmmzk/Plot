@@ -1,7 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { QueryClient, QueryObserver, MutationObserver } = require('@tanstack/react-query');
-const { invalidateTrackingQueries, removeTrackingEntries } = require('../src/lib/trackingCache.ts');
+const { loadSource } = require('./load-source.cjs');
+const queryKeysModule = loadSource('src/lib/queryKeys.ts');
+const { invalidateTrackingQueries, removeTrackingEntries } = loadSource(
+  'src/lib/trackingCache.ts',
+  {},
+  { './queryKeys': queryKeysModule },
+);
 
 test('tracking updates invalidate episode and derived data without invalidating other media', async () => {
   const client = new QueryClient();

@@ -139,7 +139,7 @@ class ClassificationTests(TestCase):
         self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
         self.assertIsNone(normalize_metadata("yes24", "book", {"pages": 0})["page_count"])
 
-    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api_routes.library.fetch_structure", return_value={})
     @patch("apps.providers.search.fetch_provider_detail")
     def test_isbn_refresh_preserves_identity_category_and_custom_total(self, fetch_detail, refresh_structure):
         for provider, identifier, detail in [
@@ -159,7 +159,7 @@ class ClassificationTests(TestCase):
                 entry.refresh_from_db()
                 self.assertEqual(entry.progress, 12)
 
-    @patch("apps.media.api_routes.library.refresh_structure_snapshot")
+    @patch("apps.media.api_routes.library.fetch_structure", return_value={})
     @patch("apps.providers.search.fetch_provider_detail")
     def test_national_library_refresh_cleans_author_credits(self, fetch_detail, refresh_structure):
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="national-library-korea",

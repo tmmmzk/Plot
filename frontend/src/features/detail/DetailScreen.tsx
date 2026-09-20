@@ -20,6 +20,7 @@ import { LibraryStructureSection } from "./LibraryStructureSection";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { AddToListDialog } from "../lists/AddToListDialog";
+import { queryKeys } from "../../lib/queryKeys";
 
 export function DetailScreen({
   entryId,
@@ -48,7 +49,7 @@ export function DetailScreen({
   const openRelated = (related: RelatedMedia, provider: string) =>
     onOpenCatalog(relatedToSearchResult(related, provider));
   const itemQuery = useQuery({
-    queryKey: ["library", entryId],
+    queryKey: queryKeys.library.detail(entryId),
     queryFn: ({ signal }) => getLibraryItem(entryId, signal)
   });
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
@@ -60,12 +61,12 @@ export function DetailScreen({
     setEditingFocus(null);
   };
   const trackingsQuery = useQuery({
-    queryKey: ["media-trackings", itemQuery.data?.media_id],
+    queryKey: queryKeys.library.trackings(itemQuery.data?.media_id),
     queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
     enabled: !!itemQuery.data
   });
   const eventsQuery = useQuery({
-    queryKey: ["media-events", itemQuery.data?.media_id],
+    queryKey: queryKeys.library.events(itemQuery.data?.media_id),
     queryFn: ({ signal }) => listMediaEvents(itemQuery.data!.media_id, 100, signal),
     enabled: !!itemQuery.data && activityOpen
   });
@@ -79,10 +80,10 @@ export function DetailScreen({
   const refreshMutation = useMutation({
     mutationFn: () => refreshLibraryItem(entryId),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["library", entryId], updated);
+      queryClient.setQueryData(queryKeys.library.detail(entryId), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
-      queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-structures"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(updated.media_id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() });
       showToast("작품 정보를 새로고침했습니다");
     },
     onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
