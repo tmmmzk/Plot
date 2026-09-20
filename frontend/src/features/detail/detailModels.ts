@@ -21,9 +21,9 @@ export function createLibraryDetailModel({
 }) {
   const requestedSeasonNumber = initialSeason !== undefined && /^\d+$/.test(initialSeason) ? Number(initialSeason) : null;
   const isSeasonDetail = item.media_type === "tv" && requestedSeasonNumber !== null;
-  const related = sortTrackingEntries(trackings.filter((entry) =>
+  const related = trackings.filter((entry) =>
     entry.media_id === item.media_id && entry.season_number === (isSeasonDetail ? requestedSeasonNumber : null)
-  ));
+  );
   if (!isSeasonDetail && !related.some((entry) => entry.id === item.id)) related.push(item);
   const sortedRelated = sortTrackingEntries(related);
   const latest = sortedRelated[0] ?? null;

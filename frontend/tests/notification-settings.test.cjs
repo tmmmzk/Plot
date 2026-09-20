@@ -91,3 +91,40 @@ test('알림 저장 실패 후 서버 상태를 다시 읽고 같은 화면에�
   await act(async () => renderer.unmount());
   client.clear();
 });
+
+test('테스트 알림 응답이 갱신되어도 편집 중인 일정은 유지한다', async () => {
+  const pass = ({ children }) => children;
+  const { NotificationScheduleDialog } = loadSource('src/features/settings/NotificationScheduleDialog.tsx', {}, {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    './notificationSchedule': schedule,
+    '../../components/dialog/DialogFrame': { DialogFrame: pass },
+    '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: pass },
+    '../../components/ui': { ActionButton: 'button', FormField: ({ children, label }) => children(label), Notice: pass, OverflowText: pass, Switch: 'input' },
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../../lib/media': { mediaTypeLabels: {} }
+  });
+  let saved;
+  const props = {
+    channel: { id: 1, name: '알림', enabled: true, destination_label: 'Discord', last_tested_at: null },
+    rule: { id: 2, enabled: true, delivery_mode: 'before', lead_minutes: 60, digest_time: '09:00:00', excluded_media_ids: [] },
+    mediaOptions: [], onClose() {}, onDelete() {}, onTest() {},
+    onSave(patch) { saved = patch; }, deletePending: false, savePending: false, testPending: false
+  };
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(NotificationScheduleDialog, props)); });
+  const leadField = () => renderer.root.findAllByType('select').find((field) => field.props.id === '알림 시각');
+  await act(async () => { leadField().props.onChange({ target: { value: '30' } }); });
+  await act(async () => {
+    renderer.update(React.createElement(NotificationScheduleDialog, {
+      ...props, channel: { ...props.channel, last_tested_at: '2026-09-20T07:00:00Z', last_test_success: true }
+    }));
+  });
+  assert.equal(leadField().props.value, 30);
+  await act(async () => { renderer.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
+  assert.equal(saved.lead_minutes, 30);
+  await act(async () => {
+    renderer.update(React.createElement(NotificationScheduleDialog, { ...props, channel: { ...props.channel, id: 3 } }));
+  });
+  assert.equal(leadField().props.value, 60);
+  await act(async () => renderer.unmount());
+});
