@@ -5,11 +5,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import {
   completeTwoFactorLogin,
-  getAuthPosterManifest,
   login as loginUser,
   loginWithPasskey,
   register
-} from "../../api";
+} from "../../api/auth";
+import { getAuthPosterManifest } from "../../api/admin";
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
 import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";

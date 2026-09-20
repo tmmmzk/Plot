@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { MediaList, MediaListSummary } from "../types";
+import type { MediaList, MediaListSummary } from "../types/lists";
 import { queryKeys } from "./queryKeys";
 
 export function cacheMediaList(client: QueryClient, updated: MediaList, moveToFront = true) {

@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react";
 
 import type { Navigate, Screen } from "../../app/routing";
-import type { MediaType, UserPreferences } from "../../types";
+import type { MediaType } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { BackgroundRefreshIndicator } from "../ui";
 import { DesktopSidebar, TopSearchBar } from "./AppChrome";
 import { MobileChrome } from "./MobileChrome";

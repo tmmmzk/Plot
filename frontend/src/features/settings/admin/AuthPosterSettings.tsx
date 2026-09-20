@@ -3,10 +3,10 @@ import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api";
+import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
-import type { AuthPoster } from "../../../types";
+import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection } from "../../../components/ui";
 
 const MAX_AUTH_POSTERS = 30;

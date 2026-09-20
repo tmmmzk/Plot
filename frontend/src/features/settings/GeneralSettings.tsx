@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 
-import { updatePreferences } from "../../api";
+import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import type { User, UserPreferences, UserPreferencesPatch } from "../../types";
+import type { User } from "../../types/auth";
+import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { SearchSourceSettings } from "./SearchSourceSettings";
 
 const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"));

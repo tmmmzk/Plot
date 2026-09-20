@@ -68,7 +68,7 @@ test('an unauthorized bootstrap cannot render cached account data', () => {
   const AuthScreen = () => null;
   const App = loadSource('src/app/App.tsx', {}, {
     ...runtime,
-    '../api': { ApiError },
+    '../api/client': { ApiError },
     '../lib/theme': { useTheme: () => {} },
     '../features/auth/AuthScreen': { AuthScreen },
     './useAppData': {

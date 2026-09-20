@@ -1,0 +1,12 @@
+export type User = { id: number; username: string; email: string; is_staff: boolean; is_superuser: boolean };
+export type LoginResult = User | { requires_two_factor: true };
+export type ManagedUserRole = "owner" | "admin" | "user";
+export type ManagedUser = { id: number; username: string; email: string; avatar_data_url: string; role: ManagedUserRole; is_active: boolean; last_login: string | null };
+export type ManagedUserCreate = { username: string; email: string; password: string; current_password: string; role: Exclude<ManagedUserRole, "owner"> };
+export type ManagedUserUpdate = { current_password: string; is_active?: boolean; role?: Exclude<ManagedUserRole, "owner"> };
+export type Passkey = { id: number; name: string; created_at: string; last_used_at: string | null; backed_up: boolean };
+export type SecurityStatus = { totp_enabled: boolean; recovery_codes_remaining: number; passkeys: Passkey[]; sudo_mode_expires_at: string | null };
+export type TotpSetup = { secret: string; provisioning_uri: string; qr_code_data_url: string };
+export type DataImportResult = { media_count: number; tracking_count: number; episode_watch_count: number; event_count: number };
+export type AuthPoster = { tmdb_id: number; media_type: "movie" | "tv"; title: string; year: number | null; poster_path: string; image_url: string };
+export type AuthPosterManifest = { posters: string[]; items?: Omit<AuthPoster, "poster_path">[]; registration_open: boolean };

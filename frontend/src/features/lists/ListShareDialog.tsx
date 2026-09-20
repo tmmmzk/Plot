@@ -1,12 +1,12 @@
 import { faCheck, faCopy, faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { setListSharing } from "../../api";
+import { setListSharing } from "../../api/lists";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, IconButton, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import type { MediaList } from "../../types";
+import type { MediaList } from "../../types/lists";
 
 export function ListShareDialog({ list, onUpdated, onClose }: {
   list: MediaList;

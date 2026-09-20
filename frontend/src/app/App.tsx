@@ -1,12 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect } from "react";
 
-import { ApiError } from "../api";
+import { ApiError } from "../api/client";
 import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingSpinner } from "../components/ui";
-import { mediaTypes } from "../lib/media";
+import { mediaTypes } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
-import type { AppBootstrap, LibrarySummary, MediaType, SearchResult } from "../types";
+import type { AppBootstrap } from "../types/bootstrap";
+import type { LibrarySummary } from "../types/library";
+import type { MediaType, SearchResult } from "../types/media";
 import { appRedirect, detailTarget, findCatalogEntry, findDetailEntry } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";

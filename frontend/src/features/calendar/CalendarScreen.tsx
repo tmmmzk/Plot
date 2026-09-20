@@ -10,11 +10,12 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
-import { getReleaseCalendar, refreshReleaseCalendar } from "../../api";
+import { getReleaseCalendar, refreshReleaseCalendar } from "../../api/calendar";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
-import type { ReleaseCalendarEvent, UserPreferences } from "../../types";
+import type { ReleaseCalendarEvent } from "../../types/calendar";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 

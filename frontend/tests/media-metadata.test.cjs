@@ -1,7 +1,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
-const { mergeProviderRaw, mergeMediaMetadata, getDetailRows, getSearchResultSummary } = loadSource('src/lib/media.ts');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const formatting = loadSource('src/lib/format.ts');
+const { mergeProviderRaw, mergeMediaMetadata, getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/format': formatting,
+  '../../lib/mediaDefinitions': definitions,
+});
+const { getSearchResultSummary } = loadSource('src/features/library/searchResultSummary.ts', {}, {
+  '../../lib/mediaDefinitions': definitions,
+});
 
 test('empty provider detail keeps synopsis and other search metadata', () => {
   const searchRaw = { contents: '검색에서 받은 시놉시스', isbn: '9788996991342' };

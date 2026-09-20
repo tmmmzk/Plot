@@ -1,7 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
-const { getPosterSummaryText, getShortProgress } = loadSource('src/lib/media.ts');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const formatting = loadSource('src/lib/format.ts');
+const { getPosterSummaryText, getShortProgress } = loadSource('src/lib/librarySelectors.ts', {}, {
+  './format': formatting,
+  './mediaDefinitions': definitions,
+});
 
 const item = (overrides = {}) => ({
   media_type: 'anime',

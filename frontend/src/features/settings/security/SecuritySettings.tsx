@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
-import { ApiError } from "../../../api";
+import { ApiError } from "../../../api/client";
 import {
   confirmTotpSetup,
   deletePasskey,
@@ -16,7 +16,7 @@ import {
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
-import type { Passkey, SecurityStatus, TotpSetup } from "../../../types";
+import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
 import { ActionButton, FormField, IconButton, Notice, PasskeyListSkeleton, SecuritySummarySkeleton, SettingsSection } from "../../../components/ui";
 
 type SecurityAction =

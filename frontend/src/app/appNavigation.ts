@@ -1,7 +1,8 @@
 import { detailScreenForItem, isAuthPath, screenPath } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
 import type { Screen } from "./routing";
-import type { LibrarySummary, SearchResult } from "../types";
+import type { LibrarySummary } from "../types/library";
+import type { SearchResult } from "../types/media";
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind !== "detail") return undefined;

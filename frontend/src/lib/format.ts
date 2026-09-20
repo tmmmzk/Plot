@@ -1,0 +1,26 @@
+import type { UserPreferences } from "../types/preferences";
+
+export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
+export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
+export function formatHours(hours: number) { return `${formatHourValue(hours)}시간`; }
+export function normalizeCommunityScore(score: number | null, scale?: number) { if (score === null) return null; if (scale && scale > 0) return score * 10 / scale; return score > 10 ? score / 10 : score; }
+export function formatAverageScore(score: number | null, scale?: number) { const normalized = normalizeCommunityScore(score, scale); return normalized === null ? "" : `${normalized.toFixed(1)} / 10`; }
+export function calendarDate(value: string) {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(value);
+}
+export function formatDate(value: string | null, preferences: UserPreferences) {
+  if (!value) return "";
+  const date = calendarDate(value); if (Number.isNaN(date.getTime())) return value;
+  const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, "0"); const day = String(date.getDate()).padStart(2, "0");
+  if (preferences.date_format === "yyyy.mm.dd") return `${year}.${month}.${day}`;
+  if (preferences.date_format === "dd/mm/yyyy") return `${day}/${month}/${year}`;
+  if (preferences.date_format === "mm/dd/yyyy") return `${month}/${day}/${year}`;
+  return `${year}-${month}-${day}`;
+}
+export function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
+  const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
+  if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
+}
+export function formatLooseDate(value: string, preferences: UserPreferences) { const parsed = calendarDate(value); return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences); }
+export function dateTime(value: string | null) { if (!value) return 0; const date = new Date(value); return Number.isNaN(date.getTime()) ? 0 : date.getTime(); }

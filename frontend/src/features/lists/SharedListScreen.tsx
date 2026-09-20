@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import { ActionButton, LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { PosterCardTitle } from "../../components/poster/PosterCards";
-import { getMediaTypeLabel } from "../../lib/media";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 
 type SharedList = {
   title: string;

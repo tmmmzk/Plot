@@ -4,15 +4,15 @@ import { useMemo } from "react";
 import {
   createNotificationChannel,
   deleteNotificationChannel,
-  listLibrary,
   listNotificationChannels,
   listNotificationRules,
   setNotificationEnabled,
   testNotificationChannel
-} from "../../api";
+} from "../../api/notifications";
+import { listLibrary } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { queryKeys } from "../../lib/queryKeys";
-import type { NotificationChannel, NotificationChannelCreate, NotificationRule, NotificationRulePatch } from "../../types";
+import type { NotificationChannel, NotificationChannelCreate, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 import { latestNotificationMedia } from "./notificationSchedule";
 
 function replaceChannel(channels: NotificationChannel[] | undefined, updated: NotificationChannel) {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { getMediaTypeLabel } from "../../lib/media";
-import type { SearchResult } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import type { SearchResult } from "../../types/media";
 import { OverflowText, Tooltip } from "../ui";
 
 export function SearchResultCard({

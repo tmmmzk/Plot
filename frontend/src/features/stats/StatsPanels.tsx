@@ -2,8 +2,9 @@ import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { OverflowText } from "../../components/ui";
-import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/media";
-import type { LibrarySummary, UserPreferences } from "../../types";
+import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
+import type { LibrarySummary } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 

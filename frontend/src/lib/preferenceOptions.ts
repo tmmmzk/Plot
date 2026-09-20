@@ -1,4 +1,4 @@
-import type { UserPreferences } from "../types";
+import type { UserPreferences } from "../types/preferences";
 
 export const themeOptions: ReadonlyArray<readonly [UserPreferences["theme"], string]> = [
   ["system", "시스템 설정"],

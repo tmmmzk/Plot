@@ -14,9 +14,9 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import { SidebarProfile } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { mediaTypes } from "../../lib/media";
+import { mediaTypes } from "../../lib/mediaDefinitions";
 import type { Screen } from "../../app/routing";
-import type { MediaType } from "../../types";
+import type { MediaType } from "../../types/media";
 import { IconButton } from "../ui";
 
 type MobileChromeProps = {

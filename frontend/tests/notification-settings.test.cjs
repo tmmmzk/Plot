@@ -60,8 +60,7 @@ test('알림 저장 실패 후 서버 상태를 다시 읽고 같은 화면에�
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../lib/queryKeys': keys,
     './notificationSchedule': schedule,
-    '../../api': {
-      listLibrary: async () => [],
+    '../../api/notifications': {
       listNotificationChannels: async () => [channel],
       listNotificationRules: async () => [rule],
       setNotificationEnabled: async () => {
@@ -69,7 +68,8 @@ test('알림 저장 실패 후 서버 상태를 다시 읽고 같은 화면에�
         if (attempts === 1) throw new Error('저장 실패');
         return { channel: { ...channel, enabled: false }, rule: { ...rule, enabled: false } };
       }
-    }
+    },
+    '../../api/library': { listLibrary: async () => [] }
   });
   function Harness() {
     current = hooks.useNotificationSettings({ onCreated() {}, onDeleted() {}, onSaved() { saved += 1; } });
@@ -101,7 +101,7 @@ test('테스트 알림 응답이 갱신되어도 편집 중인 일정은 유지�
     '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: pass },
     '../../components/ui': { ActionButton: 'button', FormField: ({ children, label }) => children(label), Notice: pass, OverflowText: pass, Switch: 'input' },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
-    '../../lib/media': { mediaTypeLabels: {} }
+    '../../lib/mediaDefinitions': { mediaTypeLabels: {} }
   });
   let saved;
   const props = {

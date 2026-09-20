@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { getTimeline } from "../../api";
+import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { TimelineRecord, UserPreferences } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import type { TimelineRecord } from "../../types/activity";
+import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
 

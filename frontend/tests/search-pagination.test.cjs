@@ -19,10 +19,13 @@ function render(state, props = {}) {
   );
   const Tooltip = ({ children, content }) => React.cloneElement(children({}), { 'data-tooltip': content });
   const runtime = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
-  const media = loadSource('src/lib/media.ts');
+  const mediaDefinitions = loadSource('src/lib/mediaDefinitions.ts');
+  const searchSummary = loadSource('src/features/library/searchResultSummary.ts', {}, {
+    '../../lib/mediaDefinitions': mediaDefinitions,
+  });
   const searchResultCard = loadSource('src/components/search/SearchResultCard.tsx', {}, {
     ...runtime,
-    '../../lib/media': media,
+    '../../lib/mediaDefinitions': mediaDefinitions,
     '../ui': { OverflowText, Tooltip },
   });
   const pagination = loadSource('src/components/ui/Pagination.tsx', {}, { ...runtime, './ActionButton': { ActionButton } });
@@ -31,7 +34,7 @@ function render(state, props = {}) {
     '../../components/ui/Pagination': pagination,
     '../../components/search/SearchResultCard': searchResultCard,
     '@tanstack/react-query': { useQuery: (value) => { options = value; return state; } },
-    '../../api': { searchMedia: async (...args) => ({ results: [], problems: [], args }) },
+    '../../api/catalog': { searchMedia: async (...args) => ({ results: [], problems: [], args }) },
     '../../components/ui': {
       ActionButton,
       SearchResultsSkeleton: () => React.createElement('div', null, '로딩'),
@@ -40,7 +43,8 @@ function render(state, props = {}) {
         React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
-    '../../lib/media': media,
+    '../../lib/mediaDefinitions': mediaDefinitions,
+    './searchResultSummary': searchSummary,
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000 },
   });
   const html = renderToStaticMarkup(React.createElement(SearchScreen, {

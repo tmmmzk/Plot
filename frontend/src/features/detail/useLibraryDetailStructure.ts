@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getLibraryStructure } from "../../api";
+import { getLibraryStructure } from "../../api/library";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import type { LibraryItem, MediaStructure } from "../../types";
+import type { LibraryItem, MediaStructure } from "../../types/library";
 import { queryKeys } from "../../lib/queryKeys";
 
 export function useLibraryDetailStructure(entryId: number, item: LibraryItem | undefined, requestedGroup?: string) {

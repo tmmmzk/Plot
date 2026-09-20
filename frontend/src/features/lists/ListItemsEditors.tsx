@@ -5,16 +5,19 @@ import { CSS as DndCss } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
-import { searchMedia } from "../../api";
+import { searchMedia } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { getMediaTypeLabel } from "../../lib/media";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary, MediaListItem, MediaType, SearchResponse, SearchResult, UserPreferences } from "../../types";
+import type { LibrarySummary } from "../../types/library";
+import type { MediaListItem } from "../../types/lists";
+import type { MediaType, SearchResponse, SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 
 export function AddListItemsDialog({
   current,

@@ -1,5 +1,8 @@
-import { formatDate, getProgressUnit, getStatusLabel } from "../../lib/media";
-import type { LibrarySummary, TrackingEvent, UserPreferences } from "../../types";
+import { formatDate } from "../../lib/format";
+import { getProgressUnit } from "../../lib/librarySelectors";
+import { getStatusLabel } from "../../lib/mediaDefinitions";
+import type { LibrarySummary, TrackingEvent } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 type ActivityEvent = Pick<TrackingEvent, "kind" | "payload">;
 type ActivityItem = Pick<LibrarySummary, "media_type" | "progress_unit">;

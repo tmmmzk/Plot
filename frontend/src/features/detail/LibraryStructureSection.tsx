@@ -2,21 +2,16 @@ import { faCalendarDays, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { createEpisodeWatch, listEpisodeWatches } from "../../api";
+import { createEpisodeWatch, listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, StructureSkeleton } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
-import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/media";
+import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
-import type {
-  EpisodeWatch,
-  LibraryItem,
-  MediaStructure,
-  RelatedMedia,
-  StructureItem,
-  UserPreferences
-} from "../../types";
+import type { EpisodeWatch, LibraryItem, MediaStructure, StructureItem } from "../../types/library";
+import type { RelatedMedia } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, episodeWatchTimestamp, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { DiscoverMediaType, LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
+import type { DiscoverMediaType, MediaMetadata, MediaType, SearchResult } from "../types/media";
+import type { LibraryItem } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";

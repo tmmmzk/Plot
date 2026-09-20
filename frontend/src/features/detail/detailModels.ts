@@ -1,5 +1,7 @@
-import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw, sortTrackingEntries } from "../../lib/media";
-import type { CatalogDetail, LibraryItem, LibrarySummary, MediaStructure, SearchResult, TrackingEvent } from "../../types";
+import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw } from "./detailMetadata";
+import type { CatalogDetail, SearchResult } from "../../types/media";
+import type { LibraryItem, LibrarySummary, MediaStructure, TrackingEvent } from "../../types/library";
 import { seasonOverview } from "./seasonOverview";
 
 export function createLibraryDetailModel({

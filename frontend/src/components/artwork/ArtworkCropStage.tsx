@@ -4,6 +4,7 @@ import Cropper, { type Area, type MediaSize, type Point, type Size } from "react
 import "react-easy-crop/react-easy-crop.css";
 
 import { artworkConfig } from "../../lib/artwork";
+import { cropImageFile, useObjectUrl } from "./imageProcessing";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 
@@ -25,16 +26,6 @@ function cropWindowSize(viewportWidth: number, viewportHeight: number, aspect: n
     return { height: Math.floor(availableHeight), width: Math.floor(availableHeight * aspect) };
   }
   return { height: Math.floor(availableWidth / aspect), width: Math.floor(availableWidth) };
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement) {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => blob ? resolve(blob) : reject(new Error("조정한 이미지를 만들지 못했습니다")),
-      "image/webp",
-      0.98
-    );
-  });
 }
 
 export function ArtworkCropStage({
@@ -59,7 +50,7 @@ export function ArtworkCropStage({
   saving: boolean;
 }) {
   const config = artworkConfig[kind];
-  const [imageUrl, setImageUrl] = useState("");
+  const imageUrl = useObjectUrl(file);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [crop, setCrop] = useState<Point>(initialCrop);
   const [croppedArea, setCroppedArea] = useState<Area>();
@@ -80,12 +71,6 @@ export function ArtworkCropStage({
     : 1;
   const maximumZoom = minimumZoom * maximumZoomRatio;
   const relativeZoom = zoom / minimumZoom;
-
-  useEffect(() => {
-    const nextUrl = URL.createObjectURL(file);
-    setImageUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [file]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -128,32 +113,20 @@ export function ArtworkCropStage({
     setProcessing(true);
     onProcessingChange?.(true);
     try {
-      const canvas = document.createElement("canvas");
       const outputScale = Math.min(
         1,
         config.width / croppedArea.width,
         config.height / croppedArea.height
       );
-      canvas.width = Math.max(1, Math.round(croppedArea.width * outputScale));
-      canvas.height = Math.max(1, Math.round(croppedArea.height * outputScale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("이미지를 처리할 수 없습니다");
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      context.drawImage(
+      await onSave(await cropImageFile({
+        area: croppedArea,
+        errorMessage: "이미지를 처리할 수 없습니다",
+        file,
+        height: croppedArea.height * outputScale,
         image,
-        croppedArea.x,
-        croppedArea.y,
-        croppedArea.width,
-        croppedArea.height,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
-      const blob = await canvasToBlob(canvas);
-      const stem = file.name.replace(/\.[^.]+$/, "") || kind;
-      await onSave(new File([blob], `${stem}-cropped.webp`, { type: blob.type, lastModified: Date.now() }));
+        quality: 0.98,
+        width: croppedArea.width * outputScale
+      }));
     } catch (failure) {
       setCropError(failure instanceof Error ? failure.message : "이미지를 처리하지 못했습니다");
     } finally {

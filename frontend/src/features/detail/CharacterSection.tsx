@@ -2,13 +2,14 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 
-import { getCharacterDetail } from "../../api";
+import { getCharacterDetail } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
-import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia, UserPreferences } from "../../types";
+import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 
 const characterRoleLabels: Record<string, string> = {
   MAIN: "Main",

@@ -2,11 +2,12 @@ import { faArrowLeft, faHouse } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getAuthPosterManifest } from "../../api";
+import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton } from "../../components/ui";
-import { emptyMediaMetadata } from "../../lib/media";
-import type { LibrarySummary, SearchResult } from "../../types";
+import { emptyMediaMetadata } from "../../lib/mediaDefinitions";
+import type { LibrarySummary } from "../../types/library";
+import type { SearchResult } from "../../types/media";
 
 type NotFoundScreenProps = {
   kind?: "page" | "library-item";

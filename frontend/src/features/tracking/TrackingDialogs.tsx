@@ -4,13 +4,15 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api";
+import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryItem, LibrarySummary, SearchResult, TrackingFields, UserPreferences } from "../../types";
+import type { LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
+import type { SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
+import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 
 type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";

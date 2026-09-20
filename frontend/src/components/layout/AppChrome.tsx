@@ -15,11 +15,11 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { logout } from "../../api";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
+import { logout } from "../../api/auth";
+import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
 import { completeAuthTransition } from "../../lib/authSession";
 import type { Navigate, Screen } from "../../app/routing";
-import type { MediaType } from "../../types";
+import type { MediaType } from "../../types/media";
 import { LoadingSpinner, OverflowText } from "../ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {

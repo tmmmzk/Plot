@@ -2,9 +2,11 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
 import { FactsSkeleton, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getDetailRows, providerNames } from "../../lib/media";
+import { providerNames } from "../../lib/mediaDefinitions";
+import { getDetailRows } from "./detailMetadata";
 import { formatNextRelease } from "../../lib/nextRelease";
-import type { LibraryItem, NextRelease, UserPreferences } from "../../types";
+import type { LibraryItem, NextRelease } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
   const episode =

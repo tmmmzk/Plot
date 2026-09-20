@@ -6,7 +6,7 @@ import {
   addCatalogMediaToList, addLibraryMediaToList, createMediaList, deleteMediaList,
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
   updateMediaList, updateMediaListCoverFocus, uploadMediaListCover
-} from "../../api";
+} from "../../api/lists";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
@@ -15,7 +15,10 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary, MediaList, MediaListWrite, SearchResult, UserPreferences } from "../../types";
+import type { LibrarySummary } from "../../types/library";
+import type { MediaList, MediaListWrite } from "../../types/lists";
+import type { SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
 import { ListMetadataDialog, type ListCoverUpdate } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";

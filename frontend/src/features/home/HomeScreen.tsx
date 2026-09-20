@@ -3,17 +3,15 @@ import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api";
+import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
-import {
-  dateTime,
-  defaultPreferences,
-  getHomeSectionItems,
-  getHomeSectionLabel
-} from "../../lib/media";
+import { dateTime } from "../../lib/format";
+import { getHomeSectionItems } from "../../lib/librarySelectors";
+import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
 import { LibraryEmptyState } from "../library/LibraryEmptyState";
-import type { HomeSectionKey, LibrarySummary, UserPreferences } from "../../types";
+import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
+import type { LibrarySummary } from "../../types/library";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 

@@ -3,9 +3,11 @@ const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 
 const routing = require('../src/app/routing.ts');
-const media = require('../src/lib/media.ts');
+const format = loadSource('src/lib/format.ts');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const selectors = loadSource('src/lib/librarySelectors.ts', {}, { './format': format, './mediaDefinitions': definitions });
 const { buildAppLibraryModel } = loadSource('src/app/libraryModel.ts', {}, {
-  '../lib/media': media
+  '../lib/librarySelectors': selectors
 });
 const { appRedirect, detailTarget, findCatalogEntry, findDetailEntry } = loadSource('src/app/appNavigation.ts', {}, {
   './routing': routing
@@ -42,7 +44,7 @@ test('app library model keeps screen-specific entry sets consistent', () => {
 
   assert.deepEqual(model.parentEntries.map(({ id }) => id), [1, 2, 10, 20]);
   assert.deepEqual(model.seasonEntries.map(({ id }) => id), [11]);
-  assert.deepEqual(model.library.map(({ id }) => id), [2, 10, 20]);
+  assert.deepEqual(plain(model.library.map(({ id }) => id)), [2, 10, 20]);
   assert.deepEqual(model.statsEntries.map(({ id }) => id), [1, 2, 11, 20]);
   assert.equal(model.counts.movie, 1);
   assert.equal(model.counts.tv, 2);

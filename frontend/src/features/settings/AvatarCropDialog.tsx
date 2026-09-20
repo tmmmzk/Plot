@@ -6,6 +6,7 @@ import "react-easy-crop/react-easy-crop.css";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { cropImageFile, useObjectUrl } from "../../components/artwork/imageProcessing";
 
 const CROP_OUTPUT_SIZE = 512;
 const MIN_ZOOM = 1;
@@ -15,16 +16,6 @@ const INITIAL_CROP: Point = { x: 0, y: 0 };
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement) {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => blob ? resolve(blob) : reject(new Error("조정한 사진을 만들지 못했습니다")),
-      "image/webp",
-      0.9
-    );
-  });
 }
 
 export function AvatarCropDialog({
@@ -40,7 +31,7 @@ export function AvatarCropDialog({
   onSave: (file: File) => Promise<void>;
   saving: boolean;
 }) {
-  const [imageUrl, setImageUrl] = useState("");
+  const imageUrl = useObjectUrl(file);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [crop, setCrop] = useState<Point>(INITIAL_CROP);
   const [croppedArea, setCroppedArea] = useState<Area>();
@@ -53,14 +44,11 @@ export function AvatarCropDialog({
   const imageRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    const nextUrl = URL.createObjectURL(file);
-    setImageUrl(nextUrl);
     setImageLoaded(false);
     setCrop(INITIAL_CROP);
     setCroppedArea(undefined);
     setZoom(MIN_ZOOM);
     setCropError("");
-    return () => URL.revokeObjectURL(nextUrl);
   }, [file]);
 
   const resetCrop = () => {
@@ -74,27 +62,15 @@ export function AvatarCropDialog({
     setCropError("");
     setProcessing(true);
     try {
-      const canvas = document.createElement("canvas");
-      canvas.width = CROP_OUTPUT_SIZE;
-      canvas.height = CROP_OUTPUT_SIZE;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("사진을 처리할 수 없습니다");
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      context.drawImage(
+      await onSave(await cropImageFile({
+        area: croppedArea,
+        errorMessage: "사진을 처리할 수 없습니다",
+        file,
+        height: CROP_OUTPUT_SIZE,
         image,
-        croppedArea.x,
-        croppedArea.y,
-        croppedArea.width,
-        croppedArea.height,
-        0,
-        0,
-        CROP_OUTPUT_SIZE,
-        CROP_OUTPUT_SIZE
-      );
-      const blob = await canvasToBlob(canvas);
-      const stem = file.name.replace(/\.[^.]+$/, "") || "avatar";
-      await onSave(new File([blob], `${stem}-cropped.webp`, { type: blob.type, lastModified: Date.now() }));
+        quality: 0.9,
+        width: CROP_OUTPUT_SIZE
+      }));
     } catch (cropFailure) {
       setCropError(cropFailure instanceof Error ? cropFailure.message : "사진을 처리하지 못했습니다");
     } finally {

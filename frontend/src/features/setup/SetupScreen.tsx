@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { getPreferences, importUserData, updatePreferences } from "../../api";
+import { getPreferences, importUserData, updatePreferences } from "../../api/auth";
 import { ActionButton, Notice } from "../../components/ui";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { useTheme } from "../../lib/theme";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
-import type { UserPreferences } from "../../types";
+import type { UserPreferences } from "../../types/preferences";
 import { ProviderSettings } from "../settings/ProviderSettings";
 
 type Step = "welcome" | "import" | "basics" | "providers" | "complete";

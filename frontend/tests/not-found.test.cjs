@@ -33,7 +33,7 @@ function harness(items = []) {
   const { NotFoundScreen } = loadSource('src/features/errors/NotFoundScreen.tsx', {}, {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tanstack/react-query': { useQuery: (options) => { query = options; return { data: { items } }; } },
-    '../../lib/media': { emptyMediaMetadata: {} },
+    '../../lib/mediaDefinitions': { emptyMediaMetadata: {} },
   });
   function walk(node, out = []) {
     if (Array.isArray(node)) node.forEach((child) => walk(child, out));

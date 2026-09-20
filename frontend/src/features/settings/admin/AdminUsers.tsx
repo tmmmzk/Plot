@@ -8,10 +8,10 @@ import {
   listManagedUsers,
   resetManagedUserPassword,
   updateManagedUser
-} from "../../../api";
+} from "../../../api/admin";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { useToast } from "../../../components/feedback/Toast";
-import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types";
+import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
 import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {

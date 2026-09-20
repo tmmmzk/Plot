@@ -1,5 +1,5 @@
-import { getLatestEntriesByMedia, getMediaCounts } from "../lib/media";
-import type { LibrarySummary } from "../types";
+import { getLatestEntriesByMedia, getMediaCounts } from "../lib/librarySelectors";
+import type { LibrarySummary } from "../types/library";
 
 export type AppLibraryModel = {
   allEntries: LibrarySummary[];

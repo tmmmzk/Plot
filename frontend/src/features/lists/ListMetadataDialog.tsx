@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
+import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice } from "../../components/ui";
@@ -10,7 +11,7 @@ import {
   defaultArtworkFocus,
   type ArtworkFocus
 } from "../../lib/artwork";
-import type { MediaList, MediaListWrite } from "../../types";
+import type { MediaList, MediaListWrite } from "../../types/lists";
 
 export type ListCoverUpdate =
   | { kind: "keep" }
@@ -39,18 +40,8 @@ export function ListMetadataDialog({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [focusTarget, setFocusTarget] = useState<ListCoverFocusTarget>();
   const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
-  const [replacementPreviewUrl, setReplacementPreviewUrl] = useState("");
   const [selectionError, setSelectionError] = useState("");
-
-  useEffect(() => {
-    if (coverUpdate.kind !== "replace") {
-      setReplacementPreviewUrl("");
-      return;
-    }
-    const nextUrl = URL.createObjectURL(coverUpdate.file);
-    setReplacementPreviewUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [coverUpdate]);
+  const replacementPreviewUrl = useObjectUrl(coverUpdate.kind === "replace" ? coverUpdate.file : undefined);
 
   const selectCover = (file?: File) => {
     if (!file) return;
