@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
-import type { SecurityStatus } from "../../../types";
+import type { SecurityStatus } from "../../../types/auth";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../../components/ui";
 
 type ReauthMethod = "credentials" | "passkey";

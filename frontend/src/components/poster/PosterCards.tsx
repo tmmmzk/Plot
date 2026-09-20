@@ -5,19 +5,18 @@ import { faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { adjustLibraryProgress } from "../../api";
+import { adjustLibraryProgress } from "../../api/library";
 import { formatNextRelease } from "../../lib/nextRelease";
 import {
-  getMediaTypeLabel,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
-  getProgressUnit,
-  getStatusIcon,
-  getStatusLabel
-} from "../../lib/media";
+  getProgressUnit
+} from "../../lib/librarySelectors";
+import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
-import type { LibrarySummary, UserPreferences } from "../../types";
+import type { LibrarySummary } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton } from "../ui";
 import { queryKeys } from "../../lib/queryKeys";
 

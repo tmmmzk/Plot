@@ -1,4 +1,5 @@
-import type { MediaMetadata, MediaStructure } from "../../types";
+import type { MediaMetadata } from "../../types/media";
+import type { MediaStructure } from "../../types/library";
 
 export function seasonOverview(
   title: string,

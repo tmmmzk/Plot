@@ -1,10 +1,13 @@
 import { lazy, Suspense } from "react";
 
-import { mediaTypes } from "../lib/media";
+import { mediaTypes } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem } from "./routing";
 import type { Navigate, Screen } from "./routing";
-import type { LibrarySummary, SearchResult, User, UserPreferences } from "../types";
+import type { LibrarySummary } from "../types/library";
+import type { SearchResult } from "../types/media";
+import type { User } from "../types/auth";
+import type { UserPreferences } from "../types/preferences";
 import { DetailSkeleton, LoadingSpinner } from "../components/ui";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));

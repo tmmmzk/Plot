@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { relatedToSearchResult } from "../../lib/media";
+import { relatedToSearchResult } from "../../lib/mediaDefinitions";
 import {
   GameTimeToBeatSection,
   MediaHero,
@@ -13,7 +13,9 @@ import {
   hasGameTimeToBeat
 } from "./MediaOverview";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
-import type { LibrarySummary, MediaStructure, RelatedMedia, SearchResult, UserPreferences } from "../../types";
+import type { LibrarySummary, MediaStructure } from "../../types/library";
+import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";

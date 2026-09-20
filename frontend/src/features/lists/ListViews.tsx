@@ -3,8 +3,8 @@ import { faArrowLeft, faListCheck, faPen, faPlus, faShareNodes, faTrashCan } fro
 import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { MediaList, MediaListSummary } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import type { MediaList, MediaListSummary } from "../../types/lists";
 import { ManageListItemsEditor } from "./ListItemsEditors";
 
 export function ListIndexView({ error, lists, onCreate, onNavigate }: {

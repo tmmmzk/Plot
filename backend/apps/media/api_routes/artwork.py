@@ -9,11 +9,11 @@ from ninja.utils import check_csrf
 
 from apps.media.api_schemas import LibraryItemOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
-from apps.media.images import ImageSourceError
+from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
+from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
 from apps.media.models import TrackingEntry, UserMediaArtwork
 from apps.media.serializers import entry_payload
 
-from ..images import CUSTOM_ARTWORK_KINDS, prune_custom_artwork, store_custom_artwork
 from . import router
 
 

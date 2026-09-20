@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getCatalogDetail, getCatalogStructure, getLibraryItem, listMediaEvents, listMediaTrackings, refreshLibraryItem } from "../../api";
+import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
+import { getLibraryItem, listMediaEvents, listMediaTrackings, refreshLibraryItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
-import type { SearchResult } from "../../types";
+import type { SearchResult } from "../../types/media";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 
 export function useLibraryDetailData(entryId: number, initialSeason: string | undefined, activityOpen: boolean) {

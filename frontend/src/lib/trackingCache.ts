@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { LibrarySummary } from "../types";
+import type { LibrarySummary } from "../types/library";
 import { queryKeys } from "./queryKeys";
 
 /** A tracking mutation can also change its TV parent, episode watches and list projections. */

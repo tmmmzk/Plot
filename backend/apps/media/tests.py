@@ -1215,7 +1215,7 @@ class MediaApiTests(TestCase):
             page=1,
         )
 
-    @patch("apps.media.images.clear_proxy_image_cache")
+    @patch("apps.media.image_storage.clear_proxy_image_cache")
     def test_search_cache_can_be_cleared_without_touching_unrelated_cache(self, clear_images):
         cache.set("unrelated-cache-key", "keep", timeout=None)
         previous_namespace = search_cache_namespace(self.user.id)
@@ -1233,7 +1233,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(cache.get("unrelated-cache-key"), "keep")
         clear_images.assert_not_called()
 
-    @patch("apps.media.images.clear_proxy_image_cache")
+    @patch("apps.media.image_storage.clear_proxy_image_cache")
     def test_staff_can_clear_shared_image_cache(self, clear_images):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])

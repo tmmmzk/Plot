@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.urls import path
 
-from apps.media.images import (
+from apps.media.image_views import (
     auth_poster_image,
     media_image,
     media_season_image,

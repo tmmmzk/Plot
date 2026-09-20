@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { UserPreferences } from "../types";
+import type { UserPreferences } from "../types/preferences";
 
 let transition: ViewTransition | undefined;
 let revision = 0;

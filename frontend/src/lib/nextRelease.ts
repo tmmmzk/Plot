@@ -1,5 +1,6 @@
-import { formatDate } from "./media";
-import type { NextRelease, UserPreferences } from "../types";
+import { formatDate } from "./format";
+import type { NextRelease } from "../types/library";
+import type { UserPreferences } from "../types/preferences";
 
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {
   const date = new Date(nextRelease.airs_at);

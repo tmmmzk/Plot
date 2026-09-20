@@ -3,14 +3,11 @@ import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/fr
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import {
-  formatDateRange,
-  formatHourValue,
-  getRecordProgressText,
-  getRecordSectionLabel,
-  getStatusLabel
-} from "../../lib/media";
-import type { LibraryItem, UserPreferences } from "../../types";
+import { formatDateRange, formatHourValue } from "../../lib/format";
+import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
+import { getStatusLabel } from "../../lib/mediaDefinitions";
+import type { LibraryItem } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 function RecordCardHeading({ entry, attachedSeason }: { entry: LibraryItem; attachedSeason?: LibraryItem }) {
   const status = getStatusLabel(entry.status);

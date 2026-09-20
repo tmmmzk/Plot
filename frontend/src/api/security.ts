@@ -1,6 +1,6 @@
 import { apiFetch } from "./client";
 import { authenticateWithPasskey, createPasskey } from "../lib/passkeys";
-import type { Passkey, SecurityStatus, TotpSetup } from "../types";
+import type { Passkey, SecurityStatus, TotpSetup } from "../types/auth";
 
 export function getSecurityStatus(): Promise<SecurityStatus> {
   return apiFetch<SecurityStatus>("/api/auth/security");

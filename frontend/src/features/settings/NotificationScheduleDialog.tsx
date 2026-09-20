@@ -5,8 +5,9 @@ import { DestructiveActionConfirm } from "../../components/dialog/DestructiveAct
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, OverflowText, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { mediaTypeLabels } from "../../lib/media";
-import type { LibrarySummary, NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types";
+import { mediaTypeLabels } from "../../lib/mediaDefinitions";
+import type { LibrarySummary } from "../../types/library";
+import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 import { createScheduleDraft, leadOptions, sameSchedule, scheduleDraftIsComplete, schedulePatch, type ScheduleDraft } from "./notificationSchedule";
 
 export function channelDestinationIdentifier(channel: NotificationChannel) {

@@ -9,7 +9,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.media.artwork_service import user_artwork_map
-from apps.media.images import public_image_payload
+from apps.media.image_sources import public_image_payload
 from apps.media.library_service import upsert_media_from_add_payload
 from apps.media.metadata import metadata_from_media
 from apps.media.serializers import library_summary_payload
@@ -24,13 +24,12 @@ from ..api_schemas import (
     MediaListSummaryOut,
     MediaListWriteIn,
 )
-from ..images import (
+from ..image_sources import (
     ImageSourceError,
     list_cover_image_url,
     media_image_url,
-    prune_list_cover,
-    store_list_cover,
 )
+from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from . import router
 from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate

@@ -3,11 +3,14 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { getStatusLabel, isRefreshableProvider, relatedToSearchResult, sortTrackingEntries } from "../../lib/media";
+import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getStatusLabel, isRefreshableProvider, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
-import type { LibraryItem, RelatedMedia, SearchResult, UserPreferences } from "../../types";
+import type { LibraryItem } from "../../types/library";
+import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";

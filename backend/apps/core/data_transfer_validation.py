@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
+from ninja.errors import HttpError
+
+DATA_EXPORT_FORMAT = "plot-data-export"
+DATA_EXPORT_VERSION = 1
+MAX_MEDIA_ITEMS = 50_000
+MAX_TRACKING_ENTRIES = 100_000
+MAX_CHILD_RECORDS = 250_000
+MAX_MEDIA_LISTS = 10_000
+MAX_MEDIA_LIST_ITEMS = 500
+
+
+@dataclass(frozen=True)
+class BackupFormatVersion:
+    name: str
+    version: int
+
+
+CURRENT_BACKUP_FORMAT = BackupFormatVersion(DATA_EXPORT_FORMAT, DATA_EXPORT_VERSION)
+
+
+@dataclass(frozen=True)
+class BackupDocument:
+    version: BackupFormatVersion
+    preferences: dict[str, Any]
+    media: list[Any]
+    trackings: list[Any]
+    media_lists: list[Any]
+
+
+def _mapping(value: Any, label: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
+    return value
+
+def _list(value: Any, label: str, *, maximum: int) -> list[Any]:
+    if not isinstance(value, list) or len(value) > maximum:
+        raise HttpError(400, f"{label} 형식이나 개수가 올바르지 않습니다")
+    return value
+
+def _string(value: Any, label: str, *, maximum: int, required: bool = False) -> str:
+    if value is None:
+        value = ""
+    if not isinstance(value, str):
+        raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
+    value = value.strip() if required else value
+    if (required and not value) or len(value) > maximum:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    return value
+
+def _integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False) -> int | None:
+    if value is None and optional:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    if value < minimum:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    return value
+
+def _decimal(value: Any, label: str, *, optional: bool = False) -> Decimal | None:
+    if value is None and optional:
+        return None
+    if isinstance(value, bool):
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    try:
+        parsed = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+    if not parsed.is_finite() or parsed < 0:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    return parsed
+
+def _boolean(value: Any, label: str) -> bool:
+    if not isinstance(value, bool):
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    return value
+
+def _date(value: Any, label: str):
+    if value is None or value == "":
+        return None
+    try:
+        parsed = parse_date(value) if isinstance(value, str) else None
+    except (TypeError, ValueError):
+        parsed = None
+    if parsed is None:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    return parsed
+
+def _datetime(value: Any, label: str):
+    if value is None or value == "":
+        return None
+    try:
+        parsed = parse_datetime(value) if isinstance(value, str) else None
+    except (TypeError, ValueError):
+        parsed = None
+    if parsed is None:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
+    return parsed
+
+def _uuid(value: Any, label: str) -> uuid.UUID | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다")
+    try:
+        return uuid.UUID(value)
+    except (ValueError, AttributeError) as exc:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+
+
+def validate_backup_document(payload: Any) -> BackupDocument:
+    """Validate file shape and cross-record references before any database write."""
+    root = _mapping(payload, "백업 파일")
+    version = root.get("version")
+    if (
+        root.get("format") != CURRENT_BACKUP_FORMAT.name
+        or isinstance(version, bool)
+        or version != CURRENT_BACKUP_FORMAT.version
+    ):
+        raise HttpError(400, "지원하지 않는 백업 파일입니다")
+
+    media = _list(root.get("media"), "작품 데이터", maximum=MAX_MEDIA_ITEMS)
+    trackings = _list(root.get("trackings"), "기록 데이터", maximum=MAX_TRACKING_ENTRIES)
+    media_lists = _list(root.get("lists", []), "리스트 데이터", maximum=MAX_MEDIA_LISTS)
+    preferences = _mapping(root.get("preferences", {}), "설정 데이터")
+
+    media_refs: set[str] = set()
+    for raw_media in media:
+        item = _mapping(raw_media, "작품")
+        ref = _string(item.get("ref"), "작품 참조", maximum=80, required=True)
+        if ref in media_refs:
+            raise HttpError(400, "작품 참조가 중복되었습니다")
+        media_refs.add(ref)
+        _datetime(item.get("created_at"), "작품 생성 시각")
+        _datetime(item.get("updated_at"), "작품 수정 시각")
+        _list(item.get("external_ids", []), "외부 ID", maximum=500)
+
+    tracking_keys: set[tuple[str, int | None, int]] = set()
+    for raw_tracking in trackings:
+        item = _mapping(raw_tracking, "기록")
+        media_ref = _string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
+        if media_ref not in media_refs:
+            raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
+        season = _integer(item.get("season_number"), "시즌 번호", minimum=1, optional=True)
+        playthrough = _integer(item.get("playthrough", 1), "회차", minimum=1)
+        key = (media_ref, season, playthrough)
+        if key in tracking_keys:
+            raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
+        tracking_keys.add(key)
+        _date(item.get("started_on"), "시작 날짜")
+        _date(item.get("finished_on"), "종료 날짜")
+        _datetime(item.get("created_at"), "기록 생성 시각")
+        _datetime(item.get("updated_at"), "기록 수정 시각")
+        watches = _list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)
+        events = _list(item.get("events", []), "활동 기록", maximum=MAX_CHILD_RECORDS)
+        for raw_watch in watches:
+            watch = _mapping(raw_watch, "에피소드 기록")
+            watched_at_unknown = _boolean(watch.get("watched_at_unknown", False), "시청 날짜 상태")
+            watched_at = _datetime(watch.get("watched_at"), "시청 시각")
+            if watched_at_unknown == (watched_at is not None):
+                raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
+            _datetime(watch.get("created_at"), "시청 기록 생성 시각")
+            _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
+        for raw_event in events:
+            event = _mapping(raw_event, "활동 기록")
+            _mapping(event.get("payload", {}), "활동 기록 내용")
+            _datetime(event.get("occurred_at"), "활동 시각")
+
+    for raw_list in media_lists:
+        item = _mapping(raw_list, "리스트")
+        _uuid(item.get("backup_id"), "리스트 백업 식별자")
+        _datetime(item.get("created_at"), "리스트 생성 시각")
+        _datetime(item.get("updated_at"), "리스트 수정 시각")
+        seen: set[str] = set()
+        for raw_list_item in _list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS):
+            list_item = _mapping(raw_list_item, "리스트 작품")
+            media_ref = _string(list_item.get("media_ref"), "리스트 작품 참조", maximum=80, required=True)
+            if media_ref not in media_refs:
+                raise HttpError(400, "리스트가 존재하지 않는 작품을 참조합니다")
+            if media_ref in seen:
+                raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
+            seen.add(media_ref)
+
+    return BackupDocument(CURRENT_BACKUP_FORMAT, preferences, media, trackings, media_lists)

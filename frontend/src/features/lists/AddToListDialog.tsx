@@ -1,14 +1,14 @@
 import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists } from "../../api";
+import { addCatalogMediaToList, addLibraryMediaToList, listMediaListMemberships, listMediaLists } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList } from "../../lib/listCache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { SearchResult } from "../../types";
+import type { SearchResult } from "../../types/media";
 
 type AddToListTarget =
   | { kind: "library"; mediaId: number }

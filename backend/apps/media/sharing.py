@@ -4,14 +4,9 @@ from django.views.decorators.http import require_GET
 
 from apps.providers.normalization import clean_localized_title, normalize_metadata
 
-from .images import (
-    ImageCacheError,
-    ImageSourceError,
-    _get_custom_artwork,
-    _get_persistent_image,
-    _not_found,
-    _serve_image,
-)
+from .image_sources import ImageCacheError, ImageSourceError
+from .image_storage import _get_custom_artwork, _get_persistent_image
+from .image_views import _not_found, _serve_image
 from .models import MediaList, TrackingEntry, UserMediaArtwork
 
 

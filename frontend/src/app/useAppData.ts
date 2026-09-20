@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 
-import { getAppBootstrap, getMe, getPreferences, listLibrary } from "../api";
-import { defaultPreferences } from "../lib/media";
+import { getAppBootstrap } from "../api/bootstrap";
+import { getMe, getPreferences } from "../api/auth";
+import { listLibrary } from "../api/library";
+import { defaultPreferences } from "../lib/mediaDefinitions";
 import { queryKeys } from "../lib/queryKeys";
-import type { AppBootstrap } from "../types";
+import type { AppBootstrap } from "../types/bootstrap";
 import { buildAppLibraryModel } from "./libraryModel";
 
 export function useAppBootstrap() {

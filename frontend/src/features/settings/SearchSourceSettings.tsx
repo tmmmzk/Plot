@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getSearchSourceOptions, updatePreferences } from "../../api";
+import { getSearchSourceOptions } from "../../api/providers";
+import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { MediaType, UserPreferences } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import type { MediaType } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 
 const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },

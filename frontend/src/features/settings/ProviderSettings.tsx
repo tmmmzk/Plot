@@ -2,13 +2,13 @@ import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/fr
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { listProviders, updateProvider } from "../../api";
+import { listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, FormField, Notice, OverflowText, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/media";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { Provider, ProviderPatch } from "../../types";
+import type { Provider, ProviderPatch } from "../../types/providers";
 
 type CredentialField = { key: string; label: string };
 type LocaleSetting = { options: Array<[string, string]> };

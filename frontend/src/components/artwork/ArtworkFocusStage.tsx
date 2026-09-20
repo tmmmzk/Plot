@@ -8,6 +8,7 @@ import {
 } from "../../lib/artwork";
 import { ActionButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
+import { useObjectUrl } from "./imageProcessing";
 
 const focusStep = 0.02;
 
@@ -40,7 +41,8 @@ export function ArtworkFocusStage({
   saveLabel?: string;
 }) {
   const [focus, setFocus] = useState(() => normalizedFocus(initialFocus));
-  const [resolvedImageUrl, setResolvedImageUrl] = useState(imageUrl);
+  const fileUrl = useObjectUrl(file);
+  const resolvedImageUrl = fileUrl || imageUrl;
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState("");
   const [sourceAspect, setSourceAspect] = useState(5 / 2);
@@ -48,13 +50,6 @@ export function ArtworkFocusStage({
   useEffect(() => {
     setImageLoaded(false);
     setImageError("");
-    if (!file) {
-      setResolvedImageUrl(imageUrl);
-      return;
-    }
-    const nextUrl = URL.createObjectURL(file);
-    setResolvedImageUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
   }, [file, imageUrl]);
 
   const setFocusFromPointer = (event: PointerEvent<HTMLButtonElement>) => {

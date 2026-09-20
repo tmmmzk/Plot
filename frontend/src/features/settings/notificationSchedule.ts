@@ -1,4 +1,5 @@
-import type { LibrarySummary, NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types";
+import type { LibrarySummary } from "../../types/library";
+import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 
 export type ScheduleDraft = {
   enabled: boolean;

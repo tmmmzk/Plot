@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./app/App";
 import { LoadingSpinner } from "./components/ui";
-import { ApiError } from "./api";
+import { ApiError } from "./api/client";
 import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { installAuthSessionSync } from "./lib/authSession";
 import { ToastProvider } from "./components/feedback/Toast";

@@ -4,10 +4,8 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton } from "../../components/ui";
-import {
-  type LibrarySort
-} from "../../lib/media";
-import type { UserPreferences } from "../../types";
+import type { LibrarySort } from "../../lib/mediaDefinitions";
+import type { UserPreferences } from "../../types/preferences";
 
 
 export function LibraryViewControls({

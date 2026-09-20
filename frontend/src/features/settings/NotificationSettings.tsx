@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { ActionButton, LoadingSpinner, Notice, OverflowText, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import type { NotificationChannel, NotificationProvider, NotificationRule } from "../../types";
+import type { NotificationChannel, NotificationProvider, NotificationRule } from "../../types/notifications";
 import { NotificationConnectionDialog } from "./NotificationConnectionDialog";
 import { channelDestinationIdentifier, NotificationScheduleDialog } from "./NotificationScheduleDialog";
 import { channelDraftIsComplete, channelPayload, emptyChannelDraft, type ChannelDraft } from "./notificationConfig";

@@ -36,7 +36,7 @@ async function harness({ failImport = false, failCompletion = false, isStaff = t
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     '@tanstack/react-query': require('@tanstack/react-query'),
-    '../../api': api,
+    '../../api/auth': api,
     '../../components/ui': { ActionButton, Notice },
     '../../lib/preferenceOptions': preferenceOptions,
     '../../lib/preferences': { preferencesMutationScope },

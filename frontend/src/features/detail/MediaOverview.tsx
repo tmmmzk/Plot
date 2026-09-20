@@ -2,10 +2,13 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatHourValue, getMediaTypeLabel, getRelationLabel, normalizeCommunityScore, providerNames } from "../../lib/media";
+import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
+import { getMediaTypeLabel, getRelationLabel, providerNames } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { LibraryItem, MediaMetadata, RelatedMedia, UserPreferences } from "../../types";
+import type { LibraryItem } from "../../types/library";
+import type { MediaMetadata, RelatedMedia } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 

@@ -52,7 +52,7 @@ class ReleaseCalendarTests(TestCase):
         paused.save(update_fields=["status", "updated_at"])
         self.assertEqual(latest_calendar_entries(self.user)[self.media.id].id, paused.id)
 
-    @patch("apps.media.releases.fetch_anilist_airing_schedules")
+    @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_sync_saves_valid_schedule_and_removes_stale_future_events(self, fetch_schedules):
         now = timezone.now()
         stale = ReleaseEvent.objects.create(
@@ -83,7 +83,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(result.removed_event_count, 1)
         self.assertTrue(ReleaseScheduleSync.objects.filter(media=self.media, source="anilist").exists())
 
-    @patch("apps.media.releases.fetch_anilist_airing_schedules")
+    @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_anilist_sync_reconciles_provider_id_changes(self, fetch_schedules):
         now = timezone.now()
         ReleaseEvent.objects.create(
@@ -190,7 +190,7 @@ class ReleaseCalendarTests(TestCase):
             self.assertEqual(by_id[self.entry.id]["next_release"]["episode_number"], 5)
             self.assertIsNone(by_id[paused.id]["next_release"])
 
-    @patch("apps.media.releases.client")
+    @patch("apps.media.release_providers.anilist.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(
             provider_key="anilist",
@@ -244,7 +244,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(http.post.call_count, 2)
         self.assertEqual(http.post.call_args_list[1].kwargs["json"]["variables"]["airingPage"], 2)
 
-    @patch("apps.media.releases.client")
+    @patch("apps.media.release_providers.tmdb.client")
     def test_tmdb_movie_sync_uses_local_theatrical_release(self, provider_client):
         provider, _created = ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
@@ -291,7 +291,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(timezone.localtime(event.airs_at).date(), date(2027, 2, 12))
         self.assertEqual(result.event_count, 1)
 
-    @patch("apps.media.releases.client")
+    @patch("apps.media.release_providers.tmdb.client")
     def test_tmdb_tv_sync_saves_dated_season_episodes(self, provider_client):
         provider, _created = ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
@@ -330,7 +330,7 @@ class ReleaseCalendarTests(TestCase):
         self.assertTrue(all(event.precision == ReleaseEvent.Precision.DATE for event in events))
         self.assertEqual(result.event_count, 2)
 
-    @patch("apps.media.releases.client")
+    @patch("apps.media.release_providers.igdb.client")
     def test_igdb_sync_groups_platforms_on_the_same_release_date(self, provider_client):
         provider, _created = ProviderConfig.objects.update_or_create(
             provider_key="igdb",

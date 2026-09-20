@@ -27,7 +27,7 @@ test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재�
     '../../lib/queryKeys': keys,
     '../../lib/listCache': listCache,
     '../../lib/orderedSave': ordered,
-    '../../api': {
+    '../../api/lists': {
       updateMediaList: async (_id, payload) => {
         detailsCalls++;
         server = { ...server, title: payload.title.trim(), description: payload.description.trim() };
@@ -89,7 +89,7 @@ test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이�
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     '@tanstack/react-query': require('@tanstack/react-query'),
-    '../../api': api,
+    '../../api/lists': api,
     '../../components/dialog/DestructiveActionConfirm': {
       DestructiveActionConfirm: ({ onConfirm }) => React.createElement('button', { id: 'confirm-delete', onClick: onConfirm })
     },

@@ -1,4 +1,4 @@
-import type { UserPreferences } from "../types";
+import type { UserPreferences } from "../types/preferences";
 
 export const queryKeys = {
   app: {

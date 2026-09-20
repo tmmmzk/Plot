@@ -1,4 +1,4 @@
-import type { NotificationChannelCreate, NotificationProvider } from "../../types";
+import type { NotificationChannelCreate, NotificationProvider } from "../../types/notifications";
 
 export type ChannelDraft = {
   name: string;

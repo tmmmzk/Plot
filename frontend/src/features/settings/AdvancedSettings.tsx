@@ -2,7 +2,8 @@ import { faDownload, faTrashCan, faUpload } from "@fortawesome/free-solid-svg-ic
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { clearSearchCache, exportUserData, importUserData } from "../../api";
+import { exportUserData, importUserData } from "../../api/auth";
+import { clearSearchCache } from "../../api/catalog";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";

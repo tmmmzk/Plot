@@ -1,10 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
-const media = require('../src/lib/media.ts');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const format = loadSource('src/lib/format.ts');
+const selectors = loadSource('src/lib/librarySelectors.ts', {}, {
+  './format': format,
+  './mediaDefinitions': definitions
+});
+const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/format': format,
+  '../../lib/mediaDefinitions': definitions
+});
 const season = loadSource('src/features/detail/seasonOverview.ts');
 const { createCatalogDetailModel, createLibraryDetailModel } = loadSource('src/features/detail/detailModels.ts', {}, {
-  '../../lib/media': media,
+  '../../lib/librarySelectors': selectors,
+  './detailMetadata': metadata,
   './seasonOverview': season
 });
 

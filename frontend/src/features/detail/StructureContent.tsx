@@ -3,8 +3,9 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
-import { formatLooseDate } from "../../lib/media";
-import type { MediaStructure, StructureItem, UserPreferences } from "../../types";
+import { formatLooseDate } from "../../lib/format";
+import type { MediaStructure, StructureItem } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 type SeasonGroup = MediaStructure["groups"][number];
 

@@ -4,7 +4,7 @@ import { type FormEvent } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import type { NotificationProvider } from "../../types";
+import type { NotificationProvider } from "../../types/notifications";
 import {
   channelDraftIsComplete,
   providerConnectionConfigurations,
