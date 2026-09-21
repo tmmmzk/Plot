@@ -6,6 +6,7 @@ import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton } from "../../components/ui";
 import { emptyMediaMetadata } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 
@@ -86,7 +87,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   // Keep the random order stable when a failed image is replaced.
   const libraryPosters = libraryCandidates.filter((item) => !failedSources.includes(item.poster_url)).slice(0, 8);
   const posterQuery = useQuery({
-    queryKey: ["auth-posters", "public"],
+    queryKey: queryKeys.authPosters.public,
     queryFn: getAuthPosterManifest,
     enabled: libraryPosters.length < 8
   });

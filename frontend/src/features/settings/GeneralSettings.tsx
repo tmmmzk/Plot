@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 
 import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
 import type { User } from "../../types/auth";
@@ -16,7 +17,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);
 

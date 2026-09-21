@@ -7,6 +7,7 @@ const { loadSource } = require('./load-source.cjs');
 
 const preferenceOptions = loadSource('src/lib/preferenceOptions.ts');
 const { preferencesMutationScope } = loadSource('src/lib/preferences.ts');
+const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 
 function nodeText(node) {
   return node.children.map((child) => typeof child === 'string' ? child : nodeText(child)).join('');
@@ -40,6 +41,7 @@ async function harness({ failImport = false, failCompletion = false, isStaff = t
     '../../components/ui': { ActionButton, Notice },
     '../../lib/preferenceOptions': preferenceOptions,
     '../../lib/preferences': { preferencesMutationScope },
+    '../../lib/queryKeys': { queryKeys },
     '../../lib/theme': { useTheme(theme) { themes.push(theme); } },
     '../../lib/trackingCache': { invalidateTrackingQueries: async () => {} },
     '../settings/ProviderSettings': { ProviderSettings: () => React.createElement('div') },

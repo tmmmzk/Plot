@@ -18,6 +18,7 @@ import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
 import { ActionButton, FormField, IconButton, Notice, PasskeyListSkeleton, SecuritySummarySkeleton, SettingsSection } from "../../../components/ui";
+import { queryKeys } from "../../../lib/queryKeys";
 
 type SecurityAction =
   | { kind: "totp-setup" }
@@ -60,13 +61,13 @@ function dialogTitle(dialog: SecurityDialog) {
 export function SecuritySettingsPanel({ username }: { username: string }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const securityQuery = useQuery({ queryKey: ["security"], queryFn: getSecurityStatus });
+  const securityQuery = useQuery({ queryKey: queryKeys.security, queryFn: getSecurityStatus });
   const [dialog, setDialog] = useState<SecurityDialog | null>(null);
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [setupCode, setSetupCode] = useState("");
   const [passkeyName, setPasskeyName] = useState("");
 
-  const updateSecurity = (status: SecurityStatus) => queryClient.setQueryData(["security"], status);
+  const updateSecurity = (status: SecurityStatus) => queryClient.setQueryData(queryKeys.security, status);
   const promptForSecurity = (action: SecurityAction) => setDialog({ kind: "reauth", action });
 
   const startMutation = useMutation({
@@ -82,7 +83,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
       setSetup(null);
       setSetupCode("");
       setDialog({ kind: "recovery-codes", codes: value.recovery_codes });
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.security });
       showToast("2단계 인증을 설정했습니다");
     },
     onError: (error) => {
@@ -104,7 +105,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
     mutationFn: regenerateRecoveryCodes,
     onSuccess: async (value) => {
       setDialog({ kind: "recovery-codes", codes: value.recovery_codes });
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.security });
       showToast("복구 코드를 새로 발급했습니다");
     },
     onError: (error) => {
@@ -116,7 +117,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
     onSuccess: async () => {
       setDialog(null);
       setPasskeyName("");
-      await queryClient.invalidateQueries({ queryKey: ["security"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.security });
       showToast("패스키를 추가했습니다");
     },
     onError: (error) => {

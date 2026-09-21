@@ -2,8 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { mediaTypes } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
-import { detailScreenForItem } from "./routing";
-import type { Navigate, Screen } from "./routing";
+import { detailScreenForItem, type Navigate, type Screen } from "./routing";
 import type { LibrarySummary } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";

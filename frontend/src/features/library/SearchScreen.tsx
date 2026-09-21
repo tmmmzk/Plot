@@ -8,6 +8,7 @@ import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
 import type { LibrarySummary } from "../../types/library";
 import type { MediaType, SearchResult, SearchResponse } from "../../types/media";
@@ -40,7 +41,7 @@ export function SearchScreen({
     setAddingResult(null);
   }, [query, mediaType, page]);
   const searchQuery = useQuery({
-    queryKey: ["search", "numbered", query, mediaType, preferences.search_sources, page],
+    queryKey: queryKeys.search.numbered(query, mediaType, preferences.search_sources, page),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, mediaType, signal, page).then((data) => ({
       ...data, results: data.results.map((result) => result.classification_basis === "unknown" && mediaType
         ? { ...result, library_category: mediaType } : result)

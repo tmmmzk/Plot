@@ -32,9 +32,9 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
   const [schedule, setSchedule] = useState<ScheduleDraft | null>(() => rule ? createScheduleDraft(channel, rule) : null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => {
-    setSchedule(rule ? createScheduleDraft(channel, rule) : null);
+    setSchedule(rule ? createScheduleDraft({ enabled: channel.enabled }, rule) : null);
     setConfirmingDelete(false);
-  }, [channel.id, channel.enabled, rule]);
+  }, [channel.enabled, channel.id, rule]);
   const pending = deletePending || savePending || testPending;
   const changed = Boolean(schedule && rule && !sameSchedule(schedule, createScheduleDraft(channel, rule)));
   const save = (event: FormEvent) => {

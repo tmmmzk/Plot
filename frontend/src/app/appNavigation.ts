@@ -1,6 +1,5 @@
-import { detailScreenForItem, isAuthPath, screenPath } from "./routing";
+import { detailScreenForItem, isAuthPath, screenPath, type Screen } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
-import type { Screen } from "./routing";
 import type { LibrarySummary } from "../types/library";
 import type { SearchResult } from "../types/media";
 

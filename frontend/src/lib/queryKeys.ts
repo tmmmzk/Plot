@@ -54,7 +54,37 @@ export const queryKeys = {
       ["catalog-structure", providerKey, providerId, mediaType, group] as const,
     searchSourceOptions: ["search-source-options"] as const
   },
+  search: {
+    numbered: (
+      query: string,
+      mediaType: string,
+      sources: UserPreferences["search_sources"],
+      page: number
+    ) => ["search", "numbered", query, mediaType, sources, page] as const
+  },
+  discover: (mediaType: string) => ["discover", mediaType] as const,
+  characters: {
+    detail: (
+      provider: string,
+      characterId: string,
+      creditId: string | number | null | undefined,
+      mediaProviderId: string
+    ) => ["character-detail", provider, characterId, creditId, mediaProviderId] as const
+  },
+  sharedLists: {
+    detail: (token: string) => ["shared-list", token] as const
+  },
+  authPosters: {
+    public: ["auth-posters", "public"] as const,
+    admin: ["auth-posters", "admin"] as const,
+    ranking: (mode: string) => ["auth-posters", "ranking", mode] as const
+  },
+  security: ["security"] as const,
+  managedUsers: ["managed-users"] as const,
   statsActivity: ["stats-activity"] as const,
   timeline: ["timeline"] as const,
-  releaseCalendar: ["release-calendar"] as const
+  releaseCalendar: {
+    all: ["release-calendar"] as const,
+    range: (start: string, end: string) => ["release-calendar", start, end] as const
+  }
 };

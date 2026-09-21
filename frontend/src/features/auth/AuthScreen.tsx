@@ -13,6 +13,7 @@ import { getAuthPosterManifest } from "../../api/admin";
 import { AUTH_POSTER_MANIFEST_CACHE_TTL_MS } from "../../lib/cache";
 import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";
+import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "../../components/ui";
 
 export function BootScreen() {
@@ -115,7 +116,7 @@ function AuthPosterWall({ sources }: { sources: string[] }) {
 
 export function AuthScreen() {
   const authPostersQuery = useQuery({
-    queryKey: ["auth-posters", "public"],
+    queryKey: queryKeys.authPosters.public,
     queryFn: getAuthPosterManifest,
     staleTime: AUTH_POSTER_MANIFEST_CACHE_TTL_MS
   });
@@ -180,6 +181,8 @@ export function AuthScreen() {
     twoFactorMutation.reset();
     passkeyMutation.reset();
   };
+  const resetAuthStateRef = useRef(resetAuthState);
+  resetAuthStateRef.current = resetAuthState;
 
   const cancelPasskey = () => {
     passkeyAbortController.current?.abort();
@@ -188,7 +191,7 @@ export function AuthScreen() {
   };
 
   useEffect(() => {
-    const syncMode = () => resetAuthState(authModeFromLocation());
+    const syncMode = () => resetAuthStateRef.current(authModeFromLocation());
     window.addEventListener("popstate", syncMode);
     return () => {
       window.removeEventListener("popstate", syncMode);

@@ -16,7 +16,7 @@ export const leadOptions: Array<[number, string]> = [
 
 const notificationMediaTypes: NotificationMediaType[] = ["movie", "tv", "anime", "manga", "game", "book"];
 
-export function createScheduleDraft(channel: NotificationChannel, rule: NotificationRule): ScheduleDraft {
+export function createScheduleDraft(channel: Pick<NotificationChannel, "enabled">, rule: NotificationRule): ScheduleDraft {
   return {
     enabled: channel.enabled && rule.enabled,
     deliveryMode: rule.delivery_mode,

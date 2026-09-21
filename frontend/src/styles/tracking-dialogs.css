@@ -1,0 +1,263 @@
+/* Tracking editor dialogs. */
+
+.trackingDialog {
+  display: grid;
+  gap: 18px;
+  overflow: auto;
+  color: var(--text);
+}
+
+.trackingDialog header:not(.dialogHeader) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.trackingDialog h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.trackingDialog header:not(.dialogHeader) button {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--panel);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trackingDialog > .dialogHeader {
+  margin-bottom: 0;
+}
+
+.trackingForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px 16px;
+}
+
+.trackingForm .formField {
+  gap: 8px;
+}
+
+.trackingSeasonField,
+.trackingSeasonNotice {
+  grid-column: 1 / -1;
+}
+
+.trackingForm .formFieldLabel {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trackingProgressField > .formFieldLabel {
+  margin-bottom: 8px;
+}
+
+.trackingForm .formControl {
+  max-width: 100%;
+  height: 48px;
+  background-color: var(--control);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.trackingForm .formControl:focus {
+  background-color: var(--control-focus);
+  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
+}
+
+.trackingForm textarea.formControl {
+  min-height: 104px;
+}
+
+.trackingMediaSummary {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin: -4px 0 22px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.trackingMediaSummary > img,
+.trackingMediaSummary > span:first-child {
+  display: block;
+  width: 58px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--media-placeholder);
+}
+
+.trackingMediaSummary > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.trackingMediaSummary strong,
+.trackingMediaSummary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackingMediaSummary strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.trackingMediaSummary span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.formError {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.trackingDateField {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trackingDateLabel {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.trackingDateControl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.unknownDateToggle {
+  display: block !important;
+  cursor: pointer;
+}
+
+.unknownDateToggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.unknownDateToggle span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 68px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.unknownDateToggle.active span {
+  background: var(--text);
+  color: var(--panel);
+}
+
+.trackingDateField input:disabled {
+  background: var(--control-disabled);
+}
+
+.trackingProgressInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+}
+
+.trackingProgressInputs > span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.trackingProgressInputs.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trackingScoreRepeatRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.trackingScoreRepeatRow.scoreOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trackingForm .trackingScoreRepeatRow .trackingScoreField,
+.trackingForm .trackingScoreRepeatRow .trackingRepeatField {
+  grid-column: auto;
+}
+
+.notesField,
+.trackingActions {
+  grid-column: 1 / -1;
+}
+
+.trackingActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.trackingActions .saveButton,
+.deleteButton {
+  margin-top: 0;
+}
+
+.trackingActions .deleteButton {
+  margin-right: auto;
+}
+
+@media (max-width: 720px) {
+  .trackingForm {
+    grid-template-columns: 1fr;
+  }
+  .notesField,
+.formError,
+.trackingActions {
+    grid-column: auto;
+  }
+  .trackingActions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .trackingForm .formControl {
+    font-size: 16px;
+  }
+}

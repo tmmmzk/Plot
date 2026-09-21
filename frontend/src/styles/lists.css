@@ -411,6 +411,8 @@ button.listCoverCard.hasCover:hover::after {
 .listManageRemove {
   position: absolute;
   top: 10px;
+  right: 10px;
+  z-index: 2;
   display: grid;
   width: 34px;
   height: 34px;
@@ -418,11 +420,6 @@ button.listCoverCard.hasCover:hover::after {
   border-radius: var(--radius-circle);
   background: rgb(20 20 20 / 0.78);
   color: #fff;
-}
-
-.listManageRemove {
-  right: 10px;
-  z-index: 2;
 }
 
 .listManageRemove:hover:not(:disabled) {

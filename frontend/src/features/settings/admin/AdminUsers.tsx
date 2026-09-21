@@ -13,6 +13,7 @@ import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
 import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
+import { queryKeys } from "../../../lib/queryKeys";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
   owner: "소유자",
@@ -64,12 +65,12 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   const { showToast } = useToast();
   const [creating, setCreating] = useState(false);
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
-  const usersQuery = useQuery({ queryKey: ["managed-users"], queryFn: listManagedUsers });
+  const usersQuery = useQuery({ queryKey: queryKeys.managedUsers, queryFn: listManagedUsers });
 
   const createMutation = useMutation({
     mutationFn: createManagedUser,
     onSuccess: (created) => {
-      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers([...(users ?? []), created]));
+      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers([...(users ?? []), created]));
       setCreating(false);
       showToast(`${created.username} 계정을 만들었습니다`);
     }
@@ -77,7 +78,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   const updateMutation = useMutation({
     mutationFn: ({ userId, patch }: { userId: number; patch: ManagedUserUpdate }) => updateManagedUser(userId, patch),
     onSuccess: (updated) => {
-      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
+      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
       setSelectedUser(null);
       showToast(`${updated.username} 계정 설정을 변경했습니다`);
     }

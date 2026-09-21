@@ -4,25 +4,9 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, 
 import { createPortal } from "react-dom";
 
 import { IconButton } from "../ui";
+import { acquireBodyScrollLock, isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
 
 let openDialogCount = 0;
-
-const dialogFocusableSelector = [
-  "a[href]",
-  "button:not(:disabled)",
-  "input:not(:disabled):not([type='hidden']):not([tabindex='-1'])",
-  "select:not(:disabled):not([tabindex='-1'])",
-  "textarea:not(:disabled):not([tabindex='-1'])",
-  "[tabindex]:not([tabindex='-1'])"
-].join(",");
-
-function isVisibleDialogElement(element: HTMLElement) {
-  return element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0;
-}
-
-function dialogFocusableElements(panel: HTMLElement) {
-  return Array.from(panel.querySelectorAll<HTMLElement>(dialogFocusableSelector)).filter(isVisibleDialogElement);
-}
 
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
@@ -31,9 +15,9 @@ function focusDialogStart(panel: HTMLElement) {
     "select:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])",
     "textarea:not(:disabled):not([tabindex='-1']):not([aria-hidden='true'])"
   ].join(","));
-  const target = preferred && isVisibleDialogElement(preferred)
+  const target = preferred && isVisibleOverlayElement(preferred)
     ? preferred
-    : firstField && isVisibleDialogElement(firstField) ? firstField : panel;
+    : firstField && isVisibleOverlayElement(firstField) ? firstField : panel;
   target.focus({ preventScroll: true });
 }
 
@@ -101,21 +85,7 @@ export function DialogFrame({
 
     const panel = panelRef.current;
     if (!panel) return;
-    const focusable = dialogFocusableElements(panel);
-    if (!focusable.length) {
-      event.preventDefault();
-      panel.focus({ preventScroll: true });
-      return;
-    }
-
-    const activeIndex = focusable.indexOf(document.activeElement as HTMLElement);
-    if (event.shiftKey && activeIndex <= 0) {
-      event.preventDefault();
-      focusable[focusable.length - 1].focus({ preventScroll: true });
-    } else if (!event.shiftKey && (activeIndex < 0 || activeIndex === focusable.length - 1)) {
-      event.preventDefault();
-      focusable[0].focus({ preventScroll: true });
-    }
+    trapOverlayTab(panel, event);
   }, [requestClose]);
 
   useLayoutEffect(() => {
@@ -146,16 +116,12 @@ export function DialogFrame({
   useEffect(() => {
     openDialogCount += 1;
     document.body.classList.add("dialogOpen");
-    if (openDialogCount === 1) {
-      document.body.dataset.dialogOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-    }
+    const releaseScrollLock = acquireBodyScrollLock();
     return () => {
+      releaseScrollLock();
       openDialogCount = Math.max(0, openDialogCount - 1);
       if (openDialogCount === 0) {
         document.body.classList.remove("dialogOpen");
-        document.body.style.overflow = document.body.dataset.dialogOverflow ?? "";
-        delete document.body.dataset.dialogOverflow;
       }
     };
   }, []);
