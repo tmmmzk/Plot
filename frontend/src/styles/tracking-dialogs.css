@@ -3,12 +3,7 @@
 .trackingDialog {
   display: grid;
   gap: 18px;
-  width: min(720px, 100%);
-  max-height: min(720px, calc(100vh - 56px));
   overflow: auto;
-  padding: 26px;
-  border-radius: var(--radius);
-  background: var(--panel);
   color: var(--text);
 }
 

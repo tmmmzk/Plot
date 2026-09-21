@@ -1074,6 +1074,11 @@
     width: 100%;
   }
 
+  .toggleSettingsRow {
+    align-items: center;
+    flex-direction: row;
+  }
+
   .managedUserRow {
     grid-template-columns: 42px minmax(0, 1fr) auto;
     align-items: center;

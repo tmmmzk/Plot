@@ -64,10 +64,6 @@
     grid-column: auto;
   }
 
-  .toggleSettingsRow {
-    align-items: center;
-    flex-direction: row;
-  }
 }
 
 @media (max-width: 600px) {
