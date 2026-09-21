@@ -31,6 +31,19 @@ test('알림 제공자 정의는 서버 제공자 목록과 일치하고 입력�
   });
 });
 
+test('이메일 인증정보는 사용자 이름과 비밀번호를 함께 입력하거나 모두 비워 둔다', () => {
+  const draft = {
+    ...config.emptyChannelDraft('email'), name: '알림', smtpHost: 'smtp.example.com',
+    fromEmail: 'sender@example.com', toEmail: 'viewer@example.com'
+  };
+  for (const [username, password, expected] of [
+    ['', '', true], ['user', '', false], ['', 'secret', false],
+    ['user', 'secret', true], ['user', '   ', false], ['   ', 'secret', false]
+  ]) {
+    assert.equal(config.channelDraftIsComplete('email', { ...draft, username, password }), expected);
+  }
+});
+
 test('알림 일정 draft와 payload 변환은 서버 응답과 원본 배열을 변경하지 않는다', () => {
   const channel = { enabled: true };
   const rule = { enabled: true, delivery_mode: 'before', lead_minutes: 60, digest_time: '09:00:00', excluded_media_ids: [3] };

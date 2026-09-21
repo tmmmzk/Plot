@@ -123,7 +123,8 @@ export function channelDraftIsComplete(provider: NotificationProvider, draft: Ch
   if (!draft.name.trim()) return false;
   const connection = providerConnectionConfigurations[provider];
   if (connection) return connection.rows.flat().every((field) => field.optional || Boolean(draft[field.draftKey].trim()));
-  return Boolean(draft.smtpHost.trim() && draft.smtpPort.trim() && draft.fromEmail.trim() && draft.toEmail.trim() && (!draft.username.trim() || draft.password));
+  return Boolean(draft.smtpHost.trim() && draft.smtpPort.trim() && draft.fromEmail.trim() && draft.toEmail.trim()
+    && Boolean(draft.username.trim()) === Boolean(draft.password.trim()));
 }
 
 export function channelPayload(provider: NotificationProvider, draft: ChannelDraft): NotificationChannelCreate {
