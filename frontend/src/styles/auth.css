@@ -1,0 +1,35 @@
+/* Authentication screens. */
+
+@media (max-width: 640px) {
+  .authScreen,
+.bootScreen {
+    padding: 18px;
+  }
+
+  .authPanel {
+    gap: 26px;
+    padding: 26px;
+    border-radius: 24px;
+  }
+
+  .authScreen .authPanel {
+    gap: 26px;
+    padding: 30px 24px 26px;
+    border-radius: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .authScreen,
+.bootScreen {
+    min-height: 100dvh;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .authScreen {
+    min-height: 100svh;
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+  }
+}

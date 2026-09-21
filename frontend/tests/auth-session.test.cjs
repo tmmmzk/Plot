@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
+const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 
 function setup(storageAvailable = true) {
   const navigations = [], markers = [], listeners = {};
@@ -23,6 +24,7 @@ const runtime = {
     useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
     useRef: current => ({ current }),
     useEffect: () => {},
+    useCallback: callback => callback,
     lazy: () => () => null,
   },
 };
@@ -39,6 +41,7 @@ test('logout and every completed login start a new document even with storage bl
         useQuery: () => ({ data: { registration_open: true } }),
       },
       '../../app/routing': { authModeFromLocation: () => 'login' },
+      '../../lib/queryKeys': { queryKeys },
     };
     loadSource('src/components/layout/AppChrome.tsx', {}, imports).SidebarProfile({ username: 'A', avatar: '' });
     mutations.shift().onSuccess();

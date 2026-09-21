@@ -4,6 +4,7 @@ import { apiFetch } from "../../api/client";
 import { ActionButton, LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { PosterCardTitle } from "../../components/poster/PosterCards";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 
 type SharedList = {
   title: string;
@@ -14,7 +15,7 @@ type SharedList = {
 
 export default function SharedListScreen({ token }: { token: string }) {
   const query = useQuery({
-    queryKey: ["shared-list", token],
+    queryKey: queryKeys.sharedLists.detail(token),
     queryFn: ({ signal }) => apiFetch<SharedList>(`/api/shared-lists/${encodeURIComponent(token)}`, { signal, cache: "no-store" }),
     retry: false,
     staleTime: 0,

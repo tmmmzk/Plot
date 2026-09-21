@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 import type { TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
@@ -35,13 +36,12 @@ export function TimelineScreen({
   preferences: UserPreferences;
 }) {
   const timelineQuery = useQuery({
-    queryKey: ["timeline"],
+    queryKey: queryKeys.timeline,
     queryFn: ({ signal }) => getTimeline(signal)
   });
-  const records = timelineQuery.data?.records ?? [];
   const months = useMemo(
-    () => buildMonths(records, preferences),
-    [preferences, records]
+    () => buildMonths(timelineQuery.data?.records ?? [], preferences),
+    [preferences, timelineQuery.data?.records]
   );
 
   return (

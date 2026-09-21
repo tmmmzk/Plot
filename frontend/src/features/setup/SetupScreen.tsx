@@ -5,6 +5,7 @@ import { getPreferences, importUserData, updatePreferences } from "../../api/aut
 import { ActionButton, Notice } from "../../components/ui";
 import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { useTheme } from "../../lib/theme";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { UserPreferences } from "../../types/preferences";
@@ -44,7 +45,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   const importMutation = useMutation({
     mutationFn: importUserData,
@@ -55,7 +56,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
         getPreferences()
       ]);
       if (refreshed.status === "fulfilled") {
-        queryClient.setQueryData(["preferences"], refreshed.value);
+        queryClient.setQueryData(queryKeys.preferences, refreshed.value);
         setDraft(basicDraft(refreshed.value));
       } else {
         setFileError("기록은 불러왔지만 표시 설정을 새로 읽지 못했습니다. 다음 화면에서 설정을 확인해 주세요.");

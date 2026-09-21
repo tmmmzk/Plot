@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { loadSource } = require('./load-source.cjs');
+const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 const result = (id) => ({ provider_key: 'yes24', provider_name: 'YES24', provider_id: id,
   media_type: 'book', library_category: 'manga', title: '책 ' + id, metadata: {} });
 
@@ -46,6 +47,7 @@ function render(state, props = {}) {
     '../../lib/mediaDefinitions': mediaDefinitions,
     './searchResultSummary': searchSummary,
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000 },
+    '../../lib/queryKeys': { queryKeys },
   });
   const html = renderToStaticMarkup(React.createElement(SearchScreen, {
     query: '책', mediaType: 'manga', library: [], preferences: { search_sources: {} },

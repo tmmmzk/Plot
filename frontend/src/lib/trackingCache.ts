@@ -11,7 +11,7 @@ export function invalidateTrackingQueries(client: QueryClient, mediaId?: number)
     queryKeys.library.episodeWatches(mediaId),
     queryKeys.statsActivity,
     queryKeys.timeline,
-    queryKeys.releaseCalendar,
+    queryKeys.releaseCalendar.all,
     queryKeys.lists.all,
     queryKeys.lists.detailRoot
   ].map((queryKey) => client.invalidateQueries({ queryKey })));

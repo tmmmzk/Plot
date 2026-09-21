@@ -439,3 +439,229 @@
   font-size: 14px;
   font-weight: 500;
 }
+
+/* Responsive rules moved from shared styles. */
+
+.statsBarGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 960px) {
+  .statsBarGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+
+  .statsDonutGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .statsBarChart {
+    height: 300px;
+  }
+}
+
+@media (max-width: 700px) {
+  .statsPanelsSummary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .statsPanelsSummaryCard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 76px;
+    padding: 18px 20px;
+  }
+
+  .statsPanelsSummaryCard strong {
+    font-size: 24px;
+  }
+
+  .statsPanelsPanel {
+    padding: 20px;
+  }
+
+  .statsPanelsFilter select {
+    min-width: 128px;
+    height: 40px;
+  }
+
+  .statsPanelsRankingRow {
+    grid-template-columns: 22px 42px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .statsPanelsPoster {
+    width: 42px;
+    height: 54px;
+  }
+
+  .statsPanelsScore {
+    font-size: 16px;
+  }
+
+  .statsCompletedTimeline {
+    gap: var(--space-3);
+  }
+
+  .statsCompletedTimelineEvent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .statsCompletedMonthHeader {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .statsCompletedRecordGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .statsCompletedRecordCard {
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-height: 112px;
+  }
+
+  .statsCompletedRecordCard .statsPanelsPoster {
+    width: 56px;
+    height: var(--space-10);
+  }
+
+  .statsCompletedRecordCopy {
+    min-height: var(--space-10);
+  }
+}
+
+.statsTimelineMore {
+  display: none;
+}
+
+@media (max-width: 720px) {
+
+  .statsDonutGrid::-webkit-scrollbar,
+.statsBarGrid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .statsPage {
+    gap: 22px;
+  }
+
+  .statsPanelsSummary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .statsPanelsSummaryCard {
+    grid-template-columns: 1fr;
+    align-content: space-between;
+    align-items: start;
+    min-height: 96px;
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+
+  .statsPanelsSummaryCard strong {
+    gap: 3px;
+    font-size: clamp(20px, 6vw, 25px);
+  }
+
+  .statsPanelsSummaryCard small {
+    font-size: 10px;
+  }
+
+  .statsDonutGrid,
+.statsBarGrid {
+    display: flex;
+    width: auto;
+    margin-inline: calc(var(--mobile-page-gutter) * -1);
+    gap: 12px;
+    overflow-x: auto;
+    padding: 0 var(--mobile-page-gutter) 10px;
+    scroll-padding-inline: var(--mobile-page-gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .statsDonutGrid > .statsPanel,
+.statsBarGrid > .statsPanel {
+    flex: 0 0 min(84vw, 330px);
+    scroll-snap-align: start;
+  }
+
+  .statsPanel {
+    gap: 14px;
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .statsDonutChart,
+.statsBarChart {
+    height: 240px;
+  }
+
+  .statsPanelsPanel {
+    gap: 14px;
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .statsPanelsHeader {
+    gap: 10px;
+  }
+
+  .statsPanelsFilter select {
+    min-width: 116px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .statsPanelsRankingRow {
+    grid-template-columns: 20px 40px minmax(0, 1fr) auto;
+    gap: 9px;
+    min-height: 66px;
+    padding-block: 7px;
+  }
+
+  .statsPanelsPoster {
+    width: 40px;
+    height: 52px;
+  }
+
+  .statsCompletedTimeline:not(.isExpanded) > .statsCompletedTimelineEvent:nth-of-type(n + 7) {
+    display: none;
+  }
+
+  .statsTimelineMore {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    margin-top: 4px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--control);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .statsCompletedRecordCard {
+    padding: 12px;
+  }
+
+  .statsCompletedRecordGrid {
+    grid-auto-rows: 104px;
+  }
+}

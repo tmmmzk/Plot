@@ -62,7 +62,7 @@ export function TVSeriesScreen({
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   type SeasonCardItem = {
     group: MediaStructure["groups"][number];

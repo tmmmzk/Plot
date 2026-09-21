@@ -18,6 +18,7 @@ import type { ReleaseCalendarEvent } from "../../types/calendar";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { queryKeys } from "../../lib/queryKeys";
 
 type CalendarScreenProps = {
   month?: string;
@@ -159,13 +160,13 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
   const todayMonthKey = todayKey.slice(0, 7);
 
   const calendarQuery = useQuery({
-    queryKey: ["release-calendar", rangeStart, rangeEnd],
+    queryKey: queryKeys.releaseCalendar.range(rangeStart, rangeEnd),
     queryFn: ({ signal }) => getReleaseCalendar(rangeStart, rangeEnd, signal)
   });
   const refreshMutation = useMutation({
     mutationFn: (_manual: boolean) => refreshReleaseCalendar(),
     onSuccess: (result, manual) => {
-      queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.releaseCalendar.all });
       if (manual) {
         showToast(
           result.media_count

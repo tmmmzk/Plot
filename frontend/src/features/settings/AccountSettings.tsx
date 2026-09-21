@@ -5,6 +5,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "rea
 import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api/auth";
 import { ApiError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { UserAvatar } from "../../components/layout/AppChrome";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -54,8 +55,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     },
     onSuccess: ({ updatedPreferences, updatedUser }) => {
       setProfileReauthOpen(false);
-      queryClient.setQueryData(["me"], updatedUser);
-      if (updatedPreferences) queryClient.setQueryData(["preferences"], updatedPreferences);
+      queryClient.setQueryData(queryKeys.app.user, updatedUser);
+      if (updatedPreferences) queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
       setAvatarUpdate({ kind: "keep" });
       setAvatarError("");
     },
@@ -67,8 +68,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       ) {
         setProfileReauthOpen(true);
       }
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
-      void queryClient.invalidateQueries({ queryKey: ["preferences"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.app.user });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.preferences });
     }
   });
   const passwordMutation = useMutation({

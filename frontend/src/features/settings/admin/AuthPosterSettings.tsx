@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
+import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection } from "../../../components/ui";
@@ -144,15 +145,18 @@ function AddPosterDialog({
   const [selection, setSelection] = useState<AuthPoster[]>(selected);
   const searchMutation = useMutation({ mutationFn: () => searchAuthPosters(query.trim(), searchMediaType) });
   const rankingQuery = useQuery({
-    queryKey: ["auth-posters", "ranking", "mixed"],
+    queryKey: queryKeys.authPosters.ranking("mixed"),
     queryFn: listRankedAuthPosters,
     enabled: source === "popular",
     retry: false,
     staleTime: AUTH_POSTER_RANKING_CACHE_TTL_MS,
     gcTime: AUTH_POSTER_RANKING_CACHE_TTL_MS
   });
-  const ranked = rankingQuery.data ?? [];
-  const allPopularPosters = useMemo(() => mergePosters(selection, ranked), [selection, ranked]);
+  const ranked = rankingQuery.data;
+  const allPopularPosters = useMemo(
+    () => mergePosters(selection, ranked ?? []),
+    [ranked, selection]
+  );
   const selectionChanged = !samePosterList(selection, selected);
   const allPopularSelectionChanged = !samePosterList(allPopularPosters, selected);
 
@@ -245,7 +249,7 @@ function AddPosterDialog({
                 <ActionButton onClick={() => rankingQuery.refetch()} size="compact">다시 시도</ActionButton>
               </div>
             )}
-            {!!ranked.length && (
+            {!!ranked?.length && (
               <PosterPickerScroll itemCount={ranked.length} label="인기 포스터 목록">
                 <PosterPickerGrid onToggle={togglePoster} posters={ranked} selected={selection} />
               </PosterPickerScroll>
@@ -308,17 +312,17 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
 
 export default function AuthPosterSettings() {
   const queryClient = useQueryClient();
-  const selectedQuery = useQuery({ queryKey: ["auth-posters", "admin"], queryFn: listAuthPosters });
+  const selectedQuery = useQuery({ queryKey: queryKeys.authPosters.admin, queryFn: listAuthPosters });
   const [managing, setManaging] = useState(false);
   const [draftPosters, setDraftPosters] = useState<AuthPoster[] | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const saveMutation = useMutation({
     mutationFn: updateAuthPosters,
     onSuccess: async (updated) => {
-      queryClient.setQueryData(["auth-posters", "admin"], updated);
+      queryClient.setQueryData(queryKeys.authPosters.admin, updated);
       setDraftPosters(null);
       setManaging(false);
-      await queryClient.invalidateQueries({ queryKey: ["auth-posters", "public"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.authPosters.public });
     }
   });
   const savedPosters = selectedQuery.data ?? [];

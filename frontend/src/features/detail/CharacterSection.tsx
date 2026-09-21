@@ -8,6 +8,7 @@ import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
+import { queryKeys } from "../../lib/queryKeys";
 import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
@@ -95,7 +96,12 @@ function CharacterDetailDialog({
   provider: string;
 }) {
   const detailQuery = useQuery({
-    queryKey: ["character-detail", provider, character.provider_id || character.name, character.credit_id, mediaProviderId],
+    queryKey: queryKeys.characters.detail(
+      provider,
+      character.provider_id || character.name,
+      character.credit_id,
+      mediaProviderId
+    ),
     queryFn: ({ signal }) => getCharacterDetail(provider, mediaProviderId, mediaType, character, signal),
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: STABLE_MEDIA_CACHE_TTL_MS

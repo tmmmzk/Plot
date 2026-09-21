@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { dateTime } from "../../lib/format";
 import { getHomeSectionItems } from "../../lib/librarySelectors";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
@@ -80,10 +81,10 @@ export function HomeScreen({
       return updatePreferences({ home_sections: sections });
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(["preferences"], updated);
+      queryClient.setQueryData(queryKeys.preferences, updated);
       setCustomizing(false);
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: ["preferences"] })
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
   });
 
   return (

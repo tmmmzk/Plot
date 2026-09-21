@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@fortawesome/free-solid-svg-icons";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
 import { getMediaTypeLabel, getRelationLabel, providerNames } from "../../lib/mediaDefinitions";
@@ -120,10 +120,10 @@ function MediaGalleryDialog({
   const touchStartXRef = useRef<number | null>(null);
   const hasMultipleSlides = slides.length > 1;
 
-  const move = (direction: -1 | 1) => {
+  const move = useCallback((direction: -1 | 1) => {
     if (!hasMultipleSlides) return;
     setActiveIndex((current) => (current + direction + slides.length) % slides.length);
-  };
+  }, [hasMultipleSlides, slides.length]);
 
   useEffect(() => {
     const navigateWithKeyboard = (event: KeyboardEvent) => {
@@ -132,7 +132,7 @@ function MediaGalleryDialog({
     };
     window.addEventListener("keydown", navigateWithKeyboard);
     return () => window.removeEventListener("keydown", navigateWithKeyboard);
-  }, [hasMultipleSlides, slides.length]);
+  }, [move]);
 
   const activeSlide = slides[activeIndex];
   if (!activeSlide) return null;

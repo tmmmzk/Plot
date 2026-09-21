@@ -1,0 +1,279 @@
+/* Home layout editor dialog. */
+
+.homeLayoutDialog {
+  width: min(820px, 100%);
+}
+
+.homeBackgroundEditor,
+.homeSectionsEditor {
+  display: grid;
+  gap: 16px;
+}
+
+.homeSectionsEditor {
+  margin-top: 32px;
+}
+
+.homeLayoutSectionHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.homeLayoutSectionHeading h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.homeBackgroundActions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.homeBackgroundPreview {
+  display: grid;
+  width: 100%;
+  min-height: 176px;
+  max-height: 250px;
+  overflow: hidden;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.homeBackgroundPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.homeLayoutRows {
+  display: grid;
+  gap: 12px;
+  padding: 2px;
+}
+
+.homeLayoutRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 36px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--surface-muted);
+  box-shadow: none;
+  transition:
+    box-shadow var(--motion-control) var(--ease-ui),
+    opacity var(--motion-hover) var(--ease-ui);
+}
+
+.homeLayoutRow.dragging {
+  z-index: 3;
+  opacity: 0.8;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.15);
+}
+
+.homeLayoutHandle {
+  touch-action: none;
+  display: grid;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.homeLayoutHandle:active {
+  cursor: grabbing;
+}
+
+.homeLayoutRow > strong {
+  min-width: 0;
+  word-break: keep-all;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.homeLayoutLimit {
+  display: grid;
+  grid-template-columns: 52px auto;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.homeLayoutRow input,
+.homeLayoutAdd select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.homeLayoutLimit input {
+  width: 52px;
+  padding: 0 6px;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.homeLayoutLimit input::-webkit-inner-spin-button,
+.homeLayoutLimit input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.homeLayoutLimit > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.homeLayoutRowActions {
+  display: flex;
+  gap: 5px;
+}
+
+.homeLayoutRowActions button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.homeLayoutRowActions button:hover {
+  background: var(--panel);
+  color: var(--danger-text);
+}
+
+.homeLayoutAdd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+}
+
+.homeLayoutAdd label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.homeLayoutAdd label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.homeLayoutAdd select {
+  height: var(--button-height);
+  appearance: none;
+  padding-right: 38px;
+  background-color: var(--control);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23727272' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+}
+
+.homeLayoutActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.homeLayoutSave {
+  margin-top: 0;
+}
+
+@media (max-width: 720px) {
+  .homeLayoutHandle {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .homeLayoutRow > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .homeLayoutLimit {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .homeLayoutRowActions {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 640px) {
+
+  .homeLayoutActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .homeLayoutActions .actionButton {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 460px) {
+  .homeLayoutRow {
+    grid-template-columns: 32px minmax(0, 1fr) auto 40px;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .homeLayoutSectionHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .homeBackgroundActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .homeBackgroundPreview {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+  .homeLayoutLimit {
+    grid-template-columns: 52px auto;
+  }
+  .homeLayoutAdd {
+    grid-template-columns: 1fr;
+  }
+  .homeLayoutAdd button {
+    justify-content: center;
+  }
+}
