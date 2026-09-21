@@ -1,0 +1,55 @@
+import type { LibraryItem, LibrarySummary } from "../types/library";
+import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
+import { dateTime, formatDate, formatHours } from "./format";
+import { getStatusLabel, mediaTypes } from "./mediaDefinitions";
+
+export function getMediaCounts(library: LibrarySummary[]) {
+  return mediaTypes.reduce<Record<string, number>>((counts, type) => {
+    counts[type.value] = library.filter((item) => (item.library_category || item.media_type) === type.value).length;
+    return counts;
+  }, {});
+}
+export function getHomeSectionItems(library: LibrarySummary[], section: HomeSectionPreference) {
+  const byUpdated = (items: LibrarySummary[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
+  if (["in_progress", "planned", "completed"].includes(section.key)) return byUpdated(library.filter((item) => item.status === section.key));
+  if (section.key === "recent") return byUpdated(library);
+  if (section.key === "highly_rated") return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
+  return byUpdated(library.filter((item) => (item.library_category || item.media_type) === section.key));
+}
+export function getLatestEntriesByMedia(entries: LibrarySummary[]) {
+  const latestByMedia = new Map<number, LibrarySummary>();
+  for (const entry of entries) {
+    const current = latestByMedia.get(entry.media_id);
+    if (!current || entry.playthrough > current.playthrough || entry.playthrough === current.playthrough && (dateTime(entry.updated_at) > dateTime(current.updated_at) || entry.updated_at === current.updated_at && entry.id > current.id)) latestByMedia.set(entry.media_id, entry);
+  }
+  return [...latestByMedia.values()];
+}
+export function getTrackingNumbers(entries: LibrarySummary[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, entry.playthrough || entry.repeats || 1)); return numbers; }
+export function getPosterDate(item: LibrarySummary, preferences: UserPreferences) {
+  if (item.status === "completed") return item.finished_on_unknown ? "" : formatDate(item.finished_on ?? item.updated_at, preferences);
+  if (item.status === "in_progress") return item.started_on_unknown ? "" : formatDate(item.started_on ?? item.updated_at, preferences);
+  if (item.started_on_unknown || item.finished_on_unknown) return "";
+  return formatDate(item.started_on ?? item.created_at, preferences);
+}
+export function getProgressUnit(item: Pick<LibrarySummary, "media_type" | "progress_unit">) {
+  const fallbackUnits: Record<string, LibraryItem["progress_unit"]> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page", comic: "issue", boardgame: "play" };
+  const labels: Record<LibraryItem["progress_unit"], string> = { item: "회", episode: "에피소드", chapter: "챕터", issue: "권", hour: "시간", page: "페이지", play: "회" };
+  return labels[item.progress_unit || fallbackUnits[item.media_type] || "item"];
+}
+export function getProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); if (item.media_type === "game" && item.total === null) return formatHours(item.progress); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }
+export function getRecordProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }
+export function getSeasonTrackingSummary(item: LibrarySummary) { const status = getStatusLabel(item.status); return item.status === "planned" || item.status === "completed" || item.progress <= 0 ? status : `${status} · ${getRecordProgressText(item)}`; }
+export function getShortProgress(item: LibrarySummary, { includeStatus = true }: { includeStatus?: boolean } = {}) {
+  const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || item.progress <= 0) return includeStatus ? status : "";
+  const progress = getProgressText(item); return item.status === "paused" || item.status === "dropped" ? includeStatus ? `${status} · ${progress}` : progress : progress;
+}
+export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number, { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}) {
+  const parts: string[] = [];
+  if (item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
+  const progress = getShortProgress(item, { includeStatus }); if (progress) parts.push(progress);
+  if (item.status === "completed" && item.media_type === "game" && item.progress > 0) parts.push(formatHours(item.progress));
+  if (includeScore && item.score !== null) parts.push(`${item.score}점`); return parts.join(" · ");
+}
+export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
+export function getProgressPercent(item: LibrarySummary) { if (!item.total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(item.progress / item.total * 100, 0), 100); }
+export function sortTrackingEntries(entries: LibraryItem[]) { return [...entries].sort((a, b) => b.playthrough - a.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }

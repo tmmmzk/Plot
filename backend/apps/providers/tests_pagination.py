@@ -6,9 +6,19 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
+from apps.providers.parsing import max_results
+from apps.providers.search import (
+    search_enabled_providers,
+    search_provider,
+    search_provider_cached,
+)
+from apps.providers.types import (
+    ProviderSearchError,
+    ProviderSearchResult,
+    ProviderSearchResults,
+)
+
 from .models import ProviderConfig
-from .search import (ProviderSearchResult, ProviderSearchResults, ProviderSearchError,
-                     search_provider, search_provider_cached, search_enabled_providers, max_results)
 
 
 class PaginationTests(TestCase):
@@ -25,7 +35,7 @@ class PaginationTests(TestCase):
     def response(self, payload):
         return httpx.Response(200, content=json.dumps(payload), request=httpx.Request("GET", "https://example.com"))
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_all_adapters_send_second_page_and_detect_end(self, client):
         http = client.return_value.__enter__.return_value
         for key, native, payload, page_key in [
@@ -63,7 +73,7 @@ class PaginationTests(TestCase):
         self.assertEqual(search.call_count, 2)
         self.assertEqual(search.call_args.kwargs["page"], 2)
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_igdb_short_and_overlapping_pages_do_not_stop_before_empty_page(self, client):
         self.provider.provider_key = "igdb"
         http = client.return_value.__enter__.return_value
@@ -118,7 +128,7 @@ class PaginationTests(TestCase):
         with self.assertRaises(AttributeError):
             search_enabled_providers("query")
 
-    @patch("apps.providers.search.client")
+    @patch("apps.providers.http_client.client")
     def test_invalid_json_is_reported_as_provider_failure(self, client):
         client.return_value.__enter__.return_value.get.return_value = httpx.Response(
             200, text="not json", request=httpx.Request("GET", "https://example.com"))
@@ -129,18 +139,17 @@ class PaginationTests(TestCase):
 
     @patch("apps.providers.search.search_provider_cached")
     def test_all_sources_use_requested_page_not_previous_failure_position(self, search):
-        second = ProviderConfig.objects.get(provider_key="open-library")
-        second.enabled = True
-        second.capabilities = ["search"]
-        second.media_types = ["book"]
-        second.save()
+        ProviderConfig.objects.update_or_create(provider_key="open-library", defaults={
+            "display_name": "Open Library", "enabled": True,
+            "capabilities": ["search"], "media_types": ["book"],
+        })
         search.return_value = ProviderSearchResults([], has_more=True, pagination=[{"total_pages": 50}])
         _, problems, has_next = search_enabled_providers("query", "book", page=7)
         self.assertEqual(problems, [])
         self.assertTrue(has_next)
         self.assertEqual([call.kwargs.get("page", 1) for call in search.call_args_list], [7, 7])
 
-    @patch("apps.media.api.search_enabled_providers")
+    @patch("apps.providers.search.search_enabled_providers")
     def test_page_only_api_and_input_validation(self, search):
         search.return_value = (ProviderSearchResults(pagination=[{"total_pages": 30}]), [], True)
         for category in ["movie", "tv", "anime", "manga", "game", "book"]:
@@ -155,7 +164,7 @@ class PaginationTests(TestCase):
             self.assertIn(result.status_code, [400, 422])
             search.assert_not_called()
 
-    @patch("apps.media.api.search_enabled_providers")
+    @patch("apps.providers.search.search_enabled_providers")
     def test_total_uses_max_not_sum_and_stays_unknown_if_any_source_unknown(self, search):
         for totals, expected in [([3, 50], 50), ([3, None], None), ([0], 0)]:
             search.return_value = (ProviderSearchResults(pagination=[{"total_pages": n} for n in totals]), [], False)
@@ -163,9 +172,9 @@ class PaginationTests(TestCase):
             self.assertEqual(data["pagination"]["total_pages"], expected)
             self.assertFalse(data["pagination"]["has_next"])
 
-    @patch("apps.media.api.search_enabled_providers")
+    @patch("apps.providers.search.search_enabled_providers")
     def test_all_failed_and_partial_failure_do_not_fabricate_total(self, search):
-        from .search import ProviderSearchProblem
+        from apps.providers.types import ProviderSearchProblem
         problem = ProviderSearchProblem("anilist", "AniList", "temporary")
         for results, has_next in [(ProviderSearchResults(), False),
                                   (ProviderSearchResults(pagination=[{"total_pages": 3}]), True)]:

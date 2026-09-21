@@ -14,10 +14,11 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import { SidebarProfile } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { mediaTypes } from "../../lib/media";
+import { mediaTypes } from "../../lib/mediaDefinitions";
 import type { Screen } from "../../app/routing";
-import type { MediaType } from "../../types";
+import type { MediaType } from "../../types/media";
 import { IconButton } from "../ui";
+import { acquireBodyScrollLock, overlayFocusableElements, trapOverlayTab } from "../../lib/overlay";
 
 type MobileChromeProps = {
   activeMediaType: MediaType | "";
@@ -48,6 +49,10 @@ export function MobileChrome({
   const [mediaType, setMediaType] = useState<MediaType | "">(activeMediaType);
   const navigationCloseTimer = useRef<number | null>(null);
   const searchCloseTimer = useRef<number | null>(null);
+  const navigationPanelRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const navigationReturnFocusRef = useRef<HTMLElement | null>(null);
+  const searchReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const clearNavigationCloseTimer = useCallback(() => {
     if (navigationCloseTimer.current === null) return;
@@ -61,6 +66,7 @@ export function MobileChrome({
       setNavigationOpen(true);
       return;
     }
+    navigationReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setNavigationMounted(true);
   }, [clearNavigationCloseTimer, navigationMounted]);
 
@@ -86,6 +92,7 @@ export function MobileChrome({
       setSearchOpen(true);
       return;
     }
+    searchReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSearchMounted(true);
   }, [clearSearchCloseTimer, searchMounted]);
 
@@ -109,20 +116,44 @@ export function MobileChrome({
 
   useEffect(() => {
     if (!navigationMounted && !searchMounted) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previousOverflow; };
+    return acquireBodyScrollLock();
   }, [navigationMounted, searchMounted]);
 
   useEffect(() => {
     if (!navigationMounted) return;
-    const frame = window.requestAnimationFrame(() => setNavigationOpen(true));
+    const frame = window.requestAnimationFrame(() => {
+      setNavigationOpen(true);
+      const panel = navigationPanelRef.current;
+      const target = panel ? overlayFocusableElements(panel)[0] ?? panel : null;
+      target?.focus({ preventScroll: true });
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [navigationMounted]);
 
   useEffect(() => {
     if (!searchMounted) return;
-    const frame = window.requestAnimationFrame(() => setSearchOpen(true));
+    const frame = window.requestAnimationFrame(() => {
+      setSearchOpen(true);
+      searchInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [searchMounted]);
+
+  useEffect(() => {
+    if (navigationMounted) return;
+    const target = navigationReturnFocusRef.current;
+    navigationReturnFocusRef.current = null;
+    if (!target?.isConnected) return;
+    const frame = window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [navigationMounted]);
+
+  useEffect(() => {
+    if (searchMounted) return;
+    const target = searchReturnFocusRef.current;
+    searchReturnFocusRef.current = null;
+    if (!target?.isConnected) return;
+    const frame = window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
     return () => window.cancelAnimationFrame(frame);
   }, [searchMounted]);
 
@@ -166,6 +197,8 @@ export function MobileChrome({
             className="mobileMenuButton"
             label={navigationOpen ? "메뉴 닫기" : "메뉴 열기"}
             onClick={() => {
+              searchReturnFocusRef.current = null;
+              closeSearch();
               if (navigationOpen) closeNavigation();
               else openNavigation();
             }}
@@ -179,6 +212,7 @@ export function MobileChrome({
             className="mobileTopSearch"
             label="작품 검색 열기"
             onClick={() => {
+              navigationReturnFocusRef.current = null;
               closeNavigation();
               openSearch();
             }}
@@ -206,6 +240,8 @@ export function MobileChrome({
             className={`mobileSearchPanel${searchOpen ? " isOpen" : ""}`}
             id="mobile-search-panel"
             role="dialog"
+            tabIndex={-1}
+            onKeyDown={(event) => trapOverlayTab(event.currentTarget, event)}
             onTransitionEnd={(event) => {
               if (!searchOpen && event.currentTarget === event.target && event.propertyName === "transform") {
                 clearSearchCloseTimer();
@@ -221,6 +257,7 @@ export function MobileChrome({
                   autoFocus
                   inputMode="search"
                   placeholder="검색"
+                  ref={searchInputRef}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
@@ -258,6 +295,11 @@ export function MobileChrome({
             aria-label="탐색 메뉴"
             className={`mobileNavigationDrawer${navigationOpen ? " isOpen" : ""}`}
             id="mobile-navigation-drawer"
+            ref={navigationPanelRef}
+            role="dialog"
+            aria-modal="true"
+            tabIndex={-1}
+            onKeyDown={(event) => trapOverlayTab(event.currentTarget, event)}
             onTransitionEnd={(event) => {
               if (!navigationOpen && event.currentTarget === event.target && event.propertyName === "transform") {
                 clearNavigationCloseTimer();

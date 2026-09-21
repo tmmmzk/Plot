@@ -8,29 +8,31 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.media.artwork_service import user_artwork_map
+from apps.media.image_sources import public_image_payload
+from apps.media.library_service import upsert_media_from_add_payload
+from apps.media.metadata import metadata_from_media
+from apps.media.serializers import library_summary_payload
+from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
+from apps.providers.normalization import canonical_total
 
-from ..api import (
-    AddLibraryItemIn,
-    canonical_total,
-    library_summary_payload,
-    metadata_from_media,
-    public_image_payload,
-    upsert_media_from_add_payload,
-    user_artwork_map,
+from ..api_schemas import (
+    DeleteResponseOut,
+    MediaListItemsIn,
+    MediaListOut,
+    MediaListSummaryOut,
+    MediaListWriteIn,
 )
-from ..api_schemas import DeleteResponseOut, MediaListItemsIn, MediaListOut, MediaListSummaryOut, MediaListWriteIn
-from ..images import (
+from ..image_sources import (
     ImageSourceError,
     list_cover_image_url,
     media_image_url,
-    prune_list_cover,
-    store_list_cover,
 )
+from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from . import router
-from .artwork import require_csrf
-
+from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate
 
 MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640
@@ -124,6 +126,8 @@ def _list_payload(media_list: MediaList) -> dict:
         "title": media_list.title,
         "description": media_list.description,
         "cover_url": custom_cover_url or (items[0]["poster_url"] if items else ""),
+        "cover_focus_x": media_list.cover_focus_x,
+        "cover_focus_y": media_list.cover_focus_y,
         "has_custom_cover": bool(custom_cover_url),
         "share_path": f"/shared/lists/{media_list.share_token}" if media_list.share_token else "",
         "item_count": len(items),
@@ -181,6 +185,8 @@ def _list_summary_payloads(user) -> list[dict]:
                 "title": media_list.title,
                 "description": media_list.description,
                 "cover_url": custom_cover_url or automatic_cover_url,
+                "cover_focus_x": media_list.cover_focus_x,
+                "cover_focus_y": media_list.cover_focus_y,
                 "has_custom_cover": bool(custom_cover_url),
                 "item_count": media_list.annotated_item_count,
             }
@@ -349,6 +355,8 @@ def add_catalog_media_to_list(request, list_id: int, payload: AddLibraryItemIn):
 def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
     require_csrf(request)
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    focus_x = validate_focus_coordinate(request.POST.get("focus_x", 0.5), "가로")
+    focus_y = validate_focus_coordinate(request.POST.get("focus_y", 0.5), "세로")
     if file.size and file.size > MAX_COVER_BYTES:
         raise HttpError(400, "이미지는 15MB 이하여야 합니다")
     try:
@@ -369,8 +377,27 @@ def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
         }
         raise HttpError(400, messages.get(str(exc), "이미지를 처리하지 못했습니다")) from exc
     media_list.updated_at = timezone.now()
-    media_list.save(update_fields=["cover_revision", "updated_at"])
+    media_list.cover_focus_x = focus_x
+    media_list.cover_focus_y = focus_y
+    media_list.save(update_fields=["cover_revision", "cover_focus_x", "cover_focus_y", "updated_at"])
     transaction.on_commit(lambda: prune_list_cover(request.user.id, media_list.id))
+    return _fresh_payload(request.user, media_list.id)
+
+
+@router.patch("/lists/{list_id}/cover/focus", response=MediaListOut, auth=django_auth)
+@transaction.atomic
+def update_media_list_cover_focus(request, list_id: int, payload: ArtworkFocusIn):
+    require_csrf(request)
+    media_list = get_object_or_404(
+        MediaList.objects.select_for_update(),
+        id=list_id,
+        user=request.user,
+        cover_revision__gt="",
+    )
+    media_list.cover_focus_x = validate_focus_coordinate(payload.x, "가로")
+    media_list.cover_focus_y = validate_focus_coordinate(payload.y, "세로")
+    media_list.updated_at = timezone.now()
+    media_list.save(update_fields=["cover_focus_x", "cover_focus_y", "updated_at"])
     return _fresh_payload(request.user, media_list.id)
 
 
@@ -380,8 +407,10 @@ def delete_media_list_cover(request, list_id: int):
     require_csrf(request)
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     media_list.cover_revision = ""
+    media_list.cover_focus_x = 0.5
+    media_list.cover_focus_y = 0.5
     media_list.updated_at = timezone.now()
-    media_list.save(update_fields=["cover_revision", "updated_at"])
+    media_list.save(update_fields=["cover_revision", "cover_focus_x", "cover_focus_y", "updated_at"])
     transaction.on_commit(lambda: prune_list_cover(request.user.id, media_list.id))
     return _fresh_payload(request.user, media_list.id)
 

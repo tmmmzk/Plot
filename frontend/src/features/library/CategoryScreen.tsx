@@ -1,20 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { updatePreferences } from "../../api";
+import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { PosterGrid, PosterShelf } from "../../components/poster/PosterCards";
 import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
-import {
-  type LibrarySort,
-  dateTime,
-  getLatestEntriesByMedia,
-  getMediaTypeLabel,
-  getProgressPercent,
-  getStatusLabel,
-  getTrackingNumbers,
-  statusOrder
-} from "../../lib/media";
-import type { LibrarySummary, MediaType, UserPreferences, UserPreferencesPatch } from "../../types";
+import { dateTime } from "../../lib/format";
+import { getLatestEntriesByMedia, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
+import { type LibrarySort, getMediaTypeLabel, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
+import type { LibrarySummary } from "../../types/library";
+import type { MediaType } from "../../types/media";
+import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
@@ -51,7 +47,7 @@ export function CategoryScreen({
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   const grouped = statusOrder
     .map((status) => ({ status, items: visible.filter((item) => item.status === status) }))

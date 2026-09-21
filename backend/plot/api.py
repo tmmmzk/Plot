@@ -1,22 +1,19 @@
+from apps.core.admin_api import router as admin_router
+from apps.core.api_common import preferences_payload, user_payload
+from apps.core.api import router as core_router
+from apps.core.models import get_user_preferences
+from apps.core.security_api import router as security_router
+from apps.media.api import router as media_router
+from apps.media.artwork_service import user_artwork_map
+from apps.media.metadata import summary_metadata_from_media
+from apps.media.models import TrackingEntry
+from apps.media.serializers import library_summary_payload, next_release_payload_map
+from apps.notifications.api import router as notifications_router
+from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from ninja import NinjaAPI
 from ninja.security import django_auth
-
-from apps.core.admin_api import router as admin_router
-from apps.core.api import preferences_payload, router as core_router, user_payload
-from apps.core.models import get_user_preferences
-from apps.core.security_api import router as security_router
-from apps.media.api import (
-    library_summary_payload,
-    next_release_payload_map,
-    router as media_router,
-    summary_metadata_from_media,
-    user_artwork_map,
-)
-from apps.media.models import TrackingEntry
-from apps.notifications.api import router as notifications_router
-from apps.providers.api import router as providers_router
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
 

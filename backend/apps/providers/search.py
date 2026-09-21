@@ -1,117 +1,49 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import re
-import unicodedata
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from typing import Any
 
 import httpx
 from django.conf import settings
-from django.core.cache import cache
+
+from apps.providers.adapters.anilist import fetch_anilist_detail, search_anilist
+from apps.providers.adapters.igdb import fetch_igdb_detail, search_igdb
+from apps.providers.adapters.kakao_books import fetch_kakao_detail, search_kakao_books
+from apps.providers.adapters.national_library import (
+    fetch_national_library_detail,
+    search_national_library_korea,
+)
+from apps.providers.adapters.open_library import (
+    fetch_open_library_detail,
+    search_open_library,
+)
+from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb, search_tmdb
+from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
+from apps.providers.cache import (
+    SHARED_SEARCH_CACHE_NAMESPACE,
+    cache_get,
+    cache_key,
+    cache_set,
+)
+from apps.providers.credentials import missing_required_credentials
+from apps.providers.parsing import normalize_search_query
+from apps.providers.types import (
+    ProviderSearchError,
+    ProviderSearchProblem,
+    ProviderSearchResult,
+    ProviderSearchResults,
+)
 
 from .cache_policy import detail_cache_ttl
 from .models import ProviderConfig
-from .search_sources import SEARCH_SOURCES, matches_search_category, resolved_search_sources
+from .search_sources import (
+    SEARCH_SOURCES,
+    matches_search_category,
+    resolved_search_sources,
+)
 
-
-class ProviderSearchError(Exception):
-    pass
-
-
-class ProviderUnavailableError(ProviderSearchError):
-    pass
-
-
-class SearchCacheError(Exception):
-    pass
-
-
-class SearchCacheRateLimitError(Exception):
-    pass
-
-
-SHARED_SEARCH_CACHE_NAMESPACE = "shared"
-SEARCH_CACHE_USER_GENERATION_PREFIX = "provider-search:user-generation"
-SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX = "provider-search:clear-cooldown"
-TMDB_REQUEST_ATTEMPTS = 2
 TMDB_POPULAR_CACHE_SECONDS = 3_600
 TMDB_POPULAR_STALE_SECONDS = 604_800
-
-
-@dataclass
-class ProviderSearchResult:
-    provider_key: str
-    provider_name: str
-    provider_id: str
-    media_type: str
-    title: str
-    subtitle: str = ""
-    year: int | None = None
-    poster_url: str = ""
-    external_url: str = ""
-    total: int | None = None
-    raw: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class ProviderSearchProblem:
-    provider_key: str
-    provider_name: str
-    message: str
-
-
-@dataclass
-class ProviderSearchResults:
-    results: list[ProviderSearchResult] = field(default_factory=list)
-    has_more: bool = False
-    pagination: list[dict[str, Any]] = field(default_factory=list)
-
-
-def search_page_info(provider, page, size, *, total=None, total_pages=None, media_type=None):
-    def number(value):
-        try:
-            return max(0, int(value)) if value is not None else None
-        except (ValueError, TypeError):
-            return None
-    total = number(total)
-    total_pages = number(total_pages)
-    if total_pages is None and total is not None:
-        total_pages = (total + size - 1) // size
-    return {"provider_key": provider.provider_key, "provider_name": provider.display_name,
-            "media_type": media_type, "page": page, "page_size": size,
-            "total_results": total, "total_pages": total_pages}
-
-
-def missing_required_credentials(provider: ProviderConfig) -> str:
-    credentials = provider.get_credentials()
-    provider_key = provider.provider_key
-
-    if provider_key in {"anilist", "open-library"}:
-        return ""
-    if provider_key == "tmdb":
-        if credentials.get("api_key") or credentials.get("access_token") or credentials.get("bearer_token"):
-            return ""
-        return "TMDB API key or access token is required"
-    if provider_key == "kakao-books":
-        if credentials.get("api_key") or credentials.get("rest_api_key"):
-            return ""
-        return "Kakao REST API key is required"
-    if provider_key == "national-library-korea":
-        if credentials.get("cert_key"):
-            return ""
-        return "National Library of Korea certification key is required"
-    if provider_key == "yes24":
-        if credentials.get("api_key"):
-            return ""
-        return "YES24 API key is required"
-    if provider_key == "igdb":
-        if credentials.get("client_id") and (credentials.get("client_secret") or credentials.get("access_token")):
-            return ""
-        return "IGDB client ID and client secret are required"
-    return ""
 
 
 def search_enabled_providers(
@@ -174,7 +106,7 @@ def search_enabled_providers(
         try:
             # Bounds are an optimization: a cold cache must not trigger page 1.
             if page > 1:
-                first = _cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
+                first = cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
                 bounds = first["pagination"] if first is not None else []
                 if bounds and all(info["total_pages"] is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
                     results.pagination.extend(bounds)
@@ -243,83 +175,8 @@ def search_provider(
     raise ProviderSearchError("No search adapter implemented")
 
 
-def client(provider: ProviderConfig) -> httpx.Client:
-    try:
-        timeout = float(provider.settings.get("timeout_seconds", 8))
-    except (TypeError, ValueError):
-        timeout = 8
-    timeout = max(2, min(timeout, 30))
-    return httpx.Client(timeout=timeout, follow_redirects=False)
-
-
-def _cache_key(namespace: str, *parts: Any) -> str:
-    payload = json.dumps(parts, ensure_ascii=True, separators=(",", ":"), sort_keys=True, default=str)
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-    return f"plot:{namespace}:{digest}"
-
-
-def _cache_get(key: str) -> Any:
-    try:
-        return cache.get(key)
-    except Exception:
-        return None
-
-
-def _cache_set(key: str, value: Any, timeout: int) -> None:
-    try:
-        cache.set(key, value, timeout=timeout)
-    except Exception:
-        return
-
-
-def normalize_search_query(query: str) -> str:
-    """Return the canonical text used both for provider calls and cache identity."""
-    return " ".join(unicodedata.normalize("NFKC", query).split())
-
-
-def _user_search_generation_key(user_id: int) -> str:
-    return f"{SEARCH_CACHE_USER_GENERATION_PREFIX}:{user_id}"
-
-
-def search_cache_namespace(user_id: int) -> str:
-    """Keep untouched users on one shared namespace and isolate manual refreshes."""
-    try:
-        generation = int(cache.get(_user_search_generation_key(user_id), 0))
-        if generation > 0:
-            return f"user:{user_id}:{generation}"
-        return SHARED_SEARCH_CACHE_NAMESPACE
-    except Exception:
-        # Search remains available when the cache service is temporarily unavailable.
-        return SHARED_SEARCH_CACHE_NAMESPACE
-
-
-def _release_search_cache_clear_cooldown(user_id: int) -> None:
-    try:
-        cache.delete(f"{SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX}:{user_id}")
-    except Exception:
-        pass
-
-
-def invalidate_search_cache(user_id: int) -> int:
-    """Move one user's searches to a fresh namespace without evicting shared data."""
-    cooldown_key = f"{SEARCH_CACHE_CLEAR_COOLDOWN_PREFIX}:{user_id}"
-    cooldown_seconds = int(getattr(settings, "PLOT_SEARCH_CACHE_CLEAR_COOLDOWN_SECONDS", 60))
-    try:
-        if not cache.add(cooldown_key, 1, timeout=max(60, cooldown_seconds)):
-            raise SearchCacheRateLimitError("Search cache was cleared recently")
-
-        generation_key = _user_search_generation_key(user_id)
-        cache.add(generation_key, 0, timeout=None)
-        return int(cache.incr(generation_key))
-    except SearchCacheRateLimitError:
-        raise
-    except Exception as exc:
-        _release_search_cache_clear_cooldown(user_id)
-        raise SearchCacheError("Search cache is unavailable") from exc
-
-
 def _search_cache_key(provider, query, media_types, cache_namespace, page):
-    return _cache_key(
+    return cache_key(
         "provider-search", "pagination-v3", page, cache_namespace,
         provider.provider_key, provider.updated_at.isoformat(),
         normalize_search_query(query).casefold(), sorted(set(media_types)),
@@ -336,28 +193,20 @@ def search_provider_cached(
     page: int = 1,
 ) -> ProviderSearchResults:
     key = _search_cache_key(provider, query, media_types, cache_namespace, page)
-    cached = _cache_get(key)
+    cached = cache_get(key)
     if cached is not None:
         return ProviderSearchResults(
             [ProviderSearchResult(**item) for item in cached["results"]],
             has_more=cached["has_more"], pagination=cached["pagination"],
         )
     results = search_provider(provider, normalize_search_query(query), media_types, page=page)
-    _cache_set(
+    cache_set(
         key,
         {"results": [result.__dict__ for result in results.results],
          "has_more": results.has_more, "pagination": results.pagination},
         int(getattr(settings, "PLOT_SEARCH_CACHE_SECONDS", 86_400)),
     )
     return results
-
-
-def max_results(provider: ProviderConfig) -> int:
-    value = provider.settings.get("max_results", 20)
-    try:
-        return max(1, min(int(value), 20))
-    except (TypeError, ValueError):
-        return 20
 
 
 def popular_tmdb_cached(
@@ -367,7 +216,7 @@ def popular_tmdb_cached(
     limit: int = 30,
 ) -> list[ProviderSearchResult]:
     normalized_types = sorted(set(media_types))
-    key = _cache_key(
+    key = cache_key(
         "tmdb-popular",
         provider.provider_key,
         provider.updated_at.isoformat(),
@@ -375,7 +224,7 @@ def popular_tmdb_cached(
         str(provider.settings.get("locale", "ko-KR")),
         limit,
     )
-    stale_key = _cache_key(
+    stale_key = cache_key(
         "tmdb-popular-stale",
         provider.provider_key,
         provider.updated_at.isoformat(),
@@ -383,7 +232,7 @@ def popular_tmdb_cached(
         str(provider.settings.get("locale", "ko-KR")),
         limit,
     )
-    cached = _cache_get(key)
+    cached = cache_get(key)
     if isinstance(cached, list):
         return [ProviderSearchResult(**item) for item in cached if isinstance(item, dict)]
     try:
@@ -392,13 +241,13 @@ def popular_tmdb_cached(
         status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
         if status_code is not None and status_code not in {429, 500, 502, 503, 504}:
             raise
-        stale = _cache_get(stale_key)
+        stale = cache_get(stale_key)
         if isinstance(stale, list):
             return [ProviderSearchResult(**item) for item in stale if isinstance(item, dict)]
         raise
     serialized = [result.__dict__ for result in results]
-    _cache_set(key, serialized, TMDB_POPULAR_CACHE_SECONDS)
-    _cache_set(stale_key, serialized, TMDB_POPULAR_STALE_SECONDS)
+    cache_set(key, serialized, TMDB_POPULAR_CACHE_SECONDS)
+    cache_set(stale_key, serialized, TMDB_POPULAR_STALE_SECONDS)
     return results
 
 
@@ -412,7 +261,7 @@ def fetch_provider_detail(
     provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
     if not provider or not provider.enabled or "details" not in provider.capabilities:
         return {}
-    key = _cache_key(
+    key = cache_key(
         "provider-detail",
         "v3",
         provider.provider_key,
@@ -421,7 +270,7 @@ def fetch_provider_detail(
         media_type,
     )
     if not force:
-        cached = _cache_get(key)
+        cached = cache_get(key)
         if isinstance(cached, dict):
             return cached
     if provider.provider_key == "anilist":
@@ -441,66 +290,9 @@ def fetch_provider_detail(
     else:
         detail = {}
     if detail:
-        _cache_set(
+        cache_set(
             key,
             detail,
             detail_cache_ttl(provider.provider_key, media_type, detail),
         )
     return detail
-
-
-def first_positive_int(value: Any, default: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return default
-    return parsed if parsed > 0 else default
-
-
-def year_from_iso_date(value: str | None) -> int | None:
-    if not value:
-        return None
-    try:
-        return int(value[:4])
-    except (TypeError, ValueError):
-        return None
-
-
-def year_from_compact_date(value: str | None) -> int | None:
-    if not value or len(value) < 4:
-        return None
-    try:
-        return int(value[:4])
-    except ValueError:
-        return None
-
-
-def year_from_timestamp(value: int | None) -> int | None:
-    if not value:
-        return None
-    return datetime.fromtimestamp(value, tz=timezone.utc).year
-
-
-def strip_html(value: str) -> str:
-    return re.sub(r"<[^>]*>", "", value)
-
-
-def escape_apicalypse(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"')
-
-
-from .adapters.anilist import fetch_anilist_detail, search_anilist
-from .adapters.igdb import fetch_igdb_detail, fetch_igdb_token, search_igdb
-from .adapters.kakao_books import fetch_kakao_detail, search_kakao_books
-from .adapters.national_library import fetch_national_library_detail, _national_library_items, search_national_library_korea
-from .adapters.open_library import fetch_open_library_detail, search_open_library
-from .adapters.tmdb import (
-    _tmdb_auth,
-    _tmdb_credentials,
-    _tmdb_get,
-    _tmdb_search_result,
-    fetch_tmdb_detail,
-    popular_tmdb,
-    search_tmdb,
-)
-from .adapters.yes24 import fetch_yes24_detail, search_yes24_books

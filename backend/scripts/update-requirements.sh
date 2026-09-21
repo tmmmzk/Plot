@@ -49,6 +49,13 @@ docker run --rm \
       --strip-extras \
       --output-file requirements-license-tools.txt \
       requirements-license-tools.in
+    /tmp/lock-tools/bin/pip-compile \
+      $PLOT_PIP_COMPILE_UPGRADE \
+      --quiet \
+      --generate-hashes \
+      --strip-extras \
+      --output-file requirements-test.txt \
+      requirements-test.in
 
     python -m venv /tmp/runtime
     /tmp/runtime/bin/pip install --quiet --require-hashes -r requirements.txt

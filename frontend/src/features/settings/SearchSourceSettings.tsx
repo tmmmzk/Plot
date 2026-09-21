@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getSearchSourceOptions, updatePreferences } from "../../api";
+import { getSearchSourceOptions } from "../../api/providers";
+import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { MediaType, UserPreferences } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
+import type { MediaType } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 
 const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
   movie: { anilist: "극장판 애니메이션" },
@@ -16,7 +19,7 @@ const sourceDescriptions: Partial<Record<MediaType, Record<string, string>>> = {
 export function SearchSourceSettings({ preferences }: { preferences: UserPreferences }) {
   const queryClient = useQueryClient();
   const optionsQuery = useQuery({
-    queryKey: ["search-source-options"],
+    queryKey: queryKeys.providers.searchSourceOptions,
     queryFn: ({ signal }) => getSearchSourceOptions(signal)
   });
   const mutation = useMutation({
@@ -25,8 +28,8 @@ export function SearchSourceSettings({ preferences }: { preferences: UserPrefere
       updatePreferences({ search_sources: { [category]: sources } })
     ),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(["preferences"], updated);
-      await queryClient.invalidateQueries({ queryKey: ["search"] });
+      queryClient.setQueryData(queryKeys.preferences, updated);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.providers.search });
     }
   });
 

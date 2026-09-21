@@ -1,0 +1,54 @@
+import type { DataImportResult, LoginResult, User } from "../types/auth";
+import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
+import { authenticateWithPasskey } from "../lib/passkeys";
+import { ApiError, apiFetch } from "./client";
+
+export function getMe(): Promise<User> { return apiFetch<User>("/api/auth/me"); }
+export function login(email: string, password: string): Promise<LoginResult> {
+  return apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+}
+export function completeTwoFactorLogin(code: string): Promise<User & { used_recovery_code: boolean }> {
+  return apiFetch("/api/auth/two-factor", { method: "POST", body: JSON.stringify({ code }) });
+}
+export async function loginWithPasskey(signal?: AbortSignal): Promise<User> {
+  const options = await apiFetch<Record<string, unknown>>("/api/auth/passkeys/login/options", { method: "POST", signal });
+  const credential = await authenticateWithPasskey(options, signal);
+  return apiFetch<User>("/api/auth/passkeys/login", { method: "POST", signal, body: JSON.stringify({ credential }) });
+}
+export function register(username: string, email: string, password: string): Promise<User> {
+  return apiFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ username, email, password }) });
+}
+export function logout(): Promise<{ ok: boolean }> { return apiFetch("/api/auth/logout", { method: "POST" }); }
+export function updateProfile(username: string, email: string): Promise<User> {
+  return apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ username, email }) });
+}
+export function uploadAvatar(file: File): Promise<UserPreferences> {
+  const body = new FormData(); body.append("file", file);
+  return apiFetch("/api/auth/avatar", { method: "POST", body });
+}
+export function deleteAvatar(): Promise<UserPreferences> { return apiFetch("/api/auth/avatar", { method: "DELETE" }); }
+export function uploadHomeBackground(file: File): Promise<UserPreferences> {
+  const body = new FormData(); body.append("file", file);
+  return apiFetch("/api/auth/home-background", { method: "POST", body });
+}
+export function deleteHomeBackground(): Promise<UserPreferences> { return apiFetch("/api/auth/home-background", { method: "DELETE" }); }
+export function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
+  return apiFetch("/api/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) });
+}
+export function getPreferences(): Promise<UserPreferences> { return apiFetch("/api/auth/preferences"); }
+export function updatePreferences(patch: UserPreferencesPatch): Promise<UserPreferences> {
+  return apiFetch("/api/auth/preferences", { method: "PATCH", body: JSON.stringify(patch) });
+}
+export async function exportUserData(): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try { response = await fetch("/api/auth/data/export", { credentials: "include" }); }
+  catch { throw new ApiError("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요", 0); }
+  if (!response.ok) throw new ApiError("데이터를 내보내지 못했습니다", response.status);
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "plot-backup.json";
+  return { blob: await response.blob(), filename };
+}
+export function importUserData(file: File): Promise<DataImportResult> {
+  const body = new FormData(); body.append("file", file);
+  return apiFetch("/api/auth/data/import", { method: "POST", body });
+}

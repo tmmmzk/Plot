@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
-from apps.media.images import (
+from apps.media.image_sources import (
     DownloadedImage,
     ImageFetchError,
     auth_poster_image_url,
@@ -17,10 +17,9 @@ from apps.media.images import (
     public_image_url,
 )
 from apps.providers.models import ProviderConfig
-from apps.providers.search import ProviderSearchResult, ProviderSearchResults
+from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import AuthPoster
-
 
 User = get_user_model()
 
@@ -308,7 +307,7 @@ class AuthPosterImageTests(TestCase):
         self.settings_override.disable()
         self.temporary_directory.cleanup()
 
-    @patch("apps.media.images._download_remote_image")
+    @patch("apps.media.image_storage._download_remote_image")
     def test_selected_poster_is_public_immutable_and_lazily_recovers_cache(self, download):
         download.return_value = DownloadedImage(
             content=b"cached-poster",
@@ -335,14 +334,14 @@ class AuthPosterImageTests(TestCase):
         accelerated = Client().get(path, HTTP_X_PLOT_IMAGE_ACCEL="1")
         self.assertTrue(accelerated["X-Accel-Redirect"].startswith("/_protected_images/permanent/auth-posters/"))
 
-    @patch("apps.media.images._download_remote_image")
+    @patch("apps.media.image_storage._download_remote_image")
     def test_unselected_revision_is_not_downloaded(self, download):
         response = Client().get(auth_poster_image_url("/not-selected.jpg"))
 
         self.assertEqual(response.status_code, 404)
         download.assert_not_called()
 
-    @patch("apps.media.images._download_remote_image")
+    @patch("apps.media.image_storage._download_remote_image")
     def test_selected_poster_promotes_matching_proxy_cache_without_redownload(self, download):
         download.return_value = DownloadedImage(
             content=b"preview-cache",

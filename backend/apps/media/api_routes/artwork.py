@@ -1,21 +1,19 @@
 import math
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from ninja import File, Schema, UploadedFile
+from ninja.errors import HttpError
+from ninja.security import django_auth
 from ninja.utils import check_csrf
 
-from ..api import (
-    HttpError,
-    ImageSourceError,
-    LibraryItemOut,
-    TrackingEntry,
-    UserMediaArtwork,
-    django_auth,
-    ensure_entry_artwork_point_color,
-    entry_payload,
-    get_object_or_404,
-    transaction,
-)
-from ..images import CUSTOM_ARTWORK_KINDS, prune_custom_artwork, store_custom_artwork
+from apps.media.api_schemas import LibraryItemOut
+from apps.media.artwork_service import ensure_entry_artwork_point_color
+from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
+from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
+from apps.media.models import TrackingEntry, UserMediaArtwork
+from apps.media.serializers import entry_payload
+
 from . import router
 
 

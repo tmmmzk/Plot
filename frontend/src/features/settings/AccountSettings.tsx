@@ -2,12 +2,16 @@ import { faCamera } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 
-import { ApiError, changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api";
+import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from "../../api/auth";
+import { ApiError } from "../../api/client";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 import { UserAvatar } from "../../components/layout/AppChrome";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import type { User, UserPreferences } from "../../types";
+import { useObjectUrl } from "../../components/artwork/imageProcessing";
+import type { User } from "../../types/auth";
+import type { UserPreferences } from "../../types/preferences";
 import { AvatarCropDialog } from "./AvatarCropDialog";
 import { SecurityReauthDialog } from "./security/SecurityReauthDialog";
 
@@ -30,7 +34,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   const [avatarError, setAvatarError] = useState("");
   const [avatarFile, setAvatarFile] = useState<File>();
   const [avatarUpdate, setAvatarUpdate] = useState<AvatarUpdate>({ kind: "keep" });
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
+  const avatarPreviewUrl = useObjectUrl(avatarUpdate.kind === "replace" ? avatarUpdate.file : undefined);
   const [profileReauthOpen, setProfileReauthOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const profileChanged = username.trim() !== user.username || email.trim() !== user.email;
@@ -51,8 +55,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
     },
     onSuccess: ({ updatedPreferences, updatedUser }) => {
       setProfileReauthOpen(false);
-      queryClient.setQueryData(["me"], updatedUser);
-      if (updatedPreferences) queryClient.setQueryData(["preferences"], updatedPreferences);
+      queryClient.setQueryData(queryKeys.app.user, updatedUser);
+      if (updatedPreferences) queryClient.setQueryData(queryKeys.preferences, updatedPreferences);
       setAvatarUpdate({ kind: "keep" });
       setAvatarError("");
     },
@@ -64,8 +68,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
       ) {
         setProfileReauthOpen(true);
       }
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
-      void queryClient.invalidateQueries({ queryKey: ["preferences"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.app.user });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.preferences });
     }
   });
   const passwordMutation = useMutation({
@@ -78,16 +82,6 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
   });
   useEffect(() => setUsername(user.username), [user.username]);
   useEffect(() => setEmail(user.email), [user.email]);
-  useEffect(() => {
-    if (avatarUpdate.kind !== "replace") {
-      setAvatarPreviewUrl("");
-      return;
-    }
-    const nextUrl = URL.createObjectURL(avatarUpdate.file);
-    setAvatarPreviewUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [avatarUpdate]);
-
   const submitProfile = (event: FormEvent) => {
     event.preventDefault();
     if (username.trim() && email.trim() && profileDraftChanged) profileMutation.mutate();

@@ -1,10 +1,11 @@
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api";
+import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api/library";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
-import { BackdropFocusStage } from "../../components/artwork/BackdropFocusStage";
+import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
+import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import {
   artworkConfig,
   artworkFocusCoordinate,
@@ -16,68 +17,64 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
-import type { LibraryItem } from "../../types";
+import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
+import { queryKeys } from "../../lib/queryKeys";
+import type { LibraryItem } from "../../types/library";
 
 type ArtworkKind = "poster" | "backdrop";
 type CropTarget = { file: File; kind: ArtworkKind };
 type FocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
+type EditorStage =
+  | { kind: "select" }
+  | { kind: "crop"; target: CropTarget }
+  | { kind: "focus"; target: FocusTarget; previous?: CropTarget };
 type ArtworkUpdate =
   | { kind: "keep" }
   | { kind: "remove" }
   | { kind: "replace"; file: File; focus?: ArtworkFocus }
   | { kind: "focus"; focus: ArtworkFocus };
 
-function useReplacementPreview(update: ArtworkUpdate) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    if (update.kind !== "replace") {
-      setUrl("");
-      return;
-    }
-    const nextUrl = URL.createObjectURL(update.file);
-    setUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [update]);
-  return url;
-}
-
 export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const [cropTarget, setCropTarget] = useState<CropTarget>();
-  const [focusTarget, setFocusTarget] = useState<FocusTarget>();
+  const [stage, setStage] = useState<EditorStage>({ kind: "select" });
   const [posterUpdate, setPosterUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
   const [backdropUpdate, setBackdropUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
   const [cropProcessing, setCropProcessing] = useState(false);
-  const posterReplacementUrl = useReplacementPreview(posterUpdate);
-  const backdropReplacementUrl = useReplacementPreview(backdropUpdate);
+  const posterReplacementUrl = useObjectUrl(posterUpdate.kind === "replace" ? posterUpdate.file : undefined);
+  const backdropReplacementUrl = useObjectUrl(backdropUpdate.kind === "replace" ? backdropUpdate.file : undefined);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      let updated = item;
+      const steps: SaveStep<LibraryItem, ArtworkKind>[] = [];
       if (posterUpdate.kind === "replace") {
-        updated = await uploadLibraryArtwork(item.id, "poster", posterUpdate.file);
+        steps.push({ key: "poster", run: () => uploadLibraryArtwork(item.id, "poster", posterUpdate.file) });
       } else if (posterUpdate.kind === "remove") {
-        updated = await deleteLibraryArtwork(item.id, "poster");
+        steps.push({ key: "poster", run: () => deleteLibraryArtwork(item.id, "poster") });
       }
       if (backdropUpdate.kind === "replace") {
-        updated = await uploadLibraryArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus);
+        steps.push({ key: "backdrop", run: () => uploadLibraryArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus) });
       } else if (backdropUpdate.kind === "remove") {
-        updated = await deleteLibraryArtwork(item.id, "backdrop");
+        steps.push({ key: "backdrop", run: () => deleteLibraryArtwork(item.id, "backdrop") });
       } else if (backdropUpdate.kind === "focus") {
-        updated = await updateLibraryBackdropFocus(item.id, backdropUpdate.focus);
+        steps.push({ key: "backdrop", run: () => updateLibraryBackdropFocus(item.id, backdropUpdate.focus) });
       }
-      return updated;
+      return runOrderedSave(item, steps);
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["library", item.id], updated);
+    onSuccess: ({ value: updated }) => {
+      queryClient.setQueryData(queryKeys.library.detail(item.id), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
       showToast("이미지 변경을 저장했습니다");
       onClose();
     },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ["library", item.id] });
+    onError: (error) => {
+      if (error instanceof PartialSaveError) {
+        queryClient.setQueryData(queryKeys.library.detail(item.id), error.savedValue);
+        if (error.completedSteps.includes("poster")) setPosterUpdate({ kind: "keep" });
+        if (error.completedSteps.includes("backdrop")) setBackdropUpdate({ kind: "keep" });
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.detail(item.id) });
       void invalidateTrackingQueries(queryClient, item.media_id);
     }
   });
@@ -91,20 +88,13 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
       setSelectionError(validationError);
       return;
     }
-    setFocusTarget(undefined);
-    setCropTarget({ file, kind });
+    setStage({ kind: "crop", target: { file, kind } });
   };
 
-  const cancelAdjustment = () => {
-    setCropTarget(undefined);
-    setFocusTarget(undefined);
-  };
+  const cancelAdjustment = () => setStage({ kind: "select" });
   const goBack = () => {
-    if (focusTarget) {
-      setFocusTarget(undefined);
-      return;
-    }
-    setCropTarget(undefined);
+    if (stage.kind === "focus" && stage.previous) setStage({ kind: "crop", target: stage.previous });
+    else setStage({ kind: "select" });
   };
   const currentBackdropFocus: ArtworkFocus = backdropUpdate.kind === "focus"
     ? backdropUpdate.focus
@@ -117,17 +107,19 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
           y: artworkFocusCoordinate(item.backdrop_focus_y)
         };
   const adjustExistingBackdrop = () => {
-    setFocusTarget(backdropUpdate.kind === "replace"
-      ? { file: backdropUpdate.file, initialFocus: currentBackdropFocus }
-      : { imageUrl: item.backdrop_url, initialFocus: currentBackdropFocus });
+    setStage({
+      kind: "focus",
+      target: backdropUpdate.kind === "replace"
+        ? { file: backdropUpdate.file, initialFocus: currentBackdropFocus }
+        : { imageUrl: item.backdrop_url, initialFocus: currentBackdropFocus }
+    });
   };
   const applyBackdropFocus = async (focus: ArtworkFocus) => {
-    if (!focusTarget) return;
-    setBackdropUpdate(focusTarget.file
-      ? { kind: "replace", file: focusTarget.file, focus }
+    if (stage.kind !== "focus") return;
+    setBackdropUpdate(stage.target.file
+      ? { kind: "replace", file: stage.target.file, focus }
       : { kind: "focus", focus });
-    setCropTarget(undefined);
-    setFocusTarget(undefined);
+    setStage({ kind: "select" });
   };
   const posterUrl = posterUpdate.kind === "replace"
     ? posterReplacementUrl
@@ -142,44 +134,44 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
     || backdropUpdate.kind === "keep" && item.has_custom_backdrop;
   const changed = posterUpdate.kind !== "keep" || backdropUpdate.kind !== "keep";
   const busy = cropProcessing || saveMutation.isPending;
-  const title = focusTarget
+  const title = stage.kind === "focus"
     ? "배경 위치 조정"
-    : cropTarget ? `${artworkConfig[cropTarget.kind].label} 자르기` : "이미지 변경";
+    : stage.kind === "crop" ? `${artworkConfig[stage.target.kind].label} 자르기` : "이미지 변경";
 
   return (
     <DialogFrame
       className="mediaArtworkDialog"
       closeDisabled={busy}
-      onBack={focusTarget || cropTarget ? goBack : undefined}
+      onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
       title={title}
     >
-      {focusTarget ? (
-        <BackdropFocusStage
+      {stage.kind === "focus" ? (
+        <ArtworkFocusStage
           busy={false}
-          file={focusTarget.file}
-          imageUrl={focusTarget.imageUrl}
-          initialFocus={focusTarget.initialFocus}
+          file={stage.target.file}
+          imageUrl={stage.target.imageUrl}
+          initialFocus={stage.target.initialFocus}
           saveLabel="변경 적용"
           onCancel={cancelAdjustment}
           onSave={applyBackdropFocus}
         />
-      ) : cropTarget ? (
+      ) : stage.kind === "crop" ? (
         <ArtworkCropStage
-          file={cropTarget.file}
-          kind={cropTarget.kind}
-          saveLabel={cropTarget.kind === "backdrop" ? "다음" : "변경 적용"}
+          file={stage.target.file}
+          kind={stage.target.kind}
+          saveLabel={stage.target.kind === "backdrop" ? "다음" : "변경 적용"}
           saving={false}
-          savingLabel={cropTarget.kind === "backdrop" ? "이미지 준비 중" : undefined}
+          savingLabel={stage.target.kind === "backdrop" ? "이미지 준비 중" : undefined}
           onProcessingChange={setCropProcessing}
           onCancel={cancelAdjustment}
           onSave={async (file) => {
-            if (cropTarget.kind === "backdrop") {
-              setFocusTarget({ file, initialFocus: defaultArtworkFocus });
+            if (stage.target.kind === "backdrop") {
+              setStage({ kind: "focus", target: { file, initialFocus: defaultArtworkFocus }, previous: stage.target });
               return;
             }
             setPosterUpdate({ kind: "replace", file });
-            setCropTarget(undefined);
+            setStage({ kind: "select" });
           }}
         />
       ) : (
@@ -207,7 +199,11 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
             />
           </div>
           {(selectionError || saveMutation.error) && (
-            <Notice state="error">{selectionError || saveMutation.error?.message}</Notice>
+            <Notice state="error">{selectionError || (
+              saveMutation.error instanceof PartialSaveError && saveMutation.error.completedSteps.length
+                ? `일부 이미지는 저장했습니다. 남은 변경만 다시 저장해 주세요. (${saveMutation.error.message})`
+                : saveMutation.error?.message
+            )}</Notice>
           )}
           <div className="dialogActions">
             <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>

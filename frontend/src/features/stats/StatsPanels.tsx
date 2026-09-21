@@ -1,8 +1,10 @@
 import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/media";
-import type { LibrarySummary, UserPreferences } from "../../types";
+import { OverflowText } from "../../components/ui";
+import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
+import type { LibrarySummary } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
@@ -147,7 +149,7 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
           <Poster item={item} />
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
-              <strong title={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</strong>
+              <OverflowText as="strong" tooltip={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</OverflowText>
               {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
             </div>
             <span>{getMediaTypeLabel(item.library_category || item.media_type)}</span>

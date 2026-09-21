@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
+const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 
 const libraryItem = (id, score = null) => ({
   id, score, title: `Library ${id}`, poster_url: `/images/media/${id}/poster/revision`,
@@ -33,7 +34,8 @@ function harness(items = []) {
   const { NotFoundScreen } = loadSource('src/features/errors/NotFoundScreen.tsx', {}, {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tanstack/react-query': { useQuery: (options) => { query = options; return { data: { items } }; } },
-    '../../lib/media': { emptyMediaMetadata: {} },
+    '../../lib/mediaDefinitions': { emptyMediaMetadata: {} },
+    '../../lib/queryKeys': { queryKeys },
   });
   function walk(node, out = []) {
     if (Array.isArray(node)) node.forEach((child) => walk(child, out));

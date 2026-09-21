@@ -3,8 +3,9 @@ import { type FormEvent, useState } from "react";
 
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } from "../../../api/security";
-import type { SecurityStatus } from "../../../types";
+import type { SecurityStatus } from "../../../types/auth";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../../components/ui";
+import { queryKeys } from "../../../lib/queryKeys";
 
 type ReauthMethod = "credentials" | "passkey";
 
@@ -20,7 +21,7 @@ export function SecurityReauthDialog({
   username: string;
 }) {
   const queryClient = useQueryClient();
-  const securityQuery = useQuery({ queryKey: ["security"], queryFn: getSecurityStatus });
+  const securityQuery = useQuery({ queryKey: queryKeys.security, queryFn: getSecurityStatus });
   const [method, setMethod] = useState<ReauthMethod>("credentials");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -31,7 +32,7 @@ export function SecurityReauthDialog({
       ? enterSecuritySudo({ current_password: password, code: status?.totp_enabled ? code : undefined })
       : enterSecuritySudoWithPasskey(),
     onSuccess: (updated) => {
-      queryClient.setQueryData<SecurityStatus>(["security"], updated);
+      queryClient.setQueryData<SecurityStatus>(queryKeys.security, updated);
       onAuthenticated();
     }
   });

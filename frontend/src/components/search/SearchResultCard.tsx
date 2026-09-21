@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-import { getMediaTypeLabel } from "../../lib/media";
-import type { SearchResult } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import type { SearchResult } from "../../types/media";
+import { OverflowText, Tooltip } from "../ui";
 
 export function SearchResultCard({
   action,
@@ -25,7 +26,7 @@ export function SearchResultCard({
   return (
     <article className={`searchCard${layout === "rail" ? " is-rail" : ""}`}>
       <button
-        aria-label={`${result.title} 상세 보기`}
+        aria-label={[`${result.title} 상세 보기`, summaryTitle || summary].filter(Boolean).join(" · ")}
         className="searchPoster"
         onClick={onOpen}
         type="button"
@@ -38,12 +39,13 @@ export function SearchResultCard({
       <button
         className={`searchResultTitle${titleLines === 2 ? " is-multiline" : ""}`}
         onClick={onOpen}
-        title={result.title}
         type="button"
       >
-        <span>{result.title}</span>
+        <OverflowText focusParent lines={titleLines} tooltip={result.title}>{result.title}</OverflowText>
       </button>
-      <span className="searchResultSummary" title={summaryTitle ?? summary}>{summary}</span>
+      <Tooltip announce={false} content={summaryTitle || summary} disabled={!summaryTitle && !summary}>
+        {(triggerProps) => <span {...triggerProps} className="searchResultSummary">{summary}</span>}
+      </Tooltip>
       {action}
     </article>
   );

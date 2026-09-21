@@ -4,13 +4,15 @@ import { faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api";
+import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api/library";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
-import { dateTime } from "../../lib/media";
+import { dateTime } from "../../lib/format";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent, UserPreferences } from "../../types";
-import { ActionButton, IconButton, Notice } from "../../components/ui";
+import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
+import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
+import { queryKeys } from "../../lib/queryKeys";
 
 export function EpisodeWatchDialog({
   entryId,
@@ -88,7 +90,7 @@ export function EpisodeWatchDialog({
       <div className="episodeWatchMediaSummary">
         {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className="episodeWatchImagePlaceholder">E{episode.number}</span>}
         <div>
-          <strong>{episode.title}</strong>
+          <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
           <span>시즌 {seasonNumber} · 에피소드 {episode.number}</span>
           <em>시청 {watches.length}회</em>
         </div>
@@ -234,9 +236,9 @@ export function ActivityHistoryDialog({
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(["media-events", item.media_id], (current) => current?.filter((event) => event.id !== eventId));
-      void queryClient.invalidateQueries({ queryKey: ["stats-activity"] });
-      void queryClient.invalidateQueries({ queryKey: ["timeline"] });
+      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.media_id), (current) => current?.filter((event) => event.id !== eventId));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
     }
   });

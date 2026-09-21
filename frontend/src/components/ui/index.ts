@@ -3,6 +3,7 @@ export { FormField } from "./FormField";
 export { IconButton } from "./IconButton";
 export { BackgroundRefreshIndicator, LoadingSpinner } from "./LoadingSpinner";
 export { Notice } from "./Notice";
+export { OverflowText } from "./OverflowText";
 export { PageHeading } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
 export { SegmentedControl } from "./SegmentedControl";
@@ -22,3 +23,4 @@ export {
   StructureSkeleton
 } from "./Skeleton";
 export { Switch } from "./Switch";
+export { Tooltip } from "./Tooltip";

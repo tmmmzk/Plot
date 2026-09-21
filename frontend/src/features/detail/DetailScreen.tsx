@@ -1,25 +1,24 @@
-import { seasonOverview } from "./seasonOverview";
 import { CharacterSection } from "./CharacterSection";
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
-import { getLibraryItem, listMediaEvents, listMediaTrackings, refreshLibraryItem } from "../../api";
-import { getStatusLabel, isRefreshableProvider, relatedToSearchResult, sortTrackingEntries } from "../../lib/media";
+import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getStatusLabel, isRefreshableProvider, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
-import { TrackingEditDialog, type TVSeasonTrackingOption } from "../tracking/TrackingDialogs";
+import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
-import { useToast } from "../../components/feedback/Toast";
-import type { LibraryItem, RelatedMedia, SearchResult, UserPreferences } from "../../types";
+import type { LibraryItem } from "../../types/library";
+import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
-import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { AddToListDialog } from "../lists/AddToListDialog";
+import { createLibraryDetailModel } from "./detailModels";
+import { useLibraryDetailData } from "./useDetailData";
 
 export function DetailScreen({
   entryId,
@@ -36,8 +35,6 @@ export function DetailScreen({
   onSeasonChanged: (season?: string, preserveScroll?: boolean) => void;
   preferences: UserPreferences;
 }) {
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
@@ -47,10 +44,6 @@ export function DetailScreen({
   const [addingToList, setAddingToList] = useState(false);
   const openRelated = (related: RelatedMedia, provider: string) =>
     onOpenCatalog(relatedToSearchResult(related, provider));
-  const itemQuery = useQuery({
-    queryKey: ["library", entryId],
-    queryFn: ({ signal }) => getLibraryItem(entryId, signal)
-  });
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
     setEditingFocus(focus);
     setEditingEntry(entry);
@@ -59,34 +52,17 @@ export function DetailScreen({
     setEditingEntry(null);
     setEditingFocus(null);
   };
-  const trackingsQuery = useQuery({
-    queryKey: ["media-trackings", itemQuery.data?.media_id],
-    queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
-    enabled: !!itemQuery.data
-  });
-  const eventsQuery = useQuery({
-    queryKey: ["media-events", itemQuery.data?.media_id],
-    queryFn: ({ signal }) => listMediaEvents(itemQuery.data!.media_id, 100, signal),
-    enabled: !!itemQuery.data && activityOpen
-  });
   const {
     baseQuery: baseStructureQuery,
+    eventsQuery,
     groupQuery: seasonStructureQuery,
+    itemQuery,
+    refreshMutation,
     requestedQuery: requestedStructure,
     selectedGroup: effectiveGroup,
-    structure
-  } = useLibraryDetailStructure(entryId, itemQuery.data, initialSeason);
-  const refreshMutation = useMutation({
-    mutationFn: () => refreshLibraryItem(entryId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["library", entryId], updated);
-      void invalidateTrackingQueries(queryClient, updated.media_id);
-      queryClient.invalidateQueries({ queryKey: ["media-structure", updated.media_id] });
-      queryClient.invalidateQueries({ queryKey: ["media-structures"] });
-      showToast("작품 정보를 새로고침했습니다");
-    },
-    onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")
-  });
+    structure,
+    trackingsQuery
+  } = useLibraryDetailData(entryId, initialSeason, activityOpen);
 
   useEffect(() => {
     setActivityOpen(false);
@@ -96,47 +72,6 @@ export function DetailScreen({
   const requestedSeasonNumber =
     initialSeason !== undefined && /^\d+$/.test(initialSeason) ? Number(initialSeason) : null;
   const isSeasonDetail = item?.media_type === "tv" && requestedSeasonNumber !== null;
-  const related = useMemo(() => {
-    if (!item) {
-      return [];
-    }
-    const all = trackingsQuery.data ?? [];
-    const entries = all.filter(
-      (entry) =>
-        entry.media_id === item.media_id && entry.season_number === (isSeasonDetail ? requestedSeasonNumber : null)
-    );
-    if (!isSeasonDetail && !entries.some((entry) => entry.id === item.id)) {
-      entries.push(item);
-    }
-    return sortTrackingEntries(entries);
-  }, [isSeasonDetail, item, requestedSeasonNumber, trackingsQuery.data]);
-  const tvSeasonTrackingByParent = useMemo(() => {
-    const byParent = new Map<number, LibraryItem>();
-    if (isSeasonDetail) return byParent;
-    for (const entry of trackingsQuery.data ?? []) {
-      if (entry.season_number !== null && entry.parent_entry_id !== null) {
-        byParent.set(entry.parent_entry_id, entry);
-      }
-    }
-    return byParent;
-  }, [isSeasonDetail, trackingsQuery.data]);
-  const tvSeasonOptions = useMemo<TVSeasonTrackingOption[]>(() => {
-    if (!item || item.media_type !== "tv" || isSeasonDetail || !structure) return [];
-    const trackings = trackingsQuery.data ?? [];
-    return structure.groups
-      .filter((group): group is typeof group & { number: number } => (group.number ?? 0) > 0)
-      .sort((a, b) => a.number - b.number)
-      .map((group) => ({
-        number: group.number,
-        title: group.title || `시즌 ${group.number}`,
-        total: group.item_count,
-        nextPlaythrough:
-          Math.max(
-            0,
-            ...trackings.filter((entry) => entry.season_number === group.number).map((entry) => entry.playthrough)
-          ) + 1
-      }));
-  }, [isSeasonDetail, item, structure, trackingsQuery.data]);
 
   if (itemQuery.isLoading) {
     return <DetailSkeleton />;
@@ -150,7 +85,6 @@ export function DetailScreen({
     );
   }
 
-  const latest = related[0] ?? null;
   if (isSeasonDetail && !requestedStructure.data) {
     if (requestedStructure.isError) {
       return (
@@ -180,31 +114,27 @@ export function DetailScreen({
       </section>
     );
   }
-  const selectedSeason = isSeasonDetail ? structure?.groups.find((group) => group.id === effectiveGroup) : undefined;
-  const seasonMetadataLoading = isSeasonDetail && baseStructureQuery.isLoading && !selectedSeason;
-  const selectedOverview = isSeasonDetail
-    ? seasonOverview(item.title, item.poster_url, item, requestedSeasonNumber, selectedSeason)
-    : undefined;
-  const seasonMetadata: LibraryItem = selectedOverview
-    ? {
-        ...item,
-        ...selectedOverview.metadata,
-        title: selectedOverview.title,
-        poster_url: selectedOverview.posterUrl,
-        release_year: selectedOverview.year,
-        total: selectedOverview.total,
-        season_number: requestedSeasonNumber,
-        season_title: selectedSeason?.title || `시즌 ${requestedSeasonNumber}`,
-        season_poster_url: selectedSeason?.poster_url || ""
-      }
-    : item;
-  const isGame = item.media_type === "game" || item.media_type === "boardgame";
-  const visibleRecords = isGame ? (latest ? [latest] : []) : related;
+  const model = createLibraryDetailModel({
+    baseStructureLoading: baseStructureQuery.isLoading,
+    effectiveGroup,
+    events: eventsQuery.data ?? [],
+    initialSeason,
+    item,
+    structure,
+    trackings: trackingsQuery.data ?? []
+  });
+  const {
+    characters,
+    displayItem: seasonMetadata,
+    isGame,
+    latest,
+    seasonMetadataLoading,
+    seasonOptions: tvSeasonOptions,
+    seasonTrackingByParent: tvSeasonTrackingByParent,
+    visibleEvents,
+    visibleRecords
+  } = model;
   const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item);
-  const characters = item.characters ?? [];
-  const visibleEvents = (eventsQuery.data ?? []).filter((event) =>
-    related.some((entry) => entry.id === event.entry_id)
-  );
   const handleDeleted = (deletedIds: number[]) => {
     if (!deletedIds.includes(entryId)) return;
     const remaining = sortTrackingEntries(

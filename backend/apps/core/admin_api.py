@@ -14,36 +14,29 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from apps.media.images import (
+from apps.media.image_sources import (
     ImageCacheError,
     ImageFetchError,
     ImageSourceError,
     auth_poster_image_url,
     auth_poster_revision,
     auth_poster_source_url,
-    cache_auth_poster,
-    prune_auth_poster_cache,
     public_image_url,
 )
+from apps.media.image_storage import cache_auth_poster, prune_auth_poster_cache
+from apps.providers.credentials import missing_required_credentials
 from apps.providers.models import ProviderConfig
-from apps.providers.search import (
-    ProviderSearchError,
-    missing_required_credentials,
-    normalize_search_query,
-    popular_tmdb_cached,
-    search_provider_cached,
-)
+from apps.providers.parsing import normalize_search_query
+from apps.providers.search import popular_tmdb_cached, search_provider_cached
+from apps.providers.types import ProviderSearchError
 
-from .api import (
+from .api_common import email_is_taken, normalize_email, require_csrf
+from .login_service import (
     clear_failed_logins,
-    email_is_taken,
     login_is_limited,
-    normalize_email,
     record_failed_login,
-    require_csrf,
 )
-from .models import AuthPoster, UserSecurity
-
+from .models import AuthPoster, UserPreferences, UserSecurity
 
 router = Router(tags=["admin"])
 User = get_user_model()
@@ -404,6 +397,7 @@ def create_managed_user(request, payload: ManagedUserCreateIn):
                 is_staff=payload.role == "admin",
                 is_superuser=False,
             )
+            UserPreferences.objects.create(user=user)
     except IntegrityError as exc:
         raise HttpError(409, "이미 사용 중인 사용자 이름 또는 이메일입니다") from exc
 

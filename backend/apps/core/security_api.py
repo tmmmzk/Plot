@@ -29,13 +29,12 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from .api import (
+from .api_common import require_csrf, user_payload
+from .login_service import (
     clear_failed_logins,
     login_attempt_key,
     login_is_limited,
     record_failed_login,
-    require_csrf,
-    user_payload,
 )
 from .models import PasskeyCredential, UserSecurity, get_user_security
 from .security import (

@@ -3,71 +3,130 @@ const requestTimeoutMs = 30_000;
 
 export class ApiError extends Error {
   status: number;
+  fields?: Record<string, string[]>;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, fields?: Record<string, string[]>) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fields = fields;
   }
 }
+
 function getCookie(name: string): string {
-  const value = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith(`${name}=`));
+  const value = document.cookie.split("; ").find((item) => item.startsWith(`${name}=`));
   return value ? decodeURIComponent(value.split("=")[1]) : "";
 }
 
-let csrfRequest: Promise<void> | undefined;
+function isAbortError(error: unknown) {
+  return error instanceof Error && error.name === "AbortError";
+}
 
-async function ensureCsrf(): Promise<void> {
-  if (getCookie("csrftoken")) return;
-  if (!csrfRequest) {
-    csrfRequest = (async () => {
-      const response = await fetch("/api/auth/csrf", { credentials: "include" });
-      if (!response.ok || !getCookie("csrftoken")) {
-        throw new ApiError("보안 토큰을 준비하지 못했습니다", response.status);
-      }
-    })().finally(() => { csrfRequest = undefined; });
+function validationFields(value: unknown): Record<string, string[]> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const fields: Record<string, string[]> = {};
+  for (const [key, messages] of Object.entries(value)) {
+    const normalized = (Array.isArray(messages) ? messages : [messages])
+      .map((message) => typeof message === "string" ? message.trim() : "")
+      .filter(Boolean);
+    if (normalized.length) fields[key] = normalized;
   }
-  return csrfRequest;
+  return Object.keys(fields).length ? fields : undefined;
+}
+
+function errorPayload(payload: unknown): { fields?: Record<string, string[]>; message?: string } {
+  if (!payload || typeof payload !== "object") return {};
+  const detail = (payload as { detail?: unknown }).detail;
+  if (typeof detail === "string" && detail.trim()) return { message: detail.trim() };
+  if (Array.isArray(detail)) {
+    const fields: Record<string, string[]> = {};
+    for (const issue of detail) {
+      if (!issue || typeof issue !== "object") continue;
+      const location = (issue as { loc?: unknown }).loc;
+      const message = (issue as { msg?: unknown }).msg;
+      if (typeof message !== "string" || !message.trim()) continue;
+      const field = Array.isArray(location)
+        ? location.filter((part) => part !== "body").map(String).join(".") || "request"
+        : "request";
+      fields[field] = [...(fields[field] ?? []), message.trim()];
+    }
+    if (Object.keys(fields).length) return { fields, message: Object.values(fields).flat().join(" ") };
+  }
+  const fields = validationFields((payload as { errors?: unknown }).errors) ?? validationFields(payload);
+  return fields ? { fields, message: Object.values(fields).flat().join(" ") } : {};
+}
+
+async function ensureCsrf(signal: AbortSignal): Promise<void> {
+  if (getCookie("csrftoken")) return;
+  const response = await fetch("/api/auth/csrf", { credentials: "include", signal });
+  if (!response.ok || !getCookie("csrftoken")) {
+    throw new ApiError("보안 토큰을 준비하지 못했습니다", response.status);
+  }
+}
+
+async function responseText(response: Response) {
+  try {
+    return await response.text();
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw new ApiError("서버 응답을 읽지 못했습니다", response.status);
+  }
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = requestTimeoutMs): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
-
-  if (unsafeMethods.has(method)) {
-    await ensureCsrf();
-    headers.set("X-CSRFToken", getCookie("csrftoken"));
-  }
-
-  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
   const requestController = new AbortController();
   let timedOut = false;
-  const abortFromCaller = () => requestController.abort(options.signal?.reason);
-  if (options.signal?.aborted) {
-    abortFromCaller();
-  } else {
-    options.signal?.addEventListener("abort", abortFromCaller, { once: true });
-  }
+  // Keep caller cancellation recognizable even when its reason is not an AbortError.
+  const abortFromCaller = () => requestController.abort();
+  if (options.signal?.aborted) abortFromCaller();
+  else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
   const timeout = window.setTimeout(() => {
     timedOut = true;
     requestController.abort();
   }, timeoutMs);
-  let response: Response;
+
   try {
-    response = await fetch(path, {
-      ...options,
-      method,
-      headers,
-      signal: requestController.signal,
-      credentials: "include"
+    if (unsafeMethods.has(method)) {
+      await ensureCsrf(requestController.signal);
+      headers.set("X-CSRFToken", getCookie("csrftoken"));
+    }
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    const response = await fetch(path, {
+      ...options, method, headers, signal: requestController.signal, credentials: "include"
     });
+    const text = response.status === 204 ? "" : await responseText(response);
+
+    if (!response.ok) {
+      const looksLikeHtml = /<(?:!doctype|html|head|body)\b/i.test(text);
+      let parsed: unknown;
+      if (text && !looksLikeHtml) {
+        try { parsed = JSON.parse(text); } catch { /* Plain-text errors are handled below. */ }
+      }
+      const parsedError = errorPayload(parsed);
+      const isHostRejection = response.status === 400 && looksLikeHtml && /disallowedhost|invalid http_host/i.test(text);
+      const fallback = response.status >= 500
+        ? "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+        : isHostRejection
+          ? "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요"
+          : response.status === 400 ? "요청 내용을 확인해 주세요" : `${response.status} ${response.statusText}`;
+      const message = parsedError.message
+        ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
+      throw new ApiError(message, response.status, parsedError.fields);
+    }
+
+    if (!text.trim()) return undefined as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new ApiError("서버 응답 형식이 올바르지 않습니다", response.status);
+    }
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
+    if (error instanceof ApiError) throw error;
+    if (isAbortError(error)) {
       if (options.signal?.aborted && !timedOut) throw error;
       throw new ApiError("요청 시간이 초과되었습니다", 408);
     }
@@ -76,29 +135,4 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
     window.clearTimeout(timeout);
     options.signal?.removeEventListener("abort", abortFromCaller);
   }
-
-  if (!response.ok) {
-    let message = response.status >= 500
-      ? "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요"
-      : response.status === 400
-        ? "서버가 이 접속 주소를 허용하지 않았습니다. 서버의 호스트 설정을 확인해 주세요"
-        : `${response.status} ${response.statusText}`;
-    const text = await response.text();
-    try {
-      const payload = JSON.parse(text);
-      if (typeof payload.detail === "string" && payload.detail.trim()) {
-        message = payload.detail;
-      }
-    } catch {
-      const looksLikeHtml = /<(?:!doctype|html|head|body)\b/i.test(text);
-      if (text && !looksLikeHtml && text.length <= 500) message = text;
-    }
-    throw new ApiError(message, response.status);
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json() as Promise<T>;
 }

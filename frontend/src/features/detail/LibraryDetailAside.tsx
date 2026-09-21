@@ -1,36 +1,30 @@
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
-import { FactsSkeleton } from "../../components/ui";
+import { FactsSkeleton, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { formatDate, getDetailRows, providerNames } from "../../lib/media";
-import type { LibraryItem, NextRelease, UserPreferences } from "../../types";
-
-function formatNextReleaseTime(nextRelease: NextRelease, preferences: UserPreferences) {
-  const date = new Date(nextRelease.airs_at);
-  if (Number.isNaN(date.getTime())) return nextRelease.airs_at;
-  const dateText = formatDate(nextRelease.airs_at, preferences);
-  if (nextRelease.precision === "date") return dateText;
-  const timeText = new Intl.DateTimeFormat(preferences.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-  }).format(date);
-  return `${dateText} ${timeText}`;
-}
+import { providerNames } from "../../lib/mediaDefinitions";
+import { getDetailRows } from "./detailMetadata";
+import { formatNextRelease } from "../../lib/nextRelease";
+import type { LibraryItem, NextRelease } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
   const episode =
     nextRelease.season_number === null
       ? `에피소드 ${nextRelease.episode_number}`
       : `시즌 ${nextRelease.season_number} · 에피소드 ${nextRelease.episode_number}`;
+  const schedule = formatNextRelease(nextRelease, preferences);
   return (
-    <section aria-label="방영 중" className="factsSection detailSection nextReleaseSection">
-      <div className="detailSectionHeading">
-        <h2>방영 중</h2>
-      </div>
+    <section aria-label="다음 방영" className="factsSection detailSection nextReleaseSection">
       <div className="nextReleaseContent">
         <strong>{episode}</strong>
-        <time dateTime={nextRelease.airs_at}>{formatNextReleaseTime(nextRelease, preferences)}</time>
+        <Tooltip content={schedule?.exact ?? nextRelease.airs_at}>
+          {(triggerProps) => (
+            <time {...triggerProps} dateTime={nextRelease.airs_at} tabIndex={0}>
+              {schedule?.relative ?? nextRelease.airs_at}
+            </time>
+          )}
+        </Tooltip>
       </div>
     </section>
   );

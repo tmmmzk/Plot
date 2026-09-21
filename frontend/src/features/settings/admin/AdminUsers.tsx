@@ -8,11 +8,12 @@ import {
   listManagedUsers,
   resetManagedUserPassword,
   updateManagedUser
-} from "../../../api";
+} from "../../../api/admin";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { useToast } from "../../../components/feedback/Toast";
-import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types";
-import { ActionButton, FormField, ManagedUsersSkeleton, Notice, SettingsSection, Switch } from "../../../components/ui";
+import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
+import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
+import { queryKeys } from "../../../lib/queryKeys";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
   owner: "소유자",
@@ -64,12 +65,12 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   const { showToast } = useToast();
   const [creating, setCreating] = useState(false);
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
-  const usersQuery = useQuery({ queryKey: ["managed-users"], queryFn: listManagedUsers });
+  const usersQuery = useQuery({ queryKey: queryKeys.managedUsers, queryFn: listManagedUsers });
 
   const createMutation = useMutation({
     mutationFn: createManagedUser,
     onSuccess: (created) => {
-      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers([...(users ?? []), created]));
+      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers([...(users ?? []), created]));
       setCreating(false);
       showToast(`${created.username} 계정을 만들었습니다`);
     }
@@ -77,7 +78,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   const updateMutation = useMutation({
     mutationFn: ({ userId, patch }: { userId: number; patch: ManagedUserUpdate }) => updateManagedUser(userId, patch),
     onSuccess: (updated) => {
-      queryClient.setQueryData<ManagedUser[]>(["managed-users"], (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
+      queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
       setSelectedUser(null);
       showToast(`${updated.username} 계정 설정을 변경했습니다`);
     }
@@ -127,12 +128,12 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
                   <ManagedUserAvatar target={target} />
                   <div className="managedUserIdentity">
                     <div className="managedUserNameLine">
-                      <strong>{target.username}</strong>
+                      <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
                       <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
                       {!target.is_active && <span className="managedUserBadge state-inactive">비활성</span>}
                     </div>
-                    <span>{target.email}</span>
-                    <small>최근 로그인 · {formatManagedUserTime(target.last_login)}</small>
+                    <OverflowText tooltip={target.email}>{target.email}</OverflowText>
+                    <OverflowText as="small" tooltip={`최근 로그인 · ${formatManagedUserTime(target.last_login)}`}>최근 로그인 · {formatManagedUserTime(target.last_login)}</OverflowText>
                   </div>
                   {manageable ? (
                     <ActionButton aria-label={`${target.username} 계정 관리`} onClick={() => openManage(target)} size="compact" variant="raised">
@@ -348,8 +349,8 @@ function ManagedUserEditForm({
       <div className="managedUserDialogIdentity">
         <ManagedUserAvatar target={target} />
         <div>
-          <strong>{target.username}</strong>
-          <span>{target.email}</span>
+          <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
+          <OverflowText tooltip={target.email}>{target.email}</OverflowText>
         </div>
         <div className="managedUserDialogBadges">
           <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>

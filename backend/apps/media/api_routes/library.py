@@ -1,45 +1,53 @@
-from .. import api as media_api
-from ..api import (
-    ALLOWED_MEDIA_TYPES,
-    AddLibraryItemIn,
-    Any,
-    Http404,
-    HttpError,
+from typing import Any
+
+import httpx
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+import apps.providers.search as providers_search
+from apps.media import metadata
+from apps.media.api_schemas import (
     LibraryItemOut,
     LibraryStructuresOut,
     LibrarySummaryOut,
-    MediaItem,
     MediaStructureOut,
-    MediaStructureSnapshot,
-    ProviderSearchError,
-    TrackingEntry,
-    canonical_total,
-    create_initial_tv_season,
-    create_tracking_entry,
-    django_auth,
+)
+from apps.media.artwork_service import (
     ensure_entry_artwork_point_color,
-    empty_structure,
-    entry_payload,
-    get_object_or_404,
-    get_or_refresh_structure,
-    httpx,
-    library_summary_payload,
-    metadata_from_media,
-    next_release_payload_map,
-    normalize_progress,
-    promote_media_images,
-    public_image_payload,
-    record_change_events,
-    refresh_structure_snapshot,
-    structure_payload,
-    summary_metadata_from_media,
-    sync_entry_total,
-    tracking_snapshot,
-    transaction,
-    update_media_from_detail,
-    upsert_media_from_add_payload,
     user_artwork_map,
 )
+from apps.media.image_sources import public_image_payload
+from apps.media.image_storage import promote_media_images
+from apps.media.library_service import sync_entry_total, upsert_media_from_add_payload, validate_add_payload
+from apps.media.metadata import (
+    metadata_from_media,
+    summary_metadata_from_media,
+    update_media_from_detail,
+)
+from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from apps.media.serializers import (
+    entry_payload,
+    library_summary_payload,
+    next_release_payload_map,
+    structure_payload,
+)
+from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
+from apps.media.tracking import (
+    create_initial_tv_season,
+    create_tracking_entry,
+    normalize_progress,
+    record_change_events,
+    tracking_snapshot,
+)
+from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.providers.normalization import canonical_total
+from apps.providers.structure import empty_structure
+from apps.providers.types import ProviderSearchError
+
 from . import router
 
 
@@ -104,7 +112,7 @@ def library_structures(request, entry_ids: str):
 
 @router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
 def library_detail_by_slug(request, media_type: str, slug: str):
-    if media_type not in ALLOWED_MEDIA_TYPES:
+    if media_type not in MediaItem.MediaType.values:
         raise HttpError(404, "Library item not found")
     entry = (
         TrackingEntry.objects.select_related("media")
@@ -119,7 +127,7 @@ def library_detail_by_slug(request, media_type: str, slug: str):
     )
     if entry is None:
         raise Http404("Library item not found")
-    media_api.enrich_media_for_detail(entry.media)
+    metadata.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
     artwork = ensure_entry_artwork_point_color(entry)
     return entry_payload(entry, artwork)
@@ -132,7 +140,7 @@ def library_detail(request, entry_id: int):
         id=entry_id,
         user=request.user,
     )
-    media_api.enrich_media_for_detail(entry.media)
+    metadata.enrich_media_for_detail(entry.media)
     sync_entry_total(entry)
     artwork = ensure_entry_artwork_point_color(entry)
     return entry_payload(entry, artwork)
@@ -151,17 +159,16 @@ def library_structure(request, entry_id: int, group: str = ""):
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
 
 
-@transaction.atomic
 def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
+        TrackingEntry.objects.select_related("media"),
         id=entry_id,
         user=request.user,
     )
     media = entry.media
-    previous_total = canonical_total(media.media_type, metadata_from_media(media))
+    observed_media_updated_at = media.updated_at
     try:
-        detail = media_api.fetch_provider_detail(
+        detail = providers_search.fetch_provider_detail(
             media.primary_provider,
             media.primary_provider_id,
             media.media_type,
@@ -171,32 +178,48 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
     if not detail:
         raise HttpError(400, "이 제공자는 작품 정보 새로 고침을 지원하지 않습니다")
-    update_media_from_detail(media, detail)
     try:
-        refresh_structure_snapshot(media, clear_group_snapshots=True)
+        structure = fetch_structure(
+            media,
+            cache_revision=f"refresh:{timezone.now().isoformat()}",
+        )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 구조 정보를 새로 받아오지 못했습니다") from exc
-    next_total = canonical_total(media.media_type, metadata_from_media(media))
-    if next_total is not None:
-        user_entries = TrackingEntry.objects.select_for_update().filter(
+
+    with transaction.atomic():
+        entry = get_object_or_404(
+            TrackingEntry.objects.select_for_update().select_related("media"),
+            id=entry_id,
             user=request.user,
-            media=media,
-            season_number__isnull=True,
         )
-        for user_entry in user_entries:
-            if user_entry.total is not None and user_entry.total != previous_total:
-                continue
-            before = tracking_snapshot(user_entry)
-            user_entry.total = next_total
-            user_entry.progress = (
-                next_total
-                if user_entry.status == TrackingEntry.Status.COMPLETED
-                else normalize_progress(user_entry.progress, next_total)
+        media = MediaItem.objects.select_for_update().get(id=entry.media_id)
+        entry.media = media
+        if media.updated_at != observed_media_updated_at:
+            raise HttpError(409, "작품 정보가 이미 변경되었습니다. 다시 새로고침해 주세요")
+        previous_total = canonical_total(media.media_type, metadata_from_media(media))
+        update_media_from_detail(media, detail)
+        store_structure_snapshot(media, structure, clear_group_snapshots=True)
+        next_total = canonical_total(media.media_type, metadata_from_media(media))
+        if next_total is not None:
+            user_entries = TrackingEntry.objects.select_for_update().filter(
+                user=request.user,
+                media=media,
+                season_number__isnull=True,
             )
-            user_entry.save(update_fields=["total", "progress", "updated_at"])
-            record_change_events(user_entry, before, source="metadata_refresh")
-        entry.refresh_from_db()
-    sync_entry_total(entry)
+            for user_entry in user_entries:
+                if user_entry.total is not None and user_entry.total != previous_total:
+                    continue
+                before = tracking_snapshot(user_entry)
+                user_entry.total = next_total
+                user_entry.progress = (
+                    next_total
+                    if user_entry.status == TrackingEntry.Status.COMPLETED
+                    else normalize_progress(user_entry.progress, next_total)
+                )
+                user_entry.save(update_fields=["total", "progress", "updated_at"])
+                record_change_events(user_entry, before, source="metadata_refresh")
+            entry.refresh_from_db()
+        sync_entry_total(entry)
     return entry
 
 
@@ -207,28 +230,53 @@ def refresh_library_item(request, entry_id: int):
     return entry_payload(entry, artwork)
 
 
-@transaction.atomic
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
-    media = upsert_media_from_add_payload(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
-    if media.media_type == MediaItem.MediaType.TV:
+    initial_tv_structure: dict[str, Any] | None = None
+    if payload.media_type == MediaItem.MediaType.TV:
+        _, values = validate_add_payload(payload)
+        identity = dict(
+            primary_provider=payload.provider_key,
+            primary_provider_id=values["provider_id"],
+            media_type=payload.media_type,
+        )
+        media_probe = MediaItem.objects.filter(**identity).first() or MediaItem(**identity)
+        observed_revision = structure_revision(media_probe)
+        snapshot = stored_structure_snapshot(media_probe) if media_probe.pk else None
         try:
-            structure = get_or_refresh_structure(media)
-            initial_tv_groups = [item for item in structure.get("groups", []) if isinstance(item, dict)]
+            initial_tv_structure = (
+                snapshot.payload
+                if snapshot is not None and snapshot.revision == observed_revision and isinstance(snapshot.payload, dict)
+                else fetch_structure(media_probe)
+            )
+            initial_tv_groups = [
+                item for item in initial_tv_structure.get("groups", []) if isinstance(item, dict)
+            ]
         except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
             initial_tv_groups = []
-    entry = create_tracking_entry(request.user, media, payload)
-    sync_entry_total(entry)
-    create_initial_tv_season(entry, payload, initial_tv_groups)
-    poster_source = media.poster_url
-    backdrop_source = str(metadata_from_media(media).get("backdrop_url") or "")
-    transaction.on_commit(
-        lambda media_id=media.id, poster=poster_source, backdrop=backdrop_source: promote_media_images(
-            media_id,
-            poster,
-            backdrop,
+    with transaction.atomic():
+        if initial_tv_structure is not None:
+            current_media = MediaItem.objects.select_for_update().filter(**identity).first()
+            if current_media is not None and structure_revision(current_media) != observed_revision:
+                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
+        media = upsert_media_from_add_payload(payload)
+        if initial_tv_structure is not None:
+            media = MediaItem.objects.select_for_update().get(pk=media.pk)
+            if structure_revision(media) != observed_revision:
+                raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
+            store_structure_snapshot(media, initial_tv_structure)
+        entry = create_tracking_entry(request.user, media, payload)
+        sync_entry_total(entry)
+        create_initial_tv_season(entry, payload, initial_tv_groups)
+        poster_source = media.poster_url
+        backdrop_source = str(metadata_from_media(media).get("backdrop_url") or "")
+        transaction.on_commit(
+            lambda media_id=media.id, poster=poster_source, backdrop=backdrop_source: promote_media_images(
+                media_id,
+                poster,
+                backdrop,
+            )
         )
-    )
     return entry
 
 

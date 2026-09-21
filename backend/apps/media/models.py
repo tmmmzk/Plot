@@ -306,6 +306,8 @@ class MediaList(models.Model):
     description = models.TextField(blank=True)
     backup_id = models.UUIDField(default=uuid.uuid4, editable=False)
     cover_revision = models.CharField(max_length=20, blank=True)
+    cover_focus_x = models.FloatField(default=0.5)
+    cover_focus_y = models.FloatField(default=0.5)
     share_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -315,6 +317,13 @@ class MediaList(models.Model):
         indexes = [models.Index(fields=["user", "-updated_at"], name="media_list_user_updated_idx")]
         constraints = [
             models.UniqueConstraint(fields=["user", "backup_id"], name="unique_user_media_list_backup_id"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(cover_focus_x__gte=0, cover_focus_x__lte=1)
+                    & models.Q(cover_focus_y__gte=0, cover_focus_y__lte=1)
+                ),
+                name="media_list_cover_focus_range",
+            ),
         ]
 
     def __str__(self) -> str:

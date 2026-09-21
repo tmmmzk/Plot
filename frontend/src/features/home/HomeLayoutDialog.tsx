@@ -6,10 +6,12 @@ import { faImage, faGripVertical, faPlus, faRotateLeft, faTrashCan, faXmark } fr
 import { useEffect, useRef, useState } from "react";
 
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
+import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { artworkSelectionError } from "../../lib/artwork";
-import { clampNumber, getHomeSectionLabel, homeSectionOptions } from "../../lib/media";
-import type { HomeSectionKey, HomeSectionPreference } from "../../types";
+import { clampNumber } from "../../lib/format";
+import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
+import type { HomeSectionKey, HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
 
 export type HomeBackgroundUpdate =
@@ -45,7 +47,7 @@ export default function HomeLayoutDialog({
   const [sections, setSections] = useState(() => initialSections.map((section) => ({ ...section })));
   const [backgroundFile, setBackgroundFile] = useState<File>();
   const [backgroundUpdate, setBackgroundUpdate] = useState<HomeBackgroundUpdate>({ kind: "keep" });
-  const [replacementPreviewUrl, setReplacementPreviewUrl] = useState("");
+  const replacementPreviewUrl = useObjectUrl(backgroundUpdate.kind === "replace" ? backgroundUpdate.file : undefined);
   const [cropProcessing, setCropProcessing] = useState(false);
   const [selectionError, setSelectionError] = useState("");
   const busy = pending || cropProcessing;
@@ -61,16 +63,6 @@ export default function HomeLayoutDialog({
     if (nextKey && available.some((option) => option.key === nextKey)) return;
     setNextKey(available[0]?.key ?? "");
   }, [available, nextKey]);
-
-  useEffect(() => {
-    if (backgroundUpdate.kind !== "replace") {
-      setReplacementPreviewUrl("");
-      return;
-    }
-    const nextUrl = URL.createObjectURL(backgroundUpdate.file);
-    setReplacementPreviewUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [backgroundUpdate]);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (busy || !over || active.id === over.id) return;

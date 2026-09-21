@@ -10,13 +10,15 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
-import { getReleaseCalendar, refreshReleaseCalendar } from "../../api";
+import { getReleaseCalendar, refreshReleaseCalendar } from "../../api/calendar";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
-import type { ReleaseCalendarEvent, UserPreferences } from "../../types";
-import { ActionButton, IconButton, LoadingSpinner, Notice, PageHeading, SegmentedControl } from "../../components/ui";
+import type { ReleaseCalendarEvent } from "../../types/calendar";
+import type { UserPreferences } from "../../types/preferences";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { queryKeys } from "../../lib/queryKeys";
 
 type CalendarScreenProps = {
   month?: string;
@@ -115,8 +117,8 @@ function CalendarEventButton({
             : <FontAwesomeIcon icon={faWandMagicSparkles} />}
         </span>
         <span className="calendarListCopy">
-          <strong>{event.title}</strong>
-          <span>{details}</span>
+          <OverflowText as="strong" focusParent tooltip={event.title}>{event.title}</OverflowText>
+          <OverflowText tooltip={details}>{details}</OverflowText>
         </span>
         {time && <time dateTime={event.airs_at}>{time}</time>}
       </button>
@@ -124,17 +126,22 @@ function CalendarEventButton({
   }
 
   return (
-    <button
-      className="calendarGridEvent"
-      onClick={() => onOpenDetail(event.entry_id)}
-      title={`${event.title} · ${details}`}
-      type="button"
-    >
-      <span className="calendarGridEventCopy">
-        <strong>{event.title}</strong>
-        <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
-      </span>
-    </button>
+    <Tooltip announce={false} content={`${event.title} · ${details}`}>
+      {(triggerProps) => (
+        <button
+          {...triggerProps}
+          aria-label={`${event.title} · ${details}`}
+          className="calendarGridEvent"
+          onClick={() => onOpenDetail(event.entry_id)}
+          type="button"
+        >
+          <span className="calendarGridEventCopy">
+            <strong>{event.title}</strong>
+            <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+          </span>
+        </button>
+      )}
+    </Tooltip>
   );
 }
 
@@ -153,13 +160,13 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
   const todayMonthKey = todayKey.slice(0, 7);
 
   const calendarQuery = useQuery({
-    queryKey: ["release-calendar", rangeStart, rangeEnd],
+    queryKey: queryKeys.releaseCalendar.range(rangeStart, rangeEnd),
     queryFn: ({ signal }) => getReleaseCalendar(rangeStart, rangeEnd, signal)
   });
   const refreshMutation = useMutation({
     mutationFn: (_manual: boolean) => refreshReleaseCalendar(),
     onSuccess: (result, manual) => {
-      queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.releaseCalendar.all });
       if (manual) {
         showToast(
           result.media_count

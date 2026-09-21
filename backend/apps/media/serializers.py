@@ -1,0 +1,289 @@
+"""Public response projections for media and tracking records."""
+
+from typing import Any
+
+from django.utils import timezone
+
+from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork
+from apps.media.image_sources import media_image_url, public_image_payload, season_image_url
+from apps.media.metadata import metadata_from_media, summary_metadata_from_media
+from apps.media.models import (
+    EpisodeWatch,
+    MediaItem,
+    ReleaseEvent,
+    TrackingEntry,
+    TrackingEvent,
+)
+from apps.media.structures import get_or_refresh_structure
+from apps.media.tracking import activity_value, first_int
+from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
+from apps.providers.normalization import clean_localized_title
+
+BROADCAST_SCHEDULE_STATUSES = ACTIVE_STATUSES | UPCOMING_STATUSES | {
+    "AIRING",
+    "CURRENTLY_AIRING",
+}
+
+
+def _has_broadcast_schedule_status(metadata: dict[str, Any]) -> bool:
+    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
+    return status in BROADCAST_SCHEDULE_STATUSES
+
+
+def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
+    if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
+        return None
+    if not _has_broadcast_schedule_status(metadata):
+        return None
+
+    events = ReleaseEvent.objects.filter(
+        media_id=entry.media_id,
+        kind=ReleaseEvent.Kind.EPISODE,
+        airs_at__gte=timezone.now(),
+    )
+    if entry.season_number is not None:
+        events = events.filter(season_number=entry.season_number)
+    event = events.order_by("airs_at", "id").first()
+    if event is None:
+        return None
+    return _next_release_event_payload(event)
+
+
+def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
+    return {
+        "season_number": event.season_number,
+        "episode_number": event.episode_number,
+        "precision": event.precision,
+        "airs_at": event.airs_at,
+    }
+
+
+def next_release_payload_map(
+    entries: list[TrackingEntry],
+    metadata_by_media: dict[int, dict[str, Any]],
+) -> dict[int, dict[str, Any]]:
+    eligible = [
+        entry
+        for entry in entries
+        if entry.status == TrackingEntry.Status.IN_PROGRESS
+        and entry.season_number is None
+        and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
+        and _has_broadcast_schedule_status(metadata_by_media.get(entry.media_id, {}))
+    ]
+    if not eligible:
+        return {}
+
+    first_by_media: dict[int, ReleaseEvent] = {}
+    events = ReleaseEvent.objects.filter(
+        media_id__in={entry.media_id for entry in eligible},
+        kind=ReleaseEvent.Kind.EPISODE,
+        airs_at__gte=timezone.now(),
+    ).order_by("airs_at", "id")
+    for event in events:
+        first_by_media.setdefault(event.media_id, event)
+
+    return {
+        entry.id: _next_release_event_payload(first_by_media[entry.media_id])
+        for entry in eligible
+        if entry.media_id in first_by_media
+    }
+
+
+def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
+    media = entry.media
+    metadata = media.metadata or {}
+    source_metadata = metadata_from_media(media)
+    media_metadata = public_image_payload(source_metadata)
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
+        entry,
+        source_metadata,
+        artwork,
+    )
+    default_poster_url = media_image_url(media.id, "poster", media.poster_url)
+    default_backdrop_source = str(source_metadata.get("backdrop_url") or "")
+    default_backdrop_url = (
+        media_image_url(media.id, "backdrop", default_backdrop_source)
+        if default_backdrop_source
+        else ""
+    )
+    next_release = next_release_payload(entry, source_metadata)
+    media_metadata["backdrop_url"] = backdrop_url
+    return {
+        "id": entry.id,
+        "media_id": entry.media_id,
+        "slug": media.slug,
+        "title": (
+            clean_localized_title(media.title, media.original_title)
+            if media.primary_provider == "tmdb"
+            else media.title
+        ),
+        "original_title": media.original_title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "progress": activity_value(entry.progress),
+        "total": entry.total,
+        "score": float(entry.score) if entry.score is not None else None,
+        "repeats": max(entry.repeats, 1),
+        "playthrough": entry.playthrough,
+        "started_on": entry.started_on,
+        "finished_on": entry.finished_on,
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "notes": entry.notes,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+        "release_year": media.release_year,
+        "poster_url": poster_url,
+        "default_poster_url": default_poster_url,
+        "artwork_point_color": artwork_point_color,
+        "external_url": str(metadata.get("external_url") or ""),
+        "provider": media.primary_provider,
+        "provider_id": media.primary_provider_id,
+        "parent_entry_id": entry.parent_entry_id,
+        "season_number": entry.season_number,
+        "season_title": entry.season_title,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "has_custom_poster": bool(artwork and artwork.poster_revision),
+        "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
+        "default_backdrop_url": default_backdrop_url,
+        "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
+        "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
+        "next_release": next_release,
+        **media_metadata,
+        "library_category": entry.library_category or media_metadata["library_category"],
+        "classification_basis": "user" if entry.library_category else media_metadata["classification_basis"],
+    }
+
+
+def library_summary_payload(
+    entry: TrackingEntry,
+    source_metadata: dict[str, Any] | None = None,
+    artwork=_ARTWORK_UNSET,
+    *,
+    next_release: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    media = entry.media
+    metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
+    return {
+        "id": entry.id,
+        "media_id": entry.media_id,
+        "slug": media.slug,
+        "title": (
+            clean_localized_title(media.title, media.original_title)
+            if media.primary_provider == "tmdb"
+            else media.title
+        ),
+        "media_type": media.media_type,
+        "status": entry.status,
+        "progress": activity_value(entry.progress),
+        "total": entry.total,
+        "score": float(entry.score) if entry.score is not None else None,
+        "repeats": max(entry.repeats, 1),
+        "playthrough": entry.playthrough,
+        "started_on": entry.started_on,
+        "finished_on": entry.finished_on,
+        "started_on_unknown": entry.started_on_unknown,
+        "finished_on_unknown": entry.finished_on_unknown,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+        "release_year": media.release_year,
+        "poster_url": poster_url,
+        "provider": media.primary_provider,
+        "provider_id": media.primary_provider_id,
+        "parent_entry_id": entry.parent_entry_id,
+        "season_number": entry.season_number,
+        "season_title": entry.season_title,
+        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+        "duration_minutes": first_int(metadata.get("duration_minutes")),
+        "media_status": str(metadata.get("media_status") or ""),
+        "release_date": str(metadata.get("release_date") or ""),
+        "next_release": next_release,
+        "progress_unit": str(metadata.get("progress_unit") or "item"),
+        "library_category": entry.library_category or metadata.get("library_category") or metadata_from_media(media)["library_category"],
+    }
+
+
+def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
+    media = event.media
+    artwork = _entry_artwork(entry, artwork)
+    poster_url, _, _ = _resolved_artwork(entry, summary_metadata_from_media(media), artwork)
+    return {
+        "id": event.id,
+        "entry_id": entry.id,
+        "media_id": media.id,
+        "slug": media.slug,
+        "title": media.title,
+        "media_type": media.media_type,
+        "status": entry.status,
+        "poster_url": poster_url,
+        "source": event.source,
+        "kind": event.kind,
+        "season_number": event.season_number,
+        "episode_number": event.episode_number,
+        "label": event.label,
+        "precision": event.precision,
+        "airs_at": event.airs_at,
+    }
+
+
+def _deduplicate_release_calendar_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
+    selected: dict[tuple[Any, ...], ReleaseEvent] = {}
+    for event in events:
+        if event.kind == ReleaseEvent.Kind.EPISODE:
+            key = (
+                event.media_id,
+                event.source,
+                event.kind,
+                event.season_number,
+                event.episode_number,
+            )
+        else:
+            key = ("event", event.id)
+        previous = selected.get(key)
+        if previous is None or (event.updated_at, event.id) > (previous.updated_at, previous.id):
+            selected[key] = event
+
+    return sorted(
+        selected.values(),
+        key=lambda event: (
+            event.airs_at,
+            event.media.title,
+            event.season_number if event.season_number is not None else -1,
+            event.episode_number if event.episode_number is not None else -1,
+            event.id,
+        ),
+    )
+
+
+def tracking_event_payload(event: TrackingEvent) -> dict[str, Any]:
+    return {
+        "id": event.id,
+        "entry_id": event.entry_id,
+        "media_id": event.entry.media_id,
+        "playthrough": event.entry.playthrough,
+        "kind": event.kind,
+        "payload": event.payload,
+        "occurred_at": event.occurred_at,
+    }
+
+
+def episode_watch_payload(watch: EpisodeWatch) -> dict[str, Any]:
+    return {
+        "id": watch.id,
+        "entry_id": watch.entry_id,
+        "playthrough": watch.entry.playthrough,
+        "season_number": watch.entry.season_number,
+        "episode_number": watch.episode_number,
+        "provider_episode_id": watch.provider_episode_id,
+        "watched_at": watch.watched_at,
+        "watched_at_unknown": watch.watched_at_unknown,
+        "created_at": watch.created_at,
+    }
+
+
+def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
+    structure = get_or_refresh_structure(entry.media, group)
+    return public_image_payload(structure)

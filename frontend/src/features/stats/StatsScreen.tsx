@@ -1,8 +1,9 @@
 import { lazy, Suspense, useMemo } from "react";
 
-import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/media";
+import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
-import type { LibrarySummary, UserPreferences } from "../../types";
+import type { LibrarySummary } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, PageHeading } from "../../components/ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));

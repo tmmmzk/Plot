@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { DiscoverMediaType, LibraryItem, MediaMetadata, MediaType, SearchResult } from "../types";
+import type { DiscoverMediaType, MediaMetadata, MediaType, SearchResult } from "../types/media";
+import type { LibraryItem } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
+export type NavigationOptions = { preserveScroll?: boolean };
 
 export type Screen =
   | { kind: "home" }
+  | { kind: "setup" }
   | { kind: "not-found" }
   | { kind: "discover"; mediaType: DiscoverMediaType }
   | { kind: "category"; mediaType: MediaType }
@@ -63,12 +66,18 @@ function discoverMediaType(value: string | undefined): DiscoverMediaType | "" {
   return value && discoverMediaTypes.has(value as DiscoverMediaType) ? value as DiscoverMediaType : "";
 }
 
+function positiveInteger(value: string | undefined) {
+  if (!value || !/^\d+$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 function decodeSegment(value: string | undefined) {
-  if (!value) return "";
+  if (!value) return undefined;
   try {
     return decodeURIComponent(value);
   } catch {
-    return value;
+    return undefined;
   }
 }
 
@@ -78,6 +87,13 @@ function titleSlug(value: string) {
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "") || "detail";
+}
+
+function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
+  const path = `/${screen.result.media_type}/${encodeURIComponent(titleSlug(screen.result.title))}`;
+  return screen.result.media_type === "tv" && screen.season !== undefined
+    ? `${path}/season/${encodeURIComponent(screen.season)}`
+    : path;
 }
 
 export function detailScreenForItem(
@@ -91,16 +107,21 @@ export function detailScreenForItem(
   };
 }
 
-export function screenFromLocation(): Screen {
-  const state = window.history.state as { screen?: Screen } | null;
+export function screenFromUrl(url: URL, historyState?: unknown): Screen {
+  const state = historyState as { screen?: Screen } | null;
   // Preserve old in-app links long enough for App to replace them with a self-contained URL.
-  if (state?.screen?.kind === "catalog" && (!window.location.pathname.startsWith("/catalog/") || screenPath(state.screen) === window.location.pathname + window.location.search)) return state.screen;
+  if (state?.screen?.kind === "catalog") {
+    const currentPath = url.pathname + url.search;
+    if (currentPath === screenPath(state.screen) || currentPath === legacyCatalogPath(state.screen)) {
+      return state.screen;
+    }
+  }
 
-  const url = new URL(window.location.href);
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts.length === 0 || (parts.length === 1 && (parts[0] === "login" || parts[0] === "register"))) {
     return { kind: "home" };
   }
+  if (parts[0] === "setup" && parts.length === 1) return { kind: "setup" };
   if (parts[0] === "discover" && parts.length <= 2) {
     const type = discoverMediaType(parts[1]);
     if (parts.length === 1 || type) return { kind: "discover", mediaType: type || "movie" };
@@ -109,38 +130,35 @@ export function screenFromLocation(): Screen {
     return { kind: "tv-series" };
   }
   if (parts[0] === "library" && parts[1] === "entry" && parts.length === 3) {
-    const entryId = Number(parts[2]);
-    if (Number.isInteger(entryId) && entryId > 0) return { kind: "detail", entryId };
+    const entryId = positiveInteger(parts[2]);
+    if (entryId) return { kind: "detail", entryId };
   }
   if (parts[0] === "library" && parts.length <= 3) {
     const type = mediaType(parts[1]);
     const slug = decodeSegment(parts[2]);
     if (type && slug) return { kind: "detail", mediaType: type, slug };
-    if (type) return { kind: "category", mediaType: type };
+    if (type && parts.length === 2) return { kind: "category", mediaType: type };
   }
   if (parts[0] === "tv" && parts.length === 4 && parts[2] === "season" && parts[1] && parts[3]) {
-    return {
-      kind: "detail",
-      mediaType: "tv",
-      slug: decodeSegment(parts[1]),
-      season: decodeSegment(parts[3])
-    };
+    const slug = decodeSegment(parts[1]);
+    const season = decodeSegment(parts[3]);
+    if (slug && season) return { kind: "detail", mediaType: "tv", slug, season };
   }
   if (parts[0] === "search" && parts.length === 1) {
     const page = Number(url.searchParams.get("page"));
     return {
       kind: "search",
-      query: url.searchParams.get("query") ?? "",
+      query: (url.searchParams.get("query") ?? "").trim(),
       mediaType: mediaType(url.searchParams.get("type") ?? undefined),
       page: Number.isSafeInteger(page) && page > 1 && page <= 10000 ? page : 1
     };
   }
   if (parts[0] === "lists" && parts.length <= 2) {
-    const listId = Number(parts[1]);
-    if (parts.length === 2 && (!Number.isSafeInteger(listId) || listId <= 0)) return { kind: "not-found" };
+    const listId = positiveInteger(parts[1]);
+    if (parts.length === 2 && !listId) return { kind: "not-found" };
     return {
       kind: "lists",
-      listId: Number.isSafeInteger(listId) && listId > 0 ? listId : undefined
+      listId
     };
   }
   if (parts[0] === "calendar" && parts.length === 1) {
@@ -156,25 +174,32 @@ export function screenFromLocation(): Screen {
     const type = mediaType(parts[1]);
     const providerKey = decodeSegment(parts[2]);
     const providerId = decodeSegment(parts[3]);
+    const pathTitle = parts.length === 5 ? decodeSegment(parts[4]) : undefined;
+    if (parts.length === 5 && !pathTitle) return { kind: "not-found" };
     if (type && providerKey && providerId) {
       const parsedYear = Number(url.searchParams.get("year"));
-      const pathTitle = decodeSegment(parts[4]);
+      const identity = {
+        provider_key: providerKey,
+        provider_id: providerId,
+        media_type: type
+      };
+      const preview = {
+        provider_name: url.searchParams.get("providerName") || providerKey,
+        library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
+        title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
+        subtitle: url.searchParams.get("subtitle") || "",
+        year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
+        poster_url: url.searchParams.get("poster") || "",
+        external_url: url.searchParams.get("external") || "",
+        total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
+          ? Number(url.searchParams.get("total")) : null
+      };
       return {
         kind: "catalog",
         season: type === "tv" ? url.searchParams.get("season") ?? undefined : undefined,
         result: {
-          provider_key: providerKey,
-          provider_name: url.searchParams.get("providerName") || providerKey,
-          provider_id: providerId,
-          media_type: type,
-          library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
-          title: url.searchParams.get("title") || pathTitle.replace(/-/g, " ") || "상세 정보",
-          subtitle: url.searchParams.get("subtitle") || "",
-          year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
-          poster_url: url.searchParams.get("poster") || "",
-          external_url: url.searchParams.get("external") || "",
-          total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
-            ? Number(url.searchParams.get("total")) : null,
+          ...identity,
+          ...preview,
           raw: {},
           metadata: emptyMetadata
         }
@@ -185,7 +210,7 @@ export function screenFromLocation(): Screen {
   if (rootType && parts.length <= 2) {
     const slug = decodeSegment(parts[1]);
     if (slug) return { kind: "detail", mediaType: rootType, slug };
-    return { kind: "category", mediaType: rootType };
+    if (parts.length === 1) return { kind: "category", mediaType: rootType };
   }
   if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
@@ -196,8 +221,13 @@ export function screenFromLocation(): Screen {
   return { kind: "not-found" };
 }
 
+export function screenFromLocation(): Screen {
+  return screenFromUrl(new URL(window.location.href), window.history.state);
+}
+
 export function screenPath(screen: Screen) {
   if (screen.kind === "home") return "/";
+  if (screen.kind === "setup") return "/setup";
   if (screen.kind === "not-found") return "/404";
   if (screen.kind === "discover") return screen.mediaType === "movie" ? "/discover" : `/discover/${screen.mediaType}`;
   if (screen.kind === "category") return `/${screen.mediaType}`;
@@ -243,6 +273,8 @@ export function screenPath(screen: Screen) {
   return `${path}?${params.toString()}`;
 }
 
+export type Navigate = (next: Screen, replace?: boolean, options?: NavigationOptions) => void;
+
 export function useScreenNavigation() {
   const [screen, setScreen] = useState<Screen>(() => screenFromLocation());
 
@@ -252,7 +284,7 @@ export function useScreenNavigation() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const navigate = useCallback((next: Screen, replace = false, options?: { preserveScroll?: boolean }) => {
+  const navigate = useCallback<Navigate>((next, replace = false, options) => {
     const method = replace ? "replaceState" : "pushState";
     window.history[method]({ screen: next }, "", screenPath(next));
     setScreen(next);
@@ -262,8 +294,22 @@ export function useScreenNavigation() {
   return { navigate, screen };
 }
 
+export function isAuthPath(pathname: string) {
+  return pathname === "/login" || pathname === "/register";
+}
+
+export function authModeFromPath(pathname: string) {
+  return pathname === "/register" ? "register" as const : "login" as const;
+}
+
 export function authModeFromLocation() {
-  return window.location.pathname === "/register" ? "register" as const : "login" as const;
+  return authModeFromPath(window.location.pathname);
+}
+
+export function publicRouteFromPath(pathname: string): { kind: "shared-list"; token: string } | null {
+  const match = pathname.match(/^\/shared\/lists\/([^/]+)\/?$/);
+  const token = decodeSegment(match?.[1]);
+  return token ? { kind: "shared-list", token } : null;
 }
 
 export function navigateToAuth(mode: "login" | "register", replace = false) {

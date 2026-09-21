@@ -5,19 +5,20 @@ import { faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { adjustLibraryProgress } from "../../api";
+import { adjustLibraryProgress } from "../../api/library";
+import { formatNextRelease } from "../../lib/nextRelease";
 import {
-  getMediaTypeLabel,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
-  getProgressUnit,
-  getStatusIcon,
-  getStatusLabel
-} from "../../lib/media";
+  getProgressUnit
+} from "../../lib/librarySelectors";
+import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
-import type { LibrarySummary, UserPreferences } from "../../types";
-import { LoadingSpinner, Notice, PosterShelfSkeleton } from "../ui";
+import type { LibrarySummary } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
+import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton } from "../ui";
+import { queryKeys } from "../../lib/queryKeys";
 
 const numberFlowTransformTiming = {
   duration: 480,
@@ -182,8 +183,8 @@ export function PosterCard({
   const progressMutation = useMutation({
     mutationFn: (delta: -1 | 1) => adjustLibraryProgress(item.id, delta),
     onSuccess: (updated) => {
-      queryClient.setQueryData<LibrarySummary[]>(["library"], (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
-      queryClient.setQueryData(["library", updated.id], updated);
+      queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
+      queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
       void invalidateTrackingQueries(queryClient, updated.media_id);
     }
   });
@@ -237,9 +238,13 @@ export function PosterCard({
               {progressMutation.isPending && progressMutation.variables === -1 ? <LoadingSpinner /> : "−"}
             </button>
           )}
-          <span className="posterSummary">
-            {showQuickProgress ? <PosterProgressValue item={item} /> : <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />}
-          </span>
+          {showQuickProgress ? (
+            <span className="posterSummary"><PosterProgressValue item={item} /></span>
+          ) : (
+            <OverflowText className="posterSummary" tooltip={summaryText}>
+              <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />
+            </OverflowText>
+          )}
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
@@ -260,29 +265,14 @@ export function PosterCard({
 }
 
 function formatNextReleaseText(nextRelease: NonNullable<LibrarySummary["next_release"]>, preferences: UserPreferences) {
-  const date = new Date(nextRelease.airs_at);
-  if (Number.isNaN(date.getTime())) return `에피소드 ${nextRelease.episode_number}`;
-
-  const now = new Date();
-  const eventDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysUntil = Math.max(0, Math.round((eventDay - today) / 86_400_000));
-  const dayText = daysUntil === 0 ? "오늘" : `${daysUntil}일 후`;
-  const scheduleText = nextRelease.precision === "date"
-    ? dayText
-    : `${dayText} ${new Intl.DateTimeFormat(preferences.locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: preferences.time_format === "12h" ? "h12" : "h23"
-    }).format(date)}`;
-
-  return `에피소드 ${nextRelease.episode_number} · ${scheduleText}`;
+  const schedule = formatNextRelease(nextRelease, preferences);
+  return `에피소드 ${nextRelease.episode_number}${schedule ? ` · ${schedule.relative}` : ""}`;
 }
 
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {
   return (
     <span className="posterCardTitle">
-      <strong>{title}</strong>
+      <OverflowText as="strong" focusParent tooltip={title}>{title}</OverflowText>
       {badge && <span className="posterSeasonBadge">{badge}</span>}
     </span>
   );

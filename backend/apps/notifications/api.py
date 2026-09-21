@@ -10,7 +10,7 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from apps.core.api import require_csrf
+from apps.core.api_common import require_csrf
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 
 from .config import NotificationConfigurationError, public_channel_settings, validate_channel_config
@@ -233,6 +233,7 @@ def rule_payload(rule: NotificationRule) -> dict[str, Any]:
 class NotificationEnabledIn(Schema):
     enabled: bool
     rule_id: int | None = None
+    rule_patch: NotificationRulePatchIn | None = None
 
 
 class NotificationEnabledOut(Schema):
@@ -252,11 +253,20 @@ def set_notification_enabled(request, channel_id: int, payload: NotificationEnab
             rule = NotificationRule.objects.select_for_update().filter(id=payload.rule_id, channel=channel).first()
             if rule is None:
                 raise HttpError(404, "알림 규칙을 찾을 수 없습니다")
+        if payload.rule_patch is not None and rule is None:
+            raise HttpError(400, "수정할 알림 규칙을 선택해 주세요")
         channel.enabled = payload.enabled
         channel.save(update_fields=["enabled", "updated_at"])
         if rule is not None:
-            rule.enabled = payload.enabled
-            rule.save(update_fields=["enabled", "updated_at"])
+            values = payload.rule_patch.dict(exclude_unset=True) if payload.rule_patch is not None else {}
+            if "channel_id" in values and values["channel_id"] != channel.id:
+                raise HttpError(400, "알림 규칙의 채널은 함께 변경할 수 없습니다")
+            values.pop("channel_id", None)
+            values["enabled"] = payload.enabled
+            update_fields, excluded_ids = _apply_rule_values(rule, values, user=request.user)
+            rule.save(update_fields=[*dict.fromkeys(update_fields), "updated_at"])
+            if excluded_ids is not None:
+                rule.excluded_media.set(excluded_ids)
         return {"channel": channel_payload(channel), "rule": rule_payload(rule) if rule else None}
 
 

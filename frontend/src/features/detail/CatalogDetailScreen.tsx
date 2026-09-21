@@ -1,14 +1,10 @@
-import { seasonOverview } from "./seasonOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
-import { getCatalogDetail, getCatalogStructure } from "../../api";
-import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw, relatedToSearchResult } from "../../lib/media";
-import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
+import { relatedToSearchResult } from "../../lib/mediaDefinitions";
 import {
   GameTimeToBeatSection,
   MediaHero,
@@ -17,9 +13,13 @@ import {
   hasGameTimeToBeat
 } from "./MediaOverview";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
-import type { LibrarySummary, MediaStructure, RelatedMedia, SearchResult, UserPreferences } from "../../types";
+import type { LibrarySummary, MediaStructure } from "../../types/library";
+import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 import { AddToListDialog } from "../lists/AddToListDialog";
+import { createCatalogDetailModel } from "./detailModels";
+import { useCatalogDetailData } from "./useDetailData";
 
 export function CatalogDetailScreen({
   initialSeason,
@@ -49,36 +49,14 @@ export function CatalogDetailScreen({
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);
-  const detailQuery = useQuery({
-    queryKey: ["catalog", result.provider_key, result.provider_id, result.media_type, result.poster_url],
-    queryFn: ({ signal }) => getCatalogDetail(result, signal),
-    staleTime: mediaClientCacheTtl(result.metadata),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+  const { detailQuery, structureQuery } = useCatalogDetailData(result, season);
+  const { displayMetadata, displayTitle, enrichedResult, existing, metadata, rows, selectedSeason } = createCatalogDetailModel({
+    detail: detailQuery.data,
+    initialSeason,
+    library,
+    result,
+    structure: structureQuery.data
   });
-  const structureQuery = useQuery({
-    queryKey: ["catalog-structure", result.provider_key, result.provider_id, result.media_type, season ?? ""],
-    queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
-    staleTime: mediaClientCacheTtl(result.metadata),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
-  });
-  const existing = library.find(
-    (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
-  );
-  const metadata = mergeMediaMetadata(result.metadata, detailQuery.data?.metadata);
-  const enrichedResult: SearchResult = {
-    ...result,
-    library_category: result.library_category || metadata.library_category,
-    total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
-    raw: mergeProviderRaw(result.raw, detailQuery.data?.raw),
-    metadata
-  };
-  const selectedSeason = structureQuery.data?.groups.find((group) => group.id === season);
-  const selectedOverview = isSeasonDetail ? seasonOverview(result.title, result.poster_url, metadata, season!, selectedSeason) : undefined;
-  const displayMetadata = selectedOverview?.metadata ?? metadata;
-  const displayTitle = selectedOverview?.title ?? result.title;
-  const rows = getCatalogDetailRows(selectedOverview ? {
-    ...result, year: selectedOverview.year, total: selectedOverview.total
-  } : result, displayMetadata);
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
   const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
 

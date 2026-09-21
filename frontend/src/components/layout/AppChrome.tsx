@@ -1,13 +1,26 @@
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { faArrowRightFromBracket, faChevronRight, faMagnifyingGlass, faUser } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowRightFromBracket,
+  faCalendarDays,
+  faChartSimple,
+  faChevronRight,
+  faClockRotateLeft,
+  faCompass,
+  faGear,
+  faHouse,
+  faListUl,
+  faMagnifyingGlass,
+  faUser
+} from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { logout } from "../../api";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/media";
+import { logout } from "../../api/auth";
+import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
 import { completeAuthTransition } from "../../lib/authSession";
-import type { MediaType } from "../../types";
-import { LoadingSpinner } from "../ui";
+import type { Navigate, Screen } from "../../app/routing";
+import type { MediaType } from "../../types/media";
+import { LoadingSpinner, OverflowText } from "../ui";
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
   const [menuMounted, setMenuMounted] = useState(false);
@@ -45,7 +58,7 @@ export function SidebarProfile({ avatar, username }: { avatar: string; username:
     <div className="sidebarProfile" ref={rootRef}>
       <button aria-expanded={open} aria-label={`${username} 계정 메뉴`} className="profileTrigger" onClick={toggleMenu} type="button">
         <UserAvatar avatar={avatar} username={username} />
-        <span className="profileTriggerName">{username}</span>
+        <OverflowText className="profileTriggerName" focusParent tooltip={username}>{username}</OverflowText>
         <FontAwesomeIcon className={open ? "profileChevron open" : "profileChevron"} icon={faChevronRight} />
       </button>
       {menuMounted && (
@@ -74,6 +87,81 @@ export function UserAvatar({ avatar, username }: { avatar: string; username: str
     <span className="userAvatar">
       {avatar ? <img alt="" src={avatar} /> : username ? <span>{username.slice(0, 1).toUpperCase()}</span> : <FontAwesomeIcon icon={faUser} />}
     </span>
+  );
+}
+
+export function DesktopSidebar({
+  avatar,
+  counts,
+  onNavigate,
+  screen,
+  username
+}: {
+  avatar: string;
+  counts: Record<string, number>;
+  onNavigate: Navigate;
+  screen: Screen;
+  username: string;
+}) {
+  return (
+    <aside className="sidebar desktopSidebar" aria-label="Plot 탐색">
+      <button className="brandButton" onClick={() => onNavigate({ kind: "home" })} type="button">
+        Plot
+      </button>
+
+      <nav className="sidebarNav" aria-label="라이브러리">
+        <div className="sidebarPrimaryNav">
+          <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "home" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
+          </button>
+          <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "discover", mediaType: "movie" })} type="button">
+            <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
+          </button>
+        </div>
+        <div className="categoryNav">
+          {mediaTypes.map((type) => (
+            <div className={type.value === "tv" ? "categoryNavGroup" : undefined} key={type.value}>
+              <button
+                className={screen.kind === "category" && screen.mediaType === type.value ? "navItem active" : "navItem"}
+                onClick={() => onNavigate({ kind: "category", mediaType: type.value })}
+                type="button"
+              >
+                <span className="navLabel"><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
+                <span className="navCount">{counts[type.value] ?? 0}</span>
+              </button>
+              {type.value === "tv" && (
+                <button
+                  className={screen.kind === "tv-series" ? "navItem navSubItem active" : "navItem navSubItem"}
+                  onClick={() => onNavigate({ kind: "tv-series" })}
+                  type="button"
+                >
+                  <span className="navLabel"><span className="navBranch" aria-hidden="true" /><span>TV 시리즈</span></span>
+                  <span className="navCount">{counts.tv ?? 0}</span>
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </nav>
+      <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
+        <button aria-label="리스트" className={screen.kind === "lists" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "lists" })} type="button">
+          <span className="navLabel"><FontAwesomeIcon icon={faListUl} /><span className="utilityNavText">리스트</span></span>
+        </button>
+        <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "calendar" })} type="button">
+          <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
+        </button>
+        <button aria-label="타임라인" className={screen.kind === "timeline" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "timeline" })} type="button">
+          <span className="navLabel"><FontAwesomeIcon icon={faClockRotateLeft} /><span className="utilityNavText">타임라인</span></span>
+        </button>
+        <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "stats" })} type="button">
+          <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
+        </button>
+        <button aria-label="설정" className={screen.kind === "settings" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "settings", tab: "account" })} type="button">
+          <span className="navLabel"><FontAwesomeIcon icon={faGear} /><span className="utilityNavText">설정</span></span>
+        </button>
+        <SidebarProfile avatar={avatar} username={username} />
+      </nav>
+    </aside>
   );
 }
 

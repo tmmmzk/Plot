@@ -1,16 +1,13 @@
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { IconButton, Notice } from "../../components/ui";
+import { IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import {
-  formatDateRange,
-  formatHourValue,
-  getRecordProgressText,
-  getRecordSectionLabel,
-  getStatusLabel
-} from "../../lib/media";
-import type { LibraryItem, UserPreferences } from "../../types";
+import { formatDateRange, formatHourValue } from "../../lib/format";
+import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
+import { getStatusLabel } from "../../lib/mediaDefinitions";
+import type { LibraryItem } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 function RecordCardHeading({ entry, attachedSeason }: { entry: LibraryItem; attachedSeason?: LibraryItem }) {
   const status = getStatusLabel(entry.status);
@@ -99,7 +96,13 @@ export function LibraryRecordsSection({
                 </p>
               </div>
               <div className="gameRecordFoot">
-                <span>
+                <OverflowText tooltip={formatDateRange(
+                  entry.started_on,
+                  entry.finished_on,
+                  preferences,
+                  entry.started_on_unknown,
+                  entry.finished_on_unknown
+                )}>
                   <FontAwesomeIcon icon={faCalendarDays} />
                   {formatDateRange(
                     entry.started_on,
@@ -108,7 +111,7 @@ export function LibraryRecordsSection({
                     entry.started_on_unknown,
                     entry.finished_on_unknown
                   )}
-                </span>
+                </OverflowText>
               </div>
             </article>
           ) : (

@@ -1,0 +1,90 @@
+import { type ReactNode, useState } from "react";
+
+import type { Navigate, Screen } from "../../app/routing";
+import type { MediaType } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
+import { BackgroundRefreshIndicator } from "../ui";
+import { DesktopSidebar, TopSearchBar } from "./AppChrome";
+import { MobileChrome } from "./MobileChrome";
+
+export function AppLayout({
+  activeSearchMediaType,
+  backgroundFetchCount,
+  children,
+  counts,
+  onNavigate,
+  preferences,
+  preferencesUpdatedAt,
+  screen,
+  username
+}: {
+  activeSearchMediaType: MediaType | "";
+  backgroundFetchCount: number;
+  children: ReactNode;
+  counts: Record<string, number>;
+  onNavigate: Navigate;
+  preferences: UserPreferences;
+  preferencesUpdatedAt: number;
+  screen: Screen;
+  username: string;
+}) {
+  const [failedBackground, setFailedBackground] = useState<{ dataUpdatedAt: number; url: string } | null>(null);
+  const showHomeBackground = screen.kind === "home"
+    && Boolean(preferences.home_background_url)
+    && (
+      !failedBackground
+      || failedBackground.url !== preferences.home_background_url
+      || failedBackground.dataUpdatedAt !== preferencesUpdatedAt
+    );
+  const initialQuery = screen.kind === "search" ? screen.query : "";
+  const search = (query: string, mediaType: MediaType | "") => {
+    onNavigate({ kind: "search", query, mediaType });
+  };
+
+  return (
+    <div className="appShell">
+      {backgroundFetchCount > 0 && <BackgroundRefreshIndicator />}
+      <DesktopSidebar
+        avatar={preferences.avatar_data_url}
+        counts={counts}
+        onNavigate={onNavigate}
+        screen={screen}
+        username={username}
+      />
+      <MobileChrome
+        activeMediaType={activeSearchMediaType}
+        avatar={preferences.avatar_data_url}
+        counts={counts}
+        initialQuery={initialQuery}
+        screen={screen}
+        username={username}
+        onNavigate={onNavigate}
+        onSearch={search}
+      />
+
+      <main className={`workspace${showHomeBackground ? " hasHomeBackground" : ""}`}>
+        {showHomeBackground && (
+          <div aria-hidden="true" className="homeBackground">
+            <img
+              alt=""
+              key={preferences.home_background_url}
+              onError={() => setFailedBackground({
+                dataUpdatedAt: preferencesUpdatedAt,
+                url: preferences.home_background_url
+              })}
+              src={preferences.home_background_url}
+            />
+          </div>
+        )}
+        <div className="desktopSearchChrome">
+          <TopSearchBar
+            activeMediaType={activeSearchMediaType}
+            initialQuery={initialQuery}
+            onSearch={search}
+          />
+        </div>
+        <div className="screenFrame">{children}</div>
+      </main>
+    </div>
+  );
+}

@@ -1,13 +1,14 @@
 import { faArrowUpRightFromSquare, faSliders, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { listProviders, updateProvider } from "../../api";
+import { listProviders, updateProvider } from "../../api/providers";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, Notice, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, ProvidersSkeleton, SettingsSection, Switch } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { Provider, ProviderPatch } from "../../types";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
+import type { Provider, ProviderPatch } from "../../types/providers";
 
 type CredentialField = { key: string; label: string };
 type LocaleSetting = { options: Array<[string, string]> };
@@ -81,11 +82,17 @@ const providerConfigurations: Record<string, ProviderConfiguration> = {
   }
 };
 
-export function ProviderSettings() {
+export function ProviderSettings({ onNavigationBlockedChange }: {
+  onNavigationBlockedChange?: (blocked: boolean) => void;
+} = {}) {
+  const [dirtyProviders, setDirtyProviders] = useState<Record<string, boolean>>({});
+  const reportDirty = useCallback((key: string, dirty: boolean) => {
+    setDirtyProviders((current) => current[key] === dirty ? current : { ...current, [key]: dirty });
+  }, []);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const providersQuery = useQuery({
-    queryKey: ["providers"],
+    queryKey: queryKeys.providers.all,
     queryFn: listProviders
   });
   const updateMutation = useMutation({
@@ -93,9 +100,9 @@ export function ProviderSettings() {
       updateProvider(providerKey, patch),
     onMutate: async ({ providerKey, patch }) => {
       if (patch.enabled === undefined) return undefined;
-      await queryClient.cancelQueries({ queryKey: ["providers"] });
-      const previousProviders = queryClient.getQueryData<Provider[]>(["providers"]);
-      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+      await queryClient.cancelQueries({ queryKey: queryKeys.providers.all });
+      const previousProviders = queryClient.getQueryData<Provider[]>(queryKeys.providers.all);
+      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
         providers?.map((provider) =>
           provider.provider_key === providerKey ? { ...provider, enabled: patch.enabled! } : provider
         )
@@ -103,24 +110,29 @@ export function ProviderSettings() {
       return { previousProviders };
     },
     onError: (error, _variables, context) => {
-      if (context?.previousProviders) queryClient.setQueryData(["providers"], context.previousProviders);
+      if (context?.previousProviders) queryClient.setQueryData(queryKeys.providers.all, context.previousProviders);
       showToast(error.message || "제공자 설정을 저장하지 못했습니다", "error");
     },
     onSuccess: async (updated) => {
-      queryClient.setQueryData<Provider[]>(["providers"], (providers) =>
+      queryClient.setQueryData<Provider[]>(queryKeys.providers.all, (providers) =>
         providers?.map((provider) => (provider.provider_key === updated.provider_key ? updated : provider))
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["search"] }),
-        queryClient.invalidateQueries({ queryKey: ["catalog"] }),
-        queryClient.invalidateQueries({ queryKey: ["media-structure"] }),
-        queryClient.invalidateQueries({ queryKey: ["catalog-structure"] }),
-        queryClient.invalidateQueries({ queryKey: ["media-structures"] }),
-        queryClient.invalidateQueries({ queryKey: ["search-source-options"] })
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.search }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalog }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.structureRoot }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.catalogStructure }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.providers.searchSourceOptions })
       ]);
     }
   });
   const pendingProviderKey = updateMutation.isPending ? updateMutation.variables?.providerKey : undefined;
+  const navigationBlocked = updateMutation.isPending || Object.values(dirtyProviders).some(Boolean);
+  useEffect(() => {
+    onNavigationBlockedChange?.(navigationBlocked);
+  }, [navigationBlocked, onNavigationBlockedChange]);
+  useEffect(() => () => onNavigationBlockedChange?.(false), [onNavigationBlockedChange]);
 
   return (
     <SettingsSection
@@ -137,6 +149,7 @@ export function ProviderSettings() {
               key={provider.provider_key}
               updatesDisabled={updateMutation.isPending}
               provider={provider}
+              onDirtyChange={reportDirty}
               updatePending={pendingProviderKey === provider.provider_key}
               onUpdate={(patch) =>
                 updateMutation.mutateAsync({
@@ -156,11 +169,13 @@ function ProviderSettingsRow({
   provider,
   updatesDisabled,
   updatePending,
+  onDirtyChange,
   onUpdate
 }: {
   provider: Provider;
   updatesDisabled: boolean;
   updatePending: boolean;
+  onDirtyChange: (key: string, dirty: boolean) => void;
   onUpdate: (patch: ProviderPatch) => Promise<Provider>;
 }) {
   const configuration = providerConfigurations[provider.provider_key];
@@ -187,6 +202,10 @@ function ProviderSettingsRow({
   const hasConfiguration = Boolean(credentialFields.length || localeOptions.length);
   const hasIncompleteCredentialDraft = hasCredentialChanges && !provider.credentials_configured && !credentialDraftIsComplete;
   const changed = hasEnabledChange || hasLocaleChange || hasCredentialChanges || clearCredentials;
+  useEffect(() => {
+    onDirtyChange(provider.provider_key, changed);
+    return () => onDirtyChange(provider.provider_key, false);
+  }, [changed, onDirtyChange, provider.provider_key]);
   const resetDraft = () => {
     setCredentials({});
     setEnabled(provider.enabled);
@@ -222,8 +241,8 @@ function ProviderSettingsRow({
     <article aria-busy={updatePending} className={`providerRow${enabled ? "" : " isDisabled"}`}>
       <header>
         <div className="providerIdentity">
-          <strong>{provider.display_name}</strong>
-          <span>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</span>
+          <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
+          <OverflowText tooltip={provider.media_types.map(getMediaTypeLabel).join(" · ")}>{provider.media_types.map(getMediaTypeLabel).join(" · ")}</OverflowText>
         </div>
         <div className="providerHeaderActions">
           {hasConfiguration && (

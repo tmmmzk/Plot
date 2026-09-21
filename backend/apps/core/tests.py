@@ -16,10 +16,13 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from ninja.errors import HttpError
 
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 
-from .api import client_address, reserve_login_attempt
+from .login_service import client_address, reserve_login_attempt
+from .data_transfer import import_user_data
+from .data_transfer_validation import validate_backup_document
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
     SECURITY_SUDO_SESSION_KEY,
@@ -143,6 +146,7 @@ class UserSettingsApiTests(TestCase):
     def test_preferences_profile_and_password_are_persisted(self):
         response = self.client.get("/api/auth/preferences")
         self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["setup_completed"])
         self.assertEqual(response.json()["date_format"], "yyyy-mm-dd")
         self.assertEqual(response.json()["library_grouping"], "status")
         self.assertEqual(response.json()["duplicate_display"], "latest")
@@ -157,6 +161,7 @@ class UserSettingsApiTests(TestCase):
         response = self.patch(
             "/api/auth/preferences",
             {
+                "setup_completed": True,
                 "date_format": "yyyy.mm.dd",
                 "time_format": "12h",
                 "week_starts_on": "sunday",
@@ -173,6 +178,7 @@ class UserSettingsApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         preferences = UserPreferences.objects.get(user=self.user)
+        self.assertTrue(preferences.setup_completed)
         self.assertEqual(preferences.date_format, "yyyy.mm.dd")
         self.assertFalse(preferences.set_finished_on_complete)
         self.assertTrue(preferences.complete_all_tv_seasons)
@@ -419,6 +425,75 @@ class UserSettingsApiTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_backup_validation_reports_duplicate_references_and_invalid_dates_before_apply(self):
+        duplicate = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {},
+            "media": [
+                {"ref": "same", "media_type": "movie", "title": "First"},
+                {"ref": "same", "media_type": "movie", "title": "Second"},
+            ],
+            "trackings": [],
+        }
+        with self.assertRaisesMessage(HttpError, "작품 참조가 중복되었습니다"):
+            validate_backup_document(duplicate)
+
+        invalid_date = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {},
+            "media": [{"ref": "media-1", "media_type": "movie", "title": "Movie"}],
+            "trackings": [{
+                "media_ref": "media-1",
+                "status": "planned",
+                "playthrough": 1,
+                "started_on": "2026-02-30",
+            }],
+        }
+        with self.assertRaisesMessage(HttpError, "시작 날짜 값이 올바르지 않습니다"):
+            validate_backup_document(invalid_date)
+
+    def test_backup_apply_rolls_back_preferences_media_and_tracking_after_late_failure(self):
+        payload = {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {"theme": "dark"},
+            "media": [{
+                "ref": "media-1",
+                "media_type": "movie",
+                "title": "Rollback Movie",
+                "slug": "rollback-movie",
+                "external_ids": [],
+            }],
+            "trackings": [{
+                "media_ref": "media-1",
+                "status": "planned",
+                "playthrough": 1,
+            }],
+            "lists": [{
+                "title": "Rollback List",
+                "description": "",
+                "items": [{"media_ref": "media-1"}],
+            }],
+        }
+        with patch(
+            "apps.core.data_transfer_apply.MediaListItem.objects.bulk_create",
+            side_effect=RuntimeError("late apply failure"),
+        ):
+            with self.assertRaisesMessage(RuntimeError, "late apply failure"):
+                import_user_data(
+                    self.user,
+                    payload,
+                    validate_home_sections=lambda value: value,
+                    validate_avatar=lambda value: value,
+                )
+
+        self.assertEqual(get_user_preferences(self.user).theme, "system")
+        self.assertFalse(MediaItem.objects.filter(title="Rollback Movie").exists())
+        self.assertFalse(TrackingEntry.objects.filter(user=self.user).exists())
+        self.assertFalse(MediaList.objects.filter(user=self.user, title="Rollback List").exists())
 
     def test_profile_email_is_required_when_changed_and_unique_case_insensitively(self):
         get_user_model().objects.create_user(
@@ -990,6 +1065,24 @@ class RegistrationAndLogoutTests(TestCase):
         )
         self.assertEqual(created.status_code, 200)
         self.assertEqual(created.json()["email"], "new.user@example.com")
+        self.assertFalse(get_user_preferences(get_user_model().objects.get(username="new-user")).setup_completed)
+
+    def test_first_owner_starts_with_setup_incomplete(self):
+        self.existing.delete()
+
+        created = self.post(
+            "/api/auth/register",
+            {
+                "username": "owner",
+                "email": "owner@example.com",
+                "password": "Owner-pass-123",
+            },
+        )
+
+        self.assertEqual(created.status_code, 200)
+        owner = get_user_model().objects.get(username="owner")
+        self.assertTrue(owner.is_superuser)
+        self.assertFalse(get_user_preferences(owner).setup_completed)
 
     def test_logout_flushes_the_authenticated_session(self):
         self.client.force_login(self.existing)
@@ -997,6 +1090,46 @@ class RegistrationAndLogoutTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True})
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+
+class SetupCompletedMigrationTests(TransactionTestCase):
+    migrate_from = [("core", "0014_drop_legacy_search_providers")]
+    migrate_to = [("core", "0015_userpreferences_setup_completed")]
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        OldUser = old_apps.get_model("auth", "User")
+        OldPreferences = old_apps.get_model("core", "UserPreferences")
+
+        user_with_preferences = OldUser.objects.create(username="existing-with-preferences")
+        OldPreferences.objects.create(user_id=user_with_preferences.id)
+        OldUser.objects.create(username="existing-without-preferences")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+        self.apps = executor.loader.project_state(self.migrate_to).apps
+
+    def test_existing_users_are_complete_and_new_preferences_are_not(self):
+        User = self.apps.get_model("auth", "User")
+        Preferences = self.apps.get_model("core", "UserPreferences")
+
+        existing_states = dict(
+            Preferences.objects.filter(user__username__startswith="existing-")
+            .values_list("user__username", "setup_completed")
+        )
+        self.assertEqual(
+            existing_states,
+            {
+                "existing-with-preferences": True,
+                "existing-without-preferences": True,
+            },
+        )
+
+        new_user = User.objects.create(username="created-after-migration")
+        self.assertFalse(Preferences.objects.create(user_id=new_user.id).setup_completed)
 
 
 class EmailPolicyMigrationTests(TransactionTestCase):

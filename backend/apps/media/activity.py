@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.providers.normalization import clean_localized_title, normalize_metadata
 
-from .images import custom_artwork_image_url, media_image_url, season_image_url
+from .image_sources import custom_artwork_image_url, media_image_url, season_image_url
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 

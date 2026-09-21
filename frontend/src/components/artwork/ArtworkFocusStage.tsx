@@ -8,6 +8,7 @@ import {
 } from "../../lib/artwork";
 import { ActionButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
+import { useObjectUrl } from "./imageProcessing";
 
 const focusStep = 0.02;
 
@@ -18,7 +19,7 @@ function normalizedFocus(focus: ArtworkFocus): ArtworkFocus {
   };
 }
 
-export function BackdropFocusStage({
+export function ArtworkFocusStage({
   busy,
   error,
   file,
@@ -26,6 +27,7 @@ export function BackdropFocusStage({
   initialFocus = defaultArtworkFocus,
   onCancel,
   onSave,
+  previewKind = "backdrop",
   saveLabel = "저장"
 }: {
   busy: boolean;
@@ -35,10 +37,12 @@ export function BackdropFocusStage({
   initialFocus?: ArtworkFocus;
   onCancel: () => void;
   onSave: (focus: ArtworkFocus) => Promise<void>;
+  previewKind?: "backdrop" | "listCover";
   saveLabel?: string;
 }) {
   const [focus, setFocus] = useState(() => normalizedFocus(initialFocus));
-  const [resolvedImageUrl, setResolvedImageUrl] = useState(imageUrl);
+  const fileUrl = useObjectUrl(file);
+  const resolvedImageUrl = fileUrl || imageUrl;
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState("");
   const [sourceAspect, setSourceAspect] = useState(5 / 2);
@@ -46,13 +50,6 @@ export function BackdropFocusStage({
   useEffect(() => {
     setImageLoaded(false);
     setImageError("");
-    if (!file) {
-      setResolvedImageUrl(imageUrl);
-      return;
-    }
-    const nextUrl = URL.createObjectURL(file);
-    setResolvedImageUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
   }, [file, imageUrl]);
 
   const setFocusFromPointer = (event: PointerEvent<HTMLButtonElement>) => {
@@ -92,11 +89,11 @@ export function BackdropFocusStage({
   const focusPosition = `${focus.x * 100}% ${focus.y * 100}%`;
   const centered = Math.abs(focus.x - 0.5) < 0.001 && Math.abs(focus.y - 0.5) < 0.001;
   return (
-    <div className="backdropFocusStage">
+    <div className="artworkFocusStage">
       <button
         aria-busy={!imageLoaded}
         aria-label={`주요하게 보여질 부분을 선택하세요. 현재 가로 ${Math.round(focus.x * 100)}%, 세로 ${Math.round(focus.y * 100)}%`}
-        className="backdropFocusSelector"
+        className="artworkFocusSelector"
         data-dialog-initial-focus
         disabled={busy}
         onKeyDown={handleKeyDown}
@@ -123,33 +120,44 @@ export function BackdropFocusStage({
         {imageLoaded && (
           <span
             aria-hidden="true"
-            className="backdropFocusMarker"
+            className="artworkFocusMarker"
             style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}
           />
         )}
       </button>
 
-      <div aria-live="polite" className="backdropFocusPreviews">
-        <figure>
-          <figcaption><span>PC</span></figcaption>
-          <div className="backdropFocusPreview is-pc">
-            {resolvedImageUrl && (
-              <img alt="PC 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
-            )}
-          </div>
-        </figure>
-        <figure>
-          <figcaption><span>모바일</span></figcaption>
-          <div className="backdropFocusPreview is-mobile">
-            {resolvedImageUrl && (
-              <img alt="모바일 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
-            )}
-          </div>
-        </figure>
+      <div aria-live="polite" className={`artworkFocusPreviews${previewKind === "listCover" ? " is-listCover" : ""}`}>
+        {previewKind === "listCover" ? (
+          <figure>
+            <figcaption><span>리스트 표지</span></figcaption>
+            <div className="artworkFocusPreview is-listCover">
+              {resolvedImageUrl && (
+                <img alt="리스트 표지 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+              )}
+            </div>
+          </figure>
+        ) : <>
+          <figure>
+            <figcaption><span>PC</span></figcaption>
+            <div className="artworkFocusPreview is-pc">
+              {resolvedImageUrl && (
+                <img alt="PC 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+              )}
+            </div>
+          </figure>
+          <figure>
+            <figcaption><span>모바일</span></figcaption>
+            <div className="artworkFocusPreview is-mobile">
+              {resolvedImageUrl && (
+                <img alt="모바일 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
+              )}
+            </div>
+          </figure>
+        </>}
       </div>
 
       {(imageError || error) && <Notice state="error">{imageError || error}</Notice>}
-      <div className="backdropFocusActions">
+      <div className="artworkFocusActions">
         <ActionButton
           disabled={busy || !imageLoaded || centered}
           onClick={() => setFocus(defaultArtworkFocus)}

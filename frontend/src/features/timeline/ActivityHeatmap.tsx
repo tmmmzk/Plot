@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 
-import { getStatsActivity } from "../../api";
-import type { StatsActivity, UserPreferences } from "../../types";
+import { getStatsActivity } from "../../api/activity";
+import type { StatsActivity } from "../../types/activity";
+import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice } from "../../components/ui";
+import { queryKeys } from "../../lib/queryKeys";
 
 const DAY_MILLISECONDS = 86_400_000;
 const VISIBLE_WEEKS = 53;
@@ -21,7 +23,7 @@ type ActivityCell = {
 };
 
 export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
-  const activityQuery = useQuery({ queryKey: ["stats-activity"], queryFn: getStatsActivity });
+  const activityQuery = useQuery({ queryKey: queryKeys.statsActivity, queryFn: getStatsActivity });
   const weeks = useMemo(
     () => activityQuery.data ? buildWeeks(activityQuery.data, preferences.week_starts_on) : [],
     [activityQuery.data, preferences.week_starts_on]

@@ -1,16 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { getDiscover } from "../../api";
+import { getDiscover } from "../../api/catalog";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
-import { mediaTypes, getMediaTypeLabel, getSearchResultSummary } from "../../lib/media";
-import type {
-  DiscoverMediaType,
-  DiscoverSection,
-  SearchResult
-} from "../../types";
+import { mediaTypes, getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
+import { getSearchResultSummary } from "../library/searchResultSummary";
+import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value }));
@@ -25,7 +23,7 @@ export function DiscoverScreen({
   onOpenCatalog: (result: SearchResult) => void;
 }) {
   const discoverQuery = useQuery({
-    queryKey: ["discover", mediaType],
+    queryKey: queryKeys.discover(mediaType),
     queryFn: ({ signal }) => getDiscover(mediaType, signal),
     staleTime: discoverCacheTtlMs,
     gcTime: discoverCacheTtlMs

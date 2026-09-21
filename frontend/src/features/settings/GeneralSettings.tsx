@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 
-import { updatePreferences } from "../../api";
+import { updatePreferences } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
+import { queryKeys } from "../../lib/queryKeys";
+import { dateFormatOptions, themeOptions, timeFormatOptions } from "../../lib/preferenceOptions";
 import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../components/ui";
-import type { User, UserPreferences, UserPreferencesPatch } from "../../types";
+import type { User } from "../../types/auth";
+import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { SearchSourceSettings } from "./SearchSourceSettings";
 
 const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"));
@@ -14,7 +17,7 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   const preferencesMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: updatePreferences,
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);
 
@@ -27,27 +30,19 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             label="테마"
             value={preferences.theme ?? "system"}
             onChange={(value) => patchPreferences({ theme: value as UserPreferences["theme"] })}
-            options={[["system", "시스템 설정"], ["light", "라이트"], ["dark", "다크"]]}
+            options={themeOptions}
           />
           <SettingsSelectRow
             label="날짜 형식"
             value={preferences.date_format}
             onChange={(value) => patchPreferences({ date_format: value as UserPreferences["date_format"] })}
-            options={[
-              ["yyyy-mm-dd", "YYYY-MM-DD"],
-              ["yyyy.mm.dd", "YYYY.MM.DD"],
-              ["dd/mm/yyyy", "DD/MM/YYYY"],
-              ["mm/dd/yyyy", "MM/DD/YYYY"]
-            ]}
+            options={dateFormatOptions}
           />
           <SettingsSelectRow
             label="시간 형식"
             value={preferences.time_format}
             onChange={(value) => patchPreferences({ time_format: value as UserPreferences["time_format"] })}
-            options={[
-              ["24h", "24시간"],
-              ["12h", "12시간"]
-            ]}
+            options={timeFormatOptions}
           />
           <SettingsSelectRow
             label="한 주 시작"
@@ -125,7 +120,7 @@ function SettingsSelectRow({
 }: {
   label: string;
   onChange: (value: string) => void;
-  options: Array<[string, string]>;
+  options: ReadonlyArray<readonly [string, string]>;
   value: string;
 }) {
   return (

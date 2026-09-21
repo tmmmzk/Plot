@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { getTimeline } from "../../api";
-import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
-import { getMediaTypeLabel } from "../../lib/media";
-import type { TimelineRecord, UserPreferences } from "../../types";
+import { getTimeline } from "../../api/activity";
+import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
+import type { TimelineRecord } from "../../types/activity";
+import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
 
@@ -34,13 +36,12 @@ export function TimelineScreen({
   preferences: UserPreferences;
 }) {
   const timelineQuery = useQuery({
-    queryKey: ["timeline"],
+    queryKey: queryKeys.timeline,
     queryFn: ({ signal }) => getTimeline(signal)
   });
-  const records = timelineQuery.data?.records ?? [];
   const months = useMemo(
-    () => buildMonths(records, preferences),
-    [preferences, records]
+    () => buildMonths(timelineQuery.data?.records ?? [], preferences),
+    [preferences, timelineQuery.data?.records]
   );
 
   return (
@@ -115,8 +116,8 @@ function TimelineAction({
       <TimelinePoster record={first} />
       <span className="timelineActionCopy">
         <strong>{action}</strong>
-        <span className="timelineActionTitle">{first.title}</span>
-        {details && <span className="timelineActionMeta">{details}</span>}
+        <OverflowText className="timelineActionTitle" focusParent tooltip={first.title}>{first.title}</OverflowText>
+        {details && <OverflowText className="timelineActionMeta" tooltip={details}>{details}</OverflowText>}
       </span>
     </button>
   );

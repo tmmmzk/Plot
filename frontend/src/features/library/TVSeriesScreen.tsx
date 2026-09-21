@@ -2,24 +2,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
-import { getLibraryStructures, updatePreferences } from "../../api";
+import { updatePreferences } from "../../api/auth";
+import { getLibraryStructures } from "../../api/library";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
-import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import {
-  type LibrarySort,
-  dateTime,
-  formatLooseDate,
-  getLatestEntriesByMedia,
-  getPosterDate,
-  getPosterSummaryText,
-  getProgressPercent,
-  getStatusIcon,
-  getStatusLabel,
-  statusOrder
-} from "../../lib/media";
-import type { LibrarySummary, MediaStructure, UserPreferences, UserPreferencesPatch } from "../../types";
+import { dateTime, formatLooseDate } from "../../lib/format";
+import { getLatestEntriesByMedia, getPosterDate, getPosterSummaryText, getProgressPercent } from "../../lib/librarySelectors";
+import { type LibrarySort, getStatusIcon, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
+import type { LibrarySummary, MediaStructure } from "../../types/library";
+import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
+import { queryKeys } from "../../lib/queryKeys";
 
 import { LibraryViewControls } from "./LibraryViewControls";
 import { LibraryEmptyState } from "./LibraryEmptyState";
@@ -48,7 +42,7 @@ export function TVSeriesScreen({
   );
   const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
   const structuresQuery = useQuery({
-    queryKey: ["media-structures", seriesEntryIds],
+    queryKey: queryKeys.library.structures(seriesEntryIds),
     queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
     enabled: seriesEntryIds.length > 0,
     staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item))) : 0,
@@ -68,7 +62,7 @@ export function TVSeriesScreen({
   const preferenceMutation = useMutation({
     scope: preferencesMutationScope,
     mutationFn: (patch: UserPreferencesPatch) => updatePreferences(patch),
-    onSuccess: (updated) => queryClient.setQueryData(["preferences"], updated)
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.preferences, updated)
   });
   type SeasonCardItem = {
     group: MediaStructure["groups"][number];
@@ -212,7 +206,7 @@ function TVSeasonCard({
         </span>
         <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
       </button>
-      {summary && <div className="posterMetaRow"><span className="posterSummary">{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</span></div>}
+      {summary && <div className="posterMetaRow"><OverflowText className="posterSummary" tooltip={summary}>{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</OverflowText></div>}
     </article>
   );
 }

@@ -2,13 +2,15 @@ import { faDownload, faTrashCan, faUpload } from "@fortawesome/free-solid-svg-ic
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { clearSearchCache, exportUserData, importUserData } from "../../api";
+import { exportUserData, importUserData } from "../../api/auth";
+import { clearSearchCache } from "../../api/catalog";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { clearClientImageCaches } from "../../lib/cache";
+import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 
 export function AdvancedSettings() {
@@ -22,11 +24,11 @@ export function AdvancedSettings() {
     },
     onSuccess: () => {
       for (const queryKey of [
-        ["search"],
-        ["catalog"],
-        ["media-structure"],
-        ["catalog-structure"],
-        ["media-structures"]
+        queryKeys.providers.search,
+        queryKeys.providers.catalog,
+        queryKeys.library.structureRoot,
+        queryKeys.providers.catalogStructure,
+        queryKeys.library.structures()
       ])
         queryClient.removeQueries({ queryKey });
       setCacheDeleteConfirmOpen(false);
@@ -51,7 +53,7 @@ export function AdvancedSettings() {
     onSuccess: async (result) => {
       await Promise.all([
         invalidateTrackingQueries(queryClient),
-        queryClient.invalidateQueries({ queryKey: ["preferences"] })
+        queryClient.invalidateQueries({ queryKey: queryKeys.preferences })
       ]);
       showToast(`작품 ${result.media_count}개와 기록 ${result.tracking_count}개를 불러왔습니다`);
     }

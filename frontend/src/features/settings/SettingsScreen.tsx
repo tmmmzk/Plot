@@ -2,7 +2,8 @@ import { lazy, Suspense } from "react";
 
 import type { SettingsTab } from "../../app/routing";
 import { LoadingSpinner, PageHeading } from "../../components/ui";
-import type { User, UserPreferences } from "../../types";
+import type { User } from "../../types/auth";
+import type { UserPreferences } from "../../types/preferences";
 import { AccountSettings } from "./AccountSettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { GeneralSettings } from "./GeneralSettings";

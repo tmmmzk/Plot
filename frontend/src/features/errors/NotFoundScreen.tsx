@@ -2,11 +2,13 @@ import { faArrowLeft, faHouse } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getAuthPosterManifest } from "../../api";
+import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton } from "../../components/ui";
-import { emptyMediaMetadata } from "../../lib/media";
-import type { LibrarySummary, SearchResult } from "../../types";
+import { emptyMediaMetadata } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
+import type { LibrarySummary } from "../../types/library";
+import type { SearchResult } from "../../types/media";
 
 type NotFoundScreenProps = {
   kind?: "page" | "library-item";
@@ -85,7 +87,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   // Keep the random order stable when a failed image is replaced.
   const libraryPosters = libraryCandidates.filter((item) => !failedSources.includes(item.poster_url)).slice(0, 8);
   const posterQuery = useQuery({
-    queryKey: ["auth-posters", "public"],
+    queryKey: queryKeys.authPosters.public,
     queryFn: getAuthPosterManifest,
     enabled: libraryPosters.length < 8
   });

@@ -4,19 +4,16 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
+from apps.providers.adapters.igdb import fetch_igdb_token
+from apps.providers.adapters.tmdb import _tmdb_auth
+from apps.providers.cache import cache_get, cache_key, cache_set
+from apps.providers.http_client import client
+from apps.providers.search import fetch_provider_detail
+from apps.providers.types import ProviderSearchError
+
+from .adapters.anilist import anilist_payload
 from .cache_policy import structure_cache_ttl
 from .models import ProviderConfig
-from .search import (
-    ProviderSearchError,
-    _cache_get,
-    _cache_key,
-    _cache_set,
-    _tmdb_auth,
-    client,
-    fetch_igdb_token,
-    fetch_provider_detail,
-)
-from .adapters.anilist import anilist_payload
 
 
 def empty_structure(provider_key: str, kind: str = "none") -> dict[str, Any]:
@@ -43,7 +40,7 @@ def fetch_provider_structure(
     if not provider or not provider.enabled or "details" not in provider.capabilities:
         return empty_structure(provider_key)
 
-    key = _cache_key(
+    key = cache_key(
         "provider-structure",
         "v4",
         provider.provider_key,
@@ -54,7 +51,7 @@ def fetch_provider_structure(
         cache_revision,
     )
     if not force:
-        cached = _cache_get(key)
+        cached = cache_get(key)
         if isinstance(cached, dict):
             return cached
 
@@ -72,7 +69,7 @@ def fetch_provider_structure(
     # Structure adapters that need details have already refreshed them above.
     # Read the cached copy here so a forced structure refresh never doubles the provider call.
     detail = fetch_provider_detail(provider.provider_key, provider_id, media_type)
-    _cache_set(
+    cache_set(
         key,
         structure,
         structure_cache_ttl(provider.provider_key, media_type, group, structure, detail),

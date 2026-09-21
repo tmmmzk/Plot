@@ -4,10 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./app/App";
 import { LoadingSpinner } from "./components/ui";
-import { ApiError } from "./api";
+import { ApiError } from "./api/client";
 import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { installAuthSessionSync } from "./lib/authSession";
 import { ToastProvider } from "./components/feedback/Toast";
+import { publicRouteFromPath } from "./app/routing";
 import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
 import "./styles.css";
 
@@ -24,14 +25,14 @@ const queryClient = new QueryClient({
 
 removeLegacyImageCacheWorker();
 installAuthSessionSync();
-const sharedListMatch = window.location.pathname.match(/^\/shared\/lists\/([^/]+)\/?$/);
+const publicRoute = publicRouteFromPath(window.location.pathname);
 const SharedListScreen = React.lazy(() => import("./features/lists/SharedListScreen"));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        {sharedListMatch ? (
+        {publicRoute?.kind === "shared-list" ? (
           <React.Suspense
             fallback={
               <div className="screenCodeLoading">
@@ -39,7 +40,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               </div>
             }
           >
-            <SharedListScreen token={sharedListMatch[1]} />
+            <SharedListScreen token={publicRoute.token} />
           </React.Suspense>
         ) : <App />}
       </ToastProvider>

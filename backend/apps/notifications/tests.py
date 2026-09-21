@@ -732,6 +732,53 @@ class NotificationTests(TestCase):
             self.assertEqual(channel.enabled, enabled)
             self.assertEqual(rule.enabled, enabled)
 
+    def test_channel_toggle_updates_rule_settings_in_same_transaction(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        response = self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
+            data={
+                "enabled": False,
+                "rule_id": rule.id,
+                "rule_patch": {
+                    "name": "주말 공개 알림",
+                    "lead_minutes": 180,
+                    "enabled": True,
+                },
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        channel.refresh_from_db()
+        rule.refresh_from_db()
+        self.assertFalse(channel.enabled)
+        self.assertFalse(rule.enabled)
+        self.assertEqual(rule.name, "주말 공개 알림")
+        self.assertEqual(rule.lead_minutes, 180)
+
+    def test_channel_and_rule_settings_roll_back_together_on_invalid_patch(self):
+        self.client.force_login(self.user)
+        channel = self.create_discord_channel()
+        rule = channel.rules.first()
+        original_name = rule.name
+
+        response = self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
+            data={
+                "enabled": False,
+                "rule_id": rule.id,
+                "rule_patch": {"name": "저장되면 안 되는 이름", "excluded_media_ids": [999999]},
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        channel.refresh_from_db()
+        rule.refresh_from_db()
+        self.assertTrue(channel.enabled)
+        self.assertEqual(rule.name, original_name)
+
     def test_channel_toggle_rejects_rule_from_another_channel_without_changes(self):
         self.client.force_login(self.user)
         channel = self.create_discord_channel()

@@ -2,11 +2,14 @@ name: Container images
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
   pull_request:
     branches:
       - main
+      - develop
   workflow_dispatch:
 
 permissions:
@@ -28,6 +31,8 @@ jobs:
       release: ${{ steps.version.outputs.release }}
       release-major: ${{ steps.version.outputs.release-major }}
       release-minor: ${{ steps.version.outputs.release-minor }}
+      backend: ${{ steps.components.outputs.backend }}
+      frontend: ${{ steps.components.outputs.frontend }}
     steps:
       - name: Resolve version
         id: version
@@ -61,11 +66,49 @@ jobs:
             echo "release-minor=${release_minor}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Check out release history
-        if: steps.version.outputs.release == 'true'
+      - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ steps.version.outputs.release == 'true' && '0' || '2' }}
+
+      - name: Detect changed components
+        id: components
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          backend=true
+          frontend=true
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            backend=false
+            frontend=false
+            changed_files=$(mktemp)
+            trap 'rm -- "$changed_files"' EXIT
+
+            # Checkout uses the PR merge commit. Its first parent is the exact base that
+            # was merged, even if the base branch moved after the event was queued.
+            # Disable rename detection so moves also check the component losing a file.
+            git diff --no-renames --name-only -z "${GITHUB_SHA}^1" "$GITHUB_SHA" > "$changed_files"
+
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                backend/*) backend=true ;;
+                frontend/*) frontend=true ;;
+                docker-compose*.yml|docker-compose*.yaml|.github/workflows/container-images.yml|.github/scripts/*)
+                  backend=true
+                  frontend=true
+                  ;;
+              esac
+            done < "$changed_files"
+          fi
+
+          {
+            echo "backend=${backend}"
+            echo "frontend=${frontend}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Verify release commit is on main
         if: steps.version.outputs.release == 'true'
@@ -78,6 +121,8 @@ jobs:
 
   backend-tests:
     name: Backend tests
+    needs: prepare
+    if: needs.prepare.outputs.backend == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -90,18 +135,9 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U plot -d plot"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      redis:
-        image: redis:7.4.11-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 60
     env:
       DJANGO_SECRET_KEY: ci-only-django-secret-key
       PLOT_CREDENTIAL_SECRET: ci-only-credential-secret
@@ -121,11 +157,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-test.txt
 
       - name: Install backend dependencies
         working-directory: backend
-        run: pip install -r requirements.txt
+        run: pip install --require-hashes -r requirements.txt -r requirements-test.txt
 
       - name: Check migrations
         working-directory: backend
@@ -133,10 +171,12 @@ jobs:
 
       - name: Run backend tests
         working-directory: backend
-        run: python manage.py test
+        run: python manage.py test --parallel 2
 
   frontend-build:
     name: Frontend build
+    needs: prepare
+    if: needs.prepare.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -157,16 +197,19 @@ jobs:
         working-directory: frontend
         run: npm test
 
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build
 
-  build-amd64:
-    name: Build AMD64 images
+  build-backend-amd64:
+    name: Build AMD64 backend image
     needs:
       - prepare
       - backend-tests
-      - frontend-build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -184,7 +227,6 @@ jobs:
           repository="${repository,,}"
           {
             echo "backend=${REGISTRY}/${owner}/${repository}-backend"
-            echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
@@ -208,7 +250,42 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=backend-amd64
-          cache-to: type=gha,mode=max,scope=backend-amd64,ignore-error=true
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=backend-amd64,ignore-error=true' || '' }}
+
+  build-frontend-amd64:
+    name: Build AMD64 frontend image
+    needs:
+      - prepare
+      - frontend-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Prepare image names
+        id: images
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repository="${GITHUB_REPOSITORY#*/}"
+          repository="${repository,,}"
+          {
+            echo "frontend=${REGISTRY}/${owner}/${repository}-frontend"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: needs.prepare.outputs.release == 'true'
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
 
       - name: Build frontend
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
@@ -220,7 +297,49 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=frontend-amd64
-          cache-to: type=gha,mode=max,scope=frontend-amd64,ignore-error=true
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=frontend-amd64,ignore-error=true' || '' }}
+
+  build-amd64:
+    name: Build AMD64 images
+    if: always()
+    needs:
+      - prepare
+      - build-backend-amd64
+      - build-frontend-amd64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify component builds
+        env:
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          BACKEND_CHANGED: ${{ needs.prepare.outputs.backend }}
+          BACKEND_RESULT: ${{ needs.build-backend-amd64.result }}
+          FRONTEND_CHANGED: ${{ needs.prepare.outputs.frontend }}
+          FRONTEND_RESULT: ${{ needs.build-frontend-amd64.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$PREPARE_RESULT" != "success" ]]; then
+            echo "Build preparation result: ${PREPARE_RESULT}" >&2
+            exit 1
+          fi
+
+          for changed in "$BACKEND_CHANGED" "$FRONTEND_CHANGED"; do
+            if [[ "$changed" != "true" && "$changed" != "false" ]]; then
+              echo "Missing or invalid component detection output" >&2
+              exit 1
+            fi
+          done
+
+          if [[ "$BACKEND_CHANGED" == "true" && "$BACKEND_RESULT" != "success" ]]; then
+            echo "Backend image build result: ${BACKEND_RESULT}" >&2
+            exit 1
+          fi
+
+          if [[ "$FRONTEND_CHANGED" == "true" && "$FRONTEND_RESULT" != "success" ]]; then
+            echo "Frontend image build result: ${FRONTEND_RESULT}" >&2
+            exit 1
+          fi
 
   build-arm64:
     name: Build ARM64 images

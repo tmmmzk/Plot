@@ -1,0 +1,116 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
+
+const routing = require('../src/app/routing.ts');
+const format = loadSource('src/lib/format.ts');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const selectors = loadSource('src/lib/librarySelectors.ts', {}, { './format': format, './mediaDefinitions': definitions });
+const { buildAppLibraryModel } = loadSource('src/app/libraryModel.ts', {}, {
+  '../lib/librarySelectors': selectors
+});
+const { appRedirect, detailTarget, findCatalogEntry, findDetailEntry } = loadSource('src/app/appNavigation.ts', {}, {
+  './routing': routing
+});
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function entry(overrides) {
+  return {
+    id: overrides.id,
+    media_id: overrides.media_id ?? overrides.id,
+    slug: overrides.slug ?? `entry-${overrides.id}`,
+    title: overrides.title ?? `Entry ${overrides.id}`,
+    media_type: overrides.media_type ?? 'movie',
+    library_category: overrides.library_category ?? '',
+    provider: overrides.provider ?? 'tmdb',
+    provider_id: overrides.provider_id ?? String(overrides.id),
+    season_number: overrides.season_number ?? null,
+    parent_entry_id: overrides.parent_entry_id ?? null,
+    playthrough: overrides.playthrough ?? 1,
+    repeats: overrides.repeats ?? 0,
+    updated_at: overrides.updated_at ?? '2026-01-01T00:00:00Z'
+  };
+}
+
+test('app library model keeps screen-specific entry sets consistent', () => {
+  const entries = [
+    entry({ id: 1, media_id: 100, playthrough: 1 }),
+    entry({ id: 2, media_id: 100, playthrough: 2 }),
+    entry({ id: 10, media_type: 'tv' }),
+    entry({ id: 11, media_type: 'tv', media_id: 10, season_number: 1, parent_entry_id: 10 }),
+    entry({ id: 20, media_type: 'tv' })
+  ];
+  const model = buildAppLibraryModel(entries);
+
+  assert.deepEqual(model.parentEntries.map(({ id }) => id), [1, 2, 10, 20]);
+  assert.deepEqual(model.seasonEntries.map(({ id }) => id), [11]);
+  assert.deepEqual(plain(model.library.map(({ id }) => id)), [2, 10, 20]);
+  assert.deepEqual(model.statsEntries.map(({ id }) => id), [1, 2, 11, 20]);
+  assert.equal(model.counts.movie, 1);
+  assert.equal(model.counts.tv, 2);
+});
+
+test('detail and catalog navigation use the same library identity rules', () => {
+  const parent = entry({ id: 10, media_type: 'tv', slug: 'series' });
+  const season = entry({ id: 11, media_type: 'tv', media_id: 10, slug: 'season-1', season_number: 1, parent_entry_id: 10 });
+  const model = buildAppLibraryModel([parent, season]);
+
+  assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
+    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'series', season: '1'
+  });
+  assert.equal(findDetailEntry({ kind: 'detail', mediaType: 'tv', slug: 'series' }, model).id, parent.id);
+  assert.equal(findCatalogEntry({ provider_key: 'tmdb', provider_id: '10', media_type: 'tv' }, model.library).id, parent.id);
+});
+
+test('route redirects apply setup, auth and permission priorities in order', () => {
+  const base = {
+    pathname: '/settings/providers', search: '',
+    screen: { kind: 'settings', tab: 'providers' },
+    setupCompleted: true, isStaff: false, libraryLoaded: true, entriesById: new Map()
+  };
+
+  assert.deepEqual(plain(appRedirect({ ...base, pathname: '/login', setupCompleted: false })), { kind: 'setup' });
+  assert.deepEqual(plain(appRedirect({ ...base, pathname: '/login', screen: { kind: 'home' } })), { kind: 'home' });
+  assert.deepEqual(plain(appRedirect(base)), { kind: 'settings', tab: 'account' });
+});
+
+test('legacy detail and catalog URLs normalize without changing canonical links', () => {
+  const movie = entry({ id: 7, slug: 'movie-7' });
+  const detail = { kind: 'detail', mediaType: 'movie', slug: 'movie-7' };
+  const base = {
+    search: '', setupCompleted: true, isStaff: true, libraryLoaded: true,
+    detailEntry: movie, entriesById: new Map([[movie.id, movie]])
+  };
+
+  assert.deepEqual(plain(appRedirect({ ...base, pathname: '/library/movie/movie-7', screen: detail })), {
+    kind: 'detail', entryId: 7, mediaType: 'movie', slug: 'movie-7'
+  });
+  assert.equal(appRedirect({ ...base, pathname: '/movie/movie-7', screen: detail }), null);
+
+  const catalog = {
+    kind: 'catalog', season: '2', result: {
+      provider_key: 'tmdb', provider_id: '7', provider_name: 'TMDB', media_type: 'tv',
+      title: 'Series', subtitle: '', year: 2026, poster_url: '', external_url: '', total: 12
+    }
+  };
+  const tv = entry({ id: 8, media_type: 'tv', slug: 'series', provider_id: '7' });
+  assert.deepEqual(plain(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', screen: catalog, catalogEntry: tv })), {
+    kind: 'detail', entryId: 8, mediaType: 'tv', slug: 'series', season: '2'
+  });
+  assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', search: '?title=Series&providerName=TMDB&year=2026&total=12&season=2', screen: catalog }), null);
+  assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7', screen: catalog }), catalog);
+});
+
+test('a direct season entry URL redirects to its parent and selected season', () => {
+  const parent = entry({ id: 10, media_type: 'tv', slug: 'series' });
+  const season = entry({ id: 11, media_type: 'tv', media_id: 10, season_number: 0, parent_entry_id: 10 });
+  const entriesById = new Map([[parent.id, parent], [season.id, season]]);
+
+  assert.deepEqual(plain(appRedirect({
+    pathname: '/library/entry/11', search: '', screen: { kind: 'detail', entryId: 11 },
+    setupCompleted: true, isStaff: true, libraryLoaded: true,
+    entriesById, detailEntry: season
+  })), {
+    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'series', season: '0'
+  });
+});
