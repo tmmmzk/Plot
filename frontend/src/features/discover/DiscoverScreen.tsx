@@ -49,6 +49,14 @@ export function DiscoverScreen({
           onChange={onMediaTypeChange}
         />
       </div>
+      <select
+        aria-label="둘러볼 미디어 종류"
+        className="discoverTypeSelect formControl"
+        value={mediaType}
+        onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
+      >
+        {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
 
       {discoverQuery.isLoading && <DiscoverSkeleton />}
       {discoverQuery.error && (
