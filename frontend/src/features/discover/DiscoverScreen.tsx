@@ -142,11 +142,19 @@ function DiscoverSkeleton() {
     <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className="discoverSections">
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <section className="posterShelf" key={sectionIndex}>
-          <span aria-hidden="true" className="discoverSkeletonHeading skeletonBlock" />
-          <div className="posterRail discoverSkeletonRail">
-            {Array.from({ length: 7 }, (_, itemIndex) => (
-              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
-            ))}
+          <div className="dragRailGroup">
+            <div className="dragRailHeader">
+              <div className="dragRailHeading">
+                <span aria-hidden="true" className="discoverSkeletonHeading skeletonBlock" />
+              </div>
+            </div>
+            <div className="dragRailFrame">
+              <div className="dragRail posterRail discoverSkeletonRail">
+                {Array.from({ length: 7 }, (_, itemIndex) => (
+                  <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       ))}

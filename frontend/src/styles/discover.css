@@ -22,8 +22,13 @@
   min-width: 0;
 }
 
-.discoverSkeletonRail {
+.discoverScreen .dragRailHeader {
+  min-height: var(--rail-control-size);
+}
+
+.dragRail.discoverSkeletonRail {
   overflow: hidden;
+  cursor: default;
 }
 
 .discoverSkeletonHeading {
@@ -61,5 +66,9 @@
 
   .discoverSections {
     gap: 28px;
+  }
+
+  .discoverScreen .dragRailHeader {
+    min-height: 34px;
   }
 }
