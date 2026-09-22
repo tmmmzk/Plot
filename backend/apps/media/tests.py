@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
@@ -19,6 +20,7 @@ from apps.providers.types import (
     SearchCacheError,
 )
 
+from .activity import activity_counts_by_day
 from .models import (
     EpisodeWatch,
     MediaItem,
@@ -1537,6 +1539,27 @@ class MediaApiTests(TestCase):
         self.assertEqual(payload["total_count"], 3)
         self.assertEqual(payload["active_days"], 2)
         self.assertEqual(payload["max_count"], 2)
+
+    def test_stats_activity_reads_only_fields_needed_for_counts(self):
+        today = timezone.localdate()
+        self.media.metadata = {"raw": {"payload": "x" * 10_000}}
+        self.media.save(update_fields=["metadata", "updated_at"])
+        self.entry.notes = "x" * 10_000
+        self.entry.save(update_fields=["notes", "updated_at"])
+        TrackingEvent.objects.create(
+            entry=self.entry,
+            kind="progress_changed",
+            payload={"from": 11, "to": 12, "source": "patch"},
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            counts = activity_counts_by_day(self.user, start_date=today, end_date=today)
+
+        sql = "\n".join(query["sql"] for query in queries)
+        self.assertEqual(len(queries), 3)
+        self.assertNotIn('"metadata"', sql)
+        self.assertNotIn('"notes"', sql)
+        self.assertEqual(counts[today], 1)
 
     @override_settings(TIME_ZONE="Asia/Seoul")
     def test_timeline_combines_episode_watches_tracking_events_and_completion_fallbacks(self):
