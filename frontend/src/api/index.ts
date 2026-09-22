@@ -11,3 +11,4 @@ export * from "./library";
 export * from "./lists";
 export * from "./notifications";
 export * from "./providers";
+export * from "./releaseSchedules";

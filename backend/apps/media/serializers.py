@@ -1,7 +1,9 @@
 """Public response projections for media and tracking records."""
 
+from datetime import datetime
 from typing import Any
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork
@@ -36,14 +38,19 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
     if not _has_broadcast_schedule_status(metadata):
         return None
 
+    now = timezone.now()
+    today = timezone.localdate(now)
     events = ReleaseEvent.objects.filter(
         media_id=entry.media_id,
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
+    ).filter(
+        Q(scheduled_on__gt=today)
+        | Q(scheduled_on=today, precision=ReleaseEvent.Precision.DATE)
+        | Q(scheduled_on=today, scheduled_at__gte=now)
     )
     if entry.season_number is not None:
         events = events.filter(season_number=entry.season_number)
-    event = events.order_by("airs_at", "id").first()
+    event = events.order_by("scheduled_on", "scheduled_at", "id").first()
     if event is None:
         return None
     return _next_release_event_payload(event)
@@ -54,6 +61,8 @@ def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
         "season_number": event.season_number,
         "episode_number": event.episode_number,
         "precision": event.precision,
+        "scheduled_on": event.scheduled_on,
+        "scheduled_at": event.scheduled_at,
         "airs_at": event.airs_at,
     }
 
@@ -74,11 +83,16 @@ def next_release_payload_map(
         return {}
 
     first_by_media: dict[int, ReleaseEvent] = {}
+    now = timezone.now()
+    today = timezone.localdate(now)
     events = ReleaseEvent.objects.filter(
         media_id__in={entry.media_id for entry in eligible},
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
-    ).order_by("airs_at", "id")
+    ).filter(
+        Q(scheduled_on__gt=today)
+        | Q(scheduled_on=today, precision=ReleaseEvent.Precision.DATE)
+        | Q(scheduled_on=today, scheduled_at__gte=now)
+    ).order_by("scheduled_on", "scheduled_at", "id")
     for event in events:
         first_by_media.setdefault(event.media_id, event)
 
@@ -225,6 +239,8 @@ def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, ar
         "episode_number": event.episode_number,
         "label": event.label,
         "precision": event.precision,
+        "scheduled_on": event.scheduled_on,
+        "scheduled_at": event.scheduled_at,
         "airs_at": event.airs_at,
     }
 
@@ -249,7 +265,10 @@ def _deduplicate_release_calendar_events(events: list[ReleaseEvent]) -> list[Rel
     return sorted(
         selected.values(),
         key=lambda event: (
-            event.airs_at,
+            event.scheduled_on,
+            event.scheduled_at or timezone.make_aware(
+                datetime.combine(event.scheduled_on, datetime.min.time())
+            ),
             event.media.title,
             event.season_number if event.season_number is not None else -1,
             event.episode_number if event.episode_number is not None else -1,

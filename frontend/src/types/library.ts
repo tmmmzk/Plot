@@ -1,6 +1,6 @@
 import type { MediaMetadata, RelatedMedia, SearchResult } from "./media";
 
-export type NextRelease = { season_number: number | null; episode_number: number; precision: "datetime" | "date"; airs_at: string };
+export type NextRelease = { season_number: number | null; episode_number: number; precision: "datetime" | "date"; scheduled_on: string; scheduled_at: string | null; airs_at: string | null };
 export type LibraryItem = {
   id: number; media_id: number; slug: string; title: string; original_title: string; media_type: string;
   status: string; progress: number; total: number | null; score: number | null; repeats: number; playthrough: number;

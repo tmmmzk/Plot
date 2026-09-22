@@ -15,6 +15,14 @@ services:
       args:
         APP_VERSION: dev
 
+  release-schedules:
+    image: plot-backend:dev
+    pull_policy: build
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: dev
+
   frontend:
     image: plot-frontend:dev
     pull_policy: build

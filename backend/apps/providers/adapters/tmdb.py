@@ -246,10 +246,11 @@ def fetch_tmdb_detail(provider: ProviderConfig, provider_id: str, media_type: st
         return {}
     headers, auth_params = _tmdb_auth(provider)
     locale = str(provider.settings.get("locale", "ko-KR"))
+    append_to_response = "aggregate_credits" if media_type == "tv" else "credits,release_dates"
     params = {
         **auth_params,
         "language": locale,
-        "append_to_response": "aggregate_credits" if media_type == "tv" else "credits",
+        "append_to_response": append_to_response,
     }
     with http_client.client(provider) as http:
         response = http.get(f"https://api.themoviedb.org/3/{media_type}/{provider_id}", params=params, headers=headers)

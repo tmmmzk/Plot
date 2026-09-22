@@ -8,9 +8,9 @@ import {
   faWandMagicSparkles
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
-import { getReleaseCalendar, refreshReleaseCalendar } from "../../api/calendar";
+import { getReleaseEvents, refreshReleaseSchedules } from "../../api/releaseSchedules";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
@@ -59,8 +59,7 @@ function addMonths(date: Date, amount: number) {
 }
 
 function eventDateKey(event: ReleaseCalendarEvent) {
-  const date = new Date(event.airs_at);
-  return Number.isNaN(date.getTime()) ? "" : localDateKey(date);
+  return /^\d{4}-\d{2}-\d{2}$/.test(event.scheduled_on) ? event.scheduled_on : "";
 }
 
 function formatTime(value: string, preferences: UserPreferences) {
@@ -96,7 +95,7 @@ function CalendarEventButton({
   variant: CalendarView;
   onOpenDetail: (entryId: number) => void;
 }) {
-  const time = event.precision === "date" ? null : formatTime(event.airs_at, preferences);
+  const time = event.precision === "date" || !event.scheduled_at ? null : formatTime(event.scheduled_at, preferences);
   const descriptor = eventDescriptor(event);
   const details = [
     descriptor,
@@ -120,7 +119,7 @@ function CalendarEventButton({
           <OverflowText as="strong" focusParent tooltip={event.title}>{event.title}</OverflowText>
           <OverflowText tooltip={details}>{details}</OverflowText>
         </span>
-        {time && <time dateTime={event.airs_at}>{time}</time>}
+        {time && event.scheduled_at && <time dateTime={event.scheduled_at}>{time}</time>}
       </button>
     );
   }
@@ -137,7 +136,7 @@ function CalendarEventButton({
         >
           <span className="calendarGridEventCopy">
             <strong>{event.title}</strong>
-            <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
+            <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && event.scheduled_at && <time dateTime={event.scheduled_at}>{time}</time>}</span>
           </span>
         </button>
       )}
@@ -154,40 +153,30 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
   const resolvedView: CalendarView = view ?? "grid";
   const rangeStart = `${currentMonthKey}-01`;
   const rangeEnd = `${monthKey(nextMonth)}-01`;
-  const autoRefreshSignature = useRef("");
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
   const todayKey = localDateKey(new Date());
   const todayMonthKey = todayKey.slice(0, 7);
 
   const calendarQuery = useQuery({
-    queryKey: queryKeys.releaseCalendar.range(rangeStart, rangeEnd),
-    queryFn: ({ signal }) => getReleaseCalendar(rangeStart, rangeEnd, signal)
+    queryKey: queryKeys.releaseEvents.range(rangeStart, rangeEnd),
+    queryFn: ({ signal }) => getReleaseEvents(rangeStart, rangeEnd, signal)
   });
   const refreshMutation = useMutation({
-    mutationFn: (_manual: boolean) => refreshReleaseCalendar(),
-    onSuccess: (result, manual) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.releaseCalendar.all });
-      if (manual) {
-        showToast(
-          result.media_count
-            ? `작품 ${result.media_count}개의 일정을 새로 받았습니다`
-            : "새로 받을 일정이 없습니다"
-        );
-      }
+    mutationFn: () => refreshReleaseSchedules(),
+    onSuccess: (result) => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.releaseEvents.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.library.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.app.bootstrap })
+      ]);
+      showToast(
+        result.media_count
+          ? `작품 ${result.media_count}개의 일정을 새로 받았습니다`
+          : "새로 받을 일정이 없습니다"
+      );
     },
-    onError: (error, manual) => {
-      if (manual) showToast(error.message || "일정을 새로 받지 못했습니다", "error");
-    }
+    onError: (error) => showToast(error.message || "일정을 새로 받지 못했습니다", "error")
   });
-
-  useEffect(() => {
-    const data = calendarQuery.data;
-    if (!data?.stale || refreshMutation.isPending) return;
-    const signature = `${data.eligible_media_count}:${data.refreshed_at ?? "never"}`;
-    if (autoRefreshSignature.current === signature) return;
-    autoRefreshSignature.current = signature;
-    refreshMutation.mutate(false);
-  }, [calendarQuery.data, refreshMutation]);
 
   const eventsByDate = useMemo(() => {
     const grouped = new Map<string, ReleaseCalendarEvent[]>();
@@ -235,7 +224,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
             className="calendarRefreshButton"
             loading={refreshMutation.isPending}
             loadingLabel={<span className="calendarRefreshLabel">동기화 중</span>}
-            onClick={() => refreshMutation.mutate(true)}
+            onClick={() => refreshMutation.mutate()}
             size="compact"
           >
             <FontAwesomeIcon icon={faRotate} /><span className="calendarRefreshLabel">일정 새로고침</span>

@@ -36,11 +36,13 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         if release_date is not None:
             definitions.append({
                 "source_event_id": f"release:{item.id}",
+                "event_key": "release:primary",
                 "kind": ReleaseEvent.Kind.RELEASE,
                 "season_number": None,
                 "episode_number": None,
                 "label": label_by_type.get(item.media_type, "공개"),
                 "precision": ReleaseEvent.Precision.DATE,
+                "scheduled_on": release_date,
                 "airs_at": _date_only_datetime(release_date),
             })
         saved, removed = persist_release_definitions(item, source, definitions, refreshed_at)

@@ -3,7 +3,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.notifications.delivery import dispatch_due_release_notifications, refresh_stale_release_schedules
+from apps.notifications.delivery import dispatch_due_release_notifications
 
 
 class Command(BaseCommand):
@@ -21,18 +21,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
         while True:
-            refresh_result = refresh_stale_release_schedules()
             result = dispatch_due_release_notifications()
             if (
-                refresh_result.refreshed_user_count
-                or refresh_result.failed_user_count
-                or result.discovered_count
+                result.discovered_count
                 or result.sent_count
                 or result.failed_count
             ):
                 self.stdout.write(
-                    f"refreshed_users={refresh_result.refreshed_user_count} "
-                    f"refresh_failed={refresh_result.failed_user_count} "
                     f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
                 )
             if options["once"]:

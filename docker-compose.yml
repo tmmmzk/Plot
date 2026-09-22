@@ -76,6 +76,28 @@ services:
     command: ["python", "manage.py", "run_notification_worker"]
     restart: unless-stopped
 
+  release-schedules:
+    image: ghcr.io/tmmmzk/plot-backend:${PLOT_IMAGE_TAG:-latest}
+    env_file:
+      - .env
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      PLOT_CREDENTIAL_SECRET: ${PLOT_CREDENTIAL_SECRET:?Set PLOT_CREDENTIAL_SECRET in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-plot}
+      POSTGRES_USER: ${POSTGRES_USER:-plot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      PLOT_RUN_MIGRATIONS: "false"
+      PLOT_COLLECTSTATIC: "false"
+      TZ: ${TZ:-Asia/Seoul}
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["python", "manage.py", "run_release_schedule_worker"]
+    restart: unless-stopped
+
   frontend:
     image: ghcr.io/tmmmzk/plot-frontend:${PLOT_IMAGE_TAG:-latest}
     ports:

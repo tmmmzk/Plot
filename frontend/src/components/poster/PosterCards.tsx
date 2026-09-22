@@ -209,9 +209,9 @@ export function PosterCard({
       >
           {nextReleaseText ? (
             <span className="posterStatusMetadata posterNextRelease">
-              <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? item.next_release?.airs_at}>
+              <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? item.next_release?.scheduled_at ?? item.next_release?.scheduled_on}>
                 {(triggerProps) => (
-                  <time {...triggerProps} dateTime={item.next_release?.airs_at}>{nextReleaseText}</time>
+                  <time {...triggerProps} dateTime={item.next_release?.scheduled_at ?? item.next_release?.scheduled_on}>{nextReleaseText}</time>
                 )}
               </Tooltip>
             </span>
