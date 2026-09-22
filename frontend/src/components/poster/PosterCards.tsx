@@ -217,7 +217,11 @@ export function PosterCard({
             </span>
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className="posterStatusMetadata">
-              {showStatusIcon && <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}><FontAwesomeIcon icon={getStatusIcon(item.status)} /></span>}
+              {showStatusIcon && (
+                <span className={`posterStatusIcon status-${item.status}`} title={getStatusLabel(item.status)}>
+                  <FontAwesomeIcon className="posterStatusGlyph" icon={getStatusIcon(item.status)} />
+                </span>
+              )}
               {showDateMetadata && posterDate && <time>{posterDate}</time>}
             </span>
           )}
