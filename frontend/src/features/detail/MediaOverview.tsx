@@ -9,7 +9,7 @@ import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem } from "../../types/library";
 import type { MediaMetadata, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { IconButton, OverflowText } from "../../components/ui";
+import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
@@ -71,8 +71,19 @@ export function MediaHero({
           </div>
           {!!metadata.genres.length && (
             <div className={`genreList${genreStyle ? " hasPointColor" : ""}`} style={genreStyle}>
-              {visibleGenres.map((genre) => <span key={genre}>{genre}</span>)}
-              {hiddenGenreCount > 0 && <span className="genreOverflow" title={metadata.genres.slice(5).join(", ")}>+{hiddenGenreCount}</span>}
+              {visibleGenres.map((genre) => <span className="genreBadge" key={genre}>{genre}</span>)}
+              {hiddenGenreCount > 0 && (
+                <Tooltip announce={false} content={metadata.genres.slice(5).join(", ")} toggleOnTouch>
+                  {(triggerProps) => (
+                    <button
+                      {...triggerProps}
+                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${metadata.genres.slice(5).join(", ")}`}
+                      className="genreBadge genreOverflow"
+                      type="button"
+                    >+{hiddenGenreCount}</button>
+                  )}
+                </Tooltip>
+              )}
             </div>
           )}
           {metadata.description && (

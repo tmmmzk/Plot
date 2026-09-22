@@ -127,11 +127,12 @@
   margin-top: var(--space-1);
 }
 
-.genreList span:not(.skeletonBlock) {
+.genreList .genreBadge {
   display: inline-flex;
   align-items: center;
   min-height: 23px;
   padding: var(--space-half) var(--space-1);
+  border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--genre) 12%, var(--background));
   color: var(--accent-strong);
@@ -141,21 +142,26 @@
 }
 
 .genreList .genreOverflow {
-  background: var(--surface-muted);
-  color: var(--muted);
+  cursor: default;
 }
 
-.genreList.hasPointColor span:not(.skeletonBlock):not(.genreOverflow) {
+@media (hover: hover) and (pointer: fine) {
+  .genreList .genreOverflow:active {
+    opacity: 1;
+  }
+}
+
+.genreList.hasPointColor .genreBadge {
   background: color-mix(in srgb, var(--genre-point-color) 16%, var(--background));
   color: color-mix(in srgb, var(--genre-point-color) 52%, var(--text));
 }
 
-:root[data-theme="dark"] .genreList span:not(.skeletonBlock):not(.genreOverflow) {
+:root[data-theme="dark"] .genreList .genreBadge {
   background: var(--surface-subtle);
   color: var(--muted);
 }
 
-:root[data-theme="dark"] .genreList.hasPointColor span:not(.skeletonBlock):not(.genreOverflow) {
+:root[data-theme="dark"] .genreList.hasPointColor .genreBadge {
   background: color-mix(in srgb, var(--genre-point-color) 30%, var(--surface-subtle));
   color: color-mix(in srgb, var(--genre-point-color) 48%, var(--text));
 }
@@ -402,7 +408,7 @@ button.heroScoreCard.personal:focus-visible {
     margin-top: 0;
   }
 
-  .genreList span:not(.skeletonBlock) {
+  .genreList .genreBadge {
     min-height: 22px;
     padding: 4px 7px;
     font-size: 11px;
