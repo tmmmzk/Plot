@@ -83,6 +83,7 @@ def _completion_entries(user, *, start_date: date | None = None, end_date: date 
             finished_on_unknown=False,
         )
         .select_related("media")
+        .defer("notes")
         .annotate(
             has_season_entries=Exists(season_entries),
             has_dated_watches=Exists(dated_watches),
@@ -151,7 +152,7 @@ def _episode_candidates(
         entry__user=user,
         watched_at__isnull=False,
         watched_at_unknown=False,
-    ).select_related("entry__media")
+    ).select_related("entry__media").defer("entry__notes")
     if start_at is not None:
         watches = watches.filter(watched_at__gte=start_at)
     if end_at is not None:
@@ -175,6 +176,7 @@ def _event_candidates(
         .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
         .exclude(payload__source__startswith="season_")
         .select_related("entry__media")
+        .defer("entry__notes")
     )
     if start_at is not None:
         events = events.filter(occurred_at__gte=start_at)

@@ -1648,8 +1648,10 @@ class MediaApiTests(TestCase):
         other_tv = TrackingEntry.objects.create(user=self.other_user, media=tv, season_number=2)
         EpisodeWatch.objects.create(entry=other_tv, episode_number=1, watched_at=watched_at)
 
-        response = self.client.get("/api/media/timeline")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/media/timeline")
 
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
         self.assertEqual(response.status_code, 200)
         records = response.json()["records"]
         self.assertEqual([record["kind"] for record in records], ["episode", "progress_changed", "completed"])
@@ -1697,6 +1699,23 @@ class MediaApiTests(TestCase):
         entry.save(update_fields=["status"])
         records = self.client.get("/api/media/timeline").json()["records"]
         self.assertIn(f"completion-{entry.id}", {record["id"] for record in records})
+
+    def test_timeline_preserves_note_change_summary_without_loading_entry_notes(self):
+        self.entry.notes = "x" * 10_000
+        self.entry.save(update_fields=["notes"])
+        event = TrackingEvent.objects.create(
+            entry=self.entry,
+            kind="notes_changed",
+            payload={"from": "", "to": self.entry.notes, "source": "patch"},
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
+        record = next(record for record in response.json()["records"] if record["id"] == f"activity-{event.id}")
+        self.assertEqual(record["payload"], {"from": False, "to": True})
 
     def test_timeline_returns_all_records_without_pagination(self):
         events = TrackingEvent.objects.bulk_create([
