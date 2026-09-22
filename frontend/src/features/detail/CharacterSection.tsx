@@ -11,13 +11,7 @@ import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache"
 import { queryKeys } from "../../lib/queryKeys";
 import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-
-const characterRoleLabels: Record<string, string> = {
-  MAIN: "Main",
-  SUPPORTING: "Supporting",
-  BACKGROUND: "Background",
-  CAST: "Cast"
-};
+import { characterCreditPresentation, characterDialogTitle, characterRoleLabel, characterSectionLabels, tmdbDepartmentLabel } from "./characterPresentation";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
@@ -41,27 +35,31 @@ export function CharacterSection({
   provider: string;
 }) {
   const [selected, setSelected] = useState<CharacterCredit | null>(null);
+  const labels = characterSectionLabels(provider);
   useEffect(() => setSelected(null), [mediaProviderId, mediaType, provider]);
 
   return (
     <section className="charactersSection detailSection">
-      <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>캐릭터</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label="캐릭터">
-        {characters.map((character) => (
-          <button
-            aria-haspopup="dialog"
-            className="characterItem"
-            key={`${character.provider_id}:${character.name}:${character.voice_actor_name}`}
-            onClick={() => setSelected(character)}
-            type="button"
-          >
-            <Portrait imageUrl={character.image_url} label={character.name} />
-            <div>
-              <OverflowText as="strong" focusParent tooltip={character.name}>{character.name}</OverflowText>
-              {character.role && <OverflowText tooltip={characterRoleLabels[character.role] ?? character.role}>{characterRoleLabels[character.role] ?? character.role}</OverflowText>}
-              {character.voice_actor_name && <OverflowText as="em" tooltip={`${provider === "tmdb" ? "배우" : "VA"}: ${character.voice_actor_name}`}>{provider === "tmdb" ? "배우" : "VA"}: {character.voice_actor_name}</OverflowText>}
-            </div>
-          </button>
-        ))}
+      <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label={labels.itemLabel}>
+        {characters.map((character) => {
+          const presentation = characterCreditPresentation(character, provider);
+          return (
+            <button
+              aria-haspopup="dialog"
+              className="characterItem"
+              key={`${character.provider_id}:${character.name}:${character.voice_actor_name}`}
+              onClick={() => setSelected(character)}
+              type="button"
+            >
+              <Portrait imageUrl={character.image_url} label={presentation.primary} />
+              <div>
+                <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
+                {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
+                {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
+              </div>
+            </button>
+          );
+        })}
       </DragScrollRail>
       {selected && (
         <CharacterDetailDialog
@@ -107,10 +105,11 @@ function CharacterDetailDialog({
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const detail = detailQuery.data;
+  const labels = characterSectionLabels(provider);
 
   return (
-    <DialogFrame className="characterDetailDialog" title={detail?.name || character.name} onClose={onClose}>
-      {detailQuery.isLoading && <CharacterDetailSkeleton />}
+    <DialogFrame className="characterDetailDialog" title={characterDialogTitle(detail, character, provider)} onClose={onClose}>
+      {detailQuery.isLoading && <CharacterDetailSkeleton label={labels.loadingLabel} />}
       {detailQuery.error && (
         <div className="characterDetailError">
           <Notice state="error">{detailQuery.error.message}</Notice>
@@ -140,8 +139,20 @@ function CharacterDetailContent({
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
+  if (detail.entity_type === "cast" && detail.performer) {
+    return (
+      <CastDetailContent
+        detail={detail}
+        fallback={fallback}
+        onOpenRelated={onOpenRelated}
+        person={detail.performer}
+        preferences={preferences}
+      />
+    );
+  }
+
   const characterFacts = [
-    ["역할", detail.entity_type === "cast" ? "배역" : characterRoleLabels[detail.role] ?? detail.role],
+    ["역할", characterRoleLabel(detail.role)],
     ["성별", genderLabels[detail.gender] ?? detail.gender],
     ["나이", formatAge(detail.age)],
     ["키", detail.height],
@@ -178,11 +189,9 @@ function CharacterDetailContent({
         </section>
       )}
 
-      {detail.performer && detail.provider_key === "tmdb" && <PerformerSection person={detail.performer} />}
-
       {!!detail.appearances.length && (
         <section className="characterDetailSection">
-          <h3>{detail.entity_type === "cast" ? "주요 출연작" : "등장 작품"}</h3>
+          <h3>등장 작품</h3>
           <div className="characterAppearanceList">
             {detail.appearances.map((appearance) => (
               <AppearanceCard
@@ -198,7 +207,75 @@ function CharacterDetailContent({
 
       {detail.external_url && detail.entity_type === "character" && (
         <a className="characterDetailSourceLink" href={detail.external_url} rel="noreferrer" target="_blank">
-          {detail.provider_key === "tmdb" ? "TMDB에서 배우 보기" : "AniList에서 캐릭터 보기"}
+          AniList에서 캐릭터 보기
+          <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function CastDetailContent({
+  detail,
+  fallback,
+  onOpenRelated,
+  person,
+  preferences
+}: {
+  detail: CharacterDetail;
+  fallback: CharacterCredit;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  person: CharacterPerson;
+  preferences: UserPreferences;
+}) {
+  const facts = [
+    ["배역", detail.name && detail.name !== person.name ? detail.name : ""],
+    ["출연 회차", detail.episode_count !== null ? `${detail.episode_count}화` : ""],
+    ["분야", person.occupations.map(tmdbDepartmentLabel).join(", ")],
+    ["성별", genderLabels[person.gender] ?? person.gender],
+    ["나이", formatAge(person.age)],
+    ["생년월일", formatPartialDate(person.birth_date)],
+    ["사망일", formatPartialDate(person.death_date)],
+    ["출생지", person.home_town],
+    ["활동 기간", person.years_active]
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+
+  return (
+    <div className="characterDetailContent">
+      <div className="characterDetailLead">
+        <Portrait imageUrl={person.image_url || detail.image_url || fallback.image_url} label={person.name} large />
+        <div className="characterDetailIdentity">
+          {person.native_name && person.native_name !== person.name && <p>{person.native_name}</p>}
+          {!!facts.length && <DetailFacts rows={facts} />}
+        </div>
+      </div>
+
+      {person.description && (
+        <section className="characterDetailSection">
+          <h3>소개</h3>
+          <p className="characterDetailDescription">{person.description}</p>
+        </section>
+      )}
+
+      {!!detail.appearances.length && (
+        <section className="characterDetailSection">
+          <h3>출연작</h3>
+          <div className="characterAppearanceList">
+            {detail.appearances.map((appearance) => (
+              <AppearanceCard
+                appearance={appearance}
+                key={`${appearance.media_type}:${appearance.provider_id}`}
+                openExternally={preferences.related_link_behavior === "external"}
+                onOpen={() => onOpenRelated(appearanceToRelatedMedia(appearance), detail.provider_key)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {person.external_url && (
+        <a className="characterDetailSourceLink" href={person.external_url} rel="noreferrer" target="_blank">
+          TMDB에서 인물 보기
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
       )}
@@ -216,7 +293,7 @@ function AppearanceCard({
   openExternally: boolean;
 }) {
   const metadata = [
-    appearance.role ? characterRoleLabels[appearance.role] ?? appearance.role : "",
+    appearance.role ? characterRoleLabel(appearance.role) : "",
     appearance.release_year
   ].filter(Boolean).join(" · ");
   const content = (
@@ -310,40 +387,6 @@ function Spoiler({ children }: { children: string }) {
   );
 }
 
-function PerformerSection({ person }: { person: CharacterPerson }) {
-  const facts = [
-    ["언어", person.language],
-    ["직업", person.occupations.join(", ")],
-    ["성별", genderLabels[person.gender] ?? person.gender],
-    ["나이", person.age ? `${person.age}세` : ""],
-    ["생년월일", formatPartialDate(person.birth_date)],
-    ["사망일", formatPartialDate(person.death_date)],
-    ["출생지", person.home_town],
-    ["활동 기간", person.years_active],
-    ["혈액형", person.blood_type]
-  ].filter((row): row is [string, string] => Boolean(row[1]));
-
-  return (
-    <section className="characterDetailSection performerDetailSection">
-      <h3>배우</h3>
-      <div className="performerDetailLead">
-        <Portrait imageUrl={person.image_url} label={person.name} />
-        <div>
-          <strong>{person.name}</strong>
-          {person.native_name && person.native_name !== person.name && <span>{person.native_name}</span>}
-          {!!facts.length && <DetailFacts rows={facts} />}
-        </div>
-      </div>
-      {person.description && <p className="characterDetailDescription">{person.description}</p>}
-      {person.external_url && (
-        <a className="characterDetailTextLink" href={person.external_url} rel="noreferrer" target="_blank">
-          자세히 보기 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-        </a>
-      )}
-    </section>
-  );
-}
-
 function DetailFacts({ rows }: { rows: [string, string][] }) {
   return (
     <dl className="factList characterDetailFacts">
@@ -352,9 +395,9 @@ function DetailFacts({ rows }: { rows: [string, string][] }) {
   );
 }
 
-function CharacterDetailSkeleton() {
+function CharacterDetailSkeleton({ label }: { label: string }) {
   return (
-    <div aria-busy="true" aria-label="캐릭터 상세 정보 로딩 중" className="characterDetailContent characterDetailSkeleton skeletonRegion">
+    <div aria-busy="true" aria-label={label} className="characterDetailContent characterDetailSkeleton skeletonRegion">
       <div className="characterDetailLead">
         <span className="characterDetailPortrait skeletonBlock" />
         <div className="characterDetailSkeletonCopy">

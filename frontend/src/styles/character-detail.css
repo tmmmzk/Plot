@@ -221,41 +221,6 @@
   outline-offset: 2px;
 }
 
-.performerDetailSection {
-  padding: var(--space-2);
-  border-radius: var(--radius);
-  background: var(--surface-subtle);
-}
-
-.performerDetailLead {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2);
-}
-
-.performerDetailLead > div {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
-
-.performerDetailLead strong {
-  font-size: var(--font-size-body);
-  font-weight: 650;
-}
-
-.performerDetailLead > div > span {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-}
-
-.performerDetailLead .characterDetailFacts {
-  margin-top: var(--space-half);
-  padding: 0;
-  background: transparent;
-}
-
 .characterAppearanceList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -334,13 +299,11 @@
 }
 
 .characterAppearanceList svg,
-.characterDetailTextLink svg,
 .characterDetailSourceLink svg {
   width: 12px;
   color: var(--icon-muted);
 }
 
-.characterDetailTextLink,
 .characterDetailSourceLink {
   display: inline-flex;
   align-items: center;
@@ -353,7 +316,6 @@
   transition: color var(--motion-hover) var(--ease-ui);
 }
 
-.characterDetailTextLink:hover,
 .characterDetailSourceLink:hover {
   color: var(--text);
 }
