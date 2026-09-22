@@ -39,7 +39,10 @@ export function DragScrollRail({
     if (!rail) return;
     const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
     setScrollable(maxScroll > 2);
-    setEdges({ left: rail.scrollLeft > 2, right: rail.scrollLeft < maxScroll - 2 });
+    const nextEdges = { left: rail.scrollLeft > 2, right: rail.scrollLeft < maxScroll - 2 };
+    setEdges((current) => (
+      current.left === nextEdges.left && current.right === nextEdges.right ? current : nextEdges
+    ));
   };
 
   const moveByItem = (direction: -1 | 1) => {
