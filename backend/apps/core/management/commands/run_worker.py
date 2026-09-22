@@ -18,8 +18,8 @@ class Command(BaseCommand):
         parser.add_argument(
             "--interval",
             type=int,
-            default=settings.PLOT_NOTIFICATION_POLL_SECONDS,
-            help="알림 확인 간격(초)입니다.",
+            default=settings.PLOT_WORKER_POLL_SECONDS,
+            help="일정과 알림 확인 간격(초)입니다.",
         )
 
     def handle(self, *args, **options):
