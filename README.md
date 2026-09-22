@@ -104,15 +104,17 @@ docker compose ps
 
 TMDB를 활성화하고 자격 증명을 설정하면 `설정 > 일반 > 로그인 포스터`에서 영화·TV 포스터를 최대 30장까지 선택할 수 있습니다. TMDB 인기 순위에서 영화와 TV를 균형 있게 한 번에 채우거나 작품을 직접 검색할 수 있습니다. 저장할 때 서버가 이미지를 `image_data` 볼륨에 먼저 캐시하며, 로그인 화면은 원본 TMDB 서버가 아닌 Plot의 동일 출처 URL만 요청합니다. 선택을 비우거나 목록을 불러오지 못하면 외부 이미지가 없는 기본 배경을 사용합니다.
 
-## 캘린더와 알림
+## 공개 일정과 알림
 
-캘린더에는 라이브러리에서 추적 중인 작품의 일정만 표시됩니다. AniList 애니메이션은 에피소드 방영 시각, TMDB는 지역별 영화 개봉일과 TV 에피소드 공개일, IGDB는 날짜가 확정된 플랫폼별 게임 출시일을 동기화합니다. 그 밖의 작품은 제공자가 완전한 `연-월-일` 일정을 제공한 경우에만 표시하며, 연도나 월만 있는 불완전한 날짜는 제외합니다.
+공개 일정은 홈의 다음 일정, 작품 상세, 캘린더와 알림이 함께 사용합니다. 캘린더에는 라이브러리에서 추적 중인 작품의 일정만 표시됩니다. AniList 애니메이션은 에피소드 방영 시각, TMDB는 지역별 영화 개봉일과 TV 에피소드 공개일, IGDB는 날짜가 확정된 플랫폼별 게임 출시일을 동기화합니다. 그 밖의 작품은 제공자가 완전한 `연-월-일` 일정을 제공한 경우에만 표시하며, 연도나 월만 있는 불완전한 날짜는 제외합니다.
 
 TMDB·IGDB와 날짜만 제공하는 일정은 정확한 시각이 없으므로 캘린더에는 날짜만 표시합니다.
 
 사용자는 `설정 > 알림`에서 Discord, Telegram, Slack, Google Chat, Mattermost, ntfy, Gotify, Pushover, Pushbullet, Apprise API, Bark, Chanify, Guilded, Home Assistant, IFTTT, Matrix, Rocket.Chat, Synology Chat, Webex 또는 SMTP 이메일을 받을 곳으로 추가할 수 있습니다. 받을 곳마다 일정 전 개별 알림이나 하루 일정 요약을 고르고, 특정 작품을 알림에서 제외할 수 있습니다. 정확한 시각이 없는 일정의 개별 알림은 해당 날짜 오전 9시에 발송하며, 개별 알림 시각과 하루 요약 시각은 서버 `TZ` 기준입니다.
 
-연결 정보는 제공자 자격 증명과 같은 서버 키로 암호화되며 API 응답에 원문을 포함하지 않습니다. `notifications` Compose 서비스가 일정을 주기적으로 갱신하고 전송 실패를 재시도하며, 개별 알림은 같은 규칙과 일정 조합을 한 번만, 하루 요약은 같은 규칙과 발송일 조합을 한 번만 전송합니다.
+연결 정보는 제공자 자격 증명과 같은 서버 키로 암호화되며 API 응답에 원문을 포함하지 않습니다. `worker` Compose 서비스가 달력 방문이나 알림 설정 여부와 관계없이 활성 사용자가 추적하는 작품의 일정을 갱신합니다. 사용자별 최신 감상 회차가 일시중지·중단인 작품은 대상에서 제외하며, 다른 사용자가 계속 추적 중이면 갱신합니다. 여러 사용자가 같은 작품을 추적해도 일정은 공유하며, 신규 일정과 마지막 갱신 후 24시간이 지난 일정만 수집합니다. 새로 추가한 작품은 다음 확인 주기(기본 60초)에 수집 대상이 되며, 캘린더의 수동 새로고침으로 바로 요청할 수도 있습니다.
+
+같은 서비스가 알림 전송 실패를 재시도하며, 개별 알림은 같은 규칙과 일정 조합을 한 번만, 하루 요약은 같은 규칙과 발송일 조합을 한 번만 전송합니다.
 
 ## 데이터 백업과 복원
 
@@ -158,12 +160,14 @@ docker compose exec backend python manage.py recover_account <사용자 이름 �
 
 ## 운영
 
+기존 `notifications` 서비스는 `worker`로 이름이 바뀌었습니다. 업데이트할 때 아래 `up -d --remove-orphans`를 사용하면 이전 서비스가 함께 실행되지 않도록 정리됩니다. 확인 간격은 `PLOT_WORKER_POLL_SECONDS`로 설정하며, 기존 `PLOT_NOTIFICATION_POLL_SECONDS`도 새 변수가 없으면 그대로 적용됩니다.
+
 ```bash
 # 상태 확인
 docker compose ps
 
 # 로그 확인
-docker compose logs -f backend frontend notifications
+docker compose logs -f backend frontend worker
 
 # 최신 릴리스 반영
 docker compose pull
@@ -204,7 +208,7 @@ PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker c
 배포용 `docker-compose.yml`은 GHCR에 게시된 릴리스 이미지를 사용합니다. 로컬 소스를 빌드하려면 `docker-compose.dev.yml`을 같이 지정합니다. 프론트엔드를 Vite 개발 서버로 실행할 때는 먼저 백엔드 스택을 실행한 뒤 다음 명령을 사용합니다.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build db redis backend notifications
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --remove-orphans db redis backend worker
 cd frontend
 npm ci
 npm run dev

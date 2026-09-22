@@ -1,5 +1,5 @@
 import { formatDate } from "./format";
-import type { NextRelease } from "../types/library";
+import type { NextRelease } from "../types/releaseSchedules";
 import type { UserPreferences } from "../types/preferences";
 
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {

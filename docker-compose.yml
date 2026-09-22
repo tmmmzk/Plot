@@ -54,7 +54,7 @@ services:
       timeout: 5s
       retries: 12
 
-  notifications:
+  worker:
     image: ghcr.io/tmmmzk/plot-backend:${PLOT_IMAGE_TAG:-latest}
     env_file:
       - .env
@@ -73,7 +73,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    command: ["python", "manage.py", "run_notification_worker"]
+    command: ["python", "manage.py", "run_worker"]
     restart: unless-stopped
 
   frontend:

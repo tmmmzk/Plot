@@ -206,7 +206,7 @@ def library_summary_payload(
     }
 
 
-def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
+def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
     artwork = _entry_artwork(entry, artwork)
     poster_url, _, _ = _resolved_artwork(entry, summary_metadata_from_media(media), artwork)
@@ -229,7 +229,7 @@ def release_calendar_event_payload(event: ReleaseEvent, entry: TrackingEntry, ar
     }
 
 
-def _deduplicate_release_calendar_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
+def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent]:
     selected: dict[tuple[Any, ...], ReleaseEvent] = {}
     for event in events:
         if event.kind == ReleaseEvent.Kind.EPISODE:

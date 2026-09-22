@@ -13,7 +13,7 @@ from .config import (
     public_channel_settings,
     validate_channel_config,
 )
-from .delivery import dispatch_due_release_notifications, refresh_stale_release_schedules
+from .delivery import dispatch_due_release_notifications
 from .models import (
     DigestNotificationDelivery,
     NotificationChannel,
@@ -435,16 +435,6 @@ class NotificationTests(TestCase):
                 "attach": "https://images.example.com/notification-anime.jpg",
             },
         )
-
-    @patch("apps.notifications.delivery.refresh_release_events_for_user")
-    def test_worker_refreshes_stale_calendar_for_users_with_enabled_rules(self, refresh):
-        self.create_discord_channel()
-
-        result = refresh_stale_release_schedules()
-
-        self.assertEqual(result.refreshed_user_count, 1)
-        self.assertEqual(result.failed_user_count, 0)
-        refresh.assert_called_once_with(self.user)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_latest_paused_tracking_does_not_send(self, send):
