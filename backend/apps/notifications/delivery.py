@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
-from apps.media.models import ReleaseEvent, TrackingEntry
+from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.releases import latest_schedule_entries
 
 from .models import (
@@ -81,8 +81,10 @@ def digest_notification_message(
     return title, "\n".join(lines)
 
 
-def _entries_for_rule(rule: NotificationRule) -> dict[int, TrackingEntry]:
-    entries = latest_schedule_entries(rule.channel.user)
+def _entries_for_rule(
+    rule: NotificationRule,
+    entries: dict[int, TrackingEntry],
+) -> dict[int, TrackingEntry]:
     excluded_media_ids = {media.id for media in rule.excluded_media.all()}
     media_types = set(rule.media_types)
     tracking_statuses = set(rule.tracking_statuses)
@@ -99,7 +101,7 @@ def _event_queryset(rule: NotificationRule, entries: dict[int, TrackingEntry]):
     events = ReleaseEvent.objects.filter(
         media_id__in=entries,
         kind__in=rule.event_kinds,
-    ).select_related("media")
+    ).select_related("media").defer("media__metadata")
     if not rule.include_date_only:
         events = events.filter(precision=ReleaseEvent.Precision.DATETIME)
     return events
@@ -145,15 +147,20 @@ def dispatch_due_release_notifications(*, now=None) -> DispatchResult:
     discovered_count = 0
     sent_count = 0
     failed_count = 0
+    entries_by_user: dict[int, dict[int, TrackingEntry]] = {}
 
     rules = NotificationRule.objects.filter(
         enabled=True,
         channel__enabled=True,
         channel__user__is_active=True,
-    ).select_related("channel", "channel__user").prefetch_related("excluded_media")
+    ).select_related("channel", "channel__user").prefetch_related(
+        Prefetch("excluded_media", queryset=MediaItem.objects.only("id")),
+    )
 
     for rule in rules.iterator(chunk_size=100):
-        entries = _entries_for_rule(rule)
+        if rule.channel.user_id not in entries_by_user:
+            entries_by_user[rule.channel.user_id] = latest_schedule_entries(rule.channel.user)
+        entries = _entries_for_rule(rule, entries_by_user[rule.channel.user_id])
         if not entries:
             continue
         if rule.delivery_mode == NotificationRule.DeliveryMode.DAILY_DIGEST:
@@ -241,7 +248,7 @@ def _dispatch_before_rule(
         ):
             continue
 
-        delivery.refresh_from_db()
+        delivery.release_event = event
         title, body = release_notification_message(delivery, now=now)
         success, error = send_notification(
             rule.channel,

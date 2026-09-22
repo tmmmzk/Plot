@@ -52,6 +52,29 @@ class ReleaseCalendarTests(TestCase):
         paused.save(update_fields=["status", "updated_at"])
         self.assertEqual(latest_schedule_entries(self.user)[self.media.id].id, paused.id)
 
+    def test_latest_schedule_entries_reads_metadata_without_per_work_queries(self):
+        expected_ids = {self.media.id}
+        for index in range(3):
+            media = MediaItem.objects.create(
+                media_type=MediaItem.MediaType.BOOK,
+                title=f"Calendar Book {index}",
+                primary_provider="open-library",
+                primary_provider_id=f"/works/OL{index}W",
+                metadata={"normalized": {"release_date": "2027-09-03"}},
+            )
+            TrackingEntry.objects.create(
+                user=self.user,
+                media=media,
+                status=TrackingEntry.Status.PLANNED,
+            )
+            expected_ids.add(media.id)
+
+        with self.assertNumQueries(1):
+            entries = latest_schedule_entries(self.user)
+            self.assertEqual(set(entries), expected_ids)
+
+        self.assertIn("notes", entries[self.media.id].get_deferred_fields())
+
     @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_sync_saves_valid_schedule_and_removes_stale_future_events(self, fetch_schedules):
         now = timezone.now()
