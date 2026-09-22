@@ -4,7 +4,7 @@ const React = require('react');
 const { create, act } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 
-function setup(overflow = false) {
+function setup(overflow = false, clipped = true) {
   const timers = new Map();
   const listeners = new Map();
   let timerId = 0;
@@ -21,7 +21,7 @@ function setup(overflow = false) {
     removeEventListener(name) { listeners.delete(name); },
   };
   const element = {
-    scrollWidth: 200, clientWidth: 100, scrollHeight: 20, clientHeight: 20,
+    scrollWidth: clipped ? 200 : 100, clientWidth: 100, scrollHeight: 20, clientHeight: 20,
     closest: () => parent,
     getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120, width: 100, height: 20 }),
   };
@@ -64,6 +64,15 @@ function setup(overflow = false) {
     close() { act(() => renderer.unmount()); },
   };
 }
+
+test('overflow text stays silent when its content fits', () => {
+  const h = setup(true, false);
+  try {
+    h.pointer('onPointerEnter');
+    h.flush();
+    assert.equal(h.open(), false);
+  } finally { h.close(); }
+});
 
 for (const overflow of [false, true]) {
   test(`${overflow ? 'parent-focused overflow text' : 'tooltip'} distinguishes pointer and keyboard focus`, () => {
