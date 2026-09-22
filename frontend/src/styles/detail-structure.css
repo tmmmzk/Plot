@@ -562,7 +562,7 @@
 }
 
 @media (max-width: 460px) {
-  .structureHeading {
+  .structureHeading:has(select) {
     align-items: stretch;
     flex-direction: column;
   }

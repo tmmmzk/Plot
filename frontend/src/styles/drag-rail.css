@@ -126,6 +126,10 @@
     display: none;
   }
 
+  .dragRailHeaderActions:not(:has(> :not(.dragRailControls))) {
+    display: none;
+  }
+
   .dragRailFrame:has(> .posterRail)::before,
 .dragRailFrame:has(> .posterRail)::after {
     width: calc(var(--rail-peek) + var(--mobile-page-gutter));

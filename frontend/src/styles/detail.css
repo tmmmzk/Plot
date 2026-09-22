@@ -717,6 +717,10 @@
 
 @media (max-width: 720px) {
 
+  .relatedMediaRail {
+    gap: 14px;
+  }
+
   .detailSection h2 {
     font-size: 18px;
   }
