@@ -234,7 +234,7 @@
   gap: 12px;
   min-width: 0;
   min-height: 72px;
-  padding: var(--space-1) var(--space-2);
+  padding: 11px 13px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
@@ -247,7 +247,7 @@
 }
 
 .characterAppearanceList > :is(a, button):hover {
-  background: var(--control-raised);
+  background: var(--control-focus);
 }
 
 .characterAppearanceList > :is(a, button):focus-visible {
