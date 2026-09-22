@@ -106,7 +106,7 @@ export function HomeScreen({
           preferences={preferences}
           quickProgress
           seasonTrackingsByMedia={seasonTrackingsByMedia}
-          showNextRelease={section.key === "in_progress"}
+          showNextRelease={section.key === "in_progress" || section.key === "planned"}
           showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
           title={getHomeSectionLabel(section.key)}
           onOpenDetail={onOpenDetail}

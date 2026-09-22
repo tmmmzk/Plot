@@ -65,7 +65,7 @@ def next_release_payload_map(
     eligible = [
         entry
         for entry in entries
-        if entry.status == TrackingEntry.Status.IN_PROGRESS
+        if entry.status in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED}
         and entry.season_number is None
         and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
         and _has_broadcast_schedule_status(metadata_by_media.get(entry.media_id, {}))

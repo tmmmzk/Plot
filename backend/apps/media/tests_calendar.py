@@ -162,14 +162,20 @@ class ReleaseCalendarTests(TestCase):
                 self.assertEqual(next_release["episode_number"], 1)
                 self.assertEqual(next_release["precision"], "datetime")
 
-    def test_library_summaries_include_next_release_only_for_in_progress_entries(self):
+    def test_library_summaries_include_next_release_for_active_and_planned_entries(self):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
         self.media.save(update_fields=["metadata"])
+        planned = TrackingEntry.objects.create(
+            user=self.user,
+            media=self.media,
+            status=TrackingEntry.Status.PLANNED,
+            playthrough=2,
+        )
         paused = TrackingEntry.objects.create(
             user=self.user,
             media=self.media,
             status=TrackingEntry.Status.PAUSED,
-            playthrough=2,
+            playthrough=3,
         )
         ReleaseEvent.objects.create(
             media=self.media,
@@ -188,6 +194,7 @@ class ReleaseCalendarTests(TestCase):
             items = payload if isinstance(payload, list) else payload["library"]
             by_id = {item["id"]: item for item in items}
             self.assertEqual(by_id[self.entry.id]["next_release"]["episode_number"], 5)
+            self.assertEqual(by_id[planned.id]["next_release"]["episode_number"], 5)
             self.assertIsNone(by_id[paused.id]["next_release"])
 
     @patch("apps.media.release_providers.anilist.client")
