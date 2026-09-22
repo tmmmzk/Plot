@@ -463,19 +463,13 @@
   border-radius: 0;
 }
 
-.detailSkeletonPoster {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--radius);
-}
-
 .detailSkeletonHeadingCopy {
   width: min(760px, 100%);
 }
 
 .detailSkeletonTitle {
   width: min(520px, 74%);
-  height: 35px;
+  height: calc(var(--font-size-display) * 1.08);
 }
 
 .detailSkeletonOriginalTitle {
@@ -501,9 +495,9 @@
 
 .detailSkeletonSynopsis {
   display: grid;
-  gap: 8px;
+  align-content: space-around;
   width: min(760px, 100%);
-  margin-top: 12px;
+  height: calc(var(--font-size-copy) * 1.48 * 3);
 }
 
 .detailSkeletonSynopsis .skeletonBlock {
@@ -515,16 +509,20 @@
   width: 68%;
 }
 
+.detailSkeletonReadMore {
+  width: 36px;
+  height: calc(var(--font-size-label) * 1.5);
+}
+
 .detailSkeletonStatusAction {
   width: 138px;
-  height: 42px;
-  border-radius: var(--radius-pill);
 }
 
 .detailSkeletonIconAction {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-circle);
+  flex: 0 0 var(--button-height-large);
+  width: var(--button-height-large);
+  height: var(--button-height-large);
+  border-radius: var(--button-radius-large);
 }
 
 .detailSkeletonSectionTitle {
@@ -748,7 +746,19 @@
   }
 
   .detailSkeletonTitle {
-    height: 28px;
+    height: calc(var(--font-size-display) * 1.06);
+  }
+
+  .detailSkeletonSynopsis {
+    height: calc(15px * 1.55 * 3);
+  }
+
+  .detailSkeletonReadMore {
+    height: calc(13px * 1.5);
+  }
+
+  .detailSkeletonGenres .detailSkeletonGenre {
+    min-height: 22px;
   }
 
   .detailSkeletonStatusAction {
