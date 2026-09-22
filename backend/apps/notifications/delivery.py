@@ -1,21 +1,14 @@
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.media.models import ReleaseEvent, TrackingEntry
-from apps.media.releases import (
-    ReleaseScheduleError,
-    latest_calendar_entries,
-    refresh_release_events_for_user,
-    release_schedule_freshness,
-)
+from apps.media.releases import latest_schedule_entries
 
 from .models import (
     DigestNotificationDelivery,
@@ -24,7 +17,6 @@ from .models import (
 )
 from .sender import send_notification
 
-logger = logging.getLogger(__name__)
 DIGEST_ITEM_LIMIT = 30
 
 
@@ -33,37 +25,6 @@ class DispatchResult:
     discovered_count: int = 0
     sent_count: int = 0
     failed_count: int = 0
-
-
-@dataclass(frozen=True)
-class ScheduleRefreshResult:
-    refreshed_user_count: int = 0
-    failed_user_count: int = 0
-
-
-def refresh_stale_release_schedules() -> ScheduleRefreshResult:
-    user_ids = NotificationRule.objects.filter(
-        enabled=True,
-        channel__enabled=True,
-        channel__user__is_active=True,
-    ).values_list("channel__user_id", flat=True).distinct()
-    refreshed_user_count = 0
-    failed_user_count = 0
-    for user in get_user_model().objects.filter(id__in=user_ids).iterator():
-        entries = latest_calendar_entries(user)
-        stale, _refreshed_at = release_schedule_freshness(entries)
-        if not stale:
-            continue
-        try:
-            refresh_release_events_for_user(user)
-            refreshed_user_count += 1
-        except ReleaseScheduleError:
-            logger.warning("Release schedule refresh failed for notification user %s", user.pk)
-            failed_user_count += 1
-    return ScheduleRefreshResult(
-        refreshed_user_count=refreshed_user_count,
-        failed_user_count=failed_user_count,
-    )
 
 
 def _event_descriptor(event: ReleaseEvent) -> str:
@@ -121,7 +82,7 @@ def digest_notification_message(
 
 
 def _entries_for_rule(rule: NotificationRule) -> dict[int, TrackingEntry]:
-    entries = latest_calendar_entries(rule.channel.user)
+    entries = latest_schedule_entries(rule.channel.user)
     excluded_media_ids = {media.id for media in rule.excluded_media.all()}
     media_types = set(rule.media_types)
     tracking_statuses = set(rule.tracking_statuses)

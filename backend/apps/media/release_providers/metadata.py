@@ -7,7 +7,7 @@ from ..release_dates import _date_only_datetime, _exact_release_date
 from ..release_store import persist_release_definitions
 from ..release_types import METADATA_SOURCE, ReleaseDefinition, ReleaseSyncResult
 
-CALENDAR_MEDIA_TYPES = {
+SCHEDULE_MEDIA_TYPES = {
     MediaItem.MediaType.MOVIE, MediaItem.MediaType.TV, MediaItem.MediaType.ANIME,
     MediaItem.MediaType.MANGA, MediaItem.MediaType.GAME, MediaItem.MediaType.BOOK,
 }
@@ -27,7 +27,7 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     unique_media = {
         item.id: item
         for item in media
-        if item.id and item.media_type in CALENDAR_MEDIA_TYPES
+        if item.id and item.media_type in SCHEDULE_MEDIA_TYPES
     }
     for item in unique_media.values():
         source = item.primary_provider or METADATA_SOURCE

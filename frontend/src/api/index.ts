@@ -4,7 +4,6 @@ export * from "./activity";
 export * from "./admin";
 export * from "./auth";
 export * from "./bootstrap";
-export * from "./calendar";
 export * from "./catalog";
 export * from "./client";
 export * from "./library";

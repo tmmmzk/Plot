@@ -84,7 +84,7 @@ export const queryKeys = {
   statsActivity: ["stats-activity"] as const,
   timeline: ["timeline"] as const,
   releaseEvents: {
-    all: ["release-calendar"] as const,
-    range: (start: string, end: string) => ["release-calendar", start, end] as const
+    all: ["release-events"] as const,
+    range: (start: string, end: string) => ["release-events", start, end] as const
   }
 };

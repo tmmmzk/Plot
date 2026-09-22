@@ -13,7 +13,7 @@ from .config import (
     public_channel_settings,
     validate_channel_config,
 )
-from .delivery import dispatch_due_release_notifications, refresh_stale_release_schedules
+from .delivery import dispatch_due_release_notifications
 from .models import (
     DigestNotificationDelivery,
     NotificationChannel,
@@ -436,16 +436,6 @@ class NotificationTests(TestCase):
             },
         )
 
-    @patch("apps.notifications.delivery.refresh_release_events_for_user")
-    def test_worker_refreshes_stale_calendar_for_users_with_enabled_rules(self, refresh):
-        self.create_discord_channel()
-
-        result = refresh_stale_release_schedules()
-
-        self.assertEqual(result.refreshed_user_count, 1)
-        self.assertEqual(result.failed_user_count, 0)
-        refresh.assert_called_once_with(self.user)
-
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_latest_paused_tracking_does_not_send(self, send):
         self.create_discord_channel()
@@ -803,3 +793,20 @@ class NotificationTests(TestCase):
                 )
         channel.refresh_from_db()
         self.assertTrue(channel.enabled)
+
+
+class NotificationWorkerTests(TestCase):
+    @patch("apps.notifications.management.commands.run_notification_worker.dispatch_due_release_notifications")
+    @patch("apps.notifications.management.commands.run_notification_worker.refresh_stale_release_schedules")
+    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch):
+        from io import StringIO
+        from django.core.management import call_command
+        from apps.media.release_types import ReleaseScheduleError
+        from .delivery import DispatchResult
+
+        refresh.side_effect = ReleaseScheduleError("provider unavailable")
+        dispatch.return_value = DispatchResult(sent_count=1)
+        with self.assertLogs("apps.notifications.management.commands.run_notification_worker", level="WARNING"):
+            call_command("run_notification_worker", once=True, stdout=StringIO())
+        refresh.assert_called_once_with()
+        dispatch.assert_called_once_with()

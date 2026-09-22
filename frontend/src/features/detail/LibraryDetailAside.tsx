@@ -5,7 +5,8 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { providerNames } from "../../lib/mediaDefinitions";
 import { getDetailRows } from "./detailMetadata";
 import { formatNextRelease } from "../../lib/nextRelease";
-import type { LibraryItem, NextRelease } from "../../types/library";
+import type { LibraryItem } from "../../types/library";
+import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 
 function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
