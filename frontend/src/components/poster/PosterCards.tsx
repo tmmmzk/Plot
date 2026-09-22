@@ -17,7 +17,7 @@ import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/medi
 import { DragScrollRail } from "../scroll/DragScrollRail";
 import type { LibrarySummary } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton } from "../ui";
+import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
 import { queryKeys } from "../../lib/queryKeys";
 
 const numberFlowTransformTiming = {
@@ -190,8 +190,11 @@ export function PosterCard({
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary });
+  const nextReleaseSchedule = showNextRelease && item.next_release
+    ? formatNextRelease(item.next_release, preferences)
+    : null;
   const nextReleaseText = showNextRelease && item.next_release
-    ? formatNextReleaseText(item.next_release, preferences)
+    ? `에피소드 ${item.next_release.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
   const lastSeason = seasonTrackings?.length ? seasonTrackings[seasonTrackings.length - 1] : undefined;
   const currentSeason = seasonTrackings?.find((season) => season.status === "in_progress")
@@ -206,7 +209,11 @@ export function PosterCard({
       >
           {nextReleaseText ? (
             <span className="posterStatusMetadata posterNextRelease">
-              <time dateTime={item.next_release?.airs_at}>{nextReleaseText}</time>
+              <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? item.next_release?.airs_at}>
+                {(triggerProps) => (
+                  <time {...triggerProps} dateTime={item.next_release?.airs_at}>{nextReleaseText}</time>
+                )}
+              </Tooltip>
             </span>
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className="posterStatusMetadata">
@@ -262,11 +269,6 @@ export function PosterCard({
       {progressMutation.error && <span className="posterQuickProgressError" role="alert">변경 실패</span>}
     </article>
   );
-}
-
-function formatNextReleaseText(nextRelease: NonNullable<LibrarySummary["next_release"]>, preferences: UserPreferences) {
-  const schedule = formatNextRelease(nextRelease, preferences);
-  return `에피소드 ${nextRelease.episode_number}${schedule ? ` · ${schedule.relative}` : ""}`;
 }
 
 export function PosterCardTitle({ badge, title }: { badge?: string; title: string }) {

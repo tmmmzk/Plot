@@ -795,6 +795,12 @@
   margin-left: 0;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .posterStatusMetadata.posterNextRelease time {
+    pointer-events: auto;
+  }
+}
+
 .searchResultsScreen {
   gap: 34px;
 }
