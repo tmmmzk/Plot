@@ -2,7 +2,6 @@ import uuid
 
 from django.conf import settings
 from django.db import models
-from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -167,11 +166,6 @@ class MediaStructureSnapshot(models.Model):
         return f"{self.media} - {self.group_key or 'base'}"
 
 
-class ScheduledReleaseEventManager(models.Manager):
-    def get_queryset(self):
-        return super().get_queryset().filter(status="scheduled")
-
-
 class ReleaseEvent(models.Model):
     class Kind(models.TextChoices):
         EPISODE = "episode", "Episode"
@@ -181,47 +175,28 @@ class ReleaseEvent(models.Model):
         DATETIME = "datetime", "Date and time"
         DATE = "date", "Date only"
 
-    class Status(models.TextChoices):
-        SCHEDULED = "scheduled", "Scheduled"
-        CANCELLED = "cancelled", "Cancelled"
-
     media = models.ForeignKey(MediaItem, related_name="release_events", on_delete=models.CASCADE)
     source = models.SlugField(max_length=80)
     source_event_id = models.CharField(max_length=120)
-    event_key = models.CharField(max_length=160, blank=True)
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.EPISODE)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SCHEDULED)
     season_number = models.PositiveIntegerField(null=True, blank=True)
     episode_number = models.PositiveIntegerField(null=True, blank=True)
     label = models.CharField(max_length=160, blank=True)
     precision = models.CharField(max_length=20, choices=Precision.choices, default=Precision.DATETIME)
-    scheduled_on = models.DateField()
-    scheduled_at = models.DateTimeField(null=True, blank=True)
-    # Compatibility anchor for older API clients. Domain code uses scheduled_on/scheduled_at.
-    airs_at = models.DateTimeField(null=True, blank=True)
-    cancelled_at = models.DateTimeField(null=True, blank=True)
+    airs_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = ScheduledReleaseEventManager()
-    all_objects = models.Manager()
-
     class Meta:
-        ordering = ["scheduled_on", "scheduled_at", "episode_number", "id"]
+        ordering = ["airs_at", "episode_number", "id"]
         indexes = [
             models.Index(fields=["airs_at"], name="media_release_air_idx"),
             models.Index(fields=["media", "airs_at"], name="media_release_item_air_idx"),
-            models.Index(fields=["status", "scheduled_on"], name="media_release_day_idx"),
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["media", "source", "source_event_id"],
-                name="unique_media_release_source_event",
-            ),
-            models.UniqueConstraint(
-                fields=["media", "source", "event_key"],
-                condition=~models.Q(event_key=""),
-                name="unique_media_release_event_key",
+                fields=["source", "source_event_id"],
+                name="unique_release_source_event",
             ),
             models.CheckConstraint(
                 condition=(
@@ -230,58 +205,17 @@ class ReleaseEvent(models.Model):
                 ),
                 name="release_event_kind_fields_valid",
             ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(precision="date", scheduled_at__isnull=True)
-                    | models.Q(precision="datetime", scheduled_at__isnull=False)
-                ),
-                name="release_event_precision_schedule_valid",
-            ),
         ]
 
     def __str__(self) -> str:
         descriptor = f"E{self.episode_number}" if self.episode_number is not None else self.label or "Release"
         return f"{self.media} - {descriptor}"
 
-    def save(self, *args, **kwargs):
-        changed_fields: set[str] = set()
-        if self.precision == self.Precision.DATETIME:
-            if self.scheduled_at is None and self.airs_at is not None:
-                self.scheduled_at = self.airs_at
-                changed_fields.add("scheduled_at")
-            if self.airs_at is None and self.scheduled_at is not None:
-                self.airs_at = self.scheduled_at
-                changed_fields.add("airs_at")
-        elif self.precision == self.Precision.DATE:
-            if self.scheduled_at is not None:
-                self.scheduled_at = None
-                changed_fields.add("scheduled_at")
-        exact_time = self.scheduled_at or self.airs_at
-        if self.scheduled_on is None and exact_time is not None:
-            self.scheduled_on = timezone.localtime(exact_time).date()
-            changed_fields.add("scheduled_on")
-        update_fields = kwargs.get("update_fields")
-        if update_fields is not None and changed_fields:
-            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *changed_fields]))
-        super().save(*args, **kwargs)
-
 
 class ReleaseScheduleSync(models.Model):
-    class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        READY = "ready", "Ready"
-        FAILED = "failed", "Failed"
-        UNSUPPORTED = "unsupported", "Unsupported"
-
     media = models.ForeignKey(MediaItem, related_name="release_schedule_syncs", on_delete=models.CASCADE)
     source = models.SlugField(max_length=80)
-    refreshed_at = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.READY)
-    last_attempted_at = models.DateTimeField(null=True, blank=True)
-    next_refresh_at = models.DateTimeField(null=True, blank=True, db_index=True)
-    lease_token = models.UUIDField(null=True, blank=True)
-    lease_expires_at = models.DateTimeField(null=True, blank=True)
-    last_error = models.CharField(max_length=500, blank=True)
+    refreshed_at = models.DateTimeField()
 
     class Meta:
         constraints = [

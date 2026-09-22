@@ -74,9 +74,7 @@ class NextReleaseOut(Schema):
     season_number: int | None
     episode_number: int
     precision: str
-    scheduled_on: date
-    scheduled_at: datetime | None
-    airs_at: datetime | None
+    airs_at: datetime
 
 
 class LibraryItemOut(Schema):
@@ -369,9 +367,7 @@ class ReleaseCalendarEventOut(Schema):
     episode_number: int | None
     label: str
     precision: str
-    scheduled_on: date
-    scheduled_at: datetime | None
-    airs_at: datetime | None
+    airs_at: datetime
 
 
 class ReleaseCalendarOut(Schema):

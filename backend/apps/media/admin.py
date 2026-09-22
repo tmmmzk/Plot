@@ -51,8 +51,8 @@ class MediaListAdmin(admin.ModelAdmin):
 
 @admin.register(ReleaseEvent)
 class ReleaseEventAdmin(admin.ModelAdmin):
-    list_display = ("media", "kind", "season_number", "episode_number", "label", "scheduled_on", "airs_at", "status", "source")
-    list_filter = ("kind", "precision", "status", "source", "media__media_type")
+    list_display = ("media", "kind", "season_number", "episode_number", "label", "airs_at", "source")
+    list_filter = ("kind", "precision", "source", "media__media_type")
     search_fields = ("media__title", "media__primary_provider_id", "source_event_id", "label")
 
 

@@ -74,9 +74,8 @@ def _event_descriptor(event: ReleaseEvent) -> str:
 
 
 def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
-    exact_time = event.scheduled_at or event.airs_at
-    local_airtime = timezone.localtime(exact_time) if exact_time is not None else None
-    event_date = event.scheduled_on or (local_airtime.date() if local_airtime is not None else today)
+    local_airtime = timezone.localtime(event.airs_at)
+    event_date = local_airtime.date()
     if event_date == today:
         date_label = "오늘"
     elif event_date == today + timedelta(days=1):
@@ -84,7 +83,6 @@ def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
     else:
         date_label = f"{event_date.month}월 {event_date.day}일"
     if event.precision == ReleaseEvent.Precision.DATETIME:
-        assert local_airtime is not None
         return f"{date_label} {local_airtime:%H:%M}에"
     if date_label in {"오늘", "내일"}:
         return date_label
@@ -113,9 +111,8 @@ def digest_notification_message(
     lines: list[str] = []
     for event in events[:DIGEST_ITEM_LIMIT]:
         prefix = ""
-        exact_time = event.scheduled_at or event.airs_at
-        if event.precision == ReleaseEvent.Precision.DATETIME and exact_time is not None:
-            prefix = f"{timezone.localtime(exact_time):%H:%M} · "
+        if event.precision == ReleaseEvent.Precision.DATETIME:
+            prefix = f"{timezone.localtime(event.airs_at):%H:%M} · "
         lines.append(f"• {prefix}{event.media.title} · {_event_descriptor(event)}")
     remaining = len(events) - len(lines)
     if remaining > 0:
@@ -156,10 +153,8 @@ def _aware_local(local_date, local_time):
 
 def _scheduled_for_event(rule: NotificationRule, event: ReleaseEvent):
     if event.precision == ReleaseEvent.Precision.DATE:
-        return _aware_local(event.scheduled_on, rule.date_only_time)
-    exact_time = event.scheduled_at or event.airs_at
-    assert exact_time is not None
-    return exact_time - timedelta(minutes=rule.lead_minutes)
+        return _aware_local(timezone.localtime(event.airs_at).date(), rule.date_only_time)
+    return event.airs_at - timedelta(minutes=rule.lead_minutes)
 
 
 def _claim_delivery(model, delivery_id: int, *, now, retry_delay, stale_processing, max_attempts) -> bool:
@@ -241,12 +236,10 @@ def _dispatch_before_rule(
     max_attempts,
 ) -> DispatchResult:
     lead = timedelta(minutes=rule.lead_minutes)
-    window_start = timezone.localdate(now - timedelta(days=1))
-    window_end = timezone.localdate(now + lead + timedelta(days=1))
     events = _event_queryset(rule, entries).filter(
-        scheduled_on__gte=window_start,
-        scheduled_on__lte=window_end,
-    ).order_by("scheduled_on", "scheduled_at", "id")
+        airs_at__gte=now - timedelta(days=1),
+        airs_at__lte=now + lead + timedelta(days=1),
+    ).order_by("airs_at", "id")
     discovered_count = 0
     sent_count = 0
     failed_count = 0
@@ -327,10 +320,13 @@ def _dispatch_digest_rule(
     if scheduled_for > now:
         return DispatchResult()
     target_date = digest_date + timedelta(days=rule.digest_days_ahead)
+    target_start = _aware_local(target_date, datetime.min.time())
+    target_end = target_start + timedelta(days=1)
     events = list(
         _event_queryset(rule, entries).filter(
-            scheduled_on=target_date,
-        ).order_by("scheduled_on", "scheduled_at", "media__title", "id")
+            airs_at__gte=target_start,
+            airs_at__lt=target_end,
+        ).order_by("airs_at", "media__title", "id")
     )
     if not events:
         return DispatchResult()

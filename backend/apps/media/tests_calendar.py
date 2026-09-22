@@ -505,3 +505,51 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(payload["removed_event_count"], 2)
         serialized = datetime.fromisoformat(payload["refreshed_at"].replace("Z", "+00:00"))
         self.assertLess(abs((serialized - refreshed_at).total_seconds()), 0.001)
+
+    def test_release_events_requires_authentication(self):
+        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
+        self.assertEqual(response.status_code, 401)
+        response = self.client.post("/api/media/release-schedules/refresh")
+        self.assertEqual(response.status_code, 401)
+
+    def test_release_events_validates_range(self):
+        self.client.force_login(self.user)
+        for start, end in [("2026-07-01", "2026-07-01"), ("2026-08-01", "2026-07-01"),
+                           ("2026-01-01", "2028-01-01")]:
+            with self.subTest(start=start, end=end):
+                response = self.client.get("/api/media/release-events", {"start": start, "end": end})
+                self.assertEqual(response.status_code, 400)
+
+    def test_release_events_matches_calendar_and_excludes_untracked_media(self):
+        event = ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="shared-feed",
+            episode_number=1, airs_at=datetime(2026, 7, 22, 12, 30, tzinfo=UTC),
+        )
+        other_media = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.ANIME, title="Other user's anime",
+            primary_provider="anilist", primary_provider_id="999",
+        )
+        other_user = get_user_model().objects.create_user(username="other-schedule-user")
+        TrackingEntry.objects.create(
+            user=other_user, media=other_media, status=TrackingEntry.Status.IN_PROGRESS,
+        )
+        ReleaseEvent.objects.create(
+            media=other_media, source="anilist", source_event_id="private-feed",
+            episode_number=1, airs_at=event.airs_at,
+        )
+        self.client.force_login(self.user)
+        params = {"start": "2026-07-01", "end": "2026-08-01"}
+        response = self.client.get("/api/media/release-events", params)
+        legacy = self.client.get("/api/media/calendar", params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), legacy.json())
+        self.assertEqual([row["id"] for row in response.json()["events"]], [event.id])
+
+    @patch("apps.media.releases.refresh_release_events_for_user")
+    def test_release_schedules_refresh_uses_current_user(self, refresh):
+        refresh.return_value = ReleaseSyncResult(1, 12, 2, timezone.now())
+        self.client.force_login(self.user)
+        response = self.client.post("/api/media/release-schedules/refresh")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["event_count"], 12)
+        refresh.assert_called_once_with(self.user)

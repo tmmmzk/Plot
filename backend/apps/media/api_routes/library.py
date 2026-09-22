@@ -29,7 +29,6 @@ from apps.media.metadata import (
     update_media_from_detail,
 )
 from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
-from apps.media.release_schedule import hydrate_initial_release_schedule
 from apps.media.serializers import (
     entry_payload,
     library_summary_payload,
@@ -200,7 +199,6 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         previous_total = canonical_total(media.media_type, metadata_from_media(media))
         update_media_from_detail(media, detail)
         store_structure_snapshot(media, structure, clear_group_snapshots=True)
-        hydrate_initial_release_schedule(media, detail, structure)
         next_total = canonical_total(media.media_type, metadata_from_media(media))
         if next_total is not None:
             user_entries = TrackingEntry.objects.select_for_update().filter(
@@ -267,7 +265,6 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             if structure_revision(media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
-        hydrate_initial_release_schedule(media, payload.raw, initial_tv_structure)
         entry = create_tracking_entry(request.user, media, payload)
         sync_entry_total(entry)
         create_initial_tv_season(entry, payload, initial_tv_groups)

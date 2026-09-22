@@ -1,4 +1,6 @@
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+
+from django.utils import timezone
 
 from ninja.errors import HttpError
 from ninja.security import django_auth
@@ -22,11 +24,13 @@ def release_event_feed(user, start: date, end: date):
     stale, refreshed_at = release_schedule_freshness(entries)
     if not entries:
         return {"events": [], "stale": False, "refreshed_at": None, "eligible_media_count": 0}
+    start_at = timezone.make_aware(datetime.combine(start, time.min))
+    end_at = timezone.make_aware(datetime.combine(end, time.min))
     events = _deduplicate_release_calendar_events(list(
         ReleaseEvent.objects.filter(
             media_id__in=entries,
-            scheduled_on__gte=start,
-            scheduled_on__lt=end,
+            airs_at__gte=start_at,
+            airs_at__lt=end_at,
         ).select_related("media")
     ))
     artworks = user_artwork_map(user.id, entries)

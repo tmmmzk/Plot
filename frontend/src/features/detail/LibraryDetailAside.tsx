@@ -18,10 +18,10 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
     <section aria-label="다음 방영" className="factsSection detailSection nextReleaseSection">
       <div className="nextReleaseContent">
         <strong>{episode}</strong>
-        <Tooltip content={schedule?.exact ?? nextRelease.scheduled_at ?? nextRelease.scheduled_on}>
+        <Tooltip content={schedule?.exact ?? nextRelease.airs_at}>
           {(triggerProps) => (
-            <time {...triggerProps} dateTime={nextRelease.scheduled_at ?? nextRelease.scheduled_on} tabIndex={0}>
-              {schedule?.relative ?? nextRelease.scheduled_at ?? nextRelease.scheduled_on}
+            <time {...triggerProps} dateTime={nextRelease.airs_at} tabIndex={0}>
+              {schedule?.relative ?? nextRelease.airs_at}
             </time>
           )}
         </Tooltip>
