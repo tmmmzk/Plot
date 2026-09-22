@@ -299,6 +299,61 @@ class ReleaseCalendarTests(TestCase):
         self.assertEqual(result.event_count, 1)
 
     @patch("apps.media.release_providers.tmdb.client")
+    def test_tmdb_failure_does_not_block_other_users_or_mark_failed_work_fresh(self, provider_client):
+        import httpx
+        from .releases import refresh_stale_release_schedules
+        from .release_types import ReleaseScheduleError
+
+        self.entry.delete()
+        provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="tmdb", defaults={"display_name": "TMDB", "enabled": True},
+        )
+        provider.set_credentials({"api_key": "tmdb-key"})
+        provider.save()
+        failed = MediaItem.objects.create(
+            title="Unavailable movie", media_type=MediaItem.MediaType.MOVIE,
+            primary_provider="tmdb", primary_provider_id="111",
+        )
+        healthy = MediaItem.objects.create(
+            title="Available movie", media_type=MediaItem.MediaType.MOVIE,
+            primary_provider="tmdb", primary_provider_id="222",
+        )
+        other_user = get_user_model().objects.create_user(username="healthy-movie-user")
+        TrackingEntry.objects.create(user=self.user, media=failed, status=TrackingEntry.Status.PLANNED)
+        TrackingEntry.objects.create(user=other_user, media=healthy, status=TrackingEntry.Status.PLANNED)
+        old_time = timezone.now() - timedelta(days=2)
+        state = ReleaseScheduleSync.objects.create(media=failed, source="tmdb", refreshed_at=old_time)
+        event = ReleaseEvent.objects.create(
+            media=failed, source="tmdb", source_event_id="existing-movie-release",
+            kind=ReleaseEvent.Kind.RELEASE, precision=ReleaseEvent.Precision.DATE,
+            airs_at=timezone.now() + timedelta(days=1),
+        )
+        requested = []
+
+        def respond(url, **kwargs):
+            requested.append(url)
+            return httpx.Response(
+                404 if url.endswith("/111") else 200,
+                json={"release_date": "2027-02-01"}, request=httpx.Request("GET", url),
+            )
+
+        provider_client.return_value.__enter__.return_value.get.side_effect = respond
+        # Force the failed work first so the old early-exit behavior cannot pass.
+        with self.assertRaises(ReleaseScheduleError):
+            sync_tmdb_release_events([failed, healthy])
+        self.assertEqual(len(requested), 2)
+        self.assertTrue(ReleaseEvent.objects.filter(media=healthy).exists())
+        self.assertTrue(ReleaseScheduleSync.objects.filter(media=healthy).exists())
+        event.refresh_from_db()
+        state.refresh_from_db()
+        self.assertEqual(state.refreshed_at, old_time)
+
+        requested.clear()
+        with self.assertRaises(ReleaseScheduleError):
+            refresh_stale_release_schedules()
+        self.assertEqual(requested, ["https://api.themoviedb.org/3/movie/111"])
+
+    @patch("apps.media.release_providers.tmdb.client")
     def test_tmdb_tv_sync_saves_dated_season_episodes(self, provider_client):
         provider, _created = ProviderConfig.objects.update_or_create(
             provider_key="tmdb",
