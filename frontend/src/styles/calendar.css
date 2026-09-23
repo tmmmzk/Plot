@@ -46,8 +46,24 @@
 }
 
 .calendarSubscriptionHelp a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin-inline-end: 3px;
   color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.calendarSubscriptionHelp a:is(:hover, :focus-visible) {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.calendarSubscriptionHelp a svg {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
 }
 
 .calendarPanel {
