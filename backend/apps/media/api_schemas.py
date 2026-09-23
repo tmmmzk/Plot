@@ -368,6 +368,7 @@ class ReleaseEventOut(Schema):
     label: str
     precision: str
     airs_at: datetime
+    release_date: date | None = None
 
 
 class ReleaseEventFeedOut(Schema):

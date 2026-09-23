@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState } from "react";
 
 import { getReleaseEvents, refreshReleaseSchedules } from "../../api/releaseSchedules";
+import { CalendarSubscriptionDialog } from "./CalendarSubscriptionDialog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
@@ -59,6 +60,7 @@ function addMonths(date: Date, amount: number) {
 }
 
 function eventDateKey(event: ReleaseEvent) {
+  if (event.precision === "date" && event.release_date) return event.release_date;
   const date = new Date(event.airs_at);
   return Number.isNaN(date.getTime()) ? "" : localDateKey(date);
 }
@@ -155,6 +157,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
   const rangeStart = `${currentMonthKey}-01`;
   const rangeEnd = `${monthKey(nextMonth)}-01`;
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
   const todayKey = localDateKey(new Date());
   const todayMonthKey = todayKey.slice(0, 7);
 
@@ -220,6 +223,8 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
     <section className="calendarPage pageScreen utilityPage">
       <PageHeading
         actions={(
+          <div className="calendarHeadingActions">
+          <ActionButton onClick={() => setSubscriptionOpen(true)} size="compact">외부 캘린더 연결</ActionButton>
           <ActionButton
             aria-label={refreshMutation.isPending ? "일정 동기화 중" : "일정 새로고침"}
             className="calendarRefreshButton"
@@ -230,6 +235,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
           >
             <FontAwesomeIcon icon={faRotate} /><span className="calendarRefreshLabel">일정 새로고침</span>
           </ActionButton>
+          </div>
         )}
         title="캘린더"
       />
@@ -396,6 +402,11 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
           ))}
         </DialogFrame>
       )}
+      {subscriptionOpen && <CalendarSubscriptionDialog
+        end={rangeEnd}
+        onClose={() => setSubscriptionOpen(false)}
+        start={rangeStart}
+      />}
     </section>
   );
 }

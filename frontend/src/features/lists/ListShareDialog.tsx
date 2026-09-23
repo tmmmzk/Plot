@@ -1,10 +1,10 @@
-import { faCheck, faCopy, faShareNodes } from "@fortawesome/free-solid-svg-icons";
+import { faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { setListSharing } from "../../api/lists";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, IconButton, Notice } from "../../components/ui";
+import { ActionButton, CopyableLinkField, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList } from "../../types/lists";
 
@@ -13,36 +13,18 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
   onUpdated: (list: MediaList) => void;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState("");
+  const [shareError, setShareError] = useState("");
   const [confirmingStop, setConfirmingStop] = useState(false);
   const [nativeSharing, setNativeSharing] = useState(false);
   const mutation = useMutation({
     mutationFn: (enabled: boolean) => setListSharing(list.id, enabled),
     onSuccess: (updated) => {
       onUpdated(updated);
-      setCopied(false);
-      setCopyError("");
+      setShareError("");
       setConfirmingStop(false);
     }
   });
   const url = list.share_path ? new URL(list.share_path, window.location.origin).href : "";
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setCopyError("");
-    } catch {
-      setCopyError("자동으로 복사하지 못했습니다. 위 링크를 선택해 복사해 주세요.");
-    }
-  };
 
   const share = async () => {
     if (!navigator.share) return;
@@ -53,10 +35,10 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
         text: list.description || undefined,
         url
       });
-      setCopyError("");
+      setShareError("");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setCopyError("공유 창을 열지 못했습니다. 링크를 복사해 공유해 주세요.");
+        setShareError("공유 창을 열지 못했습니다. 링크를 복사해 공유해 주세요.");
       }
     } finally {
       setNativeSharing(false);
@@ -84,29 +66,14 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
       <p className="settingsDescription listDescription">{url
         ? "링크를 가진 사람은 로그인 없이 이 리스트를 볼 수 있습니다."
         : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</p>
-      {url && <FormField label="공유 링크">{(id) => <div className="listShareLinkControl">
-        <input
-          className="formControl"
-          id={id}
-          readOnly
-          value={url}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <IconButton
-          className={`listShareCopyButton${copied ? " isCopied" : ""}`}
-          disabled={mutation.isPending}
-          label={copied ? "링크 복사됨" : "공유 링크 복사"}
-          onClick={() => void copy()}
-        >
-          <FontAwesomeIcon
-            className="listShareCopyIcon"
-            icon={copied ? faCheck : faCopy}
-            key={copied ? "copied" : "copy"}
-          />
-        </IconButton>
-      </div>}</FormField>}
+      {url && <CopyableLinkField
+        disabled={mutation.isPending}
+        label="공유 링크"
+        onCopied={() => setShareError("")}
+        value={url}
+      />}
       {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
-      {copyError && <Notice state="error">{copyError}</Notice>}
+      {shareError && <Notice state="error">{shareError}</Notice>}
       <div className="listShareActions">
         {url ? <>
           {typeof navigator.share === "function" && <ActionButton

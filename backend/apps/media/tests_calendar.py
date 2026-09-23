@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.providers.models import ProviderConfig
 
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
+from .release_dates import _date_only_datetime
 from .releases import (
     ReleaseSyncResult,
     fetch_anilist_airing_schedules,
@@ -449,6 +450,43 @@ class ReleaseCalendarTests(TestCase):
         self.assertIn("PC", event.label)
         self.assertIn("PlayStation 5", event.label)
         self.assertEqual(result.event_count, 1)
+
+    @patch("apps.media.release_providers.igdb.client")
+    def test_igdb_sync_preserves_events_before_query_window(self, provider_client):
+        provider, _ = ProviderConfig.objects.update_or_create(
+            provider_key="igdb", defaults={"enabled": True},
+        )
+        provider.set_credentials({"client_id": "igdb-client", "access_token": "igdb-token"})
+        provider.save()
+        game = MediaItem.objects.create(
+            media_type="game", title="Historical game",
+            primary_provider="igdb", primary_provider_id="1942",
+        )
+        refreshed_at = datetime(2026, 9, 23, 15, tzinfo=UTC)
+        cutoff_day = (refreshed_at - timedelta(days=370)).date()
+        cutoff = int(datetime.combine(cutoff_day, datetime.min.time(), UTC).timestamp())
+        http = provider_client.return_value.__enter__.return_value
+        for zone in ("Asia/Seoul", "America/Los_Angeles"):
+            for empty_response in (False, True):
+                with self.subTest(zone=zone, empty_response=empty_response), override_settings(TIME_ZONE=zone):
+                    ReleaseEvent.objects.filter(media=game).delete()
+                    events = []
+                    for day in (cutoff_day - timedelta(days=1), cutoff_day, cutoff_day + timedelta(days=1)):
+                        events.append(ReleaseEvent.objects.create(
+                            media=game, source="igdb", source_event_id=f"game:1942:{day.isoformat()}",
+                            kind="release", precision="date", airs_at=_date_only_datetime(day),
+                        ))
+                    http.post.return_value.json.return_value = [] if empty_response else [{
+                        "id": 1, "game": 1942, "date": cutoff, "date_format": 0,
+                    }]
+                    with patch("apps.media.release_providers.igdb.timezone.now", return_value=refreshed_at):
+                        result = sync_igdb_release_events([game])
+
+                    self.assertIn(f"date >= {cutoff};", http.post.call_args.kwargs["content"])
+                    self.assertTrue(ReleaseEvent.objects.filter(pk=events[0].pk).exists())
+                    self.assertEqual(ReleaseEvent.objects.filter(pk=events[1].pk).exists(), not empty_response)
+                    self.assertFalse(ReleaseEvent.objects.filter(pk=events[2].pk).exists())
+                    self.assertEqual(result.removed_event_count, 2 if empty_response else 1)
 
     def test_exact_metadata_release_date_is_schedulable(self):
         book = MediaItem.objects.create(
