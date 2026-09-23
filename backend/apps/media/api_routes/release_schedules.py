@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date
 
 from django.utils import timezone
 
@@ -8,35 +8,32 @@ from ninja.security import django_auth
 import apps.media.releases as media_releases
 from apps.media.api_schemas import ReleaseEventFeedOut, ReleaseScheduleRefreshOut
 from apps.media.artwork_service import user_artwork_map
+from apps.media.icalendar_service import events_for_range, release_date, valid_zone, validate_range
 from apps.media.models import ReleaseEvent
 from apps.media.releases import ReleaseScheduleError, latest_schedule_entries, release_schedule_freshness
-from apps.media.serializers import _deduplicate_release_events, release_event_payload
+from apps.media.serializers import release_event_payload
 
 from . import router
 
 
-def release_event_feed(user, start: date, end: date):
-    if start >= end:
-        raise HttpError(400, "일정 종료일은 시작일보다 뒤여야 합니다")
-    if end - start > timedelta(days=370):
-        raise HttpError(400, "일정은 최대 370일 범위로 조회할 수 있습니다")
+def release_event_feed(user, start: date, end: date, tz: str | None = None):
+    try:
+        validate_range(start, end)
+        zone = valid_zone(tz or timezone.get_default_timezone_name())
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
     entries = latest_schedule_entries(user)
     stale, refreshed_at = release_schedule_freshness(entries)
     if not entries:
         return {"events": [], "stale": False, "refreshed_at": None, "eligible_media_count": 0}
-    start_at = timezone.make_aware(datetime.combine(start, time.min))
-    end_at = timezone.make_aware(datetime.combine(end, time.min))
-    events = _deduplicate_release_events(list(
-        ReleaseEvent.objects.filter(
-            media_id__in=entries,
-            airs_at__gte=start_at,
-            airs_at__lt=end_at,
-        ).select_related("media")
-    ))
+    events = events_for_range(entries, start, end, zone)
     artworks = user_artwork_map(user.id, entries)
     return {
         "events": [
-            release_event_payload(event, entries[event.media_id], artworks.get(event.media_id))
+            {
+                **release_event_payload(event, entries[event.media_id], artworks.get(event.media_id)),
+                "release_date": release_date(event) if event.precision == ReleaseEvent.Precision.DATE else None,
+            }
             for event in events
         ],
         "stale": stale,
@@ -59,8 +56,8 @@ def refresh_release_schedules_for_request(request):
 
 
 @router.get("/release-events", response=ReleaseEventFeedOut, auth=django_auth)
-def release_events(request, start: date, end: date):
-    return release_event_feed(request.user, start, end)
+def release_events(request, start: date, end: date, tz: str | None = None):
+    return release_event_feed(request.user, start, end, tz)
 
 
 @router.post("/release-schedules/refresh", response=ReleaseScheduleRefreshOut, auth=django_auth)

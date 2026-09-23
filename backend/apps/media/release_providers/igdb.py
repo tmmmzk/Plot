@@ -52,18 +52,25 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     }
     provider_ids = ",".join(str(value) for value in sorted(items_by_provider_id))
     cutoff = int((refreshed_at - timedelta(days=370)).timestamp())
-    body = (
-        "fields id,game,date,d,m,y,human,date_format,platform.name,release_region.region,status.name; "
-        f"where game = ({provider_ids}) & date >= {cutoff}; "
-        "sort date asc; limit 500;"
-    )
     try:
         with client(provider) as http:
-            response = http.post("https://api.igdb.com/v4/release_dates", content=body, headers=headers)
-            response.raise_for_status()
-            rows = response.json()
-            if not isinstance(rows, list):
-                raise ValueError("Invalid IGDB release date response")
+            rows = []
+            offset = 0
+            while True:
+                body = (
+                    "fields id,game,date,d,m,y,human,date_format,platform.name,release_region.region,status.name; "
+                    f"where game = ({provider_ids}) & date >= {cutoff}; "
+                    f"sort date asc; limit 500; offset {offset};"
+                )
+                response = http.post("https://api.igdb.com/v4/release_dates", content=body, headers=headers)
+                response.raise_for_status()
+                page = response.json()
+                if not isinstance(page, list):
+                    raise ValueError("Invalid IGDB release date response")
+                rows.extend(page)
+                if len(page) < 500:
+                    break
+                offset += 500
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         raise ReleaseScheduleError("IGDB 출시 일정을 불러오지 못했습니다") from exc
 

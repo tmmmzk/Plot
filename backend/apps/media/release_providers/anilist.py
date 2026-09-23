@@ -125,11 +125,15 @@ def sync_anilist_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     if duplicate_ids:
                         ReleaseEvent.objects.filter(id__in=duplicate_ids).delete()
                         removed_event_count += len(duplicate_ids)
-                    event.source_event_id = source_event_id
-                    event.label = ""
-                    event.precision = ReleaseEvent.Precision.DATETIME
-                    event.airs_at = datetime.fromtimestamp(node["airing_at"], tz=UTC)
-                    event.save(update_fields=["source_event_id", "label", "precision", "airs_at", "updated_at"])
+                    new_airtime = datetime.fromtimestamp(node["airing_at"], tz=UTC)
+                    if (event.source_event_id, event.label, event.precision, event.airs_at) != (
+                        source_event_id, "", ReleaseEvent.Precision.DATETIME, new_airtime,
+                    ):
+                        event.source_event_id = source_event_id
+                        event.label = ""
+                        event.precision = ReleaseEvent.Precision.DATETIME
+                        event.airs_at = new_airtime
+                        event.save(update_fields=["source_event_id", "label", "precision", "airs_at", "updated_at"])
                 event_count += 1
             _mark_schedule_refreshed(item, ANILIST_SOURCE, refreshed_at)
 

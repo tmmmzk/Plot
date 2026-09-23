@@ -135,6 +135,7 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > p
 ```dotenv
 DJANGO_ALLOWED_HOSTS=plot.example.com,localhost,127.0.0.1,backend
 DJANGO_CSRF_TRUSTED_ORIGINS=https://plot.example.com
+PLOT_PUBLIC_BASE_URL=https://plot.example.com
 DJANGO_SESSION_COOKIE_SECURE=true
 DJANGO_CSRF_COOKIE_SECURE=true
 DJANGO_SECURE_SSL_REDIRECT=true
@@ -143,6 +144,10 @@ PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
 ```
 
 `PLOT_WEBAUTHN_RP_ID`에는 스킴과 포트가 없는 호스트 이름을, `PLOT_WEBAUTHN_ORIGIN`에는 스킴과 비표준 포트를 포함한 전체 출처를 입력합니다. 패스키는 로컬 개발 환경의 `localhost`에서는 HTTPS 없이도 사용할 수 있습니다.
+
+캘린더 구독과 `.ics` 다운로드의 작품 링크에는 `PLOT_PUBLIC_BASE_URL`을 사용합니다. 구독 주소는 로그인 없이 읽을 수 있는 비밀 URL이므로 외부에서 접속 가능한 HTTPS 주소를 지정하세요. 로컬 개발에서만 `DJANGO_DEBUG=true`와 `http://localhost:8080`을 사용할 수 있습니다. 캘린더 화면의 ‘외부 캘린더 연결’에서 주소 생성·복사·재발급·해제와 선택한 월의 파일 다운로드를 사용할 수 있습니다. 파일 가져오기는 자동 갱신되지 않으며 구독 앱의 갱신 주기는 앱마다 다릅니다.
+
+내장 nginx는 구독 피드 경로의 access log를 끕니다. 앞단 리버스 프록시, 로드 밸런서, 오류 수집 서비스의 요청 URL 로그에서도 `/api/calendar/feeds/<token>.ics`의 토큰을 마스킹하거나 해당 경로를 기록하지 않도록 설정하세요.
 
 비밀번호는 10자 이상 128자 이하이며 Django의 사용자 정보 유사성, 흔한 비밀번호, 숫자로만 된 비밀번호 검사도 적용됩니다. 로그인과 보안 인증의 연속 실패에는 시도 제한이 적용됩니다. 2단계 인증과 패스키를 변경할 때는 현재 비밀번호와 인증 앱 또는 복구 코드를 함께 입력하거나 등록된 패스키로 본인을 확인합니다. 2단계 인증을 처음 설정할 때는 아직 2단계 인증 코드가 없으므로 비밀번호만 확인합니다. 인증 결과는 5분 동안 같은 세션에서 유지됩니다.
 

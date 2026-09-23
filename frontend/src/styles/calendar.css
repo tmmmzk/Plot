@@ -8,6 +8,55 @@
   flex: 0 0 auto;
 }
 
+.calendarHeadingActions,
+.calendarSubscriptionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialogPanel.calendarSubscriptionDialog {
+  width: min(100%, 520px);
+}
+
+.calendarSubscriptionContent {
+  display: grid;
+  gap: 18px;
+}
+
+.calendarSubscriptionContent p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.calendarSubscriptionUrl {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  direction: ltr;
+  resize: none;
+}
+
+.calendarSubscriptionHelp a {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.calendarSubscriptionConfirm,
+.calendarSubscriptionDownload {
+  display: grid;
+  gap: 10px;
+}
+
+.calendarSubscriptionConfirm {
+  padding: 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
 .calendarPanel {
   display: grid;
   gap: 18px;
@@ -407,6 +456,10 @@
 }
 
 @media (max-width: 720px) {
+  .calendarHeadingActions {
+    justify-content: flex-end;
+  }
+
   .calendarPage {
     gap: 22px;
   }

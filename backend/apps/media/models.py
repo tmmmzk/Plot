@@ -229,6 +229,17 @@ class ReleaseScheduleSync(models.Model):
         return f"{self.media} - {self.source}"
 
 
+class CalendarSubscription(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name="calendar_subscription",
+        on_delete=models.CASCADE,
+    )
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+
+
 class TrackingEntry(models.Model):
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"

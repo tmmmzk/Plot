@@ -2,7 +2,7 @@ import type { ReleaseEventFeed, ReleaseScheduleRefresh } from "../types/releaseS
 import { apiFetch } from "./client";
 
 export function getReleaseEvents(start: string, end: string, signal?: AbortSignal): Promise<ReleaseEventFeed> {
-  const params = new URLSearchParams({ start, end });
+  const params = new URLSearchParams({ start, end, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   return apiFetch(`/api/media/release-events?${params.toString()}`, { signal });
 }
 
