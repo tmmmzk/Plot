@@ -4,7 +4,6 @@ from datetime import timedelta
 from hashlib import sha256
 
 from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured
 from django.db import DatabaseError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -56,7 +55,7 @@ def calendar_feed(request, token):
             timezone.get_default_timezone_name(),
             request=request,
         )
-    except (DatabaseError, ImproperlyConfigured):
+    except DatabaseError:
         response = HttpResponse(status=503)
         response["Cache-Control"] = "no-store"
         return response

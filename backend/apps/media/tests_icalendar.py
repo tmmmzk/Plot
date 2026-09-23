@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from icalendar import Calendar
@@ -13,7 +13,7 @@ from .release_dates import _date_only_datetime
 from .release_store import persist_release_definitions
 
 
-@override_settings(DEBUG=True, PLOT_PUBLIC_BASE_URL="http://localhost:8080", TIME_ZONE="Asia/Seoul")
+@override_settings(DEBUG=True, TIME_ZONE="Asia/Seoul")
 class ICalendarTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="calendar-one", password="test-password")
@@ -30,7 +30,7 @@ class ICalendarTests(TestCase):
         )
 
     def parsed(self, user=None, start=date(2028, 2, 1), end=date(2028, 3, 1), zone="Asia/Seoul"):
-        contents = calendar_bytes(user or self.user, start, end, zone)
+        contents = calendar_bytes(user or self.user, start, end, zone, request=RequestFactory().get("/"))
         return contents, Calendar.from_ical(contents).walk("VEVENT")
 
     def test_all_day_round_trip_and_user_isolation(self):
@@ -83,7 +83,7 @@ class ICalendarTests(TestCase):
         created = self.client.post("/api/media/calendar/subscription")
         self.assertEqual(created.status_code, 200)
         url = created.json()["url"]
-        path = url.removeprefix("http://localhost:8080")
+        path = url.removeprefix("http://testserver")
         self.assertEqual(self.client.post("/api/media/calendar/subscription").json()["url"], url)
         self.client.logout()
         feed = self.client.get(path)
@@ -95,7 +95,7 @@ class ICalendarTests(TestCase):
         self.assertEqual(rotated.status_code, 200)
         self.assertNotEqual(rotated.json()["url"], url)
         self.assertEqual(self.client.get(path, HTTP_IF_NONE_MATCH=feed["ETag"]).status_code, 404)
-        new_path = rotated.json()["url"].removeprefix("http://localhost:8080")
+        new_path = rotated.json()["url"].removeprefix("http://testserver")
         self.assertEqual(self.client.get(new_path).status_code, 200)
         self.assertEqual(self.client.delete("/api/media/calendar/subscription").status_code, 204)
         self.assertEqual(self.client.get(new_path).status_code, 404)
@@ -127,7 +127,7 @@ class ICalendarTests(TestCase):
         self.assertEqual(download.status_code, 200)
         self.assertEqual(len(Calendar.from_ical(download.content).walk("VEVENT")), 1)
         self.assertIn("plot-2028-02.ics", download["Content-Disposition"])
-        path = self.client.post("/api/media/calendar/subscription").json()["url"].removeprefix("http://localhost:8080")
+        path = self.client.post("/api/media/calendar/subscription").json()["url"].removeprefix("http://testserver")
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
         self.assertEqual(self.client.get(path).status_code, 404)
@@ -169,31 +169,38 @@ class ICalendarTests(TestCase):
         self.assertEqual(len(game_events), 1)
         self.assertNotEqual(str(game_events[0]["UID"]), old_uid)
 
-    def test_request_origin_is_used_without_public_url_setting(self):
+    def test_request_origin_is_used(self):
         self.client.force_login(self.user)
-        with override_settings(PLOT_PUBLIC_BASE_URL=""):
-            created = self.client.post("/api/media/calendar/subscription")
-            download = self.client.get("/api/media/calendar/export.ics", {
-                "start": "2028-02-01", "end": "2028-03-01", "tz": "Asia/Seoul",
-            })
+        created = self.client.post("/api/media/calendar/subscription")
+        download = self.client.get("/api/media/calendar/export.ics", {
+            "start": "2028-02-01", "end": "2028-03-01", "tz": "Asia/Seoul",
+        })
         self.assertEqual(created.status_code, 200)
         self.assertTrue(created.json()["url"].startswith("http://testserver/api/calendar/feeds/"))
         self.assertEqual(download.status_code, 200)
         event = Calendar.from_ical(download.content).walk("VEVENT")[0]
         self.assertTrue(str(event["URL"]).startswith("http://testserver/anime/"))
 
-    def test_existing_feed_uses_request_origin_without_setting(self):
+    def test_existing_feed_uses_request_origin(self):
         subscription = CalendarSubscription.objects.create(user=self.user)
-        with override_settings(PLOT_PUBLIC_BASE_URL=""):
-            with patch("apps.media.calendar_views.timezone.now", return_value=datetime(2028, 2, 10, tzinfo=UTC)):
-                response = self.client.get(f"/api/calendar/feeds/{subscription.token}.ics")
+        with patch("apps.media.calendar_views.timezone.now", return_value=datetime(2028, 2, 10, tzinfo=UTC)):
+            response = self.client.get(f"/api/calendar/feeds/{subscription.token}.ics")
         self.assertEqual(response.status_code, 200)
         event = Calendar.from_ical(response.content).walk("VEVENT")[0]
         self.assertTrue(str(event["URL"]).startswith("http://testserver/anime/"))
 
-    def test_http_override_is_allowed_without_debug(self):
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["calendar.example.test"])
+    def test_forwarded_https_and_host_are_used_for_subscription_and_feed(self):
         self.client.force_login(self.user)
-        with override_settings(DEBUG=False, PLOT_PUBLIC_BASE_URL="http://calendar.example.test"):
-            response = self.client.post("/api/media/calendar/subscription")
+        headers = {"HTTP_HOST": "calendar.example.test:8443", "HTTP_X_FORWARDED_PROTO": "https"}
+        response = self.client.post("/api/media/calendar/subscription", **headers)
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["url"].startswith("http://calendar.example.test/"))
+        base = "https://calendar.example.test:8443"
+        self.assertTrue(response.json()["url"].startswith(f"{base}/api/calendar/feeds/"))
+        path = response.json()["url"].removeprefix(base)
+        self.client.logout()
+        with patch("apps.media.calendar_views.timezone.now", return_value=datetime(2028, 2, 10, tzinfo=UTC)):
+            feed = self.client.get(path, **headers)
+        self.assertEqual(feed.status_code, 200)
+        event = Calendar.from_ical(feed.content).walk("VEVENT")[0]
+        self.assertTrue(str(event["URL"]).startswith(f"{base}/anime/"))

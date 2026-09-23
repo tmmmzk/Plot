@@ -2,36 +2,15 @@
 
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 from icalendar import Calendar, Event
 
 from .models import ReleaseEvent
 from .releases import latest_schedule_entries
 from .serializers import _deduplicate_release_events
-
-
-def public_base_url(request=None) -> str | None:
-    value = settings.PLOT_PUBLIC_BASE_URL or (request.build_absolute_uri("/") if request else "")
-    if not value:
-        return None
-    try:
-        parsed = urlsplit(value)
-        host = parsed.hostname
-    except ValueError as exc:
-        raise ImproperlyConfigured("PLOT_PUBLIC_BASE_URL 주소가 올바르지 않습니다") from exc
-    if (
-        not host
-        or parsed.scheme not in {"https", "http"}
-        or parsed.username or parsed.password or parsed.path not in {"", "/"}
-        or parsed.query or parsed.fragment
-    ):
-        raise ImproperlyConfigured("PLOT_PUBLIC_BASE_URL 주소가 올바르지 않습니다")
-    return value.rstrip("/")
 
 
 def valid_zone(name: str) -> ZoneInfo:
@@ -102,7 +81,6 @@ def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[Re
 def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -> bytes:
     validate_range(start, end)
     zone = valid_zone(zone_name)
-    base = public_base_url(request)
     calendar = Calendar()
     calendar.add("prodid", "-//Plot//Release Calendar//KO")
     calendar.add("version", "2.0")
@@ -123,8 +101,10 @@ def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -
             event.add("dtstart", item.airs_at.astimezone(UTC))
         event.add("summary", _summary(item))
         event.add("description", _description(item))
-        if base:
-            event.add("url", f"{base}/{item.media.media_type}/{quote(item.media.slug, safe='')}")
+        if request is not None:
+            event.add("url", request.build_absolute_uri(
+                f"/{item.media.media_type}/{quote(item.media.slug, safe='')}"
+            ))
         event.add("transp", "TRANSPARENT")
         calendar.add_component(event)
     return calendar.to_ical()
