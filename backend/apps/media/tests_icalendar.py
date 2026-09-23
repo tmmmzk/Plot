@@ -169,14 +169,31 @@ class ICalendarTests(TestCase):
         self.assertEqual(len(game_events), 1)
         self.assertNotEqual(str(game_events[0]["UID"]), old_uid)
 
-    def test_missing_public_url_does_not_create_subscription(self):
+    def test_request_origin_is_used_without_public_url_setting(self):
         self.client.force_login(self.user)
         with override_settings(PLOT_PUBLIC_BASE_URL=""):
-            self.assertEqual(self.client.post("/api/media/calendar/subscription").status_code, 503)
-        self.assertFalse(CalendarSubscription.objects.filter(user=self.user).exists())
+            created = self.client.post("/api/media/calendar/subscription")
+            download = self.client.get("/api/media/calendar/export.ics", {
+                "start": "2028-02-01", "end": "2028-03-01", "tz": "Asia/Seoul",
+            })
+        self.assertEqual(created.status_code, 200)
+        self.assertTrue(created.json()["url"].startswith("http://testserver/api/calendar/feeds/"))
+        self.assertEqual(download.status_code, 200)
+        event = Calendar.from_ical(download.content).walk("VEVENT")[0]
+        self.assertTrue(str(event["URL"]).startswith("http://testserver/anime/"))
 
-    def test_existing_feed_reports_missing_public_url(self):
+    def test_existing_feed_uses_request_origin_without_setting(self):
         subscription = CalendarSubscription.objects.create(user=self.user)
         with override_settings(PLOT_PUBLIC_BASE_URL=""):
-            response = self.client.get(f"/api/calendar/feeds/{subscription.token}.ics")
-        self.assertEqual(response.status_code, 503)
+            with patch("apps.media.calendar_views.timezone.now", return_value=datetime(2028, 2, 10, tzinfo=UTC)):
+                response = self.client.get(f"/api/calendar/feeds/{subscription.token}.ics")
+        self.assertEqual(response.status_code, 200)
+        event = Calendar.from_ical(response.content).walk("VEVENT")[0]
+        self.assertTrue(str(event["URL"]).startswith("http://testserver/anime/"))
+
+    def test_http_override_is_allowed_without_debug(self):
+        self.client.force_login(self.user)
+        with override_settings(DEBUG=False, PLOT_PUBLIC_BASE_URL="http://calendar.example.test"):
+            response = self.client.post("/api/media/calendar/subscription")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["url"].startswith("http://calendar.example.test/"))

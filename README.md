@@ -130,12 +130,11 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > p
 
 ## HTTPS와 계정 보안
 
-인터넷에 공개할 때는 리버스 프록시에서 HTTPS를 적용하고 `.env`에 공개 주소를 설정합니다.
+인터넷에 공개할 때는 HTTPS를 권장하며 `.env`의 허용 호스트와 CSRF 출처를 실제 주소에 맞춥니다.
 
 ```dotenv
 DJANGO_ALLOWED_HOSTS=plot.example.com,localhost,127.0.0.1,backend
 DJANGO_CSRF_TRUSTED_ORIGINS=https://plot.example.com
-PLOT_PUBLIC_BASE_URL=https://plot.example.com
 DJANGO_SESSION_COOKIE_SECURE=true
 DJANGO_CSRF_COOKIE_SECURE=true
 DJANGO_SECURE_SSL_REDIRECT=true
@@ -145,7 +144,7 @@ PLOT_WEBAUTHN_ORIGIN=https://plot.example.com
 
 `PLOT_WEBAUTHN_RP_ID`에는 스킴과 포트가 없는 호스트 이름을, `PLOT_WEBAUTHN_ORIGIN`에는 스킴과 비표준 포트를 포함한 전체 출처를 입력합니다. 패스키는 로컬 개발 환경의 `localhost`에서는 HTTPS 없이도 사용할 수 있습니다.
 
-캘린더 구독과 `.ics` 다운로드의 작품 링크에는 `PLOT_PUBLIC_BASE_URL`을 사용합니다. 구독 주소는 로그인 없이 읽을 수 있는 비밀 URL이므로 외부에서 접속 가능한 HTTPS 주소를 지정하세요. 로컬 개발에서만 `DJANGO_DEBUG=true`와 `http://localhost:8080`을 사용할 수 있습니다. 캘린더 화면의 ‘외부 캘린더 연결’에서 주소 생성·복사·재발급·해제와 선택한 월의 파일 다운로드를 사용할 수 있습니다. 파일 가져오기는 자동 갱신되지 않으며 구독 앱의 갱신 주기는 앱마다 다릅니다.
+캘린더 구독 주소와 `.ics`의 작품 링크는 기본적으로 현재 요청의 주소를 사용합니다. 별도 설정 없이 HTTP와 HTTPS에서 동작하며, 프록시가 외부 주소와 다른 Host 또는 프로토콜을 백엔드에 전달하는 경우에만 `PLOT_PUBLIC_BASE_URL=https://plot.example.com`을 선택적으로 설정합니다. 이 값에는 HTTP 주소도 사용할 수 있습니다. 외부 캘린더 서비스가 구독하려면 해당 서비스 서버에서 URL에 접근할 수 있어야 하므로 localhost나 내부망 주소는 읽지 못할 수 있습니다. 외부에 HTTP로 공개하면 URL에 포함된 구독 토큰이 암호화되지 않으므로 HTTPS를 권장합니다. 캘린더 화면의 ‘외부 캘린더 연결’에서 주소 관리와 선택한 월의 파일 다운로드를 사용할 수 있습니다.
 
 내장 nginx는 구독 피드 경로의 access log를 끕니다. 앞단 리버스 프록시, 로드 밸런서, 오류 수집 서비스의 요청 URL 로그에서도 `/api/calendar/feeds/<token>.ics`의 토큰을 마스킹하거나 해당 경로를 기록하지 않도록 설정하세요.
 

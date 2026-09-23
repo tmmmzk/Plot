@@ -54,6 +54,7 @@ def calendar_feed(request, token):
             today - timedelta(days=30),
             today + timedelta(days=335),
             timezone.get_default_timezone_name(),
+            request=request,
         )
     except (DatabaseError, ImproperlyConfigured):
         response = HttpResponse(status=503)

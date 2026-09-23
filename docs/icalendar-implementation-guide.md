@@ -7,7 +7,7 @@
 
 Plot에서 추적하는 작품의 방영·개봉·출시 일정을 평소 사용하는 캘린더에서 볼 수 있게 한다. 작품 일정이 바뀌면 구독 앱이 다음 조회에서 변경 내용을 받아간다. 기존 일정 수집과 백그라운드 worker를 재사용할 수 있어서 기능의 효용에 비해 추가 인프라가 작다.
 
-단, iCalendar는 데이터 형식이다. 이번 범위에서 자동 갱신은 HTTPS URL을 주기적으로 읽는 구독으로 구현한다. 다운로드한 파일을 가져오는 것은 일회성 복사이며, Google OAuth나 CalDAV 양방향 동기화는 포함하지 않는다. 가져오기와 구독의 차이, 외부 앱 갱신 지연은 [Microsoft 안내](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web)에서도 확인할 수 있다.
+단, iCalendar는 데이터 형식이다. 이번 범위에서 자동 갱신은 HTTP 또는 HTTPS URL을 주기적으로 읽는 구독으로 구현한다. 다운로드한 파일을 가져오는 것은 일회성 복사이며, Google OAuth나 CalDAV 양방향 동기화는 포함하지 않는다. 가져오기와 구독의 차이, 외부 앱 갱신 지연은 [Microsoft 안내](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web)에서도 확인할 수 있다.
 
 **이번 작업의 경계**
 
@@ -102,7 +102,7 @@ Plot에서 추적하는 작품의 방영·개봉·출시 일정을 평소 사용
 
 ICS는 JSON renderer를 거치지 않고 `HttpResponse(bytes, content_type="text/calendar; charset=utf-8")`로 반환한다. 다운로드는 `Content-Disposition: attachment; filename="plot-2026-09.ics"`, 구독은 inline 또는 생략으로 한다. 별도 URL 패턴은 `api.urls`보다 앞에 등록한다.
 
-피드 URL은 세션 없이 조회할 수 있어야 한다. `PLOT_PUBLIC_BASE_URL` 같은 명시적인 배포 설정에서 절대 HTTPS URL을 만들고, 설정이 없으면 주소 생성에 필요한 설정 오류를 설명한다. 요청의 임의 Host 헤더로 구독 주소나 일정 링크를 만들지 않는다. 로컬 개발만 HTTP를 허용한다.
+피드 URL은 세션 없이 조회할 수 있어야 한다. 기본 주소는 Django가 허용한 요청 Host와 프로토콜에서 만들고, 프록시가 외부 주소를 다르게 전달하는 배포에서만 `PLOT_PUBLIC_BASE_URL`로 덮어쓴다. HTTP도 허용한다. 외부 서비스가 구독하려면 해당 URL에 접근할 수 있어야 한다.
 
 기존 `start < end`, 최대 370일 검증을 다운로드에도 적용한다. 구독은 서버가 고정한 이동 구간만 사용하며 임의 기간 쿼리를 지원하지 않는다.
 
@@ -158,7 +158,7 @@ URL을 아는 사람이 일정 목록을 읽을 수 있으므로 UI에서 이 �
 - 관리 API 응답은 `Cache-Control: no-store`. 토큰을 브라우저의 영구 query cache/localStorage에 보관하지 않는다.
 - 메모, 평점, 감상 이력, 이메일, 사용자 ID 등은 ICS에 포함하지 않는다. `CLASS:PRIVATE`가 접근 통제를 대신한다고 생각하지 않는다.
 - 무효 토큰 요청은 rate limit하고 정상 구독 조회에는 여유를 둔다. 여러 사용자가 Google의 같은 IP에서 조회할 수 있어 IP 하나만으로 엄격하게 제한하지 않는다.
-- 외부 서비스가 직접 접근 가능한 HTTPS 주소가 필요하다. localhost·사설망 전용 배포는 해당 망 밖에서 조회하는 구독 서비스가 접근할 수 없다. 이 배포에서는 다운로드를 제공하고 구독 제한을 설명한다.
+- 외부 서비스가 직접 접근 가능한 주소가 필요하다. localhost·사설망 전용 배포는 해당 망 밖에서 조회하는 구독 서비스가 접근할 수 없다. 이 배포에서는 다운로드를 제공하고 구독 제한을 설명한다.
 - 구독 해제나 재발급은 이후 조회를 차단한다. 이미 외부 앱에 저장된 데이터는 원격으로 회수하지 못한다.
 
 **7. 프런트엔드 흐름**
@@ -177,7 +177,7 @@ URL을 아는 사람이 일정 목록을 읽을 수 있으므로 UI에서 이 �
 - 주소 아래: `이 주소를 아는 사람은 작품 일정을 볼 수 있습니다.`
 - 다운로드 안내: `파일로 가져온 일정은 자동으로 갱신되지 않습니다.`
 
-`webcal://` 앱 열기는 실제 기기 검증 후 보조 버튼으로 추가할 수 있다. 기본 동작은 HTTPS 주소 복사로 한다. Google의 비공식 URL 파라미터에만 의존하지 않는다. [Google의 URL 구독 안내](https://support.google.com/calendar/answer/37100?hl=en), [Apple 구독 안내](https://support.apple.com/en-ie/102301)를 앱별 도움말에 연결한다.
+`webcal://` 앱 열기는 실제 기기 검증 후 보조 버튼으로 추가할 수 있다. 기본 동작은 구독 주소 복사로 한다. Google의 비공식 URL 파라미터에만 의존하지 않는다. [Google의 URL 구독 안내](https://support.google.com/calendar/answer/37100?hl=en), [Apple 구독 안내](https://support.apple.com/en-ie/102301)를 앱별 도움말에 연결한다.
 
 mutation 동안 중복 클릭 방지, 실패 시 주소/입력 상태 유지, 복사 성공 toast, Esc 닫기 및 포커스 복원, 모바일 긴 URL 줄바꿈을 처리한다. 외부 앱에 실제 등록했는지는 서버가 알 수 없으므로 주소 생성만으로 `연결 완료`라고 표시하지 않는다.
 
@@ -212,7 +212,7 @@ PR은 직렬화 및 다운로드 → 구독 API 및 UI → 배포 안내 및 통
 
 기존 `tests_calendar.py`도 함께 실행하고, 변경 범위 검증 후 저장소의 Django 전체 테스트 및 프런트 lint/build를 수행한다. DB와 설정은 README의 테스트 환경을 사용한다.
 
-수동으로 Google Calendar 웹, Apple Calendar, Outlook 웹에 실제 HTTPS 주소를 구독한다. 각 앱에서 최초 일정, 종일 표시, 한글, 링크, 날짜 변경, 삭제 반영, 새 주소 등록을 확인한다. 로컬 재파싱 테스트만으로 외부 앱 동기화 검증을 대신하지 않는다.
+수동으로 Google Calendar 웹, Apple Calendar, Outlook 웹에 실제 외부 접근 가능한 주소를 구독한다. 각 앱에서 최초 일정, 종일 표시, 한글, 링크, 날짜 변경, 삭제 반영, 새 주소 등록을 확인한다. 로컬 재파싱 테스트만으로 외부 앱 동기화 검증을 대신하지 않는다.
 
 갱신 시간을 Plot이 보장하지 않는다. 예를 들어 Outlook 공식 문서는 변경 반영에 24시간 이상 걸릴 수 있다고 안내한다. 따라서 `일정 새로고침`은 Plot의 원본 수집을 갱신하는 동작이며 외부 앱을 즉시 갱신하는 버튼으로 설명하지 않는다.
 

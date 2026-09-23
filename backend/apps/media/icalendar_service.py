@@ -15,18 +15,22 @@ from .releases import latest_schedule_entries
 from .serializers import _deduplicate_release_events
 
 
-def public_base_url() -> str:
-    value = settings.PLOT_PUBLIC_BASE_URL
-    parsed = urlsplit(value)
-    local = parsed.hostname in {"localhost", "127.0.0.1", "[::1]", "::1"}
+def public_base_url(request=None) -> str | None:
+    value = settings.PLOT_PUBLIC_BASE_URL or (request.build_absolute_uri("/") if request else "")
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname
+    except ValueError as exc:
+        raise ImproperlyConfigured("PLOT_PUBLIC_BASE_URL 주소가 올바르지 않습니다") from exc
     if (
-        not parsed.netloc
+        not host
         or parsed.scheme not in {"https", "http"}
-        or (parsed.scheme == "http" and not (settings.DEBUG and local))
         or parsed.username or parsed.password or parsed.path not in {"", "/"}
         or parsed.query or parsed.fragment
     ):
-        raise ImproperlyConfigured("PLOT_PUBLIC_BASE_URL에 공개 HTTPS 주소를 설정해 주세요 (로컬 개발에서는 HTTP 허용)")
+        raise ImproperlyConfigured("PLOT_PUBLIC_BASE_URL 주소가 올바르지 않습니다")
     return value.rstrip("/")
 
 
@@ -95,10 +99,10 @@ def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[Re
     ]
 
 
-def calendar_bytes(user, start: date, end: date, zone_name: str) -> bytes:
+def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -> bytes:
     validate_range(start, end)
     zone = valid_zone(zone_name)
-    base = public_base_url()
+    base = public_base_url(request)
     calendar = Calendar()
     calendar.add("prodid", "-//Plot//Release Calendar//KO")
     calendar.add("version", "2.0")
@@ -119,7 +123,8 @@ def calendar_bytes(user, start: date, end: date, zone_name: str) -> bytes:
             event.add("dtstart", item.airs_at.astimezone(UTC))
         event.add("summary", _summary(item))
         event.add("description", _description(item))
-        event.add("url", f"{base}/{item.media.media_type}/{quote(item.media.slug, safe='')}")
+        if base:
+            event.add("url", f"{base}/{item.media.media_type}/{quote(item.media.slug, safe='')}")
         event.add("transp", "TRANSPARENT")
         calendar.add_component(event)
     return calendar.to_ical()
