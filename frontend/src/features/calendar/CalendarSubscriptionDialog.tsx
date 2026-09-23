@@ -45,7 +45,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
         enabled: false, url: null, created_at: null, rotated_at: null
       });
       setConfirmation(null);
-      showToast("구독 주소를 해제했습니다");
+      showToast("구독 주소를 삭제했습니다");
     }
   });
   const download = useMutation({
@@ -62,10 +62,10 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     closeDisabled={busy}
     onBack={confirmation ? () => setConfirmation(null) : undefined}
     onClose={onClose}
-    title={confirmation === "rotate" ? "주소 재발급" : confirmation === "delete" ? "구독 해제" : "외부 캘린더 연결"}
+    title={confirmation === "rotate" ? "주소 재발급" : confirmation === "delete" ? "구독 주소 삭제" : "외부 캘린더 연결"}
   >
     {confirmation ? <DestructiveActionConfirm
-      confirmLabel={confirmation === "rotate" ? "새 주소 발급" : "구독 해제"}
+      confirmLabel={confirmation === "rotate" ? "새 주소 발급" : "구독 주소 삭제"}
       description={confirmation === "rotate"
         ? "기존 주소는 즉시 만료됩니다. 외부 캘린더에 새 주소를 다시 등록해야 합니다."
         : "구독 주소가 즉시 만료됩니다. 외부 캘린더에 이미 저장된 일정은 직접 삭제해야 합니다."}
@@ -74,7 +74,6 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
       onCancel={() => setConfirmation(null)}
       onConfirm={() => confirmation === "rotate" ? rotate.mutate() : remove.mutate()}
     /> : <div className="calendarSubscriptionContent">
-      <p className="settingsDescription">추적 중인 작품 일정을 다른 캘린더에서 볼 수 있습니다.</p>
       {subscription.isLoading && <LoadingSpinner label="구독 정보 불러오는 중" />}
       {error && <Notice state="error">{error.message}</Notice>}
       {url && <CopyableLinkField
@@ -85,11 +84,11 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
         value={url}
       />}
       <div className="calendarSubscriptionActions">
+        {url && <ActionButton className="calendarSubscriptionRemove" disabled={busy} onClick={() => setConfirmation("delete")} variant="danger">구독 주소 삭제</ActionButton>}
         <ActionButton aria-label={`${start.slice(0, 7)} .ics 다운로드`} disabled={busy} loading={download.isPending} onClick={() => download.mutate()}>다운로드</ActionButton>
-        {subscription.data && (url ? <>
-          <ActionButton disabled={busy} onClick={() => setConfirmation("rotate")}>주소 재발급</ActionButton>
-          <ActionButton disabled={busy} onClick={() => setConfirmation("delete")} variant="danger">구독 해제</ActionButton>
-        </> : <ActionButton disabled={busy} loading={create.isPending} onClick={() => create.mutate()} variant="primary">구독 주소 만들기</ActionButton>)}
+        {subscription.data && (url
+          ? <ActionButton disabled={busy} onClick={() => setConfirmation("rotate")}>주소 재발급</ActionButton>
+          : <ActionButton disabled={busy} loading={create.isPending} onClick={() => create.mutate()} variant="primary">구독 주소 만들기</ActionButton>)}
       </div>
       {url && <p className="settingsDescription calendarSubscriptionHelp">주소를 복사해 <a href="https://support.google.com/calendar/answer/37100?hl=ko" rel="noreferrer" target="_blank">Google Calendar</a>의 ‘URL로 추가’, <a href="https://support.apple.com/ko-kr/102301" rel="noreferrer" target="_blank">Apple Calendar</a>의 ‘캘린더 구독’, 또는 <a href="https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web" rel="noreferrer" target="_blank">Outlook</a>의 ‘웹에서 구독’에 붙여 넣으세요.</p>}
     </div>}

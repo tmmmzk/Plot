@@ -36,9 +36,13 @@
 .calendarSubscriptionActions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;
+}
+
+.calendarSubscriptionRemove {
+  margin-right: auto;
 }
 
 .calendarSubscriptionHelp a {
