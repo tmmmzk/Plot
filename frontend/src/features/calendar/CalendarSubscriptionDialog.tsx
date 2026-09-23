@@ -43,9 +43,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   const remove = useMutation({
     mutationFn: deleteCalendarSubscription,
     onSuccess: () => {
-      client.setQueryData(queryKeys.releaseEvents.subscription, {
-        enabled: false, url: null, created_at: null, rotated_at: null
-      });
+      client.setQueryData(queryKeys.releaseEvents.subscription, { url: null });
       setConfirmation(null);
       showToast("구독 주소를 삭제했습니다");
     }

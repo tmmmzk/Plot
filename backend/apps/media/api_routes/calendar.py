@@ -1,10 +1,8 @@
 import uuid
 from datetime import date
 
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
-from django.utils import timezone
 from ninja.errors import HttpError
 
 from ninja.security import django_auth
@@ -29,10 +27,7 @@ def refresh_release_calendar(request):
 
 def _subscription_payload(request, subscription):
     return {
-        "enabled": subscription is not None,
         "url": request.build_absolute_uri(f"/api/calendar/feeds/{subscription.token}.ics") if subscription else None,
-        "created_at": subscription.created_at.isoformat() if subscription else None,
-        "rotated_at": subscription.rotated_at.isoformat() if subscription and subscription.rotated_at else None,
     }
 
 
@@ -50,9 +45,7 @@ def calendar_subscription(request):
 
 @router.post("/calendar/subscription", auth=django_auth)
 def create_calendar_subscription(request):
-    with transaction.atomic():
-        get_user_model().objects.select_for_update().get(pk=request.user.pk)
-        subscription, _created = CalendarSubscription.objects.get_or_create(user=request.user)
+    subscription, _created = CalendarSubscription.objects.get_or_create(user=request.user)
     return _private_json(_subscription_payload(request, subscription))
 
 
@@ -63,8 +56,7 @@ def rotate_calendar_subscription(request):
         if subscription is None:
             raise HttpError(404, "구독 주소가 없습니다")
         subscription.token = uuid.uuid4()
-        subscription.rotated_at = timezone.now()
-        subscription.save(update_fields=["token", "rotated_at"])
+        subscription.save(update_fields=["token"])
     return _private_json(_subscription_payload(request, subscription))
 
 

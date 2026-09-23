@@ -237,7 +237,6 @@ class CalendarSubscription(models.Model):
     )
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
-    rotated_at = models.DateTimeField(null=True, blank=True)
 
 
 class TrackingEntry(models.Model):

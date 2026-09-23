@@ -1,9 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
+from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import close_old_connections
+from django.db.models.query import QuerySet
 from django.test import Client, RequestFactory
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 from icalendar import Calendar
 
@@ -204,3 +208,34 @@ class ICalendarTests(TestCase):
         self.assertEqual(feed.status_code, 200)
         event = Calendar.from_ical(feed.content).walk("VEVENT")[0]
         self.assertTrue(str(event["URL"]).startswith(f"{base}/anime/"))
+
+
+class CalendarSubscriptionConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_creation_returns_same_subscription(self):
+        from .api_routes.calendar import create_calendar_subscription
+
+        user = get_user_model().objects.create_user(username="concurrent-calendar")
+        inserting = Barrier(2)
+        original_create = QuerySet.create
+
+        def simultaneous_create(queryset, **kwargs):
+            if queryset.model is CalendarSubscription:
+                inserting.wait(timeout=10)
+            return original_create(queryset, **kwargs)
+
+        def create_subscription():
+            close_old_connections()
+            try:
+                request = RequestFactory().post("/api/media/calendar/subscription")
+                request.user = user
+                return create_calendar_subscription(request).content
+            finally:
+                close_old_connections()
+
+        with patch.object(QuerySet, "create", simultaneous_create):
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                results = list(executor.map(lambda _: create_subscription(), range(2)))
+
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(CalendarSubscription.objects.filter(user=user).count(), 1)

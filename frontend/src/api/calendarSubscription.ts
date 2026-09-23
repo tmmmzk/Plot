@@ -1,10 +1,7 @@
 import { apiFetch } from "./client";
 
 export type CalendarSubscription = {
-  enabled: boolean;
   url: string | null;
-  created_at: string | null;
-  rotated_at: string | null;
 };
 
 const path = "/api/media/calendar/subscription";
