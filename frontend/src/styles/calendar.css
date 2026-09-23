@@ -8,8 +8,7 @@
   flex: 0 0 auto;
 }
 
-.calendarHeadingActions,
-.calendarSubscriptionActions {
+.calendarHeadingActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -17,35 +16,34 @@
 }
 
 .dialogPanel.calendarSubscriptionDialog {
-  width: min(100%, 520px);
+  width: min(600px, 100%);
+}
+
+.calendarSubscriptionDialog > .dialogHeader {
+  margin-bottom: 18px;
 }
 
 .calendarSubscriptionContent {
   display: grid;
   gap: 18px;
+  animation: contentReveal var(--motion-control) var(--ease-ui) both;
 }
 
-.calendarSubscriptionContent p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.6;
+.calendarSubscriptionContent .formField {
+  gap: 8px;
+}
+
+.calendarSubscriptionActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 .calendarSubscriptionHelp a {
   color: var(--text);
   text-decoration: underline;
-}
-
-.calendarSubscriptionConfirm,
-.calendarSubscriptionDownload {
-  display: grid;
-  gap: 10px;
-}
-
-.calendarSubscriptionConfirm {
-  padding: 14px;
-  border-radius: var(--radius-control);
-  background: var(--surface-muted);
 }
 
 .calendarPanel {
