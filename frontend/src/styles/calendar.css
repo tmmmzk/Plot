@@ -31,15 +31,6 @@
   line-height: 1.6;
 }
 
-.calendarSubscriptionUrl {
-  width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-  direction: ltr;
-  resize: none;
-}
-
 .calendarSubscriptionHelp a {
   color: var(--text);
   text-decoration: underline;

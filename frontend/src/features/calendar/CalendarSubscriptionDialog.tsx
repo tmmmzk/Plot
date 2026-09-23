@@ -10,7 +10,7 @@ import {
 } from "../../api/calendarSubscription";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, FormField, LoadingSpinner, Notice } from "../../components/ui";
+import { ActionButton, CopyableLinkField, LoadingSpinner, Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 
 export function CalendarSubscriptionDialog({ end, onClose, start }: {
@@ -21,7 +21,6 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   const client = useQueryClient();
   const { showToast } = useToast();
   const [confirmation, setConfirmation] = useState<"rotate" | "delete" | null>(null);
-  const [copyError, setCopyError] = useState("");
   const subscription = useQuery({
     queryKey: queryKeys.releaseEvents.subscription,
     queryFn: getCalendarSubscription
@@ -35,7 +34,6 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     onSuccess: (result) => {
       client.setQueryData(queryKeys.releaseEvents.subscription, result);
       setConfirmation(null);
-      setCopyError("");
       showToast("새 주소가 발급되었습니다. 외부 캘린더에 새 주소를 등록해 주세요.");
     }
   });
@@ -57,36 +55,22 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
   const error = create.error || rotate.error || remove.error || download.error || subscription.error;
   const url = subscription.data?.url;
 
-  const copy = async () => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopyError("");
-      showToast("구독 주소를 복사했습니다");
-    } catch {
-      setCopyError("주소를 복사하지 못했습니다. 입력란의 주소를 직접 복사해 주세요.");
-    }
-  };
-
   return <DialogFrame className="calendarSubscriptionDialog" closeDisabled={busy} onClose={onClose} title="외부 캘린더 연결">
     <div className="calendarSubscriptionContent">
       <p>추적 중인 작품 일정을 다른 캘린더에서 볼 수 있습니다.</p>
       {subscription.isLoading && <LoadingSpinner label="구독 정보 불러오는 중" />}
       {error && <Notice state="error">{error.message}</Notice>}
-      {copyError && <Notice state="error">{copyError}</Notice>}
       {subscription.data && <>
         {url ? <>
-          <FormField label="구독 주소">{(id) => <textarea
-            className="formControl calendarSubscriptionUrl"
-            id={id}
-            onFocus={(event) => event.currentTarget.select()}
-            readOnly
-            rows={3}
+          <CopyableLinkField
+            copyErrorMessage="주소를 복사하지 못했습니다. 입력란의 주소를 직접 복사해 주세요."
+            disabled={busy}
+            label="구독 주소"
+            onCopied={() => showToast("구독 주소를 복사했습니다")}
             value={url}
-          />}</FormField>
+          />
           <p>이 주소를 아는 사람은 작품 일정을 볼 수 있습니다.</p>
           <div className="calendarSubscriptionActions">
-            <ActionButton disabled={busy} onClick={() => void copy()}>주소 복사</ActionButton>
             <ActionButton disabled={busy} onClick={() => setConfirmation("rotate")}>주소 재발급</ActionButton>
             <ActionButton disabled={busy} onClick={() => setConfirmation("delete")} variant="danger">구독 해제</ActionButton>
           </div>
