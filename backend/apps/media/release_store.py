@@ -30,8 +30,13 @@ def persist_release_definitions(
         values = {key: value for key, value in definition.items() if key != "source_event_id"}
         event = existing.get(source_event_id)
         if event is None:
-            ReleaseEvent.objects.create(media=media, source=source, source_event_id=source_event_id, **values)
-        elif event.media_id != media.id or any(getattr(event, key) != value for key, value in values.items()):
+            event, _ = ReleaseEvent.objects.select_for_update().get_or_create(
+                source=source,
+                source_event_id=source_event_id,
+                defaults={"media": media, **values},
+            )
+            existing[source_event_id] = event
+        if event.media_id != media.id or any(getattr(event, key) != value for key, value in values.items()):
             for key, value in values.items():
                 setattr(event, key, value)
             event.media = media
