@@ -14,8 +14,10 @@ def persist_release_definitions(
     source: str,
     definitions: list[ReleaseDefinition],
     refreshed_at: datetime,
+    *,
+    reconcile_since: datetime | None = None,
 ) -> tuple[int, int]:
-    """Store one provider's normalized schedule and reconcile future rows."""
+    """Store schedules and remove absent rows within the fetched time horizon."""
     valid_source_ids: list[str] = []
     existing = {
         event.source_event_id: event
@@ -41,19 +43,19 @@ def persist_release_definitions(
                 setattr(event, key, value)
             event.media = media
             event.save(update_fields=[*values, "media", "updated_at"])
-    removed = _remove_stale_future_events(media, source, valid_source_ids, refreshed_at)
+    removed = _remove_stale_events(
+        media, source, valid_source_ids, reconcile_since if reconcile_since is not None else refreshed_at,
+    )
     _mark_schedule_refreshed(media, source, refreshed_at)
     return len(definitions), removed
 
-def _remove_stale_future_events(
+def _remove_stale_events(
     media: MediaItem,
     source: str,
     valid_source_ids: list[str],
-    refreshed_at: datetime,
+    reconcile_since: datetime,
 ) -> int:
-    stale = ReleaseEvent.objects.filter(media=media, source=source)
-    if source != "igdb":
-        stale = stale.filter(airs_at__gte=refreshed_at)
+    stale = ReleaseEvent.objects.filter(media=media, source=source, airs_at__gte=reconcile_since)
     if valid_source_ids:
         stale = stale.exclude(source_event_id__in=valid_source_ids)
     count = stale.count()

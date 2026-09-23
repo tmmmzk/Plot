@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import httpx
@@ -51,7 +51,9 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         "Accept": "application/json",
     }
     provider_ids = ",".join(str(value) for value in sorted(items_by_provider_id))
-    cutoff = int((refreshed_at - timedelta(days=370)).timestamp())
+    # Fetch complete UTC dates; saved date-only events use the server's timezone.
+    cutoff_date = (refreshed_at - timedelta(days=370)).date()
+    cutoff = int(datetime.combine(cutoff_date, time.min, UTC).timestamp())
     try:
         with client(provider) as http:
             rows = []
@@ -116,7 +118,10 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 "precision": ReleaseEvent.Precision.DATE,
                 "airs_at": _date_only_datetime(release_date),
             })
-        saved, removed = persist_release_definitions(item, IGDB_SOURCE, definitions, refreshed_at)
+        saved, removed = persist_release_definitions(
+            item, IGDB_SOURCE, definitions, refreshed_at,
+            reconcile_since=_date_only_datetime(cutoff_date),
+        )
         event_count += saved
         removed_event_count += removed
 
