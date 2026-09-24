@@ -56,6 +56,7 @@ def library(request):
     entries = list(
         TrackingEntry.objects.filter(user=request.user)
         .select_related("media")
+        .defer("notes")
         .order_by("media__title", "playthrough", "id")
     )
     artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))

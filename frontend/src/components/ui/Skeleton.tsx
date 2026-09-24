@@ -114,14 +114,15 @@ export function SearchResultsSkeleton({ count = 8 }: { count?: number }) {
   );
 }
 
-export function DetailSkeleton() {
+export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
+  const isLibrary = variant === "library";
   return (
-    <section aria-busy="true" className="detailScreen detailSkeleton skeletonRegion">
+    <section aria-busy="true" className={`detailScreen detailSkeleton skeletonRegion${isLibrary ? "" : " catalogDetailScreen"}`}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
       <header className="detailHero hasBackdrop detailSkeletonHero">
         <div aria-hidden="true" className="heroMedia"><SkeletonBlock className="detailSkeletonBackdrop" /></div>
         <div className="heroContent">
-          <SkeletonBlock className="heroPoster detailSkeletonPoster" />
+          <SkeletonBlock className="heroPoster" />
           <div className="heroCopy">
             <div className="heroHeading detailSkeletonHeadingCopy">
               <SkeletonBlock className="detailSkeletonTitle" />
@@ -130,27 +131,32 @@ export function DetailSkeleton() {
             <div className="genreList detailSkeletonGenres">
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className="detailSkeletonGenre" key={index} />)}
             </div>
-            <div className="detailSkeletonSynopsis">
+            <div className="synopsisPreview detailSkeletonSynopsis">
               <SkeletonBlock />
               <SkeletonBlock />
               <SkeletonBlock className="isShort" />
             </div>
+            <SkeletonBlock className="readMoreButton detailSkeletonReadMore" />
             <div className="heroFooter">
-              <div className="heroScores detailSkeletonScores">
+              {isLibrary && <div className="heroScores detailSkeletonScores">
                 <SkeletonBlock className="heroScoreCard" />
                 <SkeletonBlock className="heroScoreCard" />
-              </div>
+              </div>}
               <div className="heroActions detailSkeletonHeroActions">
-                <SkeletonBlock className="detailSkeletonStatusAction" />
+                <SkeletonBlock className={isLibrary ? "heroStatus detailSkeletonStatusAction" : "actionButton catalogPrimaryAction detailSkeletonStatusAction"} />
                 <SkeletonBlock className="detailSkeletonIconAction" />
+                {isLibrary && <>
+                  <SkeletonBlock className="detailSkeletonIconAction" />
+                  <SkeletonBlock className="detailSkeletonIconAction" />
+                </>}
               </div>
             </div>
           </div>
         </div>
       </header>
 
-      <div className="detailBody libraryDetailBody detailSkeletonBody">
-        <div className="detailPrimary">
+      <div className={`detailBody ${isLibrary ? "libraryDetailBody" : "catalogDetailBody"} detailSkeletonBody`}>
+        {isLibrary && <div className="detailPrimary">
           <section className="recordsSection detailSection">
             <div className="detailSectionHeading">
               <SkeletonBlock className="detailSkeletonSectionTitle" />
@@ -169,7 +175,7 @@ export function DetailSkeleton() {
               ))}
             </div>
           </section>
-        </div>
+        </div>}
         <div className="detailAside">
           <section className="factsSection detailSection">
             <SkeletonBlock className="detailSkeletonSectionTitle" />

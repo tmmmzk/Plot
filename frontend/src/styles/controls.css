@@ -473,6 +473,41 @@ textarea.formControl {
   resize: vertical;
 }
 
+.copyableLinkControl {
+  position: relative;
+}
+
+.copyableLinkControl .formControl {
+  min-width: 0;
+  padding-right: 50px;
+}
+
+.copyableLinkCopyButton {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.copyableLinkCopyButton:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+.copyableLinkCopyButton.isCopied {
+  color: var(--success-text);
+}
+
+.copyableLinkCopyIcon {
+  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+}
+
 /* Shared feedback states. */
 
 .notice {

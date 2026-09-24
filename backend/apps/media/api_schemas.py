@@ -352,7 +352,7 @@ class LibraryDeleteOut(DeleteResponseOut):
     deleted_entry_ids: list[int]
 
 
-class ReleaseCalendarEventOut(Schema):
+class ReleaseEventOut(Schema):
     id: int
     entry_id: int
     media_id: int
@@ -368,16 +368,17 @@ class ReleaseCalendarEventOut(Schema):
     label: str
     precision: str
     airs_at: datetime
+    release_date: date | None = None
 
 
-class ReleaseCalendarOut(Schema):
-    events: list[ReleaseCalendarEventOut]
+class ReleaseEventFeedOut(Schema):
+    events: list[ReleaseEventOut]
     stale: bool
     refreshed_at: datetime | None
     eligible_media_count: int
 
 
-class ReleaseCalendarRefreshOut(Schema):
+class ReleaseScheduleRefreshOut(Schema):
     media_count: int
     event_count: int
     removed_event_count: int

@@ -40,31 +40,39 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
 
     event_count = 0
     removed_event_count = 0
+    last_error = None
     try:
         with client(provider) as http:
             for item in items:
-                params = {**auth_params, "language": locale}
-                if item.media_type == MediaItem.MediaType.MOVIE:
-                    params["append_to_response"] = "release_dates"
-                response = http.get(
-                    f"https://api.themoviedb.org/3/{item.media_type}/{item.primary_provider_id}",
-                    params=params,
-                    headers=headers,
-                )
-                response.raise_for_status()
-                detail = response.json()
-                if not isinstance(detail, dict):
-                    raise ValueError("Invalid TMDB detail response")
-                if item.media_type == MediaItem.MediaType.MOVIE:
-                    definitions = _tmdb_movie_events(item, detail, locale)
-                else:
-                    definitions = _tmdb_tv_events(http, item, detail, locale, auth_params, headers)
+                try:
+                    params = {**auth_params, "language": locale}
+                    if item.media_type == MediaItem.MediaType.MOVIE:
+                        params["append_to_response"] = "release_dates"
+                    response = http.get(
+                        f"https://api.themoviedb.org/3/{item.media_type}/{item.primary_provider_id}",
+                        params=params,
+                        headers=headers,
+                    )
+                    response.raise_for_status()
+                    detail = response.json()
+                    if not isinstance(detail, dict):
+                        raise ValueError("Invalid TMDB detail response")
+                    if item.media_type == MediaItem.MediaType.MOVIE:
+                        definitions = _tmdb_movie_events(item, detail, locale)
+                    else:
+                        definitions = _tmdb_tv_events(http, item, detail, locale, auth_params, headers)
 
-                saved, removed = persist_release_definitions(item, TMDB_SOURCE, definitions, refreshed_at)
-                event_count += saved
-                removed_event_count += removed
+                    saved, removed = persist_release_definitions(item, TMDB_SOURCE, definitions, refreshed_at)
+                    event_count += saved
+                    removed_event_count += removed
+                except (httpx.HTTPError, ValueError, TypeError) as exc:
+                    # Keep successful works fresh and leave failed works available for retry.
+                    last_error = exc
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         raise ReleaseScheduleError("TMDB 공개 일정을 불러오지 못했습니다") from exc
+
+    if last_error is not None:
+        raise ReleaseScheduleError("일부 TMDB 공개 일정을 불러오지 못했습니다") from last_error
 
     return ReleaseSyncResult(len(items), event_count, removed_event_count, refreshed_at)
 

@@ -83,6 +83,7 @@ def _completion_entries(user, *, start_date: date | None = None, end_date: date 
             finished_on_unknown=False,
         )
         .select_related("media")
+        .defer("notes")
         .annotate(
             has_season_entries=Exists(season_entries),
             has_dated_watches=Exists(dated_watches),
@@ -96,30 +97,49 @@ def _completion_entries(user, *, start_date: date | None = None, end_date: date 
     return entries
 
 
-def _is_visible_tracking_event(event: TrackingEvent, completion_entry_ids: set[int]) -> bool:
-    payload = event.payload if isinstance(event.payload, dict) else {}
+def _is_visible_tracking_event_fields(
+    *,
+    entry_id: int,
+    kind: str,
+    media_type: str,
+    payload: Any,
+    season_number: int | None,
+    completion_entry_ids: set[int],
+) -> bool:
+    payload = payload if isinstance(payload, dict) else {}
     source = str(payload.get("source") or "")
     if source in AUTOMATED_ACTIVITY_SOURCES or source.startswith("season_"):
         return False
     if (
-        event.entry_id in completion_entry_ids
-        and event.kind == "status_changed"
+        entry_id in completion_entry_ids
+        and kind == "status_changed"
         and payload.get("to") == TrackingEntry.Status.COMPLETED
     ):
         return False
-    if event.entry.media.media_type != "tv" or event.entry.season_number is None:
+    if media_type != "tv" or season_number is None:
         return True
     if source in TV_EPISODE_SOURCES:
-        if event.kind != "progress_changed":
+        if kind != "progress_changed":
             return False
         previous = _number(payload.get("from"))
         current = _number(payload.get("to"))
         return previous is not None and current is not None and current < previous
-    if event.kind == "progress_changed":
+    if kind == "progress_changed":
         previous = _number(payload.get("from"))
         current = _number(payload.get("to"))
         return previous is not None and current is not None and current < previous
     return True
+
+
+def _is_visible_tracking_event(event: TrackingEvent, completion_entry_ids: set[int]) -> bool:
+    return _is_visible_tracking_event_fields(
+        entry_id=event.entry_id,
+        kind=event.kind,
+        media_type=event.entry.media.media_type,
+        payload=event.payload,
+        season_number=event.entry.season_number,
+        completion_entry_ids=completion_entry_ids,
+    )
 
 
 def _episode_candidates(
@@ -132,7 +152,7 @@ def _episode_candidates(
         entry__user=user,
         watched_at__isnull=False,
         watched_at_unknown=False,
-    ).select_related("entry__media")
+    ).select_related("entry__media").defer("entry__notes")
     if start_at is not None:
         watches = watches.filter(watched_at__gte=start_at)
     if end_at is not None:
@@ -156,6 +176,7 @@ def _event_candidates(
         .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
         .exclude(payload__source__startswith="season_")
         .select_related("entry__media")
+        .defer("entry__notes")
     )
     if start_at is not None:
         events = events.filter(occurred_at__gte=start_at)
@@ -352,24 +373,61 @@ def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[da
     current_timezone = timezone.get_current_timezone()
     start_at = timezone.make_aware(datetime.combine(start_date, time.min), current_timezone)
     end_at = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), current_timezone)
-    completion_entries = list(_completion_entries(user, start_date=start_date, end_date=end_date))
-    completion_entry_ids = {entry.id for entry in completion_entries}
+    completion_entries = list(
+        _completion_entries(user, start_date=start_date, end_date=end_date)
+        .values_list("id", "finished_on")
+        .order_by()
+    )
+    completion_entry_ids = {entry_id for entry_id, _finished_on in completion_entries}
     keys_by_day: dict[date, set[str]] = defaultdict(set)
 
-    for candidate in _episode_candidates(user, start_at=start_at, end_at=end_at):
-        occurred_at = timezone.localtime(candidate.occurred_at, current_timezone)
-        key = candidate.activity_key
+    episode_watches = (
+        EpisodeWatch.objects.filter(
+            entry__user=user,
+            watched_at__gte=start_at,
+            watched_at__lt=end_at,
+            watched_at_unknown=False,
+        )
+        .values_list("entry_id", "entry__playthrough", "watched_at")
+        .order_by()
+    )
+    for entry_id, playthrough, watched_at in episode_watches.iterator(chunk_size=500):
+        occurred_at = timezone.localtime(watched_at, current_timezone)
+        key = f"episode:{entry_id}:{watched_at.isoformat()}:{playthrough}"
         keys_by_day[occurred_at.date()].add(key)
 
-    for candidate in _event_candidates(
-        user,
-        completion_entry_ids,
-        start_at=start_at,
-        end_at=end_at,
-    ):
-        occurred_at = timezone.localtime(candidate.occurred_at, current_timezone)
-        keys_by_day[occurred_at.date()].add(candidate.activity_key)
+    events = (
+        TrackingEvent.objects.filter(
+            entry__user=user,
+            occurred_at__gte=start_at,
+            occurred_at__lt=end_at,
+        )
+        .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
+        .exclude(payload__source__startswith="season_")
+        .values_list(
+            "id",
+            "occurred_at",
+            "entry_id",
+            "kind",
+            "payload",
+            "entry__season_number",
+            "entry__media__media_type",
+        )
+        .order_by()
+    )
+    for event_id, occurred_at, entry_id, kind, payload, season_number, media_type in events.iterator(chunk_size=500):
+        if not _is_visible_tracking_event_fields(
+            entry_id=entry_id,
+            kind=kind,
+            media_type=media_type,
+            payload=payload,
+            season_number=season_number,
+            completion_entry_ids=completion_entry_ids,
+        ):
+            continue
+        local_occurred_at = timezone.localtime(occurred_at, current_timezone)
+        keys_by_day[local_occurred_at.date()].add(f"event:{event_id}")
 
-    for entry in completion_entries:
-        keys_by_day[entry.finished_on].add(f"completion:{entry.id}")
+    for entry_id, finished_on in completion_entries:
+        keys_by_day[finished_on].add(f"completion:{entry_id}")
     return {day: len(keys) for day, keys in keys_by_day.items()}

@@ -770,7 +770,24 @@
 .posterStatusIcon {
   flex: 0 0 27px;
   width: 27px;
+  height: 27px;
+  background: rgb(var(--panel-rgb) / 0.82);
+  background: color-mix(in srgb, currentColor 6%, rgb(var(--panel-rgb) / 0.82));
+}
+
+.posterStatusIcon.status-in_progress {
+  color: var(--accent);
+}
+
+.posterStatusIcon .posterStatusGlyph {
+  box-sizing: content-box;
+  display: block;
+  flex: none;
+  width: 1.25em;
+  height: 1em;
+  padding-block: 0.125em;
   font-size: 12px;
+  opacity: 0.82;
 }
 
 .posterStatusMetadata time {
@@ -793,6 +810,12 @@
 .posterStatusMetadata.posterNextRelease time {
   max-width: 100%;
   margin-left: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .posterStatusMetadata.posterNextRelease time {
+    pointer-events: auto;
+  }
 }
 
 .searchResultsScreen {

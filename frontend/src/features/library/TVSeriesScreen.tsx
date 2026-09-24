@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { updatePreferences } from "../../api/auth";
 import { getLibraryStructures } from "../../api/library";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
 import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
@@ -201,7 +201,16 @@ function TVSeasonCard({
           {group.poster_url || item.poster_url
             ? <img alt="" loading="lazy" src={group.poster_url || item.poster_url} />
             : <span className="posterPlaceholder">TV</span>}
-          {(showStatusIcon && tracking || posterDate) && <span className="posterStatusMetadata">{showStatusIcon && tracking && <span className={`posterStatusIcon status-${tracking.status}`} title={getStatusLabel(tracking.status)}><FontAwesomeIcon icon={getStatusIcon(tracking.status)} /></span>}{posterDate && <time>{posterDate}</time>}</span>}
+          {(showStatusIcon && tracking || posterDate) && (
+            <span className="posterStatusMetadata">
+              {showStatusIcon && tracking && (
+                <span className={`posterStatusIcon status-${tracking.status}`} title={getStatusLabel(tracking.status)}>
+                  <FontAwesomeIcon className="posterStatusGlyph" icon={getStatusIcon(tracking.status)} />
+                </span>
+              )}
+              {posterDate && <time>{posterDate}</time>}
+            </span>
+          )}
           {tracking && tracking.status !== "completed" && progress > 0 && <span className="posterProgress" aria-hidden="true"><span style={{ transform: `scaleX(${progress / 100})` }} /></span>}
         </span>
         <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />

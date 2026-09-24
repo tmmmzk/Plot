@@ -12,14 +12,23 @@
   min-width: max-content;
 }
 
+.discoverTypeSelect {
+  display: none;
+}
+
 .discoverSections {
   display: grid;
   gap: 34px;
   min-width: 0;
 }
 
-.discoverSkeletonRail {
+.discoverScreen .dragRailHeader {
+  min-height: var(--rail-control-size);
+}
+
+.dragRail.discoverSkeletonRail {
   overflow: hidden;
+  cursor: default;
 }
 
 .discoverSkeletonHeading {
@@ -48,15 +57,18 @@
 
 @media (max-width: 720px) {
   .discoverTypeScroller {
-    margin-inline: calc(var(--mobile-page-gutter) * -1);
-    padding-inline: var(--mobile-page-gutter);
+    display: none;
   }
 
-  .discoverTypeControl.segmentedControl button {
-    padding-inline: 12px;
+  .discoverTypeSelect {
+    display: block;
   }
 
   .discoverSections {
     gap: 28px;
+  }
+
+  .discoverScreen .dragRailHeader {
+    min-height: 34px;
   }
 }

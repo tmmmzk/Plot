@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.models import get_user_preferences
@@ -19,6 +20,7 @@ from apps.providers.types import (
     SearchCacheError,
 )
 
+from .activity import activity_counts_by_day
 from .models import (
     EpisodeWatch,
     MediaItem,
@@ -1538,6 +1540,27 @@ class MediaApiTests(TestCase):
         self.assertEqual(payload["active_days"], 2)
         self.assertEqual(payload["max_count"], 2)
 
+    def test_stats_activity_reads_only_fields_needed_for_counts(self):
+        today = timezone.localdate()
+        self.media.metadata = {"raw": {"payload": "x" * 10_000}}
+        self.media.save(update_fields=["metadata", "updated_at"])
+        self.entry.notes = "x" * 10_000
+        self.entry.save(update_fields=["notes", "updated_at"])
+        TrackingEvent.objects.create(
+            entry=self.entry,
+            kind="progress_changed",
+            payload={"from": 11, "to": 12, "source": "patch"},
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            counts = activity_counts_by_day(self.user, start_date=today, end_date=today)
+
+        sql = "\n".join(query["sql"] for query in queries)
+        self.assertEqual(len(queries), 3)
+        self.assertNotIn('"metadata"', sql)
+        self.assertNotIn('"notes"', sql)
+        self.assertEqual(counts[today], 1)
+
     @override_settings(TIME_ZONE="Asia/Seoul")
     def test_timeline_combines_episode_watches_tracking_events_and_completion_fallbacks(self):
         today = timezone.localdate()
@@ -1625,8 +1648,10 @@ class MediaApiTests(TestCase):
         other_tv = TrackingEntry.objects.create(user=self.other_user, media=tv, season_number=2)
         EpisodeWatch.objects.create(entry=other_tv, episode_number=1, watched_at=watched_at)
 
-        response = self.client.get("/api/media/timeline")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/media/timeline")
 
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
         self.assertEqual(response.status_code, 200)
         records = response.json()["records"]
         self.assertEqual([record["kind"] for record in records], ["episode", "progress_changed", "completed"])
@@ -1674,6 +1699,23 @@ class MediaApiTests(TestCase):
         entry.save(update_fields=["status"])
         records = self.client.get("/api/media/timeline").json()["records"]
         self.assertIn(f"completion-{entry.id}", {record["id"] for record in records})
+
+    def test_timeline_preserves_note_change_summary_without_loading_entry_notes(self):
+        self.entry.notes = "x" * 10_000
+        self.entry.save(update_fields=["notes"])
+        event = TrackingEvent.objects.create(
+            entry=self.entry,
+            kind="notes_changed",
+            payload={"from": "", "to": self.entry.notes, "source": "patch"},
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/media/timeline")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
+        record = next(record for record in response.json()["records"] if record["id"] == f"activity-{event.id}")
+        self.assertEqual(record["payload"], {"from": False, "to": True})
 
     def test_timeline_returns_all_records_without_pagination(self):
         events = TrackingEvent.objects.bulk_create([

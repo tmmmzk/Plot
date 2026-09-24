@@ -14,8 +14,9 @@ import { createPortal } from "react-dom";
 export type TooltipTriggerProps = {
   "aria-describedby"?: string;
   onBlur: () => void;
+  onClick?: () => void;
   onFocus: (event: { currentTarget: EventTarget | null }) => void;
-  onPointerDown: () => void;
+  onPointerDown: (event?: { pointerType: string }) => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -37,12 +38,14 @@ export function Tooltip({
   announce = true,
   children,
   content,
-  disabled = false
+  disabled = false,
+  toggleOnTouch = false
 }: {
   announce?: boolean;
   children: (props: TooltipTriggerProps) => ReactNode;
   content: ReactNode;
   disabled?: boolean;
+  toggleOnTouch?: boolean;
 }) {
   const tooltipId = useId();
   const anchorRef = useRef<HTMLElement | null>(null);
@@ -53,6 +56,8 @@ export function Tooltip({
   const pointerInsideTooltipRef = useRef(false);
   const focusInsideRef = useRef(false);
   const dismissedRef = useRef(false);
+  const pinnedRef = useRef(false);
+  const touchActivationRef = useRef(false);
   const [phase, setPhase] = useState<TooltipPhase>("closed");
   const [position, setPosition] = useState<TooltipPosition | null>(null);
 
@@ -72,6 +77,7 @@ export function Tooltip({
   }, []);
 
   const hide = useCallback((dismiss = false) => {
+    pinnedRef.current = false;
     clearOpenTimer();
     clearCloseTimer();
     if (dismiss) dismissedRef.current = true;
@@ -101,7 +107,7 @@ export function Tooltip({
 
   const requestClose = useCallback(() => {
     clearOpenTimer();
-    if (pointerInsideTriggerRef.current || pointerInsideTooltipRef.current || focusInsideRef.current) return;
+    if (pinnedRef.current || pointerInsideTriggerRef.current || pointerInsideTooltipRef.current || focusInsideRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => hide(), 100);
   }, [clearCloseTimer, clearOpenTimer, hide]);
@@ -139,7 +145,13 @@ export function Tooltip({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide(true);
     };
+    const onOutsidePointerDown = (event: PointerEvent) => {
+      if (!toggleOnTouch) return;
+      const target = event.target as Node | null;
+      if (target && !anchorRef.current?.contains(target) && !tooltipRef.current?.contains(target)) hide(true);
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onOutsidePointerDown, true);
     window.addEventListener("resize", updatePosition);
     document.addEventListener("scroll", updatePosition, true);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updatePosition);
@@ -147,11 +159,12 @@ export function Tooltip({
     if (tooltipRef.current) observer?.observe(tooltipRef.current);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onOutsidePointerDown, true);
       window.removeEventListener("resize", updatePosition);
       document.removeEventListener("scroll", updatePosition, true);
       observer?.disconnect();
     };
-  }, [hide, phase, updatePosition]);
+  }, [hide, phase, toggleOnTouch, updatePosition]);
 
   useEffect(() => {
     if (disabled) hide();
@@ -174,20 +187,35 @@ export function Tooltip({
   }, [requestOpen]);
 
   const onBlur = useCallback(() => {
+    pinnedRef.current = false;
     focusInsideRef.current = false;
     dismissedRef.current = false;
     requestClose();
   }, [requestClose]);
 
-  const onPointerDown = useCallback(() => {
+  const onPointerDown = useCallback((event?: { pointerType: string }) => {
     focusInsideRef.current = false;
+    touchActivationRef.current = toggleOnTouch && event?.pointerType === "touch";
+    if (toggleOnTouch) return;
     hide(true);
-  }, [hide]);
+  }, [hide, toggleOnTouch]);
 
   const triggerProps: TooltipTriggerProps = {
     "aria-describedby": announce && phase === "open" ? tooltipId : undefined,
     ref: setAnchor,
     onPointerDown,
+    onClick: toggleOnTouch ? () => {
+      const touchActivation = touchActivationRef.current;
+      touchActivationRef.current = false;
+      if (disabled || !touchActivation) return;
+      if (pinnedRef.current) {
+        hide(true);
+      } else {
+        dismissedRef.current = false;
+        pinnedRef.current = true;
+        requestOpen(true);
+      }
+    } : undefined,
     onPointerEnter: (event) => {
       if (event.pointerType === "touch") return;
       pointerInsideTriggerRef.current = true;
@@ -202,6 +230,7 @@ export function Tooltip({
     onFocus,
     onBlur,
     onKeyDown: (event) => {
+      touchActivationRef.current = false;
       if (event.key === "Escape") hide(true);
     }
   };

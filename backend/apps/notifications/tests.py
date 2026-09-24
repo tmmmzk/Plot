@@ -2,10 +2,13 @@ from datetime import datetime, time, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.releases import latest_schedule_entries
 
 from .config import (
     NotificationConfigurationError,
@@ -13,7 +16,7 @@ from .config import (
     public_channel_settings,
     validate_channel_config,
 )
-from .delivery import dispatch_due_release_notifications, refresh_stale_release_schedules
+from .delivery import dispatch_due_release_notifications
 from .models import (
     DigestNotificationDelivery,
     NotificationChannel,
@@ -239,6 +242,49 @@ class NotificationTests(TestCase):
         self.assertEqual(send.call_count, 1)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_dispatch_loads_media_metadata_only_for_schedule_selection(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        excluded = MediaItem.objects.create(
+            media_type=MediaItem.MediaType.ANIME,
+            title="Excluded Anime",
+            primary_provider="anilist",
+            primary_provider_id="excluded",
+            metadata={"raw": {"payload": "x" * 10_000}},
+        )
+        channel.rules.get().excluded_media.add(excluded)
+
+        with CaptureQueriesContext(connection) as queries:
+            result = dispatch_due_release_notifications(now=self.now)
+
+        metadata_queries = [
+            query["sql"] for query in queries
+            if '"metadata"' in query["sql"]
+        ]
+        self.assertEqual(len(metadata_queries), 1, metadata_queries)
+        self.assertIn(TrackingEntry._meta.db_table, metadata_queries[0])
+        self.assertEqual(result.sent_count, 1)
+        self.assertEqual(send.call_args.kwargs["image_url"], self.media.poster_url)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_rules_for_same_user_share_schedule_entry_query(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        NotificationRule.objects.create(
+            channel=channel,
+            name="두 번째 일정 알림",
+            lead_minutes=30,
+        )
+
+        with patch(
+            "apps.notifications.delivery.latest_schedule_entries",
+            wraps=latest_schedule_entries,
+        ) as load_entries:
+            result = dispatch_due_release_notifications(now=self.now)
+
+        self.assertEqual(load_entries.call_count, 1)
+        self.assertEqual(result.sent_count, 2)
+        self.assertEqual(send.call_count, 2)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_generic_release_notification_uses_release_label_without_fake_time(self, send):
         channel = self.create_discord_channel(lead_minutes=60)
         rule = channel.rules.get()
@@ -435,16 +481,6 @@ class NotificationTests(TestCase):
                 "attach": "https://images.example.com/notification-anime.jpg",
             },
         )
-
-    @patch("apps.notifications.delivery.refresh_release_events_for_user")
-    def test_worker_refreshes_stale_calendar_for_users_with_enabled_rules(self, refresh):
-        self.create_discord_channel()
-
-        result = refresh_stale_release_schedules()
-
-        self.assertEqual(result.refreshed_user_count, 1)
-        self.assertEqual(result.failed_user_count, 0)
-        refresh.assert_called_once_with(self.user)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_latest_paused_tracking_does_not_send(self, send):

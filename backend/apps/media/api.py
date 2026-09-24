@@ -7,6 +7,7 @@ from .api_routes import (  # noqa: F401 -- register endpoint decorators
     discover,
     library,
     lists,
+    release_schedules,
     stats,
     timeline,
     tracking,

@@ -61,7 +61,7 @@ export function CatalogDetailScreen({
   const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
 
   if (detailQuery.isLoading) {
-    return <DetailSkeleton />;
+    return <DetailSkeleton variant="catalog" />;
   }
 
   return (

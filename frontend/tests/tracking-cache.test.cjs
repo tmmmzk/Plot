@@ -11,7 +11,7 @@ const { invalidateTrackingQueries, removeTrackingEntries } = loadSource(
 
 test('tracking updates invalidate episode and derived data without invalidating other media', async () => {
   const client = new QueryClient();
-  const keys = [['library'], ['library', 1], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats-activity'], ['release-calendar']];
+  const keys = [['library'], ['library', 1], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats-activity'], ['release-events']];
   for (const key of [...keys, ['episode-watches', 20, 1]]) client.setQueryData(key, []);
   await invalidateTrackingQueries(client, 10);
   for (const key of keys) assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));

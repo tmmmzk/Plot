@@ -13,8 +13,10 @@ from apps.media.image_views import (
 
 from .api import api
 from apps.media.sharing import shared_list_detail, shared_list_image
+from apps.media.calendar_views import calendar_feed
 
 urlpatterns = [
+    path("api/calendar/feeds/<uuid:token>.ics", calendar_feed),
     path("api/shared-lists/<uuid:token>", shared_list_detail),
     path("images/shared-lists/<uuid:token>/<int:media_id>", shared_list_image),
     path("admin/", admin.site.urls),

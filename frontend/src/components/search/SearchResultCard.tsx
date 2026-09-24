@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import type { SearchResult } from "../../types/media";
-import { OverflowText, Tooltip } from "../ui";
+import { OverflowText } from "../ui";
 
 export function SearchResultCard({
   action,
@@ -43,9 +43,9 @@ export function SearchResultCard({
       >
         <OverflowText focusParent lines={titleLines} tooltip={result.title}>{result.title}</OverflowText>
       </button>
-      <Tooltip announce={false} content={summaryTitle || summary} disabled={!summaryTitle && !summary}>
-        {(triggerProps) => <span {...triggerProps} className="searchResultSummary">{summary}</span>}
-      </Tooltip>
+      <OverflowText className="searchResultSummary" lines={2} tooltip={summaryTitle || summary}>
+        {summary}
+      </OverflowText>
       {action}
     </article>
   );
