@@ -1,5 +1,6 @@
 import { faCheck, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
+import { restrictToWindowEdges } from "@dnd-kit/modifiers";
 import { arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
@@ -168,7 +169,7 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
         <ActionButton disabled={!changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave(items.map((item) => item.media_id))} variant="primary">저장</ActionButton>
       </div></div>
       {!items.length && <Notice>리스트에 담긴 작품이 없습니다.</Notice>}
-      <DndContext collisionDetection={closestCenter} sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((item) => item.media_id)} strategy={rectSortingStrategy}>
           <div className="posterGrid" role="list">
             {items.map((item) => <SortablePosterItem key={item.media_id} item={item} pending={pending} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.media_id !== item.media_id))} />)}
