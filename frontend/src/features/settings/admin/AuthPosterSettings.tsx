@@ -395,22 +395,20 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
 }) {
   return (
     <div className={`authPosterSelectedGrid${managing ? " isManaging" : ""}`}>
-      {posters.map((poster) => managing ? (
-        <button
-          aria-label={`${posterLabel(poster)} · 제거`}
-          className="authPosterSelectedItem"
-          disabled={pending}
-          key={posterKey(poster)}
-          onClick={() => onRemove(poster)}
-          title={`${poster.title} 제거`}
-          type="button"
-        >
-          <img alt="" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
-          <span aria-hidden="true"><FontAwesomeIcon icon={faXmark} /></span>
-        </button>
-      ) : (
+      {posters.map((poster) => (
         <span className="authPosterSelectedItem" key={posterKey(poster)} title={poster.title}>
-          <img alt={poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+          <img alt={managing ? "" : poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+          <button
+            aria-hidden={!managing}
+            aria-label={`${posterLabel(poster)} · 제거`}
+            className="authPosterRemove"
+            disabled={!managing || pending}
+            onClick={() => onRemove(poster)}
+            title={`${poster.title} 제거`}
+            type="button"
+          >
+            <span aria-hidden="true"><FontAwesomeIcon icon={faXmark} /></span>
+          </button>
         </span>
       ))}
     </div>
@@ -496,26 +494,32 @@ export default function AuthPosterSettings() {
         {selectedQuery.isLoading && <AuthPostersSkeleton count={12} />}
         {selectedQuery.error && <Notice state="error">{selectedQuery.error.message}</Notice>}
         {selectedQuery.data && (
-          <>
-            {managing && (
-              <div className="authPosterManageBar">
-                <div className="authPosterSelectionSummary">
-                  <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
-                </div>
-                <div className="authPosterManageActions">
-                  <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
-                    전체 선택 해제
-                  </ActionButton>
-                  <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
+          <div>
+            <div
+              aria-hidden={!managing}
+              className={`settingsReveal${managing ? " isExpanded" : ""}`}
+              {...(!managing ? { inert: "" } : {})}
+            >
+              <div className="settingsRevealContent">
+                <div className="authPosterManageBar">
+                  <div className="authPosterSelectionSummary">
+                    <strong>{posters.length} / {MAX_AUTH_POSTERS}</strong>
+                  </div>
+                  <div className="authPosterManageActions">
+                    <ActionButton variant="danger" disabled={!posters.length || saveMutation.isPending} onClick={clearPosters} size="compact">
+                      전체 선택 해제
+                    </ActionButton>
+                    <ActionButton disabled={saveMutation.isPending} onClick={openAddDialog} size="compact">포스터 선택</ActionButton>
+                  </div>
                 </div>
               </div>
-            )}
+            </div>
             {posters.length
               ? <SelectedPosterGrid managing={managing} onRemove={removePoster} pending={saveMutation.isPending} posters={posters} />
               : <p className="authPosterEmpty">선택된 포스터가 없어 기본 배경을 사용합니다.</p>}
-            {saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}
-          </>
+          </div>
         )}
+        {selectedQuery.data && saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}
       </SettingsSection>
 
       {addDialogOpen && (
