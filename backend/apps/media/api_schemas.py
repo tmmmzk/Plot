@@ -4,6 +4,15 @@ from typing import Any
 from ninja import Schema
 
 
+class VoiceActorOut(Schema):
+    id: str
+    name: str
+    native_name: str
+    image_url: str
+    language: str
+    external_url: str
+
+
 class CharacterOut(Schema):
     provider_id: str = ""
     name: str
@@ -13,6 +22,7 @@ class CharacterOut(Schema):
     voice_actor_name: str
     voice_actor_image_url: str
     voice_actor_language: str = ""
+    voice_actors: list[VoiceActorOut] = []
     credit_id: str = ""
     episode_count: int | None = None
 

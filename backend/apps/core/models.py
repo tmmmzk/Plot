@@ -93,6 +93,7 @@ class UserPreferences(models.Model):
         choices=RelatedLinkBehavior.choices,
         default=RelatedLinkBehavior.INTERNAL,
     )
+    show_voice_actor_info = models.BooleanField(default=True)
     setup_completed = models.BooleanField(default=False)
     avatar_data_url = models.TextField(blank=True)
     home_background_revision = models.CharField(max_length=20, blank=True)

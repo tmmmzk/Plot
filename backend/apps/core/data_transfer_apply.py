@@ -55,7 +55,7 @@ def import_user_data(
         "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
         "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
-    boolean_fields = {"set_finished_on_complete", "set_started_on_progress", "complete_all_tv_seasons"}
+    boolean_fields = {"set_finished_on_complete", "set_started_on_progress", "complete_all_tv_seasons", "show_voice_actor_info"}
     preference_updates: dict[str, Any] = {}
     for field, allowed in choice_fields.items():
         if field in preferences_data:

@@ -17,7 +17,8 @@ PREFERENCE_FIELDS = (
     "theme", "search_sources", "date_format", "time_format", "week_starts_on",
     "locale", "set_finished_on_complete", "set_started_on_progress",
     "complete_all_tv_seasons", "library_grouping", "duplicate_display",
-    "library_sort", "related_link_behavior", "avatar_data_url", "home_sections",
+    "library_sort", "related_link_behavior", "show_voice_actor_info",
+    "avatar_data_url", "home_sections",
 )
 
 def _date_value(value) -> str | None:

@@ -36,6 +36,20 @@ test('AniList 캐릭터 표시는 캐릭터와 성우 구조를 유지한다', (
   assert.equal(characterSectionLabels('anilist').heading, '캐릭터');
 });
 
+test('성우 정보 숨기기는 AniList 성우만 숨기고 TMDB 출연 회차는 유지한다', () => {
+  const character = credit({ name: 'Violet Evergarden', voice_actor_name: 'Yui Ishikawa' });
+  assert.equal(characterCreditPresentation(character, 'anilist', false).tertiary, '');
+  assert.equal(characterCreditPresentation(character, 'tmdb', false).tertiary, '19화 출연');
+});
+
+test('여러 성우가 있으면 목록에 나머지 인원을 알린다', () => {
+  const character = credit({
+    voice_actor_name: 'Actor One',
+    voice_actors: [{ name: 'Actor One' }, { name: 'Actor Two' }]
+  });
+  assert.equal(characterCreditPresentation(character, 'anilist').tertiary, '성우: Actor One 외 1명');
+});
+
 test('TMDB 상세창 제목은 배역이 아니라 배우 이름이다', () => {
   const detail = { name: 'Mark Scout', performer: { name: '애덤 스콧' } };
   assert.equal(characterDialogTitle(detail, credit(), 'tmdb'), '애덤 스콧');

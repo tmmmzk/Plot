@@ -1,9 +1,13 @@
 export type MediaType = "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
 export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
 
+export type VoiceActorCredit = {
+  id: string; name: string; native_name: string; image_url: string; language: string; external_url: string;
+};
 export type CharacterCredit = {
   provider_id: string; name: string; role: string; image_url: string; voice_actor_id: string;
   voice_actor_name: string; voice_actor_image_url: string; voice_actor_language: string;
+  voice_actors?: VoiceActorCredit[];
   credit_id: string; episode_count: number | null;
 };
 export type CharacterPerson = {

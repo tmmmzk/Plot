@@ -108,6 +108,24 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(get_user_preferences(self.user).theme, "dark")
 
+    def test_voice_actor_visibility_is_saved_and_restored(self):
+        self.assertTrue(self.client.get("/api/auth/preferences").json()["show_voice_actor_info"])
+        response = self.patch("/api/auth/preferences", {"show_voice_actor_info": False})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["show_voice_actor_info"])
+        self.assertFalse(self.client.get("/api/bootstrap").json()["preferences"]["show_voice_actor_info"])
+
+        exported = self.client.get("/api/auth/data/export")
+        self.assertFalse(json.loads(exported.content)["preferences"]["show_voice_actor_info"])
+        self.patch("/api/auth/preferences", {"show_voice_actor_info": True})
+        imported = self.client.post(
+            "/api/auth/data/import",
+            {"file": SimpleUploadedFile("backup.json", exported.content, content_type="application/json")},
+            HTTP_X_CSRFTOKEN=self.csrf,
+        )
+        self.assertEqual(imported.status_code, 200)
+        self.assertFalse(get_user_preferences(self.user).show_voice_actor_info)
+
     def test_bootstrap_combines_user_preferences_and_compact_library(self):
         preferences = get_user_preferences(self.user)
         preferences.locale = "ja-JP"

@@ -97,6 +97,7 @@ def search_anilist(
                 name { userPreferred full native }
                 image { large medium }
                 languageV2
+                siteUrl
               }
             }
           }
@@ -288,6 +289,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
               name { userPreferred full native }
               image { large medium }
               languageV2
+              siteUrl
             }
           }
         }

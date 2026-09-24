@@ -67,6 +67,7 @@ def preferences_payload(preferences: UserPreferences) -> dict:
         "duplicate_display": preferences.duplicate_display,
         "library_sort": preferences.library_sort,
         "related_link_behavior": preferences.related_link_behavior,
+        "show_voice_actor_info": preferences.show_voice_actor_info,
         "avatar_data_url": preferences.avatar_data_url,
         "home_background_url": home_background_image_url(preferences.home_background_revision),
         "home_sections": preferences.home_sections,

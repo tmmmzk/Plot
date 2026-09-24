@@ -120,6 +120,30 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["studios"], ["Studio"])
         self.assertEqual(canonical_total("anime", normalized), 24)
 
+    def test_anilist_preserves_each_japanese_voice_actor_for_a_character(self):
+        normalized = normalize_metadata("anilist", "anime", {
+            "characters": {"edges": [{
+                "role": "MAIN",
+                "node": {"id": 10, "name": {"full": "Hero"}},
+                "voiceActors": [
+                    {
+                        "id": 20,
+                        "name": {"full": "Actor One", "native": "声優一"},
+                        "image": {"large": "https://example.com/one.jpg"},
+                        "languageV2": "Japanese",
+                        "siteUrl": "https://anilist.co/staff/20",
+                    },
+                    {"id": 21, "name": {"full": "Actor Two"}, "languageV2": "Japanese"},
+                ],
+            }]},
+        })
+
+        credit = normalized["characters"][0]
+        self.assertEqual(credit["voice_actor_name"], "Actor One")
+        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
+        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
+        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
+
     def test_anilist_localizes_genres_and_preserves_unknown_values(self):
         normalized = normalize_metadata(
             "anilist",

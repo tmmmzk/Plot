@@ -186,7 +186,8 @@ def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         node = edge.get("node") if isinstance(edge.get("node"), dict) else {}
         voice_actors = edge.get("voiceActors") if isinstance(edge.get("voiceActors"), list) else []
-        voice_actor = voice_actors[0] if voice_actors and isinstance(voice_actors[0], dict) else {}
+        voice_actors = [actor for actor in voice_actors if isinstance(actor, dict) and _name(actor.get("name"))]
+        voice_actor = voice_actors[0] if voice_actors else {}
         name = _name(node.get("name"))
         if not name:
             continue
@@ -200,6 +201,17 @@ def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
                 "voice_actor_name": _name(voice_actor.get("name")),
                 "voice_actor_image_url": _image(voice_actor.get("image")),
                 "voice_actor_language": str(voice_actor.get("languageV2") or ""),
+                "voice_actors": [
+                    {
+                        "id": str(actor.get("id") or ""),
+                        "name": _name(actor.get("name")),
+                        "native_name": str(actor["name"].get("native") or ""),
+                        "image_url": _image(actor.get("image")),
+                        "language": str(actor.get("languageV2") or ""),
+                        "external_url": str(actor.get("siteUrl") or ""),
+                    }
+                    for actor in voice_actors
+                ],
                 "credit_id": "",
                 "episode_count": None,
             }

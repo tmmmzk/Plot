@@ -9,7 +9,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia } from "../../types/media";
+import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia, VoiceActorCredit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { characterCreditPresentation, characterDialogTitle, characterRoleLabel, characterSectionLabels, tmdbDepartmentLabel } from "./characterPresentation";
 
@@ -42,7 +42,7 @@ export function CharacterSection({
     <section className="charactersSection detailSection">
       <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label={labels.itemLabel}>
         {characters.map((character) => {
-          const presentation = characterCreditPresentation(character, provider);
+          const presentation = characterCreditPresentation(character, provider, preferences.show_voice_actor_info);
           return (
             <button
               aria-haspopup="dialog"
@@ -161,6 +161,18 @@ function CharacterDetailContent({
     ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
+  const voiceActors: VoiceActorCredit[] = fallback.voice_actors?.length
+    ? fallback.voice_actors
+    : fallback.voice_actor_name
+      ? [{
+          id: fallback.voice_actor_id,
+          name: fallback.voice_actor_name,
+          native_name: "",
+          image_url: fallback.voice_actor_image_url,
+          language: fallback.voice_actor_language,
+          external_url: ""
+        }]
+      : [];
 
   return (
     <div className="characterDetailContent">
@@ -186,6 +198,31 @@ function CharacterDetailContent({
         <section className="characterDetailSection">
           <h3>소개</h3>
           <CharacterDescription description={detail.description} />
+        </section>
+      )}
+
+      {detail.provider_key === "anilist" && preferences.show_voice_actor_info && voiceActors.length > 0 && (
+        <section className="characterDetailSection">
+          <h3>성우</h3>
+          <div className="characterVoiceActorList">
+            {voiceActors.map((actor) => {
+              const externalUrl = actor.external_url || (/^\d+$/.test(actor.id) ? `https://anilist.co/staff/${actor.id}` : "");
+              return (
+                <div className="characterVoiceActor" key={`${actor.id}:${actor.name}`}>
+                  <Portrait imageUrl={actor.image_url} label={actor.name} />
+                  <div className="characterVoiceActorCopy">
+                    {externalUrl ? (
+                      <a href={externalUrl} rel="noreferrer" target="_blank">
+                        {actor.name}<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                      </a>
+                    ) : <strong>{actor.name}</strong>}
+                    {actor.native_name && actor.native_name !== actor.name && <span>{actor.native_name}</span>}
+                    {actor.language && <small>{actor.language === "Japanese" ? "일본어" : actor.language}</small>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 

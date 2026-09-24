@@ -1303,6 +1303,43 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["artwork_point_color"], "#336699")
         point_color.assert_called_once_with("/images/proxy/signed-poster")
 
+    def test_saved_anilist_detail_preserves_multiple_voice_actors(self):
+        media = MediaItem.objects.create(
+            media_type="anime",
+            title="Two Voices",
+            primary_provider="anilist",
+            primary_provider_id="21827",
+            metadata={
+                "detail_refreshed_at": timezone.now().isoformat(),
+                "raw": {
+                    "characters": {"edges": [{
+                        "role": "MAIN",
+                        "node": {"id": 10, "name": {"full": "Hero"}},
+                        "voiceActors": [
+                            {
+                                "id": 20,
+                                "name": {"full": "Actor One", "native": "声優一"},
+                                "image": {"large": "https://example.com/one.jpg"},
+                                "languageV2": "Japanese",
+                                "siteUrl": "https://anilist.co/staff/20",
+                            },
+                            {"id": 21, "name": {"full": "Actor Two"}, "languageV2": "Japanese"},
+                        ],
+                    }]},
+                },
+            },
+        )
+        entry = TrackingEntry.objects.create(user=self.user, media=media, status="planned")
+
+        response = self.client.get(f"/api/media/library/{entry.id}")
+
+        self.assertEqual(response.status_code, 200)
+        credit = response.json()["characters"][0]
+        self.assertEqual(credit["voice_actor_name"], "Actor One")
+        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
+        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
+        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
+
     @patch("apps.providers.characters.fetch_character_detail")
     def test_character_detail_returns_provider_profile(self, fetch_character_detail):
         ProviderConfig.objects.update_or_create(
