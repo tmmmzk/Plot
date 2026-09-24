@@ -77,7 +77,6 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
       <div className="listShareActions">
         {url ? <>
           {typeof navigator.share === "function" && <ActionButton
-            className="listShareNativeButton"
             loading={nativeSharing}
             loadingLabel="공유 중"
             disabled={mutation.isPending}
@@ -85,12 +84,13 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
           >
             <FontAwesomeIcon icon={faShareNodes} /> 기기로 공유
           </ActionButton>}
-          <ActionButton className="listShareTrailingAction" disabled={mutation.isPending} onClick={() => setConfirmingStop(true)} variant="danger">공유 중단</ActionButton>
-          <ActionButton data-dialog-close disabled={mutation.isPending}>완료</ActionButton>
-        </> : <>
-          <ActionButton className="listShareTrailingAction" data-dialog-close disabled={mutation.isPending}>취소</ActionButton>
-          <ActionButton variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
-        </>}
+          <div className="listShareActionGroup">
+            <ActionButton disabled={mutation.isPending} onClick={() => setConfirmingStop(true)} variant="danger">공유 중단</ActionButton>
+            <ActionButton data-dialog-close disabled={mutation.isPending}>완료</ActionButton>
+          </div>
+        </> : (
+          <ActionButton className="listShareTrailingAction" variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
+        )}
       </div>
     </div>}
   </DialogFrame>;

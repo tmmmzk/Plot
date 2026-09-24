@@ -140,10 +140,15 @@
 
 .managedUserDialogFooter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding-top: 16px;
+}
+
+.managedUserDialogFooter .managedUserDialogActions {
+  margin-left: auto;
 }
 
 .managedUserPasswordActions {
@@ -928,8 +933,15 @@
 }
 
 .authPosterDialogActions {
+  flex-wrap: wrap;
   flex: 0 0 auto;
   padding-top: 16px;
+}
+
+.authPosterDialogActions > div {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .categoryControls select,
@@ -1033,22 +1045,6 @@
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
 
-  .authPosterDialogActions {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .authPosterDialogActions > div {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-    width: 100%;
-  }
-
-  .authPosterPopularActions [data-variant="primary"] {
-    grid-column: 1 / -1;
-  }
-
   .settingsLayout {
     grid-template-columns: 1fr;
   }
@@ -1113,15 +1109,6 @@
   .managedUserRoleSelect {
     flex-basis: 140px;
     width: 140px;
-  }
-
-  .managedUserDialogFooter {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .managedUserPasswordTrigger {
-    align-self: flex-start;
   }
 
   .totpSetup {

@@ -83,6 +83,14 @@
   margin-left: auto;
 }
 
+.listShareActionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .listCoverCard {
   position: relative;
   display: flex;
@@ -403,23 +411,6 @@ button.listCoverCard.hasCover:hover::after {
   .dialogPanel.addToListDialog {
     max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     padding: 22px;
-  }
-
-  .listShareActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .listShareActions .actionButton {
-    min-width: 0;
-  }
-
-  .listShareNativeButton {
-    grid-column: 1 / -1;
-  }
-
-  .listShareTrailingAction {
-    margin-left: 0;
   }
 
   .dialogPanel.listItemsDialog {

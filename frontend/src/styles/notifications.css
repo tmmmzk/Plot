@@ -242,8 +242,13 @@
 }
 
 .notificationDialogActions {
+  flex-wrap: wrap;
   justify-content: space-between;
   padding-top: 4px;
+}
+
+.notificationDialogActions > div {
+  margin-left: auto;
 }
 
 .notificationDialogActions.is-end {
@@ -290,18 +295,5 @@
 
   .notificationDialogIdentity .switchControl {
     justify-self: start;
-  }
-
-  .notificationDialogActions {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-
-  .notificationDialogActions > div {
-    justify-content: flex-end;
-  }
-
-  .notificationDialogActions > .notificationDeleteButton {
-    align-self: flex-start;
   }
 }

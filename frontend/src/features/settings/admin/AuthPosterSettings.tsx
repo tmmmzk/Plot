@@ -258,10 +258,9 @@ function AddPosterDialog({
         )}
       </div>
 
-      <div className={`authPosterDialogActions${source === "popular" ? " authPosterPopularActions" : ""}`}>
+      <div className="authPosterDialogActions">
         <span>{selection.length} / {MAX_AUTH_POSTERS}</span>
         <div>
-          <ActionButton data-dialog-close>취소</ActionButton>
           {source === "popular" && (
             <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)}>
               전체 선택

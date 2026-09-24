@@ -1,4 +1,4 @@
-import { faFloppyDisk, faPaperPlane, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
@@ -42,7 +42,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
     if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
-  return <DialogFrame className={confirmingDelete ? "destructiveActionDialog" : "notificationDialog"} onClose={onClose} title={confirmingDelete ? "알림 삭제" : "알림 관리"}>
+  return <DialogFrame className={confirmingDelete ? "destructiveActionDialog" : "notificationDialog"} closeDisabled={pending} onClose={onClose} title={confirmingDelete ? "알림 삭제" : "알림 관리"}>
     {confirmingDelete ? <DestructiveActionConfirm
       confirmLabel="알림 삭제" subject={channel.name}
       description="채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다."
@@ -56,11 +56,10 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
       {schedule ? <ScheduleFields draft={schedule} mediaOptions={mediaOptions} setDraft={(update) => setSchedule((current) => current ? update(current) : current)} /> : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
       {saveError && <Notice state="error">{saveError.message}</Notice>}
       <div className="notificationDialogActions">
-        <ActionButton variant="danger" className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button"><FontAwesomeIcon icon={faTrashCan} />삭제</ActionButton>
+        <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
         <div>
-          <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
-          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button"><FontAwesomeIcon icon={faPaperPlane} />테스트</ActionButton>
-          <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit"><FontAwesomeIcon icon={faFloppyDisk} />변경 저장</ActionButton>
+          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
+          <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
         </div>
       </div>
     </form>}

@@ -166,16 +166,18 @@ export function ArtworkFocusStage({
           <FontAwesomeIcon icon={faRotateLeft} />
           가운데로
         </ActionButton>
-        <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
-        <ActionButton
-          disabled={!imageLoaded || !!imageError}
-          loading={busy}
-          loadingLabel="저장 중"
-          onClick={() => void onSave(focus)}
-          variant="primary"
-        >
-          {saveLabel}
-        </ActionButton>
+        <div className="artworkCommitActions">
+          <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
+          <ActionButton
+            disabled={!imageLoaded || !!imageError}
+            loading={busy}
+            loadingLabel="저장 중"
+            onClick={() => void onSave(focus)}
+            variant="primary"
+          >
+            {saveLabel}
+          </ActionButton>
+        </div>
       </div>
     </div>
   );

@@ -306,6 +306,14 @@
   margin-right: auto;
 }
 
+.artworkCommitActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .artworkCropZoom {
   display: grid;
   grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
@@ -403,15 +411,6 @@
   .artworkEditorItem.is-poster .artworkEditorPreview {
     max-width: 180px;
   }
-
-  .dialogActions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .dialogActions .actionButton {
-    align-self: flex-end;
-  }
 }
 
 @media (max-width: 520px) {
@@ -421,11 +420,6 @@
 
   .artworkFocusActions {
     flex-wrap: wrap;
-  }
-
-  .artworkFocusActions > :first-child {
-    width: 100%;
-    margin-right: 0;
   }
 
   .artworkCropZoom {
@@ -439,10 +433,4 @@
   .artworkCropActions {
     flex-wrap: wrap;
   }
-
-  .artworkCropActions > :first-child {
-    width: 100%;
-    margin-right: 0;
-  }
-
 }
