@@ -24,7 +24,7 @@ test('TMDB 출연진은 배우를 먼저 보여 주고 배역과 회차를 보�
   assert.equal(characterSectionLabels('tmdb').loadingLabel, '출연자 상세 정보 로딩 중');
 });
 
-test('AniList 캐릭터 표시는 캐릭터와 성우 구조를 유지한다', () => {
+test('AniList 캐릭터 목록은 기본적으로 성우 정보를 표시한다', () => {
   const presentation = characterCreditPresentation(
     credit({ name: 'Violet Evergarden', role: 'MAIN', voice_actor_name: 'Yui Ishikawa', episode_count: null }),
     'anilist'
@@ -36,7 +36,7 @@ test('AniList 캐릭터 표시는 캐릭터와 성우 구조를 유지한다', (
   assert.equal(characterSectionLabels('anilist').heading, '캐릭터');
 });
 
-test('성우 정보 숨기기는 AniList 성우만 숨기고 TMDB 출연 회차는 유지한다', () => {
+test('성우 정보 숨기기는 AniList 목록만 숨기고 TMDB 출연 회차는 유지한다', () => {
   const character = credit({ name: 'Violet Evergarden', voice_actor_name: 'Yui Ishikawa' });
   assert.equal(characterCreditPresentation(character, 'anilist', false).tertiary, '');
   assert.equal(characterCreditPresentation(character, 'tmdb', false).tertiary, '19화 출연');

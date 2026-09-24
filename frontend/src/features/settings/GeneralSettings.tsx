@@ -76,9 +76,9 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
             ]}
           />
           <SettingsToggleRow
-            checked={preferences.show_voice_actor_info}
-            label="AniList 성우 정보 표시"
-            onChange={(checked) => patchPreferences({ show_voice_actor_info: checked })}
+            checked={!preferences.show_voice_actor_info}
+            label="성우 정보 숨기기"
+            onChange={(checked) => patchPreferences({ show_voice_actor_info: !checked })}
           />
         </div>
       </SettingsSection>
