@@ -146,6 +146,10 @@
   gap: var(--space-1);
 }
 
+.notificationTimingFields input[type="time"] {
+  width: auto;
+}
+
 .notificationExceptions {
   overflow: hidden;
   border-radius: var(--radius-control);
