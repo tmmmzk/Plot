@@ -119,7 +119,6 @@ export function ListMetadataDialog({
         </FormField>
         {error && <Notice state="error">{error}</Notice>}
         <div className="trackingActions">
-          <ActionButton data-dialog-close disabled={pending}>취소</ActionButton>
           <ActionButton className="saveButton" disabled={!title.trim() || pending || !changed} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">변경 저장</ActionButton>
         </div>
       </form>}

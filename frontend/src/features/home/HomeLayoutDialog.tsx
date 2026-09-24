@@ -188,7 +188,6 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className="homeLayoutActions">
-            <ActionButton data-dialog-close disabled={busy} type="button">취소</ActionButton>
             <ActionButton variant="primary" className="saveButton homeLayoutSave" disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
           </div>
         </>
