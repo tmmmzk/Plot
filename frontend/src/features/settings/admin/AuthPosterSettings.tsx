@@ -1,14 +1,15 @@
 import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
-import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection } from "../../../components/ui";
+import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection, Tooltip } from "../../../components/ui";
 
 const MAX_AUTH_POSTERS = 30;
 type PosterSource = "search" | "popular";
@@ -18,7 +19,7 @@ function posterKey(poster: Pick<AuthPoster, "media_type" | "tmdb_id">) {
 }
 
 function posterLabel(poster: AuthPoster) {
-  return `${poster.title} · ${poster.media_type === "movie" ? "영화" : "TV"}${poster.year ? ` · ${poster.year}` : ""}`;
+  return `${poster.title} (${poster.media_type === "movie" ? "영화" : "TV"}${poster.year ? ` · ${poster.year}` : ""})`;
 }
 
 function mergePosters(current: AuthPoster[], additions: AuthPoster[]) {
@@ -130,6 +131,112 @@ function PosterPickerGrid({
   );
 }
 
+export function AuthPosterSelectionPile({ posters, onRemove }: {
+  posters: AuthPoster[];
+  onRemove: (poster: AuthPoster) => void;
+}) {
+  const pileRef = useRef<HTMLUListElement>(null);
+  const pendingFocusSlot = useRef<number | null>(null);
+  const { dragging, dragProps } = useDragScroll<HTMLUListElement>();
+  const previousCount = useRef(posters.length);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const updateEdges = () => {
+    const pile = pileRef.current;
+    if (!pile) return;
+    const left = pile.scrollLeft > 2;
+    const right = pile.scrollWidth - pile.clientWidth - pile.scrollLeft > 2;
+    setEdges((current) => current.left === left && current.right === right ? current : { left, right });
+  };
+  const [rendered, setRendered] = useState({ source: posters, items: posters.map((poster, slot) => ({ poster, slot })) });
+
+  // Retain each departing card at its last position while it fades out.
+  if (rendered.source !== posters) {
+    const active = new Set(posters.map(posterKey));
+    setRendered({
+      source: posters,
+      items: [
+        ...posters.map((poster, slot) => ({ poster, slot })),
+        ...rendered.items.filter(({ poster }) => !active.has(posterKey(poster)))
+      ]
+    });
+  }
+
+  useEffect(() => {
+    if (posters.length > previousCount.current) {
+      const pile = pileRef.current;
+      pile?.scrollTo({ left: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
+    previousCount.current = posters.length;
+  }, [posters.length]);
+
+  useLayoutEffect(() => {
+    const slot = pendingFocusSlot.current;
+    const pile = pileRef.current;
+    if (slot === null || !pile) return;
+    pendingFocusSlot.current = null;
+    const buttons = pile.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    (buttons[Math.min(slot, buttons.length - 1)] ?? pile).focus();
+  }, [posters]);
+
+  useLayoutEffect(() => {
+    const pile = pileRef.current;
+    if (!pile) return;
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(pile);
+    updateEdges();
+    return () => observer.disconnect();
+  }, [posters.length, rendered.items.length]);
+
+  return (
+    <div className={`authPosterPileFrame${edges.left ? " hasLeft" : ""}${edges.right ? " hasRight" : ""}`}>
+      <ul
+        {...dragProps}
+        aria-label="담은 포스터"
+        className={`authPosterSelectionPile${dragging ? " isDragging" : ""}`}
+        ref={pileRef}
+        tabIndex={-1}
+        style={{ "--poster-count": posters.length } as CSSProperties}
+        onScroll={updateEdges}
+        onTransitionEnd={updateEdges}
+      >
+        {rendered.items.map(({ poster, slot }) => {
+          const key = posterKey(poster);
+          const leaving = !posters.some((item) => posterKey(item) === key);
+          return (
+            <li
+              aria-hidden={leaving || undefined}
+              className={leaving ? "isLeaving" : undefined}
+              key={key}
+              onAnimationEnd={(event) => {
+                if (event.target !== event.currentTarget || !leaving) return;
+                setRendered((current) => ({ ...current, items: current.items.filter((item) => posterKey(item.poster) !== key) }));
+              }}
+              style={{ "--poster-slot": slot, "--poster-tilt": `${((poster.tmdb_id * 7) % 13 - 6) * 0.35}deg` } as CSSProperties}
+            >
+              <Tooltip content={posterLabel(poster)} disabled={leaving || dragging}>
+                {(trigger) => (
+                  <button
+                    {...trigger}
+                    aria-label={`${posterLabel(poster)} 선택 해제`}
+                    disabled={leaving}
+                    onClick={(event) => {
+                      if (document.activeElement === event.currentTarget) pendingFocusSlot.current = slot;
+                      onRemove(poster);
+                    }}
+                    type="button"
+                  >
+                    <img alt="" onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
+                  </button>
+                )}
+              </Tooltip>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function AddPosterDialog({
   onApply,
   onClose,
@@ -173,7 +280,7 @@ function AddPosterDialog({
       const key = posterKey(poster);
       return current.some((item) => posterKey(item) === key)
         ? current.filter((item) => posterKey(item) !== key)
-        : current.length < MAX_AUTH_POSTERS ? [...current, poster] : current;
+        : current.length < MAX_AUTH_POSTERS ? [poster, ...current] : current;
     });
   };
   const applyAndClose = (posters: AuthPoster[]) => {
@@ -259,20 +366,21 @@ function AddPosterDialog({
       </div>
 
       <div className="authPosterDialogActions">
-        <span>{selection.length} / {MAX_AUTH_POSTERS}</span>
-        <div>
-          {source === "popular" && (
-            <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)}>
-              전체 선택
+        <AuthPosterSelectionPile posters={selection} onRemove={togglePoster} />
+        <div className="authPosterCommitRow">
+          <span className="authPosterSelectionCount">{selection.length} / {MAX_AUTH_POSTERS}</span>
+          <div className="authPosterCommitButtons">
+            {source === "popular" && !!ranked?.length && (
+              <ActionButton disabled={!allPopularSelectionChanged} onClick={() => applyAndClose(allPopularPosters)} size="compact">전체 선택</ActionButton>
+            )}
+            <ActionButton
+              disabled={!selectionChanged}
+              onClick={() => applyAndClose(selection)}
+              variant="primary"
+            >
+              선택 완료
             </ActionButton>
-          )}
-          <ActionButton
-            disabled={!selectionChanged}
-            onClick={() => applyAndClose(selection)}
-            variant="primary"
-          >
-            선택 완료
-          </ActionButton>
+          </div>
         </div>
       </div>
     </DialogFrame>
