@@ -152,7 +152,7 @@ def _list_summary_payloads(user) -> list[dict]:
     cover_media_ids = {media_list.cover_media_id for media_list in media_lists if media_list.cover_media_id}
     cover_media = {
         media.id: media
-        for media in MediaItem.objects.filter(id__in=cover_media_ids)
+        for media in MediaItem.objects.filter(id__in=cover_media_ids).defer("metadata")
     }
     entry_by_media: dict[int, TrackingEntry] = {}
     for entry in (
@@ -162,6 +162,7 @@ def _list_summary_payloads(user) -> list[dict]:
             season_number__isnull=True,
         )
         .select_related("media")
+        .defer("notes", "media__metadata")
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
@@ -175,7 +176,7 @@ def _list_summary_payloads(user) -> list[dict]:
         if media is not None:
             entry = entry_by_media.get(media.id)
             automatic_cover_url = (
-                library_summary_payload(entry, metadata_from_media(media), artworks.get(media.id))["poster_url"]
+                library_summary_payload(entry, artwork=artworks.get(media.id))["poster_url"]
                 if entry is not None
                 else media_image_url(media.id, "poster", media.poster_url)
             )

@@ -1,0 +1,157 @@
+from datetime import date
+from io import StringIO
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
+
+from .metadata import update_media_from_detail
+from .models import MediaItem, MediaList, MediaListItem, TrackingEntry
+
+METADATA_COLUMN = '"media_mediaitem"."metadata"'
+
+
+def anilist_media(provider_id: str, **raw) -> MediaItem:
+    return MediaItem.objects.create(
+        media_type="anime",
+        title=f"Anime {provider_id}",
+        primary_provider="anilist",
+        primary_provider_id=provider_id,
+        poster_url=f"https://images.example.com/posters/{provider_id}.jpg",
+        metadata={"raw": {
+            "status": "RELEASING",
+            "duration": 24,
+            "startDate": {"year": 2024, "month": 4, "day": 5},
+            **raw,
+        }},
+    )
+
+
+class MediaSummaryFieldTests(TestCase):
+    def test_save_derives_summary_columns_from_metadata(self):
+        media = anilist_media("1")
+        media.refresh_from_db()
+        self.assertEqual(
+            (media.library_category, media.media_status, media.release_date, media.duration_minutes),
+            ("anime", "RELEASING", "2024-04-05", 24),
+        )
+
+    def test_partial_save_resyncs_only_when_metadata_is_saved(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
+        media.refresh_from_db()
+
+        media.title = "Renamed"
+        media.save(update_fields=["title"])
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "STALE")
+
+        media.metadata["raw"]["status"] = "FINISHED"
+        media.save(update_fields=["metadata"])
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "FINISHED")
+
+    def test_detail_refresh_updates_summary_columns(self):
+        media = anilist_media("1")
+        update_media_from_detail(media, {"status": "FINISHED", "duration": 25})
+        media.refresh_from_db()
+        self.assertEqual((media.media_status, media.duration_minutes), ("FINISHED", 25))
+
+    def test_sync_command_repairs_stale_rows(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(media_status="", duration_minutes=None)
+        call_command("sync_media_summary", stdout=StringIO())
+        media.refresh_from_db()
+        self.assertEqual((media.media_status, media.duration_minutes), ("RELEASING", 24))
+
+
+class MediaSummaryQueryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="summary")
+        self.client.force_login(self.user)
+
+    def add_entries(self, start: int, count: int) -> None:
+        for index in range(start, start + count):
+            TrackingEntry.objects.create(
+                user=self.user,
+                media=anilist_media(str(index)),
+                status=TrackingEntry.Status.COMPLETED,
+                finished_on=date(2026, 1, index),
+            )
+
+    def captured_get(self, path: str):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(path)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response, queries
+
+    def assert_skips_metadata(self, queries) -> None:
+        for query in queries.captured_queries:
+            self.assertNotIn(METADATA_COLUMN, query["sql"])
+
+    def test_library_list_reads_summary_columns_with_constant_queries(self):
+        self.add_entries(1, 1)
+        _, single = self.captured_get("/api/media/library")
+        self.add_entries(2, 4)
+        response, many = self.captured_get("/api/media/library")
+
+        self.assert_skips_metadata(many)
+        self.assertEqual(len(many), len(single))
+        item = response.json()[0]
+        self.assertEqual(
+            (item["library_category"], item["media_status"], item["release_date"], item["duration_minutes"], item["progress_unit"]),
+            ("anime", "RELEASING", "2024-04-05", 24, "episode"),
+        )
+
+    def test_timeline_skips_metadata(self):
+        self.add_entries(1, 3)
+        response, queries = self.captured_get("/api/media/timeline")
+        self.assert_skips_metadata(queries)
+        record = response.json()["records"][0]
+        self.assertEqual((record["library_category"], record["progress_unit"]), ("anime", "episode"))
+
+    def test_list_summaries_skip_metadata(self):
+        self.add_entries(1, 1)
+        media_list = MediaList.objects.create(user=self.user, title="Summary")
+        MediaListItem.objects.create(media_list=media_list, media=MediaItem.objects.get(), position=0)
+        response, queries = self.captured_get("/api/media/lists")
+        self.assert_skips_metadata(queries)
+        self.assertTrue(response.json()[0]["cover_url"])
+
+
+class MediaSummaryMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0028_remove_calendarsubscription_rotated_at")
+    migrate_to = ("media", "0029_mediaitem_summary_fields")
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        OldMediaItem = old_apps.get_model("media", "MediaItem")
+        self.media_id = OldMediaItem.objects.create(
+            media_type="tv",
+            title="Migrated",
+            slug="migrated",
+            primary_provider="tmdb",
+            primary_provider_id="1429",
+            metadata={"raw": {"genres": [{"id": 16}], "status": "Ended", "episode_run_time": [24]}},
+        ).id
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        self.apps = executor.loader.project_state([self.migrate_to]).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_existing_media_receive_summary_columns(self):
+        media = self.apps.get_model("media", "MediaItem").objects.get(pk=self.media_id)
+        self.assertEqual(
+            (media.library_category, media.media_status, media.duration_minutes),
+            ("anime", "Ended", 24),
+        )

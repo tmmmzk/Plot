@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
+from apps.media.media_summary import SUMMARY_FIELDS, summary_values
+
 
 def next_media_slug(instance: "MediaItem") -> str:
     base = slugify(instance.title, allow_unicode=True)[:220].strip("-")
@@ -61,6 +63,11 @@ class MediaItem(models.Model):
     primary_provider = models.SlugField(max_length=80, blank=True)
     primary_provider_id = models.CharField(max_length=120, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    # Derived from metadata on save so list queries can defer the JSON payload.
+    library_category = models.CharField(max_length=20, blank=True, choices=MediaType.choices)
+    media_status = models.CharField(max_length=80, blank=True)
+    release_date = models.CharField(max_length=80, blank=True)
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -87,6 +94,12 @@ class MediaItem(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = next_media_slug(self)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "metadata" in update_fields:
+            for field, value in summary_values(self.primary_provider, self.media_type, self.metadata).items():
+                setattr(self, field, value)
+            if update_fields is not None:
+                kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
         return super().save(*args, **kwargs)
 
 

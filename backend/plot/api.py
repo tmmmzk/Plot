@@ -4,10 +4,7 @@ from apps.core.api import router as core_router
 from apps.core.models import get_user_preferences
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
-from apps.media.artwork_service import user_artwork_map
-from apps.media.metadata import summary_metadata_from_media
-from apps.media.models import TrackingEntry
-from apps.media.serializers import library_summary_payload, next_release_payload_map
+from apps.media.serializers import library_summary_payloads
 from apps.notifications.api import router as notifications_router
 from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
@@ -27,31 +24,10 @@ api.add_router("/notifications", notifications_router)
 
 @api.get("/bootstrap", auth=django_auth)
 def bootstrap(request):
-    entries = list(
-        TrackingEntry.objects.filter(user=request.user)
-        .select_related("media")
-        .defer("notes")
-        .order_by("media__title", "playthrough", "id")
-    )
-    artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))
-    metadata_by_media = {}
-    for entry in entries:
-        if entry.media_id not in metadata_by_media:
-            metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
-    next_releases = next_release_payload_map(entries, metadata_by_media)
-    library = []
-    for entry in entries:
-        source_metadata = metadata_by_media[entry.media_id]
-        library.append(library_summary_payload(
-            entry,
-            source_metadata,
-            artworks.get(entry.media_id),
-            next_release=next_releases.get(entry.id),
-        ))
     return {
         "user": user_payload(request.user),
         "preferences": preferences_payload(get_user_preferences(request.user)),
-        "library": library,
+        "library": library_summary_payloads(request.user),
     }
 
 
