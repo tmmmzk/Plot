@@ -476,11 +476,13 @@ button.listCoverCard.hasCover:hover::after {
   font-size: 12px;
 }
 
+/* A fixed height like listItemsDialog: adding or removing conditions scrolls the rows instead of
+   resizing the centered dialog, which would move its header and footer every time. */
 .dialogPanel.smartRulesDialog {
   display: flex;
   flex-direction: column;
   width: min(640px, 100%);
-  max-height: min(800px, calc(100dvh - 48px));
+  height: min(800px, calc(100dvh - 48px));
   overflow: hidden;
 }
 
