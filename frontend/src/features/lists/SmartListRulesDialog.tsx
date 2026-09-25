@@ -53,11 +53,13 @@ function useSmartListCount(rules: SmartListRules, initialCount: number) {
   return { count, error: query.error, stale: !valid || settledKey !== key || query.isFetching || query.isError };
 }
 
-function ConditionControl({ condition, disabled, onChange, options }: {
+function ConditionControl({ condition, disabled, onChange, onRetryOptions, options, optionsFailed }: {
   condition: SmartListCondition;
   disabled: boolean;
   onChange: (condition: SmartListCondition) => void;
+  onRetryOptions: () => void;
   options?: SmartListOptions;
+  optionsFailed: boolean;
 }) {
   const definition = smartListFieldDefinitions[condition.field];
   if ("min" in condition) {
@@ -79,6 +81,12 @@ function ConditionControl({ condition, disabled, onChange, options }: {
     return <ToggleChipGroup ariaLabel={definition.label} disabled={disabled} options={definition.options} values={condition.values} onChange={setValues} />;
   }
   if (definition.kind !== "options") return null;
+  if (!options && optionsFailed) {
+    return <div className="smartRuleOptionsError">
+      <Notice state="error">선택지를 불러오지 못했습니다.</Notice>
+      <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">다시 시도</ActionButton>
+    </div>;
+  }
   if (!options) return <p className="settingsDescription">선택지를 불러오는 중입니다</p>;
   const available = options[condition.field as keyof SmartListOptions];
   const known = new Set(available.map((option) => option.value));
@@ -156,6 +164,8 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
                   condition={condition}
                   disabled={pending}
                   options={optionsQuery.data}
+                  optionsFailed={optionsQuery.isError}
+                  onRetryOptions={() => void optionsQuery.refetch()}
                   onChange={(next) => updateConditions((conditions) => conditions.map((item, itemIndex) => itemIndex === index ? next : item))}
                 />
               </div>

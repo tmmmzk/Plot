@@ -560,6 +560,17 @@ button.listCoverCard.hasCover:hover::after {
   color: var(--text);
 }
 
+.smartRuleOptionsError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.smartRuleOptionsError > .notice {
+  flex: 1 1 200px;
+}
+
 .smartRulesDialogActions {
   display: flex;
   align-items: center;
