@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
@@ -50,33 +50,14 @@ MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640
 
 
-def _list_queryset(user):
-    return MediaList.objects.filter(user=user).prefetch_related(
-        Prefetch(
-            "items",
-            queryset=MediaListItem.objects.select_related("media").defer("media__metadata").order_by("position", "id"),
-            to_attr="ordered_items",
-        )
-    )
-
-
-def _ordered_memberships(media_list: MediaList) -> list[MediaListItem]:
-    return list(
-        getattr(
-            media_list,
-            "ordered_items",
-            media_list.items.select_related("media").defer("media__metadata").order_by("position", "id"),
-        )
-    )
-
-
 def _list_media(media_list: MediaList) -> list[MediaItem]:
     """List media without the metadata JSON; payloads load it only where they need it."""
     if media_list.kind == MediaList.Kind.SMART:
         media_ids = smart_list_media_ids(media_list.user_id, media_list.rules)
         media_by_id = MediaItem.objects.defer("metadata").in_bulk(media_ids)
         return [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
-    return [membership.media for membership in _ordered_memberships(media_list)]
+    memberships = media_list.items.select_related("media").defer("media__metadata").order_by("position", "id")
+    return [membership.media for membership in memberships]
 
 
 def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict]:
@@ -274,7 +255,7 @@ def _add_media(media_list: MediaList, media: MediaItem) -> None:
 
 
 def _fresh_payload(user, list_id: int) -> dict:
-    return _list_payload(get_object_or_404(_list_queryset(user), id=list_id))
+    return _list_payload(get_object_or_404(MediaList, user=user, id=list_id))
 
 
 @router.get("/lists", response=list[MediaListSummaryOut], auth=django_auth)
@@ -316,7 +297,7 @@ def media_list_memberships(
 
 @router.get("/lists/{list_id}", response=MediaListOut, auth=django_auth)
 def media_list_detail(request, list_id: int):
-    return _list_payload(get_object_or_404(_list_queryset(request.user), id=list_id))
+    return _list_payload(get_object_or_404(MediaList, user=request.user, id=list_id))
 
 
 @router.post("/lists/{list_id}/share", response=MediaListOut, auth=django_auth)

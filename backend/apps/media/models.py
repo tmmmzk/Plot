@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils.text import slugify
 
-from apps.media.media_summary import SUMMARY_FIELDS, derived_values, replace_facets
+from apps.media.media_summary import SUMMARY_FIELDS, derived_values
 
 
 def next_media_slug(instance: "MediaItem") -> str:
@@ -112,7 +112,7 @@ class MediaItem(models.Model):
             kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
         with transaction.atomic():
             super().save(*args, **kwargs)
-            replace_facets(MediaFacet, {self.pk: facets})
+            MediaFacet.replace({self.pk: facets})
 
 
 class MediaFacet(models.Model):
@@ -133,6 +133,23 @@ class MediaFacet(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["media", "kind", "key"], name="unique_media_facet"),
         ]
+
+    @classmethod
+    def replace(cls, facets_by_media: dict[int, set[tuple[str, str]]]) -> None:
+        """Make each media's stored (kind, key) facets match the given sets, touching only the differences."""
+        current: dict[int, set[tuple[str, str]]] = {media_id: set() for media_id in facets_by_media}
+        for media_id, kind, key in cls.objects.filter(media_id__in=facets_by_media).values_list("media_id", "kind", "key"):
+            current[media_id].add((kind, key))
+        removed = models.Q()
+        created = []
+        for media_id, facets in facets_by_media.items():
+            for kind, key in current[media_id] - facets:
+                removed |= models.Q(media_id=media_id, kind=kind, key=key)
+            created.extend(cls(media_id=media_id, kind=kind, key=key) for kind, key in facets - current[media_id])
+        if removed:
+            cls.objects.filter(removed).delete()
+        if created:
+            cls.objects.bulk_create(created, ignore_conflicts=True)
 
 
 class UserMediaArtwork(models.Model):

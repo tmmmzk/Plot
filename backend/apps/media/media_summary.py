@@ -1,8 +1,6 @@
-"""List- and filter-facing media fields derived from stored provider metadata."""
+"""List- and filter-facing media fields derived from stored provider metadata (no database access)."""
 
 from typing import Any
-
-from django.db.models import Q
 
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
@@ -165,51 +163,3 @@ def media_summary(media) -> dict[str, Any]:
         "duration_minutes": media.duration_minutes,
         "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
     }
-
-
-def replace_facets(facet_model, facets_by_media: dict[int, set[tuple[str, str]]]) -> None:
-    """Make each media's stored facets match ``facets_by_media``, touching only the differences."""
-    current: dict[int, set[tuple[str, str]]] = {media_id: set() for media_id in facets_by_media}
-    for media_id, kind, key in facet_model.objects.filter(media_id__in=facets_by_media).values_list("media_id", "kind", "key"):
-        current[media_id].add((kind, key))
-    removed = Q()
-    created = []
-    for media_id, facets in facets_by_media.items():
-        for kind, key in current[media_id] - facets:
-            removed |= Q(media_id=media_id, kind=kind, key=key)
-        created.extend(facet_model(media_id=media_id, kind=kind, key=key) for kind, key in facets - current[media_id])
-    if removed:
-        facet_model.objects.filter(removed).delete()
-    if created:
-        facet_model.objects.bulk_create(created, ignore_conflicts=True)
-
-
-def sync_summary_fields(model, facet_model, *, batch_size: int = 200) -> int:
-    """Recompute summary columns and facets for every media row; return how many rows changed.
-
-    Takes the models as arguments because models.py imports this module.
-    """
-    updated = 0
-
-    def flush(batch: list[tuple[Any, dict[str, Any], set[tuple[str, str]]]]) -> int:
-        replace_facets(facet_model, {media.id: facets for media, _, facets in batch})
-        changed = []
-        for media, values, _ in batch:
-            if any(getattr(media, field) != values[field] for field in SUMMARY_FIELDS):
-                for field in SUMMARY_FIELDS:
-                    setattr(media, field, values[field])
-                changed.append(media)
-        if changed:
-            model.objects.bulk_update(changed, SUMMARY_FIELDS)
-        return len(changed)
-
-    batch = []
-    rows = model.objects.only("id", "primary_provider", "media_type", "metadata", *SUMMARY_FIELDS)
-    for media in rows.iterator(chunk_size=batch_size):
-        batch.append((media, *derived_values(media.primary_provider, media.media_type, media.metadata)))
-        if len(batch) >= batch_size:
-            updated += flush(batch)
-            batch = []
-    if batch:
-        updated += flush(batch)
-    return updated
