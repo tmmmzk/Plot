@@ -1,0 +1,156 @@
+import { getSeasonLabel, mediaFormatLabels, mediaTypes, sourceLabels, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import type {
+  SmartListChoiceField,
+  SmartListCondition,
+  SmartListField,
+  SmartListOptionField,
+  SmartListRangeCondition,
+  SmartListRangeField,
+  SmartListRules,
+  SmartListStaticChoiceField
+} from "../../types/lists";
+
+type ChoiceDefinition = { kind: "choice"; label: string; options: Array<{ label: string; value: string }> };
+/** Choices read from the library through the smart-options endpoint. */
+type OptionsDefinition = {
+  kind: "options";
+  label: string;
+  control: "chips" | "tokens";
+  optionLabel?: (value: string) => string;
+};
+type RangeDefinition = {
+  kind: "range";
+  label: string;
+  input: "number" | "date";
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+};
+
+const seasonValues = ["WINTER", "SPRING", "SUMMER", "FALL"];
+
+export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, ChoiceDefinition>
+  & Record<SmartListOptionField, OptionsDefinition>
+  & Record<SmartListRangeField, RangeDefinition> = {
+  status: { kind: "choice", label: "상태", options: statusOrder.map((value) => ({ label: statusLabels[value], value })) },
+  score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
+  finished_on: { kind: "range", label: "종료 날짜", input: "date" },
+  started_on: { kind: "range", label: "시작 날짜", input: "date" },
+  added_on: { kind: "range", label: "추가한 날짜", input: "date" },
+  repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 999, step: 1, unit: "회" },
+  category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
+  genre: { kind: "options", label: "장르", control: "tokens" },
+  release_status: {
+    kind: "choice",
+    label: "방영·연재 상태",
+    options: [
+      { label: "방영·연재 중", value: "ongoing" },
+      { label: "완결·공개", value: "finished" },
+      { label: "공개 예정", value: "upcoming" },
+      { label: "휴재", value: "hiatus" },
+      { label: "취소", value: "cancelled" }
+    ]
+  },
+  format: { kind: "options", label: "포맷", control: "chips", optionLabel: (value) => mediaFormatLabels[value] ?? value },
+  source: { kind: "options", label: "원작", control: "chips", optionLabel: (value) => sourceLabels[value] ?? value },
+  release_year: { kind: "range", label: "출시 연도", input: "number", min: 1, max: 9999, step: 1, unit: "년" },
+  season: { kind: "choice", label: "방영 분기", options: seasonValues.map((value) => ({ label: getSeasonLabel(value), value })) },
+  duration: { kind: "range", label: "러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분" },
+  average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
+  studio: { kind: "options", label: "제작사", control: "tokens" },
+  creator: { kind: "options", label: "제작자·저자", control: "tokens" },
+  platform: { kind: "options", label: "플랫폼", control: "tokens" }
+};
+
+export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
+  { label: "내 기록", fields: ["status", "score", "finished_on", "started_on", "added_on", "repeats"] },
+  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "platform"] }
+];
+
+export function smartListValueLabel(field: SmartListChoiceField, value: string) {
+  const definition = smartListFieldDefinitions[field];
+  if (definition.kind === "choice") return definition.options.find((option) => option.value === value)?.label ?? value;
+  return definition.optionLabel?.(value) ?? value;
+}
+
+export function emptySmartListCondition(field: SmartListField): SmartListCondition {
+  return smartListFieldDefinitions[field].kind !== "range"
+    ? { field: field as SmartListChoiceField, values: [] }
+    : { field: field as SmartListRangeField, min: null, max: null };
+}
+
+function filled(value: number | string | null) {
+  return value !== null && value !== "";
+}
+
+function validBound(field: SmartListRangeField, value: number | string | null) {
+  if (!filled(value)) return true;
+  const definition = smartListFieldDefinitions[field];
+  if (definition.input === "date") return /^\d{4}-\d{2}-\d{2}$/.test(String(value));
+  const number = Number(value);
+  return Number.isFinite(number)
+    && (definition.min === undefined || number >= definition.min)
+    && (definition.max === undefined || number <= definition.max)
+    && (definition.step !== 1 || Number.isInteger(number));
+}
+
+/** Mirrors the server's range checks so previews never send a rule it would reject. */
+export function isSmartListRangeValid(condition: SmartListRangeCondition) {
+  const { field, max, min } = condition;
+  if (!validBound(field, min) || !validBound(field, max)) return false;
+  if (!filled(min) || !filled(max)) return true;
+  return smartListFieldDefinitions[field].input === "date" ? String(min) <= String(max) : Number(min) <= Number(max);
+}
+
+/** A condition without any value is not applied yet; it is left out of previews and saves. */
+export function isSmartListConditionFilled(condition: SmartListCondition) {
+  return "values" in condition ? condition.values.length > 0 : filled(condition.min) || filled(condition.max);
+}
+
+/** Matches MAX_VALUES in backend/apps/media/smart_lists.py. */
+export const MAX_SMART_LIST_VALUES = 50;
+
+/** Only too many picks or a filled-in but invalid range block previews and saving. */
+export function areSmartListRulesValid(rules: SmartListRules) {
+  return rules.conditions.every((condition) => (
+    "values" in condition ? condition.values.length <= MAX_SMART_LIST_VALUES : isSmartListRangeValid(condition)
+  ));
+}
+
+function boundValue(field: SmartListRangeField, value: number | string | null) {
+  if (!filled(value)) return null;
+  return smartListFieldDefinitions[field].input === "number" ? Number(value) : String(value);
+}
+
+/** Convert editor state to the API shape: unfilled conditions drop out, numeric bounds become numbers and empty bounds null. */
+export function normalizeSmartListRules(rules: SmartListRules): SmartListRules {
+  return {
+    sort: rules.sort,
+    conditions: rules.conditions.filter(isSmartListConditionFilled).map((condition) => "values" in condition
+      ? { field: condition.field, values: condition.values }
+      : { field: condition.field, min: boundValue(condition.field, condition.min), max: boundValue(condition.field, condition.max) })
+  };
+}
+
+function formatBound(field: SmartListRangeField, value: number | string) {
+  const definition = smartListFieldDefinitions[field];
+  if (definition.input === "date") return String(value).replace(/-/g, ".");
+  return `${value}${definition.unit ?? ""}`;
+}
+
+export function describeSmartListCondition(condition: SmartListCondition) {
+  const definition = smartListFieldDefinitions[condition.field];
+  if ("values" in condition) {
+    return `${definition.label}: ${condition.values.map((value) => smartListValueLabel(condition.field, value)).join(", ")}`;
+  }
+  const { field, max, min } = condition;
+  const isDate = smartListFieldDefinitions[field].input === "date";
+  if (filled(min) && filled(max)) {
+    return min === max
+      ? `${definition.label}: ${formatBound(field, min!)}`
+      : `${definition.label}: ${formatBound(field, min!)} ~ ${formatBound(field, max!)}`;
+  }
+  if (filled(min)) return `${definition.label}: ${formatBound(field, min!)}${isDate ? "부터" : " 이상"}`;
+  return `${definition.label}: ${formatBound(field, max!)}${isDate ? "까지" : " 이하"}`;
+}

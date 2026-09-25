@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
-  addCatalogMediaToList, addLibraryMediaToList, createMediaList, deleteMediaList,
+  addCatalogMediaToList, addLibraryMediaToList, convertMediaList, createMediaList, deleteMediaList,
   deleteMediaListCover, getMediaList, listMediaLists, saveMediaListItems,
-  updateMediaList, updateMediaListCoverFocus, uploadMediaListCover
+  updateMediaList, updateMediaListCoverFocus, updateSmartListRules, uploadMediaListCover
 } from "../../api/lists";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -16,13 +16,14 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
-import type { MediaList, MediaListWrite } from "../../types/lists";
+import type { MediaList, MediaListKind, MediaListWrite, SmartListRules } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
 import { ListMetadataDialog, type ListCoverUpdate } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
 import { ListShareDialog } from "./ListShareDialog";
+import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
 type ListDialog =
@@ -31,20 +32,23 @@ type ListDialog =
   | { kind: "delete"; list: MediaList }
   | { kind: "add" }
   | { kind: "share" }
+  | { kind: "rules" }
   | null;
 
-export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenDetail, preferences }: {
+export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenDetail, preferences, startEditingRules = false }: {
   library: LibrarySummary[];
   listId?: number;
   loadingLibrary: boolean;
-  onNavigate: (listId?: number) => void;
+  onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   onOpenCatalog: (result: SearchResult) => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
+  startEditingRules?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<ListDialog>(null);
+  // A new or just-converted smart list has no conditions yet, so its editor opens first.
+  const [dialog, setDialog] = useState<ListDialog>(startEditingRules && listId !== undefined ? { kind: "rules" } : null);
   const [managing, setManaging] = useState(false);
   const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
@@ -92,6 +96,22 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
     }
   });
+  const rulesMutation = useMutation({
+    mutationFn: ({ listId, rules }: { listId: number; rules: SmartListRules }) => updateSmartListRules(listId, rules),
+    onSuccess: (updated) => {
+      cacheMediaList(queryClient, updated, false);
+      showToast("조건을 저장했습니다");
+    }
+  });
+  const convertMutation = useMutation({
+    mutationFn: ({ id, kind }: { id: number; kind: MediaListKind }) => convertMediaList(id, kind),
+    onSuccess: (updated) => {
+      cacheMediaList(queryClient, updated, false);
+      void invalidateListMemberships(queryClient);
+      setManaging(false);
+      showToast(updated.kind === "smart" ? "스마트 리스트로 전환했습니다" : "일반 리스트로 전환했습니다");
+    }
+  });
   const deleteMutation = useMutation({
     mutationFn: deleteMediaList,
     onSuccess: (_result, deletedId) => {
@@ -128,19 +148,24 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   const closeDialog = () => {
     const closing = dialog?.kind;
     const createdListId = closing === "create" && createMutation.isSuccess ? createMutation.data.id : undefined;
+    const createdSmart = closing === "create" && createMutation.data?.kind === "smart";
+    const convertedToSmart = closing === "edit" && convertMutation.data?.kind === "smart";
     const deletedList = closing === "delete" && deleteMutation.isSuccess;
     setDialog(null);
     if (closing === "create") createMutation.reset();
     if (closing === "edit") {
       setPartialListSave(undefined);
       updateMutation.reset();
+      convertMutation.reset();
     }
     if (closing === "delete") deleteMutation.reset();
+    if (closing === "rules") rulesMutation.reset();
     if (closing === "add") {
       addLibraryMutation.reset();
       addCatalogMutation.reset();
     }
-    if (createdListId !== undefined) onNavigate(createdListId);
+    if (createdListId !== undefined) onNavigate(createdListId, { editRules: createdSmart });
+    if (convertedToSmart) setDialog({ kind: "rules" });
     if (deletedList) onNavigate();
   };
 
@@ -167,16 +192,19 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
         onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
         onEdit={() => { updateMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}
+        onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        onOpenCatalog={onOpenCatalog}
+        onOpenCatalog={({ metadata, raw, ...item }) => metadata && raw && onOpenCatalog({ ...item, metadata, raw })}
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
       /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
 
       {(dialog?.kind === "create" || dialog?.kind === "edit") && <ListMetadataDialog
-        dismiss={dialog.kind === "create" ? createMutation.isSuccess : updateMutation.isSuccess}
+        convertError={convertMutation.error?.message}
+        convertPending={convertMutation.isPending}
+        dismiss={dialog.kind === "create" ? createMutation.isSuccess : updateMutation.isSuccess || convertMutation.isSuccess}
         initial={dialog.kind === "edit" ? dialog.list : undefined}
         error={dialog.kind === "create" ? createMutation.error?.message : (
           updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
@@ -185,6 +213,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         )}
         pending={createMutation.isPending || updateMutation.isPending}
         onClose={closeDialog}
+        onConvert={dialog.kind === "edit" ? (kind) => convertMutation.mutate({ id: dialog.list.id, kind }) : undefined}
         onSave={(payload, cover) => dialog.kind === "create"
           ? createMutation.mutate(payload)
           : updateMutation.mutate({ cover, id: dialog.list.id, payload })}
@@ -204,6 +233,15 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
         onAddLibrary={(mediaId) => addLibraryMutation.mutateAsync({ targetListId: selectedList.id, mediaId }).then(() => undefined)}
         onClose={closeDialog}
+      />}
+      {selectedList?.kind === "smart" && selectedList.rules && dialog?.kind === "rules" && <SmartListRulesDialog
+        dismiss={rulesMutation.isSuccess}
+        error={rulesMutation.error?.message}
+        initialCount={selectedList.item_count}
+        initialRules={selectedList.rules}
+        pending={rulesMutation.isPending}
+        onClose={closeDialog}
+        onSave={(rules) => rulesMutation.mutate({ listId: selectedList.id, rules })}
       />}
       {selectedList && dialog?.kind === "share" && <ListShareDialog list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />}
       {dialog?.kind === "delete" && <DialogFrame dismiss={deleteMutation.isSuccess} className="destructiveActionDialog" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">

@@ -1,0 +1,59 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
+
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const rules = loadSource('src/features/lists/smartListRules.ts', {}, { '../../lib/mediaDefinitions': definitions });
+
+test('스마트 리스트 조건은 입력 문자열을 API 값으로 바꾸고 빈 경계는 null로 보낸다', () => {
+  const normalized = rules.normalizeSmartListRules({
+    sort: 'score',
+    conditions: [
+      { field: 'status', values: ['completed'] },
+      { field: 'score', min: '8.5', max: '' },
+      { field: 'finished_on', min: '', max: '2026-12-31' },
+    ],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {
+    sort: 'score',
+    conditions: [
+      { field: 'status', values: ['completed'] },
+      { field: 'score', min: 8.5, max: null },
+      { field: 'finished_on', min: null, max: '2026-12-31' },
+    ],
+  });
+});
+
+test('빈 조건은 적용하지 않고, 값이 잘못된 범위만 막는다', () => {
+  const valid = (...conditions) => rules.areSmartListRulesValid({ sort: 'recent', conditions });
+  assert.equal(valid(), true);
+  assert.equal(valid(rules.emptySmartListCondition('status'), rules.emptySmartListCondition('score')), true);
+  assert.equal(valid({ field: 'score', min: null, max: 9 }), true);
+  assert.equal(valid({ field: 'score', min: '9', max: '1' }), false);
+  assert.equal(valid({ field: 'score', min: '11', max: '' }), false);
+  assert.equal(valid({ field: 'repeats', min: '1.5', max: '' }), false);
+  assert.equal(valid({ field: 'duration', min: '0', max: '' }), false);
+  assert.equal(valid({ field: 'finished_on', min: '2026-12-31', max: '2026-01-01' }), false);
+  assert.equal(valid({ field: 'finished_on', min: '2026-01-01', max: '2026-12-31' }), true);
+  const genres = (count) => ({ field: 'genre', values: Array.from({ length: count }, (_, index) => `g${index}`) });
+  assert.equal(rules.MAX_SMART_LIST_VALUES, 50);
+  assert.equal(valid(genres(50)), true);
+  assert.equal(valid(genres(51)), false);
+  const normalized = rules.normalizeSmartListRules({
+    sort: 'recent',
+    conditions: [rules.emptySmartListCondition('genre'), { field: 'status', values: ['completed'] }, rules.emptySmartListCondition('score')],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(normalized.conditions)), [{ field: 'status', values: ['completed'] }]);
+});
+
+test('조건 요약은 선택지 이름과 범위 표현을 사용한다', () => {
+  assert.equal(rules.describeSmartListCondition({ field: 'status', values: ['completed', 'in_progress'] }), '상태: 완료, 진행 중');
+  assert.equal(rules.describeSmartListCondition({ field: 'score', min: 8, max: null }), '내 점수: 8점 이상');
+  assert.equal(rules.describeSmartListCondition({ field: 'release_year', min: 2000, max: 2009 }), '출시 연도: 2000년 ~ 2009년');
+  assert.equal(rules.describeSmartListCondition({ field: 'finished_on', min: '2026-01-01', max: null }), '종료 날짜: 2026.01.01부터');
+  assert.equal(rules.describeSmartListCondition({ field: 'added_on', min: null, max: '2026-03-01' }), '추가한 날짜: 2026.03.01까지');
+  assert.equal(rules.describeSmartListCondition({ field: 'format', values: ['TV', 'Main Game', 'Unknown'] }), '포맷: TV 시리즈, 본편, Unknown');
+  assert.equal(rules.describeSmartListCondition({ field: 'release_status', values: ['ongoing'] }), '방영·연재 상태: 방영·연재 중');
+  assert.equal(rules.describeSmartListCondition({ field: 'season', values: ['SPRING'] }), '방영 분기: 봄');
+  assert.equal(rules.describeSmartListCondition({ field: 'duration', min: null, max: 30 }), '러닝타임: 30분 이하');
+});

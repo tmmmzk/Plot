@@ -1,11 +1,12 @@
-import { faArrowLeft, faListCheck, faPen, faPlus, faShareNodes, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTrashCan, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
-import type { MediaList, MediaListSummary } from "../../types/lists";
+import type { MediaList, MediaListItem, MediaListSummary } from "../../types/lists";
 import { ManageListItemsEditor } from "./ListItemsEditors";
+import { SmartListRuleSummary } from "./SmartListRuleSummary";
 
 export function ListIndexView({ error, lists, onCreate, onNavigate }: {
   error?: Error | null;
@@ -24,10 +25,35 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
           <OverflowText as="strong" focusParent lines={2} tooltip={item.title}>{item.title}</OverflowText>
           {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
         </span>
-        <span className="listCoverCount">{item.item_count}개 항목</span>
+        <span className="listCoverCount">
+          {item.kind === "smart" && <><FontAwesomeIcon icon={faWandMagicSparkles} /> 스마트 · </>}
+          {item.item_count}개 항목
+        </span>
       </button>)}
     </div>}
   </>;
+}
+
+function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
+  items: MediaListItem[];
+  onOpenCatalog: (item: MediaListItem) => void;
+  onOpenDetail: (entryId: number) => void;
+}) {
+  return <div className="posterGrid" role="list">
+    {items.map((item) => {
+      const typeLabel = getMediaTypeLabel(item.library_category || item.media_type);
+      const summary = [typeLabel, item.year].filter(Boolean).join(" · ");
+      return <article className="posterCardSlot" key={item.media_id} role="listitem">
+        <PosterButton
+          onOpen={() => item.entry_id ? onOpenDetail(item.entry_id) : onOpenCatalog(item)}
+          placeholder={typeLabel}
+          posterUrl={item.poster_url}
+          title={item.title}
+        />
+        <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={summary}>{summary}</OverflowText></div>
+      </article>;
+    })}
+  </div>;
 }
 
 export function ListDetailView({
@@ -39,6 +65,7 @@ export function ListDetailView({
   onCancelManage,
   onDelete,
   onEdit,
+  onEditRules,
   onManage,
   onNavigateBack,
   onOpenCatalog,
@@ -54,23 +81,33 @@ export function ListDetailView({
   onCancelManage: () => void;
   onDelete: () => void;
   onEdit: () => void;
+  onEditRules: () => void;
   onManage: () => void;
   onNavigateBack: () => void;
-  onOpenCatalog: (item: MediaList["items"][number]) => void;
+  onOpenCatalog: (item: MediaListItem) => void;
   onOpenDetail: (entryId: number) => void;
   onSaveItems: (mediaIds: number[]) => void;
   onShare: () => void;
 }) {
+  const smartRules = list.kind === "smart" ? list.rules : null;
   return <>
     <div className="artworkEditorActions"><ActionButton onClick={onNavigateBack}><FontAwesomeIcon icon={faArrowLeft} /> 모든 리스트</ActionButton></div>
     <PageHeading title={list.title} subtitle={list.description || undefined} />
     <div className="artworkEditorActions">
-      <ActionButton onClick={onShare}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>
+      {!smartRules && <ActionButton onClick={onShare}><FontAwesomeIcon icon={faShareNodes} /> 공유</ActionButton>}
       <ActionButton onClick={onEdit}><FontAwesomeIcon icon={faPen} /> 수정</ActionButton>
       <ActionButton variant="danger" onClick={onDelete}><FontAwesomeIcon icon={faTrashCan} /> 삭제</ActionButton>
     </div>
     <section className="detailSection">
-      {managing ? <ManageListItemsEditor
+      {smartRules ? <>
+        <div className="settingsSectionHeading"><h2>작품</h2><div className="artworkEditorActions">
+          <ActionButton variant="primary" onClick={onEditRules}><FontAwesomeIcon icon={faFilter} /> 조건 편집</ActionButton>
+        </div></div>
+        <SmartListRuleSummary rules={smartRules} />
+        {list.items.length > 0
+          ? <ListPosterGrid items={list.items} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
+          : <Notice>조건에 맞는 작품이 없습니다. 기록이 바뀌면 자동으로 채워집니다.</Notice>}
+      </> : managing ? <ManageListItemsEditor
         error={manageError}
         initial={list.items}
         pending={managePending}
@@ -81,17 +118,9 @@ export function ListDetailView({
           <ActionButton variant="primary" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> 작품 추가</ActionButton>
           {!!list.items.length && <ActionButton onClick={onManage}><FontAwesomeIcon icon={faListCheck} /> 관리</ActionButton>}
         </div></div>
-        {list.items.length > 0 ? <div className="posterGrid" role="list">
-          {list.items.map((item) => <article className="posterCardSlot" key={item.media_id} role="listitem">
-            <PosterButton
-              onOpen={() => item.entry_id ? onOpenDetail(item.entry_id) : onOpenCatalog(item)}
-              placeholder={getMediaTypeLabel(item.library_category || item.media_type)}
-              posterUrl={item.poster_url}
-              title={item.title}
-            />
-            <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
-          </article>)}
-        </div> : <Notice>아직 추가한 작품이 없습니다.</Notice>}
+        {list.items.length > 0
+          ? <ListPosterGrid items={list.items} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
+          : <Notice>아직 추가한 작품이 없습니다.</Notice>}
       </>}
     </section>
   </>;

@@ -437,3 +437,231 @@ button.listCoverCard.hasCover:hover::after {
     animation: none;
   }
 }
+
+.listCoverCount .plotIcon {
+  margin-right: 2px;
+  font-size: 11px;
+}
+
+.listKindDescription {
+  margin: -6px 0 0;
+}
+
+.listKindRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.listKindCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.listKindCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.listKindCopy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dialogPanel.smartRulesDialog {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(800px, calc(100dvh - 48px));
+  overflow: hidden;
+}
+
+.smartRuleForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.smartRuleForm > :not(.smartRuleScrollFrame) {
+  flex-shrink: 0;
+}
+
+/* The frame takes the negative margin so the edge fades line up with the scrolled content. */
+.smartRuleScrollFrame {
+  flex: 1;
+  margin: -4px;
+}
+
+/* The toolbar stays put below the rows as a raised block; only the rows scroll. */
+.smartRuleToolbar {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.smartRuleToolbar .formControl,
+.smartRuleToolbar .smartRuleSummary li {
+  background-color: var(--control-raised);
+}
+
+.smartRuleScroll {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+
+.smartRuleScroll > .settingsDescription {
+  margin: 0;
+}
+
+.smartRuleRow {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  animation: contentReveal var(--motion-surface) var(--ease-ui) both;
+}
+
+.smartRuleRowHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.smartRuleRemove {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--icon-muted);
+  font-size: 12px;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.smartRuleRemove:hover:not(:disabled) {
+  background: var(--control);
+  color: var(--text);
+}
+
+.smartRulesDialogActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.smartListMatchCount {
+  display: inline-flex;
+  align-items: baseline;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--motion-control) var(--ease-ui);
+}
+
+.smartListMatchCount[data-stale] {
+  opacity: 0.5;
+}
+
+.smartRuleSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Badges grow and collapse through a 1fr/0fr grid track so neighbours slide instead of jumping. */
+.smartRuleSummary li {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  animation: smartRuleBadgeIn 200ms var(--ease-ui) backwards;
+}
+
+.smartRuleSummary li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smartRuleSummary li.isLeaving {
+  pointer-events: none;
+  animation: smartRuleBadgeOut 180ms var(--ease-ui) forwards;
+}
+
+@keyframes smartRuleBadgeIn {
+  from {
+    grid-template-columns: 0fr;
+    padding-inline: 0;
+    margin-right: calc(var(--space-1) * -1);
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes smartRuleBadgeOut {
+  to {
+    grid-template-columns: 0fr;
+    padding-inline: 0;
+    margin-right: calc(var(--space-1) * -1);
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smartRuleSummary li,
+  .smartRuleSummary li.isLeaving {
+    animation-duration: 1ms;
+  }
+}
+
+@media (max-width: 640px) {
+  /* One row of condition badges that scrolls sideways instead of pushing the rows up. */
+  .smartRuleToolbar .smartRuleSummary {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .smartRuleToolbar .smartRuleSummary::-webkit-scrollbar {
+    display: none;
+  }
+
+  .smartRuleToolbar .smartRuleSummary li {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

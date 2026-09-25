@@ -17,7 +17,8 @@ export type Screen =
   | { kind: "detail"; entryId?: number; mediaType?: MediaType; slug?: string; season?: string }
   | { kind: "catalog"; result: SearchResult; season?: string }
   | { kind: "search"; query: string; mediaType: MediaType | ""; page?: number }
-  | { kind: "lists"; listId?: number }
+  /** editRules is a one-off intent from in-app navigation and is not kept in the URL. */
+  | { kind: "lists"; listId?: number; editRules?: boolean }
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "timeline" }
   | { kind: "stats" }

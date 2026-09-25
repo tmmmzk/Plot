@@ -1,4 +1,4 @@
-import type { MediaList, MediaListSummary, MediaListWrite } from "../types/lists";
+import type { MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules } from "../types/lists";
 import type { SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
@@ -12,6 +12,10 @@ export function listMediaListMemberships({ mediaId, mediaType, providerId, provi
   if (mediaType) params.set("media_type", mediaType);
   return apiFetch(`/api/media/lists/memberships?${params.toString()}`, { signal });
 }
+export function previewSmartList(rules: SmartListRules, signal?: AbortSignal): Promise<SmartListPreview> { return apiFetch("/api/media/lists/preview", { method: "POST", body: JSON.stringify({ rules }), signal }); }
+export function getSmartListOptions(signal?: AbortSignal): Promise<SmartListOptions> { return apiFetch("/api/media/lists/smart-options", { signal }); }
+export function updateSmartListRules(listId: number, rules: SmartListRules): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/rules`, { method: "PUT", body: JSON.stringify({ rules }) }); }
+export function convertMediaList(listId: number, kind: MediaListKind): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/kind`, { method: "POST", body: JSON.stringify({ kind }) }); }
 export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}`, { signal }); }
 export function createMediaList(payload: MediaListWrite): Promise<MediaList> { return apiFetch("/api/media/lists", { method: "POST", body: JSON.stringify(payload) }); }
 export function updateMediaList(listId: number, payload: MediaListWrite): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}`, { method: "PUT", body: JSON.stringify(payload) }); }
