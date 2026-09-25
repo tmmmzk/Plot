@@ -181,6 +181,10 @@
 .passwordChangeForm > .actionButton {
   justify-self: end;
   width: auto;
+}
+
+.passwordChangeForm > .actionButton,
+.settingsProfileActions > .actionButton {
   min-width: 92px;
 }
 
@@ -193,6 +197,7 @@
 
 .settingsProfileActions {
   display: flex;
+  justify-self: end;
   gap: 8px;
 }
 
@@ -1168,9 +1173,6 @@
   }
   .settingsProfileForm {
     grid-template-columns: 1fr;
-  }
-  .settingsProfileActions {
-    justify-self: start;
   }
 }
 
