@@ -1,15 +1,18 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.db import connection
+from django.db import DatabaseError, close_old_connections, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 
+from .media_summary import derived_values
 from .metadata import update_media_from_detail
-from .models import MediaItem, MediaList, MediaListItem, TrackingEntry
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
 
@@ -73,6 +76,69 @@ class MediaSummaryFieldTests(TestCase):
         call_command("sync_media_summary", stdout=StringIO())
         media.refresh_from_db()
         self.assertEqual((media.media_status, media.duration_minutes), ("RELEASING", 24))
+
+    def test_sync_command_rolls_back_summary_and_facets_on_failure(self):
+        media = anilist_media("1", genres=["Drama"])
+        media.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+        MediaItem.objects.filter(pk=media.pk).update(metadata=media.metadata)
+        replace = MediaFacet.replace
+
+        def fail_after_replacing(facets):
+            replace(facets)
+            raise RuntimeError("facet write failed")
+
+        with patch.object(MediaFacet, "replace", side_effect=fail_after_replacing):
+            with self.assertRaisesMessage(RuntimeError, "facet write failed"):
+                call_command("sync_media_summary", stdout=StringIO())
+
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "RELEASING")
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+
+    def test_sync_command_repairs_all_batches(self):
+        media_ids = [anilist_media(str(index)).pk for index in range(3)]
+        MediaItem.objects.filter(pk__in=media_ids).update(media_status="STALE")
+        output = StringIO()
+        with patch("apps.media.management.commands.sync_media_summary.BATCH_SIZE", 2):
+            call_command("sync_media_summary", stdout=output)
+        self.assertEqual(MediaItem.objects.filter(pk__in=media_ids, media_status="RELEASING").count(), 3)
+        self.assertIn("Updated 3 media summaries", output.getvalue())
+
+
+class MediaSummarySyncConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update_nowait")
+    def test_sync_holds_media_lock_while_deriving_values(self):
+        media = anilist_media("1", genres=["Drama"])
+
+        def edit_metadata():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    current = MediaItem.objects.select_for_update(nowait=True).get(pk=media.pk)
+                    current.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+                    current.save(update_fields=["metadata"])
+                return None
+            except DatabaseError as exc:
+                if getattr(exc.__cause__, "sqlstate", None) == "55P03":
+                    return "55P03"
+                raise
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            def derive_during_edit(*args):
+                # A separate connection must not write between reading metadata and storing its derived values.
+                self.assertEqual(executor.submit(edit_metadata).result(timeout=10), "55P03")
+                return derived_values(*args)
+
+            with patch("apps.media.management.commands.sync_media_summary.derived_values", side_effect=derive_during_edit):
+                call_command("sync_media_summary", stdout=StringIO())
+            # The batch releases the lock so a later edit can update both projections normally.
+            self.assertIsNone(executor.submit(edit_metadata).result(timeout=10))
+
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "FINISHED")
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["로맨스"])
 
 
 class MediaSummaryQueryTests(TestCase):
