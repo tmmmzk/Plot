@@ -1408,6 +1408,10 @@
     min-height: 0;
   }
 
+  .displaySettingsSection .settingsRows > .toggleSettingsRow {
+    margin-top: 12px;
+  }
+
   .settingsSectionHeading {
     gap: 10px;
   }
