@@ -11,7 +11,6 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
 import type { SmartListCondition, SmartListField, SmartListOptions, SmartListRules } from "../../types/lists";
-import { SmartListRuleSummary } from "./SmartListRuleSummary";
 import {
   areSmartListRulesValid,
   emptySmartListCondition,
@@ -118,7 +117,7 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   pending: boolean;
 }) {
   const [rules, setRules] = useState(initialRules);
-  // New rows land above the toolbar; bring the one just added into view.
+  // New rows land just above the add control; bring the one just added into view.
   const addedField = useRef<SmartListField>();
   const preview = useSmartListCount(rules, initialCount);
   const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
@@ -173,26 +172,23 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
           })}
         </FadeScroll>
 
-        <div className="smartRuleToolbar">
-          {availableGroups.length > 0 && <select
-            aria-label="조건 추가"
-            className="formControl"
-            disabled={pending}
-            value=""
-            onChange={(event) => {
-              const field = availableGroups.flatMap((group) => group.fields).find((candidate) => candidate === event.target.value);
-              if (!field) return;
-              addedField.current = field;
-              updateConditions((conditions) => [...conditions, emptySmartListCondition(field)]);
-            }}
-          >
-            <option value="">조건 추가…</option>
-            {availableGroups.map((group) => <optgroup key={group.label} label={group.label}>
-              {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions[field].label}</option>)}
-            </optgroup>)}
-          </select>}
-          <SmartListRuleSummary rules={rules} />
-        </div>
+        {availableGroups.length > 0 && <select
+          aria-label="조건 추가"
+          className="formControl"
+          disabled={pending}
+          value=""
+          onChange={(event) => {
+            const field = availableGroups.flatMap((group) => group.fields).find((candidate) => candidate === event.target.value);
+            if (!field) return;
+            addedField.current = field;
+            updateConditions((conditions) => [...conditions, emptySmartListCondition(field)]);
+          }}
+        >
+          <option value="">조건 추가…</option>
+          {availableGroups.map((group) => <optgroup key={group.label} label={group.label}>
+            {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions[field].label}</option>)}
+          </optgroup>)}
+        </select>}
 
         {preview.error && <Notice state="error">결과 개수를 불러오지 못했습니다. {preview.error.message}</Notice>}
         {error && <Notice state="error">{error}</Notice>}

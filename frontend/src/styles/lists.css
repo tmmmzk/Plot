@@ -504,20 +504,6 @@ button.listCoverCard.hasCover:hover::after {
   margin: -4px;
 }
 
-/* The toolbar stays put below the rows as a raised block; only the rows scroll. */
-.smartRuleToolbar {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-}
-
-.smartRuleToolbar .formControl,
-.smartRuleToolbar .smartRuleSummary li {
-  background-color: var(--control-raised);
-}
-
 .smartRuleScroll {
   display: grid;
   align-content: start;
@@ -664,23 +650,5 @@ button.listCoverCard.hasCover:hover::after {
   .smartRuleSummary li.isLeaving {
     transition-delay: 0s;
     transition-duration: 1ms;
-  }
-}
-
-@media (max-width: 640px) {
-  /* One row of condition badges that scrolls sideways instead of pushing the rows up. */
-  .smartRuleToolbar .smartRuleSummary {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-
-  .smartRuleToolbar .smartRuleSummary::-webkit-scrollbar {
-    display: none;
-  }
-
-  .smartRuleToolbar .smartRuleSummary li {
-    flex-shrink: 0;
   }
 }
