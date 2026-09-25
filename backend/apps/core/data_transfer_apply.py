@@ -343,7 +343,9 @@ def import_user_data(
                 raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
             list_media.append(media)
             list_media_ids.add(media.id)
-        media_list = MediaList.objects.filter(user=user, backup_id=backup_id).first() if backup_id else None
+        media_list = (
+            MediaList.objects.select_for_update().filter(user=user, backup_id=backup_id).first() if backup_id else None
+        )
         if media_list is None:
             media_list = MediaList.objects.create(
                 user=user,
@@ -353,8 +355,13 @@ def import_user_data(
             )
         media_list.title = title
         media_list.description = description
-        kind_fields = set_list_kind(media_list, kind, rules=rules, media_ids=[media.id for media in list_media])
-        media_list.save(update_fields=["title", "description", *kind_fields, "updated_at"])
+        set_list_kind(
+            media_list,
+            kind,
+            rules=rules,
+            media_ids=[media.id for media in list_media],
+            also_save=["title", "description", "updated_at"],
+        )
         _save_original_timestamps(
             media_list,
             created_at=_datetime(item.get("created_at"), "리스트 생성 시각"),

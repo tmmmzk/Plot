@@ -3,6 +3,7 @@ import uuid
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection, transaction
 from django.test import TestCase
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -11,7 +12,7 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, TrackingEntry
-from .smart_lists import SmartListRuleError, smart_list_media_ids, validate_rules
+from .smart_lists import SmartListRuleError, set_list_kind, smart_list_media_ids, validate_rules
 
 
 def rules(*conditions, sort="recent"):
@@ -349,6 +350,24 @@ class SmartListApiTests(TestCase):
         self.assertEqual((restored.kind, restored.rules, restored.share_token), ("smart", self.completed, None))
         self.assertFalse(restored.items.exists())
         self.assertEqual(self.client.get(f"/api/shared-lists/{token}").status_code, 404)
+
+    def test_kind_switch_writes_the_list_before_its_items(self):
+        manual = self.send("post", "/api/media/lists", {"title": "순서"}).json()
+        media_list = MediaList.objects.get(pk=manual["id"])
+        writes = []
+
+        def record(execute, sql, params, many, context):
+            if sql.lstrip().upper().startswith(("UPDATE", "DELETE", "INSERT")):
+                writes.append(sql)
+            return execute(sql, params, many, context)
+
+        with transaction.atomic(), connection.execute_wrapper(record):
+            set_list_kind(media_list, "smart", also_save=["title"])
+        tables = [next(table for table in ("media_medialistitem", "media_medialist") if table in sql) for sql in writes]
+        self.assertEqual(tables[0], "media_medialist")
+        self.assertIn("media_medialistitem", tables[1:])
+        media_list.refresh_from_db()
+        self.assertEqual((media_list.kind, media_list.rules), ("smart", rules()))
 
     def test_stale_share_token_does_not_expose_a_smart_list(self):
         list_id = self.create_smart()["id"]

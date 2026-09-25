@@ -391,9 +391,8 @@ def convert_media_list(request, list_id: int, payload: MediaListKindIn):
         return _fresh_payload(request.user, list_id)
     # A list turned manual keeps what its conditions currently show, in the same order.
     media_ids = smart_list_media_ids(request.user, media_list.rules) if payload.kind == MediaList.Kind.MANUAL else ()
-    update_fields = set_list_kind(media_list, payload.kind, media_ids=media_ids)
     media_list.updated_at = timezone.now()
-    media_list.save(update_fields=[*update_fields, "updated_at"])
+    set_list_kind(media_list, payload.kind, media_ids=media_ids, also_save=["updated_at"])
     return _fresh_payload(request.user, list_id)
 
 

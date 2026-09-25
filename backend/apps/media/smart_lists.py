@@ -136,26 +136,31 @@ def set_list_kind(
     *,
     rules: dict[str, Any] | None = None,
     media_ids: Sequence[int] = (),
-) -> list[str]:
-    """Switch a saved list's kind together with what that kind may hold; return the fields to save.
+    also_save: Sequence[str] = (),
+) -> None:
+    """Switch a saved list's kind together with what that kind may hold, and save it.
 
     Smart lists keep only validated ``rules``: hand-picked items and the share link go away because
     smart lists cannot be shared yet. Manual lists drop their rules and hold ``media_ids`` in order.
+    ``also_save`` names other fields the caller changed on ``media_list``.
+
+    Call inside a transaction. The list row is written before its items, the same order the item
+    endpoints lock in (list, then items), so concurrent edits cannot deadlock.
     """
     smart = kind == MediaList.Kind.SMART
     media_list.kind = kind
     media_list.rules = rules if smart and rules is not None else validate_rules({}) if smart else {}
-    fields = ["kind", "rules"]
+    fields = ["kind", "rules", *also_save]
     if smart:
         media_list.share_token = None
         fields.append("share_token")
+    media_list.save(update_fields=fields)
     media_list.items.all().delete()
     if not smart:
         MediaListItem.objects.bulk_create(
             MediaListItem(media_list=media_list, media_id=media_id, position=position)
             for position, media_id in enumerate(media_ids)
         )
-    return fields
 
 
 def _condition_filter(condition: dict[str, Any]) -> Q:
