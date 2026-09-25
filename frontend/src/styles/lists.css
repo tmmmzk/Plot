@@ -616,6 +616,10 @@ button.listCoverCard.hasCover:hover::after {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 600;
+}
+
+/* Only badges added while the screen is open animate in; those present on first render just appear. */
+.smartRuleSummary li.isEntering {
   animation: smartRuleBadgeIn 200ms var(--ease-ui) backwards;
 }
 
@@ -652,7 +656,7 @@ button.listCoverCard.hasCover:hover::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .smartRuleSummary li,
+  .smartRuleSummary li.isEntering,
   .smartRuleSummary li.isLeaving {
     animation-duration: 1ms;
   }
