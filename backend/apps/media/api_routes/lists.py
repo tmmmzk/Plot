@@ -11,7 +11,7 @@ from ninja.security import django_auth
 from apps.media.artwork_service import user_artwork_map
 from apps.media.image_sources import public_image_payload
 from apps.media.library_service import upsert_media_from_add_payload
-from apps.media.metadata import metadata_from_media
+from apps.media.media_summary import normalized_metadata
 from apps.media.serializers import library_summary_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
@@ -20,9 +20,13 @@ from apps.providers.normalization import canonical_total
 from ..api_schemas import (
     DeleteResponseOut,
     MediaListItemsIn,
+    MediaListKindIn,
     MediaListOut,
     MediaListSummaryOut,
     MediaListWriteIn,
+    SmartListOptionsOut,
+    SmartListPreviewOut,
+    SmartListRulesIn,
 )
 from ..image_sources import (
     ImageSourceError,
@@ -31,6 +35,14 @@ from ..image_sources import (
 )
 from ..image_storage import prune_list_cover, store_list_cover
 from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
+from ..smart_lists import (
+    SmartListRuleError,
+    set_list_kind,
+    smart_list_count,
+    smart_list_media_ids,
+    smart_list_options,
+    validate_rules,
+)
 from . import router
 from .artwork import ArtworkFocusIn, require_csrf, validate_focus_coordinate
 
@@ -42,7 +54,7 @@ def _list_queryset(user):
     return MediaList.objects.filter(user=user).prefetch_related(
         Prefetch(
             "items",
-            queryset=MediaListItem.objects.select_related("media").order_by("position", "id"),
+            queryset=MediaListItem.objects.select_related("media").defer("media__metadata").order_by("position", "id"),
             to_attr="ordered_items",
         )
     )
@@ -53,73 +65,90 @@ def _ordered_memberships(media_list: MediaList) -> list[MediaListItem]:
         getattr(
             media_list,
             "ordered_items",
-            media_list.items.select_related("media").order_by("position", "id"),
+            media_list.items.select_related("media").defer("media__metadata").order_by("position", "id"),
         )
     )
 
 
-def _list_item_payloads(media_list: MediaList, memberships: list[MediaListItem]) -> list[dict]:
-    media_ids = [membership.media_id for membership in memberships]
+def _list_media(media_list: MediaList) -> list[MediaItem]:
+    """List media without the metadata JSON; payloads load it only where they need it."""
+    if media_list.kind == MediaList.Kind.SMART:
+        media_ids = smart_list_media_ids(media_list.user_id, media_list.rules)
+        media_by_id = MediaItem.objects.defer("metadata").in_bulk(media_ids)
+        return [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
+    return [membership.media for membership in _ordered_memberships(media_list)]
+
+
+def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict]:
+    media_ids = [media.id for media in media_items]
     entry_by_media: dict[int, TrackingEntry] = {}
     for entry in (
         TrackingEntry.objects.filter(
-            user_id=media_list.user_id,
+            user_id=user_id,
             media_id__in=media_ids,
             season_number__isnull=True,
         )
         .select_related("media")
+        .defer("notes", "media__metadata")
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
+    # Catalog-only items reopen the catalog screen, which needs the provider payload.
+    stored_by_media = dict(
+        MediaItem.objects.filter(id__in=set(media_ids) - set(entry_by_media)).values_list("id", "metadata")
+    )
 
-    artworks = user_artwork_map(media_list.user_id, entry_by_media)
+    artworks = user_artwork_map(user_id, entry_by_media)
     provider_names = dict(
         ProviderConfig.objects.filter(
-            provider_key__in={membership.media.primary_provider for membership in memberships}
+            provider_key__in={media.primary_provider for media in media_items}
         ).values_list("provider_key", "display_name")
     )
     payloads = []
-    for membership in memberships:
-        media = membership.media
-        metadata = metadata_from_media(media)
+    for media in media_items:
+        payload = {
+            "media_id": media.id,
+            "entry_id": None,
+            "slug": media.slug,
+            "title": media.title,
+            "subtitle": media.original_title,
+            "media_type": media.media_type,
+            "library_category": media.library_category,
+            "provider_key": media.primary_provider,
+            "provider_name": provider_names.get(media.primary_provider, media.primary_provider),
+            "provider_id": media.primary_provider_id,
+            "year": media.release_year,
+            "poster_url": media_image_url(media.id, "poster", media.poster_url),
+            "external_url": "",
+            "total": None,
+            "raw": None,
+            "metadata": None,
+        }
         entry = entry_by_media.get(media.id)
         if entry is not None:
-            summary = library_summary_payload(entry, metadata, artworks.get(media.id))
-            poster_url = summary["poster_url"]
-            library_category = summary["library_category"]
-            title = summary["title"]
+            summary = library_summary_payload(entry, artwork=artworks.get(media.id))
+            payload.update(
+                entry_id=entry.id,
+                title=summary["title"],
+                library_category=summary["library_category"],
+                poster_url=summary["poster_url"],
+                total=summary["total"],
+            )
         else:
-            poster_url = media_image_url(media.id, "poster", media.poster_url)
-            library_category = str(metadata.get("library_category") or "")
-            title = media.title
-        stored = media.metadata or {}
-        raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
-        payloads.append(
-            {
-                "media_id": media.id,
-                "entry_id": entry.id if entry is not None else None,
-                "slug": media.slug,
-                "title": title,
-                "subtitle": media.original_title,
-                "media_type": media.media_type,
-                "library_category": library_category,
-                "provider_key": media.primary_provider,
-                "provider_name": provider_names.get(media.primary_provider, media.primary_provider),
-                "provider_id": media.primary_provider_id,
-                "year": media.release_year,
-                "poster_url": poster_url,
-                "external_url": str(stored.get("external_url") or ""),
-                "total": canonical_total(media.media_type, metadata),
-                "raw": raw,
-                "metadata": public_image_payload(metadata),
-            }
-        )
+            stored = stored_by_media.get(media.id) or {}
+            metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
+            payload.update(
+                external_url=str(stored.get("external_url") or ""),
+                total=canonical_total(media.media_type, metadata),
+                raw=stored.get("raw") if isinstance(stored.get("raw"), dict) else {},
+                metadata=public_image_payload(metadata),
+            )
+        payloads.append(payload)
     return payloads
 
 
 def _list_payload(media_list: MediaList) -> dict:
-    memberships = _ordered_memberships(media_list)
-    items = _list_item_payloads(media_list, memberships)
+    items = _list_item_payloads(media_list.user_id, _list_media(media_list))
     custom_cover_url = list_cover_image_url(media_list.id, media_list.cover_revision)
     return {
         "id": media_list.id,
@@ -129,6 +158,8 @@ def _list_payload(media_list: MediaList) -> dict:
         "cover_focus_x": media_list.cover_focus_x,
         "cover_focus_y": media_list.cover_focus_y,
         "has_custom_cover": bool(custom_cover_url),
+        "kind": media_list.kind,
+        "rules": media_list.rules if media_list.kind == MediaList.Kind.SMART else None,
         "share_path": f"/shared/lists/{media_list.share_token}" if media_list.share_token else "",
         "item_count": len(items),
         "items": items,
@@ -149,6 +180,12 @@ def _list_summary_payloads(user) -> list[dict]:
             cover_media_id=Subquery(first_media),
         )
     )
+    for media_list in media_lists:
+        if media_list.kind == MediaList.Kind.SMART:
+            # One query gives both the capped count and the first item for the automatic cover.
+            media_ids = smart_list_media_ids(user, media_list.rules)
+            media_list.annotated_item_count = len(media_ids)
+            media_list.cover_media_id = media_ids[0] if media_ids else None
     cover_media_ids = {media_list.cover_media_id for media_list in media_lists if media_list.cover_media_id}
     cover_media = {
         media.id: media
@@ -190,6 +227,7 @@ def _list_summary_payloads(user) -> list[dict]:
                 "cover_focus_y": media_list.cover_focus_y,
                 "has_custom_cover": bool(custom_cover_url),
                 "item_count": media_list.annotated_item_count,
+                "kind": media_list.kind,
             }
         )
     return payloads
@@ -207,12 +245,25 @@ def _validated_metadata(payload: MediaListWriteIn) -> tuple[str, str]:
     return title, description
 
 
+def _validated_rules(rules: dict) -> dict:
+    try:
+        return validate_rules(rules)
+    except SmartListRuleError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+def _require_manual(media_list: MediaList) -> None:
+    if media_list.kind == MediaList.Kind.SMART:
+        raise HttpError(400, "스마트 리스트의 작품은 조건으로만 정해집니다")
+
+
 def _touch(media_list: MediaList) -> None:
     media_list.updated_at = timezone.now()
     media_list.save(update_fields=["updated_at"])
 
 
 def _add_media(media_list: MediaList, media: MediaItem) -> None:
+    _require_manual(media_list)
     if media_list.items.filter(media=media).exists():
         return
     item_count = media_list.items.count()
@@ -229,6 +280,16 @@ def _fresh_payload(user, list_id: int) -> dict:
 @router.get("/lists", response=list[MediaListSummaryOut], auth=django_auth)
 def media_lists(request):
     return _list_summary_payloads(request.user)
+
+
+@router.post("/lists/preview", response=SmartListPreviewOut, auth=django_auth)
+def preview_smart_list(request, payload: SmartListRulesIn):
+    return {"count": smart_list_count(request.user, _validated_rules(payload.rules))}
+
+
+@router.get("/lists/smart-options", response=SmartListOptionsOut, auth=django_auth)
+def smart_list_filter_options(request):
+    return smart_list_options(request.user)
 
 
 @router.get("/lists/memberships", response=list[int], auth=django_auth)
@@ -263,6 +324,8 @@ def media_list_detail(request, list_id: int):
 def enable_list_sharing(request, list_id: int):
     require_csrf(request)
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    if media_list.kind == MediaList.Kind.SMART:
+        raise HttpError(400, "스마트 리스트는 아직 공유할 수 없습니다")
     if media_list.share_token is None:
         media_list.share_token = uuid.uuid4()
         media_list.save(update_fields=["share_token"])
@@ -283,7 +346,14 @@ def disable_list_sharing(request, list_id: int):
 @transaction.atomic
 def create_media_list(request, payload: MediaListWriteIn):
     title, description = _validated_metadata(payload)
-    media_list = MediaList.objects.create(user=request.user, title=title, description=description)
+    kind = payload.kind or MediaList.Kind.MANUAL
+    media_list = MediaList.objects.create(
+        user=request.user,
+        title=title,
+        description=description,
+        kind=kind,
+        rules=validate_rules({}) if kind == MediaList.Kind.SMART else {},
+    )
     return _fresh_payload(request.user, media_list.id)
 
 
@@ -292,6 +362,8 @@ def create_media_list(request, payload: MediaListWriteIn):
 def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     title, description = _validated_metadata(payload)
+    if payload.kind is not None and payload.kind != media_list.kind:
+        raise HttpError(400, "리스트 종류는 바꿀 수 없습니다")
     media_list.title = title
     media_list.description = description
     media_list.updated_at = timezone.now()
@@ -299,10 +371,37 @@ def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     return _fresh_payload(request.user, media_list.id)
 
 
+@router.put("/lists/{list_id}/rules", response=MediaListOut, auth=django_auth)
+@transaction.atomic
+def update_smart_list_rules(request, list_id: int, payload: SmartListRulesIn):
+    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    if media_list.kind != MediaList.Kind.SMART:
+        raise HttpError(400, "일반 리스트에는 조건을 저장할 수 없습니다")
+    media_list.rules = _validated_rules(payload.rules)
+    media_list.updated_at = timezone.now()
+    media_list.save(update_fields=["rules", "updated_at"])
+    return _fresh_payload(request.user, media_list.id)
+
+
+@router.post("/lists/{list_id}/kind", response=MediaListOut, auth=django_auth)
+@transaction.atomic
+def convert_media_list(request, list_id: int, payload: MediaListKindIn):
+    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    if payload.kind == media_list.kind:
+        return _fresh_payload(request.user, list_id)
+    # A list turned manual keeps what its conditions currently show, in the same order.
+    media_ids = smart_list_media_ids(request.user, media_list.rules) if payload.kind == MediaList.Kind.MANUAL else ()
+    update_fields = set_list_kind(media_list, payload.kind, media_ids=media_ids)
+    media_list.updated_at = timezone.now()
+    media_list.save(update_fields=[*update_fields, "updated_at"])
+    return _fresh_payload(request.user, list_id)
+
+
 @router.put("/lists/{list_id}/items", response=MediaListOut, auth=django_auth)
 @transaction.atomic
 def save_media_list_items(request, list_id: int, payload: MediaListItemsIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    _require_manual(media_list)
     media_ids = payload.media_ids
     if (
         len(media_ids) > MAX_LIST_ITEMS

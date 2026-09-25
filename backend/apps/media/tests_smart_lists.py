@@ -1,0 +1,377 @@
+import json
+import uuid
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+from ninja.errors import HttpError
+
+from apps.core.data_transfer_apply import import_user_data
+from apps.core.data_transfer_validation import validate_backup_document
+
+from .models import MediaItem, MediaList, TrackingEntry
+from .smart_lists import SmartListRuleError, smart_list_media_ids, validate_rules
+
+
+def rules(*conditions, sort="recent"):
+    return {"conditions": list(conditions), "sort": sort}
+
+
+class SmartListRuleValidationTests(TestCase):
+    def test_normalizes_choices_and_ranges(self):
+        normalized = validate_rules({
+            "conditions": [
+                {"field": "status", "values": ["completed", "completed", "paused"]},
+                {"field": "score", "min": "8.5", "max": None},
+                {"field": "finished_on", "min": "2026-01-01", "max": "2026-12-31"},
+                {"field": "repeats", "min": 2},
+            ],
+        })
+        self.assertEqual(normalized, {
+            "conditions": [
+                {"field": "status", "values": ["completed", "paused"]},
+                {"field": "score", "min": 8.5, "max": None},
+                {"field": "finished_on", "min": "2026-01-01", "max": "2026-12-31"},
+                {"field": "repeats", "min": 2, "max": None},
+            ],
+            "sort": "recent",
+        })
+
+    def test_rejects_invalid_rules(self):
+        invalid = [
+            None,
+            {"conditions": "status"},
+            {"conditions": [{"field": "notes", "values": ["x"]}]},
+            {"conditions": [{"field": "status", "values": []}]},
+            {"conditions": [{"field": "status", "values": ["watching"]}]},
+            {"conditions": [{"field": "category", "values": [1]}]},
+            {"conditions": [{"field": "score"}]},
+            {"conditions": [{"field": "score", "min": 11}]},
+            {"conditions": [{"field": "score", "min": True}]},
+            {"conditions": [{"field": "score", "min": "NaN"}]},
+            {"conditions": [{"field": "score", "min": 9, "max": 3}]},
+            {"conditions": [{"field": "repeats", "min": 1.5}]},
+            {"conditions": [{"field": "finished_on", "min": "2026-02-30"}]},
+            {"conditions": [{"field": "status", "values": ["planned"]}, {"field": "status", "values": ["dropped"]}]},
+            {"conditions": [], "sort": "random"},
+            {"conditions": [], "sort": {}},
+            {"conditions": [{"field": []}]},
+            {"conditions": [{"field": {"name": "status"}}]},
+            {"conditions": [{"field": "status", "values": ["planned"]}] * 21},
+        ]
+        for raw in invalid:
+            with self.subTest(raw=raw), self.assertRaises(SmartListRuleError):
+                validate_rules(raw)
+
+
+class SmartListMatchingTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="smart")
+        self.other = get_user_model().objects.create_user(username="smart-other")
+
+    def entry(self, title, media_type="movie", *, user=None, media=None, release_year=None, **fields):
+        if media is None:
+            media = MediaItem.objects.create(media_type=media_type, title=title, release_year=release_year)
+        playthrough = TrackingEntry.objects.filter(user=user or self.user, media=media).count() + 1
+        return TrackingEntry.objects.create(user=user or self.user, media=media, playthrough=playthrough, **fields)
+
+    def matched_titles(self, rule_set):
+        media_ids = smart_list_media_ids(self.user, validate_rules(rule_set))
+        titles = MediaItem.objects.in_bulk(media_ids)
+        return [titles[media_id].title for media_id in media_ids]
+
+    def test_filters_status_score_and_dates_for_the_owner_only(self):
+        self.entry("Match", status="completed", score=9, finished_on=date(2026, 3, 1))
+        self.entry("Low score", status="completed", score=6, finished_on=date(2026, 3, 1))
+        self.entry("Last year", status="completed", score=9, finished_on=date(2025, 3, 1))
+        self.entry("Planned", status="planned", score=9)
+        self.entry("Other user", user=self.other, status="completed", score=9, finished_on=date(2026, 3, 1))
+
+        self.assertEqual(self.matched_titles(rules(
+            {"field": "status", "values": ["completed"]},
+            {"field": "score", "min": 8},
+            {"field": "finished_on", "min": "2026-01-01", "max": "2026-12-31"},
+        )), ["Match"])
+
+    def test_category_uses_user_override_then_classified_category(self):
+        self.entry("Override", "book", library_category="manga")
+        MediaItem.objects.create(
+            media_type="tv",
+            title="Classified",
+            primary_provider="tmdb",
+            primary_provider_id="1",
+            metadata={"raw": {"genres": [{"id": 16}]}},
+        )
+        self.entry("Classified", media=MediaItem.objects.get(title="Classified"))
+        self.entry("Plain book", "book")
+
+        self.assertEqual(
+            self.matched_titles(rules({"field": "category", "values": ["manga", "anime"]}, sort="title")),
+            ["Classified", "Override"],
+        )
+
+    def test_any_playthrough_can_match_and_media_is_listed_once(self):
+        first = self.entry("Rewatched", status="completed", finished_on=date(2026, 1, 1))
+        self.entry("Rewatched", media=first.media, status="in_progress")
+
+        self.assertEqual(self.matched_titles(rules({"field": "status", "values": ["completed", "in_progress"]})), ["Rewatched"])
+        self.assertEqual(self.matched_titles(rules({"field": "status", "values": ["completed"]})), ["Rewatched"])
+
+    def test_season_entries_are_not_listed(self):
+        parent = self.entry("Series", "tv", status="in_progress")
+        TrackingEntry.objects.create(
+            user=self.user,
+            media=parent.media,
+            parent_entry=parent,
+            season_number=1,
+            status="completed",
+        )
+        self.assertEqual(self.matched_titles(rules({"field": "status", "values": ["completed"]})), [])
+
+    def test_sorts_and_added_on_range(self):
+        old = self.entry("Old", release_year=1999, score=7)
+        new = self.entry("New", release_year=2024, score=9)
+        self.entry("Unknown", score=None)
+        TrackingEntry.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=40))
+
+        self.assertEqual(self.matched_titles(rules(sort="release")), ["New", "Old", "Unknown"])
+        self.assertEqual(self.matched_titles(rules(sort="score")), ["New", "Old", "Unknown"])
+        self.assertEqual(self.matched_titles(rules(sort="title")), ["New", "Old", "Unknown"])
+        since = (timezone.localdate() - timedelta(days=7)).isoformat()
+        self.assertEqual(self.matched_titles(rules({"field": "added_on", "min": since}, sort="title")), ["New", "Unknown"])
+        self.assertEqual(self.matched_titles(rules({"field": "release_year", "max": 2000})), ["Old"])
+        self.assertTrue(new)
+
+
+class SmartListMediaConditionTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="smart-media")
+        self.client.force_login(self.user)
+        self.anime = self.add("anilist", "1", "anime", {
+            "genres": ["Drama", "Sci-Fi"],
+            "format": "TV",
+            "status": "FINISHED",
+            "source": "MANGA",
+            "season": "SPRING",
+            "duration": 24,
+            "averageScore": 86,
+            "studios": {"nodes": [{"name": "MAPPA"}]},
+        })
+        self.show = self.add("tmdb", "2", "tv", {
+            "genres": [{"name": "Sci-Fi & Fantasy"}, {"name": "드라마"}],
+            "status": "Returning Series",
+            "episode_run_time": [50],
+            "vote_average": 7.2,
+        })
+        self.game = self.add("igdb", "3", "game", {
+            "genres": [{"name": "Shooter"}],
+            "platforms": [{"name": "PlayStation 5"}],
+            "total_rating": 91,
+        })
+
+    def add(self, provider, provider_id, media_type, raw):
+        media = MediaItem.objects.create(
+            media_type=media_type,
+            title=f"{provider} title",
+            primary_provider=provider,
+            primary_provider_id=provider_id,
+            metadata={"raw": raw},
+        )
+        TrackingEntry.objects.create(user=self.user, media=media)
+        return media
+
+    def titles(self, *conditions):
+        media_ids = smart_list_media_ids(self.user, validate_rules(rules(*conditions, sort="title")))
+        return [MediaItem.objects.get(pk=media_id).primary_provider for media_id in media_ids]
+
+    def test_save_derives_filter_columns_and_facets(self):
+        self.anime.refresh_from_db()
+        self.assertEqual(
+            (self.anime.media_format, self.anime.release_status, self.anime.source, self.anime.season, self.anime.average_score),
+            ("TV", "finished", "MANGA", "SPRING", 8.6),
+        )
+        facets = lambda media: set(media.facets.values_list("kind", "key"))
+        self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "MAPPA")})
+        self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마")})
+        self.assertEqual(facets(self.game), {("genre", "슈팅"), ("platform", "PlayStation 5")})
+
+        self.anime.metadata["raw"]["genres"] = ["Romance"]
+        self.anime.save(update_fields=["metadata"])
+        self.assertEqual(set(self.anime.facets.filter(kind="genre").values_list("key", flat=True)), {"로맨스"})
+
+    def test_filters_media_conditions(self):
+        self.assertEqual(self.titles({"field": "genre", "values": ["SF"]}), ["anilist", "tmdb"])
+        self.assertEqual(self.titles({"field": "genre", "values": ["슈팅", "판타지"]}), ["igdb", "tmdb"])
+        self.assertEqual(self.titles({"field": "release_status", "values": ["ongoing"]}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "format", "values": ["TV"]}, {"field": "season", "values": ["SPRING"]}), ["anilist"])
+        self.assertEqual(self.titles({"field": "average_score", "min": 8}), ["anilist", "igdb"])
+        self.assertEqual(self.titles({"field": "duration", "min": 30}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "platform", "values": ["PlayStation 5"]}), ["igdb"])
+        self.assertEqual(self.titles({"field": "studio", "values": ["MAPPA"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
+
+    def test_options_list_library_values_with_counts(self):
+        other = get_user_model().objects.create_user(username="smart-media-other")
+        media = MediaItem.objects.create(media_type="movie", title="Other", metadata={"raw": {}})
+        TrackingEntry.objects.create(user=other, media=media)
+        options = self.client.get("/api/media/lists/smart-options").json()
+        self.assertEqual(options["genre"][:2], [{"value": "SF", "count": 2}, {"value": "드라마", "count": 2}])
+        self.assertIn({"value": "TV", "count": 2}, options["format"])
+        self.assertEqual(options["platform"], [{"value": "PlayStation 5", "count": 1}])
+        self.assertEqual(options["source"], [{"value": "MANGA", "count": 1}])
+
+    def test_rejects_unknown_static_values_and_oversized_values(self):
+        for condition in (
+            {"field": "release_status", "values": ["airing"]},
+            {"field": "season", "values": ["spring"]},
+            {"field": "genre", "values": [" "]},
+            {"field": "genre", "values": ["x" * 161]},
+            {"field": "genre", "values": [f"g{index}" for index in range(51)]},
+            {"field": "genre", "values": ["드라마", 3]},
+            {"field": "duration", "min": 0},
+        ):
+            with self.subTest(condition=condition), self.assertRaises(SmartListRuleError):
+                validate_rules(rules(condition))
+
+
+class SmartListApiTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="smart-api")
+        self.client.force_login(self.user)
+        for index, (title, status) in enumerate((("Done", "completed"), ("Later", "planned")), start=1):
+            media = MediaItem.objects.create(
+                media_type="movie",
+                title=title,
+                poster_url=f"https://images.example.com/{index}.jpg",
+            )
+            TrackingEntry.objects.create(user=self.user, media=media, status=status)
+        self.completed = rules({"field": "status", "values": ["completed"]})
+
+    def send(self, method, path, body=None):
+        return getattr(self.client, method)(path, data=json.dumps(body or {}), content_type="application/json")
+
+    def create_smart(self, rule_set=None):
+        created = self.send("post", "/api/media/lists", {"title": "완료한 작품", "kind": "smart"})
+        self.assertEqual(created.status_code, 200, created.content)
+        self.assertEqual(created.json()["rules"], rules())
+        response = self.send("put", f"/api/media/lists/{created.json()['id']}/rules", {"rules": rule_set or self.completed})
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def test_create_detail_and_summary_follow_rules(self):
+        created = self.create_smart()
+        self.assertEqual((created["kind"], created["rules"], created["item_count"]), ("smart", self.completed, 1))
+        self.assertEqual([item["title"] for item in created["items"]], ["Done"])
+
+        TrackingEntry.objects.filter(media__title="Later").update(status="completed")
+        summary = self.client.get("/api/media/lists").json()[0]
+        self.assertEqual((summary["kind"], summary["item_count"]), ("smart", 2))
+        self.assertTrue(summary["cover_url"])
+        detail = self.client.get(f"/api/media/lists/{created['id']}").json()
+        self.assertEqual(len(detail["items"]), 2)
+
+    def test_manual_lists_report_kind_without_rules(self):
+        created = self.send("post", "/api/media/lists", {"title": "수동"}).json()
+        self.assertEqual((created["kind"], created["rules"]), ("manual", None))
+        self.assertEqual(MediaList.objects.get(pk=created["id"]).rules, {})
+
+    def test_rules_update_keeps_title_and_kind(self):
+        created = self.create_smart()
+        MediaList.objects.filter(pk=created["id"]).update(title="다른 탭에서 바꾼 제목")
+        planned = rules({"field": "status", "values": ["planned"]})
+        response = self.send("put", f"/api/media/lists/{created['id']}/rules", {"rules": planned})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["title"], "다른 탭에서 바꾼 제목")
+        self.assertEqual([item["title"] for item in response.json()["items"]], ["Later"])
+
+        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}", {"title": "계획", "kind": "manual"}).status_code, 400)
+        invalid = {"rules": {"conditions": [{"field": "status", "values": []}]}}
+        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
+        manual = self.send("post", "/api/media/lists", {"title": "수동"}).json()
+        self.assertEqual(self.send("put", f"/api/media/lists/{manual['id']}/rules", {"rules": planned}).status_code, 400)
+
+    def test_items_and_sharing_are_rejected(self):
+        list_id = self.create_smart()["id"]
+        media_id = MediaItem.objects.get(title="Later").id
+        self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/items/{media_id}").status_code, 400)
+        self.assertEqual(self.send("put", f"/api/media/lists/{list_id}/items", {"media_ids": []}).status_code, 400)
+        self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/share").status_code, 400)
+        self.assertFalse(MediaList.objects.get(pk=list_id).items.exists())
+
+    def test_preview_counts_matches(self):
+        response = self.send("post", "/api/media/lists/preview", {"rules": rules()})
+        self.assertEqual(response.json(), {"count": 2})
+        response = self.send("post", "/api/media/lists/preview", {"rules": self.completed})
+        self.assertEqual(response.json(), {"count": 1})
+        self.assertEqual(self.send("post", "/api/media/lists/preview", {"rules": {"sort": "x"}}).status_code, 400)
+
+    def test_smart_to_manual_keeps_current_results(self):
+        list_id = self.create_smart()["id"]
+        response = self.send("post", f"/api/media/lists/{list_id}/kind", {"kind": "manual"})
+        self.assertEqual(response.status_code, 200, response.content)
+        payload = response.json()
+        self.assertEqual((payload["kind"], payload["rules"]), ("manual", None))
+        self.assertEqual([item["title"] for item in payload["items"]], ["Done"])
+        TrackingEntry.objects.filter(media__title="Later").update(status="completed")
+        self.assertEqual(len(self.client.get(f"/api/media/lists/{list_id}").json()["items"]), 1)
+
+    def test_manual_to_smart_drops_items_and_sharing(self):
+        created = self.send("post", "/api/media/lists", {"title": "수동"}).json()
+        media = MediaItem.objects.get(title="Later")
+        self.send("post", f"/api/media/lists/{created['id']}/items/{media.id}")
+        self.send("post", f"/api/media/lists/{created['id']}/share")
+        response = self.send("post", f"/api/media/lists/{created['id']}/kind", {"kind": "smart"})
+        payload = response.json()
+        self.assertEqual((payload["kind"], payload["rules"], payload["share_path"]), ("smart", rules(), ""))
+        self.assertEqual(len(payload["items"]), 2)
+        self.assertFalse(MediaList.objects.get(pk=created["id"]).items.exists())
+
+    def test_value_count_limit_is_inclusive(self):
+        genres = [f"g{index}" for index in range(50)]
+        self.assertEqual(validate_rules(rules({"field": "genre", "values": genres}))["conditions"][0]["values"], genres)
+        response = self.send("post", "/api/media/lists/preview", {"rules": rules({"field": "status", "values": []})})
+        self.assertEqual(response.status_code, 400)
+        response = self.send("post", "/api/media/lists/preview", {"rules": {"conditions": [{"field": []}]}})
+        self.assertEqual(response.status_code, 400)
+
+    def test_restoring_a_smart_backup_over_a_shared_manual_list_clears_items_and_link(self):
+        manual = self.send("post", "/api/media/lists", {"title": "공유 중"}).json()
+        media = MediaItem.objects.get(title="Later")
+        self.send("post", f"/api/media/lists/{manual['id']}/items/{media.id}")
+        token = self.send("post", f"/api/media/lists/{manual['id']}/share").json()["share_path"].rsplit("/", 1)[1]
+        backup_id = str(MediaList.objects.get(pk=manual["id"]).backup_id)
+        payload = json.loads(self.client.get("/api/auth/data/export").content)
+        payload["lists"] = [{**payload["lists"][0], "backup_id": backup_id, "kind": "smart", "rules": self.completed}]
+
+        import_user_data(self.user, payload, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+
+        restored = MediaList.objects.get(pk=manual["id"])
+        self.assertEqual((restored.kind, restored.rules, restored.share_token), ("smart", self.completed, None))
+        self.assertFalse(restored.items.exists())
+        self.assertEqual(self.client.get(f"/api/shared-lists/{token}").status_code, 404)
+
+    def test_stale_share_token_does_not_expose_a_smart_list(self):
+        list_id = self.create_smart()["id"]
+        token = uuid.uuid4()
+        MediaList.objects.filter(pk=list_id).update(share_token=token)
+        self.assertEqual(self.client.get(f"/api/shared-lists/{token}").status_code, 404)
+
+    def test_backup_round_trip_keeps_rules(self):
+        self.create_smart()
+        payload = json.loads(self.client.get("/api/auth/data/export").content)
+        exported = payload["lists"][0]
+        self.assertEqual((exported["kind"], exported["rules"], exported["items"]), ("smart", self.completed, []))
+
+        restored_user = get_user_model().objects.create_user(username="smart-restore")
+        import_user_data(
+            restored_user,
+            payload,
+            validate_home_sections=lambda value: value,
+            validate_avatar=lambda value: value,
+        )
+        restored = MediaList.objects.get(user=restored_user)
+        self.assertEqual((restored.kind, restored.rules), ("smart", self.completed))
+
+        payload["lists"][0]["rules"] = {"conditions": [{"field": "status", "values": []}]}
+        with self.assertRaises(HttpError):
+            validate_backup_document(payload)
