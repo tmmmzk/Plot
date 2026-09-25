@@ -603,62 +603,65 @@ button.listCoverCard.hasCover:hover::after {
   list-style: none;
 }
 
-/* Badges grow and collapse through a 1fr/0fr grid track so neighbours slide instead of jumping. */
+/* Badges transition width, opacity and scale; SmartListRuleSummary only sets the start and end widths.
+   The label keeps the padding so a badge can collapse all the way to zero width. */
 .smartRuleSummary li {
-  display: inline-grid;
-  grid-template-columns: 1fr;
-  align-items: center;
-  min-height: 30px;
+  display: inline-flex;
+  min-width: 0;
   max-width: 100%;
-  padding: 0 12px;
+  overflow: hidden;
   border-radius: 10px;
   background: var(--control);
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 600;
+  transition:
+    width var(--motion-control) var(--ease-ui),
+    opacity var(--motion-control) var(--ease-ui),
+    transform var(--motion-control) var(--ease-ui),
+    margin-right var(--motion-control) var(--ease-ui);
 }
 
-/* Only badges added while the screen is open animate in; those present on first render just appear. */
-.smartRuleSummary li.isEntering {
-  animation: smartRuleBadgeIn 200ms var(--ease-ui) backwards;
+/* Collapsed badges give back the flex gap so neighbours close up completely. */
+.smartRuleSummary li[data-hidden] {
+  margin-right: calc(var(--space-1) * -1);
+  opacity: 0;
+  transform: scale(0.94);
 }
 
 .smartRuleSummary li > span {
+  display: flex;
+  align-items: center;
   min-width: 0;
+  min-height: 30px;
+  padding: 0 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* While the width animates the label keeps its own width and is clipped, never ellipsized mid-way. */
+.smartRuleSummary li[data-animating] > span {
+  flex-shrink: 0;
+  text-overflow: clip;
+}
+
+/* A leaving badge fades out first, then the gap closes with a decelerating ease so the badges
+   behind it settle into place instead of sliding over at a constant pace. */
 .smartRuleSummary li.isLeaving {
   pointer-events: none;
-  animation: smartRuleBadgeOut 180ms var(--ease-ui) forwards;
-}
-
-@keyframes smartRuleBadgeIn {
-  from {
-    grid-template-columns: 0fr;
-    padding-inline: 0;
-    margin-right: calc(var(--space-1) * -1);
-    opacity: 0;
-    transform: scale(0.92);
-  }
-}
-
-@keyframes smartRuleBadgeOut {
-  to {
-    grid-template-columns: 0fr;
-    padding-inline: 0;
-    margin-right: calc(var(--space-1) * -1);
-    opacity: 0;
-    transform: scale(0.92);
-  }
+  transition:
+    opacity var(--motion-hover) var(--ease-exit),
+    transform var(--motion-hover) var(--ease-exit),
+    width var(--motion-control) var(--ease-ui) calc(var(--motion-hover) / 2),
+    margin-right var(--motion-control) var(--ease-ui) calc(var(--motion-hover) / 2);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .smartRuleSummary li.isEntering,
+  .smartRuleSummary li,
   .smartRuleSummary li.isLeaving {
-    animation-duration: 1ms;
+    transition-delay: 0s;
+    transition-duration: 1ms;
   }
 }
 
@@ -677,6 +680,5 @@ button.listCoverCard.hasCover:hover::after {
 
   .smartRuleToolbar .smartRuleSummary li {
     flex-shrink: 0;
-    white-space: nowrap;
   }
 }
