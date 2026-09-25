@@ -1,10 +1,8 @@
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, OverflowText, Switch } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { ActionButton, FormField, Notice, OverflowText, Switch, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { LibrarySummary } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
@@ -71,7 +69,6 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
   mediaOptions: LibrarySummary[];
   setDraft: (update: (current: ScheduleDraft) => ScheduleDraft) => void;
 }) {
-  const availableMedia = mediaOptions.filter((item) => !draft.excludedMediaIds.includes(item.media_id));
   return <div className="notificationScheduleFields">
     <div className="notificationTimingFields">
       <FormField label="알림 방식">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as ScheduleDraft["deliveryMode"] }))} value={draft.deliveryMode}>
@@ -83,24 +80,20 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
     </div>
     <details className="notificationExceptions" open={draft.excludedMediaIds.length > 0}>
       <summary>제외 작품{draft.excludedMediaIds.length > 0 && <span>{draft.excludedMediaIds.length}</span>}</summary>
-      <div className="notificationExceptionBody">
-        <select aria-label="제외 작품 추가" className="formControl" disabled={!availableMedia.length} onChange={(event) => {
-          const mediaId = Number(event.target.value);
-          if (mediaId) setDraft((current) => ({ ...current, excludedMediaIds: [...current.excludedMediaIds, mediaId] }));
-          event.target.value = "";
-        }} value="">
-          <option value="">{availableMedia.length ? "알림을 받지 않을 작품 추가…" : "더 추가할 작품이 없습니다"}</option>
-          {availableMedia.map((item) => <option key={item.media_id} value={item.media_id}>{item.title} · {mediaTypeLabels[item.media_type as NotificationMediaType]}</option>)}
-        </select>
-        {draft.excludedMediaIds.length > 0 && <div className="notificationExcludedList">
-          {draft.excludedMediaIds.map((mediaId) => {
-            const item = mediaOptions.find((candidate) => candidate.media_id === mediaId);
-            return <button key={mediaId} onClick={() => setDraft((current) => ({ ...current, excludedMediaIds: current.excludedMediaIds.filter((id) => id !== mediaId) }))} type="button">
-              <span>{item?.title ?? `작품 ${mediaId}`}</span><FontAwesomeIcon icon={faXmark} />
-            </button>;
-          })}
-        </div>}
-      </div>
+      <TokenSelect
+        ariaLabel="제외 작품 추가"
+        className="notificationExceptionBody"
+        emptyLabel="더 추가할 작품이 없습니다"
+        missingLabel={(mediaId) => `작품 ${mediaId}`}
+        options={mediaOptions.map((item) => ({
+          label: item.title,
+          value: item.media_id,
+          detail: mediaTypeLabels[item.media_type as NotificationMediaType]
+        }))}
+        placeholder="알림을 받지 않을 작품 추가…"
+        values={draft.excludedMediaIds}
+        onChange={(excludedMediaIds) => setDraft((current) => ({ ...current, excludedMediaIds }))}
+      />
     </details>
   </div>;
 }

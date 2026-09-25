@@ -213,29 +213,8 @@
   padding: 0 var(--space-2) var(--space-2);
 }
 
-.notificationExcludedList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-half);
-}
-
-.notificationExcludedList button {
-  display: inline-flex;
-  min-height: var(--button-height-compact);
-  align-items: center;
-  gap: var(--space-half);
-  padding: 0 var(--button-padding-inline-compact);
-  border: 0;
-  border-radius: var(--button-radius-compact);
+.notificationExceptions .tokenSelectValues button {
   background: var(--control-raised);
-  color: var(--text);
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.notificationExcludedList button:hover {
-  background: var(--control-focus);
 }
 
 .notificationDialogActions,

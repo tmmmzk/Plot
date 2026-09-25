@@ -7,6 +7,7 @@ export { Notice } from "./Notice";
 export { OverflowText } from "./OverflowText";
 export { PageHeading } from "./PageHeading";
 export { PasswordField } from "./PasswordField";
+export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
 export {
@@ -24,4 +25,6 @@ export {
   StructureSkeleton
 } from "./Skeleton";
 export { Switch } from "./Switch";
+export { ToggleChipGroup } from "./ToggleChipGroup";
+export { TokenSelect, type TokenSelectOption } from "./TokenSelect";
 export { Tooltip } from "./Tooltip";
