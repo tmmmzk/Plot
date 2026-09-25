@@ -54,6 +54,13 @@ class MediaSummaryFieldTests(TestCase):
         media.refresh_from_db()
         self.assertEqual(media.media_status, "FINISHED")
 
+    def test_saving_fields_that_feed_derived_values_resyncs_them(self):
+        media = anilist_media("1", source="MANGA")
+        self.assertEqual(MediaItem.objects.get(pk=media.pk).source, "MANGA")
+        media.primary_provider = "tmdb"
+        media.save(update_fields=["primary_provider"])
+        self.assertEqual(MediaItem.objects.get(pk=media.pk).source, "")
+
     def test_detail_refresh_updates_summary_columns(self):
         media = anilist_media("1")
         update_media_from_detail(media, {"status": "FINISHED", "duration": 25})
@@ -124,7 +131,7 @@ class MediaSummaryQueryTests(TestCase):
 
 class MediaSummaryMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0028_remove_calendarsubscription_rotated_at")
-    migrate_to = ("media", "0029_mediaitem_summary_fields")
+    migrate_to = ("media", "0029_smart_lists")
 
     def setUp(self):
         super().setUp()
@@ -138,7 +145,7 @@ class MediaSummaryMigrationTests(TransactionTestCase):
             slug="migrated",
             primary_provider="tmdb",
             primary_provider_id="1429",
-            metadata={"raw": {"genres": [{"id": 16}], "status": "Ended", "episode_run_time": [24]}},
+            metadata={"raw": {"genres": [{"id": 16, "name": "Sci-Fi & Fantasy"}], "status": "Ended", "episode_run_time": [24]}},
         ).id
         executor = MigrationExecutor(connection)
         executor.migrate([self.migrate_to])
@@ -152,6 +159,8 @@ class MediaSummaryMigrationTests(TransactionTestCase):
     def test_existing_media_receive_summary_columns(self):
         media = self.apps.get_model("media", "MediaItem").objects.get(pk=self.media_id)
         self.assertEqual(
-            (media.library_category, media.media_status, media.duration_minutes),
-            ("anime", "Ended", 24),
+            (media.library_category, media.media_status, media.release_status, media.duration_minutes),
+            ("anime", "Ended", "finished", 24),
         )
+        facets = self.apps.get_model("media", "MediaFacet").objects.filter(media_id=self.media_id)
+        self.assertEqual(set(facets.values_list("kind", "key")), {("genre", "SF"), ("genre", "판타지")})

@@ -1,10 +1,10 @@
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils.text import slugify
 
-from apps.media.media_summary import SUMMARY_FIELDS, summary_values
+from apps.media.media_summary import SUMMARY_FIELDS, derived_values, replace_facets
 
 
 def next_media_slug(instance: "MediaItem") -> str:
@@ -68,6 +68,11 @@ class MediaItem(models.Model):
     media_status = models.CharField(max_length=80, blank=True)
     release_date = models.CharField(max_length=80, blank=True)
     duration_minutes = models.PositiveIntegerField(null=True, blank=True)
+    media_format = models.CharField(max_length=80, blank=True)
+    release_status = models.CharField(max_length=20, blank=True)
+    source = models.CharField(max_length=40, blank=True)
+    season = models.CharField(max_length=10, blank=True)
+    average_score = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -91,16 +96,43 @@ class MediaItem(models.Model):
     def __str__(self) -> str:
         return self.title
 
+    # Summary columns and facets are derived from these fields.
+    DERIVED_FROM = frozenset({"metadata", "primary_provider", "media_type"})
+
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = next_media_slug(self)
         update_fields = kwargs.get("update_fields")
-        if update_fields is None or "metadata" in update_fields:
-            for field, value in summary_values(self.primary_provider, self.media_type, self.metadata).items():
-                setattr(self, field, value)
-            if update_fields is not None:
-                kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
-        return super().save(*args, **kwargs)
+        if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
+            return super().save(*args, **kwargs)
+        values, facets = derived_values(self.primary_provider, self.media_type, self.metadata)
+        for field, value in values.items():
+            setattr(self, field, value)
+        if update_fields is not None:
+            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            replace_facets(MediaFacet, {self.pk: facets})
+
+
+class MediaFacet(models.Model):
+    """Multi-valued media attributes derived from metadata so smart lists can filter in SQL."""
+
+    class Kind(models.TextChoices):
+        GENRE = "genre", "Genre"
+        STUDIO = "studio", "Studio"
+        CREATOR = "creator", "Creator"
+        PLATFORM = "platform", "Platform"
+
+    media = models.ForeignKey(MediaItem, related_name="facets", on_delete=models.CASCADE)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    key = models.CharField(max_length=160)
+
+    class Meta:
+        indexes = [models.Index(fields=["kind", "key"], name="media_facet_kind_key_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["media", "kind", "key"], name="unique_media_facet"),
+        ]
 
 
 class UserMediaArtwork(models.Model):
@@ -320,6 +352,10 @@ class TrackingEntry(models.Model):
 
 
 class MediaList(models.Model):
+    class Kind(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SMART = "smart", "Smart"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         related_name="media_lists",
@@ -327,6 +363,9 @@ class MediaList(models.Model):
     )
     title = models.CharField(max_length=160)
     description = models.TextField(blank=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.MANUAL)
+    # Validated by apps.media.smart_lists; empty for manual lists.
+    rules = models.JSONField(default=dict, blank=True)
     backup_id = models.UUIDField(default=uuid.uuid4, editable=False)
     cover_revision = models.CharField(max_length=20, blank=True)
     cover_focus_x = models.FloatField(default=0.5)
