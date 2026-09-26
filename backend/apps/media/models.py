@@ -135,14 +135,21 @@ class MediaFacet(models.Model):
         ]
 
     @classmethod
-    def replace(cls, facets_by_media: dict[int, set[tuple[str, str]]]) -> None:
-        """Make each media's stored (kind, key) facets match the given sets, touching only the differences."""
+    def replace(cls, facets_by_media: dict[int, set[tuple[str, str]]]) -> set[int]:
+        """Make each media's stored (kind, key) facets match the given sets, touching only the differences.
+
+        Returns the ids of the media whose facets changed.
+        """
         current: dict[int, set[tuple[str, str]]] = {media_id: set() for media_id in facets_by_media}
         for media_id, kind, key in cls.objects.filter(media_id__in=facets_by_media).values_list("media_id", "kind", "key"):
             current[media_id].add((kind, key))
         removed = models.Q()
         created = []
+        changed = set()
         for media_id, facets in facets_by_media.items():
+            if facets == current[media_id]:
+                continue
+            changed.add(media_id)
             for kind, key in current[media_id] - facets:
                 removed |= models.Q(media_id=media_id, kind=kind, key=key)
             created.extend(cls(media_id=media_id, kind=kind, key=key) for kind, key in facets - current[media_id])
@@ -150,6 +157,13 @@ class MediaFacet(models.Model):
             cls.objects.filter(removed).delete()
         if created:
             cls.objects.bulk_create(created, ignore_conflicts=True)
+        return changed
+
+
+class MediaSummaryState(models.Model):
+    """One row: the MEDIA_SUMMARY_VERSION that stored summary columns and facets were computed with."""
+
+    version = models.PositiveIntegerField(default=0)
 
 
 class UserMediaArtwork(models.Model):

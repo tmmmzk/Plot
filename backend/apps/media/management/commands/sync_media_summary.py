@@ -1,8 +1,8 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.media.media_summary import SUMMARY_FIELDS, derived_values
-from apps.media.models import MediaFacet, MediaItem
+from apps.media.media_summary import MEDIA_SUMMARY_VERSION, SUMMARY_FIELDS, derived_values
+from apps.media.models import MediaFacet, MediaItem, MediaSummaryState
 
 BATCH_SIZE = 200
 
@@ -10,7 +10,18 @@ BATCH_SIZE = 200
 class Command(BaseCommand):
     help = "Recompute media summary columns and facets from stored provider metadata."
 
-    def handle(self, *args, **options):
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--if-outdated",
+            action="store_true",
+            help="Only run when the stored summaries were computed with an older MEDIA_SUMMARY_VERSION.",
+        )
+
+    def handle(self, *args, if_outdated=False, **options):
+        state, _ = MediaSummaryState.objects.get_or_create(pk=1)
+        if if_outdated and state.version == MEDIA_SUMMARY_VERSION:
+            self.stdout.write(f"Media summaries are up to date (version {MEDIA_SUMMARY_VERSION})")
+            return
         updated = 0
         last_id = 0
         while True:
@@ -35,7 +46,7 @@ class Command(BaseCommand):
                         changed.append(media)
                 if changed:
                     MediaItem.objects.bulk_update(changed, SUMMARY_FIELDS)
-                MediaFacet.replace(facets_by_media)
-                updated += len(changed)
+                updated += len({media.pk for media in changed} | MediaFacet.replace(facets_by_media))
                 last_id = batch[-1].pk
-        self.stdout.write(self.style.SUCCESS(f"Updated {updated} media summaries"))
+        MediaSummaryState.objects.filter(pk=1).update(version=MEDIA_SUMMARY_VERSION)
+        self.stdout.write(self.style.SUCCESS(f"Updated {updated} media summaries (version {MEDIA_SUMMARY_VERSION})"))

@@ -10,9 +10,9 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 
-from .media_summary import derived_values
+from .media_summary import MEDIA_SUMMARY_VERSION, derived_values
 from .metadata import update_media_from_detail
-from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, MediaSummaryState, TrackingEntry
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
 
@@ -94,6 +94,7 @@ class MediaSummaryFieldTests(TestCase):
         media.refresh_from_db()
         self.assertEqual(media.media_status, "RELEASING")
         self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+        self.assertEqual(MediaSummaryState.objects.get().version, 0)
 
     def test_sync_command_repairs_all_batches(self):
         media_ids = [anilist_media(str(index)).pk for index in range(3)]
@@ -103,6 +104,34 @@ class MediaSummaryFieldTests(TestCase):
             call_command("sync_media_summary", stdout=output)
         self.assertEqual(MediaItem.objects.filter(pk__in=media_ids, media_status="RELEASING").count(), 3)
         self.assertIn("Updated 3 media summaries", output.getvalue())
+
+    def test_sync_command_counts_media_whose_facets_changed(self):
+        media = anilist_media("1", genres=["Drama"])
+        media.facets.all().delete()
+        output = StringIO()
+        call_command("sync_media_summary", stdout=output)
+        self.assertIn("Updated 1 media summaries", output.getvalue())
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+
+    def test_if_outdated_runs_once_per_summary_version(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
+        call_command("sync_media_summary", "--if-outdated", stdout=StringIO())
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "RELEASING")
+        self.assertEqual(MediaSummaryState.objects.get().version, MEDIA_SUMMARY_VERSION)
+
+        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
+        output = StringIO()
+        call_command("sync_media_summary", "--if-outdated", stdout=output)
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "STALE")
+        self.assertIn("up to date", output.getvalue())
+
+        MediaSummaryState.objects.update(version=MEDIA_SUMMARY_VERSION - 1)
+        call_command("sync_media_summary", "--if-outdated", stdout=StringIO())
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "RELEASING")
 
 
 class MediaSummarySyncConcurrencyTests(TransactionTestCase):
