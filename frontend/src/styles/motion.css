@@ -74,7 +74,7 @@
   }
 }
 
-/* A new stage fades its content in place; the panel and its header stay still. */
+/* A new stage fades its content without replaying the panel's entry animation. */
 .dialogPanel.stageTransitioning > :not(.dialogHeader) {
   animation: dialogStageReveal var(--motion-control) var(--ease-ui) both;
 }

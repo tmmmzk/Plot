@@ -13,21 +13,6 @@ const CONFIRM_LEAVE_MS = 180;
 /** `discarded` keeps the discard question on screen while the dialog itself leaves. */
 type DiscardState = "idle" | "asking" | "discarded";
 
-/**
- * Keeps a new stage's panel at the top edge the last stage had, so a taller or shorter stage grows
- * or shrinks downward instead of re-centering and shaking the header. Stays inside the backdrop.
- */
-function holdStageTop(panel: HTMLElement, top: number) {
-  panel.style.translate = "";
-  const backdrop = panel.parentElement;
-  if (!backdrop) return 0;
-  const { paddingBottom, paddingTop } = getComputedStyle(backdrop);
-  const lowest = Math.max(backdrop.clientHeight - parseFloat(paddingBottom) - panel.offsetHeight, parseFloat(paddingTop));
-  const offset = Math.round(Math.min(Math.max(top, parseFloat(paddingTop)), lowest) - panel.offsetTop);
-  if (offset) panel.style.translate = `0 ${offset}px`;
-  return offset;
-}
-
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
   const firstField = panel.querySelector<HTMLElement>([
@@ -79,14 +64,6 @@ export function DialogFrame({
   const [discard, setDiscard] = useState<DiscardState>("idle");
   const panelRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
-  // Read before React applies the next stage, so the new stage can start from the same top edge.
-  const stageOffsetRef = useRef(0);
-  const stageTopRef = useRef<number | null>(null);
-  // Where a stage change pinned the top edge; a later viewport resize fits it again.
-  const heldTopRef = useRef<number | null>(null);
-  if (title !== previousTitleRef.current && panelRef.current) {
-    stageTopRef.current = panelRef.current.offsetTop + stageOffsetRef.current;
-  }
   const leaving = presence.leaving !== null;
 
   const discardAndClose = useCallback(() => {
@@ -158,20 +135,6 @@ export function DialogFrame({
     trapOverlayTab(panel, event);
   }, [requestClose]);
 
-  // Rotating a phone or opening its keyboard shrinks the viewport after the top was pinned.
-  useEffect(() => {
-    const refit = () => {
-      const panel = panelRef.current;
-      if (panel && heldTopRef.current !== null) stageOffsetRef.current = holdStageTop(panel, heldTopRef.current);
-    };
-    window.addEventListener("resize", refit);
-    window.visualViewport?.addEventListener("resize", refit);
-    return () => {
-      window.removeEventListener("resize", refit);
-      window.visualViewport?.removeEventListener("resize", refit);
-    };
-  }, []);
-
   // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
     if (panelRef.current) focusDialogStart(panelRef.current);
@@ -198,10 +161,6 @@ export function DialogFrame({
     const changed = previousTitleRef.current !== title;
     previousTitleRef.current = title;
     if (!changed || !panel) return;
-    if (stageTopRef.current !== null) {
-      stageOffsetRef.current = holdStageTop(panel, stageTopRef.current);
-      heldTopRef.current = panel.offsetTop + stageOffsetRef.current;
-    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
     panel.classList.remove("stageTransitioning");
