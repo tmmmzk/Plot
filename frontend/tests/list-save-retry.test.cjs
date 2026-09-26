@@ -67,7 +67,7 @@ test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재�
   }
 });
 
-test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이동한다', async () => {
+test('리스트 생성과 삭제는 성공하면 다이얼로그를 닫고 바로 화면을 이동한다', async () => {
   const keys = loadSource('src/lib/queryKeys.ts');
   const ordered = loadSource('src/lib/orderedSave.ts');
   const listCache = loadSource('src/lib/listCache.ts', {}, { './queryKeys': keys });
@@ -96,6 +96,7 @@ test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이�
     '../../components/dialog/DialogFrame': {
       DialogFrame: (props) => React.createElement('delete-dialog', props, props.children)
     },
+    '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children ?? null },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': {
       ActionButton: 'button', LoadingSpinner: 'span', Notice: 'div', PageHeading: 'h1'
@@ -140,11 +141,9 @@ test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이�
     createRenderer.root.findByType('list-metadata-dialog').props.onSave({ title: created.title, description: '' }, { kind: 'keep' });
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.deepEqual(createNavigations, []);
-  const createDialog = createRenderer.root.findByType('list-metadata-dialog');
-  assert.equal(createDialog.props.dismiss, true);
-  await act(async () => createDialog.props.onClose());
+  // The screen remounts for the new list, so the dialog leaves without its exit motion.
   assert.deepEqual(createNavigations, [created.id]);
+  assert.equal(createRenderer.root.findAllByType('list-metadata-dialog').length, 0);
   await act(async () => createRenderer.unmount());
   createClient.clear();
 
@@ -158,11 +157,8 @@ test('리스트 생성과 삭제는 다이얼로그가 닫힌 뒤 화면을 이�
     deleteRenderer.root.findByProps({ id: 'confirm-delete' }).props.onClick();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.deepEqual(deleteNavigations, []);
-  const deleteDialog = deleteRenderer.root.findByType('delete-dialog');
-  assert.equal(deleteDialog.props.dismiss, true);
-  await act(async () => deleteDialog.props.onClose());
   assert.deepEqual(deleteNavigations, [undefined]);
+  assert.equal(deleteRenderer.root.findAllByType('delete-dialog').length, 0);
   await act(async () => deleteRenderer.unmount());
   deleteClient.clear();
 });

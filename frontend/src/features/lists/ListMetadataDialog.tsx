@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
@@ -13,12 +13,7 @@ import {
   type ArtworkFocus
 } from "../../lib/artwork";
 import type { MediaList, MediaListKind, MediaListWrite } from "../../types/lists";
-
-export type ListCoverUpdate =
-  | { kind: "keep" }
-  | { kind: "remove" }
-  | { kind: "replace"; file: File; focus: ArtworkFocus }
-  | { kind: "focus"; focus: ArtworkFocus };
+import { describeUnsavedListMetadata, type ListCoverUpdate, listMetadataFieldNames, unsavedListMetadataFields } from "./listMetadataChanges";
 
 type ListCoverFocusTarget = { file?: File; imageUrl?: string; initialFocus: ArtworkFocus };
 
@@ -28,9 +23,9 @@ const kindCopy: Record<MediaListKind, { label: string; description: string }> = 
 };
 
 export function ListMetadataDialog({
+  baseline,
   convertError,
   convertPending = false,
-  dismiss,
   error,
   initial,
   onClose,
@@ -38,9 +33,10 @@ export function ListMetadataDialog({
   onSave,
   pending
 }: {
+  /** The last saved list when it differs from `initial`, as after a partial save. */
+  baseline?: MediaList;
   convertError?: string;
   convertPending?: boolean;
-  dismiss: boolean;
   error?: string;
   initial?: MediaList;
   onClose: () => void;
@@ -55,6 +51,11 @@ export function ListMetadataDialog({
   const busy = pending || convertPending;
   const otherKind: MediaListKind = kind === "smart" ? "manual" : "smart";
   const [focusTarget, setFocusTarget] = useState<ListCoverFocusTarget>();
+  // Tied to its target, so a focus reported for an earlier stage never counts for the next one.
+  const [focusDraft, setFocusDraft] = useState<{ target: ListCoverFocusTarget; focus: ArtworkFocus }>();
+  const reportFocusDraft = useCallback((focus: ArtworkFocus) => {
+    if (focusTarget) setFocusDraft({ target: focusTarget, focus });
+  }, [focusTarget]);
   const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
   const replacementPreviewUrl = useObjectUrl(coverUpdate.kind === "replace" ? coverUpdate.file : undefined);
@@ -102,21 +103,41 @@ export function ListMetadataDialog({
     || title !== initial.title
     || description !== initial.description
     || coverUpdate.kind !== "keep";
+  const movedCoverFocus = Boolean(focusTarget && focusDraft?.target === focusTarget && (
+    focusDraft.focus.x !== artworkFocusCoordinate(focusTarget.initialFocus.x)
+    || focusDraft.focus.y !== artworkFocusCoordinate(focusTarget.initialFocus.y)
+  ));
+  const unsavedFields = unsavedListMetadataFields(baseline ?? initial, {
+    title,
+    description,
+    cover: coverUpdate,
+    pendingCover: Boolean(focusTarget?.file) || movedCoverFocus
+  });
 
-  const convertDescription = otherKind === "manual"
+  const convertDescription = (otherKind === "manual"
     ? `지금 조건에 맞는 작품 ${initial?.item_count ?? 0}개가 순서 그대로 담기고 조건은 삭제됩니다. 이후에는 작품을 직접 추가하고 순서를 바꿀 수 있습니다.`
-    : `직접 담은 작품 ${initial?.item_count ?? 0}개가 리스트에서 빠지고, 조건에 맞는 작품이 자동으로 채워집니다.${initial?.share_path ? " 공유 링크도 해제됩니다." : ""}`;
+    : `직접 담은 작품 ${initial?.item_count ?? 0}개가 리스트에서 빠지고, 조건에 맞는 작품이 자동으로 채워집니다.${initial?.share_path ? " 공유 링크도 해제됩니다." : ""}`)
+    + (unsavedFields.length ? ` 저장하지 않은 ${listMetadataFieldNames(unsavedFields)} 변경은 반영되지 않습니다.` : "");
   const dialogTitle = focusTarget ? "표지 위치 조정" : confirmingConvert ? "리스트 종류 전환" : initial ? "리스트 수정" : "새 리스트";
   const back = focusTarget ? () => setFocusTarget(undefined) : confirmingConvert ? () => setConfirmingConvert(false) : undefined;
 
   return (
-    <DialogFrame dismiss={dismiss} className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={back} onClose={onClose} title={dialogTitle}>
+    <DialogFrame
+      className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"}
+      closeDisabled={busy}
+      dirty={unsavedFields.length > 0}
+      discardDescription={describeUnsavedListMetadata(unsavedFields, !initial)}
+      onBack={back}
+      onClose={onClose}
+      title={dialogTitle}
+    >
       {focusTarget ? <ArtworkFocusStage
         busy={false}
         file={focusTarget.file}
         imageUrl={focusTarget.imageUrl}
         initialFocus={focusTarget.initialFocus}
         onCancel={() => setFocusTarget(undefined)}
+        onFocusChange={reportFocusDraft}
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"

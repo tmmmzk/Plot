@@ -185,8 +185,7 @@ function RuleRow({ added, children, field, leaving, onLeft, scrollArea }: {
   );
 }
 
-export function SmartListRulesDialog({ dismiss, error, initialCount, initialRules, onClose, onSave, pending }: {
-  dismiss: boolean;
+export function SmartListRulesDialog({ error, initialCount, initialRules, onClose, onSave, pending }: {
   error?: string;
   initialCount: number;
   initialRules: SmartListRules;
@@ -204,6 +203,8 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   const preview = useSmartListCount(normalized, valid, initialCount);
   const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
   const changed = JSON.stringify(normalized) !== savedKey;
+  // Normalizing turns an invalid bound into null, so an invalid value counts as input to keep.
+  const dirty = changed || !valid;
   const usedFields = new Set(rules.conditions.map((condition) => condition.field));
   const availableGroups = smartListFieldGroups
     .map((group) => ({ ...group, fields: group.fields.filter((field) => !usedFields.has(field)) }))
@@ -217,7 +218,14 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   };
 
   return (
-    <DialogFrame dismiss={dismiss} className="smartRulesDialog" closeDisabled={pending} onClose={onClose} title="조건 편집">
+    <DialogFrame
+      className="smartRulesDialog"
+      closeDisabled={pending}
+      dirty={dirty}
+      discardDescription="조건 변경은 저장되지 않습니다."
+      onClose={onClose}
+      title="조건 편집"
+    >
       <form className="smartRuleForm" onSubmit={submit}>
         <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame" scrollRef={scrollRef}>
           {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
