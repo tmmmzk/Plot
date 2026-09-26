@@ -291,6 +291,68 @@ test('저장 중이거나 나가는 중인 다이얼로그는 닫기 요청을 �
   }
 }));
 
+function questionHarness() {
+  const { context, frame } = loadDialogModules();
+  const onClose = mock.fn();
+  const panels = [];
+  const nodeMock = { createNodeMock: element => element.type === 'section' ? panels[panels.push(fakePanel()) - 1] : null };
+  const presenceValue = { leaving: null, setBackdropClassName() {}, setBackdropRequest() {} };
+  const view = question => React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
+    React.createElement(frame.DialogFrame, { className: 'testDialog', onClose, question, title: '에피소드 추적' },
+      React.createElement('input', { value: '기록' })));
+  let renderer;
+  act(() => { renderer = create(view(null), nodeMock); });
+  const questionPanel = () => renderer.root.findAll(node => node.type === 'section' && node.props.role === 'alertdialog')[0];
+  return { renderer, view, onClose, panels, questionPanel };
+}
+
+const deleteQuestion = (overrides = {}) => ({
+  confirmLabel: '시청 기록 삭제', description: '시청 기록을 삭제합니다.', title: '시청 기록 삭제',
+  onCancel() {}, onConfirm() {}, ...overrides
+});
+
+test('다이얼로그가 묻는 질문은 위에 한 겹 뜨고, 질문이 사라지면 닫힘 모션 뒤에 치운다', withTimers(() => {
+  const { renderer, view, onClose, panels, questionPanel } = questionHarness();
+  act(() => renderer.update(view(deleteQuestion())));
+  assert.ok(questionPanel());
+  assert.equal(panels[0].inert, true, '질문이 떠 있는 동안 아래 다이얼로그는 입력을 막는다');
+  assert.equal(renderer.root.findAllByType('input').length, 1, '다이얼로그 내용은 그대로 남는다');
+  act(() => closeButton(renderer).props.onClick());
+  assert.equal(onClose.mock.callCount(), 0, '질문이 떠 있는 동안 다이얼로그를 닫지 않는다');
+
+  act(() => renderer.update(view(null)));
+  assert.match(backdrops(renderer)[0].props.className, /closing/);
+  assert.equal(panels[0].inert, false);
+  act(() => mock.timers.tick(180));
+  assert.equal(questionPanel(), undefined);
+}));
+
+test('실행 중인 질문은 Esc와 바깥 클릭으로 취소되지 않는다', withTimers(() => {
+  const { renderer, view, questionPanel } = questionHarness();
+  const onCancel = mock.fn();
+  act(() => renderer.update(view(deleteQuestion({ loading: true, onCancel }))));
+  act(() => questionPanel().props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
+  const backdrop = backdrops(renderer)[0];
+  act(() => backdrop.props.onMouseDown({ target: 1, currentTarget: 1, preventDefault() {} }));
+  assert.equal(onCancel.mock.callCount(), 0);
+
+  act(() => renderer.update(view(deleteQuestion({ onCancel }))));
+  act(() => questionPanel().props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
+  assert.equal(onCancel.mock.callCount(), 1);
+}));
+
+test('질문이 닫히는 중에 다시 물으면 새 질문을 마운트한다', withTimers(() => {
+  const { renderer, view, panels } = questionHarness();
+  act(() => renderer.update(view(deleteQuestion())));
+  act(() => renderer.update(view(null)));
+  act(() => mock.timers.tick(50));
+  act(() => renderer.update(view(deleteQuestion({ title: '활동 기록 삭제' }))));
+  assert.equal(panels.length, 3);
+  assert.equal(panels[2].focused, 1);
+  act(() => mock.timers.tick(180));
+  assert.equal(renderer.root.findAll(node => node.props.role === 'alertdialog').length, 1, '이전 질문의 타이머가 새 질문을 치우지 않는다');
+}));
+
 test('리스트 정보의 변경 여부는 마지막으로 저장된 값과 비교한다', () => {
   const changes = loadSource('src/features/lists/listMetadataChanges.ts');
   const { describeUnsavedListMetadata } = changes;

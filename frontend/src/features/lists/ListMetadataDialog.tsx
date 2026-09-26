@@ -3,7 +3,6 @@ import { type FormEvent, useCallback, useState } from "react";
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
-import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../components/ui";
 import {
@@ -118,8 +117,8 @@ export function ListMetadataDialog({
     ? `지금 조건에 맞는 작품 ${initial?.item_count ?? 0}개가 순서 그대로 담기고 조건은 삭제됩니다. 이후에는 작품을 직접 추가하고 순서를 바꿀 수 있습니다.`
     : `직접 담은 작품 ${initial?.item_count ?? 0}개가 리스트에서 빠지고, 조건에 맞는 작품이 자동으로 채워집니다.${initial?.share_path ? " 공유 링크도 해제됩니다." : ""}`)
     + (unsavedFields.length ? ` 저장하지 않은 ${listMetadataFieldNames(unsavedFields)} 변경은 반영되지 않습니다.` : "");
-  const dialogTitle = focusTarget ? "표지 위치 조정" : confirmingConvert ? "리스트 종류 전환" : initial ? "리스트 수정" : "새 리스트";
-  const back = focusTarget ? () => setFocusTarget(undefined) : confirmingConvert ? () => setConfirmingConvert(false) : undefined;
+  const dialogTitle = focusTarget ? "표지 위치 조정" : initial ? "리스트 수정" : "새 리스트";
+  const back = focusTarget ? () => setFocusTarget(undefined) : undefined;
 
   return (
     <DialogFrame
@@ -129,6 +128,17 @@ export function ListMetadataDialog({
       discardDescription={describeUnsavedListMetadata(unsavedFields, !initial)}
       onBack={back}
       onClose={onClose}
+      question={confirmingConvert ? {
+        confirmLabel: "전환",
+        confirmVariant: otherKind === "manual" ? "primary" : "danger",
+        description: convertDescription,
+        error: convertError,
+        loading: convertPending,
+        onCancel: () => setConfirmingConvert(false),
+        onConfirm: () => onConvert?.(otherKind),
+        subject: `${kindCopy[otherKind].label}로 전환`,
+        title: "리스트 종류 전환"
+      } : null}
       title={dialogTitle}
     >
       {focusTarget ? <ArtworkFocusStage
@@ -141,15 +151,6 @@ export function ListMetadataDialog({
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"
-      /> : confirmingConvert ? <DestructiveActionConfirm
-        confirmLabel="전환"
-        confirmVariant={otherKind === "manual" ? "primary" : "danger"}
-        description={convertDescription}
-        error={convertError}
-        loading={convertPending}
-        onCancel={() => setConfirmingConvert(false)}
-        onConfirm={() => onConvert?.(otherKind)}
-        subject={`${kindCopy[otherKind].label}로 전환`}
       /> : <form className="trackingForm listMetadataForm" onSubmit={submit}>
         {!initial && <SegmentedControl
           ariaLabel="리스트 종류"

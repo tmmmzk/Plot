@@ -2,7 +2,6 @@ import { faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { setListSharing } from "../../api/lists";
-import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, CopyableLinkField, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -46,23 +45,23 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
   };
 
   return <DialogFrame
-    backLabel="공유 설정으로 돌아가기"
-    className={`listShareDialog${confirmingStop ? " destructiveActionDialog" : ""}`}
+    className="listShareDialog"
     closeDisabled={mutation.isPending}
-    onBack={confirmingStop ? () => setConfirmingStop(false) : undefined}
     onClose={onClose}
-    title={confirmingStop ? "공유 중단" : "리스트 공유"}
+    question={confirmingStop ? {
+      confirmLabel: "공유 중단",
+      description: "기존 링크는 즉시 만료되며, 다시 공유해도 같은 링크를 사용할 수 없습니다.",
+      error: mutation.error?.message,
+      loading: mutation.isPending,
+      loadingLabel: "중단 중",
+      onCancel: () => setConfirmingStop(false),
+      onConfirm: () => mutation.mutate(false),
+      subject: list.title,
+      title: "공유 중단"
+    } : null}
+    title="리스트 공유"
   >
-    {confirmingStop ? <DestructiveActionConfirm
-      confirmLabel="공유 중단"
-      description="기존 링크는 즉시 만료되며, 다시 공유해도 같은 링크를 사용할 수 없습니다."
-      error={mutation.error?.message}
-      loading={mutation.isPending}
-      loadingLabel="중단 중"
-      onCancel={() => setConfirmingStop(false)}
-      onConfirm={() => mutation.mutate(false)}
-      subject={list.title}
-    /> : <div className="listShareContent" key={url ? "shared" : "private"}>
+    <div className="listShareContent" key={url ? "shared" : "private"}>
       <p className="settingsDescription listDescription">{url
         ? "링크를 가진 사람은 로그인 없이 이 리스트를 볼 수 있습니다."
         : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</p>
@@ -92,6 +91,6 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
           <ActionButton className="listShareTrailingAction" variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
         )}
       </div>
-    </div>}
+    </div>
   </DialogFrame>;
 }
