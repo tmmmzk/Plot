@@ -289,18 +289,23 @@ def national_library_creators(value: Any) -> list[str]:
     return names
 
 
-# YES24 credits read "이름[,이름] 역할[,역할]", joined by "/" and sometimes by ",", e.g.
+# YES24 credits read "이름[,이름] 역할[,역할]", joined by "/" (sometimes "|" or ","), e.g.
 # "후지모토 타츠키 글,그림", "헤르만 헤세 저/전영애 역" or "다나카 요시키 원작,미츠하라 카츠미 글,그림".
-# Like the NL statements, translators, supervisors and similar contributors are not creators.
-# Names that never get a role keep their full text.
+# Some put the role first ("글 김민성 / 그림 김현정"). Like the NL statements, translators,
+# supervisors, colorists and similar contributors are not creators. Names that never get a role keep
+# their full text. Roles were collected from about 2,000 YES24 author lines.
 YES24_CREATOR_ROLES = {
-    "저", "공저", "등저", "편저", "글", "등글", "그림", "글그림", "그림글", "글사진", "사진", "만화", "일러스트",
-    "원저", "원작", "원작동화", "각색", "편", "엮음", "편역", "평역", "편집", "편집자", "지음", "감독", "애니메이션제작",
+    "저", "공저", "등저", "편저", "역저", "글", "등글", "그림", "글그림", "그림글", "글사진", "사진", "만화", "작화",
+    "일러스트", "캐릭터", "스토리", "각본", "원저", "원작", "원작동화", "각색", "편", "공편", "엮음", "편역", "평역",
+    "편집", "편집자", "지음", "감독", "애니메이션제작",
 }
-YES24_OTHER_ROLES = {"역", "공역", "번역", "옮김", "역주", "감수", "해설", "해제", "주해", "도움말", "기획", "추천"}
+YES24_OTHER_ROLES = {
+    "역", "공역", "등역", "번역", "옮김", "역주", "감수", "해설", "해제", "주해", "도움말", "기획", "추천", "채색", "컬러",
+}
 _YES24_ROLES = YES24_CREATOR_ROLES | YES24_OTHER_ROLES
 _YES24_ROLE_PATTERN = "|".join(sorted(_YES24_ROLES, key=len, reverse=True))
 _YES24_CREDIT = re.compile(rf"^(?P<name>.+?)\s+(?P<role>{_YES24_ROLE_PATTERN})$")
+_YES24_LEADING_ROLES = re.compile(rf"^(?P<role>(?:{_YES24_ROLE_PATTERN})(?:\s+(?:{_YES24_ROLE_PATTERN}))*)\s+(?P<name>.+)$")
 # A few credits drop the space before the role ("조태정편저"); only these roles, and only after a
 # name long enough that the role cannot be the name's own last syllable.
 _YES24_JOINED_CREDIT = re.compile(r"^(?P<name>.{3,}?)(?P<role>편저|공저|등저|저)$")
@@ -315,7 +320,7 @@ def yes24_creators(value: Any) -> list[str]:
     if not isinstance(value, str):
         return []
     credits: list[tuple[list[str], set[str]]] = []
-    for group in clean_text(value).split("/"):
+    for group in re.split(r"[/|]", clean_text(value)):
         pending: list[str] = []
         closed = False
         for part in group.split(","):
@@ -323,9 +328,9 @@ def yes24_creators(value: Any) -> list[str]:
             if part in _YES24_ROLES and closed:
                 credits[-1][1].add(part)  # the "그림" of "글,그림"
                 continue
-            match = _YES24_CREDIT.match(part) or _YES24_JOINED_CREDIT.match(part)
+            match = _YES24_CREDIT.match(part) or _YES24_JOINED_CREDIT.match(part) or _YES24_LEADING_ROLES.match(part)
             if match:
-                credits.append(([*pending, match["name"]], {match["role"]}))
+                credits.append(([*pending, match["name"]], set(match["role"].split())))
                 pending, closed = [], True
             elif part and part not in _YES24_ROLES:
                 pending.append(part)
