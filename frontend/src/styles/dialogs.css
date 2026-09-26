@@ -74,6 +74,12 @@
   animation: dialogDismiss 180ms var(--ease-exit) both;
 }
 
+/* Leaving for another dialog: the backdrop stays and the next panel follows right after. */
+.dialogPanel.dialogSwapOut {
+  pointer-events: none;
+  animation: dialogDismiss 100ms var(--ease-exit) both;
+}
+
 .dialogHeader {
   display: flex;
   align-items: center;

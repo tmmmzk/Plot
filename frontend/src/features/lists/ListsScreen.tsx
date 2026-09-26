@@ -1,6 +1,6 @@
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
 
 import {
   addCatalogMediaToList, addLibraryMediaToList, convertMediaList, createMediaList, deleteMediaList,
@@ -9,6 +9,7 @@ import {
 } from "../../api/lists";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -26,14 +27,15 @@ import { ListShareDialog } from "./ListShareDialog";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
-type ListDialog =
+type ListDialogTarget =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
   | { kind: "delete"; list: MediaList }
   | { kind: "add" }
   | { kind: "share" }
-  | { kind: "rules" }
-  | null;
+  | { kind: "rules" };
+/** `id` changes on every open, so a dialog opened again mounts fresh instead of reusing the one leaving. */
+type ListDialog = ListDialogTarget & { id: number };
 
 export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenDetail, preferences, startEditingRules = false }: {
   library: LibrarySummary[];
@@ -48,7 +50,8 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   // A new or just-converted smart list has no conditions yet, so its editor opens first.
-  const [dialog, setDialog] = useState<ListDialog>(startEditingRules && listId !== undefined ? { kind: "rules" } : null);
+  const [dialog, setDialog] = useState<ListDialog | null>(startEditingRules && listId !== undefined ? { kind: "rules", id: 0 } : null);
+  const dialogIdRef = useRef(0);
   const [managing, setManaging] = useState(false);
   const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
@@ -145,115 +148,128 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     }
   });
 
-  const closeDialog = () => {
-    const closing = dialog?.kind;
-    const createdListId = closing === "create" && createMutation.isSuccess ? createMutation.data.id : undefined;
-    const createdSmart = closing === "create" && createMutation.data?.kind === "smart";
-    const convertedToSmart = closing === "edit" && convertMutation.data?.kind === "smart";
-    const deletedList = closing === "delete" && deleteMutation.isSuccess;
-    setDialog(null);
-    if (closing === "create") createMutation.reset();
-    if (closing === "edit") {
-      setPartialListSave(undefined);
-      updateMutation.reset();
-      convertMutation.reset();
-    }
-    if (closing === "delete") deleteMutation.reset();
-    if (closing === "rules") rulesMutation.reset();
-    if (closing === "add") {
-      addLibraryMutation.reset();
-      addCatalogMutation.reset();
-    }
-    if (createdListId !== undefined) onNavigate(createdListId, { editRules: createdSmart });
-    if (convertedToSmart) setDialog({ kind: "rules" });
-    if (deletedList) onNavigate();
+  const openDialog = (target: ListDialogTarget) => {
+    dialogIdRef.current += 1;
+    setDialog({ ...target, id: dialogIdRef.current });
   };
+  const closeDialog = () => setDialog(null);
 
-  if (listId !== undefined ? detailQuery.isPending && dialog?.kind !== "delete" : listsQuery.isPending) {
-    return <div className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>;
+  const dialogKey = dialog ? `${dialog.kind}-${dialog.id}` : undefined;
+  let dialogElement: ReactElement | null = null;
+  if (dialog?.kind === "create" || dialog?.kind === "edit") {
+    dialogElement = <ListMetadataDialog
+      key={dialogKey}
+      convertError={convertMutation.error?.message}
+      convertPending={convertMutation.isPending}
+      initial={dialog.kind === "edit" ? dialog.list : undefined}
+      error={dialog.kind === "create" ? createMutation.error?.message : (
+        updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
+          ? `리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. (${updateMutation.error.message})`
+          : updateMutation.error?.message
+      )}
+      pending={createMutation.isPending || updateMutation.isPending}
+      onClose={closeDialog}
+      onConvert={dialog.kind === "edit" ? (kind) => convertMutation.mutate({ id: dialog.list.id, kind }, {
+        onSuccess: (updated) => {
+          if (updated.kind !== "smart") {
+            closeDialog();
+            return;
+          }
+          rulesMutation.reset();
+          openDialog({ kind: "rules" });
+        }
+      }) : undefined}
+      onSave={(payload, cover) => dialog.kind === "create"
+        ? createMutation.mutate(payload, {
+          onSuccess: (created) => {
+            closeDialog();
+            onNavigate(created.id, { editRules: created.kind === "smart" });
+          }
+        })
+        : updateMutation.mutate({ cover, id: dialog.list.id, payload }, { onSuccess: closeDialog })}
+    />;
+  } else if (selectedList && dialog?.kind === "add") {
+    dialogElement = <AddListItemsDialog
+      key={dialogKey}
+      current={selectedList.items}
+      library={library}
+      loadingLibrary={loadingLibrary}
+      preferences={preferences}
+      pendingKey={addLibraryMutation.isPending
+        ? `media:${addLibraryMutation.variables?.mediaId}`
+        : addCatalogMutation.isPending && addCatalogMutation.variables
+          ? `catalog:${addCatalogMutation.variables.result.provider_key}:${addCatalogMutation.variables.result.media_type}:${addCatalogMutation.variables.result.provider_id}`
+          : ""}
+      error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
+      onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
+      onAddLibrary={(mediaId) => addLibraryMutation.mutateAsync({ targetListId: selectedList.id, mediaId }).then(() => undefined)}
+      onClose={closeDialog}
+    />;
+  } else if (selectedList?.kind === "smart" && selectedList.rules && dialog?.kind === "rules") {
+    dialogElement = <SmartListRulesDialog
+      key={dialogKey}
+      error={rulesMutation.error?.message}
+      initialCount={selectedList.item_count}
+      initialRules={selectedList.rules}
+      pending={rulesMutation.isPending}
+      onClose={closeDialog}
+      onSave={(rules) => rulesMutation.mutate({ listId: selectedList.id, rules }, { onSuccess: closeDialog })}
+    />;
+  } else if (selectedList && dialog?.kind === "share") {
+    dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
+  } else if (dialog?.kind === "delete") {
+    dialogElement = <DialogFrame key={dialogKey} className="destructiveActionDialog" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
+      <DestructiveActionConfirm
+        confirmLabel="삭제"
+        description="리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다."
+        error={deleteMutation.error?.message}
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate(dialog.list.id, {
+          onSuccess: () => {
+            closeDialog();
+            onNavigate();
+          }
+        })}
+        subject={dialog.list.title}
+      />
+    </DialogFrame>;
   }
-  if (listId !== undefined && !selectedList) {
-    return <section className="pageScreen">
+
+  let content: ReactNode;
+  if (listId !== undefined ? detailQuery.isPending && dialog?.kind !== "delete" : listsQuery.isPending) {
+    content = <div className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>;
+  } else if (listId !== undefined && !selectedList) {
+    content = <section className="pageScreen">
       <PageHeading title={detailQuery.error ? "리스트를 불러오지 못했습니다" : "리스트를 찾지 못했습니다"} />
       {detailQuery.error && <Notice state="error">{detailQuery.error.message}</Notice>}
       {detailQuery.error && <ActionButton onClick={() => void detailQuery.refetch()}>다시 시도</ActionButton>}
       <ActionButton onClick={() => onNavigate()}><FontAwesomeIcon icon={faArrowLeft} /> 리스트로 돌아가기</ActionButton>
     </section>;
-  }
-
-  return (
-    <section className="pageScreen">
+  } else {
+    content = <section className="pageScreen">
       {selectedList ? <ListDetailView
         list={selectedList}
         manageError={manageMutation.error?.message}
         managePending={manageMutation.isPending}
         managing={managing}
-        onAdd={() => setDialog({ kind: "add" })}
+        onAdd={() => { addLibraryMutation.reset(); addCatalogMutation.reset(); openDialog({ kind: "add" }); }}
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
-        onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
-        onEdit={() => { updateMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}
-        onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
+        onDelete={() => { deleteMutation.reset(); openDialog({ kind: "delete", list: selectedList }); }}
+        onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); openDialog({ kind: "edit", list: selectedList }); }}
+        onEditRules={() => { rulesMutation.reset(); openDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenCatalog={({ metadata, raw, ...item }) => metadata && raw && onOpenCatalog({ ...item, metadata, raw })}
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
-        onShare={() => setDialog({ kind: "share" })}
-      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
+        onShare={() => openDialog({ kind: "share" })}
+      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); openDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
+    </section>;
+  }
 
-      {(dialog?.kind === "create" || dialog?.kind === "edit") && <ListMetadataDialog
-        convertError={convertMutation.error?.message}
-        convertPending={convertMutation.isPending}
-        dismiss={dialog.kind === "create" ? createMutation.isSuccess : updateMutation.isSuccess || convertMutation.isSuccess}
-        initial={dialog.kind === "edit" ? dialog.list : undefined}
-        error={dialog.kind === "create" ? createMutation.error?.message : (
-          updateMutation.error instanceof PartialSaveError && updateMutation.error.completedSteps.length
-            ? `리스트 정보는 저장했습니다. 표지 변경만 다시 저장해 주세요. (${updateMutation.error.message})`
-            : updateMutation.error?.message
-        )}
-        pending={createMutation.isPending || updateMutation.isPending}
-        onClose={closeDialog}
-        onConvert={dialog.kind === "edit" ? (kind) => convertMutation.mutate({ id: dialog.list.id, kind }) : undefined}
-        onSave={(payload, cover) => dialog.kind === "create"
-          ? createMutation.mutate(payload)
-          : updateMutation.mutate({ cover, id: dialog.list.id, payload })}
-      />}
-
-      {selectedList && dialog?.kind === "add" && <AddListItemsDialog
-        current={selectedList.items}
-        library={library}
-        loadingLibrary={loadingLibrary}
-        preferences={preferences}
-        pendingKey={addLibraryMutation.isPending
-          ? `media:${addLibraryMutation.variables?.mediaId}`
-          : addCatalogMutation.isPending && addCatalogMutation.variables
-            ? `catalog:${addCatalogMutation.variables.result.provider_key}:${addCatalogMutation.variables.result.media_type}:${addCatalogMutation.variables.result.provider_id}`
-            : ""}
-        error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
-        onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
-        onAddLibrary={(mediaId) => addLibraryMutation.mutateAsync({ targetListId: selectedList.id, mediaId }).then(() => undefined)}
-        onClose={closeDialog}
-      />}
-      {selectedList?.kind === "smart" && selectedList.rules && dialog?.kind === "rules" && <SmartListRulesDialog
-        dismiss={rulesMutation.isSuccess}
-        error={rulesMutation.error?.message}
-        initialCount={selectedList.item_count}
-        initialRules={selectedList.rules}
-        pending={rulesMutation.isPending}
-        onClose={closeDialog}
-        onSave={(rules) => rulesMutation.mutate({ listId: selectedList.id, rules })}
-      />}
-      {selectedList && dialog?.kind === "share" && <ListShareDialog list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />}
-      {dialog?.kind === "delete" && <DialogFrame dismiss={deleteMutation.isSuccess} className="destructiveActionDialog" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
-        <DestructiveActionConfirm
-          confirmLabel="삭제"
-          description="리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다."
-          error={deleteMutation.error?.message}
-          loading={deleteMutation.isPending}
-          onConfirm={() => deleteMutation.mutate(dialog.list.id)}
-          subject={dialog.list.title}
-        />
-      </DialogFrame>}
-    </section>
-  );
+  // The presence sits outside the loading and not-found branches so an open dialog survives them.
+  return <>
+    {content}
+    <DialogPresence>{dialogElement}</DialogPresence>
+  </>;
 }

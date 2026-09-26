@@ -4,9 +4,8 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, 
 import { createPortal } from "react-dom";
 
 import { IconButton } from "../ui";
-import { acquireBodyScrollLock, isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
-
-let openDialogCount = 0;
+import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
+import { useDialogBodyLock, useDialogPresence } from "./dialogPresenceContext";
 
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
@@ -21,13 +20,16 @@ function focusDialogStart(panel: HTMLElement) {
   target.focus({ preventScroll: true });
 }
 
+/**
+ * Inside a `DialogPresence`, `onClose` asks the parent to stop rendering the dialog and the
+ * presence plays the exit motion. On its own, the frame plays the motion and then calls `onClose`.
+ */
 export function DialogFrame({
   backdropClassName = "",
   children,
   className,
   backLabel = "뒤로가기",
   closeDisabled = false,
-  dismiss = false,
   onBack,
   onClose,
   title
@@ -37,11 +39,11 @@ export function DialogFrame({
   className: string;
   backLabel?: string;
   closeDisabled?: boolean;
-  dismiss?: boolean;
   onBack?: () => void;
   onClose: () => void;
   title: string;
 }) {
+  const presence = useDialogPresence();
   const titleId = useId();
   const [closing, setClosing] = useState(false);
   const [stageTransitioning, setStageTransitioning] = useState(false);
@@ -50,6 +52,12 @@ export function DialogFrame({
   const panelRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
+  const leaving = presence ? presence.leaving !== null : closing;
+  const blocked = leaving;
+  // A frame keeps the mode it mounted with; presence returns focus itself when the last dialog closes.
+  const inPresenceRef = useRef(presence !== null);
+  const blockedRef = useRef(blocked);
+  blockedRef.current = blocked;
 
   const finishClose = useCallback(() => {
     if (!closeRequestedRef.current) return;
@@ -58,21 +66,32 @@ export function DialogFrame({
     onClose();
   }, [onClose]);
 
-  const requestClose = useCallback(() => {
-    if (closeDisabled || closeRequestedRef.current) return;
+  const close = useCallback(() => {
+    if (presence) {
+      onClose();
+      return;
+    }
+    if (closeRequestedRef.current) return;
     closeRequestedRef.current = true;
     setClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, 240);
-  }, [closeDisabled, finishClose]);
+  }, [finishClose, onClose, presence]);
+
+  const requestClose = useCallback(() => {
+    if (closeDisabled || blocked) return;
+    close();
+  }, [blocked, close, closeDisabled]);
 
   const requestBack = useCallback(() => {
-    if (closeDisabled || closeRequestedRef.current) return;
+    if (closeDisabled || blocked) return;
     onBack?.();
-  }, [closeDisabled, onBack]);
+  }, [blocked, closeDisabled, onBack]);
 
   useEffect(() => {
-    if (dismiss) requestClose();
-  }, [dismiss, requestClose]);
+    if (!presence || leaving) return;
+    presence.setBackdropRequest(requestClose);
+    return () => presence.setBackdropRequest(null);
+  }, [leaving, presence, requestClose]);
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
@@ -89,9 +108,11 @@ export function DialogFrame({
   }, [requestClose]);
 
   useLayoutEffect(() => {
+    const inPresence = inPresenceRef.current;
     returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panelRef.current) focusDialogStart(panelRef.current);
     return () => {
+      if (inPresence) return;
       const returnTarget = returnFocusRef.current;
       if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
     };
@@ -99,7 +120,13 @@ export function DialogFrame({
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (panel && !panel.contains(document.activeElement)) focusDialogStart(panel);
+    if (!panel) return;
+    panel.toggleAttribute("inert", blocked);
+  }, [blocked]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (panel && !blockedRef.current && !panel.contains(document.activeElement)) focusDialogStart(panel);
     const changed = previousTitleRef.current !== title;
     previousTitleRef.current = title;
     if (!changed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -108,24 +135,49 @@ export function DialogFrame({
     return () => window.cancelAnimationFrame(frame);
   }, [title]);
 
-
   useEffect(() => () => {
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
   }, []);
 
-  useEffect(() => {
-    openDialogCount += 1;
-    document.body.classList.add("dialogOpen");
-    const releaseScrollLock = acquireBodyScrollLock();
-    return () => {
-      releaseScrollLock();
-      openDialogCount = Math.max(0, openDialogCount - 1);
-      if (openDialogCount === 0) {
-        document.body.classList.remove("dialogOpen");
-      }
-    };
-  }, []);
+  useDialogBodyLock(!presence);
 
+  const panel = (
+    <section
+      aria-hidden={leaving || undefined}
+      aria-labelledby={titleId}
+      aria-modal={leaving ? undefined : "true"}
+      className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}${presence?.leaving === "swap" ? " dialogSwapOut" : ""}`}
+      ref={panelRef}
+      role="dialog"
+      tabIndex={-1}
+      onClick={(event) => {
+        const target = event.target;
+        if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
+      }}
+      onKeyDown={handleKeyDown}
+      onAnimationEnd={(event) => {
+        if (event.currentTarget === event.target && event.animationName === "dialogStageReveal") {
+          setStageTransitioning(false);
+        }
+      }}
+      onMouseDown={(event) => event.stopPropagation()}
+    >
+      <header className="dialogHeader">
+        {onBack && (
+          <IconButton className="dialogBack" disabled={closeDisabled} label={backLabel} onClick={requestBack}>
+            <FontAwesomeIcon icon={faArrowLeft} />
+          </IconButton>
+        )}
+        <h2 id={titleId}>{title}</h2>
+        <IconButton className="dialogClose" disabled={closeDisabled} label="닫기" onClick={requestClose}>
+          <FontAwesomeIcon icon={faXmark} />
+        </IconButton>
+      </header>
+      {children}
+    </section>
+  );
+
+  if (presence) return panel;
   return createPortal(
     <div
       className={`modalBackdrop${backdropClassName ? ` ${backdropClassName}` : ""}${closing ? " closing" : ""}`}
@@ -135,38 +187,7 @@ export function DialogFrame({
       }}
       onMouseDown={requestClose}
     >
-      <section
-        aria-labelledby={titleId}
-        aria-modal="true"
-        className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}`}
-        ref={panelRef}
-        role="dialog"
-        tabIndex={-1}
-        onClick={(event) => {
-          const target = event.target;
-          if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
-        }}
-        onKeyDown={handleKeyDown}
-        onAnimationEnd={(event) => {
-          if (event.currentTarget === event.target && event.animationName === "dialogStageReveal") {
-            setStageTransitioning(false);
-          }
-        }}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <header className="dialogHeader">
-          {onBack && (
-            <IconButton className="dialogBack" disabled={closeDisabled} label={backLabel} onClick={requestBack}>
-              <FontAwesomeIcon icon={faArrowLeft} />
-            </IconButton>
-          )}
-          <h2 id={titleId}>{title}</h2>
-          <IconButton className="dialogClose" disabled={closeDisabled} label="닫기" onClick={requestClose}>
-            <FontAwesomeIcon icon={faXmark} />
-          </IconButton>
-        </header>
-        {children}
-      </section>
+      {panel}
     </div>,
     document.body
   );

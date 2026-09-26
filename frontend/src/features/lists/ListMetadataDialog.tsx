@@ -30,7 +30,6 @@ const kindCopy: Record<MediaListKind, { label: string; description: string }> = 
 export function ListMetadataDialog({
   convertError,
   convertPending = false,
-  dismiss,
   error,
   initial,
   onClose,
@@ -40,7 +39,6 @@ export function ListMetadataDialog({
 }: {
   convertError?: string;
   convertPending?: boolean;
-  dismiss: boolean;
   error?: string;
   initial?: MediaList;
   onClose: () => void;
@@ -110,7 +108,7 @@ export function ListMetadataDialog({
   const back = focusTarget ? () => setFocusTarget(undefined) : confirmingConvert ? () => setConfirmingConvert(false) : undefined;
 
   return (
-    <DialogFrame dismiss={dismiss} className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={back} onClose={onClose} title={dialogTitle}>
+    <DialogFrame className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"} closeDisabled={busy} onBack={back} onClose={onClose} title={dialogTitle}>
       {focusTarget ? <ArtworkFocusStage
         busy={false}
         file={focusTarget.file}
