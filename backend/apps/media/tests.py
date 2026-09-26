@@ -527,7 +527,9 @@ class MediaApiTests(TestCase):
         count = TrackingEntry.objects.filter(media=media).count()
         def collect(*args, **kwargs):
             self.assertEqual(kwargs["cache_revision"], "before")
-            MediaItem.objects.filter(pk=media.pk).update(metadata={**media.metadata, "detail_refreshed_at": "after"})
+            concurrent = MediaItem.objects.get(pk=media.pk)
+            concurrent.metadata = {**media.metadata, "detail_refreshed_at": "after"}
+            concurrent.save(update_fields=["metadata"])
             return {"groups": []}
         fetch_structure.side_effect = collect
         response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})

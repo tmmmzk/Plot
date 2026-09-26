@@ -141,7 +141,8 @@ class MediaSummaryFieldTests(TestCase):
     def test_sync_command_rolls_back_summary_and_facets_on_failure(self):
         media = anilist_media("1", genres=["Drama"])
         media.metadata["raw"].update(status="FINISHED", genres=["Romance"])
-        MediaItem.objects.filter(pk=media.pk).update(metadata=media.metadata)
+        # Change metadata without save() so the stored summary is stale.
+        MediaItem._base_manager.filter(pk=media.pk).update(metadata=media.metadata)
         replace = MediaFacet.replace
 
         def fail_after_replacing(facets):
@@ -172,6 +173,28 @@ class MediaSummaryFieldTests(TestCase):
         call_command("sync_media_summary", stdout=output)
         self.assertIn("Updated 1 media summaries", output.getvalue())
         self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+
+
+class MediaItemBulkWriteTests(TestCase):
+    def test_bulk_writes_cannot_skip_summary_derivation(self):
+        media = anilist_media("1")
+        with self.assertRaisesMessage(TypeError, "cannot write metadata"):
+            MediaItem.objects.filter(pk=media.pk).update(metadata={})
+        media.primary_provider = "tmdb"
+        with self.assertRaisesMessage(TypeError, "cannot write primary_provider"):
+            MediaItem.objects.bulk_update([media], ["primary_provider", "title"])
+        with self.assertRaisesMessage(TypeError, "must be created with save()"):
+            MediaItem.objects.bulk_create([MediaItem(media_type="movie", title="Bulk")])
+        media.refresh_from_db()
+        self.assertEqual((media.primary_provider, media.media_status), ("anilist", "RELEASING"))
+
+    def test_other_fields_can_still_be_written_in_bulk(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(poster_point_color="#112233")
+        media.title = "Renamed"
+        MediaItem.objects.bulk_update([media], ["title"])
+        media.refresh_from_db()
+        self.assertEqual((media.poster_point_color, media.title), ("#112233", "Renamed"))
 
 
 class MediaSummarySyncConcurrencyTests(TransactionTestCase):

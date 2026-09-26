@@ -29,7 +29,7 @@
 
 ### `save()` 우회 차단
 
-- `MediaItem`의 `update()`·`bulk_update()`·`bulk_create()`가 `DERIVED_FROM` 필드를 쓰면 에러를 낸다. 자동 재계산은 하지 않는다.
+- `MediaItem`의 `update()`·`bulk_update()`가 `DERIVED_FROM` 필드를 쓰면 에러를 낸다. `bulk_create()`는 원본 필드가 항상 채워지므로 항상 거부한다. 자동 재계산은 하지 않는다.
 - 지금 코드에는 원본 필드를 이렇게 바꾸는 곳이 없다. 색·리비전, 타임스탬프, 요약 필드만 `update()`·`bulk_update()`로 바꾼다.
 
 ### 상태별 주기 조회
@@ -60,7 +60,7 @@
 
 - [x] worker 작업 목록 구조. 작업마다 실행 전에 못 쓰게 된 DB 연결을 정리한다(`close_old_connections`). 예외를 격리하면 worker가 재시작되지 않아, 끊긴 연결로 계속 실패할 수 있기 때문이다
 - [x] 요약 재계산을 worker로 옮기고 버전 관리 제거(`apps/media/summary_sync.py`, 마이그레이션 `0031`). README와 스마트 리스트 계획의 결정 기록도 갱신했다
-- [ ] `save()` 우회 차단
+- [x] `save()` 우회 차단(`MediaItemQuerySet`). 요약이 낡은 상황을 일부러 만드는 테스트는 `MediaItem._base_manager`로 우회한다
 - [ ] 상태별 주기 조회 (이 브랜치의 마지막 단계로 붙인다)
 
 ## 미결정 사항
