@@ -50,18 +50,13 @@ MAX_LIST_ITEMS = 500
 MAX_COVER_BYTES = 15_728_640
 
 
-def _list_media(media_list: MediaList) -> list[MediaItem]:
-    """List media without the metadata JSON; payloads load it only where they need it."""
+def _list_media_ids(media_list: MediaList) -> list[int]:
     if media_list.kind == MediaList.Kind.SMART:
-        media_ids = smart_list_media_ids(media_list.user_id, media_list.rules)
-        media_by_id = MediaItem.objects.defer("metadata").in_bulk(media_ids)
-        return [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
-    memberships = media_list.items.select_related("media").defer("media__metadata").order_by("position", "id")
-    return [membership.media for membership in memberships]
+        return smart_list_media_ids(media_list.user_id, media_list.rules)
+    return list(media_list.items.order_by("position", "id").values_list("media_id", flat=True))
 
 
-def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict]:
-    media_ids = [media.id for media in media_items]
+def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     entry_by_media: dict[int, TrackingEntry] = {}
     for entry in (
         TrackingEntry.objects.filter(
@@ -74,10 +69,11 @@ def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
-    # Catalog-only items reopen the catalog screen, which needs the provider payload.
-    stored_by_media = dict(
-        MediaItem.objects.filter(id__in=set(media_ids) - set(entry_by_media)).values_list("id", "metadata")
-    )
+    # Library media come with their entries and skip the metadata JSON. Catalog-only items reopen the
+    # catalog screen, which needs the provider payload.
+    media_by_id = {media_id: entry.media for media_id, entry in entry_by_media.items()}
+    media_by_id.update(MediaItem.objects.in_bulk(set(media_ids) - set(entry_by_media)))
+    media_items = [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
 
     artworks = user_artwork_map(user_id, entry_by_media)
     provider_names = dict(
@@ -116,7 +112,7 @@ def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict
                 total=summary["total"],
             )
         else:
-            stored = stored_by_media.get(media.id) or {}
+            stored = media.metadata if isinstance(media.metadata, dict) else {}
             metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
             payload.update(
                 external_url=str(stored.get("external_url") or ""),
@@ -129,7 +125,7 @@ def _list_item_payloads(user_id: int, media_items: list[MediaItem]) -> list[dict
 
 
 def _list_payload(media_list: MediaList) -> dict:
-    items = _list_item_payloads(media_list.user_id, _list_media(media_list))
+    items = _list_item_payloads(media_list.user_id, _list_media_ids(media_list))
     custom_cover_url = list_cover_image_url(media_list.id, media_list.cover_revision)
     return {
         "id": media_list.id,
