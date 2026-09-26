@@ -31,13 +31,7 @@ from apps.media.serializers import (
     structure_payload,
 )
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
-from apps.media.tracking import (
-    create_initial_tv_season,
-    create_tracking_entry,
-    normalize_progress,
-    record_change_events,
-    tracking_snapshot,
-)
+from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.normalization import canonical_total
 from apps.providers.structure import empty_structure
@@ -174,26 +168,8 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         previous_total = canonical_total(media.media_type, metadata_from_media(media))
         update_media_from_detail(media, detail)
         store_structure_snapshot(media, structure, clear_group_snapshots=True)
-        next_total = canonical_total(media.media_type, metadata_from_media(media))
-        if next_total is not None:
-            user_entries = TrackingEntry.objects.select_for_update().filter(
-                user=request.user,
-                media=media,
-                season_number__isnull=True,
-            )
-            for user_entry in user_entries:
-                if user_entry.total is not None and user_entry.total != previous_total:
-                    continue
-                before = tracking_snapshot(user_entry)
-                user_entry.total = next_total
-                user_entry.progress = (
-                    next_total
-                    if user_entry.status == TrackingEntry.Status.COMPLETED
-                    else normalize_progress(user_entry.progress, next_total)
-                )
-                user_entry.save(update_fields=["total", "progress", "updated_at"])
-                record_change_events(user_entry, before, source="metadata_refresh")
-            entry.refresh_from_db()
+        metadata.reconcile_entry_totals(media, previous_total, user=request.user)
+        entry.refresh_from_db()
         sync_entry_total(entry)
     return entry
 

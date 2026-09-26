@@ -2103,6 +2103,28 @@ class DueDetailRefreshTests(TestCase):
         media.refresh_from_db()
         self.assertNotIn("detail_refresh_failures", media.metadata)
 
+    @patch("apps.media.metadata.provider_search.fetch_provider_detail", return_value={"status": "RELEASING", "episodes": 24})
+    def test_background_refresh_moves_totals_that_followed_the_provider(self, fetch):
+        media = self.media("1")
+        media.metadata = {"raw": {"status": "RELEASING", "episodes": 12}}
+        media.save()
+        following = TrackingEntry.objects.get(media=media)
+        following.total = 12
+        following.progress = 5
+        following.save()
+        other = get_user_model().objects.create_user(username="due-refresh-other")
+        custom = TrackingEntry.objects.create(user=other, media=media, total=10, progress=3)
+        empty = TrackingEntry.objects.create(user=other, media=media, playthrough=2)
+
+        refresh_due_media_details(limit=5)
+
+        for entry in (following, custom, empty):
+            entry.refresh_from_db()
+        # Totals that tracked the provider move to the new count; one the user set is kept.
+        self.assertEqual((following.total, custom.total, empty.total), (24, 10, 24))
+        self.assertEqual(following.progress, 5)
+        self.assertTrue(TrackingEvent.objects.filter(entry=following, payload__source="metadata_refresh").exists())
+
     @patch("apps.media.metadata.enrich_media_for_detail", side_effect=RuntimeError("unexpected"))
     def test_an_unexpected_failure_waits_for_the_retry_delay(self, enrich):
         media = self.media("1")

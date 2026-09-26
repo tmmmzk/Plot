@@ -4,14 +4,16 @@ import logging
 from typing import Any
 
 import httpx
+from django.db import transaction
 from django.utils import timezone
 
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
-from apps.media.tracking import first_int
+from apps.media.tracking import first_int, normalize_progress, record_change_events, tracking_snapshot
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import (
+    canonical_total,
     clean_localized_title,
     national_library_creators,
     normalize_metadata,
@@ -136,7 +138,38 @@ def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> None:
     if not detail:
         mark_detail_refresh_failed(media)
         return
+    previous_total = canonical_total(media.media_type, metadata_from_media(media))
     update_media_from_detail(media, detail)
+    reconcile_entry_totals(media, previous_total)
+
+
+def reconcile_entry_totals(media: MediaItem, previous_total: int | None, *, user=None) -> None:
+    """After a detail refresh, move entries that followed the provider total to the new one.
+
+    Totals a user set themselves (different from the previous provider total) are kept, as are
+    season entries. Without `user`, every user's entries for the media are reconciled.
+    """
+    next_total = canonical_total(media.media_type, metadata_from_media(media))
+    if next_total is None:
+        return
+    with transaction.atomic():
+        entries = TrackingEntry.objects.select_for_update().filter(media=media, season_number__isnull=True)
+        if user is not None:
+            entries = entries.filter(user=user)
+        for entry in entries:
+            if entry.total is not None and entry.total != previous_total:
+                continue
+            if entry.total == next_total:
+                continue
+            before = tracking_snapshot(entry)
+            entry.total = next_total
+            entry.progress = (
+                next_total
+                if entry.status == TrackingEntry.Status.COMPLETED
+                else normalize_progress(entry.progress, next_total)
+            )
+            entry.save(update_fields=["total", "progress", "updated_at"])
+            record_change_events(entry, before, source="metadata_refresh")
 
 
 def mark_detail_refresh_failed(media: MediaItem) -> None:
