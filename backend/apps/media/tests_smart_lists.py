@@ -231,6 +231,7 @@ class SmartListMediaConditionTests(TestCase):
 
     def test_filters_media_conditions(self):
         self.assertEqual(self.titles({"field": "genre", "values": ["SF"]}), ["anilist", "tmdb"])
+        self.assertEqual(self.titles({"field": "genre", "values": [" SF ", "SF"]}), ["anilist", "tmdb"])
         self.assertEqual(self.titles({"field": "genre", "values": ["슈팅", "판타지"]}), ["igdb", "tmdb"])
         self.assertEqual(self.titles({"field": "release_status", "values": ["ongoing"]}), ["tmdb"])
         self.assertEqual(self.titles({"field": "format", "values": ["TV"]}, {"field": "season", "values": ["SPRING"]}), ["anilist"])

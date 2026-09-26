@@ -94,9 +94,12 @@ def _condition(raw: Any) -> dict[str, Any]:
         if len(values) > MAX_VALUES:
             raise SmartListRuleError(f"조건 값은 {MAX_VALUES}개까지 선택할 수 있습니다")
         allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else None
+        if any(not isinstance(value, str) for value in values):
+            raise SmartListRuleError("조건 값이 올바르지 않습니다")
+        # Stored values and facet keys are stripped, so padded values would never match.
+        values = [value.strip() for value in values]
         if any(
-            not isinstance(value, str)
-            or not value.strip()
+            not value
             or len(value) > MAX_VALUE_LENGTH
             or allowed is not None and value not in allowed
             for value in values
