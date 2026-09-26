@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
@@ -51,6 +51,11 @@ export function ListMetadataDialog({
   const busy = pending || convertPending;
   const otherKind: MediaListKind = kind === "smart" ? "manual" : "smart";
   const [focusTarget, setFocusTarget] = useState<ListCoverFocusTarget>();
+  // Tied to its target, so a focus reported for an earlier stage never counts for the next one.
+  const [focusDraft, setFocusDraft] = useState<{ target: ListCoverFocusTarget; focus: ArtworkFocus }>();
+  const reportFocusDraft = useCallback((focus: ArtworkFocus) => {
+    if (focusTarget) setFocusDraft({ target: focusTarget, focus });
+  }, [focusTarget]);
   const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
   const replacementPreviewUrl = useObjectUrl(coverUpdate.kind === "replace" ? coverUpdate.file : undefined);
@@ -98,11 +103,15 @@ export function ListMetadataDialog({
     || title !== initial.title
     || description !== initial.description
     || coverUpdate.kind !== "keep";
+  const movedCoverFocus = Boolean(focusTarget && focusDraft?.target === focusTarget && (
+    focusDraft.focus.x !== artworkFocusCoordinate(focusTarget.initialFocus.x)
+    || focusDraft.focus.y !== artworkFocusCoordinate(focusTarget.initialFocus.y)
+  ));
   const unsavedFields = unsavedListMetadataFields(baseline ?? initial, {
     title,
     description,
     cover: coverUpdate,
-    pickedCover: Boolean(focusTarget?.file)
+    pendingCover: Boolean(focusTarget?.file) || movedCoverFocus
   });
 
   const convertDescription = (otherKind === "manual"
@@ -128,6 +137,7 @@ export function ListMetadataDialog({
         imageUrl={focusTarget.imageUrl}
         initialFocus={focusTarget.initialFocus}
         onCancel={() => setFocusTarget(undefined)}
+        onFocusChange={reportFocusDraft}
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"

@@ -18,12 +18,13 @@ const fieldLabels: Record<ListMetadataField, string> = { title: "제목", descri
  */
 export function unsavedListMetadataFields(
   saved: Pick<MediaList, "title" | "description"> | undefined,
-  draft: { title: string; description: string; cover: ListCoverUpdate; pickedCover: boolean }
+  /** `pendingCover`: a cover picked or moved in the focus stage but not applied yet. */
+  draft: { title: string; description: string; cover: ListCoverUpdate; pendingCover: boolean }
 ): ListMetadataField[] {
   const fields: ListMetadataField[] = [];
   if (draft.title.trim() !== (saved?.title ?? "").trim()) fields.push("title");
   if (draft.description.trim() !== (saved?.description ?? "").trim()) fields.push("description");
-  if (draft.cover.kind !== "keep" || draft.pickedCover) fields.push("cover");
+  if (draft.cover.kind !== "keep" || draft.pendingCover) fields.push("cover");
   return fields;
 }
 

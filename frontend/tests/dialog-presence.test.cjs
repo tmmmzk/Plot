@@ -212,7 +212,7 @@ test('리스트 정보의 변경 여부는 마지막으로 저장된 값과 비�
   // Copy out of the module's realm so deepEqual compares plain arrays.
   const unsavedListMetadataFields = (...args) => [...changes.unsavedListMetadataFields(...args)];
   const keep = { kind: 'keep' };
-  const draft = (title, description = '', extra = {}) => ({ title, description, cover: keep, pickedCover: false, ...extra });
+  const draft = (title, description = '', extra = {}) => ({ title, description, cover: keep, pendingCover: false, ...extra });
 
   assert.deepEqual(unsavedListMetadataFields(undefined, draft('  ', ' ')), [], '빈 새 리스트는 닫아도 잃는 것이 없다');
   assert.deepEqual(unsavedListMetadataFields(undefined, draft('주말')), ['title']);
@@ -222,10 +222,48 @@ test('리스트 정보의 변경 여부는 마지막으로 저장된 값과 비�
   assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것 ', '토요일 밤')), [], '앞뒤 공백만 다르면 변경이 아니다');
   assert.deepEqual(unsavedListMetadataFields(saved, draft('주말', '일요일')), ['title', 'description']);
   assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것', '토요일 밤', { cover: { kind: 'remove' } })), ['cover']);
-  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것', '토요일 밤', { pickedCover: true })), ['cover'], '위치를 정하는 중인 새 표지도 잃는 입력이다');
+  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것', '토요일 밤', { pendingCover: true })), ['cover'], '위치를 정하는 중인 새 표지나 옮긴 기존 표지 위치도 잃는 입력이다');
   assert.equal(describeUnsavedListMetadata(['title', 'cover'], false), '제목·표지 변경은 저장되지 않습니다.');
 
   // After a partial save the details are stored; only the cover is still unsaved.
   const partiallySaved = { title: '새 제목', description: '토요일 밤' };
   assert.deepEqual(unsavedListMetadataFields(partiallySaved, draft('새 제목', '토요일 밤', { cover: { kind: 'remove' } })), ['cover']);
+});
+
+test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표지 변경으로 본다', () => {
+  const changes = loadSource('src/features/lists/listMetadataChanges.ts');
+  const frames = [];
+  const stages = [];
+  const options = [];
+  const { ListMetadataDialog } = loadSource('src/features/lists/ListMetadataDialog.tsx', {}, {
+    react: React,
+    'react/jsx-runtime': jsxRuntime,
+    '../../components/artwork/ArtworkFocusStage': { ArtworkFocusStage: props => { stages.push(props); return null; } },
+    '../../components/artwork/imageProcessing': { useObjectUrl: () => '' },
+    '../../components/artwork/ArtworkOption': { ArtworkOption: props => { options.push(props); return null; } },
+    '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: () => null },
+    '../../components/dialog/DialogFrame': { DialogFrame: props => { frames.push(props); return props.children; } },
+    '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null },
+    '../../lib/artwork': loadSource('src/lib/artwork.ts'),
+    './listMetadataChanges': changes
+  });
+  const list = {
+    id: 1, title: '주말', description: '', kind: 'manual', cover_url: '/cover.jpg', cover_focus_x: 0.5, cover_focus_y: 0.5,
+    has_custom_cover: true, item_count: 0
+  };
+  const lastFrame = () => frames[frames.length - 1];
+  const lastStage = () => stages[stages.length - 1];
+  act(() => { create(React.createElement(ListMetadataDialog, { initial: list, onClose() {}, onSave() {}, pending: false })); });
+  assert.equal(lastFrame().dirty, false);
+
+  act(() => options[options.length - 1].onAdjustFocus());
+  act(() => lastStage().onFocusChange({ x: 0.5, y: 0.5 }));
+  assert.equal(lastFrame().dirty, false, '위치를 그대로 두면 잃는 것이 없다');
+
+  act(() => lastStage().onFocusChange({ x: 0.2, y: 0.5 }));
+  assert.equal(lastFrame().dirty, true);
+  assert.equal(lastFrame().discardDescription, '표지 변경은 저장되지 않습니다.');
+
+  act(() => lastStage().onCancel());
+  assert.equal(lastFrame().dirty, false, '위치 조정을 취소하면 옮긴 위치도 버린다');
 });
