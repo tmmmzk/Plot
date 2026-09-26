@@ -1,13 +1,77 @@
 import logging
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 
-from apps.media.releases import ReleaseScheduleError, refresh_stale_release_schedules
+from apps.media.release_types import ReleaseScheduleError
+from apps.media.releases import refresh_stale_release_schedules
 from apps.notifications.delivery import dispatch_due_release_notifications
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class WorkerTask:
+    """A job the worker runs on its loop. `run` returns a line to print when it did something."""
+
+    name: str
+    run: Callable[[], str]
+    # None runs the task on every pass; otherwise it waits this long after its last run.
+    every: timedelta | None = None
+    once: bool = False
+
+
+def refresh_release_schedules() -> str:
+    try:
+        result = refresh_stale_release_schedules()
+    except ReleaseScheduleError:
+        # A provider outage is expected to persist for a while; keep it out of the error log.
+        logger.warning("Release schedule refresh failed", exc_info=True)
+        return ""
+    return f"refreshed_media={result.media_count}" if result.media_count else ""
+
+
+def send_release_notifications() -> str:
+    result = dispatch_due_release_notifications()
+    if not (result.discovered_count or result.sent_count or result.failed_count):
+        return ""
+    return f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
+
+
+TASKS = (
+    WorkerTask("release schedules", refresh_release_schedules),
+    WorkerTask("release notifications", send_release_notifications),
+)
+
+
+def run_due_tasks(tasks, last_runs: dict[str, float], now: float, write: Callable[[str], None]) -> None:
+    """Run every task that is due. A failing task is logged and does not stop the others.
+
+    A repeating task waits for its next turn even after failing; a one-off task is retried on the
+    next pass until it succeeds.
+    """
+    for task in tasks:
+        last_run = last_runs.get(task.name)
+        if last_run is not None and (task.once or (task.every and now - last_run < task.every.total_seconds())):
+            continue
+        if not task.once:
+            last_runs[task.name] = now
+        # A task that failed on a broken connection must not leave it for the next one.
+        close_old_connections()
+        try:
+            line = task.run()
+        except Exception:
+            logger.exception("Worker task failed: %s", task.name)
+            continue
+        if task.once:
+            last_runs[task.name] = now
+        if line:
+            write(f"{task.name}: {line}")
 
 
 class Command(BaseCommand):
@@ -24,23 +88,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
+        last_runs: dict[str, float] = {}
         while True:
-            try:
-                refresh_result = refresh_stale_release_schedules()
-            except ReleaseScheduleError:
-                logger.warning("Release schedule refresh failed; sending stored notifications", exc_info=True)
-                refresh_result = None
-            result = dispatch_due_release_notifications()
-            if (
-                (refresh_result is not None and refresh_result.media_count)
-                or result.discovered_count
-                or result.sent_count
-                or result.failed_count
-            ):
-                self.stdout.write(
-                    f"refreshed_media={refresh_result.media_count if refresh_result else 'failed'} "
-                    f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
-                )
+            run_due_tasks(TASKS, last_runs, time.monotonic(), self.stdout.write)
             if options["once"]:
                 return
             time.sleep(interval)
