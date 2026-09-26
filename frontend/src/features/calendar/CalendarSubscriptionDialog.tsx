@@ -52,6 +52,12 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
     onSuccess: () => showToast("일정 파일을 다운로드했습니다")
   });
   const busy = create.isPending || rotate.isPending || remove.isPending || download.isPending;
+  // A failed attempt's error belongs to that attempt, not to the next time the question opens.
+  const ask = (next: "rotate" | "delete" | null) => {
+    rotate.reset();
+    remove.reset();
+    setConfirmation(next);
+  };
   const error = create.error || download.error || subscription.error;
   const url = subscription.data?.url;
 
@@ -66,7 +72,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
         : "주소를 삭제하면 캘린더 앱에서 일정을 더 이상 갱신할 수 없습니다. 이미 가져온 일정은 앱에 남을 수 있습니다.",
       error: confirmation === "rotate" ? rotate.error?.message : remove.error?.message,
       loading: busy,
-      onCancel: () => setConfirmation(null),
+      onCancel: () => ask(null),
       onConfirm: () => confirmation === "rotate" ? rotate.mutate() : remove.mutate(),
       title: confirmation === "rotate" ? "주소 재발급" : "주소 삭제"
     } : null}
@@ -83,10 +89,10 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
         value={url}
       />}
       <div className="calendarSubscriptionActions">
-        {url && <ActionButton className="calendarSubscriptionRemove" disabled={busy} onClick={() => setConfirmation("delete")} variant="danger">주소 삭제</ActionButton>}
+        {url && <ActionButton className="calendarSubscriptionRemove" disabled={busy} onClick={() => ask("delete")} variant="danger">주소 삭제</ActionButton>}
         <ActionButton aria-label={`${start.slice(0, 7)} .ics 다운로드`} disabled={busy} loading={download.isPending} onClick={() => download.mutate()}>다운로드</ActionButton>
         {subscription.data && (url
-          ? <ActionButton disabled={busy} onClick={() => setConfirmation("rotate")}>주소 재발급</ActionButton>
+          ? <ActionButton disabled={busy} onClick={() => ask("rotate")}>주소 재발급</ActionButton>
           : <ActionButton disabled={busy} loading={create.isPending} onClick={() => create.mutate()} variant="primary">구독 주소 만들기</ActionButton>)}
       </div>
       {url && <p className="settingsDescription calendarSubscriptionHelp">

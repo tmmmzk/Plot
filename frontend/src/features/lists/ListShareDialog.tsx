@@ -54,7 +54,10 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
       error: mutation.error?.message,
       loading: mutation.isPending,
       loadingLabel: "중단 중",
-      onCancel: () => setConfirmingStop(false),
+      onCancel: () => {
+        mutation.reset();
+        setConfirmingStop(false);
+      },
       onConfirm: () => mutation.mutate(false),
       subject: list.title,
       title: "공유 중단"
@@ -71,7 +74,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
         onCopied={() => setShareError("")}
         value={url}
       />}
-      {mutation.error && <Notice state="error">{mutation.error.message}</Notice>}
+      {mutation.error && !confirmingStop && <Notice state="error">{mutation.error.message}</Notice>}
       {shareError && <Notice state="error">{shareError}</Notice>}
       <div className="listShareActions">
         {url ? <>
@@ -84,7 +87,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
             <FontAwesomeIcon icon={faShareNodes} /> 기기로 공유
           </ActionButton>}
           <div className="listShareActionGroup">
-            <ActionButton disabled={mutation.isPending} onClick={() => setConfirmingStop(true)} variant="danger">공유 중단</ActionButton>
+            <ActionButton disabled={mutation.isPending} onClick={() => { mutation.reset(); setConfirmingStop(true); }} variant="danger">공유 중단</ActionButton>
             <ActionButton data-dialog-close disabled={mutation.isPending}>완료</ActionButton>
           </div>
         </> : (

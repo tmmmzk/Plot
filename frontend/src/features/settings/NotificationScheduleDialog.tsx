@@ -36,7 +36,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
   const changed = Boolean(schedule && rule && !sameSchedule(schedule, createScheduleDraft(channel, rule)));
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
+    if (pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
   return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {

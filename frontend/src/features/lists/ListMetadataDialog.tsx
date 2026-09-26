@@ -29,6 +29,7 @@ export function ListMetadataDialog({
   initial,
   onClose,
   onConvert,
+  onConvertDismiss,
   onSave,
   pending
 }: {
@@ -40,6 +41,8 @@ export function ListMetadataDialog({
   initial?: MediaList;
   onClose: () => void;
   onConvert?: (kind: MediaListKind) => void;
+  /** The conversion question closed without converting, so its error can be cleared. */
+  onConvertDismiss?: () => void;
   onSave: (payload: MediaListWrite, cover: ListCoverUpdate) => void;
   pending: boolean;
 }) {
@@ -134,7 +137,10 @@ export function ListMetadataDialog({
         description: convertDescription,
         error: convertError,
         loading: convertPending,
-        onCancel: () => setConfirmingConvert(false),
+        onCancel: () => {
+          onConvertDismiss?.();
+          setConfirmingConvert(false);
+        },
         onConfirm: () => onConvert?.(otherKind),
         subject: `${kindCopy[otherKind].label}로 전환`,
         title: "리스트 종류 전환"

@@ -204,6 +204,7 @@ export function DialogFrame({
         key={layer.id}
         {...shownQuestion}
         closing={layer.leaving || leaving}
+        returnFocus={!leaving}
       />}
     </section>
   );

@@ -35,9 +35,14 @@ export function DialogConfirm({
   loadingLabel,
   onCancel,
   onConfirm,
+  returnFocus = true,
   subject,
   title
-}: DialogQuestion & { closing: boolean }) {
+}: DialogQuestion & {
+  closing: boolean;
+  /** False when the whole dialog is closing: focus then goes back to what opened the dialog. */
+  returnFocus?: boolean;
+}) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -54,10 +59,10 @@ export function DialogConfirm({
 
   // A passive effect runs after the dialog below drops `inert`, so focus can land back there.
   useEffect(() => {
-    if (!closing) return;
+    if (!closing || !returnFocus) return;
     const target = returnFocusRef.current;
     if (target?.isConnected) target.focus({ preventScroll: true });
-  }, [closing]);
+  }, [closing, returnFocus]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
