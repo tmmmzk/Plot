@@ -36,6 +36,15 @@
   }
 }
 
+@keyframes contentDismiss {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes backdropReveal {
   from {
     opacity: 0;

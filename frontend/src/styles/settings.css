@@ -824,30 +824,7 @@
 }
 
 .authPosterPickerFrame {
-  position: relative;
   flex: 1;
-  min-height: 0;
-}
-
-.authPosterPickerFade {
-  position: absolute;
-  right: 0;
-  left: 0;
-  z-index: 3;
-  height: 48px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.authPosterPickerFade.isTop {
-  top: 0;
-  background: linear-gradient(to bottom, var(--panel), transparent);
-}
-
-.authPosterPickerFade.isBottom {
-  bottom: 0;
-  background: linear-gradient(to top, var(--panel), transparent);
 }
 
 .authPosterSearchForm {
@@ -869,9 +846,6 @@
 }
 
 .authPosterPickerResults {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
   padding: 2px 4px 2px 2px;
   scrollbar-gutter: stable;
 }

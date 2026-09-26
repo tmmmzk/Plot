@@ -4,9 +4,10 @@ from typing import Any
 
 from django.utils import timezone
 
-from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork
+from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork, user_artwork_map
 from apps.media.image_sources import media_image_url, public_image_payload, season_image_url
-from apps.media.metadata import metadata_from_media, summary_metadata_from_media
+from apps.media.media_summary import media_summary
+from apps.media.metadata import metadata_from_media
 from apps.media.models import (
     EpisodeWatch,
     MediaItem,
@@ -164,7 +165,7 @@ def library_summary_payload(
     next_release: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     media = entry.media
-    metadata = source_metadata if source_metadata is not None else metadata_from_media(media)
+    metadata = source_metadata if source_metadata is not None else media_summary(media)
     artwork = _entry_artwork(entry, artwork)
     poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
     return {
@@ -202,14 +203,35 @@ def library_summary_payload(
         "release_date": str(metadata.get("release_date") or ""),
         "next_release": next_release,
         "progress_unit": str(metadata.get("progress_unit") or "item"),
-        "library_category": entry.library_category or metadata.get("library_category") or metadata_from_media(media)["library_category"],
+        "library_category": entry.library_category or metadata.get("library_category") or media.media_type,
     }
+
+
+def library_summary_payloads(user) -> list[dict[str, Any]]:
+    entries = list(
+        TrackingEntry.objects.filter(user=user)
+        .select_related("media")
+        .defer("notes", "media__metadata")
+        .order_by("media__title", "playthrough", "id")
+    )
+    artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
+    summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
+    next_releases = next_release_payload_map(entries, summaries)
+    return [
+        library_summary_payload(
+            entry,
+            summaries[entry.media_id],
+            artworks.get(entry.media_id),
+            next_release=next_releases.get(entry.id),
+        )
+        for entry in entries
+    ]
 
 
 def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     media = event.media
     artwork = _entry_artwork(entry, artwork)
-    poster_url, _, _ = _resolved_artwork(entry, summary_metadata_from_media(media), artwork)
+    poster_url, _, _ = _resolved_artwork(entry, media_summary(media), artwork)
     return {
         "id": event.id,
         "entry_id": entry.id,

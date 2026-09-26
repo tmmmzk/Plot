@@ -90,6 +90,8 @@
 
 완료 기준: 다이얼로그를 닫는 방식과 관계없이 저장 결과가 일관되게 반영된다.
 
+후속 작업 (2026-09-26): 위 체크는 당시 리팩토링 완료 이력이다. 스마트 리스트 추가 이후 `closeDialog()`의 성공 여부 판정·초기화·이동·다음 모달 열기 흐름 정리는 [다이얼로그 공통 정리 할 일](todo.md)에 남겼다. 미저장 변경 보호도 여러 모달을 함께 정리할 때 처리하며, 리스트 화면만의 예외 처리는 추가하지 않는다.
+
 ### FE-06. 알림 설정의 제공자 정의·폼·저장 분리 — P2
 
 근거: [NotificationSettings.tsx](../frontend/src/features/settings/NotificationSettings.tsx), [notifications/config.py](../backend/apps/notifications/config.py)

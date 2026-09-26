@@ -1,8 +1,10 @@
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils.text import slugify
+
+from apps.media.media_summary import SUMMARY_FIELDS, derived_values
 
 
 def next_media_slug(instance: "MediaItem") -> str:
@@ -61,6 +63,16 @@ class MediaItem(models.Model):
     primary_provider = models.SlugField(max_length=80, blank=True)
     primary_provider_id = models.CharField(max_length=120, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    # Derived from metadata on save so list queries can defer the JSON payload.
+    library_category = models.CharField(max_length=20, blank=True, choices=MediaType.choices)
+    media_status = models.CharField(max_length=80, blank=True)
+    release_date = models.CharField(max_length=80, blank=True)
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True)
+    media_format = models.CharField(max_length=80, blank=True)
+    release_status = models.CharField(max_length=20, blank=True)
+    source = models.CharField(max_length=40, blank=True)
+    season = models.CharField(max_length=10, blank=True)
+    average_score = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -84,10 +96,74 @@ class MediaItem(models.Model):
     def __str__(self) -> str:
         return self.title
 
+    # Summary columns and facets are derived from these fields.
+    DERIVED_FROM = frozenset({"metadata", "primary_provider", "media_type"})
+
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = next_media_slug(self)
-        return super().save(*args, **kwargs)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
+            return super().save(*args, **kwargs)
+        values, facets = derived_values(self.primary_provider, self.media_type, self.metadata)
+        for field, value in values.items():
+            setattr(self, field, value)
+        if update_fields is not None:
+            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            MediaFacet.replace({self.pk: facets})
+
+
+class MediaFacet(models.Model):
+    """Multi-valued media attributes derived from metadata so smart lists can filter in SQL."""
+
+    class Kind(models.TextChoices):
+        GENRE = "genre", "Genre"
+        STUDIO = "studio", "Studio"
+        CREATOR = "creator", "Creator"
+        PLATFORM = "platform", "Platform"
+
+    media = models.ForeignKey(MediaItem, related_name="facets", on_delete=models.CASCADE)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    key = models.CharField(max_length=160)
+
+    class Meta:
+        indexes = [models.Index(fields=["kind", "key"], name="media_facet_kind_key_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["media", "kind", "key"], name="unique_media_facet"),
+        ]
+
+    @classmethod
+    def replace(cls, facets_by_media: dict[int, set[tuple[str, str]]]) -> set[int]:
+        """Make each media's stored (kind, key) facets match the given sets, touching only the differences.
+
+        Returns the ids of the media whose facets changed.
+        """
+        current: dict[int, set[tuple[str, str]]] = {media_id: set() for media_id in facets_by_media}
+        for media_id, kind, key in cls.objects.filter(media_id__in=facets_by_media).values_list("media_id", "kind", "key"):
+            current[media_id].add((kind, key))
+        removed = models.Q()
+        created = []
+        changed = set()
+        for media_id, facets in facets_by_media.items():
+            if facets == current[media_id]:
+                continue
+            changed.add(media_id)
+            for kind, key in current[media_id] - facets:
+                removed |= models.Q(media_id=media_id, kind=kind, key=key)
+            created.extend(cls(media_id=media_id, kind=kind, key=key) for kind, key in facets - current[media_id])
+        if removed:
+            cls.objects.filter(removed).delete()
+        if created:
+            cls.objects.bulk_create(created, ignore_conflicts=True)
+        return changed
+
+
+class MediaSummaryState(models.Model):
+    """One row: the MEDIA_SUMMARY_VERSION that stored summary columns and facets were computed with."""
+
+    version = models.PositiveIntegerField(default=0)
 
 
 class UserMediaArtwork(models.Model):
@@ -307,6 +383,10 @@ class TrackingEntry(models.Model):
 
 
 class MediaList(models.Model):
+    class Kind(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SMART = "smart", "Smart"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         related_name="media_lists",
@@ -314,6 +394,9 @@ class MediaList(models.Model):
     )
     title = models.CharField(max_length=160)
     description = models.TextField(blank=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.MANUAL)
+    # Validated by apps.media.smart_lists; empty for manual lists.
+    rules = models.JSONField(default=dict, blank=True)
     backup_id = models.UUIDField(default=uuid.uuid4, editable=False)
     cover_revision = models.CharField(max_length=20, blank=True)
     cover_focus_x = models.FloatField(default=0.5)

@@ -5,8 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listAuthPosters, listRankedAuthPosters, searchAuthPosters, updateAuthPosters } from "../../../api/admin";
 import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
+import { useLeavingItems } from "../../../lib/leavingItems";
 import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, AuthPosterPickerSkeleton, AuthPostersSkeleton, Notice, OverflowText, SegmentedControl, SettingsSection, Tooltip } from "../../../components/ui";
@@ -55,42 +57,7 @@ function PosterPreview({ poster, selected = false }: { poster: AuthPoster; selec
 }
 
 function PosterPickerScroll({ children, itemCount, label }: { children: ReactNode; itemCount: number; label: string }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ up: false, down: false });
-
-  const updateEdges = () => {
-    const scroll = scrollRef.current;
-    if (!scroll) return;
-    const maxScroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
-    setEdges({ up: scroll.scrollTop > 2, down: scroll.scrollTop < maxScroll - 2 });
-  };
-
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll) return;
-    const observer = new ResizeObserver(updateEdges);
-    observer.observe(scroll);
-    Array.from(scroll.children).forEach((child) => observer.observe(child));
-    updateEdges();
-    return () => observer.disconnect();
-  }, [itemCount]);
-
-  return (
-    <div className="authPosterPickerFrame">
-      <div
-        aria-label={label}
-        className="authPosterPickerResults"
-        onScroll={updateEdges}
-        ref={scrollRef}
-        role="region"
-        tabIndex={0}
-      >
-        {children}
-      </div>
-      <span aria-hidden="true" className="authPosterPickerFade isTop" style={{ opacity: edges.up ? 1 : 0 }} />
-      <span aria-hidden="true" className="authPosterPickerFade isBottom" style={{ opacity: edges.down ? 1 : 0 }} />
-    </div>
-  );
+  return <FadeScroll className="authPosterPickerResults" contentKey={itemCount} frameClassName="authPosterPickerFrame" label={label}>{children}</FadeScroll>;
 }
 
 function PosterPickerGrid({
@@ -147,19 +114,8 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
     const right = pile.scrollWidth - pile.clientWidth - pile.scrollLeft > 2;
     setEdges((current) => current.left === left && current.right === right ? current : { left, right });
   };
-  const [rendered, setRendered] = useState({ source: posters, items: posters.map((poster, slot) => ({ poster, slot })) });
-
-  // Retain each departing card at its last position while it fades out.
-  if (rendered.source !== posters) {
-    const active = new Set(posters.map(posterKey));
-    setRendered({
-      source: posters,
-      items: [
-        ...posters.map((poster, slot) => ({ poster, slot })),
-        ...rendered.items.filter(({ poster }) => !active.has(posterKey(poster)))
-      ]
-    });
-  }
+  // Departing cards keep their slot while they fade out.
+  const [rendered, finishLeaving] = useLeavingItems(posters, posterKey);
 
   useEffect(() => {
     if (posters.length > previousCount.current) {
@@ -185,7 +141,7 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
     observer.observe(pile);
     updateEdges();
     return () => observer.disconnect();
-  }, [posters.length, rendered.items.length]);
+  }, [posters.length, rendered.length]);
 
   return (
     <div className={`authPosterPileFrame${edges.left ? " hasLeft" : ""}${edges.right ? " hasRight" : ""}`}>
@@ -199,17 +155,15 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
         onScroll={updateEdges}
         onTransitionEnd={updateEdges}
       >
-        {rendered.items.map(({ poster, slot }) => {
+        {rendered.map(({ item: poster, index: slot, leaving }) => {
           const key = posterKey(poster);
-          const leaving = !posters.some((item) => posterKey(item) === key);
           return (
             <li
               aria-hidden={leaving || undefined}
               className={leaving ? "isLeaving" : undefined}
               key={key}
               onAnimationEnd={(event) => {
-                if (event.target !== event.currentTarget || !leaving) return;
-                setRendered((current) => ({ ...current, items: current.items.filter((item) => posterKey(item.poster) !== key) }));
+                if (event.target === event.currentTarget && leaving) finishLeaving(key);
               }}
               style={{ "--poster-slot": slot, "--poster-tilt": `${((poster.tmdb_id * 7) % 13 - 6) * 0.35}deg` } as CSSProperties}
             >

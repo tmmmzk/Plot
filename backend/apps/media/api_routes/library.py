@@ -16,23 +16,18 @@ from apps.media.api_schemas import (
     LibrarySummaryOut,
     MediaStructureOut,
 )
-from apps.media.artwork_service import (
-    ensure_entry_artwork_point_color,
-    user_artwork_map,
-)
+from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
 from apps.media.library_service import sync_entry_total, upsert_media_from_add_payload, validate_add_payload
 from apps.media.metadata import (
     metadata_from_media,
-    summary_metadata_from_media,
     update_media_from_detail,
 )
 from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from apps.media.serializers import (
     entry_payload,
-    library_summary_payload,
-    next_release_payload_map,
+    library_summary_payloads,
     structure_payload,
 )
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
@@ -53,28 +48,7 @@ from . import router
 
 @router.get("/library", response=list[LibrarySummaryOut], auth=django_auth)
 def library(request):
-    entries = list(
-        TrackingEntry.objects.filter(user=request.user)
-        .select_related("media")
-        .defer("notes")
-        .order_by("media__title", "playthrough", "id")
-    )
-    artworks = user_artwork_map(request.user.id, (entry.media_id for entry in entries))
-    metadata_by_media: dict[int, dict[str, Any]] = {}
-    for entry in entries:
-        if entry.media_id not in metadata_by_media:
-            metadata_by_media[entry.media_id] = summary_metadata_from_media(entry.media)
-    next_releases = next_release_payload_map(entries, metadata_by_media)
-    payloads = []
-    for entry in entries:
-        source_metadata = metadata_by_media[entry.media_id]
-        payloads.append(library_summary_payload(
-            entry,
-            source_metadata,
-            artworks.get(entry.media_id),
-            next_release=next_releases.get(entry.id),
-        ))
-    return payloads
+    return library_summary_payloads(request.user)
 
 
 @router.get("/library/structures", response=LibraryStructuresOut, auth=django_auth)

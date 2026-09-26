@@ -497,7 +497,7 @@ class UserSettingsApiTests(TestCase):
             }],
         }
         with patch(
-            "apps.core.data_transfer_apply.MediaListItem.objects.bulk_create",
+            "apps.media.smart_lists.MediaListItem.objects.bulk_create",
             side_effect=RuntimeError("late apply failure"),
         ):
             with self.assertRaisesMessage(RuntimeError, "late apply failure"):

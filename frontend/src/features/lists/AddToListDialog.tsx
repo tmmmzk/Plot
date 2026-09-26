@@ -50,7 +50,8 @@ export function AddToListDialog({ onClose, target }: {
       showToast(`${updated.title}에 추가했습니다`);
     }
   });
-  const lists = listsQuery.data ?? [];
+  const allLists = listsQuery.data ?? [];
+  const lists = allLists.filter((list) => list.kind !== "smart");
   const addedListIds = new Set(membershipQuery.data ?? []);
   const loading = listsQuery.isPending || membershipQuery.isPending;
   const loadError = listsQuery.error || membershipQuery.error;
@@ -68,7 +69,9 @@ export function AddToListDialog({ onClose, target }: {
         </>
       )}
       {!loading && !loadError && lists.length === 0 && (
-        <Notice>만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요.</Notice>
+        <Notice>{allLists.length
+          ? "작품을 직접 담는 일반 리스트가 없습니다. 스마트 리스트는 조건으로만 채워집니다."
+          : "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요."}</Notice>
       )}
       {!loading && !loadError && lists.length > 0 && (
         <div className="addToListOptions" role="list">

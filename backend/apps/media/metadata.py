@@ -7,6 +7,7 @@ import httpx
 from django.conf import settings
 from django.utils import timezone
 
+from apps.media.media_summary import normalized_metadata
 from apps.media.models import MediaItem
 from apps.media.tracking import first_int
 from apps.providers import search as provider_search
@@ -20,14 +21,7 @@ from apps.providers.types import ProviderSearchError
 
 
 def metadata_from_media(media: MediaItem) -> dict[str, Any]:
-    metadata = media.metadata or {}
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
-
-
-def summary_metadata_from_media(media: MediaItem) -> dict[str, Any]:
-    return metadata_from_media(media)
+    return normalized_metadata(media.primary_provider, media.media_type, media.metadata)
 
 
 def metadata_age_seconds(value: Any) -> float | None:

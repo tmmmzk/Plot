@@ -29,6 +29,7 @@ test('removing a focused poster focuses the next, previous, or empty list', () =
     'react/jsx-runtime': require('react/jsx-runtime'),
     '../../../components/scroll/useDragScroll': { useDragScroll: () => ({ dragging: false, dragProps: {} }) },
     '../../../components/ui': { Tooltip: ({ children }) => children({}) },
+    '../../../lib/leavingItems': loadSource('src/lib/leavingItems.ts', {}, { react: React }),
   });
   function Harness() {
     const [posters, setPosters] = React.useState([1, 2, 3].map(tmdb_id => ({

@@ -33,6 +33,8 @@ export const queryKeys = {
     detailRoot: ["mediaList"] as const,
     detail: (listId: number | undefined) => ["mediaList", listId] as const,
     memberships: ["mediaListMemberships"] as const,
+    smartPreview: (rules: string) => ["mediaLists", "smartPreview", rules] as const,
+    smartOptions: ["mediaLists", "smartOptions"] as const,
     libraryMemberships: (mediaId: number) => ["mediaListMemberships", "library", mediaId] as const,
     catalogMemberships: (providerKey: string, mediaType: string, providerId: string) =>
       ["mediaListMemberships", "catalog", providerKey, mediaType, providerId] as const,
