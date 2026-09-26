@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { useLeavingItems } from "../../lib/leavingItems";
 import type { SmartListRules } from "../../types/lists";
@@ -44,16 +44,17 @@ function RuleBadge({ added, label, leaving, onLeft }: {
   const badgeRef = useRef<HTMLLIElement>(null);
   const restingWidth = useRef(0);
   const previous = useRef<{ label: string; leaving: boolean } | null>(null);
-  const settleRef = useRef<() => void>(() => undefined);
-
-  // Runs whenever a width transition may be over. Besides its end, that is right after starting one,
-  // which may not move at all (same width, or transitions switched off while the theme changes), and
-  // on a cancel, which is also sent when a newer transition takes over and then must be waited out.
-  // Declared before the effect below so it already sees this render's props.
+  // One effect owns the badge's whole transition, so it always sees this render's props. It runs after
+  // every render: the previous values decide whether anything starts, and the listeners are swapped
+  // for ones that know the current `leaving` and `onLeft`.
   useLayoutEffect(() => {
-    settleRef.current = () => {
-      const badge = badgeRef.current;
-      if (!badge || widthMoving(badge)) return;
+    const badge = badgeRef.current;
+    if (!badge) return;
+    // A width transition may be over at its end, right after starting (it may not move at all: same
+    // width, or transitions switched off while the theme changes), and on a cancel, which is also sent
+    // when a newer transition takes over and must then be waited out.
+    const settle = () => {
+      if (widthMoving(badge)) return;
       if (leaving) {
         onLeft();
         return;
@@ -62,42 +63,30 @@ function RuleBadge({ added, label, leaving, onLeft }: {
       delete badge.dataset.animating;
       restingWidth.current = layoutWidth(badge);
     };
-  });
-
-  useLayoutEffect(() => {
-    const badge = badgeRef.current;
-    if (!badge) return;
     const before = previous.current;
     previous.current = { label, leaving };
     if (!before) {
       restingWidth.current = layoutWidth(badge);
       // Badges present on first render just appear; ones added later grow in from nothing.
-      if (!added) return;
-      transitionBadge(badge, restingWidth.current, "shown", 0);
-    } else if (before.leaving !== leaving) {
+      if (added) {
+        transitionBadge(badge, restingWidth.current, "shown", 0);
+        settle();
+      }
+    } else if (before.leaving !== leaving || (before.label !== label && !leaving)) {
       transitionBadge(badge, restingWidth.current, leaving ? "gone" : "shown");
-    } else if (before.label !== label && !leaving) {
-      transitionBadge(badge, restingWidth.current, "shown");
-    } else {
-      return;
+      settle();
     }
-    settleRef.current();
-  }, [added, label, leaving]);
-
-  useEffect(() => {
-    const badge = badgeRef.current;
-    if (!badge) return;
+    const onTransitionDone = (event: TransitionEvent) => {
+      if (event.target === badge && event.propertyName === "width") settle();
+    };
     // React 18 has no transitioncancel prop.
-    const settle = (event: TransitionEvent) => {
-      if (event.target === badge && event.propertyName === "width") settleRef.current();
-    };
-    badge.addEventListener("transitionend", settle);
-    badge.addEventListener("transitioncancel", settle);
+    badge.addEventListener("transitionend", onTransitionDone);
+    badge.addEventListener("transitioncancel", onTransitionDone);
     return () => {
-      badge.removeEventListener("transitionend", settle);
-      badge.removeEventListener("transitioncancel", settle);
+      badge.removeEventListener("transitionend", onTransitionDone);
+      badge.removeEventListener("transitioncancel", onTransitionDone);
     };
-  }, []);
+  });
 
   return (
     <li aria-hidden={leaving || undefined} className={leaving ? "isLeaving" : undefined} ref={badgeRef}>

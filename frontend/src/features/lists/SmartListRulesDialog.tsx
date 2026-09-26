@@ -1,7 +1,7 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useQuery } from "@tanstack/react-query";
-import { type AnimationEvent, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -155,20 +155,20 @@ function useRowShift() {
  * Rows added after the dialog opens rise in like toasts; removed rows fade in place, and only then
  * leave so the rows below slide up (useRowShift). Timing lives in lists.css.
  */
-function RuleRow({ added, children, field, leaving, onLeft }: {
+function RuleRow({ added, children, field, leaving, onLeft, scrollArea }: {
   added: boolean;
   children: ReactNode;
   field: string;
   leaving: boolean;
   onLeft: () => void;
+  scrollArea: RefObject<HTMLDivElement>;
 }) {
-  const rowRef = useRef<HTMLDivElement>(null);
   const addedByUser = useRef(added);
   useLayoutEffect(() => {
     // A row added after opening lands at the bottom of the list; bring it into view.
-    const scroll = rowRef.current?.closest(".fadeScroll");
+    const scroll = scrollArea.current;
     if (addedByUser.current) scroll?.scrollTo({ top: scroll.scrollHeight, behavior: "smooth" });
-  }, []);
+  }, [scrollArea]);
   const settle = (event: AnimationEvent<HTMLDivElement>) => {
     if (leaving && event.target === event.currentTarget) onLeft();
   };
@@ -177,7 +177,6 @@ function RuleRow({ added, children, field, leaving, onLeft }: {
       aria-hidden={leaving || undefined}
       className={leaving ? "smartRuleRow isLeaving" : added ? "smartRuleRow isEntering" : "smartRuleRow"}
       data-field={field}
-      ref={rowRef}
     >
       <div className="smartRuleRowBody" onAnimationEnd={settle}>{children}</div>
     </div>
@@ -196,6 +195,7 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   const [rules, setRules] = useState(initialRules);
   const [rows, finishLeaving] = useLeavingItems(rules.conditions, (condition) => condition.field);
   const [rowListRef, beforeRowShift] = useRowShift();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const preview = useSmartListCount(rules, initialCount);
   const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
   const valid = areSmartListRulesValid(rules);
@@ -215,7 +215,7 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   return (
     <DialogFrame dismiss={dismiss} className="smartRulesDialog" closeDisabled={pending} onClose={onClose} title="조건 편집">
       <form className="smartRuleForm" onSubmit={submit}>
-        <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame">
+        <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame" scrollRef={scrollRef}>
           {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
           <div className="smartRuleRows" ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
@@ -231,6 +231,7 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
                     beforeRowShift();
                     finishLeaving(condition.field);
                   }}
+                  scrollArea={scrollRef}
                 >
                   <div className="smartRuleRowHeading">
                     <span className="formFieldLabel">{label}</span>

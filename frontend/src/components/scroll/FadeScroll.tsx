@@ -1,7 +1,7 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 /** Vertical scroll area that fades its top and bottom edges while more content lies beyond them. */
-export function FadeScroll({ children, className = "", contentKey, frameClassName = "", label }: {
+export function FadeScroll({ children, className = "", contentKey, frameClassName = "", label, scrollRef: givenRef }: {
   children: ReactNode;
   className?: string;
   /** Changes when children are added or removed so their sizes are observed again. */
@@ -9,8 +9,14 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
   frameClassName?: string;
   /** Names the region and makes it keyboard-scrollable; omit when the content has its own focus targets. */
   label?: string;
+  /** Receives the scrolling element, for callers that scroll it themselves. */
+  scrollRef?: MutableRefObject<HTMLDivElement | null>;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const attachScroll = useCallback((element: HTMLDivElement | null) => {
+    scrollRef.current = element;
+    if (givenRef) givenRef.current = element;
+  }, [givenRef]);
   const [edges, setEdges] = useState({ up: false, down: false });
 
   const updateEdges = () => {
@@ -38,7 +44,7 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
         aria-label={label}
         className={["fadeScroll", className].filter(Boolean).join(" ")}
         onScroll={updateEdges}
-        ref={scrollRef}
+        ref={attachScroll}
         role={label ? "region" : undefined}
         tabIndex={label ? 0 : undefined}
       >
