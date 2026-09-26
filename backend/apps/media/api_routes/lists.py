@@ -425,6 +425,7 @@ def add_library_media_to_list(request, list_id: int, media_id: int):
 @transaction.atomic
 def add_catalog_media_to_list(request, list_id: int, payload: AddLibraryItemIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    _require_manual(media_list)
     media = upsert_media_from_add_payload(payload)
     _add_media(media_list, media)
     return _fresh_payload(request.user, media_list.id)

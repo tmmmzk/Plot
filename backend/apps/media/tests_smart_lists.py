@@ -327,6 +327,13 @@ class SmartListApiTests(TestCase):
         self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/share").status_code, 400)
         self.assertFalse(MediaList.objects.get(pk=list_id).items.exists())
 
+    def test_catalog_media_is_not_saved_for_a_smart_list(self):
+        list_id = self.create_smart()["id"]
+        catalog = {"provider_key": "tmdb", "provider_id": "99", "media_type": "movie", "title": "Catalog"}
+        with patch("apps.media.api_routes.lists.upsert_media_from_add_payload") as upsert:
+            self.assertEqual(self.send("post", f"/api/media/lists/{list_id}/items", catalog).status_code, 400)
+        upsert.assert_not_called()
+
     def test_preview_counts_matches(self):
         response = self.send("post", "/api/media/lists/preview", {"rules": rules()})
         self.assertEqual(response.json(), {"count": 2})
