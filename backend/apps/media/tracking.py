@@ -1,6 +1,7 @@
 """Tracking mutations and TV parent/season synchronization.
 
 Mutation entry points own their transaction; helpers run inside that transaction.
+Acquire the media lock before entries or watches (see locking.py).
 HTTP routes serialize the returned records and do not orchestrate synchronization.
 """
 from datetime import date, datetime
@@ -19,6 +20,7 @@ from ninja.errors import HttpError
 from apps.core.models import get_user_preferences
 from apps.providers.types import ProviderSearchError
 
+from .locking import lock_tracking_entry
 from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from .structures import get_or_refresh_structure, stored_structure_snapshot
 from .tracking_schemas import (
@@ -691,11 +693,7 @@ def create_tv_parent_with_season(
 
 @transaction.atomic
 def create_library_tracking(user, entry_id: int, payload: TrackingEntryCreateIn):
-    source_entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=user,
-    )
+    source_entry = lock_tracking_entry(user, entry_id)
     if source_entry.media.media_type == MediaItem.MediaType.TV and source_entry.season_number is None:
         raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
     if source_entry.media.media_type == MediaItem.MediaType.TV:
@@ -759,12 +757,8 @@ def create_tv_season_tracking(user, entry_id: int, season_number: int, payload: 
     if group is None:
         raise HttpError(404, "시즌을 찾지 못했습니다")
     with transaction.atomic():
-        parent_entry = get_object_or_404(
-            TrackingEntry.objects.select_for_update().select_related("media"),
-            id=entry_id,
-            user=user,
-            season_number__isnull=True,
-            media__media_type=MediaItem.MediaType.TV,
+        parent_entry = lock_tracking_entry(
+            user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
         )
         return create_tv_parent_with_season(
             parent_entry,
@@ -797,11 +791,7 @@ def _adjust_library_progress(
     payload: ProgressAdjustmentIn,
     groups: list[dict[str, Any]] | None,
 ):
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=user,
-    )
+    entry = lock_tracking_entry(user, entry_id)
     target = entry
     is_tv_parent = entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
     if is_tv_parent:
@@ -861,11 +851,7 @@ def _update_library_item(
     payload: TrackingEntryPatchIn,
     groups: list[dict[str, Any]] | None,
 ):
-    requested_entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=user,
-    )
+    requested_entry = lock_tracking_entry(user, entry_id)
     entry = requested_entry
     if (
         requested_entry.media.media_type == MediaItem.MediaType.TV
@@ -948,11 +934,7 @@ def _update_library_item(
 
 @transaction.atomic
 def delete_library_item(user, entry_id: int):
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=user,
-    )
+    entry = lock_tracking_entry(user, entry_id)
     root = entry
     if entry.media.media_type == MediaItem.MediaType.TV and entry.parent_entry_id is not None:
         root = get_object_or_404(TrackingEntry.objects.select_for_update(), id=entry.parent_entry_id, user=user)

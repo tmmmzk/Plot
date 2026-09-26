@@ -1,6 +1,7 @@
 """Provider metadata enrichment for persisted media."""
 
 import logging
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -9,12 +10,12 @@ from django.utils import timezone
 
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
-from apps.media.tracking import first_int, normalize_progress, record_change_events, tracking_snapshot
+from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import (
-    canonical_total,
     clean_localized_title,
+    first_int,
     national_library_creators,
     normalize_metadata,
 )
@@ -34,9 +35,25 @@ def needs_detail_enrichment(media: MediaItem) -> bool:
     return due is not None and due <= timezone.now()
 
 
+class MediaDetailConflict(Exception):
+    """Another request saved the media while provider data was being fetched."""
+
+
+def _lock_media_revision(media_id: int, observed_updated_at: datetime) -> MediaItem:
+    # The caller owns the transaction. Always lock media before touching its entries.
+    stored = MediaItem.objects.select_for_update().get(pk=media_id)
+    if stored.updated_at != observed_updated_at:
+        raise MediaDetailConflict
+    return stored
+
+
+@transaction.atomic
 def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
+    """Apply fetched details and reconcile all provider-derived totals atomically."""
     if not detail:
         return
+    _lock_media_revision(media.pk, media.updated_at)
+    previous_total = provider_total(media)
     previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
     metadata = media.metadata or {}
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
@@ -122,6 +139,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         update_fields.append("release_year")
     media.metadata = metadata
     media.save(update_fields=list(dict.fromkeys(update_fields)))
+    reconcile_entry_totals(media, previous_total)
 
 
 def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> bool:
@@ -131,62 +149,31 @@ def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> bool:
     """
     if not force and not needs_detail_enrichment(media):
         return False
-    observed_updated_at = media.updated_at
     try:
         detail = provider_search.fetch_provider_detail(
             media.primary_provider, media.primary_provider_id, media.media_type, force=force,
         )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
         detail = {}
-    with transaction.atomic():
-        stored = MediaItem.objects.select_for_update().filter(pk=media.pk).values_list("updated_at", flat=True)
-        if stored.get() != observed_updated_at:
-            # Saved elsewhere (e.g. a manual refresh) during the fetch: keep that version, not this stale copy.
-            media.refresh_from_db()
-            return True
-        if not detail:
-            mark_detail_refresh_failed(media)
-            return False
-        previous_total = canonical_total(media.media_type, metadata_from_media(media))
-        update_media_from_detail(media, detail)
-        reconcile_entry_totals(media, previous_total)
-    return True
+    try:
+        if detail:
+            update_media_from_detail(media, detail)
+        else:
+            mark_detail_refresh_failed(media.pk, media.updated_at)
+    except MediaDetailConflict:
+        media.refresh_from_db()
+        return True
+    return bool(detail)
 
 
-def reconcile_entry_totals(media: MediaItem, previous_total: int | None, *, user=None) -> None:
-    """After a detail refresh, move entries that followed the provider total to the new one.
-
-    Totals a user set themselves (different from the previous provider total) are kept, as are
-    season entries. Without `user`, every user's entries for the media are reconciled.
-    """
-    next_total = canonical_total(media.media_type, metadata_from_media(media))
-    if next_total is None:
-        return
-    with transaction.atomic():
-        entries = TrackingEntry.objects.select_for_update().filter(media=media, season_number__isnull=True)
-        if user is not None:
-            entries = entries.filter(user=user)
-        for entry in entries:
-            if entry.total is not None and entry.total != previous_total:
-                continue
-            if entry.total == next_total:
-                continue
-            before = tracking_snapshot(entry)
-            entry.total = next_total
-            entry.progress = (
-                next_total
-                if entry.status == TrackingEntry.Status.COMPLETED
-                else normalize_progress(entry.progress, next_total)
-            )
-            entry.save(update_fields=["total", "progress", "updated_at"])
-            record_change_events(entry, before, source="metadata_refresh")
-
-
-def mark_detail_refresh_failed(media: MediaItem) -> None:
+@transaction.atomic
+def mark_detail_refresh_failed(media_id: int, observed_updated_at: datetime) -> None:
+    media = _lock_media_revision(media_id, observed_updated_at)
     metadata = media.metadata or {}
     metadata["detail_refresh_failed_at"] = timezone.now().isoformat()
     metadata["detail_refresh_failures"] = (first_int(metadata.get("detail_refresh_failures")) or 0) + 1
     media.metadata = metadata
+    # Leave updated_at alone: a failure changes nothing a concurrent refresh should conflict with.
     media.save(update_fields=["metadata"])
 
 
@@ -208,6 +195,7 @@ def refresh_due_media_details(limit: int) -> int:
         .order_by("detail_refresh_due_at", "id")[:limit]
     )
     for media in due:
+        observed_updated_at = media.updated_at
         try:
             # The stored due time picked this item, so fetch it even if a fresh check disagrees (it
             # would otherwise stay due forever), and skip the cache so an old copy is not re-stamped.
@@ -215,7 +203,10 @@ def refresh_due_media_details(limit: int) -> int:
         except Exception:
             # Push an item that keeps failing back by the retry delay so it cannot hold the queue.
             logger.exception("Detail refresh failed for media %s", media.pk)
-            # The failed attempt may have changed this copy in memory; mark the stored row instead.
-            media.refresh_from_db()
-            mark_detail_refresh_failed(media)
+            # An atomic detail update may have rolled back after changing the instance.
+            # Retain its original revision so a concurrent save still wins.
+            try:
+                mark_detail_refresh_failed(media.pk, observed_updated_at)
+            except (MediaDetailConflict, MediaItem.DoesNotExist):
+                pass
     return len(due)

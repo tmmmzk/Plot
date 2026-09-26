@@ -19,7 +19,8 @@ from apps.media.api_schemas import (
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
-from apps.media.library_service import sync_entry_total, upsert_media_from_add_payload, validate_add_payload
+from apps.media.library_service import upsert_media_from_add_payload, validate_add_payload
+from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import (
     metadata_from_media,
     update_media_from_detail,
@@ -33,7 +34,7 @@ from apps.media.serializers import (
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn
-from apps.providers.normalization import canonical_total
+from apps.media.tracking_totals import sync_entry_total
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
@@ -158,21 +159,13 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         raise HttpError(502, "작품 구조 정보를 새로 받아오지 못했습니다") from exc
 
     with transaction.atomic():
-        entry = get_object_or_404(
-            TrackingEntry.objects.select_for_update().select_related("media"),
-            id=entry_id,
-            user=request.user,
-        )
-        media = MediaItem.objects.select_for_update().get(id=entry.media_id)
-        entry.media = media
+        entry = lock_tracking_entry(request.user, entry_id)
+        media = entry.media
         if media.updated_at != observed_media_updated_at:
             raise HttpError(409, "작품 정보가 이미 변경되었습니다. 다시 새로고침해 주세요")
-        previous_total = canonical_total(media.media_type, metadata_from_media(media))
         update_media_from_detail(media, detail)
         store_structure_snapshot(media, structure, clear_group_snapshots=True)
-        metadata.reconcile_entry_totals(media, previous_total, user=request.user)
         entry.refresh_from_db(fields=["total", "progress", "updated_at"])
-        sync_entry_total(entry)
     return entry
 
 

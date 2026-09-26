@@ -1,4 +1,4 @@
-"""Library creation and metadata-derived tracking totals."""
+"""Validate library additions and persist their provider search metadata."""
 
 import json
 from typing import Any
@@ -11,33 +11,13 @@ from apps.media.image_sources import (
     normalize_remote_image_url,
     unwrap_proxy_image_url,
 )
-from apps.media.metadata import metadata_from_media
-from apps.media.models import MediaExternalId, MediaItem, TrackingEntry
-from apps.media.tracking import (
-    normalize_optional_url,
-    normalize_progress,
-    record_change_events,
-    tracking_snapshot,
-)
+from apps.media.models import MediaExternalId, MediaItem
+from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total, normalize_metadata
+from apps.providers.normalization import normalize_metadata
 
 MAX_RAW_METADATA_BYTES = 500_000
-
-
-def sync_entry_total(entry: TrackingEntry) -> None:
-    if entry.season_number is not None:
-        return
-    if entry.total is not None:
-        return
-    total = canonical_total(entry.media.media_type, metadata_from_media(entry.media))
-    if total is not None:
-        before = tracking_snapshot(entry)
-        entry.total = total
-        entry.progress = normalize_progress(entry.progress, total)
-        entry.save(update_fields=["total", "progress", "updated_at"])
-        record_change_events(entry, before, source="metadata_sync")
 
 
 def normalize_optional_image_url(value: str, label: str) -> str:
@@ -91,10 +71,11 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
 
 
 def upsert_media_from_add_payload(payload: AddLibraryItemIn) -> MediaItem:
+    """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
     raw = payload.raw or {}
     normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
-    media, created = MediaItem.objects.get_or_create(
+    media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
         media_type=payload.media_type,
