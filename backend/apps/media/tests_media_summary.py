@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import DatabaseError, close_old_connections, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 
 from .media_summary import MEDIA_SUMMARY_VERSION, derived_values
@@ -31,6 +31,71 @@ def anilist_media(provider_id: str, **raw) -> MediaItem:
             **raw,
         }},
     )
+
+
+# Stored metadata from each provider and the summaries MEDIA_SUMMARY_VERSION stands for.
+SUMMARY_SAMPLES = [
+    (
+        "anilist", "anime",
+        {"status": "RELEASING", "format": "TV", "source": "MANGA", "season": "SPRING", "averageScore": 82, "duration": 24,
+         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "MAPPA"}]}},
+        {"library_category": "anime", "media_status": "RELEASING", "release_date": "2024-04-05", "duration_minutes": 24,
+         "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2},
+        {("genre", "SF"), ("genre", "드라마"), ("studio", "MAPPA")},
+    ),
+    (
+        "tmdb", "tv",
+        {"status": "Returning Series", "vote_average": 8.1, "episode_run_time": [45], "first_air_date": "2023-01-10",
+         "genres": [{"id": 10765, "name": "Sci-Fi & Fantasy"}], "production_companies": [{"name": "HBO"}],
+         "created_by": [{"name": "Craig Mazin"}]},
+        {"library_category": "tv", "media_status": "Returning Series", "release_date": "2023-01-10", "duration_minutes": 45,
+         "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1},
+        {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO")},
+    ),
+    (
+        "tmdb", "movie",
+        {"status": "Released", "vote_average": 7.4, "runtime": 118, "release_date": "2016-08-26",
+         "genres": [{"id": 16, "name": "애니메이션"}], "credits": {"crew": [{"name": "신카이 마코토", "job": "Director"}]}},
+        {"library_category": "anime", "media_status": "Released", "release_date": "2016-08-26", "duration_minutes": 118,
+         "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4},
+        {("creator", "신카이 마코토"), ("genre", "애니메이션")},
+    ),
+    (
+        "igdb", "game",
+        {"genres": [{"name": "Role-playing (RPG)"}], "platforms": [{"name": "PC (Microsoft Windows)"}],
+         "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True}], "total_rating": 94.5,
+         "release_date_text": "2022-02-25", "game_status": {"status": "Released"}},
+        {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
+         "media_format": "", "release_status": "finished", "source": "", "season": "", "average_score": 9.45},
+        {("genre", "RPG"), ("platform", "PC (Microsoft Windows)"), ("studio", "FromSoftware")},
+    ),
+    (
+        "yes24", "book",
+        {"author": "후지모토 타츠키 글,그림/김시내 역", "publishDate": "2023-05-10", "starScore": 9.6,
+         "itemFormat": "128*188mm", "itemStatus": "판매중"},
+        {"library_category": "book", "media_status": "판매중", "release_date": "2023-05-10", "duration_minutes": None,
+         "media_format": "128*188mm", "release_status": "", "source": "", "season": "", "average_score": 9.6},
+        {("creator", "후지모토 타츠키")},
+    ),
+    (
+        "national-library-korea", "book",
+        {"AUTHOR": "저자: 한강 ;역자: Deborah Smith", "REAL_PUBLISH_DATE": "20140519"},
+        {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None},
+        {("creator", "한강")},
+    ),
+]
+
+
+class MediaSummaryVersionTests(SimpleTestCase):
+    def test_samples_match_the_summary_version(self):
+        for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
+            with self.subTest(provider=provider, media_type=media_type):
+                self.assertEqual(
+                    derived_values(provider, media_type, {"raw": raw}),
+                    (values, facets),
+                    "Derived summaries changed: bump MEDIA_SUMMARY_VERSION so stored rows are recomputed, then update SUMMARY_SAMPLES.",
+                )
 
 
 class MediaSummaryFieldTests(TestCase):
@@ -87,6 +152,7 @@ class MediaSummaryFieldTests(TestCase):
             replace(facets)
             raise RuntimeError("facet write failed")
 
+        MediaSummaryState.objects.update(version=0)
         with patch.object(MediaFacet, "replace", side_effect=fail_after_replacing):
             with self.assertRaisesMessage(RuntimeError, "facet write failed"):
                 call_command("sync_media_summary", stdout=StringIO())
@@ -116,6 +182,7 @@ class MediaSummaryFieldTests(TestCase):
     def test_if_outdated_runs_once_per_summary_version(self):
         media = anilist_media("1")
         MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
+        MediaSummaryState.objects.update(version=MEDIA_SUMMARY_VERSION - 1)
         call_command("sync_media_summary", "--if-outdated", stdout=StringIO())
         media.refresh_from_db()
         self.assertEqual(media.media_status, "RELEASING")
