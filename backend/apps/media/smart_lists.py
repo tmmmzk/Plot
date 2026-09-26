@@ -149,7 +149,10 @@ def set_list_kind(
     """
     smart = kind == MediaList.Kind.SMART
     media_list.kind = kind
-    media_list.rules = rules if smart and rules is not None else validate_rules({}) if smart else {}
+    if not smart:
+        media_list.rules = {}
+    else:
+        media_list.rules = rules if rules is not None else validate_rules({})
     fields = ["kind", "rules", *also_save]
     if smart:
         media_list.share_token = None
