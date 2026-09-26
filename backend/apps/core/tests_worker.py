@@ -12,9 +12,10 @@ from apps.notifications.delivery import DispatchResult
 
 class WorkerTests(SimpleTestCase):
     @patch("apps.core.management.commands.run_worker.sync_media_summaries", return_value=0)
+    @patch("apps.core.management.commands.run_worker.refresh_due_media_details", return_value=0)
     @patch("apps.core.management.commands.run_worker.dispatch_due_release_notifications")
     @patch("apps.core.management.commands.run_worker.refresh_stale_release_schedules")
-    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch, sync):
+    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch, details, sync):
         refresh.side_effect = ReleaseScheduleError("provider unavailable")
         dispatch.return_value = DispatchResult(sent_count=1)
         output = StringIO()
@@ -30,8 +31,9 @@ class WorkerTests(SimpleTestCase):
     @patch("apps.core.management.commands.run_worker.close_old_connections")
     @patch("apps.core.management.commands.run_worker.sync_media_summaries", return_value=3)
     def test_media_summaries_are_resynced_once_after_the_other_tasks(self, sync, close_connections):
+        self.assertEqual([task.name for task in TASKS], ["release schedules", "release notifications", "media details", "media summaries"])
         summaries = TASKS[-1]
-        self.assertEqual((summaries.name, summaries.once), ("media summaries", True))
+        self.assertTrue(summaries.once)
         lines = []
         run_due_tasks([summaries], {}, 0, lines.append)
         self.assertEqual(lines, ["media summaries: updated=3"])

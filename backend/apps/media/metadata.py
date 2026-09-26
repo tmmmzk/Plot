@@ -1,17 +1,16 @@
 """Provider metadata enrichment for persisted media."""
 
-from datetime import datetime
+import logging
 from typing import Any
 
 import httpx
-from django.conf import settings
 from django.utils import timezone
 
-from apps.media.media_summary import normalized_metadata
-from apps.media.models import MediaItem
+from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
+from apps.media.models import MediaItem, TrackingEntry
 from apps.media.tracking import first_int
 from apps.providers import search as provider_search
-from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.models import ProviderConfig
 from apps.providers.normalization import (
     clean_localized_title,
     national_library_creators,
@@ -19,40 +18,18 @@ from apps.providers.normalization import (
 )
 from apps.providers.types import ProviderSearchError
 
+logger = logging.getLogger(__name__)
+
 
 def metadata_from_media(media: MediaItem) -> dict[str, Any]:
     return normalized_metadata(media.primary_provider, media.media_type, media.metadata)
 
 
-def metadata_age_seconds(value: Any) -> float | None:
-    if not value:
-        return None
-    try:
-        timestamp = datetime.fromisoformat(str(value))
-        if timezone.is_naive(timestamp):
-            timestamp = timezone.make_aware(timestamp)
-    except (TypeError, ValueError):
-        return None
-    return (timezone.now() - timestamp).total_seconds()
-
-
 def needs_detail_enrichment(media: MediaItem) -> bool:
-    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}:
-        return False
     if not media.primary_provider_id:
         return False
-    metadata = media.metadata or {}
-    failed_age = metadata_age_seconds(metadata.get("detail_refresh_failed_at"))
-    retry_after = int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300))
-    if failed_age is not None and failed_age < retry_after:
-        return False
-    refreshed_age = metadata_age_seconds(metadata.get("detail_refreshed_at"))
-    if refreshed_age is None:
-        return True
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    max_age = metadata_refresh_ttl(media.primary_provider, media.media_type, {**raw, **normalized})
-    return refreshed_age >= max_age
+    due = detail_refresh_due_at(media.primary_provider, media.media_type, media.metadata)
+    return due is not None and due <= timezone.now()
 
 
 def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
@@ -144,11 +121,14 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     media.save(update_fields=list(dict.fromkeys(update_fields)))
 
 
-def enrich_media_for_detail(media: MediaItem) -> None:
-    if not needs_detail_enrichment(media):
+def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> None:
+    """Fetch provider details when they are due. `force` skips both the due check and the detail cache."""
+    if not force and not needs_detail_enrichment(media):
         return
     try:
-        detail = provider_search.fetch_provider_detail(media.primary_provider, media.primary_provider_id, media.media_type)
+        detail = provider_search.fetch_provider_detail(
+            media.primary_provider, media.primary_provider_id, media.media_type, force=force,
+        )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
         mark_detail_refresh_failed(media)
         return
@@ -163,3 +143,32 @@ def mark_detail_refresh_failed(media: MediaItem) -> None:
     metadata["detail_refresh_failed_at"] = timezone.now().isoformat()
     media.metadata = metadata
     media.save(update_fields=["metadata"])
+
+
+def refresh_due_media_details(limit: int) -> int:
+    """Fetch provider details again for library media that are due, most overdue first.
+
+    Media tracked only as dropped and providers that are switched off are skipped. Returns how many
+    were tried.
+    """
+    enabled = ProviderConfig.objects.filter(enabled=True, capabilities__contains=["details"]).values("provider_key")
+    library = TrackingEntry.objects.exclude(status=TrackingEntry.Status.DROPPED).values("media_id")
+    due = list(
+        MediaItem.objects.filter(
+            id__in=library,
+            primary_provider__in=enabled,
+            detail_refresh_due_at__lte=timezone.now(),
+        )
+        .exclude(primary_provider_id="")
+        .order_by("detail_refresh_due_at", "id")[:limit]
+    )
+    for media in due:
+        try:
+            # The stored due time picked this item, so fetch it even if a fresh check disagrees (it
+            # would otherwise stay due forever), and skip the cache so an old copy is not re-stamped.
+            enrich_media_for_detail(media, force=True)
+        except Exception:
+            # Push an item that keeps failing back by the retry delay so it cannot hold the queue.
+            logger.exception("Detail refresh failed for media %s", media.pk)
+            mark_detail_refresh_failed(media)
+    return len(due)

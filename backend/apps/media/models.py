@@ -95,6 +95,8 @@ class MediaItem(models.Model):
     source = models.CharField(max_length=40, blank=True)
     season = models.CharField(max_length=10, blank=True)
     average_score = models.FloatField(null=True, blank=True)
+    # When the worker should fetch the provider details again (null: never).
+    detail_refresh_due_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -104,6 +106,7 @@ class MediaItem(models.Model):
         indexes = [
             models.Index(fields=["media_type", "title"]),
             models.Index(fields=["primary_provider", "primary_provider_id"]),
+            models.Index(fields=["detail_refresh_due_at"], name="media_detail_refresh_due_idx"),
         ]
         constraints = [
             models.UniqueConstraint(

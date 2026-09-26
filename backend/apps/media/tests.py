@@ -21,6 +21,7 @@ from apps.providers.types import (
 )
 
 from .activity import activity_counts_by_day
+from .metadata import refresh_due_media_details
 from .models import (
     EpisodeWatch,
     MediaItem,
@@ -1027,7 +1028,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 321)
         self.assertEqual(response.json()["description"], "Updated synopsis")
-        fetch_detail.assert_called_once_with("yes24", "12345678", "book")
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=False)
         self.media.refresh_from_db()
         self.assertEqual(self.media.title, "Updated Book")
         self.assertEqual(self.media.original_title, "Writer")
@@ -2035,3 +2036,63 @@ class MediaStructureSnapshotMigrationTests(TransactionTestCase):
             snapshot.payload["groups"][0]["poster_url"],
             "https://image.tmdb.org/t/p/w342/season.jpg",
         )
+
+
+class DueDetailRefreshTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="due-refresh")
+        for key in ["anilist", "tmdb"]:
+            ProviderConfig.objects.update_or_create(provider_key=key, defaults={
+                "display_name": key, "enabled": True, "capabilities": ["search", "details"],
+            })
+
+    def media(self, provider_id, *, provider="anilist", status=TrackingEntry.Status.PLANNED, refreshed_hours_ago=None):
+        metadata = {"raw": {"status": "RELEASING"}}
+        if refreshed_hours_ago is not None:
+            metadata["detail_refreshed_at"] = (timezone.now() - timedelta(hours=refreshed_hours_ago)).isoformat()
+        media = MediaItem.objects.create(
+            media_type="anime", title=f"Due {provider_id}", primary_provider=provider,
+            primary_provider_id=provider_id, metadata=metadata,
+        )
+        if status:
+            TrackingEntry.objects.create(user=self.user, media=media, status=status)
+        return media
+
+    @patch("apps.media.metadata.enrich_media_for_detail")
+    def test_refreshes_due_library_works_most_overdue_first(self, enrich):
+        never = self.media("1")
+        stale = self.media("2", refreshed_hours_ago=48)
+        self.media("3", refreshed_hours_ago=1)
+        self.media("4", status=TrackingEntry.Status.DROPPED)
+        self.media("5", status=None)
+        ProviderConfig.objects.filter(provider_key="tmdb").update(enabled=False)
+        self.media("6", provider="tmdb")
+
+        self.assertEqual(refresh_due_media_details(limit=5), 2)
+        self.assertEqual([call.args[0].pk for call in enrich.call_args_list], [never.pk, stale.pk])
+        enrich.reset_mock()
+        self.assertEqual(refresh_due_media_details(limit=1), 1)
+        self.assertEqual(enrich.call_args.args[0].pk, never.pk)
+
+    @patch("apps.media.metadata.provider_search.fetch_provider_detail", return_value={"status": "RELEASING"})
+    def test_fetches_fresh_details_even_when_the_stored_due_time_is_outdated(self, fetch):
+        media = self.media("1", refreshed_hours_ago=1)
+        # A due time computed earlier (e.g. while a grace period applied) that a fresh check would not give.
+        MediaItem._base_manager.filter(pk=media.pk).update(detail_refresh_due_at=timezone.now() - timedelta(hours=1))
+
+        self.assertEqual(refresh_due_media_details(limit=5), 1)
+        fetch.assert_called_once_with("anilist", "1", "anime", force=True)
+        media.refresh_from_db()
+        self.assertGreater(media.detail_refresh_due_at, timezone.now() + timedelta(hours=23))
+        self.assertEqual(refresh_due_media_details(limit=5), 0)
+
+    @patch("apps.media.metadata.enrich_media_for_detail", side_effect=RuntimeError("unexpected"))
+    def test_an_unexpected_failure_waits_for_the_retry_delay(self, enrich):
+        media = self.media("1")
+
+        with self.assertLogs("apps.media.metadata", level="ERROR"):
+            self.assertEqual(refresh_due_media_details(limit=5), 1)
+        media.refresh_from_db()
+        self.assertIn("detail_refresh_failed_at", media.metadata)
+        self.assertGreater(media.detail_refresh_due_at, timezone.now())
+        self.assertEqual(refresh_due_media_details(limit=5), 0)

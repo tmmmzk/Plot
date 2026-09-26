@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
 from django.conf import settings
@@ -27,6 +27,8 @@ STABLE_STATUSES = {
     "RELEASED",
 }
 STATIC_MEDIA_TYPES = {"book", "manga", "comic"}
+# Details of a work that just ended or came out still change (final counts, corrections).
+RECENT_END = timedelta(days=30)
 
 
 def _status(value: Any) -> str:
@@ -51,7 +53,8 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
     if status in ACTIVE_STATUSES:
         return "active"
     if status in STABLE_STATUSES:
-        return "stable"
+        ended = _date(payload.get("end_date") or payload.get("last_air_date") or payload.get("release_date") or payload.get("first_air_date"))
+        return "active" if ended and date.today() - ended <= RECENT_END else "stable"
     if media_type in STATIC_MEDIA_TYPES or provider_key in {
         "kakao-books",
         "national-library-korea",

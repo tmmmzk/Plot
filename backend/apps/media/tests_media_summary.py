@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from io import StringIO
 from unittest.mock import patch
 
@@ -9,8 +9,9 @@ from django.db import DatabaseError, close_old_connections, connection, transact
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from .media_summary import derived_values
+from .media_summary import NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 
@@ -91,7 +92,28 @@ class MediaSummarySampleTests(SimpleTestCase):
     def test_provider_samples_derive_the_expected_summaries(self):
         for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
             with self.subTest(provider=provider, media_type=media_type):
-                self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (values, facets))
+                # The samples were never refreshed, so their details are due right away.
+                expected = {**values, "detail_refresh_due_at": NEVER_REFRESHED}
+                self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (expected, facets))
+
+    def test_detail_refresh_due_time_follows_the_work_state(self):
+        refreshed = timezone.now().replace(microsecond=0)
+
+        def due(status, ended=None, **stored):
+            raw = {"status": status}
+            if ended:
+                raw["endDate"] = {"year": ended.year, "month": ended.month, "day": ended.day}
+            return detail_refresh_due_at("anilist", "anime", {"raw": raw, "detail_refreshed_at": refreshed.isoformat(), **stored})
+
+        today = timezone.localdate()
+        self.assertEqual(due("RELEASING"), refreshed + timedelta(days=1))
+        # A work that just ended keeps refreshing daily; one that ended long ago waits 180 days.
+        self.assertEqual(due("FINISHED", today - timedelta(days=10)), refreshed + timedelta(days=1))
+        self.assertEqual(due("FINISHED", today - timedelta(days=60)), refreshed + timedelta(days=180))
+        failed = refreshed + timedelta(days=2)
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat()), failed + timedelta(minutes=5))
+        self.assertEqual(detail_refresh_due_at("anilist", "anime", {"raw": {}}), NEVER_REFRESHED)
+        self.assertIsNone(detail_refresh_due_at("", "movie", {"raw": {}}))
 
 
 class MediaSummaryFieldTests(TestCase):

@@ -1,7 +1,13 @@
 """List- and filter-facing media fields derived from stored provider metadata (no database access)."""
 
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from typing import Any
 
+from django.conf import settings
+from django.utils import timezone
+
+from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
@@ -14,8 +20,12 @@ SUMMARY_FIELDS = (
     "source",
     "season",
     "average_score",
+    "detail_refresh_due_at",
 )
 MAX_FACET_LENGTH = 160
+# Providers whose details can be fetched again after the item was saved from a search result.
+DETAIL_PROVIDERS = {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}
+NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
 
 RELEASE_STATUS_GROUPS = {
     # AniList
@@ -148,10 +158,42 @@ def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]
     }
 
 
+def _timestamp(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return timezone.make_aware(parsed) if timezone.is_naive(parsed) else parsed
+
+
+def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: dict[str, Any]) -> datetime | None:
+    if provider_key not in DETAIL_PROVIDERS:
+        return None
+    stored = stored if isinstance(stored, dict) else {}
+    due = NEVER_REFRESHED
+    refreshed = _timestamp(stored.get("detail_refreshed_at"))
+    if refreshed:
+        raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
+        due = refreshed + timedelta(seconds=metadata_refresh_ttl(provider_key, media_type, {**raw, **metadata}))
+    failed = _timestamp(stored.get("detail_refresh_failed_at"))
+    if failed:
+        due = max(due, failed + timedelta(seconds=int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300))))
+    return due
+
+
+def detail_refresh_due_at(provider_key: str, media_type: str, stored: Any) -> datetime | None:
+    """When the provider details should be fetched again; None when they cannot be."""
+    return _refresh_due_at(provider_key, media_type, stored, normalized_metadata(provider_key, media_type, stored))
+
+
 def derived_values(provider_key: str, media_type: str, stored: Any) -> tuple[dict[str, Any], set[tuple[str, str]]]:
     """Summary column values and (kind, key) facets for one media's stored metadata."""
     metadata = normalized_metadata(provider_key, media_type, stored)
-    return _summary_values(provider_key, metadata), _facets(provider_key, metadata)
+    values = _summary_values(provider_key, metadata)
+    values["detail_refresh_due_at"] = _refresh_due_at(provider_key, media_type, stored, metadata)
+    return values, _facets(provider_key, metadata)
 
 
 def media_summary(media) -> dict[str, Any]:
