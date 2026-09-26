@@ -82,6 +82,8 @@ export function DialogFrame({
   // Read before React applies the next stage, so the new stage can start from the same top edge.
   const stageOffsetRef = useRef(0);
   const stageTopRef = useRef<number | null>(null);
+  // Where a stage change pinned the top edge; a later viewport resize fits it again.
+  const heldTopRef = useRef<number | null>(null);
   if (title !== previousTitleRef.current && panelRef.current) {
     stageTopRef.current = panelRef.current.offsetTop + stageOffsetRef.current;
   }
@@ -156,6 +158,20 @@ export function DialogFrame({
     trapOverlayTab(panel, event);
   }, [requestClose]);
 
+  // Rotating a phone or opening its keyboard shrinks the viewport after the top was pinned.
+  useEffect(() => {
+    const refit = () => {
+      const panel = panelRef.current;
+      if (panel && heldTopRef.current !== null) stageOffsetRef.current = holdStageTop(panel, heldTopRef.current);
+    };
+    window.addEventListener("resize", refit);
+    window.visualViewport?.addEventListener("resize", refit);
+    return () => {
+      window.removeEventListener("resize", refit);
+      window.visualViewport?.removeEventListener("resize", refit);
+    };
+  }, []);
+
   // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
     if (panelRef.current) focusDialogStart(panelRef.current);
@@ -182,7 +198,10 @@ export function DialogFrame({
     const changed = previousTitleRef.current !== title;
     previousTitleRef.current = title;
     if (!changed || !panel) return;
-    if (stageTopRef.current !== null) stageOffsetRef.current = holdStageTop(panel, stageTopRef.current);
+    if (stageTopRef.current !== null) {
+      stageOffsetRef.current = holdStageTop(panel, stageTopRef.current);
+      heldTopRef.current = panel.offsetTop + stageOffsetRef.current;
+    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
     panel.classList.remove("stageTransitioning");
