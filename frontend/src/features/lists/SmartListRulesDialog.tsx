@@ -155,15 +155,15 @@ function useRowShift() {
  * Rows added after the dialog opens rise in like toasts; removed rows fade in place, and only then
  * leave so the rows below slide up (useRowShift). Timing lives in lists.css.
  */
-function RuleRow({ children, entering, field, leaving, onLeft }: {
+function RuleRow({ added, children, field, leaving, onLeft }: {
+  added: boolean;
   children: ReactNode;
-  entering: boolean;
   field: string;
   leaving: boolean;
   onLeft: () => void;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const addedByUser = useRef(entering);
+  const addedByUser = useRef(added);
   useLayoutEffect(() => {
     // A row added after opening lands at the bottom of the list; bring it into view.
     const scroll = rowRef.current?.closest(".fadeScroll");
@@ -175,7 +175,7 @@ function RuleRow({ children, entering, field, leaving, onLeft }: {
   return (
     <div
       aria-hidden={leaving || undefined}
-      className={leaving ? "smartRuleRow isLeaving" : entering ? "smartRuleRow isEntering" : "smartRuleRow"}
+      className={leaving ? "smartRuleRow isLeaving" : added ? "smartRuleRow isEntering" : "smartRuleRow"}
       data-field={field}
       ref={rowRef}
     >
@@ -218,12 +218,12 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
         <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame">
           {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
           <div className="smartRuleRows" ref={rowListRef}>
-            {rows.map(({ entering, item: condition, leaving }) => {
+            {rows.map(({ added, item: condition, leaving }) => {
               const { label } = smartListFieldDefinitions[condition.field];
               const disabled = pending || leaving;
               return (
                 <RuleRow
-                  entering={entering}
+                  added={added}
                   field={condition.field}
                   key={condition.field}
                   leaving={leaving}
