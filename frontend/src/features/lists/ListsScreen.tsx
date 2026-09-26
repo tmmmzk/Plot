@@ -21,7 +21,8 @@ import type { MediaList, MediaListKind, MediaListWrite, SmartListRules } from ".
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
-import { ListMetadataDialog, type ListCoverUpdate } from "./ListMetadataDialog";
+import { type ListCoverUpdate } from "./listMetadataChanges";
+import { ListMetadataDialog } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
 import { ListShareDialog } from "./ListShareDialog";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
@@ -159,6 +160,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   if (dialog?.kind === "create" || dialog?.kind === "edit") {
     dialogElement = <ListMetadataDialog
       key={dialogKey}
+      baseline={dialog.kind === "edit" && partialListSave?.id === dialog.list.id ? partialListSave.value : undefined}
       convertError={convertMutation.error?.message}
       convertPending={convertMutation.isPending}
       initial={dialog.kind === "edit" ? dialog.list : undefined}

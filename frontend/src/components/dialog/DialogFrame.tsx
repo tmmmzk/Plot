@@ -5,7 +5,14 @@ import { createPortal } from "react-dom";
 
 import { IconButton } from "../ui";
 import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
+import { DialogConfirm } from "./DialogConfirm";
 import { useDialogBodyLock, useDialogPresence } from "./dialogPresenceContext";
+
+/** Matches the closing backdrop animation in dialogs.css. */
+const CONFIRM_LEAVE_MS = 180;
+
+/** idle → confirming → (keep editing) leaving → idle, or (discard) discarded until the dialog is gone. */
+type DiscardState = "idle" | "confirming" | "leaving" | "discarded";
 
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
@@ -30,6 +37,8 @@ export function DialogFrame({
   className,
   backLabel = "뒤로가기",
   closeDisabled = false,
+  dirty = false,
+  discardDescription = "변경 내용은 저장되지 않습니다.",
   onBack,
   onClose,
   title
@@ -39,6 +48,10 @@ export function DialogFrame({
   className: string;
   backLabel?: string;
   closeDisabled?: boolean;
+  /** Closing now would lose input, so closing asks before discarding it. */
+  dirty?: boolean;
+  /** What closing would lose, shown in the discard question. */
+  discardDescription?: ReactNode;
   onBack?: () => void;
   onClose: () => void;
   title: string;
@@ -47,13 +60,15 @@ export function DialogFrame({
   const titleId = useId();
   const [closing, setClosing] = useState(false);
   const [stageTransitioning, setStageTransitioning] = useState(false);
+  const [discard, setDiscard] = useState<DiscardState>("idle");
   const closeTimerRef = useRef<number | null>(null);
   const closeRequestedRef = useRef(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const discardReturnFocusRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
   const leaving = presence ? presence.leaving !== null : closing;
-  const blocked = leaving;
+  const blocked = leaving || discard === "confirming" || discard === "discarded";
   // A frame keeps the mode it mounted with; presence returns focus itself when the last dialog closes.
   const inPresenceRef = useRef(presence !== null);
   const blockedRef = useRef(blocked);
@@ -79,13 +94,29 @@ export function DialogFrame({
 
   const requestClose = useCallback(() => {
     if (closeDisabled || blocked) return;
+    if (dirty) {
+      discardReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDiscard("confirming");
+      return;
+    }
     close();
-  }, [blocked, close, closeDisabled]);
+  }, [blocked, close, closeDisabled, dirty]);
 
   const requestBack = useCallback(() => {
     if (closeDisabled || blocked) return;
     onBack?.();
   }, [blocked, closeDisabled, onBack]);
+
+  const discardAndClose = useCallback(() => {
+    setDiscard("discarded");
+    close();
+  }, [close]);
+
+  useEffect(() => {
+    if (discard !== "leaving") return;
+    const timer = window.setTimeout(() => setDiscard("idle"), CONFIRM_LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [discard]);
 
   useEffect(() => {
     if (!presence || leaving) return;
@@ -94,16 +125,15 @@ export function DialogFrame({
   }, [leaving, presence, requestClose]);
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    const panel = panelRef.current;
+    // Keys from a question stacked over this dialog bubble here through the React tree.
+    if (!panel || !(event.target instanceof Node) || !panel.contains(event.target)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       requestClose();
       return;
     }
-    if (event.key !== "Tab") return;
-
-    const panel = panelRef.current;
-    if (!panel) return;
     trapOverlayTab(panel, event);
   }, [requestClose]);
 
@@ -122,7 +152,11 @@ export function DialogFrame({
     const panel = panelRef.current;
     if (!panel) return;
     panel.toggleAttribute("inert", blocked);
-  }, [blocked]);
+    if (discard !== "leaving") return;
+    const target = discardReturnFocusRef.current;
+    if (target?.isConnected && panel.contains(target)) target.focus({ preventScroll: true });
+    else focusDialogStart(panel);
+  }, [blocked, discard]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -152,7 +186,7 @@ export function DialogFrame({
       tabIndex={-1}
       onClick={(event) => {
         const target = event.target;
-        if (target instanceof Element && target.closest("[data-dialog-close]")) requestClose();
+        if (target instanceof Element && panelRef.current?.contains(target) && target.closest("[data-dialog-close]")) requestClose();
       }}
       onKeyDown={handleKeyDown}
       onAnimationEnd={(event) => {
@@ -174,6 +208,15 @@ export function DialogFrame({
         </IconButton>
       </header>
       {children}
+      {discard !== "idle" && <DialogConfirm
+        cancelLabel="계속 편집"
+        closing={discard === "leaving" || leaving}
+        confirmLabel="닫기"
+        description={discardDescription}
+        title="저장하지 않고 닫을까요?"
+        onCancel={() => setDiscard("leaving")}
+        onConfirm={discardAndClose}
+      />}
     </section>
   );
 
@@ -185,7 +228,12 @@ export function DialogFrame({
       onAnimationEnd={(event) => {
         if (closing && event.currentTarget === event.target) finishClose();
       }}
-      onMouseDown={requestClose}
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        // Focus stays in the dialog when the click opens a question instead of closing.
+        event.preventDefault();
+        requestClose();
+      }}
     >
       {panel}
     </div>,

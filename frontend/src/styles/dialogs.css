@@ -80,6 +80,12 @@
   animation: dialogDismiss 100ms var(--ease-exit) both;
 }
 
+/* A yes/no question stacked over an open dialog, on a lighter second backdrop. */
+.modalBackdrop.dialogConfirmBackdrop {
+  z-index: 210;
+  background: color-mix(in srgb, var(--overlay) 60%, transparent);
+}
+
 .dialogHeader {
   display: flex;
   align-items: center;

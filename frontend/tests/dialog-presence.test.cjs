@@ -25,9 +25,36 @@ function loadDialogModules() {
   const overlay = loadSource('src/lib/overlay.ts', globals);
   const context = loadSource('src/components/dialog/dialogPresenceContext.ts', globals, { ...reactImports, '../../lib/overlay': overlay });
   const presence = loadSource('src/components/dialog/DialogPresence.tsx', globals, { ...reactImports, './dialogPresenceContext': context });
-  return { context, presence };
+  const ui = {
+    ActionButton: ({ children, onClick }) => React.createElement('button', { onClick }, children),
+    IconButton: ({ disabled, label, onClick }) => React.createElement('button', { 'aria-label': label, disabled, onClick }),
+    Notice: () => null
+  };
+  const destructive = loadSource('src/components/dialog/DestructiveActionConfirm.tsx', globals, { ...reactImports, '../ui': ui });
+  const confirm = loadSource('src/components/dialog/DialogConfirm.tsx', globals, {
+    ...reactImports,
+    '../../lib/overlay': overlay,
+    './DestructiveActionConfirm': destructive
+  });
+  const frame = loadSource('src/components/dialog/DialogFrame.tsx', globals, {
+    ...reactImports,
+    '@fortawesome/free-solid-svg-icons': {},
+    '../ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../ui': ui,
+    '../../lib/overlay': overlay,
+    './DialogConfirm': confirm,
+    './dialogPresenceContext': context
+  });
+  return { context, presence, frame };
 }
 
+function fakePanel() {
+  return { inert: false, focus() {}, querySelector: () => null, contains: () => true, toggleAttribute(name, on) { this[name] = on; } };
+}
+
+// The frame's X and the question's confirm button are both named 닫기, so a role narrows the search.
+const buttonNamed = (renderer, name, role) => (role ? renderer.root.find(node => node.props.role === role) : renderer.root)
+  .find(node => node.type === 'button' && (node.props['aria-label'] === name || node.props.children === name));
 const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && String(node.props.className).includes('modalBackdrop'));
 
 function withTimers(run) {
@@ -100,3 +127,105 @@ test('같은 key의 다이얼로그는 닫지 않고 새 props로 갱신한다',
   act(() => renderer.update(view(probe('a-1', 'a updated'))));
   assert.deepEqual(probes(), [['a updated', null]]);
 }));
+
+function frameHarness({ dirty = false, closeDisabled = false, leaving = null } = {}) {
+  const { context, frame } = loadDialogModules();
+  const onClose = mock.fn();
+  const backdrop = { request: null };
+  const panels = [];
+  const nodeMock = { createNodeMock: element => element.type === 'section' ? panels[panels.push(fakePanel()) - 1] : null };
+  const presenceValue = { leaving, setBackdropRequest: request => { backdrop.request = request; } };
+  let renderer;
+  act(() => {
+    renderer = create(React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
+      React.createElement(frame.DialogFrame, { className: 'testDialog', closeDisabled, dirty, onClose, title: '리스트 수정' },
+        React.createElement('input', { value: '제목' }))), nodeMock);
+  });
+  const panel = () => renderer.root.find(node => node.type === 'section' && node.props.role === 'dialog');
+  const confirmOpen = () => renderer.root.findAll(node => node.type === 'section' && node.props.role === 'alertdialog').length === 1;
+  return { renderer, onClose, backdrop, panel, panels, confirmOpen };
+}
+
+test('변경이 없으면 닫기 요청을 바로 부모에게 넘긴다', withTimers(() => {
+  const { renderer, onClose, confirmOpen } = frameHarness();
+  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  assert.equal(onClose.mock.callCount(), 1);
+  assert.equal(confirmOpen(), false);
+}));
+
+test('변경이 있으면 닫기 전에 확인하고, 저장하지 않고 닫기를 고르면 닫는다', withTimers(() => {
+  const { renderer, onClose, confirmOpen } = frameHarness({ dirty: true });
+  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  assert.equal(onClose.mock.callCount(), 0);
+  assert.equal(confirmOpen(), true);
+  assert.equal(renderer.root.findAllByType('input').length, 1, '확인하는 동안 입력 내용은 그대로 남는다');
+
+  act(() => buttonNamed(renderer, '닫기', 'alertdialog').props.onClick());
+  assert.equal(onClose.mock.callCount(), 1);
+}));
+
+test('계속 편집하면 확인창만 닫히고 다이얼로그 입력 차단이 풀린다', withTimers(() => {
+  const { renderer, onClose, panels, confirmOpen } = frameHarness({ dirty: true });
+  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  assert.equal(panels[0].inert, true, '확인창이 떠 있는 동안 아래 다이얼로그는 입력을 막는다');
+
+  act(() => buttonNamed(renderer, '계속 편집').props.onClick());
+  assert.match(backdrops(renderer)[0].props.className, /closing/);
+  act(() => mock.timers.tick(180));
+  assert.equal(confirmOpen(), false);
+  assert.equal(onClose.mock.callCount(), 0);
+  assert.equal(panels[0].inert, false);
+}));
+
+test('Esc, 배경 클릭, data-dialog-close 버튼도 같은 확인을 거친다', withTimers(() => {
+  for (const trigger of ['escape', 'backdrop', 'cancel']) {
+    const { renderer, onClose, backdrop, panel, confirmOpen } = frameHarness({ dirty: true });
+    act(() => {
+      if (trigger === 'escape') {
+        const target = new FakeElement();
+        panel().props.onKeyDown({ key: 'Escape', target, preventDefault() {}, stopPropagation() {} });
+      } else if (trigger === 'backdrop') {
+        backdrop.request();
+      } else {
+        const target = Object.assign(new FakeElement(), { closest: selector => selector === '[data-dialog-close]' });
+        panel().props.onClick({ target });
+      }
+    });
+    assert.equal(confirmOpen(), true, trigger);
+    assert.equal(onClose.mock.callCount(), 0, trigger);
+  }
+}));
+
+test('저장 중이거나 나가는 중인 다이얼로그는 닫기 요청을 무시한다', withTimers(() => {
+  for (const options of [{ dirty: true, closeDisabled: true }, { leaving: 'swap' }, { dirty: true, leaving: 'close' }]) {
+    const { renderer, onClose, backdrop, confirmOpen } = frameHarness(options);
+    act(() => buttonNamed(renderer, '닫기').props.onClick());
+    assert.equal(onClose.mock.callCount(), 0);
+    assert.equal(confirmOpen(), false);
+    if (options.leaving) assert.equal(backdrop.request, null, '나가는 다이얼로그는 배경 클릭을 받지 않는다');
+  }
+}));
+
+test('리스트 정보의 변경 여부는 마지막으로 저장된 값과 비교한다', () => {
+  const changes = loadSource('src/features/lists/listMetadataChanges.ts');
+  const { describeUnsavedListMetadata } = changes;
+  // Copy out of the module's realm so deepEqual compares plain arrays.
+  const unsavedListMetadataFields = (...args) => [...changes.unsavedListMetadataFields(...args)];
+  const keep = { kind: 'keep' };
+  const draft = (title, description = '', extra = {}) => ({ title, description, cover: keep, pickedCover: false, ...extra });
+
+  assert.deepEqual(unsavedListMetadataFields(undefined, draft('  ', ' ')), [], '빈 새 리스트는 닫아도 잃는 것이 없다');
+  assert.deepEqual(unsavedListMetadataFields(undefined, draft('주말')), ['title']);
+  assert.equal(describeUnsavedListMetadata(['title'], true), '작성한 리스트 정보는 저장되지 않습니다.');
+
+  const saved = { title: '주말에 볼 것', description: '토요일 밤' };
+  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것 ', '토요일 밤')), [], '앞뒤 공백만 다르면 변경이 아니다');
+  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말', '일요일')), ['title', 'description']);
+  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것', '토요일 밤', { cover: { kind: 'remove' } })), ['cover']);
+  assert.deepEqual(unsavedListMetadataFields(saved, draft('주말에 볼 것', '토요일 밤', { pickedCover: true })), ['cover'], '위치를 정하는 중인 새 표지도 잃는 입력이다');
+  assert.equal(describeUnsavedListMetadata(['title', 'cover'], false), '제목·표지 변경은 저장되지 않습니다.');
+
+  // After a partial save the details are stored; only the cover is still unsaved.
+  const partiallySaved = { title: '새 제목', description: '토요일 밤' };
+  assert.deepEqual(unsavedListMetadataFields(partiallySaved, draft('새 제목', '토요일 밤', { cover: { kind: 'remove' } })), ['cover']);
+});

@@ -74,7 +74,10 @@ export function DialogPresence({ children }: { children?: ReactNode }) {
       ref={layerRef}
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) backdropRequestRef.current?.();
+        if (event.target !== event.currentTarget) return;
+        // Focus stays in the dialog when the click opens a question instead of closing.
+        event.preventDefault();
+        backdropRequestRef.current?.();
       }}
     >
       <DialogPresenceContext.Provider value={context}>
