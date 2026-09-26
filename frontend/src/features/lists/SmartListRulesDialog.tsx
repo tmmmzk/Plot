@@ -1,16 +1,17 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type AnimationEvent, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { FadeScroll } from "../../components/scroll/FadeScroll";
 import { ActionButton, IconButton, Notice, RangeInput, ToggleChipGroup, TokenSelect } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import type { SmartListCondition, SmartListField, SmartListOptions, SmartListRules } from "../../types/lists";
+import type { SmartListCondition, SmartListOptions, SmartListRules } from "../../types/lists";
 import {
   areSmartListRulesValid,
   emptySmartListCondition,
@@ -107,6 +108,82 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       />;
 }
 
+/**
+ * Slides rows to where they now sit after rows above them leave (FLIP). `beforeShift` is called right
+ * before the list changes and remembers where each row is drawn; after the commit a moved row starts
+ * back there through an inline transform, which the CSS transition in lists.css then releases. Only
+ * transform animates, so the rows never re-lay out frame by frame.
+ */
+function useRowShift() {
+  const listRef = useRef<HTMLDivElement>(null);
+  const drawnTops = useRef<Map<string, number> | null>(null);
+  const rowsOf = (list: HTMLElement) => Array.from(list.children as HTMLCollectionOf<HTMLElement>);
+  const beforeShift = () => {
+    const list = listRef.current;
+    if (!list) return;
+    const tops = drawnTops.current ?? new Map<string, number>();
+    rowsOf(list).forEach((row) => {
+      const key = row.dataset.field ?? "";
+      if (!tops.has(key)) tops.set(key, row.getBoundingClientRect().top);
+    });
+    drawnTops.current = tops;
+  };
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tops = drawnTops.current;
+    drawnTops.current = null;
+    if (!list || !tops) return;
+    const rows = rowsOf(list).filter((row) => tops.has(row.dataset.field ?? ""));
+    rows.forEach((row) => {
+      row.style.transition = "none";
+      row.style.transform = "";
+    });
+    const shifts = rows.map((row) => (tops.get(row.dataset.field ?? "") ?? 0) - row.getBoundingClientRect().top);
+    rows.forEach((row, index) => {
+      if (Math.abs(shifts[index]) >= 0.5) row.style.transform = `translateY(${shifts[index]}px)`;
+    });
+    void list.offsetHeight; // commit the start frame so the release below transitions
+    rows.forEach((row) => {
+      row.style.transition = "";
+      row.style.transform = "";
+    });
+  });
+  return [listRef, beforeShift] as const;
+}
+
+/**
+ * Rows added after the dialog opens rise in like toasts; removed rows fade in place, and only then
+ * leave so the rows below slide up (useRowShift). Timing lives in lists.css.
+ */
+function RuleRow({ children, entering, field, leaving, onLeft }: {
+  children: ReactNode;
+  entering: boolean;
+  field: string;
+  leaving: boolean;
+  onLeft: () => void;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const addedByUser = useRef(entering);
+  useLayoutEffect(() => {
+    // A row added after opening lands at the bottom of the list; bring it into view.
+    const scroll = rowRef.current?.closest(".fadeScroll");
+    if (addedByUser.current) scroll?.scrollTo({ top: scroll.scrollHeight, behavior: "smooth" });
+  }, []);
+  const settle = (event: AnimationEvent<HTMLDivElement>) => {
+    if (leaving && event.target === event.currentTarget) onLeft();
+  };
+  return (
+    <div
+      aria-hidden={leaving || undefined}
+      className={leaving ? "smartRuleRow isLeaving" : entering ? "smartRuleRow isEntering" : "smartRuleRow"}
+      data-field={field}
+      ref={rowRef}
+    >
+      <div className="smartRuleRowBody" onAnimationEnd={settle}>{children}</div>
+    </div>
+  );
+}
+
 export function SmartListRulesDialog({ dismiss, error, initialCount, initialRules, onClose, onSave, pending }: {
   dismiss: boolean;
   error?: string;
@@ -117,8 +194,8 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   pending: boolean;
 }) {
   const [rules, setRules] = useState(initialRules);
-  // New rows land just above the add control; bring the one just added into view.
-  const addedField = useRef<SmartListField>();
+  const [rows, finishLeaving] = useLeavingItems(rules.conditions, (condition) => condition.field);
+  const [rowListRef, beforeRowShift] = useRowShift();
   const preview = useSmartListCount(rules, initialCount);
   const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
   const valid = areSmartListRulesValid(rules);
@@ -139,37 +216,40 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
     <DialogFrame dismiss={dismiss} className="smartRulesDialog" closeDisabled={pending} onClose={onClose} title="조건 편집">
       <form className="smartRuleForm" onSubmit={submit}>
         <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame">
-          {rules.conditions.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
-          {rules.conditions.map((condition, index) => {
-            const { label } = smartListFieldDefinitions[condition.field];
-            return (
-              <div
-                className="smartRuleRow"
-                key={condition.field}
-                ref={(element) => {
-                  if (!element || addedField.current !== condition.field) return;
-                  addedField.current = undefined;
-                  const scroll = element.parentElement;
-                  scroll?.scrollTo({ top: scroll.scrollHeight, behavior: "smooth" });
-                }}
-              >
-                <div className="smartRuleRowHeading">
-                  <span className="formFieldLabel">{label}</span>
-                  <IconButton className="smartRuleRemove" disabled={pending} label={`${label} 조건 삭제`} onClick={() => updateConditions((conditions) => conditions.filter((_, itemIndex) => itemIndex !== index))}>
-                    <FontAwesomeIcon icon={faXmark} />
-                  </IconButton>
-                </div>
-                <ConditionControl
-                  condition={condition}
-                  disabled={pending}
-                  options={optionsQuery.data}
-                  optionsFailed={optionsQuery.isError}
-                  onRetryOptions={() => void optionsQuery.refetch()}
-                  onChange={(next) => updateConditions((conditions) => conditions.map((item, itemIndex) => itemIndex === index ? next : item))}
-                />
-              </div>
-            );
-          })}
+          {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
+          <div className="smartRuleRows" ref={rowListRef}>
+            {rows.map(({ entering, item: condition, leaving }) => {
+              const { label } = smartListFieldDefinitions[condition.field];
+              const disabled = pending || leaving;
+              return (
+                <RuleRow
+                  entering={entering}
+                  field={condition.field}
+                  key={condition.field}
+                  leaving={leaving}
+                  onLeft={() => {
+                    beforeRowShift();
+                    finishLeaving(condition.field);
+                  }}
+                >
+                  <div className="smartRuleRowHeading">
+                    <span className="formFieldLabel">{label}</span>
+                    <IconButton className="smartRuleRemove" disabled={disabled} label={`${label} 조건 삭제`} onClick={() => updateConditions((conditions) => conditions.filter((item) => item.field !== condition.field))}>
+                      <FontAwesomeIcon icon={faXmark} />
+                    </IconButton>
+                  </div>
+                  <ConditionControl
+                    condition={condition}
+                    disabled={disabled}
+                    options={optionsQuery.data}
+                    optionsFailed={optionsQuery.isError}
+                    onRetryOptions={() => void optionsQuery.refetch()}
+                    onChange={(next) => updateConditions((conditions) => conditions.map((item) => item.field === next.field ? next : item))}
+                  />
+                </RuleRow>
+              );
+            })}
+          </div>
         </FadeScroll>
 
         {availableGroups.length > 0 && <select
@@ -180,7 +260,6 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
           onChange={(event) => {
             const field = availableGroups.flatMap((group) => group.fields).find((candidate) => candidate === event.target.value);
             if (!field) return;
-            addedField.current = field;
             updateConditions((conditions) => [...conditions, emptySmartListCondition(field)]);
           }}
         >

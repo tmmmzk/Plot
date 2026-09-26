@@ -516,11 +516,36 @@ button.listCoverCard.hasCover:hover::after {
   margin: 0;
 }
 
+.smartRuleRows {
+  display: grid;
+  gap: 20px;
+}
+
+.smartRuleRows:empty {
+  display: none;
+}
+
+/* Rows only ever animate transform and opacity, so neighbours are laid out once per change.
+   The row slides (SmartListRulesDialog's useRowShift); its body enters and fades out through
+   keyframes, which always start on a class change and always report their end. */
 .smartRuleRow {
+  min-width: 0;
+  transition: transform var(--motion-surface) var(--ease-spring-smooth);
+}
+
+.smartRuleRowBody {
   display: grid;
   gap: 8px;
   min-width: 0;
-  animation: contentReveal var(--motion-surface) var(--ease-ui) both;
+}
+
+.smartRuleRow.isEntering > .smartRuleRowBody {
+  animation: toastReveal var(--motion-surface) var(--ease-spring-smooth) both;
+}
+
+.smartRuleRow.isLeaving > .smartRuleRowBody {
+  animation: contentDismiss var(--motion-hover) var(--ease-exit) both;
+  pointer-events: none;
 }
 
 .smartRuleRowHeading {
@@ -646,6 +671,12 @@ button.listCoverCard.hasCover:hover::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .smartRuleRow.isEntering > .smartRuleRowBody,
+  .smartRuleRow.isLeaving > .smartRuleRowBody {
+    animation-duration: 1ms;
+  }
+
+  .smartRuleRow,
   .smartRuleSummary li,
   .smartRuleSummary li.isLeaving {
     transition-delay: 0s;
