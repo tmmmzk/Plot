@@ -26,6 +26,9 @@ MAX_FACET_LENGTH = 160
 # Providers whose details can be fetched again after the item was saved from a search result.
 DETAIL_PROVIDERS = {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}
 NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
+# Consecutive failures double the retry delay up to this, so a work removed from its provider is not
+# requested every few minutes forever.
+MAX_RETRY_DELAY = timedelta(days=1)
 
 RELEASE_STATUS_GROUPS = {
     # AniList
@@ -179,7 +182,9 @@ def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: d
         due = refreshed + timedelta(seconds=metadata_refresh_ttl(provider_key, media_type, {**raw, **metadata}))
     failed = _timestamp(stored.get("detail_refresh_failed_at"))
     if failed:
-        due = max(due, failed + timedelta(seconds=int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300))))
+        failures = max(first_int(stored.get("detail_refresh_failures")) or 1, 1)
+        retry = timedelta(seconds=int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300)))
+        due = max(due, failed + min(retry * 2 ** min(failures - 1, 16), MAX_RETRY_DELAY))
     return due
 
 

@@ -112,6 +112,9 @@ class MediaSummarySampleTests(SimpleTestCase):
         self.assertEqual(due("FINISHED", today - timedelta(days=60)), refreshed + timedelta(days=180))
         failed = refreshed + timedelta(days=2)
         self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat()), failed + timedelta(minutes=5))
+        # Repeated failures back off: 5, 10, 20 minutes ... up to a day.
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=3), failed + timedelta(minutes=20))
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=40), failed + timedelta(days=1))
         self.assertEqual(detail_refresh_due_at("anilist", "anime", {"raw": {}}), NEVER_REFRESHED)
         self.assertIsNone(detail_refresh_due_at("", "movie", {"raw": {}}))
 

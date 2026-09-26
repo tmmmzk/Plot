@@ -2086,6 +2086,23 @@ class DueDetailRefreshTests(TestCase):
         self.assertGreater(media.detail_refresh_due_at, timezone.now() + timedelta(hours=23))
         self.assertEqual(refresh_due_media_details(limit=5), 0)
 
+    @patch("apps.media.metadata.provider_search.fetch_provider_detail")
+    def test_repeated_failures_back_off_until_a_fetch_succeeds(self, fetch):
+        media = self.media("1")
+        fetch.return_value = {}
+        for failures in (1, 2):
+            MediaItem._base_manager.filter(pk=media.pk).update(detail_refresh_due_at=timezone.now())
+            refresh_due_media_details(limit=5)
+            media.refresh_from_db()
+            self.assertEqual(media.metadata["detail_refresh_failures"], failures)
+        failed_at = datetime.fromisoformat(media.metadata["detail_refresh_failed_at"])
+        self.assertEqual(media.detail_refresh_due_at, failed_at + timedelta(minutes=10))
+        fetch.return_value = {"status": "RELEASING"}
+        MediaItem._base_manager.filter(pk=media.pk).update(detail_refresh_due_at=timezone.now())
+        refresh_due_media_details(limit=5)
+        media.refresh_from_db()
+        self.assertNotIn("detail_refresh_failures", media.metadata)
+
     @patch("apps.media.metadata.enrich_media_for_detail", side_effect=RuntimeError("unexpected"))
     def test_an_unexpected_failure_waits_for_the_retry_delay(self, enrich):
         media = self.media("1")

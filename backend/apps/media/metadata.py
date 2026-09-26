@@ -48,6 +48,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()
     metadata.pop("detail_refresh_failed_at", None)
+    metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
     normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw)
     metadata["normalized"] = normalized
@@ -141,6 +142,7 @@ def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> None:
 def mark_detail_refresh_failed(media: MediaItem) -> None:
     metadata = media.metadata or {}
     metadata["detail_refresh_failed_at"] = timezone.now().isoformat()
+    metadata["detail_refresh_failures"] = (first_int(metadata.get("detail_refresh_failures")) or 0) + 1
     media.metadata = metadata
     media.save(update_fields=["metadata"])
 
