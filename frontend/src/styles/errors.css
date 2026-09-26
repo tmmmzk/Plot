@@ -185,10 +185,3 @@
     padding: 88px 24px 48px;
   }
 }
-
-@media (max-width: 420px) {
-  .notFoundActions {
-    display: grid;
-    width: min(280px, 100%);
-  }
-}

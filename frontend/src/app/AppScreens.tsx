@@ -180,7 +180,8 @@ export function AppScreens({
           listId={screen.listId}
           loadingLibrary={libraryLoading}
           preferences={preferences}
-          onNavigate={(listId) => navigate({ kind: "lists", listId })}
+          startEditingRules={screen.editRules}
+          onNavigate={(listId, options) => navigate({ kind: "lists", listId, editRules: options?.editRules })}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={onOpenDetail}
         />

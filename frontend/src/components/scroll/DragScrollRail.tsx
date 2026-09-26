@@ -1,14 +1,9 @@
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { IconButton } from "../ui";
-
-type DragState = {
-  pointerId: number;
-  startX: number;
-  startScrollLeft: number;
-};
+import { useDragScroll } from "./useDragScroll";
 
 export function DragScrollRail({
   actions,
@@ -28,10 +23,8 @@ export function DragScrollRail({
   label: string;
 }) {
   const railRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<DragState | null>(null);
-  const suppressClickRef = useRef(false);
+  const { dragging, dragProps } = useDragScroll<HTMLDivElement>();
   const [edges, setEdges] = useState({ left: false, right: false });
-  const [dragging, setDragging] = useState(false);
   const [scrollable, setScrollable] = useState(false);
 
   const updateEdges = () => {
@@ -66,36 +59,6 @@ export function DragScrollRail({
     return () => observer.disconnect();
   }, [itemCount]);
 
-  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const rail = railRef.current;
-    if (event.pointerType !== "mouse" || event.button !== 0 || !rail || rail.scrollWidth <= rail.clientWidth) return;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startScrollLeft: rail.scrollLeft };
-    suppressClickRef.current = false;
-  };
-
-  const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const rail = railRef.current;
-    const drag = dragRef.current;
-    if (!rail || !drag || drag.pointerId !== event.pointerId) return;
-    const distance = event.clientX - drag.startX;
-    if (Math.abs(distance) > 4) {
-      suppressClickRef.current = true;
-      if (!rail.hasPointerCapture(event.pointerId)) rail.setPointerCapture(event.pointerId);
-      setDragging(true);
-    }
-    if (!suppressClickRef.current) return;
-    rail.scrollLeft = drag.startScrollLeft - distance;
-  };
-
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const rail = railRef.current;
-    const drag = dragRef.current;
-    if (!rail || !drag || drag.pointerId !== event.pointerId) return;
-    if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
-    dragRef.current = null;
-    setDragging(false);
-  };
-
   return (
     <div className="dragRailGroup">
       {(heading || actions || scrollable) && (
@@ -114,19 +77,9 @@ export function DragScrollRail({
       )}
       <div className={`dragRailFrame${edges.left ? " canScrollLeft" : ""}${edges.right ? " canScrollRight" : ""}`}>
         <div
+          {...dragProps}
           aria-label={label}
           className={`dragRail ${className}${dragging ? " dragging" : ""}`}
-          onClickCapture={(event) => {
-            if (!suppressClickRef.current) return;
-            event.preventDefault();
-            event.stopPropagation();
-            suppressClickRef.current = false;
-          }}
-          onDragStartCapture={(event) => event.preventDefault()}
-          onPointerCancel={endDrag}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
           onScroll={updateEdges}
           ref={railRef}
           role="region"

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { OverflowText } from "../../components/ui";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { LibrarySummary } from "../../types/library";
@@ -107,11 +108,11 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
         </p>
       )}
 
-      {rankingDialogOpen && (
+      <DialogPresence>{rankingDialogOpen && (
         <DialogFrame className="statsRankingDialog" onClose={() => setRankingDialogOpen(false)} title="최고 평점 작품">
           <RankingList items={allRankedItems} />
         </DialogFrame>
-      )}
+      )}</DialogPresence>
     </section>
   );
 }

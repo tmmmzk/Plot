@@ -17,7 +17,8 @@ PREFERENCE_FIELDS = (
     "theme", "search_sources", "date_format", "time_format", "week_starts_on",
     "locale", "set_finished_on_complete", "set_started_on_progress",
     "complete_all_tv_seasons", "library_grouping", "duplicate_display",
-    "library_sort", "related_link_behavior", "avatar_data_url", "home_sections",
+    "library_sort", "related_link_behavior", "show_voice_actor_info",
+    "avatar_data_url", "home_sections",
 )
 
 def _date_value(value) -> str | None:
@@ -142,6 +143,8 @@ def export_user_data(user) -> dict[str, Any]:
                 "title": media_list.title,
                 "description": media_list.description,
                 "backup_id": str(media_list.backup_id),
+                "kind": media_list.kind,
+                **({"rules": media_list.rules} if media_list.kind == MediaList.Kind.SMART else {}),
                 "items": [
                     {"media_ref": media_refs[item.media_id]}
                     for item in media_list.export_items

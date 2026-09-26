@@ -272,101 +272,109 @@ function ProviderSettingsRow({
           />
         </div>
       </header>
-      {expanded && hasConfiguration && (
-        <form className="providerDetails" onSubmit={submitConfiguration}>
-          {!!localeOptions.length && (
-            <div className="providerLocaleSetting">
-              <FormField label="메타데이터 언어">
-                {(controlId) => (
-                  <select
-                    className="formControl"
-                    disabled={updatesDisabled}
-                    id={controlId}
-                    onChange={(event) => setLocale(event.target.value)}
-                    value={locale}
-                  >
-                    {locale && !localeOptions.some(([value]) => value === locale) && (
-                      <option value={locale}>{locale}</option>
-                    )}
-                    {localeOptions.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </FormField>
-            </div>
-          )}
-          {!!credentialFields.length && (
-            <div className="providerCredentials">
-              <div className="providerCredentialHeading">
-                <strong>인증 정보</strong>
-                {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
-              </div>
-              <div className="providerCredentialFields">
-                {credentialFields.map((field) => (
-                  <FormField key={field.key} label={field.label}>
+      {hasConfiguration && (
+        <div
+          aria-hidden={!expanded}
+          className={`settingsReveal${expanded ? " isExpanded" : ""}`}
+          {...(!expanded ? { inert: "" } : {})}
+        >
+          <div className="settingsRevealContent">
+            <form className="providerDetails" onSubmit={submitConfiguration}>
+              {!!localeOptions.length && (
+                <div className="providerLocaleSetting">
+                  <FormField label="메타데이터 언어">
                     {(controlId) => (
-                      <input
-                        autoComplete="new-password"
+                      <select
                         className="formControl"
                         disabled={updatesDisabled}
                         id={controlId}
-                        onChange={(event) => {
-                          setClearCredentials(false);
-                          setCredentials((current) => ({
-                            ...current,
-                            [field.key]: event.target.value
-                          }));
-                        }}
-                        placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
-                        type="password"
-                        value={credentials[field.key] ?? ""}
-                      />
+                        onChange={(event) => setLocale(event.target.value)}
+                        value={locale}
+                      >
+                        {locale && !localeOptions.some(([value]) => value === locale) && (
+                          <option value={locale}>{locale}</option>
+                        )}
+                        {localeOptions.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
                     )}
                   </FormField>
-                ))}
-              </div>
-              {configuration?.helpLink && (
-                <a className="settingsHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
-                  {configuration.helpLink.label}
-                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-                </a>
+                </div>
               )}
-            </div>
-          )}
-          <div className="providerDetailActions">
-            {provider.credentials_configured && !!credentialFields.length && (
-              <ActionButton
-                disabled={updatesDisabled}
-                onClick={() => {
-                  setClearCredentials((current) => !current);
-                  setCredentials({});
-                }}
-                size="compact"
-                type="button"
-                variant={clearCredentials ? "primary" : "raised"}
-              >
-                <FontAwesomeIcon icon={faTrashCan} />
-                {clearCredentials ? "연결 해제 취소" : "연결 해제"}
-              </ActionButton>
-            )}
-            <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
-              취소
-            </ActionButton>
-            <ActionButton
-              disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
-              loading={updatePending}
-              loadingLabel="저장 중"
-              size="compact"
-              type="submit"
-              variant="primary"
-            >
-              변경 저장
-            </ActionButton>
+              {!!credentialFields.length && (
+                <div className="providerCredentials">
+                  <div className="providerCredentialHeading">
+                    <strong>인증 정보</strong>
+                    {configuration?.credentialDescription && <p>{configuration.credentialDescription}</p>}
+                  </div>
+                  <div className="providerCredentialFields">
+                    {credentialFields.map((field) => (
+                      <FormField key={field.key} label={field.label}>
+                        {(controlId) => (
+                          <input
+                            autoComplete="new-password"
+                            className="formControl"
+                            disabled={updatesDisabled}
+                            id={controlId}
+                            onChange={(event) => {
+                              setClearCredentials(false);
+                              setCredentials((current) => ({
+                                ...current,
+                                [field.key]: event.target.value
+                              }));
+                            }}
+                            placeholder={provider.credentials_configured ? "저장된 값 유지" : ""}
+                            type="password"
+                            value={credentials[field.key] ?? ""}
+                          />
+                        )}
+                      </FormField>
+                    ))}
+                  </div>
+                  {configuration?.helpLink && (
+                    <a className="settingsHelpLink" href={configuration.helpLink.href} rel="noreferrer" target="_blank">
+                      {configuration.helpLink.label}
+                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                    </a>
+                  )}
+                </div>
+              )}
+              <div className="providerDetailActions">
+                {provider.credentials_configured && !!credentialFields.length && (
+                  <ActionButton
+                    disabled={updatesDisabled}
+                    onClick={() => {
+                      setClearCredentials((current) => !current);
+                      setCredentials({});
+                    }}
+                    size="compact"
+                    type="button"
+                    variant={clearCredentials ? "primary" : "raised"}
+                  >
+                    <FontAwesomeIcon icon={faTrashCan} />
+                    {clearCredentials ? "연결 해제 취소" : "연결 해제"}
+                  </ActionButton>
+                )}
+                <ActionButton disabled={updatesDisabled || !changed} onClick={resetDraft} size="compact" type="button">
+                  취소
+                </ActionButton>
+                <ActionButton
+                  disabled={updatesDisabled || !changed || hasIncompleteCredentialDraft}
+                  loading={updatePending}
+                  loadingLabel="저장 중"
+                  size="compact"
+                  type="submit"
+                  variant="primary"
+                >
+                  변경 저장
+                </ActionButton>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
     </article>
   );

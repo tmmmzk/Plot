@@ -50,6 +50,7 @@ class PreferencesOut(Schema):
     duplicate_display: str
     library_sort: str
     related_link_behavior: str
+    show_voice_actor_info: bool
     avatar_data_url: str
     home_background_url: str
     home_sections: list[dict[str, Any]]
@@ -70,6 +71,7 @@ class PreferencesPatchIn(Schema):
     duplicate_display: str | None = None
     library_sort: str | None = None
     related_link_behavior: str | None = None
+    show_voice_actor_info: bool | None = None
     avatar_data_url: str | None = None
     home_sections: list[dict[str, Any]] | None = None
 

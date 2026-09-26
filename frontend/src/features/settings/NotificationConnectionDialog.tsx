@@ -66,7 +66,7 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
-  return <DialogFrame className="notificationDialog" onClose={onClose} title="알림 추가">
+  return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} title="알림 추가">
     <form className="notificationChannelForm" onSubmit={onSubmit}>
       <FormField label="전송 수단">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
         {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -74,7 +74,6 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
       {error && <Notice state="error">{error}</Notice>}
       <div className="notificationDialogActions is-end">
-        <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
         <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
           <FontAwesomeIcon icon={faPlus} />추가
         </ActionButton>

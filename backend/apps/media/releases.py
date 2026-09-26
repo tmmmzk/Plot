@@ -55,7 +55,7 @@ def latest_schedule_entries(user=None) -> dict[int, TrackingEntry]:
     entries = (
         TrackingEntry.objects.filter(season_number__isnull=True)
         .select_related("media")
-        .defer("notes")
+        .defer("notes", "media__metadata")
         .order_by("user_id", "media_id", "-playthrough", "-id")
     )
     entries = entries.filter(user=user) if user is not None else entries.filter(user__is_active=True)

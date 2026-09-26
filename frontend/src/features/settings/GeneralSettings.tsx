@@ -75,6 +75,11 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
               ["external", "원본 사이트에서 열기"]
             ]}
           />
+          <SettingsToggleRow
+            checked={!preferences.show_voice_actor_info}
+            label="성우 정보 숨기기"
+            onChange={(checked) => patchPreferences({ show_voice_actor_info: !checked })}
+          />
         </div>
       </SettingsSection>
       <SearchSourceSettings preferences={preferences} />

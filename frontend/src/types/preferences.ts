@@ -17,6 +17,7 @@ export type UserPreferences = {
   duplicate_display: "latest" | "all";
   library_sort: "recent" | "title" | "release" | "progress";
   related_link_behavior: "internal" | "external";
+  show_voice_actor_info: boolean;
   avatar_data_url: string;
   home_background_url: string;
   home_sections: HomeSectionPreference[];

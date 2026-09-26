@@ -35,7 +35,7 @@ export function characterSectionLabels(provider: string) {
   };
 }
 
-export function characterCreditPresentation(character: CharacterCredit, provider: string) {
+export function characterCreditPresentation(character: CharacterCredit, provider: string, showVoiceActorInfo = true) {
   if (provider === "tmdb") {
     const actor = character.voice_actor_name.trim();
     const characterName = character.name.trim();
@@ -46,10 +46,13 @@ export function characterCreditPresentation(character: CharacterCredit, provider
     };
   }
 
+  const otherActors = Math.max(0, (character.voice_actors?.length ?? 1) - 1);
   return {
     primary: character.name,
     secondary: characterRoleLabel(character.role),
-    tertiary: character.voice_actor_name ? `성우: ${character.voice_actor_name}` : ""
+    tertiary: showVoiceActorInfo && character.voice_actor_name
+      ? `성우: ${character.voice_actor_name}${otherActors ? ` 외 ${otherActors}명` : ""}`
+      : ""
   };
 }
 

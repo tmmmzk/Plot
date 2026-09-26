@@ -178,7 +178,6 @@ export function AvatarCropDialog({
           <FontAwesomeIcon icon={faRotateLeft} />
           초기화
         </ActionButton>
-        <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>
         <ActionButton
           disabled={!imageLoaded || !croppedArea || !!cropError}
           loading={busy}

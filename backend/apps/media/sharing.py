@@ -2,7 +2,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
-from apps.providers.normalization import clean_localized_title, normalize_metadata
+from apps.providers.normalization import clean_localized_title
 
 from .image_sources import ImageCacheError, ImageSourceError
 from .image_storage import _get_custom_artwork, _get_persistent_image
@@ -11,7 +11,13 @@ from .models import MediaList, TrackingEntry, UserMediaArtwork
 
 
 def shared_list(token):
-    return get_object_or_404(MediaList.objects.select_related("user"), share_token=token, user__is_active=True)
+    # Smart lists cannot be shared yet; a stale token must not expose one.
+    return get_object_or_404(
+        MediaList.objects.select_related("user"),
+        share_token=token,
+        kind=MediaList.Kind.MANUAL,
+        user__is_active=True,
+    )
 
 
 def private_response(response):
@@ -24,14 +30,14 @@ def private_response(response):
 @require_GET
 def shared_list_detail(request, token):
     media_list = shared_list(token)
-    memberships = list(media_list.items.select_related("media").order_by("position", "id"))
+    memberships = list(media_list.items.select_related("media").defer("media__metadata").order_by("position", "id"))
     media_ids = [membership.media_id for membership in memberships]
     entry_by_media: dict[int, TrackingEntry] = {}
     for entry in TrackingEntry.objects.filter(
         user_id=media_list.user_id,
         media_id__in=media_ids,
         season_number__isnull=True,
-    ).order_by("media_id", "-playthrough", "-id"):
+    ).only("id", "media_id", "library_category").order_by("media_id", "-playthrough", "-id"):
         entry_by_media.setdefault(entry.media_id, entry)
     custom_poster_media_ids = set(
         UserMediaArtwork.objects.filter(
@@ -45,15 +51,7 @@ def shared_list_detail(request, token):
     for membership in memberships:
         media = membership.media
         entry = entry_by_media.get(media.id)
-        stored = media.metadata if isinstance(media.metadata, dict) else {}
-        raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
-        normalized = stored.get("normalized") if isinstance(stored.get("normalized"), dict) else {}
-        metadata = normalize_metadata(media.primary_provider, media.media_type, raw, normalized)
-        media_type = (
-            (entry.library_category if entry else "")
-            or metadata.get("library_category")
-            or media.media_type
-        )
+        media_type = (entry.library_category if entry else "") or media.library_category or media.media_type
         items.append(
             {
                 "title": (
@@ -86,7 +84,7 @@ def shared_list_detail(request, token):
 def shared_list_image(request, token, media_id):
     media_list = shared_list(token)
     try:
-        membership = get_object_or_404(media_list.items.select_related("media"), media_id=media_id)
+        membership = get_object_or_404(media_list.items.select_related("media").defer("media__metadata"), media_id=media_id)
         artwork = UserMediaArtwork.objects.filter(
             user_id=media_list.user_id, media_id=media_id,
             media__tracking_entries__user_id=media_list.user_id,

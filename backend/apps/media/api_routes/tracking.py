@@ -15,7 +15,7 @@ from apps.media.api_schemas import (
     TrackingEventOut,
 )
 from apps.media.artwork_service import user_artwork_map
-from apps.media.library_service import sync_entry_total
+from apps.media.locking import lock_episode_watch, lock_tracking_entry
 from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import (
     entry_payload,
@@ -34,6 +34,7 @@ from apps.media.tracking_schemas import (
     TrackingEntryCreateIn,
     TrackingEntryPatchIn,
 )
+from apps.media.tracking_totals import sync_entry_total
 
 from . import router
 
@@ -102,12 +103,8 @@ def create_episode_watch(request, entry_id: int, season_number: int, payload: Ep
 
 @transaction.atomic
 def _create_episode_watch(user, entry_id, season_number, payload, provider_episode_id, groups):
-    parent = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=user,
-        season_number__isnull=True,
-        media__media_type=MediaItem.MediaType.TV,
+    parent = lock_tracking_entry(
+        user, entry_id, season_number__isnull=True, media__media_type=MediaItem.MediaType.TV,
     )
     entry = ensure_episode_season_entry(parent, season_number, groups)
     watch = (
@@ -136,12 +133,8 @@ def _create_episode_watch(user, entry_id, season_number, payload, provider_episo
 @router.patch("/episode-watches/{watch_id}", response=EpisodeWatchOut, auth=django_auth)
 @transaction.atomic
 def update_episode_watch(request, watch_id: int, payload: EpisodeWatchPatchIn):
-    watch = get_object_or_404(
-        EpisodeWatch.objects.select_for_update().select_related("entry__media"),
-        id=watch_id,
-        entry__user=request.user,
-    )
-    entry = TrackingEntry.objects.select_for_update().select_related("media").get(id=watch.entry_id)
+    watch = lock_episode_watch(request.user, watch_id)
+    entry = watch.entry
     watch.watched_at_unknown = payload.watched_at_unknown or payload.watched_at is None
     watch.watched_at = None if watch.watched_at_unknown else normalize_watched_at(payload.watched_at)
     watch.save(update_fields=["watched_at", "watched_at_unknown", "updated_at"])
@@ -152,12 +145,8 @@ def update_episode_watch(request, watch_id: int, payload: EpisodeWatchPatchIn):
 @router.delete("/episode-watches/{watch_id}", response=DeleteResponseOut, auth=django_auth)
 @transaction.atomic
 def delete_episode_watch(request, watch_id: int):
-    watch = get_object_or_404(
-        EpisodeWatch.objects.select_for_update().select_related("entry"),
-        id=watch_id,
-        entry__user=request.user,
-    )
-    entry = TrackingEntry.objects.select_for_update().get(id=watch.entry_id)
+    watch = lock_episode_watch(request.user, watch_id)
+    entry = watch.entry
     watch.delete()
     sync_entry_from_episode_watches(entry, source="episode_watch_delete", resume=False)
     return {"ok": True}
@@ -210,7 +199,7 @@ def media_events(request, media_id: int, limit: int = 100):
 @transaction.atomic
 def delete_tracking_event(request, event_id: int):
     event = get_object_or_404(
-        TrackingEvent.objects.select_for_update(),
+        TrackingEvent.objects.select_for_update(of=("self",)),
         id=event_id,
         entry__user=request.user,
     )

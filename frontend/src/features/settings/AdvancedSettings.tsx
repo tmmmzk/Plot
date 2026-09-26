@@ -6,6 +6,7 @@ import { exportUserData, importUserData } from "../../api/auth";
 import { clearSearchCache } from "../../api/catalog";
 import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -136,7 +137,7 @@ export function AdvancedSettings() {
           {cacheClearMutation.isSuccess && <Notice state="success">캐시를 삭제했습니다</Notice>}
         </SettingsSection>
       </div>
-      {cacheDeleteConfirmOpen && (
+      <DialogPresence>{cacheDeleteConfirmOpen && (
         <DialogFrame
           className="destructiveActionDialog"
           onClose={() => setCacheDeleteConfirmOpen(false)}
@@ -157,7 +158,7 @@ export function AdvancedSettings() {
             onConfirm={() => cacheClearMutation.mutate()}
           />
         </DialogFrame>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

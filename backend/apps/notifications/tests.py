@@ -242,7 +242,7 @@ class NotificationTests(TestCase):
         self.assertEqual(send.call_count, 1)
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_dispatch_loads_media_metadata_only_for_schedule_selection(self, send):
+    def test_dispatch_does_not_load_media_metadata(self, send):
         channel = self.create_discord_channel(lead_minutes=30)
         excluded = MediaItem.objects.create(
             media_type=MediaItem.MediaType.ANIME,
@@ -260,8 +260,8 @@ class NotificationTests(TestCase):
             query["sql"] for query in queries
             if '"metadata"' in query["sql"]
         ]
-        self.assertEqual(len(metadata_queries), 1, metadata_queries)
-        self.assertIn(TrackingEntry._meta.db_table, metadata_queries[0])
+        # Schedule selection reads the derived release_date column instead of the JSON payload.
+        self.assertEqual(metadata_queries, [])
         self.assertEqual(result.sent_count, 1)
         self.assertEqual(send.call_args.kwargs["image_url"], self.media.poster_url)
 

@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
 import { faImage, faGripVertical, faPlus, faRotateLeft, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -163,7 +164,7 @@ export default function HomeLayoutDialog({
 
           <section className="homeSectionsEditor">
             <div className="homeLayoutSectionHeading"><h2>홈 섹션</h2></div>
-            <DndContext collisionDetection={closestCenter} sensors={sensors} onDragEnd={handleDragEnd}>
+            <DndContext collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} sensors={sensors} onDragEnd={handleDragEnd}>
               <SortableContext items={sections.map((section) => section.key)} strategy={verticalListSortingStrategy}>
                 <div className="homeLayoutRows">
                   {sections.map((section) => (
@@ -187,7 +188,6 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className="homeLayoutActions">
-            <ActionButton data-dialog-close disabled={busy} type="button">취소</ActionButton>
             <ActionButton variant="primary" className="saveButton homeLayoutSave" disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
           </div>
         </>

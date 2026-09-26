@@ -8,14 +8,15 @@ from django.db.models import Max
 from ninja.errors import HttpError
 
 from apps.media.models import (
-    EpisodeWatch, MediaExternalId, MediaItem, MediaList, MediaListItem,
+    EpisodeWatch, MediaExternalId, MediaItem, MediaList,
     TrackingEntry, TrackingEvent,
 )
+from apps.media.smart_lists import set_list_kind
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
     MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, _boolean, _date, _datetime, _decimal,
-    _integer, _list, _mapping, _string, _uuid, validate_backup_document,
+    _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, validate_backup_document,
 )
 from .models import UserPreferences, get_user_preferences
 
@@ -55,7 +56,7 @@ def import_user_data(
         "library_sort": {value for value, _ in UserPreferences.LibrarySort.choices},
         "related_link_behavior": {value for value, _ in UserPreferences.RelatedLinkBehavior.choices},
     }
-    boolean_fields = {"set_finished_on_complete", "set_started_on_progress", "complete_all_tv_seasons"}
+    boolean_fields = {"set_finished_on_complete", "set_started_on_progress", "complete_all_tv_seasons", "show_voice_actor_info"}
     preference_updates: dict[str, Any] = {}
     for field, allowed in choice_fields.items():
         if field in preferences_data:
@@ -328,6 +329,7 @@ def import_user_data(
         title = _string(item.get("title"), "리스트 제목", maximum=160, required=True)
         description = _string(item.get("description"), "리스트 설명", maximum=10_000)
         backup_id = _uuid(item.get("backup_id"), "리스트 백업 식별자")
+        kind, rules = _list_kind_and_rules(item)
         raw_items = _list(item.get("items", []), "리스트 작품", maximum=MAX_MEDIA_LIST_ITEMS)
         list_media: list[MediaItem] = []
         list_media_ids: set[int] = set()
@@ -341,23 +343,25 @@ def import_user_data(
                 raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
             list_media.append(media)
             list_media_ids.add(media.id)
-        media_list = MediaList.objects.filter(user=user, backup_id=backup_id).first() if backup_id else None
-        if media_list is not None:
-            media_list.title = title
-            media_list.description = description
-            media_list.save(update_fields=["title", "description", "updated_at"])
-        else:
+        media_list = (
+            MediaList.objects.select_for_update().filter(user=user, backup_id=backup_id).first() if backup_id else None
+        )
+        if media_list is None:
             media_list = MediaList.objects.create(
                 user=user,
                 title=title,
                 description=description,
                 **({"backup_id": backup_id} if backup_id else {}),
             )
-        media_list.items.all().delete()
-        MediaListItem.objects.bulk_create([
-            MediaListItem(media_list=media_list, media=media, position=position)
-            for position, media in enumerate(list_media)
-        ])
+        media_list.title = title
+        media_list.description = description
+        set_list_kind(
+            media_list,
+            kind,
+            rules=rules,
+            media_ids=[media.id for media in list_media],
+            also_save=["title", "description", "updated_at"],
+        )
         _save_original_timestamps(
             media_list,
             created_at=_datetime(item.get("created_at"), "리스트 생성 시각"),

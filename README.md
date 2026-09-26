@@ -164,6 +164,8 @@ docker compose exec backend python manage.py recover_account <사용자 이름 �
 
 ## 운영
 
+`backend`는 시작할 때 마이그레이션을 적용합니다. `worker`는 시작한 뒤 백그라운드에서 작품 요약 정보(목록·스마트 리스트 조건에 쓰는 분류·장르·제작자 등)를 한 번 다시 계산해 새 릴리스의 계산 규칙을 반영합니다. 또한 라이브러리 작품의 상세 정보를 공개 상태에 따라(공개 예정 6시간, 방영·연재 중과 끝난 지 30일 이내 1일, 완결 180일, 도서 등 1년) 한 번에 몇 개씩 다시 받습니다. 받지 못한 작품은 5분 뒤부터 실패할 때마다 간격을 두 배로 늘려 최대 하루 뒤에 다시 시도합니다. 계산이 끝날 때까지는 기존 작품에 이전 규칙의 값이 보일 수 있습니다. 직접 다시 계산하려면 `docker compose exec backend python manage.py sync_media_summary`를 실행합니다.
+
 기존 `notifications` 서비스는 `worker`로 이름이 바뀌었습니다. 업데이트할 때 아래 `up -d --remove-orphans`를 사용하면 이전 서비스가 함께 실행되지 않도록 정리됩니다. 확인 간격은 `PLOT_WORKER_POLL_SECONDS`로 설정하며, 기존 `PLOT_NOTIFICATION_POLL_SECONDS`도 새 변수가 없으면 그대로 적용됩니다.
 
 ```bash
@@ -184,7 +186,7 @@ docker compose start
 
 백엔드 컨테이너가 시작될 때 데이터베이스 마이그레이션과 정적 파일 수집을 자동으로 수행합니다. `docker compose down -v`는 PostgreSQL 볼륨까지 삭제하므로 데이터를 지우려는 경우가 아니면 사용하지 마세요.
 
-PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀌 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
+PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 
 ## 캐시 정책
 

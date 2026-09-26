@@ -1,0 +1,349 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from io import StringIO
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import DatabaseError, close_old_connections, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from .media_summary import NEVER_REFRESHED, derived_values, detail_refresh_due_at
+from .metadata import update_media_from_detail
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+
+METADATA_COLUMN = '"media_mediaitem"."metadata"'
+
+
+def anilist_media(provider_id: str, **raw) -> MediaItem:
+    return MediaItem.objects.create(
+        media_type="anime",
+        title=f"Anime {provider_id}",
+        primary_provider="anilist",
+        primary_provider_id=provider_id,
+        poster_url=f"https://images.example.com/posters/{provider_id}.jpg",
+        metadata={"raw": {
+            "status": "RELEASING",
+            "duration": 24,
+            "startDate": {"year": 2024, "month": 4, "day": 5},
+            **raw,
+        }},
+    )
+
+
+# Stored metadata from each provider and the summaries derived from it.
+SUMMARY_SAMPLES = [
+    (
+        "anilist", "anime",
+        {"status": "RELEASING", "format": "TV", "source": "MANGA", "season": "SPRING", "averageScore": 82, "duration": 24,
+         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "MAPPA"}]}},
+        {"library_category": "anime", "media_status": "RELEASING", "release_date": "2024-04-05", "duration_minutes": 24,
+         "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2},
+        {("genre", "SF"), ("genre", "드라마"), ("studio", "MAPPA")},
+    ),
+    (
+        "tmdb", "tv",
+        {"status": "Returning Series", "vote_average": 8.1, "episode_run_time": [45], "first_air_date": "2023-01-10",
+         "genres": [{"id": 10765, "name": "Sci-Fi & Fantasy"}], "production_companies": [{"name": "HBO"}],
+         "created_by": [{"name": "Craig Mazin"}]},
+        {"library_category": "tv", "media_status": "Returning Series", "release_date": "2023-01-10", "duration_minutes": 45,
+         "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1},
+        {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO")},
+    ),
+    (
+        "tmdb", "movie",
+        {"status": "Released", "vote_average": 7.4, "runtime": 118, "release_date": "2016-08-26",
+         "genres": [{"id": 16, "name": "애니메이션"}], "credits": {"crew": [{"name": "신카이 마코토", "job": "Director"}]}},
+        {"library_category": "anime", "media_status": "Released", "release_date": "2016-08-26", "duration_minutes": 118,
+         "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4},
+        {("creator", "신카이 마코토"), ("genre", "애니메이션")},
+    ),
+    (
+        "igdb", "game",
+        {"genres": [{"name": "Role-playing (RPG)"}], "platforms": [{"name": "PC (Microsoft Windows)"}],
+         "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True}], "total_rating": 94.5,
+         "release_date_text": "2022-02-25", "game_status": {"status": "Released"}},
+        {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
+         "media_format": "", "release_status": "finished", "source": "", "season": "", "average_score": 9.45},
+        {("genre", "RPG"), ("platform", "PC (Microsoft Windows)"), ("studio", "FromSoftware")},
+    ),
+    (
+        "yes24", "book",
+        {"author": "후지모토 타츠키 글,그림/김시내 역", "publishDate": "2023-05-10", "starScore": 9.6,
+         "itemFormat": "128*188mm", "itemStatus": "판매중"},
+        {"library_category": "book", "media_status": "판매중", "release_date": "2023-05-10", "duration_minutes": None,
+         "media_format": "128*188mm", "release_status": "", "source": "", "season": "", "average_score": 9.6},
+        {("creator", "후지모토 타츠키")},
+    ),
+    (
+        "national-library-korea", "book",
+        {"AUTHOR": "저자: 한강 ;역자: Deborah Smith", "REAL_PUBLISH_DATE": "20140519"},
+        {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None},
+        {("creator", "한강")},
+    ),
+]
+
+
+class MediaSummarySampleTests(SimpleTestCase):
+    def test_provider_samples_derive_the_expected_summaries(self):
+        for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
+            with self.subTest(provider=provider, media_type=media_type):
+                # The samples were never refreshed, so their details are due right away.
+                expected = {**values, "detail_refresh_due_at": NEVER_REFRESHED}
+                self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (expected, facets))
+
+    def test_detail_refresh_due_time_follows_the_work_state(self):
+        refreshed = timezone.now().replace(microsecond=0)
+
+        def due(status, ended=None, **stored):
+            raw = {"status": status}
+            if ended:
+                raw["endDate"] = {"year": ended.year, "month": ended.month, "day": ended.day}
+            return detail_refresh_due_at("anilist", "anime", {"raw": raw, "detail_refreshed_at": refreshed.isoformat(), **stored})
+
+        today = timezone.localdate()
+        self.assertEqual(due("RELEASING"), refreshed + timedelta(days=1))
+        # A work that just ended keeps refreshing daily; one that ended long ago waits 180 days.
+        self.assertEqual(due("FINISHED", today - timedelta(days=10)), refreshed + timedelta(days=1))
+        self.assertEqual(due("FINISHED", today - timedelta(days=60)), refreshed + timedelta(days=180))
+        failed = refreshed + timedelta(days=2)
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat()), failed + timedelta(minutes=5))
+        # Repeated failures back off: 5, 10, 20 minutes ... up to a day.
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=3), failed + timedelta(minutes=20))
+        self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=40), failed + timedelta(days=1))
+        self.assertEqual(detail_refresh_due_at("anilist", "anime", {"raw": {}}), NEVER_REFRESHED)
+        self.assertIsNone(detail_refresh_due_at("", "movie", {"raw": {}}))
+
+
+class MediaSummaryFieldTests(TestCase):
+    def test_save_derives_summary_columns_from_metadata(self):
+        media = anilist_media("1")
+        media.refresh_from_db()
+        self.assertEqual(
+            (media.library_category, media.media_status, media.release_date, media.duration_minutes),
+            ("anime", "RELEASING", "2024-04-05", 24),
+        )
+
+    def test_partial_save_resyncs_only_when_metadata_is_saved(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
+        media.refresh_from_db()
+
+        media.title = "Renamed"
+        media.save(update_fields=["title"])
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "STALE")
+
+        media.metadata["raw"]["status"] = "FINISHED"
+        media.save(update_fields=["metadata"])
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "FINISHED")
+
+    def test_saving_fields_that_feed_derived_values_resyncs_them(self):
+        media = anilist_media("1", source="MANGA")
+        self.assertEqual(MediaItem.objects.get(pk=media.pk).source, "MANGA")
+        media.primary_provider = "tmdb"
+        media.save(update_fields=["primary_provider"])
+        self.assertEqual(MediaItem.objects.get(pk=media.pk).source, "")
+
+    def test_detail_refresh_updates_summary_columns(self):
+        media = anilist_media("1")
+        update_media_from_detail(media, {"status": "FINISHED", "duration": 25})
+        media.refresh_from_db()
+        self.assertEqual((media.media_status, media.duration_minutes), ("FINISHED", 25))
+
+    def test_sync_command_repairs_stale_rows(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(media_status="", duration_minutes=None)
+        call_command("sync_media_summary", stdout=StringIO())
+        media.refresh_from_db()
+        self.assertEqual((media.media_status, media.duration_minutes), ("RELEASING", 24))
+
+    def test_sync_command_rolls_back_summary_and_facets_on_failure(self):
+        media = anilist_media("1", genres=["Drama"])
+        media.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+        # Change metadata without save() so the stored summary is stale.
+        MediaItem._base_manager.filter(pk=media.pk).update(metadata=media.metadata)
+        replace = MediaFacet.replace
+
+        def fail_after_replacing(facets):
+            replace(facets)
+            raise RuntimeError("facet write failed")
+
+        with patch.object(MediaFacet, "replace", side_effect=fail_after_replacing):
+            with self.assertRaisesMessage(RuntimeError, "facet write failed"):
+                call_command("sync_media_summary", stdout=StringIO())
+
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "RELEASING")
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+
+    def test_sync_command_repairs_all_batches(self):
+        media_ids = [anilist_media(str(index)).pk for index in range(3)]
+        MediaItem.objects.filter(pk__in=media_ids).update(media_status="STALE")
+        output = StringIO()
+        with patch("apps.media.summary_sync.BATCH_SIZE", 2):
+            call_command("sync_media_summary", stdout=output)
+        self.assertEqual(MediaItem.objects.filter(pk__in=media_ids, media_status="RELEASING").count(), 3)
+        self.assertIn("Updated 3 media summaries", output.getvalue())
+
+    def test_sync_command_counts_media_whose_facets_changed(self):
+        media = anilist_media("1", genres=["Drama"])
+        media.facets.all().delete()
+        output = StringIO()
+        call_command("sync_media_summary", stdout=output)
+        self.assertIn("Updated 1 media summaries", output.getvalue())
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
+
+
+class MediaItemBulkWriteTests(TestCase):
+    def test_bulk_writes_cannot_skip_summary_derivation(self):
+        media = anilist_media("1")
+        with self.assertRaisesMessage(TypeError, "cannot write metadata"):
+            MediaItem.objects.filter(pk=media.pk).update(metadata={})
+        media.primary_provider = "tmdb"
+        with self.assertRaisesMessage(TypeError, "cannot write primary_provider"):
+            MediaItem.objects.bulk_update([media], ["primary_provider", "title"])
+        with self.assertRaisesMessage(TypeError, "must be created with save()"):
+            MediaItem.objects.bulk_create([MediaItem(media_type="movie", title="Bulk")])
+        media.refresh_from_db()
+        self.assertEqual((media.primary_provider, media.media_status), ("anilist", "RELEASING"))
+
+    def test_other_fields_can_still_be_written_in_bulk(self):
+        media = anilist_media("1")
+        MediaItem.objects.filter(pk=media.pk).update(poster_point_color="#112233")
+        media.title = "Renamed"
+        MediaItem.objects.bulk_update([media], ["title"])
+        media.refresh_from_db()
+        self.assertEqual((media.poster_point_color, media.title), ("#112233", "Renamed"))
+
+
+class MediaSummarySyncConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update_nowait")
+    def test_sync_holds_media_lock_while_deriving_values(self):
+        media = anilist_media("1", genres=["Drama"])
+
+        def edit_metadata():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    current = MediaItem.objects.select_for_update(nowait=True).get(pk=media.pk)
+                    current.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+                    current.save(update_fields=["metadata"])
+                return None
+            except DatabaseError as exc:
+                if getattr(exc.__cause__, "sqlstate", None) == "55P03":
+                    return "55P03"
+                raise
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            def derive_during_edit(*args):
+                # A separate connection must not write between reading metadata and storing its derived values.
+                self.assertEqual(executor.submit(edit_metadata).result(timeout=10), "55P03")
+                return derived_values(*args)
+
+            with patch("apps.media.summary_sync.derived_values", side_effect=derive_during_edit):
+                call_command("sync_media_summary", stdout=StringIO())
+            # The batch releases the lock so a later edit can update both projections normally.
+            self.assertIsNone(executor.submit(edit_metadata).result(timeout=10))
+
+        media.refresh_from_db()
+        self.assertEqual(media.media_status, "FINISHED")
+        self.assertEqual(list(media.facets.values_list("key", flat=True)), ["로맨스"])
+
+
+class MediaSummaryQueryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="summary")
+        self.client.force_login(self.user)
+
+    def add_entries(self, start: int, count: int) -> None:
+        for index in range(start, start + count):
+            TrackingEntry.objects.create(
+                user=self.user,
+                media=anilist_media(str(index)),
+                status=TrackingEntry.Status.COMPLETED,
+                finished_on=date(2026, 1, index),
+            )
+
+    def captured_get(self, path: str):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(path)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response, queries
+
+    def assert_skips_metadata(self, queries) -> None:
+        for query in queries.captured_queries:
+            self.assertNotIn(METADATA_COLUMN, query["sql"])
+
+    def test_library_list_reads_summary_columns_with_constant_queries(self):
+        self.add_entries(1, 1)
+        _, single = self.captured_get("/api/media/library")
+        self.add_entries(2, 4)
+        response, many = self.captured_get("/api/media/library")
+
+        self.assert_skips_metadata(many)
+        self.assertEqual(len(many), len(single))
+        item = response.json()[0]
+        self.assertEqual(
+            (item["library_category"], item["media_status"], item["release_date"], item["duration_minutes"], item["progress_unit"]),
+            ("anime", "RELEASING", "2024-04-05", 24, "episode"),
+        )
+
+    def test_timeline_skips_metadata(self):
+        self.add_entries(1, 3)
+        response, queries = self.captured_get("/api/media/timeline")
+        self.assert_skips_metadata(queries)
+        record = response.json()["records"][0]
+        self.assertEqual((record["library_category"], record["progress_unit"]), ("anime", "episode"))
+
+    def test_list_summaries_skip_metadata(self):
+        self.add_entries(1, 1)
+        media_list = MediaList.objects.create(user=self.user, title="Summary")
+        MediaListItem.objects.create(media_list=media_list, media=MediaItem.objects.get(), position=0)
+        response, queries = self.captured_get("/api/media/lists")
+        self.assert_skips_metadata(queries)
+        self.assertTrue(response.json()[0]["cover_url"])
+
+
+class MediaSummaryMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0028_remove_calendarsubscription_rotated_at")
+    migrate_to = ("media", "0029_smart_lists")
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        OldMediaItem = old_apps.get_model("media", "MediaItem")
+        self.media_id = OldMediaItem.objects.create(
+            media_type="tv",
+            title="Migrated",
+            slug="migrated",
+            primary_provider="tmdb",
+            primary_provider_id="1429",
+            metadata={"raw": {"genres": [{"id": 16, "name": "Sci-Fi & Fantasy"}], "status": "Ended", "episode_run_time": [24]}},
+        ).id
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        self.apps = executor.loader.project_state([self.migrate_to]).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_existing_media_receive_summary_columns(self):
+        media = self.apps.get_model("media", "MediaItem").objects.get(pk=self.media_id)
+        self.assertEqual(
+            (media.library_category, media.media_status, media.release_status, media.duration_minutes),
+            ("anime", "Ended", "finished", 24),
+        )
+        facets = self.apps.get_model("media", "MediaFacet").objects.filter(media_id=self.media_id)
+        self.assertEqual(set(facets.values_list("kind", "key")), {("genre", "SF"), ("genre", "판타지")})

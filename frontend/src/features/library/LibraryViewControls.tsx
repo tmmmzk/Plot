@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton } from "../../components/ui";
 import type { LibrarySort } from "../../lib/mediaDefinitions";
 import type { UserPreferences } from "../../types/preferences";
@@ -34,7 +35,7 @@ export function LibraryViewControls({
       <ActionButton className="mobileLibraryViewButton" onClick={() => setMobileOpen(true)} size="compact" type="button">
         <FontAwesomeIcon icon={faSliders} />보기 옵션
       </ActionButton>
-      {mobileOpen && (
+      <DialogPresence>{mobileOpen && (
         <DialogFrame className="libraryFilterDialog" title="라이브러리 보기" onClose={() => setMobileOpen(false)}>
           <div className="libraryFilterFields">
             <label>
@@ -52,7 +53,7 @@ export function LibraryViewControls({
           </div>
           <ActionButton variant="primary" className="libraryFilterDone" onClick={() => setMobileOpen(false)} size="large" type="button">완료</ActionButton>
         </DialogFrame>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

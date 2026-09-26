@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { ActionButton, Notice } from "../ui";
 
 export function DestructiveActionConfirm({
+  cancelLabel = "취소",
   confirmLabel,
+  confirmVariant = "danger",
   description,
   error,
   loading,
@@ -12,7 +14,10 @@ export function DestructiveActionConfirm({
   onConfirm,
   subject
 }: {
+  cancelLabel?: string;
   confirmLabel: string;
+  /** Reversible changes that still need a confirmation step use the primary style. */
+  confirmVariant?: "danger" | "primary";
   description: ReactNode;
   error?: string;
   loading: boolean;
@@ -29,8 +34,8 @@ export function DestructiveActionConfirm({
       </div>
       {error && <Notice state="error">{error}</Notice>}
       <div className="destructiveActionConfirmActions">
-        <ActionButton data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">취소</ActionButton>
-        <ActionButton variant="danger" loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
+        <ActionButton data-dialog-close={!onCancel || undefined} data-dialog-initial-focus disabled={loading} onClick={onCancel} size="large">{cancelLabel}</ActionButton>
+        <ActionButton variant={confirmVariant} loading={loading} loadingLabel={loadingLabel ?? `${confirmLabel} 중`} onClick={onConfirm} size="large">
           {confirmLabel}
         </ActionButton>
       </div>

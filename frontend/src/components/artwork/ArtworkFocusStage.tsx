@@ -26,6 +26,7 @@ export function ArtworkFocusStage({
   imageUrl = "",
   initialFocus = defaultArtworkFocus,
   onCancel,
+  onFocusChange,
   onSave,
   previewKind = "backdrop",
   saveLabel = "저장"
@@ -36,6 +37,8 @@ export function ArtworkFocusStage({
   imageUrl?: string;
   initialFocus?: ArtworkFocus;
   onCancel: () => void;
+  /** Reports the focus being chosen, so a parent can tell whether leaving now would lose it. */
+  onFocusChange?: (focus: ArtworkFocus) => void;
   onSave: (focus: ArtworkFocus) => Promise<void>;
   previewKind?: "backdrop" | "listCover";
   saveLabel?: string;
@@ -51,6 +54,10 @@ export function ArtworkFocusStage({
     setImageLoaded(false);
     setImageError("");
   }, [file, imageUrl]);
+
+  useEffect(() => {
+    onFocusChange?.(focus);
+  }, [focus, onFocusChange]);
 
   const setFocusFromPointer = (event: PointerEvent<HTMLButtonElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -166,16 +173,18 @@ export function ArtworkFocusStage({
           <FontAwesomeIcon icon={faRotateLeft} />
           가운데로
         </ActionButton>
-        <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
-        <ActionButton
-          disabled={!imageLoaded || !!imageError}
-          loading={busy}
-          loadingLabel="저장 중"
-          onClick={() => void onSave(focus)}
-          variant="primary"
-        >
-          {saveLabel}
-        </ActionButton>
+        <div className="artworkCommitActions">
+          <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
+          <ActionButton
+            disabled={!imageLoaded || !!imageError}
+            loading={busy}
+            loadingLabel="저장 중"
+            onClick={() => void onSave(focus)}
+            variant="primary"
+          >
+            {saveLabel}
+          </ActionButton>
+        </div>
       </div>
     </div>
   );

@@ -16,7 +16,7 @@ export const defaultPreferences: UserPreferences = {
   theme: "system", setup_completed: true, search_sources: {}, date_format: "yyyy-mm-dd", time_format: "24h",
   week_starts_on: "monday", locale: "ko-KR", set_finished_on_complete: true, set_started_on_progress: true,
   complete_all_tv_seasons: false, library_grouping: "status", duplicate_display: "latest", library_sort: "recent",
-  related_link_behavior: "internal", avatar_data_url: "", home_background_url: "",
+  related_link_behavior: "internal", show_voice_actor_info: true, avatar_data_url: "", home_background_url: "",
   home_sections: [{ key: "in_progress", limit: 12 }, { key: "planned", limit: 12 }, { key: "recent", limit: 12 }]
 };
 export const homeSectionOptions: Array<{ key: HomeSectionKey; label: string }> = [
@@ -28,7 +28,7 @@ export const homeSectionOptions: Array<{ key: HomeSectionKey; label: string }> =
 export const mediaFormatLabels: Record<string, string> = {
   TV: "TV 시리즈", TV_SHORT: "단편 TV", MOVIE: "극장판", SPECIAL: "스페셜", OVA: "OVA", ONA: "ONA", MUSIC: "뮤직",
   MANGA: "만화", NOVEL: "소설", ONE_SHOT: "단편", "Main Game": "본편", "DLC Addon": "DLC", Expansion: "확장팩",
-  "Standalone Expansion": "독립 확장팩", Bundle: "번들", Remake: "리메이크", Remaster: "리마스터", Port: "이식판"
+  "Standalone Expansion": "독립 확장팩", "Expanded Game": "확장판", Bundle: "번들", Remake: "리메이크", Remaster: "리마스터", Port: "이식판"
 };
 export const mediaStatusLabels: Record<string, string> = { FINISHED: "완결", RELEASING: "방영 중", NOT_YET_RELEASED: "방영 예정", CANCELLED: "취소됨", HIATUS: "휴재" };
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "게임 원작", COMIC: "코믹 원작", OTHER: "기타" };

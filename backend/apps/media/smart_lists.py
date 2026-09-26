@@ -1,0 +1,245 @@
+"""Rule validation and library matching for smart media lists."""
+
+from collections.abc import Sequence
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from django.db.models import Count, Exists, F, OuterRef, Q, Value
+from django.db.models.functions import Coalesce, NullIf
+
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .tracking_state import MAX_REPEATS
+
+MAX_SMART_LIST_ITEMS = 500
+MAX_CONDITIONS = 20
+MAX_VALUES = 50
+MAX_VALUE_LENGTH = 160
+
+# field: (lookup, allowed values). None means the values come from the library itself.
+CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
+    "status": ("status", TrackingEntry.Status.values),
+    "category": ("effective_category", MediaItem.MediaType.values),
+    "release_status": ("media__release_status", ["ongoing", "finished", "upcoming", "cancelled", "hiatus"]),
+    "season": ("media__season", ["WINTER", "SPRING", "SUMMER", "FALL"]),
+    "format": ("media__media_format", None),
+    "source": ("media__source", None),
+}
+FACET_FIELDS = {
+    "genre": MediaFacet.Kind.GENRE,
+    "studio": MediaFacet.Kind.STUDIO,
+    "creator": MediaFacet.Kind.CREATOR,
+    "platform": MediaFacet.Kind.PLATFORM,
+}
+# field: (lookup, value kind, lower bound, upper bound)
+RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
+    "score": ("score", "number", Decimal(0), Decimal(10)),
+    "release_year": ("media__release_year", "integer", 1, 9999),
+    "repeats": ("repeats", "integer", 1, MAX_REPEATS),
+    "started_on": ("started_on", "date", None, None),
+    "finished_on": ("finished_on", "date", None, None),
+    "added_on": ("created_at__date", "date", None, None),
+    "duration": ("media__duration_minutes", "integer", 1, 10_000),
+    "average_score": ("media__average_score", "number", Decimal(0), Decimal(10)),
+}
+SORT_ORDERS = {
+    "recent": [F("updated_at").desc()],
+    "title": [F("media__title").asc()],
+    "release": [F("media__release_year").desc(nulls_last=True)],
+    "finished": [F("finished_on").desc(nulls_last=True)],
+    "score": [F("score").desc(nulls_last=True)],
+    "added": [F("created_at").desc()],
+}
+DEFAULT_SORT = "recent"
+
+
+class SmartListRuleError(ValueError):
+    pass
+
+
+def _range_value(field: str, value: Any) -> Any:
+    _, kind, lower, upper = RANGE_FIELDS[field]
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise SmartListRuleError("조건 값이 올바르지 않습니다")
+    try:
+        if kind == "date":
+            return date.fromisoformat(str(value)).isoformat()
+        if kind == "integer":
+            if isinstance(value, float) and not value.is_integer():
+                raise ValueError
+            parsed = int(value)
+        else:
+            parsed = Decimal(str(value))
+            if not parsed.is_finite():
+                raise ValueError
+    except (TypeError, ValueError, InvalidOperation) as exc:
+        raise SmartListRuleError("조건 값이 올바르지 않습니다") from exc
+    if parsed < lower or parsed > upper:
+        raise SmartListRuleError("조건 값이 허용 범위를 벗어났습니다")
+    return float(parsed) if kind == "number" else parsed
+
+
+def _condition(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise SmartListRuleError("조건 형식이 올바르지 않습니다")
+    field = raw.get("field")
+    if not isinstance(field, str):
+        raise SmartListRuleError("지원하지 않는 조건입니다")
+    if field in CHOICE_FIELDS or field in FACET_FIELDS:
+        values = raw.get("values")
+        if not isinstance(values, list) or not values:
+            raise SmartListRuleError("조건 값을 하나 이상 선택해 주세요")
+        if len(values) > MAX_VALUES:
+            raise SmartListRuleError(f"조건 값은 {MAX_VALUES}개까지 선택할 수 있습니다")
+        allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else None
+        if any(not isinstance(value, str) for value in values):
+            raise SmartListRuleError("조건 값이 올바르지 않습니다")
+        # Stored values and facet keys are stripped, so padded values would never match.
+        values = [value.strip() for value in values]
+        if any(
+            not value
+            or len(value) > MAX_VALUE_LENGTH
+            or allowed is not None and value not in allowed
+            for value in values
+        ):
+            raise SmartListRuleError("조건 값이 올바르지 않습니다")
+        return {"field": field, "values": list(dict.fromkeys(values))}
+    if field in RANGE_FIELDS:
+        minimum = _range_value(field, raw.get("min"))
+        maximum = _range_value(field, raw.get("max"))
+        if minimum is None and maximum is None:
+            raise SmartListRuleError("범위 조건에는 최솟값이나 최댓값이 필요합니다")
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise SmartListRuleError("범위의 최솟값이 최댓값보다 큽니다")
+        return {"field": field, "min": minimum, "max": maximum}
+    raise SmartListRuleError("지원하지 않는 조건입니다")
+
+
+def validate_rules(raw: Any) -> dict[str, Any]:
+    """Return a normalized copy of smart list rules or raise ``SmartListRuleError``."""
+    if not isinstance(raw, dict):
+        raise SmartListRuleError("스마트 리스트 조건이 올바르지 않습니다")
+    raw_conditions = raw.get("conditions", [])
+    if not isinstance(raw_conditions, list) or len(raw_conditions) > MAX_CONDITIONS:
+        raise SmartListRuleError("스마트 리스트 조건이 올바르지 않습니다")
+    conditions = [_condition(item) for item in raw_conditions]
+    fields = [condition["field"] for condition in conditions]
+    if len(fields) != len(set(fields)):
+        raise SmartListRuleError("같은 조건을 두 번 추가할 수 없습니다")
+    sort = raw.get("sort", DEFAULT_SORT)
+    if not isinstance(sort, str) or sort not in SORT_ORDERS:
+        raise SmartListRuleError("지원하지 않는 정렬입니다")
+    return {"conditions": conditions, "sort": sort}
+
+
+def set_list_kind(
+    media_list: MediaList,
+    kind: str,
+    *,
+    rules: dict[str, Any] | None = None,
+    media_ids: Sequence[int] = (),
+    also_save: Sequence[str] = (),
+) -> None:
+    """Switch a saved list's kind together with what that kind may hold, and save it.
+
+    Smart lists keep only validated ``rules``: hand-picked items and the share link go away because
+    smart lists cannot be shared yet. Manual lists drop their rules and hold ``media_ids`` in order.
+    ``also_save`` names other fields the caller changed on ``media_list``.
+
+    Call inside a transaction. The list row is written before its items, the same order the item
+    endpoints lock in (list, then items), so concurrent edits cannot deadlock.
+    """
+    smart = kind == MediaList.Kind.SMART
+    media_list.kind = kind
+    if not smart:
+        media_list.rules = {}
+    else:
+        media_list.rules = rules if rules is not None else validate_rules({})
+    fields = ["kind", "rules", *also_save]
+    if smart:
+        media_list.share_token = None
+        fields.append("share_token")
+    media_list.save(update_fields=fields)
+    media_list.items.all().delete()
+    if not smart:
+        MediaListItem.objects.bulk_create(
+            MediaListItem(media_list=media_list, media_id=media_id, position=position)
+            for position, media_id in enumerate(media_ids)
+        )
+
+
+def _condition_filter(condition: dict[str, Any]) -> Q:
+    field = condition["field"]
+    if field in CHOICE_FIELDS:
+        return Q(**{f"{CHOICE_FIELDS[field][0]}__in": condition["values"]})
+    if field in FACET_FIELDS:
+        return Q(Exists(MediaFacet.objects.filter(
+            media_id=OuterRef("media_id"),
+            kind=FACET_FIELDS[field],
+            key__in=condition["values"],
+        )))
+    lookup = RANGE_FIELDS[field][0]
+    query = Q()
+    if condition["min"] is not None:
+        query &= Q(**{f"{lookup}__gte": condition["min"]})
+    if condition["max"] is not None:
+        query &= Q(**{f"{lookup}__lte": condition["max"]})
+    return query
+
+
+def matching_entries(user, rules: dict[str, Any]):
+    """Top-level library entries where one playthrough satisfies every condition."""
+    entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
+    if any(condition["field"] == "category" for condition in rules["conditions"]):
+        entries = entries.annotate(effective_category=Coalesce(
+            NullIf("library_category", Value("")),
+            NullIf("media__library_category", Value("")),
+            "media__media_type",
+        ))
+    for condition in rules["conditions"]:
+        entries = entries.filter(_condition_filter(condition))
+    return entries.order_by(*SORT_ORDERS[rules["sort"]], "media__title", "id")
+
+
+def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
+    """Matching media in rule order, each listed once, capped like manual lists."""
+    media_ids: dict[int, None] = {}
+    for media_id in matching_entries(user, rules).values_list("media_id", flat=True):
+        media_ids.setdefault(media_id, None)
+        if len(media_ids) >= MAX_SMART_LIST_ITEMS:
+            break
+    return list(media_ids)
+
+
+def smart_list_count(user, rules: dict[str, Any]) -> int:
+    return min(matching_entries(user, rules).order_by().values("media_id").distinct().count(), MAX_SMART_LIST_ITEMS)
+
+
+def smart_list_options(user) -> dict[str, list[dict[str, Any]]]:
+    """Values present in the user's library for conditions whose choices are not fixed."""
+    library_media = TrackingEntry.objects.filter(user=user, season_number__isnull=True).values("media_id")
+    media = MediaItem.objects.filter(id__in=library_media)
+    options: dict[str, list[dict[str, Any]]] = {}
+    for field, (lookup, allowed) in CHOICE_FIELDS.items():
+        if allowed is not None:
+            continue
+        column = lookup.removeprefix("media__")
+        options[field] = [
+            {"value": value, "count": count}
+            for value, count in media.exclude(**{column: ""})
+            .values_list(column)
+            .annotate(count=Count("id"))
+            .order_by("-count", column)
+        ]
+    fields_by_kind = {kind: field for field, kind in FACET_FIELDS.items()}
+    options.update({field: [] for field in FACET_FIELDS})
+    for kind, key, count in (
+        MediaFacet.objects.filter(media_id__in=library_media)
+        .values_list("kind", "key")
+        .annotate(count=Count("media_id"))
+        .order_by("kind", "-count", "key")
+    ):
+        options[fields_by_kind[kind]].append({"value": key, "count": count})
+    return options

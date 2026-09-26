@@ -1,7 +1,16 @@
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from ninja import Schema
+
+
+class VoiceActorOut(Schema):
+    id: str
+    name: str
+    native_name: str
+    image_url: str
+    language: str
+    external_url: str
 
 
 class CharacterOut(Schema):
@@ -13,6 +22,7 @@ class CharacterOut(Schema):
     voice_actor_name: str
     voice_actor_image_url: str
     voice_actor_language: str = ""
+    voice_actors: list[VoiceActorOut] = []
     credit_id: str = ""
     episode_count: int | None = None
 
@@ -192,6 +202,33 @@ class LibrarySummaryOut(Schema):
 class MediaListWriteIn(Schema):
     title: str
     description: str = ""
+    kind: Literal["manual", "smart"] | None = None
+
+
+class SmartListRulesIn(Schema):
+    rules: dict[str, Any]
+
+
+class SmartListPreviewOut(Schema):
+    count: int
+
+
+class MediaListKindIn(Schema):
+    kind: Literal["manual", "smart"]
+
+
+class SmartListOptionOut(Schema):
+    value: str
+    count: int
+
+
+class SmartListOptionsOut(Schema):
+    format: list[SmartListOptionOut]
+    source: list[SmartListOptionOut]
+    genre: list[SmartListOptionOut]
+    studio: list[SmartListOptionOut]
+    creator: list[SmartListOptionOut]
+    platform: list[SmartListOptionOut]
 
 
 class MediaListItemsIn(Schema):
@@ -213,8 +250,9 @@ class MediaListItemOut(Schema):
     poster_url: str
     external_url: str
     total: int | None
-    raw: dict[str, Any]
-    metadata: dict[str, Any]
+    # Only catalog-only items carry provider payloads; library items open their detail screen.
+    raw: dict[str, Any] | None
+    metadata: dict[str, Any] | None
 
 
 class MediaListSummaryOut(Schema):
@@ -226,9 +264,11 @@ class MediaListSummaryOut(Schema):
     cover_focus_y: float
     has_custom_cover: bool
     item_count: int
+    kind: str
 
 
 class MediaListOut(MediaListSummaryOut):
+    rules: dict[str, Any] | None = None
     share_path: str = ""
     items: list[MediaListItemOut]
     created_at: datetime

@@ -1,10 +1,7 @@
-import { faFloppyDisk, faPaperPlane, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useEffect, useState } from "react";
 
-import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import { ActionButton, FormField, Notice, OverflowText, Switch } from "../../components/ui";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { ActionButton, FormField, Notice, OverflowText, Switch, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { LibrarySummary } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
@@ -39,16 +36,16 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
   const changed = Boolean(schedule && rule && !sameSchedule(schedule, createScheduleDraft(channel, rule)));
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
+    if (pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
-  return <DialogFrame className={confirmingDelete ? "destructiveActionDialog" : "notificationDialog"} onClose={onClose} title={confirmingDelete ? "알림 삭제" : "알림 관리"}>
-    {confirmingDelete ? <DestructiveActionConfirm
-      confirmLabel="알림 삭제" subject={channel.name}
-      description="채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다."
-      error={deleteError?.message} loading={deletePending} loadingLabel="알림 삭제 중"
-      onCancel={() => setConfirmingDelete(false)} onConfirm={onDelete}
-    /> : <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
+  return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {
+    confirmLabel: "알림 삭제", subject: channel.name,
+    description: "채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다.",
+    error: deleteError?.message, loading: deletePending, loadingLabel: "알림 삭제 중",
+    onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: "알림 삭제"
+  } : null} title="알림 관리">
+    <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
       <div className="notificationDialogIdentity"><div>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
         <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
@@ -56,14 +53,13 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
       {schedule ? <ScheduleFields draft={schedule} mediaOptions={mediaOptions} setDraft={(update) => setSchedule((current) => current ? update(current) : current)} /> : <Notice state="error">알림 규칙을 불러오지 못했습니다.</Notice>}
       {saveError && <Notice state="error">{saveError.message}</Notice>}
       <div className="notificationDialogActions">
-        <ActionButton variant="danger" className="notificationDeleteButton" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button"><FontAwesomeIcon icon={faTrashCan} />삭제</ActionButton>
+        <ActionButton variant="danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</ActionButton>
         <div>
-          <ActionButton data-dialog-close disabled={pending} type="button">취소</ActionButton>
-          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button"><FontAwesomeIcon icon={faPaperPlane} />테스트</ActionButton>
-          <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit"><FontAwesomeIcon icon={faFloppyDisk} />변경 저장</ActionButton>
+          <ActionButton disabled={pending} loading={testPending} loadingLabel="전송 중" onClick={onTest} type="button">테스트</ActionButton>
+          <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
         </div>
       </div>
-    </form>}
+    </form>
   </DialogFrame>;
 }
 
@@ -72,7 +68,6 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
   mediaOptions: LibrarySummary[];
   setDraft: (update: (current: ScheduleDraft) => ScheduleDraft) => void;
 }) {
-  const availableMedia = mediaOptions.filter((item) => !draft.excludedMediaIds.includes(item.media_id));
   return <div className="notificationScheduleFields">
     <div className="notificationTimingFields">
       <FormField label="알림 방식">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, deliveryMode: event.target.value as ScheduleDraft["deliveryMode"] }))} value={draft.deliveryMode}>
@@ -84,24 +79,20 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
     </div>
     <details className="notificationExceptions" open={draft.excludedMediaIds.length > 0}>
       <summary>제외 작품{draft.excludedMediaIds.length > 0 && <span>{draft.excludedMediaIds.length}</span>}</summary>
-      <div className="notificationExceptionBody">
-        <select aria-label="제외 작품 추가" className="formControl" disabled={!availableMedia.length} onChange={(event) => {
-          const mediaId = Number(event.target.value);
-          if (mediaId) setDraft((current) => ({ ...current, excludedMediaIds: [...current.excludedMediaIds, mediaId] }));
-          event.target.value = "";
-        }} value="">
-          <option value="">{availableMedia.length ? "알림을 받지 않을 작품 추가…" : "더 추가할 작품이 없습니다"}</option>
-          {availableMedia.map((item) => <option key={item.media_id} value={item.media_id}>{item.title} · {mediaTypeLabels[item.media_type as NotificationMediaType]}</option>)}
-        </select>
-        {draft.excludedMediaIds.length > 0 && <div className="notificationExcludedList">
-          {draft.excludedMediaIds.map((mediaId) => {
-            const item = mediaOptions.find((candidate) => candidate.media_id === mediaId);
-            return <button key={mediaId} onClick={() => setDraft((current) => ({ ...current, excludedMediaIds: current.excludedMediaIds.filter((id) => id !== mediaId) }))} type="button">
-              <span>{item?.title ?? `작품 ${mediaId}`}</span><FontAwesomeIcon icon={faXmark} />
-            </button>;
-          })}
-        </div>}
-      </div>
+      <TokenSelect
+        ariaLabel="제외 작품 추가"
+        className="notificationExceptionBody"
+        emptyLabel="더 추가할 작품이 없습니다"
+        missingLabel={(mediaId) => `작품 ${mediaId}`}
+        options={mediaOptions.map((item) => ({
+          label: item.title,
+          value: item.media_id,
+          detail: mediaTypeLabels[item.media_type as NotificationMediaType]
+        }))}
+        placeholder="알림을 받지 않을 작품 추가…"
+        values={draft.excludedMediaIds}
+        onChange={(excludedMediaIds) => setDraft((current) => ({ ...current, excludedMediaIds }))}
+      />
     </details>
   </div>;
 }

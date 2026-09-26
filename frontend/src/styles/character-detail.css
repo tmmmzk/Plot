@@ -161,6 +161,60 @@
   font-weight: 650;
 }
 
+.characterVoiceActorList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.characterVoiceActor {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 11px 13px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.characterVoiceActor .characterImage {
+  width: 44px;
+  height: 62px;
+}
+
+.characterVoiceActorCopy {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  font-size: var(--font-size-body);
+}
+
+.characterVoiceActorCopy a {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: var(--space-1);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.characterVoiceActorCopy a:hover {
+  text-decoration: underline;
+}
+
+.characterVoiceActorCopy svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
+.characterVoiceActorCopy :is(span, small) {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
 .characterDetailDescription {
   margin: 0;
   color: var(--text);
@@ -363,7 +417,8 @@
   }
 
   .characterDetailFacts,
-  .characterAppearanceList {
+  .characterAppearanceList,
+  .characterVoiceActorList {
     grid-template-columns: 1fr;
   }
 }

@@ -9,6 +9,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
 
+from apps.media.smart_lists import SmartListRuleError, validate_rules
+
 DATA_EXPORT_FORMAT = "plot-data-export"
 DATA_EXPORT_VERSION = 1
 MAX_MEDIA_ITEMS = 50_000
@@ -40,6 +42,18 @@ def _mapping(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise HttpError(400, f"{label} 형식이 올바르지 않습니다")
     return value
+
+def _list_kind_and_rules(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    kind = item.get("kind", "manual")
+    if kind == "manual":
+        return kind, {}
+    if kind != "smart":
+        raise HttpError(400, "리스트 종류가 올바르지 않습니다")
+    try:
+        return kind, validate_rules(item.get("rules"))
+    except SmartListRuleError as exc:
+        raise HttpError(400, f"스마트 리스트 조건이 올바르지 않습니다: {exc}") from exc
+
 
 def _list(value: Any, label: str, *, maximum: int) -> list[Any]:
     if not isinstance(value, list) or len(value) > maximum:
@@ -178,6 +192,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
 
     for raw_list in media_lists:
         item = _mapping(raw_list, "리스트")
+        _list_kind_and_rules(item)
         _uuid(item.get("backup_id"), "리스트 백업 식별자")
         _datetime(item.get("created_at"), "리스트 생성 시각")
         _datetime(item.get("updated_at"), "리스트 수정 시각")

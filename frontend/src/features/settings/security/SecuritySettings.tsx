@@ -14,6 +14,7 @@ import {
   startTotpSetup
 } from "../../../api/security";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { SecurityReauthDialog } from "./SecurityReauthDialog";
 import { useToast } from "../../../components/feedback/Toast";
 import type { Passkey, SecurityStatus, TotpSetup } from "../../../types/auth";
@@ -245,16 +246,14 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
         </div>
       </SettingsSection>
 
-      {dialog?.kind === "reauth" && (
+      <DialogPresence>{dialog?.kind === "reauth" ? (
         <SecurityReauthDialog
           description="민감한 보안 설정을 변경하기 전에"
           onAuthenticated={() => openAuthorizedAction(dialog.action)}
           onClose={closeDialog}
           username={username}
         />
-      )}
-
-      {dialog && dialog.kind !== "reauth" && (
+      ) : dialog && (
         <DialogFrame className="securityDialog" onClose={closeDialog} title={dialogTitle(dialog)}>
           <div className="securityDialogStage" key={dialog.kind}>
             {dialog.kind === "totp-setup" && (
@@ -337,7 +336,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
             )}
           </div>
         </DialogFrame>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

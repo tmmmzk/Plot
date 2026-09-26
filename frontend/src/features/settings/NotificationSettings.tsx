@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { ActionButton, LoadingSpinner, Notice, OverflowText, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import type { NotificationChannel, NotificationProvider, NotificationRule } from "../../types/notifications";
 import { NotificationConnectionDialog } from "./NotificationConnectionDialog";
 import { channelDestinationIdentifier, NotificationScheduleDialog } from "./NotificationScheduleDialog";
@@ -62,7 +63,7 @@ export default function NotificationSettings() {
       </ul>
     </SettingsSection>
 
-    {creating && <NotificationConnectionDialog
+    <DialogPresence>{creating && <NotificationConnectionDialog
       draft={channelForm}
       error={createMutation.error?.message ?? ""}
       pending={createMutation.isPending}
@@ -71,8 +72,8 @@ export default function NotificationSettings() {
       onChangeProvider={changeProvider}
       onClose={() => setCreating(false)}
       onSubmit={submitChannel}
-    />}
-    {selectedChannel && <NotificationScheduleDialog
+    />}</DialogPresence>
+    <DialogPresence>{selectedChannel && <NotificationScheduleDialog
       channel={selectedChannel}
       deleteError={deleteMutation.variables === selectedChannel.id ? deleteMutation.error : null}
       deletePending={deleteMutation.isPending && deleteMutation.variables === selectedChannel.id}
@@ -93,7 +94,7 @@ export default function NotificationSettings() {
         });
       }}
       onTest={() => testMutation.mutate(selectedChannel.id)}
-    />}
+    />}</DialogPresence>
   </div>;
 }
 

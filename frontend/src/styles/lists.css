@@ -83,6 +83,14 @@
   margin-left: auto;
 }
 
+.listShareActionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .listCoverCard {
   position: relative;
   display: flex;
@@ -405,23 +413,6 @@ button.listCoverCard.hasCover:hover::after {
     padding: 22px;
   }
 
-  .listShareActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .listShareActions .actionButton {
-    min-width: 0;
-  }
-
-  .listShareNativeButton {
-    grid-column: 1 / -1;
-  }
-
-  .listShareTrailingAction {
-    margin-left: 0;
-  }
-
   .dialogPanel.listItemsDialog {
     height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
@@ -444,5 +435,210 @@ button.listCoverCard.hasCover:hover::after {
   .listCoverCard,
   .listManageInline {
     animation: none;
+  }
+}
+
+.listCoverCount .plotIcon {
+  margin-right: 2px;
+  font-size: 11px;
+}
+
+.listKindDescription {
+  margin: -6px 0 0;
+}
+
+.listKindRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.listKindCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.listKindCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.listKindCopy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* A fixed height like listItemsDialog: adding or removing conditions scrolls the rows instead of
+   resizing the centered dialog, which would move its header and footer every time. */
+.dialogPanel.smartRulesDialog {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  height: min(800px, calc(100dvh - 48px));
+  overflow: hidden;
+}
+
+.smartRuleForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.smartRuleForm > :not(.smartRuleScrollFrame) {
+  flex-shrink: 0;
+}
+
+/* The frame takes the negative margin so the edge fades line up with the scrolled content. */
+.smartRuleScrollFrame {
+  flex: 1;
+  margin: -4px;
+}
+
+.smartRuleScroll {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+
+.smartRuleScroll > .settingsDescription {
+  margin: 0;
+}
+
+.smartRuleRows {
+  display: grid;
+  gap: 20px;
+}
+
+.smartRuleRows:empty {
+  display: none;
+}
+
+/* Rows only ever animate transform and opacity, so neighbours are laid out once per change.
+   The row slides (SmartListRulesDialog's useRowShift); its body enters and fades out through
+   keyframes, which always start on a class change and always report their end. */
+.smartRuleRow {
+  min-width: 0;
+  transition: transform var(--motion-surface) var(--ease-spring-smooth);
+}
+
+.smartRuleRowBody {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.smartRuleRow.isEntering > .smartRuleRowBody {
+  animation: toastReveal var(--motion-surface) var(--ease-spring-smooth) both;
+}
+
+.smartRuleRow.isLeaving > .smartRuleRowBody {
+  animation: contentDismiss var(--motion-hover) var(--ease-exit) both;
+  pointer-events: none;
+}
+
+.smartRuleRowHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.smartRuleRemove {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--icon-muted);
+  font-size: 12px;
+  transition:
+    background-color var(--motion-hover) var(--ease-ui),
+    color var(--motion-hover) var(--ease-ui);
+}
+
+.smartRuleRemove:hover:not(:disabled) {
+  background: var(--control);
+  color: var(--text);
+}
+
+.smartRuleOptionsError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.smartRuleOptionsError > .notice {
+  flex: 1 1 200px;
+}
+
+.smartRulesDialogActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.smartListMatchCount {
+  display: inline-flex;
+  align-items: baseline;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--motion-control) var(--ease-ui);
+}
+
+.smartListMatchCount[data-stale] {
+  opacity: 0.5;
+}
+
+.smartRuleSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.smartRuleSummary li {
+  display: block;
+  max-width: 100%;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smartRuleRow.isEntering > .smartRuleRowBody,
+  .smartRuleRow.isLeaving > .smartRuleRowBody {
+    animation-duration: 1ms;
+  }
+
+  .smartRuleRow {
+    transition-delay: 0s;
+    transition-duration: 1ms;
   }
 }

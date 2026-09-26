@@ -186,7 +186,8 @@ def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         node = edge.get("node") if isinstance(edge.get("node"), dict) else {}
         voice_actors = edge.get("voiceActors") if isinstance(edge.get("voiceActors"), list) else []
-        voice_actor = voice_actors[0] if voice_actors and isinstance(voice_actors[0], dict) else {}
+        voice_actors = [actor for actor in voice_actors if isinstance(actor, dict) and _name(actor.get("name"))]
+        voice_actor = voice_actors[0] if voice_actors else {}
         name = _name(node.get("name"))
         if not name:
             continue
@@ -200,6 +201,17 @@ def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
                 "voice_actor_name": _name(voice_actor.get("name")),
                 "voice_actor_image_url": _image(voice_actor.get("image")),
                 "voice_actor_language": str(voice_actor.get("languageV2") or ""),
+                "voice_actors": [
+                    {
+                        "id": str(actor.get("id") or ""),
+                        "name": _name(actor.get("name")),
+                        "native_name": str(actor["name"].get("native") or ""),
+                        "image_url": _image(actor.get("image")),
+                        "language": str(actor.get("languageV2") or ""),
+                        "external_url": str(actor.get("siteUrl") or ""),
+                    }
+                    for actor in voice_actors
+                ],
                 "credit_id": "",
                 "episode_count": None,
             }
@@ -274,6 +286,66 @@ def national_library_creators(value: Any) -> list[str]:
             part = part[1:-1].strip()
         if part and part not in names:
             names.append(part)
+    return names
+
+
+# YES24 credits read "이름[,이름] 역할[,역할]", joined by "/" (sometimes "|" or ","), e.g.
+# "후지모토 타츠키 글,그림", "헤르만 헤세 저/전영애 역" or "다나카 요시키 원작,미츠하라 카츠미 글,그림".
+# Some put the role first ("글 김민성 / 그림 김현정"). Like the NL statements, translators,
+# supervisors, colorists and similar contributors are not creators. Names that never get a role keep
+# their full text. Roles were collected from about 2,000 YES24 author lines.
+YES24_CREATOR_ROLES = {
+    "저", "공저", "등저", "편저", "역저", "글", "등글", "그림", "글그림", "그림글", "글사진", "사진", "만화", "작화",
+    "일러스트", "캐릭터", "스토리", "각본", "원저", "원작", "원작동화", "각색", "편", "공편", "엮음", "편역", "평역",
+    "편집", "편집자", "지음", "감독", "애니메이션제작",
+}
+YES24_OTHER_ROLES = {
+    "역", "공역", "등역", "번역", "옮김", "역주", "감수", "해설", "해제", "주해", "도움말", "기획", "추천", "채색", "컬러",
+}
+_YES24_ROLES = YES24_CREATOR_ROLES | YES24_OTHER_ROLES
+_YES24_ROLE_PATTERN = "|".join(sorted(_YES24_ROLES, key=len, reverse=True))
+_YES24_CREDIT = re.compile(rf"^(?P<name>.+?)\s+(?P<role>{_YES24_ROLE_PATTERN})$")
+_YES24_LEADING_ROLES = re.compile(rf"^(?P<role>(?:{_YES24_ROLE_PATTERN})(?:\s+(?:{_YES24_ROLE_PATTERN}))*)\s+(?P<name>.+)$")
+# A few credits drop the space before the role ("조태정편저"); only these roles, and only after a
+# name long enough that the role cannot be the name's own last syllable.
+_YES24_JOINED_CREDIT = re.compile(r"^(?P<name>.{3,}?)(?P<role>편저|공저|등저|저)$")
+_YES24_OTHERS = re.compile(r"\s+외(?:\s*\d+\s*[명인])?$")
+_TRAILING_AFFILIATION = re.compile(r"\s*\([^()]*\)$")
+
+
+def yes24_creators(value: Any) -> list[str]:
+    """Creator names from a YES24 author line, without role words, other contributors or affiliations."""
+    if isinstance(value, list):
+        value = "/".join(string_list(value))
+    if not isinstance(value, str):
+        return []
+    credits: list[tuple[list[str], set[str]]] = []
+    for group in re.split(r"[/|]", clean_text(value)):
+        pending: list[str] = []
+        closed = False
+        for part in group.split(","):
+            part = _YES24_OTHERS.sub("", part.strip())
+            if part in _YES24_ROLES and closed:
+                credits[-1][1].add(part)  # the "그림" of "글,그림"
+                continue
+            match = _YES24_CREDIT.match(part) or _YES24_JOINED_CREDIT.match(part) or _YES24_LEADING_ROLES.match(part)
+            if match:
+                credits.append(([*pending, match["name"]], set(match["role"].split())))
+                pending, closed = [], True
+            elif part and part not in _YES24_ROLES:
+                pending.append(part)
+                closed = False
+        if pending:
+            credits.append((pending, set()))
+    names: list[str] = []
+    for credit_names, roles in credits:
+        if roles and not roles & YES24_CREATOR_ROLES:
+            continue
+        for name in credit_names:
+            # "장성락(REDICE STUDIO)" and "세이노(SayNo)" are the same people as their plain names.
+            name = _TRAILING_AFFILIATION.sub("", _YES24_OTHERS.sub("", name)).strip()
+            if name and name not in names:
+                names.append(name)
     return names
 
 
@@ -400,7 +472,7 @@ def normalize_metadata(
             or normalized["description"],
             media_format=str(raw.get("itemFormat") or normalized["media_format"]),
             media_status=str(raw.get("itemStatus") or normalized["media_status"]),
-            creators=_split_people(raw.get("author")) or normalized["creators"],
+            creators=yes24_creators(raw.get("author") or normalized["creators"]),
             publishers=string_list(raw.get("publisher")) or normalized["publishers"],
             average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
             isbn=str(raw.get("isbn13") or raw.get("isbn10") or normalized["isbn"]),

@@ -5,6 +5,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
 import { getMediaTypeLabel, getRelationLabel, providerNames } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem } from "../../types/library";
 import type { MediaMetadata, RelatedMedia } from "../../types/media";
@@ -100,14 +101,14 @@ export function MediaHero({
           )}
         </div>
       </div>
-      {galleryOpen && (
+      <DialogPresence>{galleryOpen && (
         <MediaGalleryDialog
           backdropUrl={metadata.backdrop_url}
           posterUrl={posterUrl}
           title={title}
           onClose={() => setGalleryOpen(false)}
         />
-      )}
+      )}</DialogPresence>
     </header>
   );
 }

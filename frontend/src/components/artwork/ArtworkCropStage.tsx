@@ -222,16 +222,18 @@ export function ArtworkCropStage({
           <FontAwesomeIcon icon={faRotateLeft} />
           조정 초기화
         </ActionButton>
-        <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
-        <ActionButton
-          disabled={!imageLoaded || !croppedArea}
-          loading={busy}
-          loadingLabel={savingLabel}
-          onClick={() => void saveCrop()}
-          variant="primary"
-        >
-          {saveLabel}
-        </ActionButton>
+        <div className="artworkCommitActions">
+          <ActionButton disabled={busy} onClick={onCancel}>취소</ActionButton>
+          <ActionButton
+            disabled={!imageLoaded || !croppedArea}
+            loading={busy}
+            loadingLabel={savingLabel}
+            onClick={() => void saveCrop()}
+            variant="primary"
+          >
+            {saveLabel}
+          </ActionButton>
+        </div>
       </div>
     </>
   );

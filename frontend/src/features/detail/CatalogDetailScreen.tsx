@@ -17,6 +17,7 @@ import type { LibrarySummary, MediaStructure } from "../../types/library";
 import type { RelatedMedia, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";
 import { useCatalogDetailData } from "./useDetailData";
@@ -138,21 +139,21 @@ export function CatalogDetailScreen({
         onOpenSeason={onSeasonChanged}
         onOpenRelated={openRelated}
       />
-      {synopsisOpen && <SynopsisDialog description={displayMetadata.description} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}
-      {adding && (
+      <DialogPresence>{synopsisOpen && <SynopsisDialog description={displayMetadata.description} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}</DialogPresence>
+      <DialogPresence>{adding && (
         <AddTrackingDialog
           preferences={preferences}
           result={enrichedResult}
           onAdded={(entry) => onOpenDetail(entry.id, entry)}
           onClose={() => setAdding(false)}
         />
-      )}
-      {addingToList && (
+      )}</DialogPresence>
+      <DialogPresence>{addingToList && (
         <AddToListDialog
           target={{ kind: "catalog", result: enrichedResult }}
           onClose={() => setAddingToList(false)}
         />
-      )}
+      )}</DialogPresence>
     </section>
   );
 }

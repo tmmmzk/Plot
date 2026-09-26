@@ -13,6 +13,7 @@ import { Fragment, useMemo, useState } from "react";
 import { getReleaseEvents, refreshReleaseSchedules } from "../../api/releaseSchedules";
 import { CalendarSubscriptionDialog } from "./CalendarSubscriptionDialog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import type { CalendarView } from "../../app/routing";
 import type { ReleaseEvent } from "../../types/releaseSchedules";
@@ -377,7 +378,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
         )}
       </div>
 
-      {selectedDayKey && (
+      <DialogPresence>{selectedDayKey && (
         <DialogFrame
           backdropClassName="calendarDaySheetBackdrop"
           className="calendarDaySheet"
@@ -401,12 +402,12 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
             />
           ))}
         </DialogFrame>
-      )}
-      {subscriptionOpen && <CalendarSubscriptionDialog
+      )}</DialogPresence>
+      <DialogPresence>{subscriptionOpen && <CalendarSubscriptionDialog
         end={rangeEnd}
         onClose={() => setSubscriptionOpen(false)}
         start={rangeStart}
-      />}
+      />}</DialogPresence>
     </section>
   );
 }

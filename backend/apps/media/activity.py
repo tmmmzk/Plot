@@ -8,9 +8,10 @@ from typing import Any
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from apps.providers.normalization import clean_localized_title, normalize_metadata
+from apps.providers.normalization import clean_localized_title
 
 from .image_sources import custom_artwork_image_url, media_image_url, season_image_url
+from .media_summary import media_summary
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 
@@ -55,13 +56,6 @@ class ActivityCandidate:
         return self.entry.id
 
 
-def _metadata_from_media(entry: TrackingEntry) -> dict[str, Any]:
-    stored = entry.media.metadata or {}
-    raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
-    normalized = stored.get("normalized") if isinstance(stored.get("normalized"), dict) else {}
-    return normalize_metadata(entry.media.primary_provider, entry.media.media_type, raw, normalized)
-
-
 def _number(value: Any) -> float | None:
     try:
         return float(value)
@@ -83,7 +77,7 @@ def _completion_entries(user, *, start_date: date | None = None, end_date: date 
             finished_on_unknown=False,
         )
         .select_related("media")
-        .defer("notes")
+        .defer("notes", "media__metadata")
         .annotate(
             has_season_entries=Exists(season_entries),
             has_dated_watches=Exists(dated_watches),
@@ -152,7 +146,7 @@ def _episode_candidates(
         entry__user=user,
         watched_at__isnull=False,
         watched_at_unknown=False,
-    ).select_related("entry__media").defer("entry__notes")
+    ).select_related("entry__media").defer("entry__notes", "entry__media__metadata")
     if start_at is not None:
         watches = watches.filter(watched_at__gte=start_at)
     if end_at is not None:
@@ -176,7 +170,7 @@ def _event_candidates(
         .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
         .exclude(payload__source__startswith="season_")
         .select_related("entry__media")
-        .defer("entry__notes")
+        .defer("entry__notes", "entry__media__metadata")
     )
     if start_at is not None:
         events = events.filter(occurred_at__gte=start_at)
@@ -256,13 +250,9 @@ def _entry_summaries(user_id: int, candidates: list[ActivityCandidate]) -> dict[
         artwork.media_id: artwork
         for artwork in UserMediaArtwork.objects.filter(user_id=user_id, media_id__in=media_ids)
     }
-    metadata_by_media: dict[int, dict[str, Any]] = {}
     summaries: dict[int, dict[str, Any]] = {}
     for entry in entries.values():
-        metadata = metadata_by_media.get(entry.media_id)
-        if metadata is None:
-            metadata = _metadata_from_media(entry)
-            metadata_by_media[entry.media_id] = metadata
+        metadata = media_summary(entry.media)
         artwork = artworks.get(entry.media_id)
         poster_url = media_image_url(entry.media_id, "poster", entry.media.poster_url)
         if artwork is not None and artwork.poster_revision:
@@ -274,9 +264,9 @@ def _entry_summaries(user_id: int, candidates: list[ActivityCandidate]) -> dict[
                 else entry.media.title
             ),
             "media_type": entry.media.media_type,
-            "library_category": entry.library_category or metadata.get("library_category") or entry.media.media_type,
+            "library_category": entry.library_category or metadata["library_category"],
             "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url) or poster_url,
-            "progress_unit": str(metadata.get("progress_unit") or "item"),
+            "progress_unit": metadata["progress_unit"],
         }
     return summaries
 

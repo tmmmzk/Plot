@@ -11,7 +11,8 @@ from apps.media.api_schemas import LibraryItemOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
 from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
-from apps.media.models import TrackingEntry, UserMediaArtwork
+from apps.media.locking import lock_tracking_entry
+from apps.media.models import UserMediaArtwork
 from apps.media.serializers import entry_payload
 
 from . import router
@@ -59,11 +60,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
         if kind == "backdrop"
         else 0.5
     )
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
+    entry = lock_tracking_entry(request.user, entry_id)
     maximum_bytes = 15_728_640
     if file.size and file.size > maximum_bytes:
         raise HttpError(400, "이미지는 15MB 이하여야 합니다")
@@ -110,11 +107,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
 @transaction.atomic
 def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusIn):
     require_csrf(request)
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
+    entry = lock_tracking_entry(request.user, entry_id)
     artwork = get_object_or_404(
         UserMediaArtwork.objects.select_for_update(),
         user=request.user,
@@ -132,11 +125,7 @@ def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusI
 def delete_library_artwork(request, entry_id: int, kind: str):
     require_csrf(request)
     kind = validate_artwork_kind(kind)
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_for_update().select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
+    entry = lock_tracking_entry(request.user, entry_id)
     artwork = (
         UserMediaArtwork.objects.select_for_update()
         .filter(user=request.user, media=entry.media)

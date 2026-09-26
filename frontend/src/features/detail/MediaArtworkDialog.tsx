@@ -206,7 +206,6 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
             )}</Notice>
           )}
           <div className="dialogActions">
-            <ActionButton data-dialog-close disabled={busy}>취소</ActionButton>
             <ActionButton
               disabled={busy || !changed}
               loading={saveMutation.isPending}

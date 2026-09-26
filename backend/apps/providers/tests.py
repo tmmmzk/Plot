@@ -50,6 +50,7 @@ from .normalization import (
     canonical_total,
     clean_localized_title,
     national_library_creators,
+    yes24_creators,
     normalize_metadata,
 )
 from .structure import (
@@ -119,6 +120,30 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["release_date"], "2024-01-02")
         self.assertEqual(normalized["studios"], ["Studio"])
         self.assertEqual(canonical_total("anime", normalized), 24)
+
+    def test_anilist_preserves_each_japanese_voice_actor_for_a_character(self):
+        normalized = normalize_metadata("anilist", "anime", {
+            "characters": {"edges": [{
+                "role": "MAIN",
+                "node": {"id": 10, "name": {"full": "Hero"}},
+                "voiceActors": [
+                    {
+                        "id": 20,
+                        "name": {"full": "Actor One", "native": "声優一"},
+                        "image": {"large": "https://example.com/one.jpg"},
+                        "languageV2": "Japanese",
+                        "siteUrl": "https://anilist.co/staff/20",
+                    },
+                    {"id": 21, "name": {"full": "Actor Two"}, "languageV2": "Japanese"},
+                ],
+            }]},
+        })
+
+        credit = normalized["characters"][0]
+        self.assertEqual(credit["voice_actor_name"], "Actor One")
+        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
+        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
+        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
 
     def test_anilist_localizes_genres_and_preserves_unknown_values(self):
         normalized = normalize_metadata(
@@ -298,6 +323,65 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["page_count"], 584)
         self.assertEqual(normalized["average_score"], 9.4)
         self.assertEqual(canonical_total("book", normalized), 584)
+
+    def test_yes24_creators_drop_roles_and_other_contributors(self):
+        # Author lines collected from the YES24 search API.
+        cases = [
+            ("후지모토 타츠키 글,그림", ["후지모토 타츠키"]),
+            ("고토게 코요하루 글그림 ", ["고토게 코요하루"]),
+            ("헤르만 헤세 저/전영애 역", ["헤르만 헤세"]),
+            ("J.K. 롤링 저/짐 케이,닐 패커 그림/강동혁 역", ["J.K. 롤링", "짐 케이", "닐 패커"]),
+            ("J.D. 샐린저 저/김욱동,염경숙 공역", ["J.D. 샐린저"]),
+            ("장성락(REDICE STUDIO) 글그림/추공 원저/기소형 글", ["장성락", "추공", "기소형"]),
+            ("슬리피-C 글그림/UMI 각색/싱숑 원저", ["슬리피-C", "UMI", "싱숑"]),
+            ("다나카 요시키 원작,미츠하라 카츠미 글,그림", ["다나카 요시키", "미츠하라 카츠미"]),
+            ("스티븐 기즈 저/구세희 역, 제임스 클리어 저/이한이 역", ["스티븐 기즈", "제임스 클리어"]),
+            ("김난도,전미영 등저", ["김난도", "전미영"]),
+            ("김민희 글/최우빈 그림/강대진 감수", ["김민희", "최우빈"]),
+            ("전지은 글/유영근 그림/노규식 감수 외", ["전지은", "유영근"]),
+            ("이광웅 외 글/그림수레 외 그림/조경철 외 감수", ["이광웅", "그림수레"]),
+            ("한국철학사상연구회 기획/김교빈 글", ["김교빈"]),
+            ("세이노,데이비드 브룩스저", ["세이노", "데이비드 브룩스"]),
+            ("조태정편저", ["조태정"]),
+            ("제롬 데이비드 샐린저 저", ["제롬 데이비드 샐린저"]),
+            ("칼 세이건", ["칼 세이건"]),
+            ("Writer, Translator", ["Writer", "Translator"]),
+            ("글 김민성 / 그림 김현정", ["김민성", "김현정"]),
+            ("글 만화 김태원 / 컬러 이찬원", ["김태원"]),
+            ("전재운  지음 | 이두원 그림 | 조욱 감수", ["전재운", "이두원"]),
+            ("Gege Akutami 원저/Ballad Kitaguni 글/Hiroshi Seko 각본/유유리 역", ["Gege Akutami", "Ballad Kitaguni", "Hiroshi Seko"]),
+            ("정상민,이홍석 글/뭉선생 그림/이우일 캐릭터", ["정상민", "이홍석", "뭉선생", "이우일"]),
+            ("신카이 마코토 저/민경욱 등역", ["신카이 마코토"]),
+            ("노희경 원저/이성숙,노을 공편", ["노희경", "이성숙", "노을"]),
+            ("홍길동 글,그림,채색", ["홍길동"]),
+            ("스토리 a. 글/홍종현 그림", ["스토리 a.", "홍종현"]),
+            ("박태준 역", []),
+            ("", []), (None, []), (123, []),
+        ]
+        for raw, expected in cases:
+            with self.subTest(author=raw):
+                self.assertEqual(yes24_creators(raw), expected)
+                self.assertEqual(normalize_metadata("yes24", "book", {"author": raw})["creators"], expected)
+
+    def test_yes24_reparses_saved_creators(self):
+        saved = {"creators": ["후지모토 타츠키 글", "그림"]}
+        self.assertEqual(normalize_metadata("yes24", "book", {}, saved)["creators"], ["후지모토 타츠키"])
+        # A fresh author line wins, even when it names no creator.
+        self.assertEqual(normalize_metadata("yes24", "book", {"author": "박태준 역"}, saved)["creators"], [])
+
+    def test_recently_finished_works_refresh_like_active_ones(self):
+        from datetime import date, timedelta
+
+        from .cache_policy import classify_media_state
+
+        def state(status, ended_days_ago):
+            ended = (date.today() - timedelta(days=ended_days_ago)).isoformat()
+            return classify_media_state("anilist", "anime", {"status": status, "end_date": ended})
+
+        self.assertEqual(state("FINISHED", 10), "active")
+        self.assertEqual(state("FINISHED", 60), "stable")
+        self.assertEqual(classify_media_state("tmdb", "movie", {"status": "Released", "release_date": date.today().isoformat()}), "active")
+        self.assertEqual(classify_media_state("tmdb", "movie", {"status": "Released"}), "stable")
 
     def test_yes24_zero_score_is_treated_as_missing(self):
         normalized = normalize_metadata("yes24", "book", {"starScore": 0})

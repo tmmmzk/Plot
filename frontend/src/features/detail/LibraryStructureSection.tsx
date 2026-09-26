@@ -6,6 +6,7 @@ import { createEpisodeWatch, listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, StructureSkeleton } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
@@ -228,7 +229,7 @@ export function LibraryStructureSection({
           />
         )}
       </section>
-      {selectedEpisode && seasonNumber !== null && (
+      <DialogPresence>{selectedEpisode && seasonNumber !== null && (
         <EpisodeWatchDialog
           entryId={item.id}
           episode={selectedEpisode}
@@ -253,7 +254,7 @@ export function LibraryStructureSection({
             showToast("에피소드 시청 기록을 추가했습니다");
           }}
         />
-      )}
+      )}</DialogPresence>
     </>
   );
 }

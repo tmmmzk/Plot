@@ -10,6 +10,7 @@ import { UserAvatar } from "../../components/layout/AppChrome";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField, SettingsSection } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AvatarCropDialog } from "./AvatarCropDialog";
@@ -256,7 +257,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           <SecuritySettingsPanel username={user.email || user.username} />
         </Suspense>
       </div>
-      {avatarFile && (
+      <DialogPresence>{avatarFile && (
         <AvatarCropDialog
           error={avatarError}
           file={avatarFile}
@@ -264,8 +265,8 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           onSave={applyAvatar}
           saving={false}
         />
-      )}
-      {profileReauthOpen && (
+      )}</DialogPresence>
+      <DialogPresence>{profileReauthOpen && (
         <SecurityReauthDialog
           description="이메일을 변경하기 전에"
           onAuthenticated={() => {
@@ -278,7 +279,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           }}
           username={user.email || user.username}
         />
-      )}
+      )}</DialogPresence>
     </>
   );
 }

@@ -1,5 +1,27 @@
 /* Account, security, administration and settings UI. */
 
+.settingsReveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--motion-control) var(--ease-ui),
+    opacity var(--motion-hover) var(--ease-ui),
+    visibility var(--motion-control);
+}
+
+.settingsReveal.isExpanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.settingsRevealContent {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .passwordChangeForm {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -140,10 +162,15 @@
 
 .managedUserDialogFooter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding-top: 16px;
+}
+
+.managedUserDialogFooter .managedUserDialogActions {
+  margin-left: auto;
 }
 
 .managedUserPasswordActions {
@@ -154,6 +181,10 @@
 .passwordChangeForm > .actionButton {
   justify-self: end;
   width: auto;
+}
+
+.passwordChangeForm > .actionButton,
+.settingsProfileActions > .actionButton {
   min-width: 92px;
 }
 
@@ -166,6 +197,7 @@
 
 .settingsProfileActions {
   display: flex;
+  justify-self: end;
   gap: 8px;
 }
 
@@ -666,7 +698,6 @@
 }
 
 .authPosterManageActions,
-.authPosterDialogActions > div,
 .authPosterLoadError {
   display: flex;
   align-items: center;
@@ -678,6 +709,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 18px;
+}
+
+.authPosterSettings > .settingsSectionHeading .authPosterManageActions,
+.authPosterSettings > .settingsSectionHeading > .authPosterManageToggle {
+  animation: contentReveal var(--motion-hover) var(--ease-ui) both;
 }
 
 .authPosterSelectionSummary {
@@ -692,8 +729,7 @@
   font-weight: 600;
 }
 
-.authPosterResultHeading > span,
-.authPosterDialogActions > span {
+.authPosterResultHeading > span {
   color: var(--muted);
   font-size: 12px;
 }
@@ -723,7 +759,31 @@
   object-fit: cover;
 }
 
-.authPosterSelectedItem > span {
+.authPosterRemove {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-hover) var(--ease-ui), visibility var(--motion-hover);
+}
+
+.authPosterSelectedGrid.isManaging .authPosterRemove {
+  opacity: 1;
+  visibility: visible;
+}
+
+.authPosterRemove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.authPosterRemove > span {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -742,7 +802,7 @@
   flex-direction: column;
   gap: 18px;
   width: min(760px, 100%);
-  height: min(720px, calc(100dvh - 48px));
+  height: min(800px, calc(100dvh - 48px));
   overflow: hidden;
 }
 
@@ -764,30 +824,7 @@
 }
 
 .authPosterPickerFrame {
-  position: relative;
   flex: 1;
-  min-height: 0;
-}
-
-.authPosterPickerFade {
-  position: absolute;
-  right: 0;
-  left: 0;
-  z-index: 3;
-  height: 48px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
-
-.authPosterPickerFade.isTop {
-  top: 0;
-  background: linear-gradient(to bottom, var(--panel), transparent);
-}
-
-.authPosterPickerFade.isBottom {
-  bottom: 0;
-  background: linear-gradient(to top, var(--panel), transparent);
 }
 
 .authPosterSearchForm {
@@ -801,8 +838,7 @@
   min-width: 0;
 }
 
-.authPosterResultHeading,
-.authPosterDialogActions {
+.authPosterResultHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -810,9 +846,6 @@
 }
 
 .authPosterPickerResults {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
   padding: 2px 4px 2px 2px;
   scrollbar-gutter: stable;
 }
@@ -928,8 +961,140 @@
 }
 
 .authPosterDialogActions {
+  display: flex;
   flex: 0 0 auto;
-  padding-top: 16px;
+  flex-direction: column;
+  min-width: 0;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.authPosterPileFrame {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.authPosterPileFrame.hasLeft { --pile-fade-left: min(68px, 35%); }
+.authPosterPileFrame.hasRight { --pile-fade-right: min(68px, 35%); }
+
+.authPosterSelectionPile {
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--pile-fade-left, 0px), #000 calc(100% - var(--pile-fade-right, 0px)), transparent 100%);
+  min-width: 0;
+  height: 142px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.authPosterSelectionPile::after {
+  content: "";
+  display: block;
+  width: calc((var(--poster-count) - 1) * 70px + 96px);
+  height: 1px;
+}
+
+.authPosterSelectionPile::-webkit-scrollbar {
+  display: none;
+}
+
+.authPosterSelectionPile li {
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  width: 84px;
+  height: 126px;
+  z-index: var(--poster-slot);
+  transform: translateX(calc(var(--poster-slot) * 70px));
+  transition: transform 180ms cubic-bezier(.22, .61, .36, 1);
+  animation: authPosterFadeIn 160ms ease-out both;
+}
+
+.authPosterSelectionPile li.isLeaving {
+  pointer-events: none;
+  animation: authPosterFadeOut 120ms ease-out both;
+}
+
+.authPosterSelectionPile button {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 126px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--control);
+  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
+  transform: rotate(var(--poster-tilt, 0deg));
+  cursor: grab;
+}
+
+.authPosterSelectionPile.isDragging,
+.authPosterSelectionPile.isDragging button { cursor: grabbing; }
+
+.authPosterSelectionPile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.authPosterSelectionPile button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.authPosterSelectionCount {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.authPosterCommitRow {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.authPosterCommitButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.authPosterCommitRow .actionButton {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@keyframes authPosterFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes authPosterFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authPosterSelectionPile li,
+  .authPosterSelectionPile li.isLeaving {
+    animation-duration: 1ms;
+    transition: none;
+  }
 }
 
 .categoryControls select,
@@ -978,17 +1143,40 @@
 
 @media (max-width: 720px) {
   .authPosterPickerDialog {
-    height: min(720px, calc(100dvh - 24px));
+    height: min(800px, calc(100dvh - 24px));
   }
   .settingsProfileForm {
     grid-template-columns: 1fr;
   }
-  .settingsProfileActions {
-    justify-self: start;
-  }
 }
 
 @media (max-width: 640px) {
+  .authPosterSelectionPile {
+    height: 130px;
+  }
+
+  .authPosterSelectionPile::after {
+    width: calc((var(--poster-count) - 1) * 64px + 88px);
+  }
+
+  .authPosterSelectionPile li {
+    width: 76px;
+    height: 114px;
+    transform: translateX(calc(var(--poster-slot) * 64px));
+  }
+
+  .authPosterSelectionPile button {
+    width: 76px;
+    height: 114px;
+  }
+
+  .authPosterPickerDialog .authPosterPileFrame.hasLeft {
+    --pile-fade-left: min(26px, 15%);
+  }
+
+  .authPosterPickerDialog .authPosterPileFrame.hasRight {
+    --pile-fade-right: min(26px, 15%);
+  }
 
   .authPosterSelectionSummary {
     align-items: flex-start;
@@ -1031,22 +1219,6 @@
 
   .authPosterPickerGrid {
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  }
-
-  .authPosterDialogActions {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .authPosterDialogActions > div {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-    width: 100%;
-  }
-
-  .authPosterPopularActions [data-variant="primary"] {
-    grid-column: 1 / -1;
   }
 
   .settingsLayout {
@@ -1115,15 +1287,6 @@
     width: 140px;
   }
 
-  .managedUserDialogFooter {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .managedUserPasswordTrigger {
-    align-self: flex-start;
-  }
-
   .totpSetup {
     grid-template-columns: 1fr;
   }
@@ -1141,6 +1304,13 @@
 @media (max-width: 460px) {
   .aboutCredits {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .authPosterPickerGrid {
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    column-gap: 8px;
   }
 }
 
@@ -1212,6 +1382,10 @@
   .displaySettingsSection .settingsRows > .settingsRow {
     gap: 6px;
     min-height: 0;
+  }
+
+  .displaySettingsSection .settingsRows > .toggleSettingsRow {
+    margin-top: 12px;
   }
 
   .settingsSectionHeading {
