@@ -96,7 +96,8 @@ def library_detail_by_slug(request, media_type: str, slug: str):
     )
     if entry is None:
         raise Http404("Library item not found")
-    metadata.enrich_media_for_detail(entry.media)
+    if metadata.enrich_media_for_detail(entry.media):
+        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
     sync_entry_total(entry)
     artwork = ensure_entry_artwork_point_color(entry)
     return entry_payload(entry, artwork)
@@ -109,7 +110,8 @@ def library_detail(request, entry_id: int):
         id=entry_id,
         user=request.user,
     )
-    metadata.enrich_media_for_detail(entry.media)
+    if metadata.enrich_media_for_detail(entry.media):
+        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
     sync_entry_total(entry)
     artwork = ensure_entry_artwork_point_color(entry)
     return entry_payload(entry, artwork)
@@ -169,7 +171,7 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         update_media_from_detail(media, detail)
         store_structure_snapshot(media, structure, clear_group_snapshots=True)
         metadata.reconcile_entry_totals(media, previous_total, user=request.user)
-        entry.refresh_from_db()
+        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
         sync_entry_total(entry)
     return entry
 

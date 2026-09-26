@@ -1008,6 +1008,9 @@ class MediaApiTests(TestCase):
         self.media.primary_provider_id = "12345678"
         self.media.metadata = {"raw": {"isbn13": "9780000000001", "pages": 300}}
         self.media.save()
+        # A total that followed the provider moves with the refresh in the same response.
+        self.entry.total = 300
+        self.entry.save(update_fields=["total"])
         fetch_detail.return_value = {
             "itemId": 12345678,
             "title": "Updated Book",
@@ -2124,6 +2127,23 @@ class DueDetailRefreshTests(TestCase):
         self.assertEqual((following.total, custom.total, empty.total), (24, 10, 24))
         self.assertEqual(following.progress, 5)
         self.assertTrue(TrackingEvent.objects.filter(entry=following, payload__source="metadata_refresh").exists())
+
+    def test_a_media_saved_during_the_fetch_keeps_that_version(self):
+        for detail in ({"status": "FINISHED"}, {}):
+            with self.subTest(detail=detail):
+                media = self.media(f"saved-{bool(detail)}")
+
+                def save_meanwhile(*args, **kwargs):
+                    concurrent = MediaItem.objects.get(pk=media.pk)
+                    concurrent.title = "Saved meanwhile"
+                    concurrent.save(update_fields=["title", "updated_at"])
+                    return detail
+
+                with patch("apps.media.metadata.provider_search.fetch_provider_detail", side_effect=save_meanwhile):
+                    refresh_due_media_details(limit=1)
+                media.refresh_from_db()
+                self.assertEqual(media.title, "Saved meanwhile")
+                self.assertEqual(media.metadata, {"raw": {"status": "RELEASING"}})
 
     @patch("apps.media.metadata.enrich_media_for_detail", side_effect=RuntimeError("unexpected"))
     def test_an_unexpected_failure_waits_for_the_retry_delay(self, enrich):

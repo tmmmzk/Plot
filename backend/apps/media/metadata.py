@@ -124,23 +124,33 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     media.save(update_fields=list(dict.fromkeys(update_fields)))
 
 
-def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> None:
-    """Fetch provider details when they are due. `force` skips both the due check and the detail cache."""
+def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> bool:
+    """Fetch provider details when they are due. `force` skips both the due check and the detail cache.
+
+    Returns True when the stored media changed, since entry totals may have moved with it.
+    """
     if not force and not needs_detail_enrichment(media):
-        return
+        return False
+    observed_updated_at = media.updated_at
     try:
         detail = provider_search.fetch_provider_detail(
             media.primary_provider, media.primary_provider_id, media.media_type, force=force,
         )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
-        mark_detail_refresh_failed(media)
-        return
-    if not detail:
-        mark_detail_refresh_failed(media)
-        return
-    previous_total = canonical_total(media.media_type, metadata_from_media(media))
-    update_media_from_detail(media, detail)
-    reconcile_entry_totals(media, previous_total)
+        detail = {}
+    with transaction.atomic():
+        stored = MediaItem.objects.select_for_update().filter(pk=media.pk).values_list("updated_at", flat=True)
+        if stored.get() != observed_updated_at:
+            # Saved elsewhere (e.g. a manual refresh) during the fetch: keep that version, not this stale copy.
+            media.refresh_from_db()
+            return True
+        if not detail:
+            mark_detail_refresh_failed(media)
+            return False
+        previous_total = canonical_total(media.media_type, metadata_from_media(media))
+        update_media_from_detail(media, detail)
+        reconcile_entry_totals(media, previous_total)
+    return True
 
 
 def reconcile_entry_totals(media: MediaItem, previous_total: int | None, *, user=None) -> None:
@@ -205,5 +215,7 @@ def refresh_due_media_details(limit: int) -> int:
         except Exception:
             # Push an item that keeps failing back by the retry delay so it cannot hold the queue.
             logger.exception("Detail refresh failed for media %s", media.pk)
+            # The failed attempt may have changed this copy in memory; mark the stored row instead.
+            media.refresh_from_db()
             mark_detail_refresh_failed(media)
     return len(due)
