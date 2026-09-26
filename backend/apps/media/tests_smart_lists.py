@@ -1,6 +1,7 @@
 import json
 import uuid
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
@@ -12,7 +13,7 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, TrackingEntry
-from .smart_lists import SmartListRuleError, set_list_kind, smart_list_media_ids, validate_rules
+from .smart_lists import SmartListRuleError, set_list_kind, smart_list_count, smart_list_media_ids, validate_rules
 
 
 def rules(*conditions, sort="recent"):
@@ -118,6 +119,33 @@ class SmartListMatchingTests(TestCase):
 
         self.assertEqual(self.matched_titles(rules({"field": "status", "values": ["completed", "in_progress"]})), ["Rewatched"])
         self.assertEqual(self.matched_titles(rules({"field": "status", "values": ["completed"]})), ["Rewatched"])
+
+    def test_conditions_split_across_playthroughs_do_not_match(self):
+        split = self.entry("Split", status="completed", score=5)
+        self.entry("Split", media=split.media, status="in_progress", score=9)
+        self.entry("Whole", status="completed", score=9)
+
+        completed_high = rules({"field": "status", "values": ["completed"]}, {"field": "score", "min": 8})
+        self.assertEqual(self.matched_titles(completed_high), ["Whole"])
+        self.assertEqual(smart_list_count(self.user, validate_rules(completed_high)), 1)
+        completed_low = rules({"field": "status", "values": ["completed"]}, {"field": "score", "max": 5})
+        self.assertEqual(self.matched_titles(completed_low), ["Split"])
+
+    def test_result_limit_counts_media_not_playthroughs(self):
+        repeated = self.entry("A", status="completed")
+        for _ in range(3):
+            self.entry("A", media=repeated.media, status="completed")
+        for title in ["B", "C", "D"]:
+            self.entry(title, status="completed")
+        completed = validate_rules(rules({"field": "status", "values": ["completed"]}, sort="title"))
+
+        with patch("apps.media.smart_lists.MAX_SMART_LIST_ITEMS", 3):
+            self.assertEqual(self.matched_titles(completed), ["A", "B", "C"])
+            self.assertEqual(smart_list_count(self.user, completed), 3)
+            TrackingEntry.objects.filter(media__title__in=["C", "D"]).delete()
+            # Five matching playthroughs, over the limit, but only two works.
+            self.assertEqual(self.matched_titles(completed), ["A", "B"])
+            self.assertEqual(smart_list_count(self.user, completed), 2)
 
     def test_season_entries_are_not_listed(self):
         parent = self.entry("Series", "tv", status="in_progress")
