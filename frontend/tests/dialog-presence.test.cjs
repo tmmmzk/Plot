@@ -49,12 +49,18 @@ function loadDialogModules() {
 }
 
 function fakePanel() {
-  return { inert: false, focus() {}, querySelector: () => null, contains: () => true, toggleAttribute(name, on) { this[name] = on; } };
+  return {
+    inert: false,
+    focused: 0,
+    focus() { this.focused += 1; },
+    querySelector: () => null,
+    contains: () => true,
+    toggleAttribute(name, on) { this[name] = on; }
+  };
 }
 
-// The frame's X and the question's confirm button are both named 닫기, so a role narrows the search.
-const buttonNamed = (renderer, name, role) => (role ? renderer.root.find(node => node.props.role === role) : renderer.root)
-  .find(node => node.type === 'button' && (node.props['aria-label'] === name || node.props.children === name));
+const buttonNamed = (renderer, name) => renderer.root.find(node => node.type === 'button' && node.props.children === name);
+const closeButton = renderer => renderer.root.find(node => node.type === 'button' && node.props['aria-label'] === '닫기');
 const backdrops = renderer => renderer.root.findAll(node => node.type === 'div' && String(node.props.className).includes('modalBackdrop'));
 
 function withTimers(run) {
@@ -148,25 +154,25 @@ function frameHarness({ dirty = false, closeDisabled = false, leaving = null } =
 
 test('변경이 없으면 닫기 요청을 바로 부모에게 넘긴다', withTimers(() => {
   const { renderer, onClose, confirmOpen } = frameHarness();
-  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  act(() => closeButton(renderer).props.onClick());
   assert.equal(onClose.mock.callCount(), 1);
   assert.equal(confirmOpen(), false);
 }));
 
 test('변경이 있으면 닫기 전에 확인하고, 저장하지 않고 닫기를 고르면 닫는다', withTimers(() => {
   const { renderer, onClose, confirmOpen } = frameHarness({ dirty: true });
-  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  act(() => closeButton(renderer).props.onClick());
   assert.equal(onClose.mock.callCount(), 0);
   assert.equal(confirmOpen(), true);
   assert.equal(renderer.root.findAllByType('input').length, 1, '확인하는 동안 입력 내용은 그대로 남는다');
 
-  act(() => buttonNamed(renderer, '닫기', 'alertdialog').props.onClick());
+  act(() => buttonNamed(renderer, '닫기').props.onClick());
   assert.equal(onClose.mock.callCount(), 1);
 }));
 
 test('계속 편집하면 확인창만 닫히고 다이얼로그 입력 차단이 풀린다', withTimers(() => {
   const { renderer, onClose, panels, confirmOpen } = frameHarness({ dirty: true });
-  act(() => buttonNamed(renderer, '닫기').props.onClick());
+  act(() => closeButton(renderer).props.onClick());
   assert.equal(panels[0].inert, true, '확인창이 떠 있는 동안 아래 다이얼로그는 입력을 막는다');
 
   act(() => buttonNamed(renderer, '계속 편집').props.onClick());
@@ -175,6 +181,22 @@ test('계속 편집하면 확인창만 닫히고 다이얼로그 입력 차단�
   assert.equal(confirmOpen(), false);
   assert.equal(onClose.mock.callCount(), 0);
   assert.equal(panels[0].inert, false);
+}));
+
+test('계속 편집 직후 다시 닫으려 하면 새 확인창이 포커스를 받는다', withTimers(() => {
+  const { renderer, onClose, panels, confirmOpen } = frameHarness({ dirty: true });
+  act(() => closeButton(renderer).props.onClick());
+  act(() => buttonNamed(renderer, '계속 편집').props.onClick());
+  act(() => mock.timers.tick(50));
+  act(() => closeButton(renderer).props.onClick());
+
+  assert.equal(confirmOpen(), true);
+  assert.equal(panels.length, 3, '닫히던 확인창 대신 새 확인창을 마운트한다');
+  assert.equal(panels[2].focused, 1);
+  assert.equal(panels[0].inert, true);
+  act(() => mock.timers.tick(180));
+  assert.equal(confirmOpen(), true, '이전 확인창의 닫힘 타이머가 새 확인창을 닫지 않는다');
+  assert.equal(onClose.mock.callCount(), 0);
 }));
 
 test('Esc, 배경 클릭, data-dialog-close 버튼도 같은 확인을 거친다', withTimers(() => {
@@ -199,7 +221,7 @@ test('Esc, 배경 클릭, data-dialog-close 버튼도 같은 확인을 거친다
 test('저장 중이거나 나가는 중인 다이얼로그는 닫기 요청을 무시한다', withTimers(() => {
   for (const options of [{ dirty: true, closeDisabled: true }, { leaving: 'swap' }, { dirty: true, leaving: 'close' }]) {
     const { renderer, onClose, backdrop, confirmOpen } = frameHarness(options);
-    act(() => buttonNamed(renderer, '닫기').props.onClick());
+    act(() => closeButton(renderer).props.onClick());
     assert.equal(onClose.mock.callCount(), 0);
     assert.equal(confirmOpen(), false);
     if (options.leaving) assert.equal(backdrop.request, null, '나가는 다이얼로그는 배경 클릭을 받지 않는다');

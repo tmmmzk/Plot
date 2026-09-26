@@ -61,6 +61,8 @@ export function DialogFrame({
   const [closing, setClosing] = useState(false);
   const [stageTransitioning, setStageTransitioning] = useState(false);
   const [discard, setDiscard] = useState<DiscardState>("idle");
+  // Asking again while the last question is still leaving mounts a fresh one, which takes focus.
+  const [discardQuestion, setDiscardQuestion] = useState(0);
   const closeTimerRef = useRef<number | null>(null);
   const closeRequestedRef = useRef(false);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -97,6 +99,7 @@ export function DialogFrame({
     if (dirty) {
       discardReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setDiscard("confirming");
+      setDiscardQuestion((count) => count + 1);
       return;
     }
     close();
@@ -209,6 +212,7 @@ export function DialogFrame({
       </header>
       {children}
       {discard !== "idle" && <DialogConfirm
+        key={discardQuestion}
         cancelLabel="계속 편집"
         closing={discard === "leaving" || leaving}
         confirmLabel="닫기"
