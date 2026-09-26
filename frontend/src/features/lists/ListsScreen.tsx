@@ -1,6 +1,6 @@
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 import {
   addCatalogMediaToList, addLibraryMediaToList, convertMediaList, createMediaList, deleteMediaList,
@@ -28,15 +28,13 @@ import { ListShareDialog } from "./ListShareDialog";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
-type ListDialogTarget =
+type ListDialog =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
   | { kind: "delete"; list: MediaList }
   | { kind: "add" }
   | { kind: "share" }
   | { kind: "rules" };
-/** `id` changes on every open, so a dialog opened again mounts fresh instead of reusing the one leaving. */
-type ListDialog = ListDialogTarget & { id: number };
 
 export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenDetail, preferences, startEditingRules = false }: {
   library: LibrarySummary[];
@@ -51,8 +49,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   // A new or just-converted smart list has no conditions yet, so its editor opens first.
-  const [dialog, setDialog] = useState<ListDialog | null>(startEditingRules && listId !== undefined ? { kind: "rules", id: 0 } : null);
-  const dialogIdRef = useRef(0);
+  const [dialog, setDialog] = useState<ListDialog | null>(startEditingRules && listId !== undefined ? { kind: "rules" } : null);
   const [managing, setManaging] = useState(false);
   const [partialListSave, setPartialListSave] = useState<{ id: number; value: MediaList; payload: MediaListWrite }>();
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
@@ -149,13 +146,10 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     }
   });
 
-  const openDialog = (target: ListDialogTarget) => {
-    dialogIdRef.current += 1;
-    setDialog({ ...target, id: dialogIdRef.current });
-  };
   const closeDialog = () => setDialog(null);
 
-  const dialogKey = dialog ? `${dialog.kind}-${dialog.id}` : undefined;
+  // Creating and editing share a component, so the kind tells them apart.
+  const dialogKey = dialog?.kind;
   let dialogElement: ReactElement | null = null;
   if (dialog?.kind === "create" || dialog?.kind === "edit") {
     dialogElement = <ListMetadataDialog
@@ -178,7 +172,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
             return;
           }
           rulesMutation.reset();
-          openDialog({ kind: "rules" });
+          setDialog({ kind: "rules" });
         }
       }) : undefined}
       onSave={(payload, cover) => dialog.kind === "create"
@@ -254,18 +248,18 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         manageError={manageMutation.error?.message}
         managePending={manageMutation.isPending}
         managing={managing}
-        onAdd={() => { addLibraryMutation.reset(); addCatalogMutation.reset(); openDialog({ kind: "add" }); }}
+        onAdd={() => { addLibraryMutation.reset(); addCatalogMutation.reset(); setDialog({ kind: "add" }); }}
         onCancelManage={() => { setManaging(false); manageMutation.reset(); }}
-        onDelete={() => { deleteMutation.reset(); openDialog({ kind: "delete", list: selectedList }); }}
-        onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); openDialog({ kind: "edit", list: selectedList }); }}
-        onEditRules={() => { rulesMutation.reset(); openDialog({ kind: "rules" }); }}
+        onDelete={() => { deleteMutation.reset(); setDialog({ kind: "delete", list: selectedList }); }}
+        onEdit={() => { updateMutation.reset(); convertMutation.reset(); setPartialListSave(undefined); setDialog({ kind: "edit", list: selectedList }); }}
+        onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
         onOpenCatalog={({ metadata, raw, ...item }) => metadata && raw && onOpenCatalog({ ...item, metadata, raw })}
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
-        onShare={() => openDialog({ kind: "share" })}
-      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); openDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
+        onShare={() => setDialog({ kind: "share" })}
+      /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
     </section>;
   }
 

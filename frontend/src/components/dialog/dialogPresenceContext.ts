@@ -7,6 +7,8 @@ export type DialogLeaveMode = "close" | "swap";
 export type DialogPresenceState = {
   /** Set while the dialog plays its exit motion; it stays on screen but takes no input. */
   leaving: DialogLeaveMode | null;
+  /** The dialog on screen sets the backdrop's variant class, such as a bottom sheet layout. */
+  setBackdropClassName: (className: string) => void;
   /** The shared backdrop calls the registered request when it is clicked. */
   setBackdropRequest: (request: (() => void) | null) => void;
 };

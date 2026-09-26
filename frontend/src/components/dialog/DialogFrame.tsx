@@ -121,6 +121,10 @@ export function DialogFrame({
     return () => window.clearTimeout(timer);
   }, [discard]);
 
+  useLayoutEffect(() => {
+    if (presence && !leaving) presence.setBackdropClassName(backdropClassName);
+  }, [backdropClassName, leaving, presence]);
+
   useEffect(() => {
     if (!presence || leaving) return;
     presence.setBackdropRequest(requestClose);
