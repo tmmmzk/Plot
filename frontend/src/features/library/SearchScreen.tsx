@@ -15,6 +15,7 @@ import type { MediaType, SearchResult, SearchResponse } from "../../types/media"
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import { Pagination } from "../../components/ui/Pagination";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 
 
 export function SearchScreen({
@@ -113,14 +114,14 @@ export function SearchScreen({
       )}
       <Pagination page={page} totalPages={searchQuery.data?.pagination.total_pages}
         hasNext={hasNextPage} loading={searchQuery.isFetching} onChange={onPageChange} />
-      {addingResult && (
+      <DialogPresence>{addingResult && (
         <AddTrackingDialog
           preferences={preferences}
           result={addingResult}
           onAdded={(entry) => onOpenDetail(entry.id, entry)}
           onClose={() => setAddingResult(null)}
         />
-      )}
+      )}</DialogPresence>
     </section>
   );
 }

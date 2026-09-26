@@ -10,6 +10,7 @@ import {
   updateManagedUser
 } from "../../../api/admin";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
 import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
@@ -149,7 +150,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
         )}
       </SettingsSection>
 
-      {creating && (
+      <DialogPresence>{creating && (
         <ManagedUserCreateDialog
           currentUser={currentUser}
           error={createMutation.error?.message ?? ""}
@@ -157,8 +158,8 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
           onClose={() => setCreating(false)}
           onCreate={(payload) => createMutation.mutate(payload)}
         />
-      )}
-      {selectedUser && (
+      )}</DialogPresence>
+      <DialogPresence>{selectedUser && (
         <ManagedUserDialog
           currentUser={currentUser}
           passwordError={passwordMutation.error?.message ?? ""}
@@ -176,7 +177,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
           })}
           onUpdate={(patch) => updateMutation.mutate({ userId: selectedUser.id, patch })}
         />
-      )}
+      )}</DialogPresence>
     </div>
   );
 }

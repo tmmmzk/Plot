@@ -1,4 +1,4 @@
-import { isValidElement, type MutableRefObject, type ReactElement, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, isValidElement, type MutableRefObject, type ReactElement, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type DialogLeaveMode, DialogPresenceContext, useDialogBodyLock } from "./dialogPresenceContext";
@@ -7,7 +7,12 @@ import { type DialogLeaveMode, DialogPresenceContext, useDialogBodyLock } from "
 const CLOSE_MS = 180;
 const SWAP_MS = 100;
 
-type Leaving = { element: ReactElement; mode: DialogLeaveMode };
+type Leaving = { element: ReactElement; mode: DialogLeaveMode; mountId: number };
+
+/** A dialog stays the same while its component and key do; anything else is another dialog. */
+function sameDialog(left: ReactElement, right: ReactElement) {
+  return left.type === right.type && left.key === right.key;
+}
 
 function ReturnFocusCapture({ layerRef, targetRef }: {
   layerRef: MutableRefObject<HTMLElement | null>;
@@ -24,27 +29,36 @@ function ReturnFocusCapture({ layerRef, targetRef }: {
 
 /**
  * Keeps a dialog on screen for its exit motion after the parent stops rendering it, and owns the
- * backdrop so switching to another dialog does not flash the page. The child needs a key that
- * changes every time a dialog opens; a new key replaces the current dialog once it has left.
+ * backdrop so switching to another dialog does not flash the page. A different component or key
+ * replaces the current dialog once it has left. A dialog opened again after a close, even one
+ * still leaving, always mounts fresh. The child must be the dialog element itself: a wrapper such
+ * as `Suspense` hides which dialog is inside, so put wrappers outside the presence.
  */
 export function DialogPresence({ children }: { children?: ReactNode }) {
   const child = isValidElement(children) ? children : null;
   const [previous, setPrevious] = useState(child);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
+  // Wraps the shown dialog, so a new id remounts it even when the parent reuses its key.
+  const [mountId, setMountId] = useState(0);
   if (child !== previous) {
     setPrevious(child);
     if (leaving) {
       // Whatever arrives while a dialog leaves waits for it; only the backdrop's fate changes.
       const mode = child ? "swap" : "close";
       if (leaving.mode !== mode) setLeaving({ ...leaving, mode });
-    } else if (previous && (!child || child.key !== previous.key)) {
-      setLeaving({ element: previous, mode: child ? "swap" : "close" });
+    } else if (previous && (!child || !sameDialog(child, previous))) {
+      setLeaving({ element: previous, mode: child ? "swap" : "close", mountId });
+    } else if (!previous && child) {
+      setMountId(mountId + 1);
     }
   }
 
   useEffect(() => {
     if (!leaving) return;
-    const timer = window.setTimeout(() => setLeaving(null), leaving.mode === "close" ? CLOSE_MS : SWAP_MS);
+    const timer = window.setTimeout(() => {
+      setLeaving(null);
+      setMountId((id) => id + 1);
+    }, leaving.mode === "close" ? CLOSE_MS : SWAP_MS);
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
@@ -61,16 +75,22 @@ export function DialogPresence({ children }: { children?: ReactNode }) {
   const setBackdropRequest = useCallback((request: (() => void) | null) => {
     backdropRequestRef.current = request;
   }, []);
+  // The dialog on screen names its backdrop variant; a closing dialog keeps it for its exit motion.
+  const [backdropClassName, setBackdropClassName] = useState("");
   const leaveMode = leaving?.mode ?? null;
-  const context = useMemo(() => ({ leaving: leaveMode, setBackdropRequest }), [leaveMode, setBackdropRequest]);
+  const context = useMemo(
+    () => ({ leaving: leaveMode, setBackdropClassName, setBackdropRequest }),
+    [leaveMode, setBackdropRequest]
+  );
 
-  const visible = leaving?.element ?? child;
+  const visible = leaving ? <Fragment key={leaving.mountId}>{leaving.element}</Fragment>
+    : child && <Fragment key={mountId}>{child}</Fragment>;
   useDialogBodyLock(visible !== null);
   if (!visible) return null;
 
   return createPortal(
     <div
-      className={`modalBackdrop${closing ? " closing" : ""}`}
+      className={`modalBackdrop${backdropClassName ? ` ${backdropClassName}` : ""}${closing ? " closing" : ""}`}
       ref={layerRef}
       role="presentation"
       onMouseDown={(event) => {

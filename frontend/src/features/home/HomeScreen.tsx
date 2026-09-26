@@ -15,6 +15,7 @@ import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
 import type { LibrarySummary } from "../../types/library";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
@@ -112,8 +113,8 @@ export function HomeScreen({
           onOpenDetail={onOpenDetail}
         />
       ))}
-      {customizing && (
-        <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="홈 구성 화면을 불러오는 중입니다" /></div>}>
+      <Suspense fallback={<div className="sectionLoading"><LoadingSpinner label="홈 구성 화면을 불러오는 중입니다" /></div>}>
+        <DialogPresence>{customizing && (
           <HomeLayoutDialog
             backgroundUrl={preferences.home_background_url}
             error={preferencesMutation.error?.message}
@@ -122,8 +123,8 @@ export function HomeScreen({
             onClose={() => setCustomizing(false)}
             onSave={(next) => preferencesMutation.mutate(next)}
           />
-        </Suspense>
-      )}
+        )}</DialogPresence>
+      </Suspense>
     </section>
   );
 }

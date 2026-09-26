@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 
 import { getCharacterDetail } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -61,7 +62,7 @@ export function CharacterSection({
           );
         })}
       </DragScrollRail>
-      {selected && (
+      <DialogPresence>{selected && (
         <CharacterDetailDialog
           character={selected}
           mediaProviderId={mediaProviderId}
@@ -71,7 +72,7 @@ export function CharacterSection({
           provider={provider}
           onClose={() => setSelected(null)}
         />
-      )}
+      )}</DialogPresence>
     </section>
   );
 }

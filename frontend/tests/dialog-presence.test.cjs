@@ -134,13 +134,63 @@ test('같은 key의 다이얼로그는 닫지 않고 새 props로 갱신한다',
   assert.deepEqual(probes(), [['a updated', null]]);
 }));
 
+test('key 없이 다른 컴포넌트로 바뀌어도 이전 다이얼로그를 내보낸 뒤 연다', withTimers(() => {
+  const { presence } = loadDialogModules();
+  const First = () => React.createElement('probe', { name: 'first' });
+  const Second = () => React.createElement('probe', { name: 'second' });
+  const view = child => React.createElement(presence.DialogPresence, null, child);
+  let renderer;
+  act(() => { renderer = create(view(React.createElement(First))); });
+  act(() => renderer.update(view(React.createElement(Second))));
+  assert.deepEqual(renderer.root.findAllByType('probe').map(node => node.props.name), ['first']);
+  act(() => mock.timers.tick(100));
+  assert.deepEqual(renderer.root.findAllByType('probe').map(node => node.props.name), ['second']);
+}));
+
+test('같은 key로 다시 열면 이전 상태를 이어받지 않고 새로 마운트한다', withTimers(() => {
+  const { presence } = loadDialogModules();
+  let mounts = 0;
+  const Form = () => {
+    React.useState(() => { mounts += 1; });
+    return React.createElement('probe', { name: 'form' });
+  };
+  const view = child => React.createElement(presence.DialogPresence, null, child);
+  let renderer;
+  act(() => { renderer = create(view(React.createElement(Form, { key: 'form' }))); });
+  act(() => renderer.update(view(null)));
+  act(() => mock.timers.tick(180));
+  act(() => renderer.update(view(React.createElement(Form, { key: 'form' }))));
+  assert.equal(mounts, 2, '닫힌 뒤 다시 열면 새로 마운트한다');
+
+  act(() => renderer.update(view(null)));
+  act(() => mock.timers.tick(50));
+  act(() => renderer.update(view(React.createElement(Form, { key: 'form' }))));
+  act(() => mock.timers.tick(100));
+  assert.equal(mounts, 3, '닫히는 중에 다시 열어도 새로 마운트한다');
+}));
+
+test('다이얼로그가 정한 배경 클래스를 닫히는 동안에도 유지한다', withTimers(() => {
+  const { context, presence } = loadDialogModules();
+  const Sheet = () => {
+    const state = React.useContext(context.DialogPresenceContext);
+    React.useLayoutEffect(() => { if (!state.leaving) state.setBackdropClassName('sheetBackdrop'); }, [state]);
+    return React.createElement('probe', { name: 'sheet' });
+  };
+  const view = child => React.createElement(presence.DialogPresence, null, child);
+  let renderer;
+  act(() => { renderer = create(view(React.createElement(Sheet))); });
+  assert.match(backdrops(renderer)[0].props.className, /sheetBackdrop/);
+  act(() => renderer.update(view(null)));
+  assert.match(backdrops(renderer)[0].props.className, /sheetBackdrop.*closing|closing.*sheetBackdrop/);
+}));
+
 function frameHarness({ dirty = false, closeDisabled = false, leaving = null } = {}) {
   const { context, frame } = loadDialogModules();
   const onClose = mock.fn();
   const backdrop = { request: null };
   const panels = [];
   const nodeMock = { createNodeMock: element => element.type === 'section' ? panels[panels.push(fakePanel()) - 1] : null };
-  const presenceValue = { leaving, setBackdropRequest: request => { backdrop.request = request; } };
+  const presenceValue = { leaving, setBackdropClassName() {}, setBackdropRequest: request => { backdrop.request = request; } };
   let renderer;
   act(() => {
     renderer = create(React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
@@ -151,6 +201,19 @@ function frameHarness({ dirty = false, closeDisabled = false, leaving = null } =
   const confirmOpen = () => renderer.root.findAll(node => node.type === 'section' && node.props.role === 'alertdialog').length === 1;
   return { renderer, onClose, backdrop, panel, panels, confirmOpen };
 }
+
+test('DialogPresence 밖의 DialogFrame은 조용히 깨지지 않고 바로 오류를 낸다', () => {
+  const { frame } = loadDialogModules();
+  const original = console.error;
+  console.error = () => {};
+  try {
+    assert.throws(() => act(() => {
+      create(React.createElement(frame.DialogFrame, { className: 'testDialog', onClose() {}, title: '제목' }));
+    }), /DialogPresence/);
+  } finally {
+    console.error = original;
+  }
+});
 
 test('변경이 없으면 닫기 요청을 바로 부모에게 넘긴다', withTimers(() => {
   const { renderer, onClose, confirmOpen } = frameHarness();

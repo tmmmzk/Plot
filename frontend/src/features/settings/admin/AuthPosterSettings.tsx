@@ -8,6 +8,7 @@ import { AUTH_POSTER_RANKING_CACHE_TTL_MS } from "../../../lib/cache";
 import { useLeavingItems } from "../../../lib/leavingItems";
 import { queryKeys } from "../../../lib/queryKeys";
 import { DialogFrame } from "../../../components/dialog/DialogFrame";
+import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
@@ -476,13 +477,13 @@ export default function AuthPosterSettings() {
         {selectedQuery.data && saveMutation.error && <Notice state="error">{saveMutation.error.message}</Notice>}
       </SettingsSection>
 
-      {addDialogOpen && (
+      <DialogPresence>{addDialogOpen && (
         <AddPosterDialog
           onApply={applyPosters}
           onClose={() => setAddDialogOpen(false)}
           selected={posters}
         />
-      )}
+      )}</DialogPresence>
     </>
   );
 }
