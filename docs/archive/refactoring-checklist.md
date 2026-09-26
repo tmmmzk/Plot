@@ -18,7 +18,7 @@
 
 ### FE-01. 서버 상태와 캐시 갱신 정책 통합 — P1
 
-근거: [trackingCache.ts](../frontend/src/lib/trackingCache.ts), [ListsScreen.tsx](../frontend/src/features/lists/ListsScreen.tsx), [ProviderSettings.tsx](../frontend/src/features/settings/ProviderSettings.tsx)
+근거: [trackingCache.ts](../../frontend/src/lib/trackingCache.ts), [ListsScreen.tsx](../../frontend/src/features/lists/ListsScreen.tsx), [ProviderSettings.tsx](../../frontend/src/features/settings/ProviderSettings.tsx)
 
 감상 기록에는 공통 무효화 함수가 있지만, 다른 기능은 화면마다 query key와 캐시 변경 대상을 직접 관리한다. `mediaLists`, `mediaList`, `media-trackings`처럼 명명 방식도 혼재한다.
 
@@ -33,7 +33,7 @@
 
 ### FE-02. 여러 요청으로 구성된 저장의 부분 성공 처리 — P1
 
-근거: [NotificationSettings.tsx](../frontend/src/features/settings/NotificationSettings.tsx), [ListsScreen.tsx](../frontend/src/features/lists/ListsScreen.tsx), [MediaArtworkDialog.tsx](../frontend/src/features/detail/MediaArtworkDialog.tsx)
+근거: [NotificationSettings.tsx](../../frontend/src/features/settings/NotificationSettings.tsx), [ListsScreen.tsx](../../frontend/src/features/lists/ListsScreen.tsx), [MediaArtworkDialog.tsx](../../frontend/src/features/detail/MediaArtworkDialog.tsx)
 
 알림 활성화와 규칙 저장, 리스트 내용과 표지 저장, 포스터와 배경 저장이 각각 순차 요청으로 처리된다. 뒤 요청이 실패하면 앞 요청의 변경은 남을 수 있다.
 
@@ -48,7 +48,7 @@
 
 ### FE-03. App의 데이터·이동·레이아웃 책임 분리 — P1
 
-근거: [App.tsx](../frontend/src/app/App.tsx)
+근거: [App.tsx](../../frontend/src/app/App.tsx)
 
 447줄의 App에 부트스트랩, 라이브러리 가공, 권한에 따른 이동, URL 보정, 초기 설정 이동, 배경 표시, 메뉴와 화면 렌더링이 함께 있다.
 
@@ -63,7 +63,7 @@
 
 ### FE-04. URL 해석과 화면 이동 규칙 정리 — P2
 
-근거: [routing.ts](../frontend/src/app/routing.ts), [main.tsx](../frontend/src/main.tsx), [AuthScreen.tsx](../frontend/src/features/auth/AuthScreen.tsx)
+근거: [routing.ts](../../frontend/src/app/routing.ts), [main.tsx](../../frontend/src/main.tsx), [AuthScreen.tsx](../../frontend/src/features/auth/AuthScreen.tsx)
 
 일반 화면은 자체 라우터, 공개 리스트는 main의 pathname 정규식, 로그인 화면은 별도 인증 이동 함수와 이벤트 구독을 사용한다. 카탈로그 이동에는 URL 데이터와 history state도 함께 사용한다.
 
@@ -78,7 +78,7 @@
 
 ### FE-05. 리스트 화면과 편집 상태 분리 — P2
 
-근거: [ListsScreen.tsx](../frontend/src/features/lists/ListsScreen.tsx)
+근거: [ListsScreen.tsx](../../frontend/src/features/lists/ListsScreen.tsx)
 
 649줄에 목록·상세·생성·수정·삭제·표지·작품 선택·정렬이 함께 있다. 일부 캐시 반영과 이동은 다이얼로그를 닫는 함수에서 수행한다.
 
@@ -94,7 +94,7 @@
 
 ### FE-06. 알림 설정의 제공자 정의·폼·저장 분리 — P2
 
-근거: [NotificationSettings.tsx](../frontend/src/features/settings/NotificationSettings.tsx), [notifications/config.py](../backend/apps/notifications/config.py)
+근거: [NotificationSettings.tsx](../../frontend/src/features/settings/NotificationSettings.tsx), [notifications/config.py](../../backend/apps/notifications/config.py)
 
 843줄에 제공자 목록, 연결 필드, 입력 변환, 일정 편집, 서버 상태 갱신과 다이얼로그가 들어 있다.
 
@@ -109,7 +109,7 @@
 
 ### FE-07. 상세 화면의 데이터 조합과 표시 모델 정리 — P2
 
-근거: [DetailScreen.tsx](../frontend/src/features/detail/DetailScreen.tsx), [CatalogDetailScreen.tsx](../frontend/src/features/detail/CatalogDetailScreen.tsx), [useLibraryDetailStructure.ts](../frontend/src/features/detail/useLibraryDetailStructure.ts), [seasonOverview.ts](../frontend/src/features/detail/seasonOverview.ts)
+근거: [DetailScreen.tsx](../../frontend/src/features/detail/DetailScreen.tsx), [CatalogDetailScreen.tsx](../../frontend/src/features/detail/CatalogDetailScreen.tsx), [useLibraryDetailStructure.ts](../../frontend/src/features/detail/useLibraryDetailStructure.ts), [seasonOverview.ts](../../frontend/src/features/detail/seasonOverview.ts)
 
 상세 화면은 이미 여러 컴포넌트로 분리되어 있다. 남은 대상은 작품·시즌·구조·기록 조회 결과를 조합하는 로직과 화면 동작이다.
 
@@ -123,7 +123,7 @@
 
 ### FE-08. 공용 media 유틸리티 분리 — P2
 
-근거: [media.ts](../frontend/src/lib/media.ts)
+근거: [media.ts](../../frontend/src/lib/media.ts)
 
 677줄에 미디어 정의, 기본 설정, 기록 선택, 검색 요약, 진행도, 상세 메타데이터, 날짜와 시간 표시가 모여 있다.
 
@@ -137,7 +137,7 @@
 
 ### FE-09. API와 타입의 기능별 경계 정리 — P2
 
-근거: [api/index.ts](../frontend/src/api/index.ts), [types.ts](../frontend/src/types.ts), [api/security.ts](../frontend/src/api/security.ts)
+근거: [api/index.ts](../../frontend/src/api/index.ts), [types.ts](../../frontend/src/types.ts), [api/security.ts](../../frontend/src/api/security.ts)
 
 대부분의 API와 타입이 각각 620줄, 660줄 파일에 모여 있다. 보안 API는 이미 별도 파일이므로 같은 방향으로 점진적으로 확장할 수 있다.
 
@@ -151,7 +151,7 @@
 
 ### FE-10. API 오류·취소·시간 제한 처리 점검 — P2
 
-근거: [api/client.ts](../frontend/src/api/client.ts)
+근거: [api/client.ts](../../frontend/src/api/client.ts)
 
 공통 클라이언트는 이미 존재한다. 다만 CSRF 준비는 본 요청의 타임아웃·취소 처리 전에 실행되고, 오류 detail은 문자열일 때만 해석한다. 본문 읽기도 현재 fetch 타이머 범위 밖에 있다.
 
@@ -165,7 +165,7 @@
 
 ### FE-11. 이미지 편집의 공통 처리와 단계 상태 정리 — P2
 
-근거: [MediaArtworkDialog.tsx](../frontend/src/features/detail/MediaArtworkDialog.tsx), [AvatarCropDialog.tsx](../frontend/src/features/settings/AvatarCropDialog.tsx), [ArtworkCropStage.tsx](../frontend/src/components/artwork/ArtworkCropStage.tsx), [artwork.ts](../frontend/src/lib/artwork.ts)
+근거: [MediaArtworkDialog.tsx](../../frontend/src/features/detail/MediaArtworkDialog.tsx), [AvatarCropDialog.tsx](../../frontend/src/features/settings/AvatarCropDialog.tsx), [ArtworkCropStage.tsx](../../frontend/src/components/artwork/ArtworkCropStage.tsx), [artwork.ts](../../frontend/src/lib/artwork.ts)
 
 작품 이미지용 공통 컴포넌트는 이미 있다. 아바타와 작품 편집에는 object URL 수명 관리, 변환, 비동기 처리 상태 같은 유사한 처리가 남아 있다.
 
@@ -178,7 +178,7 @@
 
 ### FE-12. CSS의 소유권과 반응형 규칙 정리 — P2
 
-근거: [styles.css](../frontend/src/styles.css), [detail.css](../frontend/src/styles/detail.css), [dialogs-settings.css](../frontend/src/styles/dialogs-settings.css), [responsive.css](../frontend/src/styles/responsive.css), [mobile.css](../frontend/src/styles/mobile.css)
+근거: [styles.css](../../frontend/src/styles.css), [detail.css](../../frontend/src/styles/detail.css), `dialogs-settings.css`(이후 제거됨), [responsive.css](../../frontend/src/styles/responsive.css), `mobile.css`(이후 제거됨)
 
 상세 CSS는 2,602줄, 다이얼로그·설정 CSS는 1,605줄이다. 반응형 규칙이 기능별 파일과 전역 responsive/mobile 파일에 분산되어 있다.
 
@@ -193,7 +193,7 @@
 
 ### FE-13. 다이얼로그·모바일 메뉴의 상호작용 검증 — P3
 
-근거: [DialogFrame.tsx](../frontend/src/components/dialog/DialogFrame.tsx), [MobileChrome.tsx](../frontend/src/components/layout/MobileChrome.tsx)
+근거: [DialogFrame.tsx](../../frontend/src/components/dialog/DialogFrame.tsx), [MobileChrome.tsx](../../frontend/src/components/layout/MobileChrome.tsx)
 
 DialogFrame에는 포커스 이동·복귀, Tab 순환, Escape, body 스크롤 잠금이 이미 구현되어 있다. 누락으로 단정하지 않고 중첩·전환 상황을 검증할 대상으로 본다.
 
@@ -206,7 +206,7 @@ DialogFrame에는 포커스 이동·복귀, Tab 순환, Escape, body 스크롤 �
 
 ### FE-14. 프론트 테스트 실행 기반과 통합 흐름 보강 — P1
 
-근거: [load-source.cjs](../frontend/tests/load-source.cjs), [search-pagination.test.cjs](../frontend/tests/search-pagination.test.cjs), [setup.test.cjs](../frontend/tests/setup.test.cjs)
+근거: [load-source.cjs](../../frontend/tests/load-source.cjs), [search-pagination.test.cjs](../../frontend/tests/search-pagination.test.cjs), [setup.test.cjs](../../frontend/tests/setup.test.cjs)
 
 현재 테스트는 TS를 직접 변환하고 import를 대체하는 자체 로더를 사용한다. 행동을 검증하는 테스트는 유지하되, 파일 위치와 수동 mock 조립에 대한 결합을 줄일 필요가 있다.
 
@@ -222,7 +222,7 @@ DialogFrame에는 포커스 이동·복귀, Tab 순환, Escape, body 스크롤 �
 
 ### FE-15. 정적 검사와 import 경계 마련 — P3
 
-근거: [package.json](../frontend/package.json), [tsconfig.json](../frontend/tsconfig.json), [CI](../.github/workflows/container-images.yml)
+근거: [package.json](../../frontend/package.json), [tsconfig.json](../../frontend/tsconfig.json), [CI](../../.github/workflows/container-images.yml)
 
 TypeScript strict와 CI의 테스트·빌드는 이미 있다. 현재 package scripts에는 별도 lint 명령이 없다.
 
@@ -236,7 +236,7 @@ TypeScript strict와 CI의 테스트·빌드는 이미 있다. 현재 package sc
 
 ### FE-16. 전체 라이브러리 의존과 성능 측정 — P3, 측정 후 결정
 
-근거: [App.tsx](../frontend/src/app/App.tsx), [NotificationSettings.tsx](../frontend/src/features/settings/NotificationSettings.tsx)
+근거: [App.tsx](../../frontend/src/app/App.tsx), [NotificationSettings.tsx](../../frontend/src/features/settings/NotificationSettings.tsx)
 
 App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 만든다. 알림 설정도 전체 라이브러리 query를 사용한다. 동일 query key의 캐시 공유가 있으므로 이것만으로 중복 네트워크 요청이나 성능 장애라고 단정할 수 없다.
 
@@ -251,7 +251,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-01. media API의 순환 의존성 제거 — P1
 
-근거: [media/api.py](../backend/apps/media/api.py), [api_routes/library.py](../backend/apps/media/api_routes/library.py)
+근거: [media/api.py](../../backend/apps/media/api.py), [api_routes/library.py](../../backend/apps/media/api_routes/library.py)
 
 분리된 라우트가 api.py에서 대부분의 의존성을 가져오고, api.py는 다시 라우트를 가져온다.
 
@@ -264,7 +264,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-02. 제공자 어댑터의 공통 기반 분리 — P1
 
-근거: [search.py](../backend/apps/providers/search.py), [adapters/tmdb.py](../backend/apps/providers/adapters/tmdb.py), [structure.py](../backend/apps/providers/structure.py), [registry.py](../backend/apps/providers/registry.py)
+근거: [search.py](../../backend/apps/providers/search.py), [adapters/tmdb.py](../../backend/apps/providers/adapters/tmdb.py), [structure.py](../../backend/apps/providers/structure.py), [registry.py](../../backend/apps/providers/registry.py)
 
 - [x] 검색 결과 타입·예외·HTTP 클라이언트·캐시 유틸리티를 독립 모듈로 이동한다.
 - [x] search와 adapters 사이의 양방향 import를 제거한다.
@@ -275,7 +275,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-03. 외부 요청과 DB 잠금 범위 분리 — P1
 
-근거: [api_routes/library.py](../backend/apps/media/api_routes/library.py)의 `_refresh_library_item`
+근거: [api_routes/library.py](../../backend/apps/media/api_routes/library.py)의 `_refresh_library_item`
 
 - [x] 제공자 상세·구조 조회를 행 잠금이 유지되는 구간에서 분리한다.
 - [x] 수집 결과 반영은 짧은 트랜잭션에서 수행한다.
@@ -286,7 +286,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-04. 감상 상태 전이와 TV 동기화 분리 — P1
 
-근거: [tracking.py](../backend/apps/media/tracking.py)
+근거: [tracking.py](../../backend/apps/media/tracking.py)
 
 - [x] 입력 정규화와 상태 전이 규칙을 분리한다.
 - [x] 일반 기록 상태 규칙과 TV 시즌·에피소드 규칙을 구분한다.
@@ -298,7 +298,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-05. 이미지 모듈 책임 분리 — P2
 
-근거: [images.py](../backend/apps/media/images.py)
+근거: [images.py](../../backend/apps/media/images.py)
 
 - [x] URL 검증·다운로드, 파일 저장·잠금·정리, 이미지 변환·대표색, HTTP 서빙을 분리한다.
 - [x] 임시 캐시·영구 이미지·사용자 업로드의 수명 정책을 명시한다.
@@ -309,7 +309,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-06. core API 기능별 분리 — P2
 
-근거: [core/api.py](../backend/apps/core/api.py)
+근거: [core/api.py](../../backend/apps/core/api.py)
 
 - [x] 인증·로그인 제한, 프로필·설정, 아바타·홈 배경, 데이터 이관 라우트를 분리한다.
 - [x] 설정과 이미지 검증 함수를 해당 기능 서비스로 이동한다.
@@ -319,7 +319,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-07. 백업 가져오기 단계 분리 — P2
 
-근거: [data_transfer.py](../backend/apps/core/data_transfer.py)
+근거: [data_transfer.py](../../backend/apps/core/data_transfer.py)
 
 - [x] 파일 형식 검증·참조 관계 검증·DB 반영을 분리한다.
 - [x] 현재 전체 transaction.atomic 보장을 유지한다.
@@ -330,7 +330,7 @@ App은 전체 라이브러리를 받아 여러 화면용 배열과 인덱스를 
 
 ### BE-08. 출시 일정 제공자 처리와 공통 동기화 분리 — P2
 
-근거: [releases.py](../backend/apps/media/releases.py)
+근거: [releases.py](../../backend/apps/media/releases.py)
 
 - [x] AniList·TMDB·IGDB 일정 조회와 날짜 해석을 제공자별로 분리한다.
 - [x] 공통 일정 표현을 정의한다.
