@@ -165,6 +165,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       )}
       pending={createMutation.isPending || updateMutation.isPending}
       onClose={closeDialog}
+      onConvertDismiss={() => convertMutation.reset()}
       onConvert={dialog.kind === "edit" ? (kind) => convertMutation.mutate({ id: dialog.list.id, kind }, {
         onSuccess: (updated) => {
           if (updated.kind !== "smart") {

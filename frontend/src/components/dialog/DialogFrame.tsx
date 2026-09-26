@@ -4,14 +4,14 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, 
 
 import { IconButton } from "../ui";
 import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
-import { DialogConfirm } from "./DialogConfirm";
+import { DialogConfirm, type DialogQuestion } from "./DialogConfirm";
 import { useDialogPresence } from "./dialogPresenceContext";
 
 /** Matches the closing backdrop animation in dialogs.css. */
 const CONFIRM_LEAVE_MS = 180;
 
-/** idle → confirming → (keep editing) leaving → idle, or (discard) discarded until the dialog is gone. */
-type DiscardState = "idle" | "confirming" | "leaving" | "discarded";
+/** `discarded` keeps the discard question on screen while the dialog itself leaves. */
+type DiscardState = "idle" | "asking" | "discarded";
 
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
@@ -40,6 +40,7 @@ export function DialogFrame({
   discardDescription = "변경 내용은 저장되지 않습니다.",
   onBack,
   onClose,
+  question = null,
   title
 }: {
   backdropClassName?: string;
@@ -53,6 +54,8 @@ export function DialogFrame({
   discardDescription?: ReactNode;
   onBack?: () => void;
   onClose: () => void;
+  /** A yes/no question stacked over this dialog, such as a delete confirmation; null hides it. */
+  question?: DialogQuestion | null;
   title: string;
 }) {
   const presence = useDialogPresence();
@@ -60,22 +63,40 @@ export function DialogFrame({
   const titleId = useId();
   const [stageTransitioning, setStageTransitioning] = useState(false);
   const [discard, setDiscard] = useState<DiscardState>("idle");
-  // Asking again while the last question is still leaving mounts a fresh one, which takes focus.
-  const [discardQuestion, setDiscardQuestion] = useState(0);
   const panelRef = useRef<HTMLElement | null>(null);
-  const discardReturnFocusRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
   const leaving = presence.leaving !== null;
-  const blocked = leaving || discard === "confirming" || discard === "discarded";
+
+  const discardAndClose = useCallback(() => {
+    setDiscard("discarded");
+    onClose();
+  }, [onClose]);
+  const asked: DialogQuestion | null = discard !== "idle" ? {
+    cancelLabel: "계속 편집",
+    confirmLabel: "닫기",
+    description: discardDescription,
+    title: "저장하지 않고 닫을까요?",
+    onCancel: () => setDiscard("idle"),
+    onConfirm: discardAndClose
+  } : question;
+
+  // The question layer stays for its exit motion after nothing asks; a new id remounts it when a
+  // question comes back while the last one is leaving, so the new one takes focus.
+  const [layer, setLayer] = useState<{ id: number; leaving: boolean } | null>(null);
+  const lastQuestionRef = useRef(asked);
+  if (asked) lastQuestionRef.current = asked;
+  if (asked && (!layer || layer.leaving)) setLayer({ id: (layer?.id ?? 0) + 1, leaving: false });
+  else if (!asked && layer && !layer.leaving) setLayer({ id: layer.id, leaving: true });
+  const shownQuestion = asked ?? lastQuestionRef.current;
+
+  const blocked = leaving || (layer !== null && !layer.leaving) || discard === "discarded";
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
 
   const requestClose = useCallback(() => {
     if (closeDisabled || blocked) return;
     if (dirty) {
-      discardReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setDiscard("confirming");
-      setDiscardQuestion((count) => count + 1);
+      setDiscard("asking");
       return;
     }
     onClose();
@@ -86,16 +107,11 @@ export function DialogFrame({
     onBack?.();
   }, [blocked, closeDisabled, onBack]);
 
-  const discardAndClose = useCallback(() => {
-    setDiscard("discarded");
-    onClose();
-  }, [onClose]);
-
   useEffect(() => {
-    if (discard !== "leaving") return;
-    const timer = window.setTimeout(() => setDiscard("idle"), CONFIRM_LEAVE_MS);
+    if (!layer?.leaving) return;
+    const timer = window.setTimeout(() => setLayer(null), CONFIRM_LEAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [discard]);
+  }, [layer]);
 
   useLayoutEffect(() => {
     if (!leaving) presence.setBackdropClassName(backdropClassName);
@@ -129,11 +145,16 @@ export function DialogFrame({
     const panel = panelRef.current;
     if (!panel) return;
     panel.toggleAttribute("inert", blocked);
-    if (discard !== "leaving") return;
-    const target = discardReturnFocusRef.current;
-    if (target?.isConnected && panel.contains(target)) target.focus({ preventScroll: true });
-    else focusDialogStart(panel);
-  }, [blocked, discard]);
+  }, [blocked]);
+
+  // The question returns focus to where it was asked from; when that is gone, such as a deleted
+  // row, focus starts over in the dialog. Passive, so it runs after the question's own attempt.
+  const questionLeaving = layer?.leaving ?? false;
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!questionLeaving || leaving || !panel || panel.contains(document.activeElement)) return;
+    focusDialogStart(panel);
+  }, [leaving, questionLeaving]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -179,15 +200,11 @@ export function DialogFrame({
         </IconButton>
       </header>
       {children}
-      {discard !== "idle" && <DialogConfirm
-        key={discardQuestion}
-        cancelLabel="계속 편집"
-        closing={discard === "leaving" || leaving}
-        confirmLabel="닫기"
-        description={discardDescription}
-        title="저장하지 않고 닫을까요?"
-        onCancel={() => setDiscard("leaving")}
-        onConfirm={discardAndClose}
+      {layer && shownQuestion && <DialogConfirm
+        key={layer.id}
+        {...shownQuestion}
+        closing={layer.leaving || leaving}
+        returnFocus={!leaving}
       />}
     </section>
   );

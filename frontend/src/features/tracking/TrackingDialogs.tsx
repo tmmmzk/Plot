@@ -5,7 +5,6 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
-import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
@@ -185,46 +184,44 @@ export function TrackingEditDialog({
 
   return (
     <DialogFrame
-      className={confirmingDelete ? "destructiveActionDialog" : "trackingDialog"}
-      title={confirmingDelete ? "기록 삭제" : createNew ? "기록 추가" : "기록 편집"}
+      className="trackingDialog"
+      question={confirmingDelete ? {
+        confirmLabel: "기록 삭제",
+        subject: entry.title,
+        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{entry.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>,
+        error: deleteMutation.error?.message,
+        loading: deleteMutation.isPending,
+        loadingLabel: "기록 삭제 중",
+        onCancel: cancelDelete,
+        onConfirm: () => deleteMutation.mutate(),
+        title: "기록 삭제"
+      } : null}
+      title={createNew ? "기록 추가" : "기록 편집"}
       onClose={onClose}
     >
-      {confirmingDelete ? (
-        <DestructiveActionConfirm
-          confirmLabel="기록 삭제"
-          subject={entry.title}
-          description={<>이 기록을 삭제하면 되돌릴 수 없습니다.{entry.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>}
-          error={deleteMutation.error?.message}
-          loading={deleteMutation.isPending}
-          loadingLabel="기록 삭제 중"
-          onCancel={cancelDelete}
-          onConfirm={() => deleteMutation.mutate()}
-        />
-      ) : (
-        <TrackingForm
-          error={mutation.error?.message}
-          form={form}
-          initialFocus={initialFocus}
-          mediaType={entry.media_type}
-          progressUnit={entry.progress_unit}
-          pending={mutation.isPending}
-          preferences={preferences}
-          seasonField={isTopTVCreation ? seasonOptions.length ? (
-            <FormField className="trackingSeasonField" label="시즌">{(controlId) =>
-              <select className="formControl" id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
-                {seasonOptions.map((season) => (
-                  <option key={season.number} value={season.number}>{season.title}</option>
-                ))}
-              </select>
-            }
-            </FormField>
-          ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
-          showDelete={!createNew}
-          submitDisabled={isTopTVCreation && seasonNumber === null}
-          onDelete={() => setConfirmingDelete(true)}
-          onSubmit={() => mutation.mutate()}
-        />
-      )}
+      <TrackingForm
+        error={mutation.error?.message}
+        form={form}
+        initialFocus={initialFocus}
+        mediaType={entry.media_type}
+        progressUnit={entry.progress_unit}
+        pending={mutation.isPending}
+        preferences={preferences}
+        seasonField={isTopTVCreation ? seasonOptions.length ? (
+          <FormField className="trackingSeasonField" label="시즌">{(controlId) =>
+            <select className="formControl" id={controlId} value={seasonNumber ?? ""} onChange={(event) => selectSeason(Number(event.target.value))}>
+              {seasonOptions.map((season) => (
+                <option key={season.number} value={season.number}>{season.title}</option>
+              ))}
+            </select>
+          }
+          </FormField>
+        ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
+        showDelete={!createNew}
+        submitDisabled={isTopTVCreation && seasonNumber === null}
+        onDelete={() => setConfirmingDelete(true)}
+        onSubmit={() => mutation.mutate()}
+      />
     </DialogFrame>
   );
 }

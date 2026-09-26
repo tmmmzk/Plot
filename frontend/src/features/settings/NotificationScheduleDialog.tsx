@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import { DestructiveActionConfirm } from "../../components/dialog/DestructiveActionConfirm";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, OverflowText, Switch, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
@@ -37,16 +36,16 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
   const changed = Boolean(schedule && rule && !sameSchedule(schedule, createScheduleDraft(channel, rule)));
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (confirmingDelete || pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
+    if (pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
-  return <DialogFrame className={confirmingDelete ? "destructiveActionDialog" : "notificationDialog"} closeDisabled={pending} onClose={onClose} title={confirmingDelete ? "알림 삭제" : "알림 관리"}>
-    {confirmingDelete ? <DestructiveActionConfirm
-      confirmLabel="알림 삭제" subject={channel.name}
-      description="채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다."
-      error={deleteError?.message} loading={deletePending} loadingLabel="알림 삭제 중"
-      onCancel={() => setConfirmingDelete(false)} onConfirm={onDelete}
-    /> : <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
+  return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {
+    confirmLabel: "알림 삭제", subject: channel.name,
+    description: "채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다.",
+    error: deleteError?.message, loading: deletePending, loadingLabel: "알림 삭제 중",
+    onCancel: () => setConfirmingDelete(false), onConfirm: onDelete, title: "알림 삭제"
+  } : null} title="알림 관리">
+    <form aria-busy={pending} className="notificationSettingsForm" onSubmit={save}>
       <div className="notificationDialogIdentity"><div>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>
         <OverflowText tooltip={channelDestinationIdentifier(channel)}>{channelDestinationIdentifier(channel)}</OverflowText>
@@ -60,7 +59,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
           <ActionButton variant="primary" disabled={pending || !changed || !schedule || !scheduleDraftIsComplete(schedule)} loading={savePending} loadingLabel="저장 중" type="submit">저장</ActionButton>
         </div>
       </div>
-    </form>}
+    </form>
   </DialogFrame>;
 }
 
