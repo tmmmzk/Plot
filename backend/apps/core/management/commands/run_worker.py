@@ -2,7 +2,6 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
@@ -25,8 +24,7 @@ class WorkerTask:
 
     name: str
     run: Callable[[], str]
-    # None runs the task on every pass; otherwise it waits this long after its last run.
-    every: timedelta | None = None
+    # Runs on every pass unless set; a one-off task runs until it succeeds once.
     once: bool = False
 
 
@@ -66,18 +64,14 @@ TASKS = (
 )
 
 
-def run_due_tasks(tasks, last_runs: dict[str, float], now: float, write: Callable[[str], None]) -> None:
+def run_due_tasks(tasks, done: set[str], write: Callable[[str], None]) -> None:
     """Run every task that is due. A failing task is logged and does not stop the others.
 
-    A repeating task waits for its next turn even after failing; a one-off task is retried on the
-    next pass until it succeeds.
+    A one-off task is added to `done` only when it succeeds, so a failed one is retried next pass.
     """
     for task in tasks:
-        last_run = last_runs.get(task.name)
-        if last_run is not None and (task.once or (task.every and now - last_run < task.every.total_seconds())):
+        if task.name in done:
             continue
-        if not task.once:
-            last_runs[task.name] = now
         # A task that failed on a broken connection must not leave it for the next one.
         close_old_connections()
         try:
@@ -86,7 +80,7 @@ def run_due_tasks(tasks, last_runs: dict[str, float], now: float, write: Callabl
             logger.exception("Worker task failed: %s", task.name)
             continue
         if task.once:
-            last_runs[task.name] = now
+            done.add(task.name)
         if line:
             write(f"{task.name}: {line}")
 
@@ -105,9 +99,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
-        last_runs: dict[str, float] = {}
+        done: set[str] = set()
         while True:
-            run_due_tasks(TASKS, last_runs, time.monotonic(), self.stdout.write)
+            run_due_tasks(TASKS, done, self.stdout.write)
             if options["once"]:
                 return
             time.sleep(interval)

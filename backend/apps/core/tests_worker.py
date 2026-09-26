@@ -1,4 +1,3 @@
-from datetime import timedelta
 from io import StringIO
 from unittest.mock import Mock, patch
 
@@ -35,7 +34,7 @@ class WorkerTests(SimpleTestCase):
         summaries = TASKS[-1]
         self.assertTrue(summaries.once)
         lines = []
-        run_due_tasks([summaries], {}, 0, lines.append)
+        run_due_tasks([summaries], set(), lines.append)
         self.assertEqual(lines, ["media summaries: updated=3"])
 
 
@@ -47,37 +46,20 @@ class WorkerTaskTests(SimpleTestCase):
         busy = WorkerTask("busy", Mock(return_value="done=1"))
         lines = []
         with self.assertLogs("apps.core.management.commands.run_worker", level="ERROR") as logs:
-            run_due_tasks([failing, quiet, busy], {}, 0, lines.append)
+            run_due_tasks([failing, quiet, busy], set(), lines.append)
         self.assertIn("Worker task failed: failing", logs.output[0])
         quiet.run.assert_called_once_with()
         self.assertEqual(lines, ["busy: done=1"])
         # Each task starts without a connection left broken by the one before.
         self.assertEqual(close_connections.call_count, 3)
 
-    def test_tasks_run_on_their_own_schedule(self, close_connections):
+    def test_repeating_tasks_run_every_pass_and_one_off_tasks_until_they_succeed(self, close_connections):
         every_pass = WorkerTask("every pass", Mock(return_value=""))
-        hourly = WorkerTask("hourly", Mock(return_value=""), every=timedelta(hours=1))
-        once = WorkerTask("once", Mock(return_value=""), once=True)
-        last_runs = {}
-        for now in (0, 60, 3600):
-            run_due_tasks([every_pass, hourly, once], last_runs, now, lambda line: None)
-        self.assertEqual(every_pass.run.call_count, 3)
-        self.assertEqual(hourly.run.call_count, 2)
-        once.run.assert_called_once_with()
-
-    def test_a_failed_run_waits_for_the_next_turn(self, close_connections):
-        hourly = WorkerTask("hourly", Mock(side_effect=RuntimeError("boom")), every=timedelta(hours=1))
-        last_runs = {}
-        with self.assertLogs("apps.core.management.commands.run_worker", level="ERROR"):
-            run_due_tasks([hourly], last_runs, 0, lambda line: None)
-        run_due_tasks([hourly], last_runs, 60, lambda line: None)
-        hourly.run.assert_called_once_with()
-
-    def test_a_one_off_task_is_retried_until_it_succeeds(self, close_connections):
         once = WorkerTask("once", Mock(side_effect=[RuntimeError("connection lost"), "", ""]), once=True)
-        last_runs = {}
+        done = set()
         with self.assertLogs("apps.core.management.commands.run_worker", level="ERROR"):
-            run_due_tasks([once], last_runs, 0, lambda line: None)
-        run_due_tasks([once], last_runs, 60, lambda line: None)
-        run_due_tasks([once], last_runs, 120, lambda line: None)
+            run_due_tasks([every_pass, once], done, lambda line: None)
+        for _ in range(2):
+            run_due_tasks([every_pass, once], done, lambda line: None)
+        self.assertEqual(every_pass.run.call_count, 3)
         self.assertEqual(once.run.call_count, 2)
