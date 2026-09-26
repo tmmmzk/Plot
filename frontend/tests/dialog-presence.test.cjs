@@ -15,7 +15,9 @@ function loadDialogModules() {
       clearTimeout: id => clearTimeout(id),
       matchMedia: () => ({ matches: true }),
       requestAnimationFrame: () => 0,
-      cancelAnimationFrame() {}
+      cancelAnimationFrame() {},
+      addEventListener() {},
+      removeEventListener() {}
     },
     HTMLElement: FakeElement,
     Element: FakeElement,

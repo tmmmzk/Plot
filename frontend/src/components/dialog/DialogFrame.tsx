@@ -61,7 +61,6 @@ export function DialogFrame({
   const presence = useDialogPresence();
   if (!presence) throw new Error("DialogFrame must be rendered inside a DialogPresence.");
   const titleId = useId();
-  const [stageTransitioning, setStageTransitioning] = useState(false);
   const [discard, setDiscard] = useState<DiscardState>("idle");
   const panelRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
@@ -161,10 +160,12 @@ export function DialogFrame({
     if (panel && !blockedRef.current && !panel.contains(document.activeElement)) focusDialogStart(panel);
     const changed = previousTitleRef.current !== title;
     previousTitleRef.current = title;
-    if (!changed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setStageTransitioning(false);
-    const frame = window.requestAnimationFrame(() => setStageTransitioning(true));
-    return () => window.cancelAnimationFrame(frame);
+    if (!changed || !panel) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
+    panel.classList.remove("stageTransitioning");
+    void panel.offsetWidth;
+    panel.classList.add("stageTransitioning");
   }, [title]);
 
   return (
@@ -172,7 +173,7 @@ export function DialogFrame({
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
+      className={`dialogPanel ${className}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
@@ -182,9 +183,8 @@ export function DialogFrame({
       }}
       onKeyDown={handleKeyDown}
       onAnimationEnd={(event) => {
-        if (event.currentTarget === event.target && event.animationName === "dialogStageReveal") {
-          setStageTransitioning(false);
-        }
+        // The stage content animates, not the panel, so the end arrives from a child.
+        if (event.animationName === "dialogStageReveal") event.currentTarget.classList.remove("stageTransitioning");
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
