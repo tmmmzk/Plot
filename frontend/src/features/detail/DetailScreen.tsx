@@ -12,6 +12,7 @@ import type { LibraryItem } from "../../types/library";
 import type { RelatedMedia, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
+import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";
 import { LibraryStructureSection } from "./LibraryStructureSection";
@@ -261,14 +262,14 @@ export function DetailScreen({
         onOpenRelated={openRelated}
         onOpenSeason={onSeasonChanged}
       />
-      {synopsisOpen && (
+      <DialogPresence>{synopsisOpen && (
         <SynopsisDialog
           description={seasonMetadata.description}
           title={seasonMetadata.title}
           onClose={() => setSynopsisOpen(false)}
         />
-      )}
-      {activityOpen && (
+      )}</DialogPresence>
+      <DialogPresence>{activityOpen && (
         <ActivityHistoryDialog
           error={eventsQuery.error?.message}
           events={visibleEvents}
@@ -277,15 +278,15 @@ export function DetailScreen({
           preferences={preferences}
           onClose={() => setActivityOpen(false)}
         />
-      )}
-      {artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}
-      {addingToList && (
+      )}</DialogPresence>
+      <DialogPresence>{artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}</DialogPresence>
+      <DialogPresence>{addingToList && (
         <AddToListDialog
           target={{ kind: "library", mediaId: item.media_id }}
           onClose={() => setAddingToList(false)}
         />
-      )}
-      {editingEntry && (
+      )}</DialogPresence>
+      <DialogPresence>{editingEntry && (
         <TrackingEditDialog
           entry={editingEntry}
           initialFocus={editingFocus}
@@ -293,8 +294,8 @@ export function DetailScreen({
           onClose={closeTrackingEditor}
           onDeleted={handleDeleted}
         />
-      )}
-      {creatingRecord && (
+      )}</DialogPresence>
+      <DialogPresence>{creatingRecord && (
         <TrackingEditDialog
           createNew
           entry={latest ?? seasonMetadata}
@@ -305,7 +306,7 @@ export function DetailScreen({
           onDeleted={handleDeleted}
           onSaved={isSeasonDetail || item.media_type === "tv" ? undefined : onEntryChanged}
         />
-      )}
+      )}</DialogPresence>
     </section>
   );
 }

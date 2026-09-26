@@ -1,12 +1,11 @@
 import { faArrowLeft, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
 import { IconButton } from "../ui";
 import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
 import { DialogConfirm } from "./DialogConfirm";
-import { useDialogBodyLock, useDialogPresence } from "./dialogPresenceContext";
+import { useDialogPresence } from "./dialogPresenceContext";
 
 /** Matches the closing backdrop animation in dialogs.css. */
 const CONFIRM_LEAVE_MS = 180;
@@ -28,8 +27,8 @@ function focusDialogStart(panel: HTMLElement) {
 }
 
 /**
- * Inside a `DialogPresence`, `onClose` asks the parent to stop rendering the dialog and the
- * presence plays the exit motion. On its own, the frame plays the motion and then calls `onClose`.
+ * A dialog panel inside a `DialogPresence`. `onClose` asks the parent to stop rendering the
+ * dialog; the presence plays the exit motion and owns the backdrop.
  */
 export function DialogFrame({
   backdropClassName = "",
@@ -57,42 +56,19 @@ export function DialogFrame({
   title: string;
 }) {
   const presence = useDialogPresence();
+  if (!presence) throw new Error("DialogFrame must be rendered inside a DialogPresence.");
   const titleId = useId();
-  const [closing, setClosing] = useState(false);
   const [stageTransitioning, setStageTransitioning] = useState(false);
   const [discard, setDiscard] = useState<DiscardState>("idle");
   // Asking again while the last question is still leaving mounts a fresh one, which takes focus.
   const [discardQuestion, setDiscardQuestion] = useState(0);
-  const closeTimerRef = useRef<number | null>(null);
-  const closeRequestedRef = useRef(false);
   const panelRef = useRef<HTMLElement | null>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
   const discardReturnFocusRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
-  const leaving = presence ? presence.leaving !== null : closing;
+  const leaving = presence.leaving !== null;
   const blocked = leaving || discard === "confirming" || discard === "discarded";
-  // A frame keeps the mode it mounted with; presence returns focus itself when the last dialog closes.
-  const inPresenceRef = useRef(presence !== null);
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
-
-  const finishClose = useCallback(() => {
-    if (!closeRequestedRef.current) return;
-    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = null;
-    onClose();
-  }, [onClose]);
-
-  const close = useCallback(() => {
-    if (presence) {
-      onClose();
-      return;
-    }
-    if (closeRequestedRef.current) return;
-    closeRequestedRef.current = true;
-    setClosing(true);
-    closeTimerRef.current = window.setTimeout(finishClose, 240);
-  }, [finishClose, onClose, presence]);
 
   const requestClose = useCallback(() => {
     if (closeDisabled || blocked) return;
@@ -102,8 +78,8 @@ export function DialogFrame({
       setDiscardQuestion((count) => count + 1);
       return;
     }
-    close();
-  }, [blocked, close, closeDisabled, dirty]);
+    onClose();
+  }, [blocked, closeDisabled, dirty, onClose]);
 
   const requestBack = useCallback(() => {
     if (closeDisabled || blocked) return;
@@ -112,8 +88,8 @@ export function DialogFrame({
 
   const discardAndClose = useCallback(() => {
     setDiscard("discarded");
-    close();
-  }, [close]);
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
     if (discard !== "leaving") return;
@@ -122,11 +98,11 @@ export function DialogFrame({
   }, [discard]);
 
   useLayoutEffect(() => {
-    if (presence && !leaving) presence.setBackdropClassName(backdropClassName);
+    if (!leaving) presence.setBackdropClassName(backdropClassName);
   }, [backdropClassName, leaving, presence]);
 
   useEffect(() => {
-    if (!presence || leaving) return;
+    if (leaving) return;
     presence.setBackdropRequest(requestClose);
     return () => presence.setBackdropRequest(null);
   }, [leaving, presence, requestClose]);
@@ -144,15 +120,9 @@ export function DialogFrame({
     trapOverlayTab(panel, event);
   }, [requestClose]);
 
+  // The presence returns focus to the opener when the last dialog starts closing.
   useLayoutEffect(() => {
-    const inPresence = inPresenceRef.current;
-    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panelRef.current) focusDialogStart(panelRef.current);
-    return () => {
-      if (inPresence) return;
-      const returnTarget = returnFocusRef.current;
-      if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
-    };
   }, []);
 
   useLayoutEffect(() => {
@@ -176,18 +146,12 @@ export function DialogFrame({
     return () => window.cancelAnimationFrame(frame);
   }, [title]);
 
-  useEffect(() => () => {
-    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-  }, []);
-
-  useDialogBodyLock(!presence);
-
-  const panel = (
+  return (
     <section
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}${presence?.leaving === "swap" ? " dialogSwapOut" : ""}`}
+      className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
@@ -226,25 +190,5 @@ export function DialogFrame({
         onConfirm={discardAndClose}
       />}
     </section>
-  );
-
-  if (presence) return panel;
-  return createPortal(
-    <div
-      className={`modalBackdrop${backdropClassName ? ` ${backdropClassName}` : ""}${closing ? " closing" : ""}`}
-      role="presentation"
-      onAnimationEnd={(event) => {
-        if (closing && event.currentTarget === event.target) finishClose();
-      }}
-      onMouseDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        // Focus stays in the dialog when the click opens a question instead of closing.
-        event.preventDefault();
-        requestClose();
-      }}
-    >
-      {panel}
-    </div>,
-    document.body
   );
 }

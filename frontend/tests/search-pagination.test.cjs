@@ -43,6 +43,7 @@ function render(state, props = {}) {
         React.createElement('h1', null, title), React.createElement('p', null, subtitle)),
     },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children || null },
     '../../lib/mediaDefinitions': mediaDefinitions,
     './searchResultSummary': searchSummary,
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000 },

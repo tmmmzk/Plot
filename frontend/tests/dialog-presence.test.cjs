@@ -202,6 +202,19 @@ function frameHarness({ dirty = false, closeDisabled = false, leaving = null } =
   return { renderer, onClose, backdrop, panel, panels, confirmOpen };
 }
 
+test('DialogPresence 밖의 DialogFrame은 조용히 깨지지 않고 바로 오류를 낸다', () => {
+  const { frame } = loadDialogModules();
+  const original = console.error;
+  console.error = () => {};
+  try {
+    assert.throws(() => act(() => {
+      create(React.createElement(frame.DialogFrame, { className: 'testDialog', onClose() {}, title: '제목' }));
+    }), /DialogPresence/);
+  } finally {
+    console.error = original;
+  }
+});
+
 test('변경이 없으면 닫기 요청을 바로 부모에게 넘긴다', withTimers(() => {
   const { renderer, onClose, confirmOpen } = frameHarness();
   act(() => closeButton(renderer).props.onClick());
