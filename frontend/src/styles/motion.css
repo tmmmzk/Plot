@@ -67,17 +67,16 @@
 
 @keyframes dialogStageReveal {
   from {
-    opacity: 0.62;
+    opacity: 0;
   }
   to {
     opacity: 1;
   }
 }
 
-.dialogPanel.stageTransitioning {
-  animation:
-    dialogReveal var(--motion-surface) var(--ease-spring-smooth) both,
-    dialogStageReveal var(--motion-control) var(--ease-ui) both;
+/* A new stage fades its content in place; the panel and its header stay still. */
+.dialogPanel.stageTransitioning > :not(.dialogHeader) {
+  animation: dialogStageReveal var(--motion-control) var(--ease-ui) both;
 }
 
 @keyframes toastReveal {

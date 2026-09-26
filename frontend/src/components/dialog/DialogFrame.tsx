@@ -13,6 +13,21 @@ const CONFIRM_LEAVE_MS = 180;
 /** `discarded` keeps the discard question on screen while the dialog itself leaves. */
 type DiscardState = "idle" | "asking" | "discarded";
 
+/**
+ * Keeps a new stage's panel at the top edge the last stage had, so a taller or shorter stage grows
+ * or shrinks downward instead of re-centering and shaking the header. Stays inside the backdrop.
+ */
+function holdStageTop(panel: HTMLElement, top: number) {
+  panel.style.translate = "";
+  const backdrop = panel.parentElement;
+  if (!backdrop) return 0;
+  const { paddingBottom, paddingTop } = getComputedStyle(backdrop);
+  const lowest = Math.max(backdrop.clientHeight - parseFloat(paddingBottom) - panel.offsetHeight, parseFloat(paddingTop));
+  const offset = Math.round(Math.min(Math.max(top, parseFloat(paddingTop)), lowest) - panel.offsetTop);
+  if (offset) panel.style.translate = `0 ${offset}px`;
+  return offset;
+}
+
 function focusDialogStart(panel: HTMLElement) {
   const preferred = panel.querySelector<HTMLElement>("[data-dialog-initial-focus], [autofocus]");
   const firstField = panel.querySelector<HTMLElement>([
@@ -61,10 +76,15 @@ export function DialogFrame({
   const presence = useDialogPresence();
   if (!presence) throw new Error("DialogFrame must be rendered inside a DialogPresence.");
   const titleId = useId();
-  const [stageTransitioning, setStageTransitioning] = useState(false);
   const [discard, setDiscard] = useState<DiscardState>("idle");
   const panelRef = useRef<HTMLElement | null>(null);
   const previousTitleRef = useRef(title);
+  // Read before React applies the next stage, so the new stage can start from the same top edge.
+  const stageOffsetRef = useRef(0);
+  const stageTopRef = useRef<number | null>(null);
+  if (title !== previousTitleRef.current && panelRef.current) {
+    stageTopRef.current = panelRef.current.offsetTop + stageOffsetRef.current;
+  }
   const leaving = presence.leaving !== null;
 
   const discardAndClose = useCallback(() => {
@@ -161,10 +181,13 @@ export function DialogFrame({
     if (panel && !blockedRef.current && !panel.contains(document.activeElement)) focusDialogStart(panel);
     const changed = previousTitleRef.current !== title;
     previousTitleRef.current = title;
-    if (!changed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setStageTransitioning(false);
-    const frame = window.requestAnimationFrame(() => setStageTransitioning(true));
-    return () => window.cancelAnimationFrame(frame);
+    if (!changed || !panel) return;
+    if (stageTopRef.current !== null) stageOffsetRef.current = holdStageTop(panel, stageTopRef.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
+    panel.classList.remove("stageTransitioning");
+    void panel.offsetWidth;
+    panel.classList.add("stageTransitioning");
   }, [title]);
 
   return (
@@ -172,7 +195,7 @@ export function DialogFrame({
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={`dialogPanel ${className}${stageTransitioning ? " stageTransitioning" : ""}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
+      className={`dialogPanel ${className}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
@@ -182,9 +205,8 @@ export function DialogFrame({
       }}
       onKeyDown={handleKeyDown}
       onAnimationEnd={(event) => {
-        if (event.currentTarget === event.target && event.animationName === "dialogStageReveal") {
-          setStageTransitioning(false);
-        }
+        // The stage content animates, not the panel, so the end arrives from a child.
+        if (event.animationName === "dialogStageReveal") event.currentTarget.classList.remove("stageTransitioning");
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
