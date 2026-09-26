@@ -1,14 +1,23 @@
 import { getSeasonLabel, mediaFormatLabels, mediaTypes, sourceLabels, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import type {
+  SmartListChoiceCondition,
   SmartListChoiceField,
   SmartListCondition,
+  SmartListDateRangeField,
   SmartListField,
+  SmartListNumberRangeField,
   SmartListOptionField,
   SmartListRangeCondition,
   SmartListRangeField,
   SmartListRules,
   SmartListStaticChoiceField
 } from "../../types/lists";
+
+/** A range being typed in: bounds stay as the input's text, "" when empty. */
+export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string };
+export type SmartListConditionDraft = SmartListChoiceCondition | SmartListRangeDraft;
+/** What the rules dialog edits. It only becomes SmartListRules through normalizeSmartListRules. */
+export type SmartListRulesDraft = { conditions: SmartListConditionDraft[]; sort: SmartListRules["sort"] };
 
 type ChoiceDefinition = { kind: "choice"; label: string; options: Array<{ label: string; value: string }> };
 /** Choices read from the library through the smart-options endpoint. */
@@ -32,7 +41,8 @@ const seasonValues = ["WINTER", "SPRING", "SUMMER", "FALL"];
 
 export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, ChoiceDefinition>
   & Record<SmartListOptionField, OptionsDefinition>
-  & Record<SmartListRangeField, RangeDefinition> = {
+  & Record<SmartListNumberRangeField, RangeDefinition & { input: "number" }>
+  & Record<SmartListDateRangeField, RangeDefinition & { input: "date" }> = {
   status: { kind: "choice", label: "상태", options: statusOrder.map((value) => ({ label: statusLabels[value], value })) },
   score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
   finished_on: { kind: "range", label: "종료 날짜", input: "date" },
@@ -74,18 +84,24 @@ export function smartListValueLabel(field: SmartListChoiceField, value: string) 
   return definition.optionLabel?.(value) ?? value;
 }
 
-export function emptySmartListCondition(field: SmartListField): SmartListCondition {
+export function emptySmartListCondition(field: SmartListField): SmartListConditionDraft {
   return smartListFieldDefinitions[field].kind !== "range"
     ? { field: field as SmartListChoiceField, values: [] }
-    : { field: field as SmartListRangeField, min: null, max: null };
+    : { field: field as SmartListRangeField, min: "", max: "" };
 }
 
-function filled(value: number | string | null) {
-  return value !== null && value !== "";
+/** Saved rules as the dialog edits them. */
+export function smartListRulesDraft(rules: SmartListRules): SmartListRulesDraft {
+  return {
+    sort: rules.sort,
+    conditions: rules.conditions.map((condition) => "values" in condition
+      ? condition
+      : { field: condition.field, min: String(condition.min ?? ""), max: String(condition.max ?? "") })
+  };
 }
 
-function validBound(field: SmartListRangeField, value: number | string | null) {
-  if (!filled(value)) return true;
+function validBound(field: SmartListRangeField, value: string) {
+  if (!value) return true;
   const definition = smartListFieldDefinitions[field];
   if (definition.input === "date") return /^\d{4}-\d{2}-\d{2}$/.test(String(value));
   const number = Number(value);
@@ -96,40 +112,45 @@ function validBound(field: SmartListRangeField, value: number | string | null) {
 }
 
 /** Mirrors the server's range checks so previews never send a rule it would reject. */
-export function isSmartListRangeValid(condition: SmartListRangeCondition) {
+export function isSmartListRangeValid(condition: SmartListRangeDraft) {
   const { field, max, min } = condition;
   if (!validBound(field, min) || !validBound(field, max)) return false;
-  if (!filled(min) || !filled(max)) return true;
+  if (!min || !max) return true;
   return smartListFieldDefinitions[field].input === "date" ? String(min) <= String(max) : Number(min) <= Number(max);
 }
 
 /** A condition without any value is not applied yet; it is left out of previews and saves. */
-export function isSmartListConditionFilled(condition: SmartListCondition) {
-  return "values" in condition ? condition.values.length > 0 : filled(condition.min) || filled(condition.max);
+function isConditionFilled(condition: SmartListConditionDraft) {
+  return "values" in condition ? condition.values.length > 0 : Boolean(condition.min || condition.max);
 }
 
 /** Matches MAX_VALUES in backend/apps/media/smart_lists.py. */
 export const MAX_SMART_LIST_VALUES = 50;
 
 /** Only too many picks or a filled-in but invalid range block previews and saving. */
-export function areSmartListRulesValid(rules: SmartListRules) {
+export function areSmartListRulesValid(rules: SmartListRulesDraft) {
   return rules.conditions.every((condition) => (
     "values" in condition ? condition.values.length <= MAX_SMART_LIST_VALUES : isSmartListRangeValid(condition)
   ));
 }
 
-function boundValue(field: SmartListRangeField, value: number | string | null) {
-  if (!filled(value)) return null;
-  return smartListFieldDefinitions[field].input === "number" ? Number(value) : String(value);
+function isDateField(field: SmartListRangeField): field is SmartListDateRangeField {
+  return smartListFieldDefinitions[field].input === "date";
+}
+
+function normalizeRange({ field, max, min }: SmartListRangeDraft): SmartListRangeCondition {
+  return isDateField(field)
+    ? { field, min: min || null, max: max || null }
+    : { field, min: min ? Number(min) : null, max: max ? Number(max) : null };
 }
 
 /** Convert editor state to the API shape: unfilled conditions drop out, numeric bounds become numbers and empty bounds null. */
-export function normalizeSmartListRules(rules: SmartListRules): SmartListRules {
+export function normalizeSmartListRules(rules: SmartListRulesDraft): SmartListRules {
   return {
     sort: rules.sort,
-    conditions: rules.conditions.filter(isSmartListConditionFilled).map((condition) => "values" in condition
+    conditions: rules.conditions.filter(isConditionFilled).map((condition): SmartListCondition => "values" in condition
       ? { field: condition.field, values: condition.values }
-      : { field: condition.field, min: boundValue(condition.field, condition.min), max: boundValue(condition.field, condition.max) })
+      : normalizeRange(condition))
   };
 }
 
@@ -146,11 +167,11 @@ export function describeSmartListCondition(condition: SmartListCondition) {
   }
   const { field, max, min } = condition;
   const isDate = smartListFieldDefinitions[field].input === "date";
-  if (filled(min) && filled(max)) {
+  if (min !== null && max !== null) {
     return min === max
-      ? `${definition.label}: ${formatBound(field, min!)}`
-      : `${definition.label}: ${formatBound(field, min!)} ~ ${formatBound(field, max!)}`;
+      ? `${definition.label}: ${formatBound(field, min)}`
+      : `${definition.label}: ${formatBound(field, min)} ~ ${formatBound(field, max)}`;
   }
-  if (filled(min)) return `${definition.label}: ${formatBound(field, min!)}${isDate ? "부터" : " 이상"}`;
-  return `${definition.label}: ${formatBound(field, max!)}${isDate ? "까지" : " 이하"}`;
+  if (min !== null) return `${definition.label}: ${formatBound(field, min)}${isDate ? "부터" : " 이상"}`;
+  return `${definition.label}: ${formatBound(field, max ?? "")}${isDate ? "까지" : " 이하"}`;
 }

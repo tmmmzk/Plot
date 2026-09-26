@@ -24,11 +24,28 @@ test('스마트 리스트 조건은 입력 문자열을 API 값으로 바꾸고 
   });
 });
 
+test('저장된 조건은 입력 문자열로 편집하고, 다시 정규화하면 원래 규칙이 된다', () => {
+  const saved = {
+    sort: 'recent',
+    conditions: [
+      { field: 'status', values: ['completed'] },
+      { field: 'score', min: 8.5, max: null },
+      { field: 'finished_on', min: null, max: '2026-12-31' },
+    ],
+  };
+  const draft = rules.smartListRulesDraft(saved);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft.conditions.slice(1))), [
+    { field: 'score', min: '8.5', max: '' },
+    { field: 'finished_on', min: '', max: '2026-12-31' },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(rules.normalizeSmartListRules(draft))), saved);
+});
+
 test('빈 조건은 적용하지 않고, 값이 잘못된 범위만 막는다', () => {
   const valid = (...conditions) => rules.areSmartListRulesValid({ sort: 'recent', conditions });
   assert.equal(valid(), true);
   assert.equal(valid(rules.emptySmartListCondition('status'), rules.emptySmartListCondition('score')), true);
-  assert.equal(valid({ field: 'score', min: null, max: 9 }), true);
+  assert.equal(valid({ field: 'score', min: '', max: '9' }), true);
   assert.equal(valid({ field: 'score', min: '9', max: '1' }), false);
   assert.equal(valid({ field: 'score', min: '11', max: '' }), false);
   assert.equal(valid({ field: 'repeats', min: '1.5', max: '' }), false);

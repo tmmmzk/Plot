@@ -4,10 +4,15 @@ export type MediaListKind = "manual" | "smart";
 export type SmartListStaticChoiceField = "status" | "category" | "release_status" | "season";
 export type SmartListOptionField = "format" | "source" | "genre" | "studio" | "creator" | "platform";
 export type SmartListChoiceField = SmartListStaticChoiceField | SmartListOptionField;
-export type SmartListRangeField = "score" | "release_year" | "repeats" | "started_on" | "finished_on" | "added_on" | "duration" | "average_score";
+export type SmartListNumberRangeField = "score" | "release_year" | "repeats" | "duration" | "average_score";
+export type SmartListDateRangeField = "started_on" | "finished_on" | "added_on";
+export type SmartListRangeField = SmartListNumberRangeField | SmartListDateRangeField;
 export type SmartListField = SmartListChoiceField | SmartListRangeField;
 export type SmartListChoiceCondition = { field: SmartListChoiceField; values: string[] };
-export type SmartListRangeCondition = { field: SmartListRangeField; min: number | string | null; max: number | string | null };
+/** Saved bounds: numbers for numeric fields, YYYY-MM-DD for dates, null when open. */
+export type SmartListRangeCondition =
+  | { field: SmartListNumberRangeField; min: number | null; max: number | null }
+  | { field: SmartListDateRangeField; min: string | null; max: string | null };
 export type SmartListCondition = SmartListChoiceCondition | SmartListRangeCondition;
 export type SmartListSort = "recent" | "title" | "release" | "finished" | "score" | "added";
 export type SmartListRules = { conditions: SmartListCondition[]; sort: SmartListSort };

@@ -1,7 +1,7 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useQuery } from "@tanstack/react-query";
-import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type AnimationEvent, type FormEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getSmartListOptions, previewSmartList } from "../../api/lists";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -11,7 +11,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import type { SmartListCondition, SmartListOptions, SmartListRules } from "../../types/lists";
+import type { SmartListOptions, SmartListRules } from "../../types/lists";
 import {
   areSmartListRulesValid,
   emptySmartListCondition,
@@ -20,43 +20,45 @@ import {
   normalizeSmartListRules,
   smartListFieldDefinitions,
   smartListFieldGroups,
-  smartListValueLabel
+  smartListRulesDraft,
+  smartListValueLabel,
+  type SmartListConditionDraft
 } from "./smartListRules";
 
 const previewDelayMs = 350;
 
 /**
- * Debounced match count. Unfilled conditions are ignored, invalid ranges are never sent, and the
- * last successful count stays on screen (dimmed) until a new one arrives.
+ * Debounced match count for the normalized rules. Invalid rules are never sent, and the last
+ * successful count stays on screen (dimmed) until a new one arrives.
  */
-function useSmartListCount(rules: SmartListRules, initialCount: number) {
-  const valid = areSmartListRulesValid(rules);
-  const key = JSON.stringify(normalizeSmartListRules(rules));
+function useSmartListCount(rules: SmartListRules, valid: boolean, initialCount: number) {
+  // Rules are compared by content, so edits that normalize to the same rules never refetch.
+  const key = JSON.stringify(rules);
   const [initialKey] = useState(key);
-  const [settledKey, setSettledKey] = useState(key);
+  const [settled, setSettled] = useState({ key, rules });
   const [count, setCount] = useState(initialCount);
   useEffect(() => {
     if (!valid) return;
-    const timer = window.setTimeout(() => setSettledKey(key), previewDelayMs);
+    const timer = window.setTimeout(() => setSettled((current) => current.key === key ? current : { key, rules }), previewDelayMs);
     return () => window.clearTimeout(timer);
-  }, [valid, key]);
+  }, [valid, key, rules]);
   const query = useQuery({
-    queryKey: queryKeys.lists.smartPreview(settledKey),
-    queryFn: ({ signal }) => previewSmartList(JSON.parse(settledKey) as SmartListRules, signal),
+    queryKey: queryKeys.lists.smartPreview(settled.key),
+    queryFn: ({ signal }) => previewSmartList(settled.rules, signal),
     // The saved rules' count is already known from the list, so opening the dialog costs no request.
-    initialData: settledKey === initialKey ? { count: initialCount } : undefined
+    initialData: settled.key === initialKey ? { count: initialCount } : undefined
   });
   const latest = query.data?.count;
   useEffect(() => {
     if (latest !== undefined) setCount(latest);
   }, [latest]);
-  return { count, error: query.error, stale: !valid || settledKey !== key || query.isFetching || query.isError };
+  return { count, error: query.error, stale: !valid || settled.key !== key || query.isFetching || query.isError };
 }
 
 function ConditionControl({ condition, disabled, onChange, onRetryOptions, options, optionsFailed }: {
-  condition: SmartListCondition;
+  condition: SmartListConditionDraft;
   disabled: boolean;
-  onChange: (condition: SmartListCondition) => void;
+  onChange: (condition: SmartListConditionDraft) => void;
   onRetryOptions: () => void;
   options?: SmartListOptions;
   optionsFailed: boolean;
@@ -72,7 +74,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       min={definition.min}
       step={definition.step}
       type={definition.input}
-      value={{ min: String(condition.min ?? ""), max: String(condition.max ?? "") }}
+      value={{ min: condition.min, max: condition.max }}
       onChange={({ min, max }) => onChange({ ...condition, min, max })}
     />;
   }
@@ -192,24 +194,26 @@ export function SmartListRulesDialog({ dismiss, error, initialCount, initialRule
   onSave: (rules: SmartListRules) => void;
   pending: boolean;
 }) {
-  const [rules, setRules] = useState(initialRules);
+  const [rules, setRules] = useState(() => smartListRulesDraft(initialRules));
+  const normalized = useMemo(() => normalizeSmartListRules(rules), [rules]);
+  const [savedKey] = useState(() => JSON.stringify(normalized));
   const [rows, finishLeaving] = useLeavingItems(rules.conditions, (condition) => condition.field);
   const [rowListRef, beforeRowShift] = useRowShift();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const preview = useSmartListCount(rules, initialCount);
-  const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
   const valid = areSmartListRulesValid(rules);
-  const changed = JSON.stringify(normalizeSmartListRules(rules)) !== JSON.stringify(normalizeSmartListRules(initialRules));
+  const preview = useSmartListCount(normalized, valid, initialCount);
+  const optionsQuery = useQuery({ queryKey: queryKeys.lists.smartOptions, queryFn: ({ signal }) => getSmartListOptions(signal) });
+  const changed = JSON.stringify(normalized) !== savedKey;
   const usedFields = new Set(rules.conditions.map((condition) => condition.field));
   const availableGroups = smartListFieldGroups
     .map((group) => ({ ...group, fields: group.fields.filter((field) => !usedFields.has(field)) }))
     .filter((group) => group.fields.length > 0);
-  const updateConditions = (update: (conditions: SmartListCondition[]) => SmartListCondition[]) => (
+  const updateConditions = (update: (conditions: SmartListConditionDraft[]) => SmartListConditionDraft[]) => (
     setRules((current) => ({ ...current, conditions: update(current.conditions) }))
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!pending && changed && valid) onSave(normalizeSmartListRules(rules));
+    if (!pending && changed && valid) onSave(normalized);
   };
 
   return (
