@@ -616,58 +616,19 @@ button.listCoverCard.hasCover:hover::after {
   list-style: none;
 }
 
-/* Badges transition width, opacity and scale; SmartListRuleSummary only sets the start and end widths.
-   The label keeps the padding so a badge can collapse all the way to zero width. */
 .smartRuleSummary li {
-  display: inline-flex;
-  min-width: 0;
+  display: block;
   max-width: 100%;
+  padding: 0 12px;
   overflow: hidden;
   border-radius: 10px;
   background: var(--control);
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 600;
-  transition:
-    width var(--motion-control) var(--ease-ui),
-    opacity var(--motion-control) var(--ease-ui),
-    transform var(--motion-control) var(--ease-ui),
-    margin-right var(--motion-control) var(--ease-ui);
-}
-
-/* Collapsed badges give back the flex gap so neighbours close up completely. */
-.smartRuleSummary li[data-hidden] {
-  margin-right: calc(var(--space-1) * -1);
-  opacity: 0;
-  transform: scale(0.94);
-}
-
-.smartRuleSummary li > span {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 30px;
-  padding: 0 12px;
-  overflow: hidden;
+  line-height: 30px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* While the width animates the label keeps its own width and is clipped, never ellipsized mid-way. */
-.smartRuleSummary li[data-animating] > span {
-  flex-shrink: 0;
-  text-overflow: clip;
-}
-
-/* A leaving badge fades out first, then the gap closes with a decelerating ease so the badges
-   behind it settle into place instead of sliding over at a constant pace. */
-.smartRuleSummary li.isLeaving {
-  pointer-events: none;
-  transition:
-    opacity var(--motion-hover) var(--ease-exit),
-    transform var(--motion-hover) var(--ease-exit),
-    width var(--motion-control) var(--ease-ui) calc(var(--motion-hover) / 2),
-    margin-right var(--motion-control) var(--ease-ui) calc(var(--motion-hover) / 2);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -676,9 +637,7 @@ button.listCoverCard.hasCover:hover::after {
     animation-duration: 1ms;
   }
 
-  .smartRuleRow,
-  .smartRuleSummary li,
-  .smartRuleSummary li.isLeaving {
+  .smartRuleRow {
     transition-delay: 0s;
     transition-duration: 1ms;
   }
