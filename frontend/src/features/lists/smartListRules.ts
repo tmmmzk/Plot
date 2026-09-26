@@ -48,7 +48,7 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   finished_on: { kind: "range", label: "종료 날짜", input: "date" },
   started_on: { kind: "range", label: "시작 날짜", input: "date" },
   added_on: { kind: "range", label: "추가한 날짜", input: "date" },
-  repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 999, step: 1, unit: "회" },
+  repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 10000, step: 1, unit: "회" },
   category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: "장르", control: "tokens" },
   release_status: {

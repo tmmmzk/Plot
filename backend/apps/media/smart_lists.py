@@ -9,6 +9,7 @@ from django.db.models import Count, Exists, F, OuterRef, Q, Value
 from django.db.models.functions import Coalesce, NullIf
 
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .tracking_state import MAX_REPEATS
 
 MAX_SMART_LIST_ITEMS = 500
 MAX_CONDITIONS = 20
@@ -34,7 +35,7 @@ FACET_FIELDS = {
 RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
     "score": ("score", "number", Decimal(0), Decimal(10)),
     "release_year": ("media__release_year", "integer", 1, 9999),
-    "repeats": ("repeats", "integer", 1, 999),
+    "repeats": ("repeats", "integer", 1, MAX_REPEATS),
     "started_on": ("started_on", "date", None, None),
     "finished_on": ("finished_on", "date", None, None),
     "added_on": ("created_at__date", "date", None, None),
@@ -202,7 +203,7 @@ def matching_entries(user, rules: dict[str, Any]):
 def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
     """Matching media in rule order, each listed once, capped like manual lists."""
     media_ids: dict[int, None] = {}
-    for media_id in matching_entries(user, rules).values_list("media_id", flat=True).iterator(chunk_size=500):
+    for media_id in matching_entries(user, rules).values_list("media_id", flat=True):
         media_ids.setdefault(media_id, None)
         if len(media_ids) >= MAX_SMART_LIST_ITEMS:
             break
