@@ -8,8 +8,8 @@ from apps.providers.normalization import first_float, first_int, normalize_metad
 
 # Copy of apps.media.media_summary's derivation at the time of this migration, so later changes to
 # that module cannot alter this backfill. Provider normalization is still imported from app code and
-# must keep working for it (MediaSummaryMigrationTests runs it). Newer rules reach existing rows through
-# MEDIA_SUMMARY_VERSION.
+# must keep working for it (MediaSummaryMigrationTests runs it). The worker recomputes existing rows with
+# newer rules when it starts.
 RELEASE_STATUS_GROUPS = {
     "RELEASING": "ongoing", "FINISHED": "finished", "NOT_YET_RELEASED": "upcoming", "CANCELLED": "cancelled",
     "HIATUS": "hiatus", "RETURNING_SERIES": "ongoing", "ENDED": "finished", "RELEASED": "finished",

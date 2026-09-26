@@ -164,7 +164,7 @@ docker compose exec backend python manage.py recover_account <사용자 이름 �
 
 ## 운영
 
-`backend`는 시작할 때 마이그레이션을 적용하고, 작품 요약 정보(목록·스마트 리스트 조건에 쓰는 분류·장르·제작자 등)의 계산 규칙이 바뀐 릴리스라면 기존 작품의 요약을 한 번 다시 계산합니다. 작품 수에 따라 그 릴리스의 첫 시작이 몇 초 늦어질 수 있습니다. 직접 다시 계산하려면 `docker compose exec backend python manage.py sync_media_summary`를 실행합니다.
+`backend`는 시작할 때 마이그레이션을 적용합니다. `worker`는 시작한 뒤 백그라운드에서 작품 요약 정보(목록·스마트 리스트 조건에 쓰는 분류·장르·제작자 등)를 한 번 다시 계산해 새 릴리스의 계산 규칙을 반영합니다. 또한 라이브러리 작품의 상세 정보를 공개 상태에 따라(공개 예정 6시간, 방영·연재 중과 끝난 지 30일 이내 1일, 완결 180일, 도서 등 1년) 한 번에 몇 개씩 다시 받습니다. 받지 못한 작품은 5분 뒤부터 실패할 때마다 간격을 두 배로 늘려 최대 하루 뒤에 다시 시도합니다. 계산이 끝날 때까지는 기존 작품에 이전 규칙의 값이 보일 수 있습니다. 직접 다시 계산하려면 `docker compose exec backend python manage.py sync_media_summary`를 실행합니다.
 
 기존 `notifications` 서비스는 `worker`로 이름이 바뀌었습니다. 업데이트할 때 아래 `up -d --remove-orphans`를 사용하면 이전 서비스가 함께 실행되지 않도록 정리됩니다. 확인 간격은 `PLOT_WORKER_POLL_SECONDS`로 설정하며, 기존 `PLOT_NOTIFICATION_POLL_SECONDS`도 새 변수가 없으면 그대로 적용됩니다.
 

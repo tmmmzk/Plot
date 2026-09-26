@@ -527,7 +527,9 @@ class MediaApiTests(TestCase):
         count = TrackingEntry.objects.filter(media=media).count()
         def collect(*args, **kwargs):
             self.assertEqual(kwargs["cache_revision"], "before")
-            MediaItem.objects.filter(pk=media.pk).update(metadata={**media.metadata, "detail_refreshed_at": "after"})
+            concurrent = MediaItem.objects.get(pk=media.pk)
+            concurrent.metadata = {**media.metadata, "detail_refreshed_at": "after"}
+            concurrent.save(update_fields=["metadata"])
             return {"groups": []}
         fetch_structure.side_effect = collect
         response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
@@ -1005,6 +1007,9 @@ class MediaApiTests(TestCase):
         self.media.primary_provider_id = "12345678"
         self.media.metadata = {"raw": {"isbn13": "9780000000001", "pages": 300}}
         self.media.save()
+        # A total that followed the provider moves with the refresh in the same response.
+        self.entry.total = 300
+        self.entry.save(update_fields=["total"])
         fetch_detail.return_value = {
             "itemId": 12345678,
             "title": "Updated Book",
@@ -1025,7 +1030,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 321)
         self.assertEqual(response.json()["description"], "Updated synopsis")
-        fetch_detail.assert_called_once_with("yes24", "12345678", "book")
+        fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=False)
         self.media.refresh_from_db()
         self.assertEqual(self.media.title, "Updated Book")
         self.assertEqual(self.media.original_title, "Writer")

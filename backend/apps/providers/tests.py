@@ -369,6 +369,20 @@ class ProviderNormalizationTests(SimpleTestCase):
         # A fresh author line wins, even when it names no creator.
         self.assertEqual(normalize_metadata("yes24", "book", {"author": "박태준 역"}, saved)["creators"], [])
 
+    def test_recently_finished_works_refresh_like_active_ones(self):
+        from datetime import date, timedelta
+
+        from .cache_policy import classify_media_state
+
+        def state(status, ended_days_ago):
+            ended = (date.today() - timedelta(days=ended_days_ago)).isoformat()
+            return classify_media_state("anilist", "anime", {"status": status, "end_date": ended})
+
+        self.assertEqual(state("FINISHED", 10), "active")
+        self.assertEqual(state("FINISHED", 60), "stable")
+        self.assertEqual(classify_media_state("tmdb", "movie", {"status": "Released", "release_date": date.today().isoformat()}), "active")
+        self.assertEqual(classify_media_state("tmdb", "movie", {"status": "Released"}), "stable")
+
     def test_yes24_zero_score_is_treated_as_missing(self):
         normalized = normalize_metadata("yes24", "book", {"starScore": 0})
         self.assertIsNone(normalized["average_score"])

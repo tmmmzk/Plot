@@ -39,6 +39,28 @@ def next_media_slug(instance: "MediaItem") -> str:
         index += 1
 
 
+class MediaItemQuerySet(models.QuerySet):
+    """Bulk writes skip MediaItem.save(), which keeps summary columns and facets in step with the
+    fields they are derived from, so they may not write those fields."""
+
+    def update(self, **kwargs):
+        self._refuse_derived_from("update", kwargs)
+        return super().update(**kwargs)
+
+    def bulk_update(self, objs, fields, *args, **kwargs):
+        fields = list(fields)
+        self._refuse_derived_from("bulk_update", fields)
+        return super().bulk_update(objs, fields, *args, **kwargs)
+
+    def bulk_create(self, *args, **kwargs):
+        raise TypeError("MediaItem rows must be created with save() so their summaries and facets are derived")
+
+    def _refuse_derived_from(self, method, fields):
+        written = self.model.DERIVED_FROM.intersection(fields)
+        if written:
+            raise TypeError(f"MediaItem.{method}() cannot write {', '.join(sorted(written))}; use save() instead")
+
+
 class MediaItem(models.Model):
     class MediaType(models.TextChoices):
         MOVIE = "movie", "Movie"
@@ -73,13 +95,18 @@ class MediaItem(models.Model):
     source = models.CharField(max_length=40, blank=True)
     season = models.CharField(max_length=10, blank=True)
     average_score = models.FloatField(null=True, blank=True)
+    # When the worker should fetch the provider details again (null: never).
+    detail_refresh_due_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = MediaItemQuerySet.as_manager()
 
     class Meta:
         indexes = [
             models.Index(fields=["media_type", "title"]),
             models.Index(fields=["primary_provider", "primary_provider_id"]),
+            models.Index(fields=["detail_refresh_due_at"], name="media_detail_refresh_due_idx"),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -158,12 +185,6 @@ class MediaFacet(models.Model):
         if created:
             cls.objects.bulk_create(created, ignore_conflicts=True)
         return changed
-
-
-class MediaSummaryState(models.Model):
-    """One row: the MEDIA_SUMMARY_VERSION that stored summary columns and facets were computed with."""
-
-    version = models.PositiveIntegerField(default=0)
 
 
 class UserMediaArtwork(models.Model):

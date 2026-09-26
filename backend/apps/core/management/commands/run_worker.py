@@ -1,13 +1,88 @@
 import logging
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 
-from apps.media.releases import ReleaseScheduleError, refresh_stale_release_schedules
+from apps.media.metadata import refresh_due_media_details
+from apps.media.release_types import ReleaseScheduleError
+from apps.media.releases import refresh_stale_release_schedules
+from apps.media.summary_sync import sync_media_summaries
 from apps.notifications.delivery import dispatch_due_release_notifications
 
 logger = logging.getLogger(__name__)
+# Library works whose provider details are refreshed per pass; spreads provider requests over time.
+DETAIL_REFRESH_BATCH = 5
+
+
+@dataclass(frozen=True)
+class WorkerTask:
+    """A job the worker runs on its loop. `run` returns a line to print when it did something."""
+
+    name: str
+    run: Callable[[], str]
+    # Runs on every pass unless set; a one-off task runs until it succeeds once.
+    once: bool = False
+
+
+def refresh_release_schedules() -> str:
+    try:
+        result = refresh_stale_release_schedules()
+    except ReleaseScheduleError:
+        # A provider outage is expected to persist for a while; keep it out of the error log.
+        logger.warning("Release schedule refresh failed", exc_info=True)
+        return ""
+    return f"refreshed_media={result.media_count}" if result.media_count else ""
+
+
+def send_release_notifications() -> str:
+    result = dispatch_due_release_notifications()
+    if not (result.discovered_count or result.sent_count or result.failed_count):
+        return ""
+    return f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
+
+
+def refresh_media_details() -> str:
+    refreshed = refresh_due_media_details(DETAIL_REFRESH_BATCH)
+    return f"refreshed_media={refreshed}" if refreshed else ""
+
+
+def resync_media_summaries() -> str:
+    updated = sync_media_summaries()
+    return f"updated={updated}" if updated else ""
+
+
+TASKS = (
+    WorkerTask("release schedules", refresh_release_schedules),
+    WorkerTask("release notifications", send_release_notifications),
+    WorkerTask("media details", refresh_media_details),
+    # Brings stored summaries up to the code that just started, after the first pass's other work.
+    WorkerTask("media summaries", resync_media_summaries, once=True),
+)
+
+
+def run_due_tasks(tasks, done: set[str], write: Callable[[str], None]) -> None:
+    """Run every task that is due. A failing task is logged and does not stop the others.
+
+    A one-off task is added to `done` only when it succeeds, so a failed one is retried next pass.
+    """
+    for task in tasks:
+        if task.name in done:
+            continue
+        # A task that failed on a broken connection must not leave it for the next one.
+        close_old_connections()
+        try:
+            line = task.run()
+        except Exception:
+            logger.exception("Worker task failed: %s", task.name)
+            continue
+        if task.once:
+            done.add(task.name)
+        if line:
+            write(f"{task.name}: {line}")
 
 
 class Command(BaseCommand):
@@ -24,23 +99,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
+        done: set[str] = set()
         while True:
-            try:
-                refresh_result = refresh_stale_release_schedules()
-            except ReleaseScheduleError:
-                logger.warning("Release schedule refresh failed; sending stored notifications", exc_info=True)
-                refresh_result = None
-            result = dispatch_due_release_notifications()
-            if (
-                (refresh_result is not None and refresh_result.media_count)
-                or result.discovered_count
-                or result.sent_count
-                or result.failed_count
-            ):
-                self.stdout.write(
-                    f"refreshed_media={refresh_result.media_count if refresh_result else 'failed'} "
-                    f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
-                )
+            run_due_tasks(TASKS, done, self.stdout.write)
             if options["once"]:
                 return
             time.sleep(interval)

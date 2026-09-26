@@ -1,63 +1,59 @@
 """Provider metadata enrichment for persisted media."""
 
+import logging
 from datetime import datetime
 from typing import Any
 
 import httpx
-from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
-from apps.media.media_summary import normalized_metadata
-from apps.media.models import MediaItem
-from apps.media.tracking import first_int
+from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
+from apps.media.models import MediaItem, TrackingEntry
+from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
-from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.models import ProviderConfig
 from apps.providers.normalization import (
     clean_localized_title,
+    first_int,
     national_library_creators,
     normalize_metadata,
 )
 from apps.providers.types import ProviderSearchError
+
+logger = logging.getLogger(__name__)
 
 
 def metadata_from_media(media: MediaItem) -> dict[str, Any]:
     return normalized_metadata(media.primary_provider, media.media_type, media.metadata)
 
 
-def metadata_age_seconds(value: Any) -> float | None:
-    if not value:
-        return None
-    try:
-        timestamp = datetime.fromisoformat(str(value))
-        if timezone.is_naive(timestamp):
-            timestamp = timezone.make_aware(timestamp)
-    except (TypeError, ValueError):
-        return None
-    return (timezone.now() - timestamp).total_seconds()
-
-
 def needs_detail_enrichment(media: MediaItem) -> bool:
-    if media.primary_provider not in {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}:
-        return False
     if not media.primary_provider_id:
         return False
-    metadata = media.metadata or {}
-    failed_age = metadata_age_seconds(metadata.get("detail_refresh_failed_at"))
-    retry_after = int(getattr(settings, "PLOT_METADATA_RETRY_SECONDS", 300))
-    if failed_age is not None and failed_age < retry_after:
-        return False
-    refreshed_age = metadata_age_seconds(metadata.get("detail_refreshed_at"))
-    if refreshed_age is None:
-        return True
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    max_age = metadata_refresh_ttl(media.primary_provider, media.media_type, {**raw, **normalized})
-    return refreshed_age >= max_age
+    due = detail_refresh_due_at(media.primary_provider, media.media_type, media.metadata)
+    return due is not None and due <= timezone.now()
 
 
+class MediaDetailConflict(Exception):
+    """Another request saved the media while provider data was being fetched."""
+
+
+def _lock_media_revision(media_id: int, observed_updated_at: datetime) -> MediaItem:
+    # The caller owns the transaction. Always lock media before touching its entries.
+    stored = MediaItem.objects.select_for_update().get(pk=media_id)
+    if stored.updated_at != observed_updated_at:
+        raise MediaDetailConflict
+    return stored
+
+
+@transaction.atomic
 def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
+    """Apply fetched details and reconcile all provider-derived totals atomically."""
     if not detail:
         return
+    _lock_media_revision(media.pk, media.updated_at)
+    previous_total = provider_total(media)
     previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
     metadata = media.metadata or {}
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
@@ -71,6 +67,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()
     metadata.pop("detail_refresh_failed_at", None)
+    metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
     normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw)
     metadata["normalized"] = normalized
@@ -142,24 +139,74 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         update_fields.append("release_year")
     media.metadata = metadata
     media.save(update_fields=list(dict.fromkeys(update_fields)))
+    reconcile_entry_totals(media, previous_total)
 
 
-def enrich_media_for_detail(media: MediaItem) -> None:
-    if not needs_detail_enrichment(media):
-        return
+def enrich_media_for_detail(media: MediaItem, *, force: bool = False) -> bool:
+    """Fetch provider details when they are due. `force` skips both the due check and the detail cache.
+
+    Returns True when the stored media changed, since entry totals may have moved with it.
+    """
+    if not force and not needs_detail_enrichment(media):
+        return False
     try:
-        detail = provider_search.fetch_provider_detail(media.primary_provider, media.primary_provider_id, media.media_type)
+        detail = provider_search.fetch_provider_detail(
+            media.primary_provider, media.primary_provider_id, media.media_type, force=force,
+        )
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
-        mark_detail_refresh_failed(media)
-        return
-    if not detail:
-        mark_detail_refresh_failed(media)
-        return
-    update_media_from_detail(media, detail)
+        detail = {}
+    try:
+        if detail:
+            update_media_from_detail(media, detail)
+        else:
+            mark_detail_refresh_failed(media.pk, media.updated_at)
+    except MediaDetailConflict:
+        media.refresh_from_db()
+        return True
+    return bool(detail)
 
 
-def mark_detail_refresh_failed(media: MediaItem) -> None:
+@transaction.atomic
+def mark_detail_refresh_failed(media_id: int, observed_updated_at: datetime) -> None:
+    media = _lock_media_revision(media_id, observed_updated_at)
     metadata = media.metadata or {}
     metadata["detail_refresh_failed_at"] = timezone.now().isoformat()
+    metadata["detail_refresh_failures"] = (first_int(metadata.get("detail_refresh_failures")) or 0) + 1
     media.metadata = metadata
+    # Leave updated_at alone: a failure changes nothing a concurrent refresh should conflict with.
     media.save(update_fields=["metadata"])
+
+
+def refresh_due_media_details(limit: int) -> int:
+    """Fetch provider details again for library media that are due, most overdue first.
+
+    Media tracked only as dropped and providers that are switched off are skipped. Returns how many
+    were tried.
+    """
+    enabled = ProviderConfig.objects.filter(enabled=True, capabilities__contains=["details"]).values("provider_key")
+    library = TrackingEntry.objects.exclude(status=TrackingEntry.Status.DROPPED).values("media_id")
+    due = list(
+        MediaItem.objects.filter(
+            id__in=library,
+            primary_provider__in=enabled,
+            detail_refresh_due_at__lte=timezone.now(),
+        )
+        .exclude(primary_provider_id="")
+        .order_by("detail_refresh_due_at", "id")[:limit]
+    )
+    for media in due:
+        observed_updated_at = media.updated_at
+        try:
+            # The stored due time picked this item, so fetch it even if a fresh check disagrees (it
+            # would otherwise stay due forever), and skip the cache so an old copy is not re-stamped.
+            enrich_media_for_detail(media, force=True)
+        except Exception:
+            # Push an item that keeps failing back by the retry delay so it cannot hold the queue.
+            logger.exception("Detail refresh failed for media %s", media.pk)
+            # An atomic detail update may have rolled back after changing the instance.
+            # Retain its original revision so a concurrent save still wins.
+            try:
+                mark_detail_refresh_failed(media.pk, observed_updated_at)
+            except (MediaDetailConflict, MediaItem.DoesNotExist):
+                pass
+    return len(due)
