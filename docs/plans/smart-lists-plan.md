@@ -62,9 +62,9 @@
 - 목록 조회와 조건 필터링은 `MediaItem.metadata`를 읽지 않는다. 필요한 값은 컬럼이나 별도 테이블에서 읽는다.
 - `metadata`는 제공처 원본으로 남기고, 컬럼은 `metadata`에서 계산한 파생 값으로 둔다.
 - 파생 값은 `MediaItem.save()`에서 `metadata`가 저장될 때 함께 계산한다. 쓰기 경로마다 동기화 함수를 호출하지 않는다.
-- 파생 값 계산(`derived_values`)이나 그 계산이 읽는 제공처 정규화를 바꾸면 `MEDIA_SUMMARY_VERSION`을 올린다. 다음 시작 때 `entrypoint.sh`가 `sync_media_summary --if-outdated`로 기존 데이터를 한 번 다시 계산한다. 이 방식은 worker의 백그라운드 재계산으로 바뀔 예정이다([백그라운드 작업 정리](background-tasks.md)).
+- 파생 값 계산(`derived_values`)이나 그 계산이 읽는 제공처 정규화가 바뀌면, worker가 시작한 뒤 백그라운드로 기존 데이터를 한 번 다시 계산한다([백그라운드 작업 정리](background-tasks.md)). 직접 돌릴 때는 `sync_media_summary` 명령을 쓴다.
 - 파생 값은 `metadata`·`primary_provider`·`media_type` 중 하나라도 저장될 때 다시 계산하고, 컬럼과 facet을 한 트랜잭션에 저장한다.
-- 데이터를 채우는 마이그레이션(`0029_smart_lists`)은 요약 컬럼·facet 계산 규칙을 파일 안에 고정한다. 제공자 정규화와 숫자 파싱은 `apps.providers.normalization`에 의존하므로 앱 코드에서 완전히 독립된 것은 아니다. 이후 규칙 변경은 `MEDIA_SUMMARY_VERSION`을 올려 반영한다.
+- 데이터를 채우는 마이그레이션(`0029_smart_lists`)은 요약 컬럼·facet 계산 규칙을 파일 안에 고정한다. 제공자 정규화와 숫자 파싱은 `apps.providers.normalization`에 의존하므로 앱 코드에서 완전히 독립된 것은 아니다. 이후 규칙 변경은 worker의 시작 시 재계산으로 반영된다.
 - 조건은 Django 쿼리로 변환해 DB에서 거른다. 결과를 불러와 Python에서 거르지 않는다.
 - 상세 화면에서만 쓰는 설명·캐릭터·출연진은 `metadata`에 둔다.
 
@@ -114,7 +114,7 @@
 - [x] 리스트 목록의 스마트 리스트 개수·표지는 결과 작품 ID 한 번의 조회로 함께 계산한다.
 - [x] 요약 컬럼·장르 등의 재계산은 200개 단위로 묶어 처리한다. 배치마다 작품 행을 잠근 뒤 최신 메타데이터를 읽고, 요약 컬럼과 facet을 한 트랜잭션으로 저장한다.
 - [x] 계산 규칙이 바뀐 배포에서만 요약 컬럼·facet을 다시 계산한다. 매 배포마다 돌리면 작품 수에 비례해 재시작이 늦어지고(1만 개 기준 약 10초 추정), 수동으로만 돌리면 잊기 쉽다. 그래서 규칙에 버전(`MEDIA_SUMMARY_VERSION`)을 붙이고, 마지막으로 적용한 버전을 `MediaSummaryState`에 저장한다. `entrypoint.sh`는 마이그레이션 뒤 `sync_media_summary --if-outdated`를 실행해 버전이 다를 때만 재계산한다. `0029`가 버전 1 규칙으로 요약을 채우므로 `0030`은 버전 1을 기록해 첫 배포에서 두 번 계산하지 않는다(개발 DB 92개 작품에서 `0029`의 계산과 현재 계산이 같음을 확인). 버전을 올리지 않고 계산 결과를 바꾸면 `SUMMARY_SAMPLES` 테스트가 실패한다. 모든 배치가 성공한 뒤에만 버전을 기록하므로 중간에 실패하면 다음 시작 때 다시 시도한다.
-  - 2026-09-26: 버전을 손으로 올리는 부담 때문에 worker가 시작 후 백그라운드로 재계산하는 방식으로 바꾸기로 했다([백그라운드 작업 정리](background-tasks.md)).
+  - 2026-09-26: 버전을 손으로 올리는 부담 때문에 worker가 시작 후 백그라운드로 재계산하는 방식으로 바꿨다. `MEDIA_SUMMARY_VERSION`·`MediaSummaryState`·`--if-outdated`는 없앴다([백그라운드 작업 정리](background-tasks.md)).
 
 ### 2단계: 스마트 리스트 1차
 

@@ -5,15 +5,16 @@ from unittest.mock import Mock, patch
 from django.core.management import call_command
 from django.test import SimpleTestCase
 
-from apps.core.management.commands.run_worker import WorkerTask, run_due_tasks
+from apps.core.management.commands.run_worker import TASKS, WorkerTask, run_due_tasks
 from apps.media.release_types import ReleaseScheduleError
 from apps.notifications.delivery import DispatchResult
 
 
 class WorkerTests(SimpleTestCase):
+    @patch("apps.core.management.commands.run_worker.sync_media_summaries", return_value=0)
     @patch("apps.core.management.commands.run_worker.dispatch_due_release_notifications")
     @patch("apps.core.management.commands.run_worker.refresh_stale_release_schedules")
-    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch):
+    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch, sync):
         refresh.side_effect = ReleaseScheduleError("provider unavailable")
         dispatch.return_value = DispatchResult(sent_count=1)
         output = StringIO()
@@ -23,7 +24,17 @@ class WorkerTests(SimpleTestCase):
         self.assertEqual([record.levelname for record in logs.records], ["WARNING"])
         refresh.assert_called_once_with()
         dispatch.assert_called_once_with()
+        sync.assert_called_once_with()
         self.assertIn("release notifications: discovered=0 sent=1 failed=0", output.getvalue())
+
+    @patch("apps.core.management.commands.run_worker.close_old_connections")
+    @patch("apps.core.management.commands.run_worker.sync_media_summaries", return_value=3)
+    def test_media_summaries_are_resynced_once_after_the_other_tasks(self, sync, close_connections):
+        summaries = TASKS[-1]
+        self.assertEqual((summaries.name, summaries.once), ("media summaries", True))
+        lines = []
+        run_due_tasks([summaries], {}, 0, lines.append)
+        self.assertEqual(lines, ["media summaries: updated=3"])
 
 
 @patch("apps.core.management.commands.run_worker.close_old_connections")

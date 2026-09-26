@@ -10,6 +10,7 @@ from django.db import close_old_connections
 
 from apps.media.release_types import ReleaseScheduleError
 from apps.media.releases import refresh_stale_release_schedules
+from apps.media.summary_sync import sync_media_summaries
 from apps.notifications.delivery import dispatch_due_release_notifications
 
 logger = logging.getLogger(__name__)
@@ -43,9 +44,16 @@ def send_release_notifications() -> str:
     return f"discovered={result.discovered_count} sent={result.sent_count} failed={result.failed_count}"
 
 
+def resync_media_summaries() -> str:
+    updated = sync_media_summaries()
+    return f"updated={updated}" if updated else ""
+
+
 TASKS = (
     WorkerTask("release schedules", refresh_release_schedules),
     WorkerTask("release notifications", send_release_notifications),
+    # Brings stored summaries up to the code that just started, after the first pass's other work.
+    WorkerTask("media summaries", resync_media_summaries, once=True),
 )
 
 

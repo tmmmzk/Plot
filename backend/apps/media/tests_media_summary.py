@@ -10,9 +10,9 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 
-from .media_summary import MEDIA_SUMMARY_VERSION, derived_values
+from .media_summary import derived_values
 from .metadata import update_media_from_detail
-from .models import MediaFacet, MediaItem, MediaList, MediaListItem, MediaSummaryState, TrackingEntry
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
 
@@ -33,7 +33,7 @@ def anilist_media(provider_id: str, **raw) -> MediaItem:
     )
 
 
-# Stored metadata from each provider and the summaries MEDIA_SUMMARY_VERSION stands for.
+# Stored metadata from each provider and the summaries derived from it.
 SUMMARY_SAMPLES = [
     (
         "anilist", "anime",
@@ -87,15 +87,11 @@ SUMMARY_SAMPLES = [
 ]
 
 
-class MediaSummaryVersionTests(SimpleTestCase):
-    def test_samples_match_the_summary_version(self):
+class MediaSummarySampleTests(SimpleTestCase):
+    def test_provider_samples_derive_the_expected_summaries(self):
         for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
             with self.subTest(provider=provider, media_type=media_type):
-                self.assertEqual(
-                    derived_values(provider, media_type, {"raw": raw}),
-                    (values, facets),
-                    "Derived summaries changed: bump MEDIA_SUMMARY_VERSION so stored rows are recomputed, then update SUMMARY_SAMPLES.",
-                )
+                self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (values, facets))
 
 
 class MediaSummaryFieldTests(TestCase):
@@ -152,7 +148,6 @@ class MediaSummaryFieldTests(TestCase):
             replace(facets)
             raise RuntimeError("facet write failed")
 
-        MediaSummaryState.objects.update(version=0)
         with patch.object(MediaFacet, "replace", side_effect=fail_after_replacing):
             with self.assertRaisesMessage(RuntimeError, "facet write failed"):
                 call_command("sync_media_summary", stdout=StringIO())
@@ -160,13 +155,12 @@ class MediaSummaryFieldTests(TestCase):
         media.refresh_from_db()
         self.assertEqual(media.media_status, "RELEASING")
         self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
-        self.assertEqual(MediaSummaryState.objects.get().version, 0)
 
     def test_sync_command_repairs_all_batches(self):
         media_ids = [anilist_media(str(index)).pk for index in range(3)]
         MediaItem.objects.filter(pk__in=media_ids).update(media_status="STALE")
         output = StringIO()
-        with patch("apps.media.management.commands.sync_media_summary.BATCH_SIZE", 2):
+        with patch("apps.media.summary_sync.BATCH_SIZE", 2):
             call_command("sync_media_summary", stdout=output)
         self.assertEqual(MediaItem.objects.filter(pk__in=media_ids, media_status="RELEASING").count(), 3)
         self.assertIn("Updated 3 media summaries", output.getvalue())
@@ -178,27 +172,6 @@ class MediaSummaryFieldTests(TestCase):
         call_command("sync_media_summary", stdout=output)
         self.assertIn("Updated 1 media summaries", output.getvalue())
         self.assertEqual(list(media.facets.values_list("key", flat=True)), ["드라마"])
-
-    def test_if_outdated_runs_once_per_summary_version(self):
-        media = anilist_media("1")
-        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
-        MediaSummaryState.objects.update(version=MEDIA_SUMMARY_VERSION - 1)
-        call_command("sync_media_summary", "--if-outdated", stdout=StringIO())
-        media.refresh_from_db()
-        self.assertEqual(media.media_status, "RELEASING")
-        self.assertEqual(MediaSummaryState.objects.get().version, MEDIA_SUMMARY_VERSION)
-
-        MediaItem.objects.filter(pk=media.pk).update(media_status="STALE")
-        output = StringIO()
-        call_command("sync_media_summary", "--if-outdated", stdout=output)
-        media.refresh_from_db()
-        self.assertEqual(media.media_status, "STALE")
-        self.assertIn("up to date", output.getvalue())
-
-        MediaSummaryState.objects.update(version=MEDIA_SUMMARY_VERSION - 1)
-        call_command("sync_media_summary", "--if-outdated", stdout=StringIO())
-        media.refresh_from_db()
-        self.assertEqual(media.media_status, "RELEASING")
 
 
 class MediaSummarySyncConcurrencyTests(TransactionTestCase):
@@ -227,7 +200,7 @@ class MediaSummarySyncConcurrencyTests(TransactionTestCase):
                 self.assertEqual(executor.submit(edit_metadata).result(timeout=10), "55P03")
                 return derived_values(*args)
 
-            with patch("apps.media.management.commands.sync_media_summary.derived_values", side_effect=derive_during_edit):
+            with patch("apps.media.summary_sync.derived_values", side_effect=derive_during_edit):
                 call_command("sync_media_summary", stdout=StringIO())
             # The batch releases the lock so a later edit can update both projections normally.
             self.assertIsNone(executor.submit(edit_metadata).result(timeout=10))

@@ -160,12 +160,6 @@ class MediaFacet(models.Model):
         return changed
 
 
-class MediaSummaryState(models.Model):
-    """One row: the MEDIA_SUMMARY_VERSION that stored summary columns and facets were computed with."""
-
-    version = models.PositiveIntegerField(default=0)
-
-
 class UserMediaArtwork(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

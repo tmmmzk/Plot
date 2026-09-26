@@ -7,7 +7,7 @@
 
 - `run_worker`는 60초(`PLOT_WORKER_POLL_SECONDS`)마다 공개 일정 갱신과 알림 발송을 차례로 실행하는 단일 루프다. `ReleaseScheduleError`만 잡기 때문에 알림 발송 중 예외가 나면 worker가 종료된다.
 - 작품 상세 정보는 상세 화면을 열 때만 다시 받는다(`needs_detail_enrichment`). 열지 않은 작품은 방영 중이어도 정보가 갱신되지 않는다.
-- 요약 컬럼과 facet(`MediaItem`의 분류·방영 상태·출시일 등, `MediaFacet`의 장르·제작사 등)은 목록 조회와 스마트 리스트 조건에 쓰인다. 원본(`metadata`·`primary_provider`·`media_type`)이 저장되면 `save()`가 그 작품만 다시 계산한다. 계산 코드가 바뀌면 기존 작품 전체를 다시 계산해야 하며, 지금은 `MEDIA_SUMMARY_VERSION`을 손으로 올리고 시작할 때 `sync_media_summary --if-outdated`로 처리한다.
+- 요약 컬럼과 facet(`MediaItem`의 분류·방영 상태·출시일 등, `MediaFacet`의 장르·제작사 등)은 목록 조회와 스마트 리스트 조건에 쓰인다. 원본(`metadata`·`primary_provider`·`media_type`)이 저장되면 `save()`가 그 작품만 다시 계산한다. 계산 코드가 바뀌면 기존 작품 전체를 다시 계산해야 하며, 이 작업 전에는 `MEDIA_SUMMARY_VERSION`을 손으로 올리고 `backend`가 시작할 때 `sync_media_summary --if-outdated`로 처리했다.
 
 ## 결정 사항
 
@@ -59,7 +59,7 @@
 ## 작업 순서
 
 - [x] worker 작업 목록 구조. 작업마다 실행 전에 못 쓰게 된 DB 연결을 정리한다(`close_old_connections`). 예외를 격리하면 worker가 재시작되지 않아, 끊긴 연결로 계속 실패할 수 있기 때문이다
-- [ ] 요약 재계산을 worker로 옮기고 버전 관리 제거. README와 스마트 리스트 계획의 결정 기록도 갱신한다
+- [x] 요약 재계산을 worker로 옮기고 버전 관리 제거(`apps/media/summary_sync.py`, 마이그레이션 `0031`). README와 스마트 리스트 계획의 결정 기록도 갱신했다
 - [ ] `save()` 우회 차단
 - [ ] 상태별 주기 조회 (이 브랜치의 마지막 단계로 붙인다)
 

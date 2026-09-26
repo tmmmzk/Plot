@@ -4,9 +4,6 @@ from typing import Any
 
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
-# Bump when derived_values() or the provider normalization it reads changes; the next start recomputes.
-MEDIA_SUMMARY_VERSION = 1
-
 SUMMARY_FIELDS = (
     "library_category",
     "media_status",
