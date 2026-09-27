@@ -73,6 +73,9 @@ test('조건 요약은 선택지 이름과 범위 표현을 사용한다', () =>
   assert.equal(rules.describeSmartListCondition({ field: 'release_status', values: ['ongoing'] }), '방영·연재 상태: 방영·연재 중');
   assert.equal(rules.describeSmartListCondition({ field: 'season', values: ['SPRING'] }), '방영 분기: 봄');
   assert.equal(rules.describeSmartListCondition({ field: 'duration', min: null, max: 30 }), '러닝타임: 30분 이하');
+  assert.equal(rules.describeSmartListCondition({ field: 'has_score', values: ['no'] }), '점수 기록: 없음');
+  assert.equal(rules.describeSmartListCondition({ field: 'has_notes', values: ['yes'] }), '메모: 있음');
+  assert.equal(rules.describeSmartListCondition({ field: 'progress', min: 50, max: null }), '진행률: 50% 이상');
 });
 
 test('개수 제한은 개수를 비우면 적용하지 않고, 1~500의 정수만 허용한다', () => {

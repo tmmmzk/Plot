@@ -5,14 +5,13 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Count, Exists, F, OuterRef, Q, Value
-from django.db.models.functions import Coalesce, NullIf
+from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Value, When
+from django.db.models.functions import Coalesce, Least, NullIf
 
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 from .tracking_state import MAX_REPEATS
 
 MAX_SMART_LIST_ITEMS = 500
-MAX_CONDITIONS = 20
 MAX_VALUES = 50
 MAX_VALUE_LENGTH = 160
 
@@ -25,6 +24,12 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
     "format": ("media__media_format", None),
     "source": ("media__source", None),
 }
+# field: what "yes" means. Picking both answers matches everything.
+PRESENCE_FIELDS: dict[str, Q] = {
+    "has_score": Q(score__isnull=False),
+    "has_notes": ~Q(notes=""),
+}
+PRESENCE_VALUES = ["yes", "no"]
 FACET_FIELDS = {
     "genre": MediaFacet.Kind.GENRE,
     "studio": MediaFacet.Kind.STUDIO,
@@ -36,12 +41,17 @@ RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
     "score": ("score", "number", Decimal(0), Decimal(10)),
     "release_year": ("media__release_year", "integer", 1, 9999),
     "repeats": ("repeats", "integer", 1, MAX_REPEATS),
+    "progress": ("progress_percent", "number", Decimal(0), Decimal(100)),
     "started_on": ("started_on", "date", None, None),
     "finished_on": ("finished_on", "date", None, None),
     "added_on": ("created_at__date", "date", None, None),
     "duration": ("media__duration_minutes", "integer", 1, 10_000),
     "average_score": ("media__average_score", "number", Decimal(0), Decimal(10)),
 }
+CONDITION_FIELDS = (*CHOICE_FIELDS, *PRESENCE_FIELDS, *FACET_FIELDS, *RANGE_FIELDS)
+# Each field can be used once, so rules never need more conditions than there are fields. The cap only
+# turns away oversized payloads before each condition is validated.
+MAX_CONDITIONS = len(CONDITION_FIELDS)
 SORT_ORDERS = {
     "recent": [F("updated_at").desc()],
     "title": [F("media__title").asc()],
@@ -89,13 +99,13 @@ def _condition(raw: Any) -> dict[str, Any]:
     field = raw.get("field")
     if not isinstance(field, str):
         raise SmartListRuleError("지원하지 않는 조건입니다")
-    if field in CHOICE_FIELDS or field in FACET_FIELDS:
+    if field in CHOICE_FIELDS or field in PRESENCE_FIELDS or field in FACET_FIELDS:
         values = raw.get("values")
         if not isinstance(values, list) or not values:
             raise SmartListRuleError("조건 값을 하나 이상 선택해 주세요")
         if len(values) > MAX_VALUES:
             raise SmartListRuleError(f"조건 값은 {MAX_VALUES}개까지 선택할 수 있습니다")
-        allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else None
+        allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else PRESENCE_VALUES if field in PRESENCE_FIELDS else None
         if any(not isinstance(value, str) for value in values):
             raise SmartListRuleError("조건 값이 올바르지 않습니다")
         # Stored values and facet keys are stripped, so padded values would never match.
@@ -195,6 +205,10 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
     field = condition["field"]
     if field in CHOICE_FIELDS:
         return Q(**{f"{CHOICE_FIELDS[field][0]}__in": condition["values"]})
+    if field in PRESENCE_FIELDS:
+        if len(condition["values"]) == len(PRESENCE_VALUES):
+            return Q()
+        return PRESENCE_FIELDS[field] if condition["values"] == ["yes"] else ~PRESENCE_FIELDS[field]
     if field in FACET_FIELDS:
         return Q(Exists(MediaFacet.objects.filter(
             media_id=OuterRef("media_id"),
@@ -216,7 +230,16 @@ def matching_entries(user, rules: dict[str, Any], order: str | None = None):
     Ordered by ``order``, the rules' sort unless given.
     """
     entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
-    if any(condition["field"] == "category" for condition in rules["conditions"]):
+    fields = {condition["field"] for condition in rules["conditions"]}
+    if "progress" in fields:
+        # Same as the library's progress sort: without a total, completed counts as done.
+        entries = entries.annotate(progress_percent=Case(
+            When(total__gt=0, then=Least(F("progress") * 100 / F("total"), Value(Decimal(100)))),
+            When(status=TrackingEntry.Status.COMPLETED, then=Value(Decimal(100))),
+            default=Value(Decimal(0)),
+            output_field=DecimalField(),
+        ))
+    if "category" in fields:
         entries = entries.annotate(effective_category=Coalesce(
             NullIf("library_category", Value("")),
             NullIf("media__library_category", Value("")),

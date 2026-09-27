@@ -13,7 +13,17 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, TrackingEntry
-from .smart_lists import SmartListRuleError, set_list_kind, smart_list_count, smart_list_media_ids, validate_rules
+from .smart_lists import (
+    CHOICE_FIELDS,
+    CONDITION_FIELDS,
+    PRESENCE_FIELDS,
+    RANGE_FIELDS,
+    SmartListRuleError,
+    set_list_kind,
+    smart_list_count,
+    smart_list_media_ids,
+    validate_rules,
+)
 
 
 def rules(*conditions, sort="recent", limit=None):
@@ -42,6 +52,20 @@ class SmartListRuleValidationTests(TestCase):
             ],
             "sort": "recent",
         })
+
+    def test_every_field_can_be_used_at_once(self):
+        def condition(field):
+            if field in RANGE_FIELDS:
+                return {"field": field, "min": "2026-01-01" if RANGE_FIELDS[field][1] == "date" else RANGE_FIELDS[field][2]}
+            if field in PRESENCE_FIELDS:
+                return {"field": field, "values": ["yes"]}
+            allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else None
+            return {"field": field, "values": [allowed[0] if allowed else "x"]}
+
+        every_field = [condition(field) for field in CONDITION_FIELDS]
+        self.assertEqual(len(validate_rules({"conditions": every_field})["conditions"]), len(CONDITION_FIELDS))
+        with self.assertRaises(SmartListRuleError):
+            validate_rules({"conditions": [*every_field, every_field[0]]})
 
     def test_limit_is_kept_only_when_set(self):
         self.assertEqual(validate_rules({"limit": {"count": 10, "by": "score"}})["limit"], {"count": 10, "by": "score"})
@@ -82,7 +106,6 @@ class SmartListRuleValidationTests(TestCase):
             {"conditions": [], "sort": {}},
             {"conditions": [{"field": []}]},
             {"conditions": [{"field": {"name": "status"}}]},
-            {"conditions": [{"field": "status", "values": ["planned"]}] * 21},
         ]
         for raw in invalid:
             with self.subTest(raw=raw), self.assertRaises(SmartListRuleError):
@@ -168,6 +191,38 @@ class SmartListMatchingTests(TestCase):
             # Five matching playthroughs, over the limit, but only two works.
             self.assertEqual(self.matched_titles(completed), ["A", "B"])
             self.assertEqual(smart_list_count(self.user, completed), 2)
+
+    def test_score_and_notes_presence(self):
+        self.entry("Scored with notes", score=8, notes="좋았다")
+        self.entry("Scored", score=6)
+        self.entry("Unscored with notes", notes="다시 보기")
+        self.entry("Bare")
+
+        def titles(field, *values):
+            return self.matched_titles(rules({"field": field, "values": list(values)}, sort="title"))
+
+        self.assertEqual(titles("has_score", "no"), ["Bare", "Unscored with notes"])
+        self.assertEqual(titles("has_score", "yes"), ["Scored", "Scored with notes"])
+        self.assertEqual(titles("has_notes", "yes"), ["Scored with notes", "Unscored with notes"])
+        self.assertEqual(titles("has_notes", "no"), ["Bare", "Scored"])
+        self.assertEqual(len(titles("has_notes", "no", "yes")), 4)
+        with self.assertRaises(SmartListRuleError):
+            validate_rules(rules({"field": "has_score", "values": ["maybe"]}))
+
+    def test_progress_percent_follows_the_library(self):
+        self.entry("Half", status="in_progress", progress=6, total=12)
+        self.entry("Almost", status="in_progress", progress=11, total=12)
+        self.entry("Done without total", status="completed")
+        self.entry("Started without total", status="in_progress", progress=3)
+
+        def titles(minimum=None, maximum=None):
+            return self.matched_titles(rules({"field": "progress", "min": minimum, "max": maximum}, sort="title"))
+
+        self.assertEqual(titles(minimum=50), ["Almost", "Done without total", "Half"])
+        self.assertEqual(titles(minimum=90), ["Almost", "Done without total"])
+        self.assertEqual(titles(maximum=50), ["Half", "Started without total"])
+        with self.assertRaises(SmartListRuleError):
+            validate_rules(rules({"field": "progress", "min": 101}))
 
     def test_limit_picks_by_its_order_and_shows_in_the_sort(self):
         self.entry("Zeta", score=9)

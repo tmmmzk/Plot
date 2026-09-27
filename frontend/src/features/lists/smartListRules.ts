@@ -43,6 +43,8 @@ type RangeDefinition = {
 };
 
 const seasonValues = ["WINTER", "SPRING", "SUMMER", "FALL"];
+/** Matches PRESENCE_VALUES in backend/apps/media/smart_lists.py. */
+const presenceOptions = [{ label: "있음", value: "yes" }, { label: "없음", value: "no" }];
 
 export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, ChoiceDefinition>
   & Record<SmartListOptionField, OptionsDefinition>
@@ -50,10 +52,13 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   & Record<SmartListDateRangeField, RangeDefinition & { input: "date" }> = {
   status: { kind: "choice", label: "상태", options: statusOrder.map((value) => ({ label: statusLabels[value], value })) },
   score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
+  has_score: { kind: "choice", label: "점수 기록", options: presenceOptions },
   finished_on: { kind: "range", label: "종료 날짜", input: "date" },
   started_on: { kind: "range", label: "시작 날짜", input: "date" },
   added_on: { kind: "range", label: "추가한 날짜", input: "date" },
   repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 10000, step: 1, unit: "회" },
+  progress: { kind: "range", label: "진행률", input: "number", min: 0, max: 100, step: 1, unit: "%" },
+  has_notes: { kind: "choice", label: "메모", options: presenceOptions },
   category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: "장르", control: "tokens" },
   release_status: {
@@ -79,7 +84,7 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
 };
 
 export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
-  { label: "내 기록", fields: ["status", "score", "finished_on", "started_on", "added_on", "repeats"] },
+  { label: "내 기록", fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
   { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "platform"] }
 ];
 
