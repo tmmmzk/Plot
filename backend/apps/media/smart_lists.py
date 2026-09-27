@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Value, When
+from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, Least, NullIf
 
 from .media_summary import MAX_COUNT
@@ -43,7 +43,8 @@ FACET_FIELDS = {
 RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
     "score": ("score", "number", Decimal(0), Decimal(10)),
     "release_year": ("media__release_year", "integer", 1, 9999),
-    "repeats": ("repeats", "integer", 1, MAX_REPEATS),
+    # Stored as "repeats"; compares the work's latest playthrough, the number shown as "N회차".
+    "repeats": ("latest_playthrough", "integer", 1, MAX_REPEATS),
     "progress": ("progress_percent", "number", Decimal(0), Decimal(100)),
     "started_on": ("started_on", "date", None, None),
     "finished_on": ("finished_on", "date", None, None),
@@ -243,6 +244,15 @@ def matching_entries(user, rules: dict[str, Any], order: str | None = None):
             When(status=TrackingEntry.Status.COMPLETED, then=Value(Decimal(100))),
             default=Value(Decimal(0)),
             output_field=DecimalField(),
+        ))
+    if "repeats" in fields:
+        # Per work, not per entry: otherwise "1회차 이하" would also match every rewatched work's first entry.
+        entries = entries.annotate(latest_playthrough=Subquery(
+            TrackingEntry.objects.filter(
+                user_id=OuterRef("user_id"),
+                media_id=OuterRef("media_id"),
+                season_number__isnull=True,
+            ).order_by("-playthrough").values("playthrough")[:1]
         ))
     if "category" in fields:
         entries = entries.annotate(effective_category=Coalesce(

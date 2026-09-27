@@ -247,6 +247,21 @@ class SmartListMatchingTests(TestCase):
         self.assertEqual(self.matched_titles(top_two), ["Other", "Rewatched"])
         self.assertEqual(smart_list_count(self.user, top_two), 2)
 
+    def test_playthrough_compares_the_works_latest_one(self):
+        rewatched = self.entry("Rewatched", status="completed", repeats=1)
+        second = self.entry("Rewatched", media=rewatched.media, status="in_progress", repeats=1)
+        self.entry("Once", status="completed", repeats=3)
+        self.assertEqual(second.playthrough, 2)
+
+        def titles(minimum=None, maximum=None, *extra):
+            return self.matched_titles(rules({"field": "repeats", "min": minimum, "max": maximum}, *extra, sort="title"))
+
+        # The legacy repeats column disagrees with the playthrough shown as "N회차"; the playthrough wins.
+        self.assertEqual(titles(2), ["Rewatched"])
+        self.assertEqual(titles(None, 1), ["Once"])
+        # Other conditions still look at one playthrough at a time.
+        self.assertEqual(titles(2, None, {"field": "status", "values": ["completed"]}), ["Rewatched"])
+
     def test_season_entries_are_not_listed(self):
         parent = self.entry("Series", "tv", status="in_progress")
         TrackingEntry.objects.create(

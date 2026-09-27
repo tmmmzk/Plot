@@ -73,12 +73,13 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
       { label: "취소", value: "cancelled" }
     ]
   },
-  format: { kind: "options", label: "포맷", control: "chips", optionLabel: (value) => mediaFormatLabels[value] ?? value },
+  // AniList films and TMDB movies share MOVIE, so the anime-only "극장판" would hide live-action films.
+  format: { kind: "options", label: "포맷", control: "chips", optionLabel: (value) => value === "MOVIE" ? "영화·극장판" : mediaFormatLabels[value] ?? value },
   source: { kind: "options", label: "원작", control: "chips", optionLabel: (value) => sourceLabels[value] ?? value },
   language: { kind: "options", label: "언어", control: "chips", optionLabel: formatLanguage },
   release_year: { kind: "range", label: "출시 연도", input: "number", min: 1, max: 9999, step: 1, unit: "년" },
   season: { kind: "choice", label: "방영 분기", options: seasonValues.map((value) => ({ label: getSeasonLabel(value), value })) },
-  duration: { kind: "range", label: "러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분" },
+  duration: { kind: "range", label: "편당 러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분" },
   episode_count: { kind: "range", label: "화수", input: "number", min: 1, max: 100000, step: 1, unit: "화" },
   page_count: { kind: "range", label: "페이지 수", input: "number", min: 1, max: 100000, step: 1, unit: "쪽" },
   average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },

@@ -586,6 +586,10 @@ select.formControl {
   min-width: 0;
 }
 
+.rangeInput.hasUnit {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+}
+
 .rangeInput > span {
   color: var(--muted);
   font-size: 14px;

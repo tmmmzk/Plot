@@ -83,6 +83,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       min={definition.min}
       step={definition.step}
       type={definition.input}
+      unit={definition.unit}
       value={{ min: condition.min, max: condition.max }}
       onChange={({ min, max }) => onChange({ ...condition, min, max })}
     />;
