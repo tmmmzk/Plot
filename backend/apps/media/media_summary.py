@@ -20,9 +20,14 @@ SUMMARY_FIELDS = (
     "source",
     "season",
     "average_score",
+    "language",
+    "episode_count",
+    "page_count",
     "detail_refresh_due_at",
 )
 MAX_FACET_LENGTH = 160
+# Episode and page counts above this come from bad provider data, not a real work.
+MAX_COUNT = 100_000
 # Providers whose details can be fetched again after the item was saved from a search result.
 DETAIL_PROVIDERS = {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}
 NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
@@ -128,6 +133,12 @@ def _labels(values: Any) -> list[str]:
     return [str(value).strip() for value in values] if isinstance(values, list) else []
 
 
+def _count(value: Any) -> int | None:
+    """An episode or page count, dropping values no real work has."""
+    number = first_int(value)
+    return number if number and 0 < number <= MAX_COUNT else None
+
+
 def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, Any]:
     duration = first_int(metadata.get("duration_minutes"))
     average = first_float(metadata.get("average_score"))
@@ -143,6 +154,9 @@ def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, An
         "source": str(metadata.get("source") or "").strip()[:40] if provider_key == "anilist" else "",
         "season": str(metadata.get("season") or "").strip().upper()[:10],
         "average_score": average if average is not None and 0 < average <= 10 else None,
+        "language": str(metadata.get("language") or "")[:3],
+        "episode_count": _count(metadata.get("episode_count")),
+        "page_count": _count(metadata.get("page_count")),
     }
 
 

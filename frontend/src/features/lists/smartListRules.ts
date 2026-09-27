@@ -1,3 +1,4 @@
+import { formatLanguage } from "../../lib/format";
 import { getSeasonLabel, mediaFormatLabels, mediaTypes, sourceLabels, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import type {
   SmartListChoiceCondition,
@@ -74,9 +75,12 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   },
   format: { kind: "options", label: "포맷", control: "chips", optionLabel: (value) => mediaFormatLabels[value] ?? value },
   source: { kind: "options", label: "원작", control: "chips", optionLabel: (value) => sourceLabels[value] ?? value },
+  language: { kind: "options", label: "언어", control: "chips", optionLabel: formatLanguage },
   release_year: { kind: "range", label: "출시 연도", input: "number", min: 1, max: 9999, step: 1, unit: "년" },
   season: { kind: "choice", label: "방영 분기", options: seasonValues.map((value) => ({ label: getSeasonLabel(value), value })) },
   duration: { kind: "range", label: "러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분" },
+  episode_count: { kind: "range", label: "화수", input: "number", min: 1, max: 100000, step: 1, unit: "화" },
+  page_count: { kind: "range", label: "페이지 수", input: "number", min: 1, max: 100000, step: 1, unit: "쪽" },
   average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
   studio: { kind: "options", label: "제작사", control: "tokens" },
   creator: { kind: "options", label: "제작자·저자", control: "tokens" },
@@ -86,7 +90,7 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
 
 export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
   { label: "내 기록", fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
-  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "publisher", "platform"] }
+  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "language", "release_year", "season", "duration", "episode_count", "page_count", "average_score", "studio", "creator", "publisher", "platform"] }
 ];
 
 /** Matches MAX_SMART_LIST_ITEMS in backend/apps/media/smart_lists.py. */

@@ -227,6 +227,7 @@ class SmartListOptionOut(Schema):
 class SmartListOptionsOut(Schema):
     format: list[SmartListOptionOut]
     source: list[SmartListOptionOut]
+    language: list[SmartListOptionOut]
     genre: list[SmartListOptionOut]
     studio: list[SmartListOptionOut]
     creator: list[SmartListOptionOut]

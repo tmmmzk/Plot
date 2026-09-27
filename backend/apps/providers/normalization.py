@@ -247,6 +247,30 @@ def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, Any
     return characters
 
 
+# Three-letter codes (Open Library uses MARC, the ISO 639-2 bibliographic set) for languages that also
+# have a two-letter ISO 639-1 code. Languages are stored as two-letter codes wherever one exists.
+TWO_LETTER_LANGUAGES = {
+    "ara": "ar", "bul": "bg", "cat": "ca", "ces": "cs", "chi": "zh", "cym": "cy", "cze": "cs", "dan": "da",
+    "deu": "de", "dut": "nl", "ell": "el", "eng": "en", "est": "et", "fas": "fa", "fin": "fi", "fra": "fr",
+    "fre": "fr", "ger": "de", "gle": "ga", "gre": "el", "heb": "he", "hin": "hi", "hrv": "hr", "hun": "hu",
+    "ice": "is", "ind": "id", "isl": "is", "ita": "it", "jpn": "ja", "kor": "ko", "lat": "la", "lav": "lv",
+    "lit": "lt", "may": "ms", "msa": "ms", "nld": "nl", "nor": "no", "per": "fa", "pol": "pl", "por": "pt",
+    "ron": "ro", "rum": "ro", "rus": "ru", "slk": "sk", "slo": "sk", "slv": "sl", "spa": "es", "srp": "sr",
+    "swe": "sv", "tgl": "tl", "tha": "th", "tur": "tr", "ukr": "uk", "vie": "vi", "wel": "cy", "zho": "zh",
+}
+# TMDB's own codes: "cn" is Cantonese and "xx" means no spoken language.
+TMDB_LANGUAGES = {"cn": "yue", "xx": ""}
+
+
+def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> str:
+    """One code per language across providers: ISO 639-1 where it exists, else the three-letter code."""
+    code = str(value or "").strip().lower()
+    if provider_codes and code in provider_codes:
+        return provider_codes[code]
+    code = TWO_LETTER_LANGUAGES.get(code, code)
+    return code if re.fullmatch(r"[a-z]{2,3}", code) else ""
+
+
 def _open_library_language(edition: dict[str, Any]) -> str:
     languages = edition.get("languages") if isinstance(edition.get("languages"), list) else []
     if not languages or not isinstance(languages[0], dict):
@@ -375,7 +399,7 @@ def normalize_metadata(
         "creators": string_list(metadata.get("creators")),
         "publishers": string_list(metadata.get("publishers")),
         "platforms": string_list(metadata.get("platforms")),
-        "language": str(metadata.get("language") or ""),
+        "language": language_code(metadata.get("language"), TMDB_LANGUAGES if provider_key == "tmdb" else None),
         "isbn": str(metadata.get("isbn") or ""),
         "episode_count": first_int(metadata.get("episode_count")),
         "chapter_count": first_int(metadata.get("chapter_count")),
@@ -435,7 +459,7 @@ def normalize_metadata(
             end_date=fuzzy_date(raw.get("last_air_date")) or normalized["end_date"],
             creators=creators or normalized["creators"],
             episode_count=first_int(raw.get("number_of_episodes"), normalized["episode_count"]),
-            language=str(raw.get("original_language") or normalized["language"]),
+            language=language_code(raw.get("original_language"), TMDB_LANGUAGES) or normalized["language"],
         )
     elif provider_key == "open-library":
         work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
@@ -452,7 +476,7 @@ def normalize_metadata(
             media_format=str(edition.get("physical_format") or normalized["media_format"]),
             creators=string_list(raw.get("author_name")) or normalized["creators"],
             publishers=publishers,
-            language=_open_library_language(edition) or normalized["language"],
+            language=language_code(_open_library_language(edition)) or normalized["language"],
             isbn=str(isbn_values[0] if isinstance(isbn_values, list) and isbn_values else isbn_values or normalized["isbn"]),
             release_date=fuzzy_date(edition.get("publish_date") or work.get("first_publish_date") or raw.get("first_publish_year")) or normalized["release_date"],
             page_count=first_int(edition.get("number_of_pages"), raw.get("number_of_pages_median"), raw.get("number_of_pages"), normalized["page_count"]),

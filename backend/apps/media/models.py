@@ -95,6 +95,10 @@ class MediaItem(models.Model):
     source = models.CharField(max_length=40, blank=True)
     season = models.CharField(max_length=10, blank=True)
     average_score = models.FloatField(null=True, blank=True)
+    # ISO 639-1 where the language has one (apps.providers.normalization.language_code).
+    language = models.CharField(max_length=3, blank=True)
+    episode_count = models.PositiveIntegerField(null=True, blank=True)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
     # When the worker should fetch the provider details again (null: never).
     detail_refresh_due_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

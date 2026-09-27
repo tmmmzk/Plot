@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
-const rules = loadSource('src/features/lists/smartListRules.ts', {}, { '../../lib/mediaDefinitions': definitions });
+const format = loadSource('src/lib/format.ts', { Intl });
+const rules = loadSource('src/features/lists/smartListRules.ts', {}, { '../../lib/mediaDefinitions': definitions, '../../lib/format': format });
 
 test('스마트 리스트 조건은 입력 문자열을 API 값으로 바꾸고 빈 경계는 null로 보낸다', () => {
   const normalized = rules.normalizeSmartListRules({
@@ -98,4 +99,15 @@ test('개수 제한은 개수를 비우면 적용하지 않고, 1~500의 정수�
   assert.deepEqual(JSON.parse(JSON.stringify(rules.normalizeSmartListRules(rules.smartListRulesDraft(saved)))), saved);
   assert.equal(rules.smartListRulesDraft({ sort: 'recent', conditions: [] }).limit, null);
   assert.equal(rules.describeSmartListLimit({ count: 10, by: 'score' }), '개수 제한: 내 점수 높은 순 10개');
+});
+
+test('언어는 저장된 코드를 한국어 이름으로 보여 주고, 모르는 코드는 그대로 둔다', () => {
+  assert.equal(format.formatLanguage('en'), '영어');
+  assert.equal(format.formatLanguage('ja'), '일본어');
+  assert.equal(format.formatLanguage('yue'), '광둥어');
+  assert.equal(format.formatLanguage('qqq'), 'qqq');
+  assert.equal(format.formatLanguage(''), '');
+  assert.equal(rules.describeSmartListCondition({ field: 'language', values: ['ko', 'en'] }), '언어: 한국어, 영어');
+  assert.equal(rules.describeSmartListCondition({ field: 'page_count', min: 300, max: null }), '페이지 수: 300쪽 이상');
+  assert.equal(rules.describeSmartListCondition({ field: 'episode_count', min: null, max: 13 }), '화수: 13화 이하');
 });

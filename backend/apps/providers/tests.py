@@ -187,6 +187,19 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
         self.assertEqual(normalized["characters"][0]["episode_count"], 8)
 
+    def test_languages_share_one_code_across_providers(self):
+        def tmdb(code):
+            return normalize_metadata("tmdb", "movie", {"original_language": code})["language"]
+
+        def open_library(code):
+            return normalize_metadata("open-library", "book", {"_edition": {"languages": [{"key": f"/languages/{code}"}]}})["language"]
+
+        self.assertEqual([tmdb("ja"), tmdb("KO"), tmdb("cn"), tmdb("xx")], ["ja", "ko", "yue", ""])
+        self.assertEqual([open_library("eng"), open_library("kor"), open_library("fre"), open_library("haw")], ["en", "ko", "fr", "haw"])
+        # Copies saved before codes were unified read the same way.
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "ja")
+        self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
+
     def test_open_library_ignores_the_publishers_of_every_edition(self):
         search_result = {"author_name": ["Author"], "publisher": ["Penguin", "Gallimard", "Mondadori"]}
         self.assertEqual(normalize_metadata("open-library", "book", search_result)["publishers"], [])

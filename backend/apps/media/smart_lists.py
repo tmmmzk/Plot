@@ -8,6 +8,7 @@ from typing import Any
 from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce, Least, NullIf
 
+from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 from .tracking_state import MAX_REPEATS
 
@@ -23,6 +24,7 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
     "season": ("media__season", ["WINTER", "SPRING", "SUMMER", "FALL"]),
     "format": ("media__media_format", None),
     "source": ("media__source", None),
+    "language": ("media__language", None),
 }
 # field: what "yes" means. Picking both answers matches everything.
 PRESENCE_FIELDS: dict[str, Q] = {
@@ -47,6 +49,8 @@ RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
     "finished_on": ("finished_on", "date", None, None),
     "added_on": ("created_at__date", "date", None, None),
     "duration": ("media__duration_minutes", "integer", 1, 10_000),
+    "episode_count": ("media__episode_count", "integer", 1, MAX_COUNT),
+    "page_count": ("media__page_count", "integer", 1, MAX_COUNT),
     "average_score": ("media__average_score", "number", Decimal(0), Decimal(10)),
 }
 CONDITION_FIELDS = (*CHOICE_FIELDS, *PRESENCE_FIELDS, *FACET_FIELDS, *RANGE_FIELDS)

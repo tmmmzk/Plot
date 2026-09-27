@@ -286,12 +286,15 @@ class SmartListMediaConditionTests(TestCase):
             "duration": 24,
             "averageScore": 86,
             "studios": {"nodes": [{"name": "MAPPA"}]},
+            "episodes": 12,
         })
         self.show = self.add("tmdb", "2", "tv", {
             "genres": [{"name": "Sci-Fi & Fantasy"}, {"name": "드라마"}],
             "status": "Returning Series",
             "episode_run_time": [50],
             "vote_average": 7.2,
+            "original_language": "en",
+            "number_of_episodes": 40,
         })
         self.game = self.add("igdb", "3", "game", {
             "genres": [{"name": "Shooter"}],
@@ -345,6 +348,14 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(self.titles({"field": "platform", "values": ["PlayStation 5"]}), ["igdb"])
         self.assertEqual(self.titles({"field": "publisher", "values": ["Sony Interactive Entertainment"]}), ["igdb"])
         self.assertEqual(self.titles({"field": "studio", "values": ["MAPPA"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
+
+    def test_language_and_episode_and_page_counts(self):
+        self.add("yes24", "4", "book", {"pages": "320", "publisher": "민음사"})
+        self.assertEqual(self.titles({"field": "language", "values": ["en"]}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "episode_count", "max": 13}), ["anilist"])
+        self.assertEqual(self.titles({"field": "episode_count", "min": 13}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "page_count", "min": 300}), ["yes24"])
+        self.assertEqual(self.client.get("/api/media/lists/smart-options").json()["language"], [{"value": "en", "count": 1}])
 
     def test_options_list_library_values_with_counts(self):
         other = get_user_model().objects.create_user(username="smart-media-other")
