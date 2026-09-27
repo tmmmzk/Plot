@@ -136,12 +136,17 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
     || backdropUpdate.kind === "focus"
     || backdropUpdate.kind === "keep" && item.has_custom_backdrop;
   const changed = posterUpdate.kind !== "keep" || backdropUpdate.kind !== "keep";
-  // A file picked for cropping or placing counts before it is applied, like a moved position.
+  // Unlike `changed`, closing also loses input not applied yet: a file being cropped or placed, or a
+  // moved position.
+  const posterUnsaved = posterUpdate.kind !== "keep"
+    || (stage.kind === "crop" && stage.target.kind === "poster");
+  const backdropUnsaved = backdropUpdate.kind !== "keep"
+    || (stage.kind === "crop" && stage.target.kind === "backdrop")
+    || Boolean(focusTarget?.file)
+    || focusDraft.moved;
   const unsavedLabels = [
-    (posterUpdate.kind !== "keep" || stage.kind === "crop" && stage.target.kind === "poster") && artworkConfig.poster.label,
-    (backdropUpdate.kind !== "keep"
-      || stage.kind === "crop" && stage.target.kind === "backdrop"
-      || Boolean(focusTarget?.file) || focusDraft.moved) && artworkConfig.backdrop.label
+    posterUnsaved && artworkConfig.poster.label,
+    backdropUnsaved && artworkConfig.backdrop.label
   ].filter(Boolean);
   const busy = cropProcessing || saveMutation.isPending;
   const title = stage.kind === "focus"
@@ -151,7 +156,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
   return (
     <DialogFrame
       closeDisabled={busy}
-      dirty={unsavedLabels.length > 0}
+      dirty={posterUnsaved || backdropUnsaved}
       discardDescription={`${unsavedLabels.join("·")} 변경은 저장되지 않습니다.`}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
