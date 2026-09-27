@@ -117,55 +117,38 @@ test('언어는 저장된 코드를 한국어 이름으로 보여 주고, 모르
   assert.equal(rules.describeSmartListCondition({ field: 'episode_count', min: null, max: 13 }), '화수: 13화 이하');
 });
 
-test('스마트 리스트 조건 정의는 서버 규칙과 필드·값·범위·상한이 같다', () => {
-  const read = (file) => fs.readFileSync(path.join(__dirname, '../../backend/apps', file), 'utf8');
-  const server = read('media/smart_lists.py');
-  const block = (name) => server.slice(server.indexOf(`\n${name}`), server.indexOf('\n}', server.indexOf(`\n${name}`)));
-  const keysOf = (name) => [...block(name).matchAll(/^ {4}"(\w+)":/gm)].map((match) => match[1]);
-  const constant = (source, name) => Number(source.match(new RegExp(`^${name} = ([\\d_]+)$`, 'm'))[1].replace(/_/g, ''));
-  const numbers = {
-    MAX_REPEATS: constant(read('media/tracking_state.py'), 'MAX_REPEATS'),
-    MAX_COUNT: constant(read('media/media_summary.py'), 'MAX_COUNT')
-  };
-  const bound = (expression) => expression === 'None' ? undefined : numbers[expression] ?? Number(expression.replace(/^Decimal\((\d+)\)$/, '$1').replace(/_/g, ''));
-  const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+test('스마트 리스트 조건 정의는 서버 규칙(smart_list_contract.json)과 맞는다', () => {
+  // Written by the backend and kept current by its tests, so this reads plain data instead of Python.
+  const contract = JSON.parse(fs.readFileSync(path.join(__dirname, '../../backend/apps/media/smart_list_contract.json'), 'utf8'));
   // Values made inside the loaded module belong to another realm, so compare plain copies.
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const definitions = plain(rules.smartListFieldDefinitions);
+  const serverFields = Object.keys(contract.fields).sort();
 
-  const choiceKeys = keysOf('CHOICE_FIELDS');
-  const presenceKeys = keysOf('PRESENCE_FIELDS');
-  const facetKeys = keysOf('FACET_FIELDS');
-  const ranges = [...block('RANGE_FIELDS').matchAll(/^ {4}"(\w+)": \("[^"]+", "(\w+)", (.+?), (.+)\),$/gm)];
-  const serverFields = [...choiceKeys, ...presenceKeys, ...facetKeys, ...ranges.map((match) => match[1])];
-  assert.deepEqual(Object.keys(definitions).sort(), [...serverFields].sort());
+  assert.deepEqual(Object.keys(definitions).sort(), serverFields);
   // Every field is offered exactly once in the add menu.
-  assert.deepEqual(plain(rules.smartListFieldGroups).flatMap((group) => group.fields).sort(), [...serverFields].sort());
-
-  for (const line of block('CHOICE_FIELDS').split('\n').filter((row) => /^ {4}"/.test(row))) {
-    const [field, , ...allowed] = quoted(line);
-    const fixed = !line.includes('None)');
-    assert.equal(definitions[field].kind, fixed ? 'choice' : 'options', field);
-    // Values spelled out on the server must be the ones offered; enum-backed ones are checked by the API tests.
-    if (fixed && allowed.length) assert.deepEqual(definitions[field].options.map((option) => option.value).sort(), allowed.sort(), field);
-  }
-  const presenceValues = quoted(server.match(/^PRESENCE_VALUES = (.+)$/m)[1]);
-  for (const field of presenceKeys) assert.deepEqual(definitions[field].options.map((option) => option.value), presenceValues, field);
-  for (const field of facetKeys) assert.equal(definitions[field].kind, 'options', field);
-  for (const [, field, kind, lower, upper] of ranges) {
+  assert.deepEqual(plain(rules.smartListFieldGroups).flatMap((group) => group.fields).sort(), serverFields);
+  for (const [field, server] of Object.entries(contract.fields)) {
     const definition = definitions[field];
-    assert.equal(definition.kind, 'range', field);
-    assert.equal(definition.input, kind === 'date' ? 'date' : 'number', field);
-    assert.deepEqual([definition.min, definition.max], [bound(lower), bound(upper)], field);
-    if (kind === 'integer') assert.equal(definition.step, 1, field);
+    assert.equal(definition.kind, server.kind, field);
+    if (server.kind === 'choice') {
+      // The editor may offer fewer values than the server takes, never one it would reject.
+      const offered = definition.options.map((option) => option.value);
+      assert.deepEqual(offered.filter((value) => !server.values.includes(value)), [], field);
+    }
+    if (server.kind === 'range') {
+      assert.equal(definition.input, server.input === 'date' ? 'date' : 'number', field);
+      assert.deepEqual([definition.min ?? null, definition.max ?? null], [server.min, server.max], field);
+      if (server.input === 'integer') assert.equal(definition.step, 1, field);
+    }
   }
 
-  assert.equal(rules.MAX_SMART_LIST_VALUES, constant(server, 'MAX_VALUES'));
-  assert.equal(rules.MAX_SMART_LIST_LIMIT, constant(server, 'MAX_SMART_LIST_ITEMS'));
-  assert.deepEqual(plain(rules.smartListLimitOrderOptions).map((option) => option.value), quoted(server.match(/^LIMIT_ORDERS = (.+)$/m)[1]));
-  assert.deepEqual(plain(rules.smartListSortOptions).map((option) => option.value).sort(), keysOf('SORT_ORDERS').sort());
-  assert.deepEqual(plain(rules.smartListDatePeriodOptions).map((option) => option.value).filter(Boolean), quoted(server.match(/^DATE_PERIODS = (.+)$/m)[1]));
-  assert.equal(rules.MAX_SMART_LIST_PERIOD_DAYS, constant(server, 'MAX_PERIOD_DAYS'));
+  assert.equal(rules.MAX_SMART_LIST_VALUES, contract.max_values);
+  assert.equal(rules.MAX_SMART_LIST_LIMIT, contract.max_items);
+  assert.deepEqual(plain(rules.smartListSortOptions).map((option) => option.value).sort(), contract.sorts);
+  assert.deepEqual(plain(rules.smartListLimitOrderOptions).map((option) => option.value), contract.limit_orders);
+  assert.deepEqual(plain(rules.smartListDatePeriodOptions).map((option) => option.value).filter(Boolean), contract.date_periods);
+  assert.equal(rules.MAX_SMART_LIST_PERIOD_DAYS, contract.max_period_days);
 });
 
 test('날짜 조건은 오늘 기준 기간을 쓸 수 있고, 며칠 기간은 일수가 있어야 적용된다', () => {

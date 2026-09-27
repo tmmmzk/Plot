@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, Least, NullIf
 from django.utils import timezone
 
@@ -70,10 +70,16 @@ CONDITION_FIELDS = (*CHOICE_FIELDS, *PRESENCE_FIELDS, *FACET_FIELDS, *RANGE_FIEL
 # Each field can be used once, so rules never need more conditions than there are fields. The cap only
 # turns away oversized payloads before each condition is validated.
 MAX_CONDITIONS = len(CONDITION_FIELDS)
+# Within a year, newer release dates first. Only ISO-shaped dates are compared: a year alone or free text
+# ("Sep 24, 2019" from Open Library) would sort above real dates, so those come after the dated works.
+RELEASE_DATE = Case(
+    When(media__release_date__regex=r"^\d{4}-\d{2}(-\d{2})?$", then=F("media__release_date")),
+    output_field=CharField(),
+)
 SORT_ORDERS = {
     "recent": [F("updated_at").desc()],
     "title": [F("media__title").asc()],
-    "release": [F("media__release_year").desc(nulls_last=True)],
+    "release": [F("media__release_year").desc(nulls_last=True), RELEASE_DATE.desc(nulls_last=True)],
     "finished": [F("finished_on").desc(nulls_last=True)],
     "score": [F("score").desc(nulls_last=True)],
     "added": [F("created_at").desc()],
@@ -354,6 +360,34 @@ def smart_list_preview(user, rules: dict[str, Any]) -> dict[str, int]:
     """Matching work counts before and after the result limit."""
     total = matching_entries(user, rules).values("media_id").distinct().count()
     return {"count": min(total, smart_list_cap(rules)), "total": total}
+
+
+def _json_number(value: Any) -> Any:
+    return int(value) if isinstance(value, Decimal) and value == value.to_integral_value() else value
+
+
+def smart_list_contract() -> dict[str, Any]:
+    """What the rule editor must agree on with the server, as plain data.
+
+    Saved in smart_list_contract.json so the frontend tests can compare their field definitions with
+    it without reading this module; a backend test keeps the file current.
+    """
+    fields: dict[str, dict[str, Any]] = {}
+    for field, (_, allowed) in CHOICE_FIELDS.items():
+        fields[field] = {"kind": "options"} if allowed is None else {"kind": "choice", "values": sorted(allowed)}
+    fields.update({field: {"kind": "choice", "values": sorted(PRESENCE_VALUES)} for field in PRESENCE_FIELDS})
+    fields.update({field: {"kind": "options"} for field in FACET_FIELDS})
+    for field, (_, kind, lower, upper) in RANGE_FIELDS.items():
+        fields[field] = {"kind": "range", "input": kind, "min": _json_number(lower), "max": _json_number(upper)}
+    return {
+        "fields": fields,
+        "max_values": MAX_VALUES,
+        "max_items": MAX_SMART_LIST_ITEMS,
+        "sorts": sorted(SORT_ORDERS),
+        "limit_orders": list(LIMIT_ORDERS),
+        "date_periods": list(DATE_PERIODS),
+        "max_period_days": MAX_PERIOD_DAYS,
+    }
 
 
 def smart_list_options(user) -> dict[str, list[dict[str, Any]]]:

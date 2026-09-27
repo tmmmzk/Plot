@@ -1,11 +1,13 @@
 import json
+import os
 import uuid
 from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -20,6 +22,7 @@ from .smart_lists import (
     RANGE_FIELDS,
     SmartListRuleError,
     period_bounds,
+    smart_list_contract,
     set_list_kind,
     smart_list_media_ids,
     smart_list_preview,
@@ -32,6 +35,21 @@ def rules(*conditions, sort="recent", limit=None):
     if limit is not None:
         rule_set["limit"] = limit
     return rule_set
+
+
+CONTRACT_PATH = Path(__file__).with_name("smart_list_contract.json")
+
+
+class SmartListContractTests(SimpleTestCase):
+    def test_contract_file_matches_the_rules(self):
+        contract = smart_list_contract()
+        if os.environ.get("UPDATE_SMART_LIST_CONTRACT"):
+            CONTRACT_PATH.write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        self.assertEqual(
+            json.loads(CONTRACT_PATH.read_text(encoding="utf-8")),
+            contract,
+            "smart_list_contract.json is stale; rerun this test with UPDATE_SMART_LIST_CONTRACT=1",
+        )
 
 
 class SmartListRuleValidationTests(TestCase):
@@ -272,6 +290,19 @@ class SmartListMatchingTests(TestCase):
         self.assertEqual(self.matched_titles({**top_two, "sort": "score"}), ["Zeta", "Alpha"])
         self.assertEqual(sorted(self.matched_titles({**top_two, "sort": "added"})), ["Alpha", "Zeta"])
 
+    def test_newest_release_compares_dates_within_a_year(self):
+        for title, release_date in [("A January", "2026-01-10"), ("Z September", "2026-09-01"), ("M April", "2026-04"),
+                                    ("B Year only", "2026"), ("C Free text", "Sep 24, 2026"), ("Older", "2025-12-31")]:
+            media = MediaItem.objects.create(media_type="movie", title=title, release_year=int(release_date[-4:] if "," in release_date else release_date[:4]))
+            MediaItem.objects.filter(pk=media.pk).update(release_date=release_date)
+            self.entry(title, media=media)
+
+        self.assertEqual(self.matched_titles(rules(sort="release")), [
+            "Z September", "M April", "A January", "B Year only", "C Free text", "Older",
+        ])
+        newest = validate_rules(rules(sort="title", limit={"count": 1, "by": "release"}))
+        self.assertEqual(self.matched_titles(newest), ["Z September"])
+
     def test_limit_counts_media_not_playthroughs(self):
         rewatched = self.entry("Rewatched", score=9)
         self.entry("Rewatched", media=rewatched.media, score=8)
@@ -503,7 +534,7 @@ class SmartListApiTests(TestCase):
         created = self.send("post", "/api/media/lists", {"title": "완료한 작품", "kind": "smart"})
         self.assertEqual(created.status_code, 200, created.content)
         self.assertEqual(created.json()["rules"], rules())
-        response = self.send("put", f"/api/media/lists/{created.json()['id']}/rules", {"rules": rule_set or self.completed})
+        response = self.send("patch", f"/api/media/lists/{created.json()['id']}/rules", {"rules": rule_set or self.completed})
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
@@ -528,16 +559,32 @@ class SmartListApiTests(TestCase):
         created = self.create_smart()
         MediaList.objects.filter(pk=created["id"]).update(title="다른 탭에서 바꾼 제목")
         planned = rules({"field": "status", "values": ["planned"]})
-        response = self.send("put", f"/api/media/lists/{created['id']}/rules", {"rules": planned})
+        response = self.send("patch", f"/api/media/lists/{created['id']}/rules", {"rules": planned})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["title"], "다른 탭에서 바꾼 제목")
         self.assertEqual([item["title"] for item in response.json()["items"]], ["Later"])
 
         self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}", {"title": "계획", "kind": "manual"}).status_code, 400)
         invalid = {"rules": {"conditions": [{"field": "status", "values": []}]}}
-        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
+        self.assertEqual(self.send("patch", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
         manual = self.send("post", "/api/media/lists", {"title": "수동"}).json()
-        self.assertEqual(self.send("put", f"/api/media/lists/{manual['id']}/rules", {"rules": planned}).status_code, 400)
+        self.assertEqual(self.send("patch", f"/api/media/lists/{manual['id']}/rules", {"rules": planned}).status_code, 400)
+
+    def test_rules_update_changes_only_the_parts_sent(self):
+        list_id = self.create_smart(rules(
+            {"field": "status", "values": ["completed"]}, limit={"count": 10, "by": "score"},
+        ))["id"]
+
+        def patch(part):
+            response = self.send("patch", f"/api/media/lists/{list_id}/rules", {"rules": part})
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()["rules"]
+
+        # A tab that only knows the old rules can still change the sort without undoing them.
+        self.assertEqual(patch({"sort": "title"}), rules(
+            {"field": "status", "values": ["completed"]}, sort="title", limit={"count": 10, "by": "score"},
+        ))
+        self.assertEqual(patch({"conditions": [], "limit": None}), rules(sort="title"))
 
     def test_items_and_sharing_are_rejected(self):
         list_id = self.create_smart()["id"]

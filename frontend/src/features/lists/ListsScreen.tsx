@@ -17,7 +17,7 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
-import type { MediaList, MediaListKind, MediaListWrite, SmartListRules, SmartListSort } from "../../types/lists";
+import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
@@ -28,10 +28,6 @@ import { ListShareDialog } from "./ListShareDialog";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
-// Rule and sort saves each send the whole rules, so they run one at a time in the order made.
-const rulesMutationScope = { id: "smart-list-rules" };
-// The dialog edits the conditions and the limit, and leaves no limit as a missing key.
-type SmartListRulesChange = Pick<SmartListRules, "conditions" | "limit"> | { sort: SmartListSort };
 type ListDialog =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
@@ -101,24 +97,20 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
     }
   });
-  // Each save changes only its own part and merges it into the rules as saved when it runs, so a
-  // queued save builds on the one before it, whether that one succeeded or failed.
-  const saveRules = async ({ change, listId }: { change: SmartListRulesChange; listId: number }) => {
-    const saved = queryClient.getQueryData<MediaList>(queryKeys.lists.detail(listId))?.rules;
-    if (!saved) throw new Error("리스트를 다시 불러온 뒤 저장해 주세요");
-    return updateSmartListRules(listId, { ...saved, ...change });
-  };
+  // Saves send only what they change and the server merges it. Saves for one list still run in the
+  // order made, so quick sort changes land as picked; other lists do not wait on them.
+  const rulesScope = { id: `smart-list-rules:${listId}` };
   const rulesMutation = useMutation({
-    mutationFn: saveRules,
-    scope: rulesMutationScope,
+    mutationFn: ({ change, listId }: { change: SmartListRulesPatch; listId: number }) => updateSmartListRules(listId, change),
+    scope: rulesScope,
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated, false);
       showToast("조건을 저장했습니다");
     }
   });
   const sortMutation = useMutation({
-    mutationFn: ({ listId, sort }: { listId: number; sort: SmartListSort }) => saveRules({ change: { sort }, listId }),
-    scope: rulesMutationScope,
+    mutationFn: ({ listId, sort }: { listId: number; sort: SmartListSort }) => updateSmartListRules(listId, { sort }),
+    scope: rulesScope,
     onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
     onError: (error) => showToast(error.message || "정렬을 저장하지 못했습니다", "error")
   });
@@ -232,7 +224,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       initialRules={selectedList.rules}
       pending={rulesMutation.isPending}
       onClose={closeDialog}
-      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit }, listId: selectedList.id }, { onSuccess: closeDialog })}
+      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit ?? null }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;

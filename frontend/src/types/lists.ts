@@ -23,6 +23,8 @@ export type SmartListLimitOrder = "score" | "finished" | "added" | "release" | "
 export type SmartListLimit = { count: number; by: SmartListLimitOrder };
 /** `limit` is left out when the list holds every match. */
 export type SmartListRules = { conditions: SmartListCondition[]; sort: SmartListSort; limit?: SmartListLimit };
+/** Parts of the rules to change; `limit: null` removes the limit. */
+export type SmartListRulesPatch = Partial<Pick<SmartListRules, "conditions" | "sort">> & { limit?: SmartListLimit | null };
 /** `total` counts matches before the limit and the list cap. */
 export type SmartListPreview = { count: number; total: number };
 export type SmartListOptions = Record<SmartListOptionField, Array<{ value: string; count: number }>>;
