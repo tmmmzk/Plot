@@ -80,7 +80,8 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
     mutationFn: ({ userId, patch }: { userId: number; patch: ManagedUserUpdate }) => updateManagedUser(userId, patch),
     onSuccess: (updated) => {
       queryClient.setQueryData<ManagedUser[]>(queryKeys.managedUsers, (users) => sortManagedUsers((users ?? []).map((user) => user.id === updated.id ? updated : user)));
-      setSelectedUser(null);
+      // The dialog decides whether to close: another step may still hold unsaved input.
+      setSelectedUser((current) => current?.id === updated.id ? updated : current);
       showToast(`${updated.username} 계정 설정을 변경했습니다`);
     }
   });
@@ -92,7 +93,6 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
       resetSecurity: boolean;
     }) => resetManagedUserPassword(userId, currentPassword, newPassword, resetSecurity),
     onSuccess: (result) => {
-      setSelectedUser(null);
       showToast(result.security_reset ? "비밀번호와 추가 인증 수단을 재설정했습니다" : "비밀번호를 재설정했습니다");
     }
   });
@@ -169,13 +169,13 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
           updatePending={updateMutation.isPending}
           onClose={() => setSelectedUser(null)}
           onOpenPassword={() => passwordMutation.reset()}
-          onResetPassword={(currentPassword, newPassword, resetSecurity) => passwordMutation.mutate({
+          onResetPassword={(currentPassword, newPassword, resetSecurity, onDone) => passwordMutation.mutate({
             userId: selectedUser.id,
             currentPassword,
             newPassword,
             resetSecurity
-          })}
-          onUpdate={(patch) => updateMutation.mutate({ userId: selectedUser.id, patch })}
+          }, { onSuccess: onDone })}
+          onUpdate={(patch, onDone) => updateMutation.mutate({ userId: selectedUser.id, patch }, { onSuccess: onDone })}
         />
       )}</DialogPresence>
     </div>
@@ -257,7 +257,8 @@ function ManagedUserCreateDialog({
   );
 }
 
-function ManagedUserDialog({
+/** Both steps keep their input until saved; saving one step closes only when the other has none. */
+export function ManagedUserDialog({
   currentUser,
   onClose,
   onOpenPassword,
@@ -272,8 +273,10 @@ function ManagedUserDialog({
   currentUser: User;
   onClose: () => void;
   onOpenPassword: () => void;
-  onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean) => void;
-  onUpdate: (patch: ManagedUserUpdate) => void;
+  /** `onDone` runs after the reset succeeds. */
+  onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean, onDone: () => void) => void;
+  /** `onDone` runs after the update succeeds and `target` holds the saved account. */
+  onUpdate: (patch: ManagedUserUpdate, onDone: () => void) => void;
   passwordError: string;
   passwordPending: boolean;
   target: ManagedUser;
@@ -286,12 +289,24 @@ function ManagedUserDialog({
     role: target.role === "admin" ? "admin" : "user",
     active: target.is_active
   }));
-  const [password, setPassword] = useState<ManagedUserPasswordDraft>({ newPassword: "", confirmation: "", resetSecurity: false });
+  const [password, setPassword] = useState<ManagedUserPasswordDraft>(emptyPasswordDraft);
   const accountChanges = managedUserAccountChanges(currentUser, target, account);
-  const unsaved = [
-    (accountChanges.role || accountChanges.active) && "계정 설정",
-    (password.newPassword || password.confirmation || password.resetSecurity) && "비밀번호 재설정"
-  ].filter(Boolean);
+  const accountUnsaved = accountChanges.role || accountChanges.active;
+  const passwordUnsaved = Boolean(password.newPassword || password.confirmation || password.resetSecurity);
+  const unsaved = [accountUnsaved && "계정 설정", passwordUnsaved && "비밀번호 재설정"].filter(Boolean);
+
+  // After one step saves, show the other step if it still holds input instead of dropping it.
+  const continueOrClose = (otherView: "manage" | "password", otherUnsaved: boolean) => {
+    if (otherUnsaved) setView(otherView);
+    else onClose();
+  };
+  const updateAccount = (patch: ManagedUserUpdate) => onUpdate(patch, () => continueOrClose("password", passwordUnsaved));
+  const resetPassword = (currentPassword: string, newPassword: string, resetSecurity: boolean) => {
+    onResetPassword(currentPassword, newPassword, resetSecurity, () => {
+      setPassword(emptyPasswordDraft);
+      continueOrClose("manage", accountUnsaved);
+    });
+  };
 
   const openPassword = () => {
     onOpenPassword();
@@ -321,7 +336,7 @@ function ManagedUserDialog({
             currentUser={currentUser}
             setAccount={setAccount}
             onOpenPassword={openPassword}
-            onUpdate={onUpdate}
+            onUpdate={updateAccount}
             target={target}
             updateError={updateError}
             updatePending={updatePending}
@@ -331,7 +346,7 @@ function ManagedUserDialog({
             currentUser={currentUser}
             draft={password}
             error={passwordError}
-            onResetPassword={onResetPassword}
+            onResetPassword={resetPassword}
             pending={passwordPending}
             setDraft={setPassword}
             target={target}
@@ -344,6 +359,8 @@ function ManagedUserDialog({
 
 type ManagedUserAccountDraft = { role: "user" | "admin"; active: boolean };
 type ManagedUserPasswordDraft = { newPassword: string; confirmation: string; resetSecurity: boolean };
+
+const emptyPasswordDraft: ManagedUserPasswordDraft = { newPassword: "", confirmation: "", resetSecurity: false };
 
 function managedUserAccountChanges(currentUser: User, target: ManagedUser, account: ManagedUserAccountDraft) {
   return {
