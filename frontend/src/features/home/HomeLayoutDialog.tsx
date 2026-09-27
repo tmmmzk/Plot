@@ -95,6 +95,7 @@ export default function HomeLayoutDialog({
       closeDisabled={busy}
       onBack={backgroundFile ? () => setBackgroundFile(undefined) : undefined}
       onClose={onClose}
+      stage={backgroundFile ? "background-crop" : "layout"}
       title={backgroundFile ? "홈 배경 자르기" : "홈 구성"}
     >
       {backgroundFile ? (

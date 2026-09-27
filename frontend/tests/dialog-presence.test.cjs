@@ -7,17 +7,15 @@ const { loadSource } = require('./load-source.cjs');
 
 class FakeElement {}
 
-function loadDialogModules() {
+function loadDialogModules({ reducedMotion = true } = {}) {
   const globals = {
     document: { activeElement: null, body: { classList: { add() {}, remove() {} }, style: { overflow: '' } } },
     window: {
       setTimeout: (...args) => setTimeout(...args),
       clearTimeout: id => clearTimeout(id),
-      matchMedia: () => ({ matches: true }),
+      matchMedia: () => ({ matches: reducedMotion }),
       requestAnimationFrame: () => 0,
-      cancelAnimationFrame() {},
-      addEventListener() {},
-      removeEventListener() {}
+      cancelAnimationFrame() {}
     },
     HTMLElement: FakeElement,
     Element: FakeElement,
@@ -185,6 +183,35 @@ test('다이얼로그가 정한 배경 클래스를 닫히는 동안에도 유�
   act(() => renderer.update(view(null)));
   assert.match(backdrops(renderer)[0].props.className, /sheetBackdrop.*closing|closing.*sheetBackdrop/);
 }));
+
+test('단계 전환 모션은 제목이 아니라 stage가 바뀔 때만 나온다', () => {
+  const { context, frame } = loadDialogModules({ reducedMotion: false });
+  const panel = { ...fakePanel(), offsetWidth: 0, classList: new Set() };
+  panel.classList.remove = panel.classList.delete;
+  const presenceValue = { leaving: null, setBackdropClassName() {}, setBackdropRequest() {} };
+  const view = props => React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
+    React.createElement(frame.DialogFrame, { onClose() {}, ...props }, React.createElement('input')));
+  let renderer;
+  act(() => { renderer = create(view({ stage: 'details', title: '인물' }), { createNodeMock: () => panel }); });
+  assert.equal(panel.classList.has('stageTransitioning'), false, '처음 열 때는 패널 등장 모션만 쓴다');
+
+  act(() => renderer.update(view({ stage: 'details', title: '홍길동' })));
+  assert.equal(panel.classList.has('stageTransitioning'), false, '불러온 뒤 제목만 바뀌면 전환이 아니다');
+
+  act(() => renderer.update(view({ stage: 'crop', title: '홍길동' })));
+  assert.equal(panel.classList.has('stageTransitioning'), true, '제목이 같아도 단계가 바뀌면 전환한다');
+});
+
+test('compact 크기는 패널 클래스로 정하고 다이얼로그 클래스를 빌리지 않는다', () => {
+  const { context, frame } = loadDialogModules();
+  const presenceValue = { leaving: null, setBackdropClassName() {}, setBackdropRequest() {} };
+  let renderer;
+  act(() => {
+    renderer = create(React.createElement(context.DialogPresenceContext.Provider, { value: presenceValue },
+      React.createElement(frame.DialogFrame, { onClose() {}, size: 'compact', title: '리스트 삭제' })), { createNodeMock: () => fakePanel() });
+  });
+  assert.equal(renderer.root.find(node => node.type === 'section').props.className, 'dialogPanel dialogCompact');
+});
 
 function frameHarness({ dirty = false, closeDisabled = false, leaving = null } = {}) {
   const { context, frame } = loadDialogModules();
@@ -390,6 +417,10 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
     '../../components/artwork/ArtworkFocusStage': { ArtworkFocusStage: props => { stages.push(props); return null; } },
     '../../components/artwork/imageProcessing': { useObjectUrl: () => '' },
     '../../components/artwork/ArtworkOption': { ArtworkOption: props => { options.push(props); return null; } },
+    '../../components/artwork/useArtworkFocusDraft': loadSource('src/components/artwork/useArtworkFocusDraft.ts', {}, {
+      react: React,
+      '../../lib/artwork': loadSource('src/lib/artwork.ts')
+    }),
     '../../components/dialog/DestructiveActionConfirm': { DestructiveActionConfirm: () => null },
     '../../components/dialog/DialogFrame': { DialogFrame: props => { frames.push(props); return props.children; } },
     '../../components/ui': { ActionButton: () => null, FormField: () => null, Notice: () => null, SegmentedControl: () => null },

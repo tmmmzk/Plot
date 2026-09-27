@@ -1,8 +1,9 @@
-import { type FormEvent, useCallback, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { ArtworkOption } from "../../components/artwork/ArtworkOption";
+import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../components/ui";
 import {
@@ -53,11 +54,7 @@ export function ListMetadataDialog({
   const busy = pending || convertPending;
   const otherKind: MediaListKind = kind === "smart" ? "manual" : "smart";
   const [focusTarget, setFocusTarget] = useState<ListCoverFocusTarget>();
-  // Tied to its target, so a focus reported for an earlier stage never counts for the next one.
-  const [focusDraft, setFocusDraft] = useState<{ target: ListCoverFocusTarget; focus: ArtworkFocus }>();
-  const reportFocusDraft = useCallback((focus: ArtworkFocus) => {
-    if (focusTarget) setFocusDraft({ target: focusTarget, focus });
-  }, [focusTarget]);
+  const focusDraft = useArtworkFocusDraft(focusTarget);
   const [coverUpdate, setCoverUpdate] = useState<ListCoverUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
   const replacementPreviewUrl = useObjectUrl(coverUpdate.kind === "replace" ? coverUpdate.file : undefined);
@@ -105,15 +102,11 @@ export function ListMetadataDialog({
     || title !== initial.title
     || description !== initial.description
     || coverUpdate.kind !== "keep";
-  const movedCoverFocus = Boolean(focusTarget && focusDraft?.target === focusTarget && (
-    focusDraft.focus.x !== artworkFocusCoordinate(focusTarget.initialFocus.x)
-    || focusDraft.focus.y !== artworkFocusCoordinate(focusTarget.initialFocus.y)
-  ));
   const unsavedFields = unsavedListMetadataFields(baseline ?? initial, {
     title,
     description,
     cover: coverUpdate,
-    pendingCover: Boolean(focusTarget?.file) || movedCoverFocus
+    pendingCover: Boolean(focusTarget?.file) || focusDraft.moved
   });
 
   const convertDescription = (otherKind === "manual"
@@ -125,12 +118,13 @@ export function ListMetadataDialog({
 
   return (
     <DialogFrame
-      className={initial ? "mediaArtworkDialog listMetadataDialog" : "trackingDialog"}
+      className="listMetadataDialog"
       closeDisabled={busy}
       dirty={unsavedFields.length > 0}
       discardDescription={describeUnsavedListMetadata(unsavedFields, !initial)}
       onBack={back}
       onClose={onClose}
+      stage={focusTarget ? "cover-focus" : "details"}
       question={confirmingConvert ? {
         confirmLabel: "전환",
         confirmVariant: otherKind === "manual" ? "primary" : "danger",
@@ -153,7 +147,7 @@ export function ListMetadataDialog({
         imageUrl={focusTarget.imageUrl}
         initialFocus={focusTarget.initialFocus}
         onCancel={() => setFocusTarget(undefined)}
-        onFocusChange={reportFocusDraft}
+        onFocusChange={focusDraft.report}
         onSave={applyCoverFocus}
         previewKind="listCover"
         saveLabel="변경 적용"

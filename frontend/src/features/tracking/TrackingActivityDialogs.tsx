@@ -70,7 +70,6 @@ export function EpisodeWatchDialog({
 
   return (
     <DialogFrame
-      className="episodeWatchDialog"
       question={deletingWatch ? {
         confirmLabel: "시청 기록 삭제",
         subject: episode.title,
@@ -247,7 +246,6 @@ export function ActivityHistoryDialog({
   };
   return (
     <DialogFrame
-      className="activityHistoryDialog"
       question={deletingEvent ? {
         confirmLabel: "활동 기록 삭제",
         subject: activityEventText(deletingEvent, item),

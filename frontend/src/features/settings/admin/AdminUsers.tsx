@@ -287,6 +287,7 @@ function ManagedUserDialog({
       className="managedUserDialog"
       onBack={view === "password" ? openManage : undefined}
       onClose={onClose}
+      stage={view}
       title={view === "manage" ? "사용자 관리" : `${target.username} 비밀번호 재설정`}
     >
       <div className="managedUserDialogStage" key={view}>

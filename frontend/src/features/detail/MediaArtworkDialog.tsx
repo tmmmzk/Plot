@@ -140,10 +140,10 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
 
   return (
     <DialogFrame
-      className="mediaArtworkDialog"
       closeDisabled={busy}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
+      stage={stage.kind}
       title={title}
     >
       {stage.kind === "focus" ? (

@@ -16,10 +16,6 @@
   padding: var(--space-5) var(--detail-page-gutter) 0;
 }
 
-.activityHistoryDialog {
-  width: min(620px, 100%);
-}
-
 .activityHistoryList {
   display: grid;
   gap: 8px;
@@ -303,10 +299,6 @@
   width: 34px;
   height: 34px;
   border-radius: 12px;
-}
-
-.episodeWatchDialog {
-  width: min(650px, 100%);
 }
 
 .episodeWatchMediaSummary {

@@ -74,11 +74,6 @@
   }
 }
 
-/* A new stage fades its content without replaying the panel's entry animation. */
-.dialogPanel.stageTransitioning > :not(.dialogHeader) {
-  animation: dialogStageReveal var(--motion-control) var(--ease-ui) both;
-}
-
 @keyframes toastReveal {
   from {
     opacity: 0;

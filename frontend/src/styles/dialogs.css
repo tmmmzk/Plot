@@ -1,40 +1,7 @@
-/* Shared dialog frame, synopsis and destructive confirmation. */
-
-.synopsisDialog {
-  display: grid;
-  gap: 18px;
-  width: min(680px, 100%);
-  max-height: min(720px, calc(100vh - 56px));
-  overflow: auto;
-  padding: 26px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-}
-
-.synopsisDialog header:not(.dialogHeader) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.synopsisDialog h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.synopsisDialog header:not(.dialogHeader) button {
-  min-height: 36px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--panel);
-  font-size: 13px;
-  font-weight: 700;
-}
+/*
+ * The shared dialog frame: backdrop, panel, header, sizes and motion. Feature stylesheets only lay
+ * out their own content and set a width when a dialog needs one.
+ */
 
 .modalBackdrop {
   position: fixed;
@@ -65,6 +32,11 @@
   outline: 0;
 }
 
+/* A new stage fades its content without replaying the panel's entry animation. */
+.dialogPanel.stageTransitioning > :not(.dialogHeader) {
+  animation: dialogStageReveal var(--motion-control) var(--ease-ui) both;
+}
+
 .modalBackdrop.closing {
   pointer-events: none;
   animation: backdropDismiss 180ms var(--ease-exit) both;
@@ -93,10 +65,6 @@
   gap: 12px;
   min-height: 38px;
   margin-bottom: 26px;
-}
-
-.synopsisDialog > .dialogHeader {
-  margin-bottom: 0;
 }
 
 .dialogHeader h2 {
@@ -139,16 +107,16 @@
   height: 15px;
 }
 
-.dialogPanel.destructiveActionDialog {
+.dialogPanel.dialogCompact {
   width: min(460px, 100%);
   padding: 24px;
 }
 
-.destructiveActionDialog .dialogHeader {
+.dialogCompact .dialogHeader {
   margin-bottom: 20px;
 }
 
-.destructiveActionDialog .dialogHeader h2 {
+.dialogCompact .dialogHeader h2 {
   font-size: 20px;
   line-height: 1.4;
 }
@@ -180,22 +148,13 @@
 }
 
 .destructiveActionConfirmActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.destructiveActionDialog .destructiveActionConfirmActions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.destructiveActionDialog .destructiveActionConfirmActions .actionButton {
-  width: 100%;
-}
-
 .destructiveActionConfirmActions .actionButton {
+  width: 100%;
   min-width: 0;
   padding: 12px 8px;
   line-height: 1.4;
@@ -210,6 +169,11 @@
 .dialogClose:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+/* Synopsis: plain text under the header. */
+.synopsisDialog > .dialogHeader {
+  margin-bottom: 18px;
 }
 
 .synopsisDialog p {
@@ -236,18 +200,5 @@
   /* Both panels fill the width here; inset the question so it sits inside the dialog below. */
   .modalBackdrop.dialogConfirmBackdrop {
     padding-inline: calc(var(--mobile-page-gutter) + 16px);
-  }
-}
-
-@media (max-width: 640px) {
-
-  .destructiveActionConfirmActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .destructiveActionConfirmActions .actionButton {
-    min-width: 0;
-    width: 100%;
   }
 }
