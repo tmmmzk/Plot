@@ -215,7 +215,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
   } else if (dialog?.kind === "delete") {
-    dialogElement = <DialogFrame key={dialogKey} className="destructiveActionDialog" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
+    dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
       <DestructiveActionConfirm
         confirmLabel="삭제"
         description="리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다."

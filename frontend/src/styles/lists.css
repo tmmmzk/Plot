@@ -54,10 +54,6 @@
   width: min(600px, 100%);
 }
 
-.dialogPanel.listShareDialog.destructiveActionDialog {
-  width: min(460px, 100%);
-}
-
 .listShareDialog > .dialogHeader {
   margin-bottom: 18px;
 }

@@ -33,7 +33,7 @@ function focusDialogStart(panel: HTMLElement) {
 export function DialogFrame({
   backdropClassName = "",
   children,
-  className,
+  className = "",
   backLabel = "뒤로가기",
   closeDisabled = false,
   dirty = false,
@@ -41,11 +41,14 @@ export function DialogFrame({
   onBack,
   onClose,
   question = null,
+  size = "default",
+  stage,
   title
 }: {
   backdropClassName?: string;
   children: ReactNode;
-  className: string;
+  /** The dialog's own content layout; the frame's size comes from `size`. */
+  className?: string;
   backLabel?: string;
   closeDisabled?: boolean;
   /** Closing now would lose input, so closing asks before discarding it. */
@@ -56,6 +59,10 @@ export function DialogFrame({
   onClose: () => void;
   /** A yes/no question stacked over this dialog, such as a delete confirmation; null hides it. */
   question?: DialogQuestion | null;
+  /** `compact` fits a short question such as a delete confirmation. */
+  size?: "compact" | "default";
+  /** Names the step a multi-step dialog shows; a new value fades in the content and moves focus. */
+  stage?: string;
   title: string;
 }) {
   const presence = useDialogPresence();
@@ -63,7 +70,7 @@ export function DialogFrame({
   const titleId = useId();
   const [discard, setDiscard] = useState<DiscardState>("idle");
   const panelRef = useRef<HTMLElement | null>(null);
-  const previousTitleRef = useRef(title);
+  const previousStageRef = useRef(stage);
   const leaving = presence.leaving !== null;
 
   const discardAndClose = useCallback(() => {
@@ -155,25 +162,30 @@ export function DialogFrame({
     focusDialogStart(panel);
   }, [leaving, questionLeaving]);
 
+  // Replaced content can drop focus to the page even without a new stage, as when a detail loads.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (panel && !blockedRef.current && !panel.contains(document.activeElement)) focusDialogStart(panel);
-    const changed = previousTitleRef.current !== title;
-    previousTitleRef.current = title;
+  }, [stage, title]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const changed = previousStageRef.current !== stage;
+    previousStageRef.current = stage;
     if (!changed || !panel) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Restart the fade before this frame paints, so the new stage never shows at full opacity first.
     panel.classList.remove("stageTransitioning");
     void panel.offsetWidth;
     panel.classList.add("stageTransitioning");
-  }, [title]);
+  }, [stage]);
 
   return (
     <section
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={`dialogPanel ${className}${presence.leaving === "swap" ? " dialogSwapOut" : ""}`}
+      className={["dialogPanel", size === "compact" && "dialogCompact", className, presence.leaving === "swap" && "dialogSwapOut"].filter(Boolean).join(" ")}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
