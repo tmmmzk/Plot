@@ -196,6 +196,10 @@ class ProviderNormalizationTests(SimpleTestCase):
 
         self.assertEqual([tmdb("ja"), tmdb("KO"), tmdb("cn"), tmdb("xx")], ["ja", "ko", "yue", ""])
         self.assertEqual([open_library("eng"), open_library("kor"), open_library("fre"), open_library("haw")], ["en", "ko", "fr", "haw"])
+        # TMDB and Open Library meet on one code for every language that has a two-letter one.
+        for tmdb_code, marc_code in [("ta", "tam"), ("bn", "ben"), ("te", "tel"), ("hy", "arm"), ("mi", "mao"), ("sr", "scc")]:
+            self.assertEqual(open_library(marc_code), tmdb(tmdb_code))
+        self.assertEqual([open_library("und"), open_library("zxx"), open_library("mul")], ["", "", "mul"])
         # Copies saved before codes were unified read the same way.
         self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "ja")
         self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")

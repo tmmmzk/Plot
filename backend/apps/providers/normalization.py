@@ -247,17 +247,35 @@ def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, Any
     return characters
 
 
-# Three-letter codes (Open Library uses MARC, the ISO 639-2 bibliographic set) for languages that also
-# have a two-letter ISO 639-1 code. Languages are stored as two-letter codes wherever one exists.
+# Every ISO 639-1 language with its ISO 639-2 terminology code, and the bibliographic code where it
+# differs (after the slash). Open Library uses MARC codes, which follow the bibliographic set.
+_ISO_639 = """
+aa aar  ab abk  ae ave  af afr  ak aka  am amh  an arg  ar ara  as asm  av ava  ay aym  az aze  ba bak
+be bel  bg bul  bh bih  bi bis  bm bam  bn ben  bo bod/tib  br bre  bs bos  ca cat  ce che  ch cha
+co cos  cr cre  cs ces/cze  cu chu  cv chv  cy cym/wel  da dan  de deu/ger  dv div  dz dzo  ee ewe
+el ell/gre  en eng  eo epo  es spa  et est  eu eus/baq  fa fas/per  ff ful  fi fin  fj fij  fo fao
+fr fra/fre  fy fry  ga gle  gd gla  gl glg  gn grn  gu guj  gv glv  ha hau  he heb  hi hin  ho hmo
+hr hrv  ht hat  hu hun  hy hye/arm  hz her  ia ina  id ind  ie ile  ig ibo  ii iii  ik ipk  io ido
+is isl/ice  it ita  iu iku  ja jpn  jv jav  ka kat/geo  kg kon  ki kik  kj kua  kk kaz  kl kal  km khm
+kn kan  ko kor  kr kau  ks kas  ku kur  kv kom  kw cor  ky kir  la lat  lb ltz  lg lug  li lim  ln lin
+lo lao  lt lit  lu lub  lv lav  mg mlg  mh mah  mi mri/mao  mk mkd/mac  ml mal  mn mon  mr mar
+ms msa/may  mt mlt  my mya/bur  na nau  nb nob  nd nde  ne nep  ng ndo  nl nld/dut  nn nno  no nor
+nr nbl  nv nav  ny nya  oc oci  oj oji  om orm  or ori  os oss  pa pan  pi pli  pl pol  ps pus  pt por
+qu que  rm roh  rn run  ro ron/rum  ru rus  rw kin  sa san  sc srd  sd snd  se sme  sg sag  si sin
+sk slk/slo  sl slv  sm smo  sn sna  so som  sq sqi/alb  sr srp  ss ssw  st sot  su sun  sv swe  sw swa
+ta tam  te tel  tg tgk  th tha  ti tir  tk tuk  tl tgl  tn tsn  to ton  tr tur  ts tso  tt tat  tw twi
+ty tah  ug uig  uk ukr  ur urd  uz uzb  ve ven  vi vie  vo vol  wa wln  wo wol  xh xho  yi yid  yo yor
+za zha  zh zho/chi  zu zul
+"""
 TWO_LETTER_LANGUAGES = {
-    "ara": "ar", "bul": "bg", "cat": "ca", "ces": "cs", "chi": "zh", "cym": "cy", "cze": "cs", "dan": "da",
-    "deu": "de", "dut": "nl", "ell": "el", "eng": "en", "est": "et", "fas": "fa", "fin": "fi", "fra": "fr",
-    "fre": "fr", "ger": "de", "gle": "ga", "gre": "el", "heb": "he", "hin": "hi", "hrv": "hr", "hun": "hu",
-    "ice": "is", "ind": "id", "isl": "is", "ita": "it", "jpn": "ja", "kor": "ko", "lat": "la", "lav": "lv",
-    "lit": "lt", "may": "ms", "msa": "ms", "nld": "nl", "nor": "no", "per": "fa", "pol": "pl", "por": "pt",
-    "ron": "ro", "rum": "ro", "rus": "ru", "slk": "sk", "slo": "sk", "slv": "sl", "spa": "es", "srp": "sr",
-    "swe": "sv", "tgl": "tl", "tha": "th", "tur": "tr", "ukr": "uk", "vie": "vi", "wel": "cy", "zho": "zh",
+    three: two
+    for two, threes in zip(*[iter(_ISO_639.split())] * 2)
+    for three in threes.split("/")
 }
+# MARC codes retired before ISO 639-2 that older records still carry.
+TWO_LETTER_LANGUAGES.update({"scc": "sr", "scr": "hr", "tag": "tl", "iri": "ga", "gae": "gd", "far": "fo"})
+# Not a language: undetermined, and no linguistic content.
+NO_LANGUAGE = {"und", "zxx"}
 # TMDB's own codes: "cn" is Cantonese and "xx" means no spoken language.
 TMDB_LANGUAGES = {"cn": "yue", "xx": ""}
 
@@ -268,7 +286,7 @@ def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> s
     if provider_codes and code in provider_codes:
         return provider_codes[code]
     code = TWO_LETTER_LANGUAGES.get(code, code)
-    return code if re.fullmatch(r"[a-z]{2,3}", code) else ""
+    return code if re.fullmatch(r"[a-z]{2,3}", code) and code not in NO_LANGUAGE else ""
 
 
 def _open_library_language(edition: dict[str, Any]) -> str:
