@@ -569,6 +569,21 @@ button.listCoverCard.hasCover:hover::after {
   color: var(--text);
 }
 
+/* Laid out like RangeInput: the order to pick by, then how many. The order's labels are the longer side. */
+.smartLimitInput {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.smartLimitInput > span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .smartRuleOptionsError {
   display: flex;
   flex-wrap: wrap;

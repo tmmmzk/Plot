@@ -15,8 +15,13 @@ export type SmartListRangeCondition =
   | { field: SmartListDateRangeField; min: string | null; max: string | null };
 export type SmartListCondition = SmartListChoiceCondition | SmartListRangeCondition;
 export type SmartListSort = "recent" | "title" | "release" | "finished" | "score" | "added";
-export type SmartListRules = { conditions: SmartListCondition[]; sort: SmartListSort };
-export type SmartListPreview = { count: number };
+/** Orders a result limit picks its works by; see LIMIT_ORDERS in backend/apps/media/smart_lists.py. */
+export type SmartListLimitOrder = "score" | "finished" | "added" | "release" | "recent";
+export type SmartListLimit = { count: number; by: SmartListLimitOrder };
+/** `limit` is left out when the list holds every match. */
+export type SmartListRules = { conditions: SmartListCondition[]; sort: SmartListSort; limit?: SmartListLimit };
+/** `total` counts matches before the limit and the list cap. */
+export type SmartListPreview = { count: number; total: number };
 export type SmartListOptions = Record<SmartListOptionField, Array<{ value: string; count: number }>>;
 
 /** Library items open their detail screen, so only catalog-only items carry the provider payload. */

@@ -16,8 +16,11 @@ from .models import MediaItem, MediaList, TrackingEntry
 from .smart_lists import SmartListRuleError, set_list_kind, smart_list_count, smart_list_media_ids, validate_rules
 
 
-def rules(*conditions, sort="recent"):
-    return {"conditions": list(conditions), "sort": sort}
+def rules(*conditions, sort="recent", limit=None):
+    rule_set = {"conditions": list(conditions), "sort": sort}
+    if limit is not None:
+        rule_set["limit"] = limit
+    return rule_set
 
 
 class SmartListRuleValidationTests(TestCase):
@@ -39,6 +42,25 @@ class SmartListRuleValidationTests(TestCase):
             ],
             "sort": "recent",
         })
+
+    def test_limit_is_kept_only_when_set(self):
+        self.assertEqual(validate_rules({"limit": {"count": 10, "by": "score"}})["limit"], {"count": 10, "by": "score"})
+        self.assertEqual(validate_rules({"limit": {"count": 500, "by": "added"}})["limit"], {"count": 500, "by": "added"})
+        self.assertNotIn("limit", validate_rules({"limit": None}))
+
+    def test_rejects_invalid_limits(self):
+        for limit in [
+            "10",
+            {"count": 0, "by": "score"},
+            {"count": 501, "by": "score"},
+            {"count": "10", "by": "score"},
+            {"count": 1.5, "by": "score"},
+            {"count": True, "by": "score"},
+            {"count": 10},
+            {"count": 10, "by": "title"},
+        ]:
+            with self.subTest(limit=limit), self.assertRaises(SmartListRuleError):
+                validate_rules({"limit": limit})
 
     def test_rejects_invalid_rules(self):
         invalid = [
@@ -146,6 +168,29 @@ class SmartListMatchingTests(TestCase):
             # Five matching playthroughs, over the limit, but only two works.
             self.assertEqual(self.matched_titles(completed), ["A", "B"])
             self.assertEqual(smart_list_count(self.user, completed), 2)
+
+    def test_limit_picks_by_its_order_and_shows_in_the_sort(self):
+        self.entry("Zeta", score=9)
+        self.entry("Alpha", score=8)
+        self.entry("Mid", score=7)
+        self.entry("Unscored")
+        top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
+
+        self.assertEqual(self.matched_titles(top_two), ["Alpha", "Zeta"])
+        self.assertEqual(smart_list_count(self.user, top_two), 2)
+        # Sorting another way reorders the same works instead of picking others.
+        self.assertEqual(self.matched_titles({**top_two, "sort": "score"}), ["Zeta", "Alpha"])
+        self.assertEqual(sorted(self.matched_titles({**top_two, "sort": "added"})), ["Alpha", "Zeta"])
+
+    def test_limit_counts_media_not_playthroughs(self):
+        rewatched = self.entry("Rewatched", score=9)
+        self.entry("Rewatched", media=rewatched.media, score=8)
+        self.entry("Other", score=7)
+        self.entry("Last", score=6)
+
+        top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
+        self.assertEqual(self.matched_titles(top_two), ["Other", "Rewatched"])
+        self.assertEqual(smart_list_count(self.user, top_two), 2)
 
     def test_season_entries_are_not_listed(self):
         parent = self.entry("Series", "tv", status="in_progress")
@@ -337,9 +382,11 @@ class SmartListApiTests(TestCase):
 
     def test_preview_counts_matches(self):
         response = self.send("post", "/api/media/lists/preview", {"rules": rules()})
-        self.assertEqual(response.json(), {"count": 2})
+        self.assertEqual(response.json(), {"count": 2, "total": 2})
         response = self.send("post", "/api/media/lists/preview", {"rules": self.completed})
-        self.assertEqual(response.json(), {"count": 1})
+        self.assertEqual(response.json(), {"count": 1, "total": 1})
+        response = self.send("post", "/api/media/lists/preview", {"rules": rules(limit={"count": 1, "by": "added"})})
+        self.assertEqual(response.json(), {"count": 1, "total": 2})
         self.assertEqual(self.send("post", "/api/media/lists/preview", {"rules": {"sort": "x"}}).status_code, 400)
 
     def test_smart_to_manual_keeps_current_results(self):

@@ -74,3 +74,25 @@ test('조건 요약은 선택지 이름과 범위 표현을 사용한다', () =>
   assert.equal(rules.describeSmartListCondition({ field: 'season', values: ['SPRING'] }), '방영 분기: 봄');
   assert.equal(rules.describeSmartListCondition({ field: 'duration', min: null, max: 30 }), '러닝타임: 30분 이하');
 });
+
+test('개수 제한은 개수를 비우면 적용하지 않고, 1~500의 정수만 허용한다', () => {
+  const draft = (count) => ({ sort: 'title', conditions: [], limit: { count, by: 'score' } });
+  assert.equal(rules.areSmartListRulesValid(draft('')), true);
+  assert.equal(rules.areSmartListRulesValid(draft('10')), true);
+  assert.equal(rules.areSmartListRulesValid(draft('500')), true);
+  assert.equal(rules.areSmartListRulesValid(draft('0')), false);
+  assert.equal(rules.areSmartListRulesValid(draft('501')), false);
+  assert.equal(rules.areSmartListRulesValid(draft('2.5')), false);
+  assert.equal('limit' in rules.normalizeSmartListRules(draft('')), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(rules.normalizeSmartListRules(draft('10')))), {
+    sort: 'title',
+    conditions: [],
+    limit: { count: 10, by: 'score' },
+  });
+
+  const saved = { sort: 'title', conditions: [], limit: { count: 20, by: 'finished' } };
+  assert.deepEqual(JSON.parse(JSON.stringify(rules.smartListRulesDraft(saved).limit)), { count: '20', by: 'finished' });
+  assert.deepEqual(JSON.parse(JSON.stringify(rules.normalizeSmartListRules(rules.smartListRulesDraft(saved)))), saved);
+  assert.equal(rules.smartListRulesDraft({ sort: 'recent', conditions: [] }).limit, null);
+  assert.equal(rules.describeSmartListLimit({ count: 10, by: 'score' }), '개수 제한: 내 점수 높은 순 10개');
+});

@@ -5,6 +5,8 @@ import type {
   SmartListCondition,
   SmartListDateRangeField,
   SmartListField,
+  SmartListLimit,
+  SmartListLimitOrder,
   SmartListNumberRangeField,
   SmartListOptionField,
   SmartListRangeCondition,
@@ -17,8 +19,10 @@ import type {
 /** A range being typed in: bounds stay as the input's text, "" when empty. */
 export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string };
 export type SmartListConditionDraft = SmartListChoiceCondition | SmartListRangeDraft;
+/** A result limit being typed in: the count stays as the input's text, "" when empty. */
+export type SmartListLimitDraft = { count: string; by: SmartListLimitOrder };
 /** What the rules dialog edits. It only becomes SmartListRules through normalizeSmartListRules. */
-export type SmartListRulesDraft = { conditions: SmartListConditionDraft[]; sort: SmartListRules["sort"] };
+export type SmartListRulesDraft = { conditions: SmartListConditionDraft[]; sort: SmartListRules["sort"]; limit: SmartListLimitDraft | null };
 
 type ChoiceDefinition = { kind: "choice"; label: string; options: Array<{ label: string; value: string }> };
 /** Choices read from the library through the smart-options endpoint. */
@@ -79,6 +83,22 @@ export const smartListFieldGroups: Array<{ label: string; fields: SmartListField
   { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "platform"] }
 ];
 
+/** Matches MAX_SMART_LIST_ITEMS in backend/apps/media/smart_lists.py. */
+export const MAX_SMART_LIST_LIMIT = 500;
+
+/** How a result limit picks its works, most wanted first. Title order is left out on purpose. */
+export const smartListLimitOrderOptions: Array<{ label: string; value: SmartListLimitOrder }> = [
+  { label: "내 점수 높은 순", value: "score" },
+  { label: "최근 종료순", value: "finished" },
+  { label: "최근 추가순", value: "added" },
+  { label: "출시일 최신순", value: "release" },
+  { label: "최근 수정순", value: "recent" }
+];
+
+export function emptySmartListLimit(): SmartListLimitDraft {
+  return { count: "", by: "score" };
+}
+
 /** Result order, picked on the list screen. Labels follow the library's sort names and the field labels above. */
 export const smartListSortOptions: Array<{ label: string; value: SmartListSort }> = [
   { label: "최근 수정순", value: "recent" },
@@ -107,7 +127,8 @@ export function smartListRulesDraft(rules: SmartListRules): SmartListRulesDraft 
     sort: rules.sort,
     conditions: rules.conditions.map((condition) => "values" in condition
       ? condition
-      : { field: condition.field, min: String(condition.min ?? ""), max: String(condition.max ?? "") })
+      : { field: condition.field, min: String(condition.min ?? ""), max: String(condition.max ?? "") }),
+    limit: rules.limit ? { count: String(rules.limit.count), by: rules.limit.by } : null
   };
 }
 
@@ -138,9 +159,16 @@ function isConditionFilled(condition: SmartListConditionDraft) {
 /** Matches MAX_VALUES in backend/apps/media/smart_lists.py. */
 export const MAX_SMART_LIST_VALUES = 50;
 
-/** Only too many picks or a filled-in but invalid range block previews and saving. */
+/** An empty count leaves the limit unapplied, like an empty condition; anything else must be a whole number in range. */
+export function isSmartListLimitValid(limit: SmartListLimitDraft) {
+  if (!limit.count) return true;
+  const count = Number(limit.count);
+  return Number.isInteger(count) && count >= 1 && count <= MAX_SMART_LIST_LIMIT;
+}
+
+/** Only too many picks or a filled-in but invalid range or limit block previews and saving. */
 export function areSmartListRulesValid(rules: SmartListRulesDraft) {
-  return rules.conditions.every((condition) => (
+  return (!rules.limit || isSmartListLimitValid(rules.limit)) && rules.conditions.every((condition) => (
     "values" in condition ? condition.values.length <= MAX_SMART_LIST_VALUES : isSmartListRangeValid(condition)
   ));
 }
@@ -157,12 +185,14 @@ function normalizeRange({ field, max, min }: SmartListRangeDraft): SmartListRang
 
 /** Convert editor state to the API shape: unfilled conditions drop out, numeric bounds become numbers and empty bounds null. */
 export function normalizeSmartListRules(rules: SmartListRulesDraft): SmartListRules {
-  return {
+  const normalized: SmartListRules = {
     sort: rules.sort,
     conditions: rules.conditions.filter(isConditionFilled).map((condition): SmartListCondition => "values" in condition
       ? { field: condition.field, values: condition.values }
       : normalizeRange(condition))
   };
+  if (rules.limit?.count) normalized.limit = { count: Number(rules.limit.count), by: rules.limit.by };
+  return normalized;
 }
 
 function formatBound(field: SmartListRangeField, value: number | string) {
@@ -185,4 +215,9 @@ export function describeSmartListCondition(condition: SmartListCondition) {
   }
   if (min !== null) return `${definition.label}: ${formatBound(field, min)}${isDate ? "부터" : " 이상"}`;
   return `${definition.label}: ${formatBound(field, max ?? "")}${isDate ? "까지" : " 이하"}`;
+}
+
+export function describeSmartListLimit({ by, count }: SmartListLimit) {
+  const order = smartListLimitOrderOptions.find((option) => option.value === by)?.label ?? by;
+  return `개수 제한: ${order} ${count}개`;
 }

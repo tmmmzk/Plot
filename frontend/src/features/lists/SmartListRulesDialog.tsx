@@ -15,28 +15,36 @@ import type { SmartListOptions, SmartListRules } from "../../types/lists";
 import {
   areSmartListRulesValid,
   emptySmartListCondition,
+  emptySmartListLimit,
+  isSmartListLimitValid,
   isSmartListRangeValid,
+  MAX_SMART_LIST_LIMIT,
   MAX_SMART_LIST_VALUES,
   normalizeSmartListRules,
   smartListFieldDefinitions,
   smartListFieldGroups,
+  smartListLimitOrderOptions,
   smartListRulesDraft,
   smartListValueLabel,
-  type SmartListConditionDraft
+  type SmartListConditionDraft,
+  type SmartListLimitDraft
 } from "./smartListRules";
+
+/** The limit shows as the last rule row, keyed apart from every condition field. */
+type RuleRowItem = SmartListConditionDraft | { field: "limit"; limit: SmartListLimitDraft };
 
 const previewDelayMs = 350;
 
 /**
  * Debounced match count for the normalized rules. Invalid rules are never sent, and the last
- * successful count stays on screen (dimmed) until a new one arrives.
+ * successful counts stay on screen (dimmed) until new ones arrive.
  */
 function useSmartListCount(rules: SmartListRules, valid: boolean, initialCount: number) {
   // Rules are compared by content, so edits that normalize to the same rules never refetch.
   const key = JSON.stringify(rules);
   const [initialKey] = useState(key);
   const [settled, setSettled] = useState({ key, rules });
-  const [count, setCount] = useState(initialCount);
+  const [preview, setPreview] = useState({ count: initialCount, total: initialCount });
   useEffect(() => {
     if (!valid) return;
     const timer = window.setTimeout(() => setSettled((current) => current.key === key ? current : { key, rules }), previewDelayMs);
@@ -45,14 +53,15 @@ function useSmartListCount(rules: SmartListRules, valid: boolean, initialCount: 
   const query = useQuery({
     queryKey: queryKeys.lists.smartPreview(settled.key),
     queryFn: ({ signal }) => previewSmartList(settled.rules, signal),
-    // The saved rules' count is already known from the list, so opening the dialog costs no request.
-    initialData: settled.key === initialKey ? { count: initialCount } : undefined
+    // Without a limit the saved rules' count is already known from the list, so opening the dialog
+    // costs no request. A limit hides how many matched before it, so that one is fetched.
+    initialData: settled.key === initialKey && !settled.rules.limit ? { count: initialCount, total: initialCount } : undefined
   });
-  const latest = query.data?.count;
+  const latest = query.data;
   useEffect(() => {
-    if (latest !== undefined) setCount(latest);
+    if (latest) setPreview(latest);
   }, [latest]);
-  return { count, error: query.error, stale: !valid || settled.key !== key || query.isFetching || query.isError };
+  return { ...preview, error: query.error, stale: !valid || settled.key !== key || query.isFetching || query.isError };
 }
 
 function ConditionControl({ condition, disabled, onChange, onRetryOptions, options, optionsFailed }: {
@@ -108,6 +117,33 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
         values={condition.values}
         onChange={setValues}
       />;
+}
+
+function PreviewNumber({ value }: { value: number }) {
+  return <NumberFlow format={{ useGrouping: false }} opacityTiming={numberFlowOpacityTiming} spinTiming={numberFlowTransformTiming} transformTiming={numberFlowTransformTiming} value={value} />;
+}
+
+function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit: SmartListLimitDraft; onChange: (limit: SmartListLimitDraft) => void }) {
+  return <span className="smartLimitInput">
+    <select aria-label="개수 제한 기준" className="formControl" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
+      {smartListLimitOrderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+    <input
+      aria-invalid={!isSmartListLimitValid(limit) || undefined}
+      aria-label="개수 제한 개수"
+      className="formControl"
+      disabled={disabled}
+      inputMode="numeric"
+      max={MAX_SMART_LIST_LIMIT}
+      min={1}
+      placeholder="개수"
+      step={1}
+      type="number"
+      value={limit.count}
+      onChange={(event) => onChange({ ...limit, count: event.target.value })}
+    />
+    <span aria-hidden="true">개</span>
+  </span>;
 }
 
 /**
@@ -196,7 +232,11 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
   const [rules, setRules] = useState(() => smartListRulesDraft(initialRules));
   const normalized = useMemo(() => normalizeSmartListRules(rules), [rules]);
   const [savedKey] = useState(() => JSON.stringify(normalized));
-  const [rows, finishLeaving] = useLeavingItems(rules.conditions, (condition) => condition.field);
+  const rowItems = useMemo<RuleRowItem[]>(
+    () => rules.limit ? [...rules.conditions, { field: "limit", limit: rules.limit }] : rules.conditions,
+    [rules.conditions, rules.limit]
+  );
+  const [rows, finishLeaving] = useLeavingItems(rowItems, (item) => item.field);
   const [rowListRef, beforeRowShift] = useRowShift();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const valid = areSmartListRulesValid(rules);
@@ -212,6 +252,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
   const updateConditions = (update: (conditions: SmartListConditionDraft[]) => SmartListConditionDraft[]) => (
     setRules((current) => ({ ...current, conditions: update(current.conditions) }))
   );
+  const setLimit = (limit: SmartListLimitDraft | null) => setRules((current) => ({ ...current, limit }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!pending && changed && valid) onSave(normalized);
@@ -231,7 +272,8 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
           {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
           <div className="smartRuleRows" ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
-              const { label } = smartListFieldDefinitions[condition.field];
+              const isLimit = "limit" in condition;
+              const label = isLimit ? "개수 제한" : smartListFieldDefinitions[condition.field].label;
               const disabled = pending || leaving;
               return (
                 <RuleRow
@@ -247,30 +289,39 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
                 >
                   <div className="smartRuleRowHeading">
                     <span className="formFieldLabel">{label}</span>
-                    <IconButton className="smartRuleRemove" disabled={disabled} label={`${label} 조건 삭제`} onClick={() => updateConditions((conditions) => conditions.filter((item) => item.field !== condition.field))}>
+                    <IconButton
+                      className="smartRuleRemove"
+                      disabled={disabled}
+                      label={isLimit ? "개수 제한 삭제" : `${label} 조건 삭제`}
+                      onClick={() => isLimit ? setLimit(null) : updateConditions((conditions) => conditions.filter((item) => item.field !== condition.field))}
+                    >
                       <FontAwesomeIcon icon={faXmark} />
                     </IconButton>
                   </div>
-                  <ConditionControl
+                  {isLimit ? <LimitControl disabled={disabled} limit={condition.limit} onChange={setLimit} /> : <ConditionControl
                     condition={condition}
                     disabled={disabled}
                     options={optionsQuery.data}
                     optionsFailed={optionsQuery.isError}
                     onRetryOptions={() => void optionsQuery.refetch()}
                     onChange={(next) => updateConditions((conditions) => conditions.map((item) => item.field === next.field ? next : item))}
-                  />
+                  />}
                 </RuleRow>
               );
             })}
           </div>
         </FadeScroll>
 
-        {availableGroups.length > 0 && <select
+        {(availableGroups.length > 0 || !rules.limit) && <select
           aria-label="조건 추가"
           className="formControl"
           disabled={pending}
           value=""
           onChange={(event) => {
+            if (event.target.value === "limit") {
+              setLimit(emptySmartListLimit());
+              return;
+            }
             const field = availableGroups.flatMap((group) => group.fields).find((candidate) => candidate === event.target.value);
             if (!field) return;
             updateConditions((conditions) => [...conditions, emptySmartListCondition(field)]);
@@ -280,13 +331,16 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
           {availableGroups.map((group) => <optgroup key={group.label} label={group.label}>
             {group.fields.map((field) => <option key={field} value={field}>{smartListFieldDefinitions[field].label}</option>)}
           </optgroup>)}
+          {!rules.limit && <optgroup label="결과"><option value="limit">개수 제한</option></optgroup>}
         </select>}
 
         {preview.error && <Notice state="error">결과 개수를 불러오지 못했습니다. {preview.error.message}</Notice>}
         {error && <Notice state="error">{error}</Notice>}
         <div className="smartRulesDialogActions">
           <span aria-live="polite" className="smartListMatchCount" data-stale={preview.stale || undefined}>
-            <NumberFlow format={{ useGrouping: false }} opacityTiming={numberFlowOpacityTiming} spinTiming={numberFlowTransformTiming} transformTiming={numberFlowTransformTiming} value={preview.count} />개 일치
+            {normalized.limit
+              ? <><PreviewNumber value={preview.total} />개 중&nbsp;<PreviewNumber value={preview.count} />개</>
+              : <><PreviewNumber value={preview.count} />개 일치</>}
           </span>
           <ActionButton className="saveButton" disabled={!changed || !valid} loading={pending} loadingLabel="저장 중" type="submit" variant="primary">저장</ActionButton>
         </div>

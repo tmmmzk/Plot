@@ -30,7 +30,8 @@ import { SmartListRulesDialog } from "./SmartListRulesDialog";
 type ListSaveStep = "details" | "cover";
 // Rule and sort saves each send the whole rules, so they run one at a time in the order made.
 const rulesMutationScope = { id: "smart-list-rules" };
-type SmartListRulesChange = { conditions: SmartListRules["conditions"] } | { sort: SmartListSort };
+// The dialog edits the conditions and the limit, and leaves no limit as a missing key.
+type SmartListRulesChange = Pick<SmartListRules, "conditions" | "limit"> | { sort: SmartListSort };
 type ListDialog =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
@@ -231,7 +232,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       initialRules={selectedList.rules}
       pending={rulesMutation.isPending}
       onClose={closeDialog}
-      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions }, listId: selectedList.id }, { onSuccess: closeDialog })}
+      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;

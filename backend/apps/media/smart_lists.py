@@ -51,6 +51,8 @@ SORT_ORDERS = {
     "added": [F("created_at").desc()],
 }
 DEFAULT_SORT = "recent"
+# Orders a result limit can pick by. Title order would only cut the list at an arbitrary letter.
+LIMIT_ORDERS = ("score", "finished", "added", "release", "recent")
 
 
 class SmartListRuleError(ValueError):
@@ -117,6 +119,20 @@ def _condition(raw: Any) -> dict[str, Any]:
     raise SmartListRuleError("지원하지 않는 조건입니다")
 
 
+def _limit(raw: Any) -> dict[str, Any] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SmartListRuleError("개수 제한 형식이 올바르지 않습니다")
+    count = raw.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_SMART_LIST_ITEMS:
+        raise SmartListRuleError(f"개수 제한은 1개부터 {MAX_SMART_LIST_ITEMS}개까지 정할 수 있습니다")
+    by = raw.get("by")
+    if not isinstance(by, str) or by not in LIMIT_ORDERS:
+        raise SmartListRuleError("지원하지 않는 개수 제한 기준입니다")
+    return {"count": count, "by": by}
+
+
 def validate_rules(raw: Any) -> dict[str, Any]:
     """Return a normalized copy of smart list rules or raise ``SmartListRuleError``."""
     if not isinstance(raw, dict):
@@ -131,7 +147,12 @@ def validate_rules(raw: Any) -> dict[str, Any]:
     sort = raw.get("sort", DEFAULT_SORT)
     if not isinstance(sort, str) or sort not in SORT_ORDERS:
         raise SmartListRuleError("지원하지 않는 정렬입니다")
-    return {"conditions": conditions, "sort": sort}
+    normalized = {"conditions": conditions, "sort": sort}
+    # Rules without a limit keep their earlier shape, so stored rules read the key with .get().
+    limit = _limit(raw.get("limit"))
+    if limit is not None:
+        normalized["limit"] = limit
+    return normalized
 
 
 def set_list_kind(
@@ -189,8 +210,11 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
     return query
 
 
-def matching_entries(user, rules: dict[str, Any]):
-    """Top-level library entries where one playthrough satisfies every condition."""
+def matching_entries(user, rules: dict[str, Any], order: str | None = None):
+    """Top-level library entries where one playthrough satisfies every condition.
+
+    Ordered by ``order``, the rules' sort unless given.
+    """
     entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     if any(condition["field"] == "category" for condition in rules["conditions"]):
         entries = entries.annotate(effective_category=Coalesce(
@@ -200,21 +224,46 @@ def matching_entries(user, rules: dict[str, Any]):
         ))
     for condition in rules["conditions"]:
         entries = entries.filter(_condition_filter(condition))
-    return entries.order_by(*SORT_ORDERS[rules["sort"]], "media__title", "id")
+    return entries.order_by(*SORT_ORDERS[order or rules["sort"]], "media__title", "id")
 
 
-def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
-    """Matching media in rule order, each listed once, capped like manual lists."""
+def _first_media_ids(entries, cap: int) -> list[int]:
+    """Media of ``entries`` in their order, each listed once, up to ``cap`` works."""
     media_ids: dict[int, None] = {}
-    for media_id in matching_entries(user, rules).values_list("media_id", flat=True):
+    for media_id in entries.values_list("media_id", flat=True):
         media_ids.setdefault(media_id, None)
-        if len(media_ids) >= MAX_SMART_LIST_ITEMS:
+        if len(media_ids) >= cap:
             break
     return list(media_ids)
 
 
+def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
+    """Matching media in rule order, each listed once, capped like manual lists.
+
+    A limit first keeps the top works by its own order, then those show in the rules' sort, so
+    changing how the list is sorted never changes which works it holds.
+    """
+    entries = matching_entries(user, rules)
+    limit = rules.get("limit")
+    if limit:
+        chosen = _first_media_ids(matching_entries(user, rules, limit["by"]), limit["count"])
+        entries = entries.filter(media_id__in=chosen)
+    return _first_media_ids(entries, MAX_SMART_LIST_ITEMS)
+
+
+def smart_list_match_count(user, rules: dict[str, Any]) -> int:
+    """Works matching the conditions, before any limit or cap."""
+    return matching_entries(user, rules).order_by().values("media_id").distinct().count()
+
+
+def smart_list_cap(rules: dict[str, Any]) -> int:
+    """Most works the list can hold: its limit, or the cap every list shares."""
+    limit = rules.get("limit")
+    return min(limit["count"], MAX_SMART_LIST_ITEMS) if limit else MAX_SMART_LIST_ITEMS
+
+
 def smart_list_count(user, rules: dict[str, Any]) -> int:
-    return min(matching_entries(user, rules).order_by().values("media_id").distinct().count(), MAX_SMART_LIST_ITEMS)
+    return min(smart_list_match_count(user, rules), smart_list_cap(rules))
 
 
 def smart_list_options(user) -> dict[str, list[dict[str, Any]]]:
