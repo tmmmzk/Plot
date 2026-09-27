@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>iOS overlay test</title>
+<style>
+  :root { --overlay: rgba(23, 23, 22, 0.28); --panel: #fff; --background: #f7f6f2; color-scheme: light; }
+  body { margin: 0; min-height: 100vh; background: var(--background); font: 15px -apple-system, sans-serif; overflow-x: hidden; }
+  body.locked { overflow: hidden; }
+  main { padding: calc(20px + env(safe-area-inset-top)) 16px 40px; }
+  .stripe { height: 90px; margin: 10px 0; border-radius: 12px; background: linear-gradient(90deg, #4a8, #48a); }
+  button { font: inherit; padding: 10px 12px; margin: 4px 4px 4px 0; border: 0; border-radius: 10px; background: #222; color: #fff; }
+  #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; background: #fff; padding: 8px; border-radius: 8px; }
+
+  /* Backdrop variants */
+  .backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px 16px; background: var(--overlay); }
+  .backdrop.v-lvh { min-height: 100lvh; }
+  .backdrop.v-extend::before { content: ""; position: fixed; inset: -50vh 0; z-index: -1; background: var(--overlay); }
+  .backdrop.v-extend { background: transparent; }
+  .backdrop.v-vv { inset: auto; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100%); }
+  /* E: the fixed layer stays transparent; the shade is an absolute child Safari does not sample. */
+  .backdrop.v-child { background: transparent; }
+  .backdrop.v-child > .shade { position: absolute; inset: 0; z-index: -1; background: var(--overlay); }
+  /* F: an empty translucent dim (Safari's "dimming layer") and a separate panel layer kept 5px off the
+     edges, so the edge hit test at 4px inward lands on the empty dim. */
+  .dimOnly { position: fixed; inset: 0; z-index: 200; background: var(--overlay); }
+  .panelLayer { position: fixed; inset: 5px 0; z-index: 201; display: grid; place-items: center; padding: 15px 16px; }
+  /* G: native dialog; ::backdrop counts as a dimming layer. */
+  dialog.native { width: calc(100% - 32px); max-width: 460px; padding: 0; border: 0; background: transparent; }
+  dialog.native::backdrop { background: var(--overlay); }
+  /* H: the current backdrop plus a shade hanging below it, for the gap the keyboard pan leaves. */
+  .backdrop.v-hang::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100lvh; background: var(--overlay); }
+  /* I: lock the document itself so the keyboard cannot scroll it (html and body fixed). */
+  html.fixedLock { overflow: hidden; }
+  html.fixedLock body { position: fixed; left: 0; right: 0; overflow: hidden; }
+  /* J: give the backdrop, the scroll container, room to scroll so iOS keeps the scroll inside it. */
+  .backdrop.v-room { overflow-y: auto; padding-bottom: calc(20px + 60vh); }
+  /* K: follow the visible area only while the keyboard is open. */
+  .backdrop.v-kb.keyboardOpen { inset: auto; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100%); }
+  .backdrop.shadowExtend { box-shadow: 0 0 0 100vh var(--overlay); }
+  /* P: Plot's .modalBackdrop and .dialogPanel at phone width, copied from dialogs.css. */
+  @keyframes backdropReveal { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dialogReveal { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: scale(1); } }
+  .plotBackdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow-y: auto;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    background: var(--overlay); box-shadow: 0 0 0 100vh var(--overlay); animation: backdropReveal 180ms ease both; }
+  .plotPanel { position: relative; width: min(680px, 100%); box-sizing: border-box; overflow-y: auto;
+    max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 26px 22px; border-radius: 20px; background: var(--panel); box-shadow: 0 20px 54px rgba(27, 27, 24, 0.16);
+    animation: dialogReveal 340ms ease both; }
+  .plotPanel input, .plotPanel textarea { display: block; width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid #ccc; margin: 8px 0; }
+  .plotPanel textarea { min-height: 104px; }
+  .plotBackdrop.noBackdropScroll { overflow-y: visible; }
+  .plotBackdrop.noPanelScroll .plotPanel { max-height: none; overflow-y: visible; }
+  .plotBackdrop.noAnimation, .plotBackdrop.noAnimation .plotPanel { animation: none; }
+  /* P6: the panel fits the visible area while the keyboard is open, so iOS scrolls the panel, not the page. */
+  html.keyboardOpen .plotBackdrop.fitPanel .plotPanel { max-height: calc(var(--vv-height, 100dvh) - 40px); }
+  html.keyboardOpen .plotBackdrop.fitPanel { align-items: start; }
+  /* P7: the whole backdrop follows the visible area while the keyboard is open. */
+  html.keyboardOpen .plotBackdrop.fitBackdrop { inset: auto; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100%); }
+  html.keyboardOpen .plotBackdrop.fitBackdrop .plotPanel { max-height: calc(var(--vv-height, 100dvh) - 40px); }
+  /* P9 (React Spectrum #8888): the dim is ordinary page content covering the whole document, so it
+     moves with the page when the keyboard pans it; only the panel layer is fixed, sized to the visible
+     area and kept off the edges Safari samples for its bars. */
+  .docDim { position: absolute; top: 0; left: 0; width: 100%; z-index: 200; background: var(--overlay); animation: backdropReveal 180ms ease both; }
+  .vvLayer { position: fixed; left: 0; right: 0; z-index: 201; display: grid; place-items: center; overflow-y: auto;
+    top: calc(var(--vv-top, 0px) + 8px); height: calc(var(--vv-height, 100vh) - 16px); padding: 12px 20px; box-sizing: border-box; }
+  .vvLayer .plotPanel { max-height: 100%; }
+  /* P11/P12: the document dim from P9, but the panel keeps Plot's fixed layout and size. P11 keeps
+     the transparent panel layer 8px off the edges Safari samples; P12 covers the whole screen. */
+  .plotLayer { position: fixed; inset: 0; z-index: 201; display: grid; place-items: center; overflow-y: auto; box-sizing: border-box;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .plotLayer.offEdges { inset: 8px 0; padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  html.redRoot, html.redRoot body { background: red; }
+  .panel { width: 100%; max-width: 460px; padding: 22px; border-radius: 20px; background: var(--panel); box-shadow: 0 20px 54px rgba(0,0,0,.16); }
+  .panel input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid #ccc; margin: 8px 0; }
+
+  /* Toast variants */
+  .toast { position: fixed; z-index: 1200; left: 12px; right: 12px; padding: 16px; border-radius: 16px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .toast.t-current { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .toast.t-higher { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .toast.t-narrow { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; width: 60%; transform: translateX(-50%); }
+  .toastWrap { position: fixed; z-index: 1200; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 60px; }
+  .toastWrap > .toast { position: absolute; inset: 0; }
+  .toast.t-top { top: calc(10px + env(safe-area-inset-top, 0px)); }
+</style>
+</head>
+<body>
+<main>
+  <h2>iOS 오버레이 테스트</h2>
+  <p>다이얼로그: 열고 입력칸을 눌러 키보드를 띄운 뒤, 키보드 위쪽에 어두운 배경이 빈 곳 없이 이어지는지 봅니다.</p>
+  <div>
+    <button data-dialog="">A 지금(inset:0)</button>
+    <button data-dialog="v-lvh">B 100lvh</button>
+    <button data-dialog="v-extend">C 위아래로 늘린 배경</button>
+    <button data-dialog="v-vv">D visualViewport 맞춤</button>
+    <button data-dialog="v-child">E 투명 고정 + 안쪽 배경</button>
+    <button data-split>F 빈 딤 + 따로 둔 패널</button>
+    <button data-native>G 네이티브 dialog</button>
+    <button data-dialog="v-hang">H 지금 + 아래 덧댄 딤</button>
+  </div>
+  <p>Plot 다이얼로그 재현 (Plot CSS 그대로, 입력칸이 많은 폼)</p>
+  <div>
+    <button data-plot="">P1 Plot 그대로</button>
+    <button data-plot="noBackdropScroll">P2 배경 스크롤 없음</button>
+    <button data-plot="noPanelScroll">P3 패널 스크롤 없음</button>
+    <button data-plot="noAnimation">P4 애니메이션 없음</button>
+    <button data-plot="" data-short>P5 입력칸 두 개</button>
+  </div>
+  <p>P1 조건에서 해결 시도</p>
+  <div>
+    <button data-plot="fitPanel">P6 키보드 때 패널을 보이는 높이로 제한</button>
+    <button data-plot="fitBackdrop">P7 키보드 때 배경·패널을 보이는 영역에 맞춤</button>
+    <button data-plot="" data-lock="fixed">P8 문서 고정 잠금</button>
+    <button data-docdim>P9 문서 전체 딤(absolute) + 보이는 영역 패널</button>
+    <button data-docdim data-short>P10 P9 + 입력칸 두 개</button>
+    <button data-docdim data-keep="offEdges">P11 문서 딤 + 크기 그대로 패널(가장자리 8px 띄움)</button>
+    <button data-docdim data-keep="">P12 문서 딤 + 크기 그대로 패널(화면 전체)</button>
+  </div>
+  <p>키보드 빈틈 실험 (모두 앱에 넣은 box-shadow 확장 포함)</p>
+  <div>
+    <button data-dialog="shadowExtend">S 앱에 넣은 수정(box-shadow)</button>
+    <button data-dialog="shadowExtend" data-lock="fixed">I + 문서 고정 잠금</button>
+    <button data-dialog="v-room shadowExtend">J + 배경에 스크롤 여유</button>
+    <button data-dialog="v-kb shadowExtend">K + 키보드 때만 보이는 영역에 맞춤</button>
+  </div>
+  <p>실험 설정</p>
+  <div>
+    <button id="redRoot">루트 배경 빨강: 끔</button>
+    <button data-alpha="0.28">딤 0.28</button>
+    <button data-alpha="0.62">딤 0.62</button>
+    <button data-alpha="0.8">딤 0.8</button>
+  </div>
+  <p>토스트: 띄운 뒤 아래 주소창의 투명한 부분이 페이지와 자연스럽게 이어지는지 봅니다.</p>
+  <div>
+    <button data-toast="t-current">1 지금(바닥 10px)</button>
+    <button data-toast="t-higher">2 더 위(72px)</button>
+    <button data-toast="t-narrow">3 좁게(60%)</button>
+    <button data-toast="t-top">4 위쪽</button>
+    <button data-toast="t-child">5 투명 고정 + 안쪽 토스트</button>
+  </div>
+  <div id="log"></div>
+  <div class="stripe"></div><div class="stripe"></div><div class="stripe"></div><div class="stripe"></div>
+  <div class="stripe"></div><div class="stripe"></div><div class="stripe"></div><div class="stripe"></div>
+</main>
+<script>
+  const log = document.getElementById('log');
+  const vv = window.visualViewport;
+  const keyboardOpen = () => Boolean(vv && innerHeight - vv.height > 120);
+  const report = () => {
+    document.documentElement.classList.toggle('keyboardOpen', keyboardOpen());
+    document.querySelectorAll('.backdrop.v-kb').forEach((node) => node.classList.toggle('keyboardOpen', keyboardOpen()));
+    document.documentElement.style.setProperty('--vv-top', `${vv ? vv.offsetTop : 0}px`);
+    document.documentElement.style.setProperty('--vv-height', `${vv ? vv.height : innerHeight}px`);
+    log.textContent = `${navigator.userAgent}\ninnerHeight ${innerHeight}, visualViewport ${vv ? `${Math.round(vv.height)} @ ${Math.round(vv.offsetTop)}` : '없음'}, scrollY ${Math.round(scrollY)}`;
+  };
+  vv?.addEventListener('resize', report);
+  vv?.addEventListener('scroll', report);
+  addEventListener('scroll', report);
+  report();
+  const redRoot = document.getElementById('redRoot');
+  redRoot.addEventListener('click', () => {
+    const on = document.documentElement.classList.toggle('redRoot');
+    redRoot.textContent = `루트 배경 빨강: ${on ? '켬' : '끔'}`;
+  });
+  document.querySelectorAll('[data-alpha]').forEach((button) => button.addEventListener('click', () => {
+    document.documentElement.style.setProperty('--overlay', `rgba(23, 23, 22, ${button.dataset.alpha})`);
+    document.querySelectorAll('[data-alpha]').forEach((other) => { other.style.outline = other === button ? '3px solid #f80' : ''; });
+  }));
+
+  document.querySelectorAll('[data-dialog]').forEach((button) => button.addEventListener('click', () => {
+    const backdrop = document.createElement('div');
+    backdrop.className = `backdrop ${button.dataset.dialog}`;
+    backdrop.innerHTML = `${button.dataset.dialog === 'v-child' ? '<div class="shade"></div>' : ''}<div class="panel"><strong>${button.textContent}</strong><input placeholder="눌러서 키보드 띄우기"><input placeholder="두 번째 입력칸"><button>닫기</button></div>`;
+    const scrollY0 = scrollY;
+    const fixedLock = button.dataset.lock === 'fixed';
+    backdrop.querySelector('button').onclick = () => {
+      backdrop.remove();
+      document.body.classList.remove('locked');
+      if (fixedLock) {
+        document.documentElement.classList.remove('fixedLock');
+        document.body.style.top = '';
+        scrollTo(0, scrollY0);
+      }
+    };
+    if (fixedLock) {
+      document.body.style.top = `-${scrollY0}px`;
+      document.documentElement.classList.add('fixedLock');
+    }
+    document.body.classList.add('locked');
+    document.body.append(backdrop);
+  }));
+  const panelHtml = (label) => `<div class="panel"><strong>${label}</strong><input placeholder="눌러서 키보드 띄우기"><input placeholder="두 번째 입력칸"><button>닫기</button></div>`;
+  document.querySelector('[data-split]').addEventListener('click', (event) => {
+    const dim = document.createElement('div');
+    dim.className = 'dimOnly';
+    const layer = document.createElement('div');
+    layer.className = 'panelLayer';
+    layer.innerHTML = panelHtml(event.currentTarget.textContent);
+    layer.querySelector('button').onclick = () => { dim.remove(); layer.remove(); document.body.classList.remove('locked'); };
+    document.body.classList.add('locked');
+    document.body.append(dim, layer);
+  });
+  document.querySelector('[data-native]').addEventListener('click', (event) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'native';
+    dialog.innerHTML = panelHtml(event.currentTarget.textContent);
+    dialog.querySelector('button').onclick = () => { dialog.close(); dialog.remove(); };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  document.querySelectorAll('[data-plot]').forEach((button) => button.addEventListener('click', () => {
+    const backdrop = document.createElement('div');
+    backdrop.className = `plotBackdrop ${button.dataset.plot}`;
+    const fields = button.hasAttribute('data-short')
+      ? '<input placeholder="제목"><input placeholder="설명">'
+      : ['카테고리', '상태', '진행', '전체', '점수', '회차', '시작 날짜', '종료 날짜'].map((label) => `<input placeholder="${label}">`).join('') + '<textarea placeholder="노트"></textarea>';
+    backdrop.innerHTML = `<section class="plotPanel"><strong>${button.textContent}</strong>${fields}<button>닫기</button></section>`;
+    const scrollY0 = scrollY;
+    const fixedLock = button.dataset.lock === 'fixed';
+    backdrop.querySelector('button').onclick = () => {
+      backdrop.remove();
+      document.body.classList.remove('locked');
+      if (fixedLock) {
+        document.documentElement.classList.remove('fixedLock');
+        document.body.style.top = '';
+        scrollTo(0, scrollY0);
+      }
+    };
+    if (fixedLock) {
+      document.body.style.top = `-${scrollY0}px`;
+      document.documentElement.classList.add('fixedLock');
+    }
+    document.body.classList.add('locked');
+    document.body.append(backdrop);
+  }));
+  document.querySelectorAll('[data-docdim]').forEach((button) => button.addEventListener('click', () => {
+    const dim = document.createElement('div');
+    dim.className = 'docDim';
+    const sizeDim = () => {
+      dim.style.height = `${Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, innerHeight) + innerHeight}px`;
+    };
+    const layer = document.createElement('div');
+    layer.className = button.hasAttribute('data-keep') ? `plotLayer ${button.dataset.keep}` : 'vvLayer';
+    const fields = button.hasAttribute('data-short')
+      ? '<input placeholder="제목"><input placeholder="설명">'
+      : ['카테고리', '상태', '진행', '전체', '점수', '회차', '시작 날짜', '종료 날짜'].map((label) => `<input placeholder="${label}">`).join('') + '<textarea placeholder="노트"></textarea>';
+    layer.innerHTML = `<section class="plotPanel"><strong>${button.textContent}</strong>${fields}<button>닫기</button></section>`;
+    layer.querySelector('button').onclick = () => { dim.remove(); layer.remove(); document.body.classList.remove('locked'); };
+    document.body.classList.add('locked');
+    document.body.append(dim, layer);
+    sizeDim();
+  }));
+  document.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => {
+    const toast = document.createElement('div');
+    toast.className = button.dataset.toast === 't-child' ? 'toast' : `toast ${button.dataset.toast}`;
+    toast.textContent = `${button.textContent} 토스트`;
+    let shown = toast;
+    if (button.dataset.toast === 't-child') {
+      shown = document.createElement('div');
+      shown.className = 'toastWrap';
+      shown.append(toast);
+    }
+    document.body.append(shown);
+    setTimeout(() => shown.remove(), 4000);
+  }));
+</script>
+</body>
+</html>
