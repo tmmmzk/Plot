@@ -111,7 +111,11 @@ def _condition(raw: Any) -> dict[str, Any]:
             raise SmartListRuleError("조건 값을 하나 이상 선택해 주세요")
         if len(values) > MAX_VALUES:
             raise SmartListRuleError(f"조건 값은 {MAX_VALUES}개까지 선택할 수 있습니다")
-        allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else PRESENCE_VALUES if field in PRESENCE_FIELDS else None
+        allowed = None
+        if field in CHOICE_FIELDS:
+            allowed = CHOICE_FIELDS[field][1]
+        elif field in PRESENCE_FIELDS:
+            allowed = PRESENCE_VALUES
         if any(not isinstance(value, str) for value in values):
             raise SmartListRuleError("조건 값이 올바르지 않습니다")
         # Stored values and facet keys are stripped, so padded values would never match.
@@ -230,11 +234,8 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
     return query
 
 
-def matching_entries(user, rules: dict[str, Any], order: str | None = None):
-    """Top-level library entries where one playthrough satisfies every condition.
-
-    Ordered by ``order``, the rules' sort unless given.
-    """
+def matching_entries(user, rules: dict[str, Any]):
+    """Top-level library entries where one playthrough satisfies every condition."""
     entries = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     fields = {condition["field"] for condition in rules["conditions"]}
     if "progress" in fields:
@@ -262,13 +263,14 @@ def matching_entries(user, rules: dict[str, Any], order: str | None = None):
         ))
     for condition in rules["conditions"]:
         entries = entries.filter(_condition_filter(condition))
-    return entries.order_by(*SORT_ORDERS[order or rules["sort"]], "media__title", "id")
+    return entries
 
 
-def _first_media_ids(entries, cap: int) -> list[int]:
-    """Media of ``entries`` in their order, each listed once, up to ``cap`` works."""
+def _first_media_ids(entries, order: str, cap: int) -> list[int]:
+    """First distinct works in the requested order, up to ``cap``."""
+    entries = entries.order_by(*SORT_ORDERS[order], "media__title", "id")
     media_ids: dict[int, None] = {}
-    for media_id in entries.values_list("media_id", flat=True):
+    for media_id in entries.values_list("media_id", flat=True).iterator():
         media_ids.setdefault(media_id, None)
         if len(media_ids) >= cap:
             break
@@ -279,29 +281,29 @@ def smart_list_media_ids(user, rules: dict[str, Any]) -> list[int]:
     """Matching media in rule order, each listed once, capped like manual lists.
 
     A limit first keeps the top works by its own order, then those show in the rules' sort, so
-    changing how the list is sorted never changes which works it holds.
+    changing how the list is sorted never changes which works it holds. When both orders are the
+    same, the first pass is already the answer and one query is enough.
     """
     entries = matching_entries(user, rules)
     limit = rules.get("limit")
-    if limit:
-        chosen = _first_media_ids(matching_entries(user, rules, limit["by"]), limit["count"])
-        entries = entries.filter(media_id__in=chosen)
-    return _first_media_ids(entries, MAX_SMART_LIST_ITEMS)
-
-
-def smart_list_match_count(user, rules: dict[str, Any]) -> int:
-    """Works matching the conditions, before any limit or cap."""
-    return matching_entries(user, rules).order_by().values("media_id").distinct().count()
+    cap = smart_list_cap(rules)
+    order = limit["by"] if limit else rules["sort"]
+    chosen = _first_media_ids(entries, order, cap)
+    if order == rules["sort"]:
+        return chosen
+    return _first_media_ids(entries.filter(media_id__in=chosen), rules["sort"], cap)
 
 
 def smart_list_cap(rules: dict[str, Any]) -> int:
-    """Most works the list can hold: its limit, or the cap every list shares."""
+    """Most works the list can hold, shared by selection and preview."""
     limit = rules.get("limit")
     return min(limit["count"], MAX_SMART_LIST_ITEMS) if limit else MAX_SMART_LIST_ITEMS
 
 
-def smart_list_count(user, rules: dict[str, Any]) -> int:
-    return min(smart_list_match_count(user, rules), smart_list_cap(rules))
+def smart_list_preview(user, rules: dict[str, Any]) -> dict[str, int]:
+    """Matching work counts before and after the result limit."""
+    total = matching_entries(user, rules).values("media_id").distinct().count()
+    return {"count": min(total, smart_list_cap(rules)), "total": total}
 
 
 def smart_list_options(user) -> dict[str, list[dict[str, Any]]]:

@@ -38,10 +38,9 @@ from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
     SmartListRuleError,
     set_list_kind,
-    smart_list_cap,
-    smart_list_match_count,
     smart_list_media_ids,
     smart_list_options,
+    smart_list_preview,
     validate_rules,
 )
 from . import router
@@ -262,9 +261,7 @@ def media_lists(request):
 
 @router.post("/lists/preview", response=SmartListPreviewOut, auth=django_auth)
 def preview_smart_list(request, payload: SmartListRulesIn):
-    rules = _validated_rules(payload.rules)
-    total = smart_list_match_count(request.user, rules)
-    return {"count": min(total, smart_list_cap(rules)), "total": total}
+    return smart_list_preview(request.user, _validated_rules(payload.rules))
 
 
 @router.get("/lists/smart-options", response=SmartListOptionsOut, auth=django_auth)

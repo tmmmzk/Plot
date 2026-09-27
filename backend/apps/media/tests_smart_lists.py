@@ -20,8 +20,8 @@ from .smart_lists import (
     RANGE_FIELDS,
     SmartListRuleError,
     set_list_kind,
-    smart_list_count,
     smart_list_media_ids,
+    smart_list_preview,
     validate_rules,
 )
 
@@ -172,7 +172,7 @@ class SmartListMatchingTests(TestCase):
 
         completed_high = rules({"field": "status", "values": ["completed"]}, {"field": "score", "min": 8})
         self.assertEqual(self.matched_titles(completed_high), ["Whole"])
-        self.assertEqual(smart_list_count(self.user, validate_rules(completed_high)), 1)
+        self.assertEqual(smart_list_preview(self.user, validate_rules(completed_high)), {"count": 1, "total": 1})
         completed_low = rules({"field": "status", "values": ["completed"]}, {"field": "score", "max": 5})
         self.assertEqual(self.matched_titles(completed_low), ["Split"])
 
@@ -186,11 +186,11 @@ class SmartListMatchingTests(TestCase):
 
         with patch("apps.media.smart_lists.MAX_SMART_LIST_ITEMS", 3):
             self.assertEqual(self.matched_titles(completed), ["A", "B", "C"])
-            self.assertEqual(smart_list_count(self.user, completed), 3)
+            self.assertEqual(smart_list_preview(self.user, completed), {"count": 3, "total": 4})
             TrackingEntry.objects.filter(media__title__in=["C", "D"]).delete()
             # Five matching playthroughs, over the limit, but only two works.
             self.assertEqual(self.matched_titles(completed), ["A", "B"])
-            self.assertEqual(smart_list_count(self.user, completed), 2)
+            self.assertEqual(smart_list_preview(self.user, completed), {"count": 2, "total": 2})
 
     def test_score_and_notes_presence(self):
         self.entry("Scored with notes", score=8, notes="좋았다")
@@ -232,7 +232,7 @@ class SmartListMatchingTests(TestCase):
         top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
 
         self.assertEqual(self.matched_titles(top_two), ["Alpha", "Zeta"])
-        self.assertEqual(smart_list_count(self.user, top_two), 2)
+        self.assertEqual(smart_list_preview(self.user, top_two), {"count": 2, "total": 4})
         # Sorting another way reorders the same works instead of picking others.
         self.assertEqual(self.matched_titles({**top_two, "sort": "score"}), ["Zeta", "Alpha"])
         self.assertEqual(sorted(self.matched_titles({**top_two, "sort": "added"})), ["Alpha", "Zeta"])
@@ -245,7 +245,22 @@ class SmartListMatchingTests(TestCase):
 
         top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
         self.assertEqual(self.matched_titles(top_two), ["Other", "Rewatched"])
-        self.assertEqual(smart_list_count(self.user, top_two), 2)
+        self.assertEqual(smart_list_preview(self.user, top_two), {"count": 2, "total": 3})
+
+    def test_matching_selection_and_display_order_need_only_one_query(self):
+        best = self.entry("Zeta", score=9)
+        self.entry("Zeta", media=best.media, score=8)
+        other = self.entry("Alpha", score=7)
+        self.entry("Last", score=6)
+        top_two = validate_rules(rules(sort="score", limit={"count": 2, "by": "score"}))
+
+        with self.assertNumQueries(1):
+            self.assertEqual(smart_list_media_ids(self.user, top_two), [best.media_id, other.media_id])
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                smart_list_media_ids(self.user, {**top_two, "sort": "title"}),
+                [other.media_id, best.media_id],
+            )
 
     def test_playthrough_compares_the_works_latest_one(self):
         rewatched = self.entry("Rewatched", status="completed", repeats=1)
