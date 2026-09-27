@@ -23,4 +23,7 @@ export function formatDateRange(startedOn: string | null, finishedOn: string | n
   if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
 }
 export function formatLooseDate(value: string, preferences: UserPreferences) { const parsed = calendarDate(value); return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences); }
+const languageNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames("ko", { type: "language", fallback: "none" }) : undefined;
+/** Korean name for a stored language code (two letters where one exists, see language_code in the backend). */
+export function formatLanguage(language: string) { const code = language.trim().toLowerCase(); if (!/^[a-z]{2,3}$/.test(code)) return language; try { return languageNames?.of(code) ?? language; } catch { return language; } }
 export function dateTime(value: string | null) { if (!value) return 0; const date = new Date(value); return Number.isNaN(date.getTime()) ? 0 : date.getTime(); }

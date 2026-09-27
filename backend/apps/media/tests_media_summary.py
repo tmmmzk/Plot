@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnles
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from .media_summary import NEVER_REFRESHED, derived_values, detail_refresh_due_at
+from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 
@@ -39,51 +39,95 @@ SUMMARY_SAMPLES = [
     (
         "anilist", "anime",
         {"status": "RELEASING", "format": "TV", "source": "MANGA", "season": "SPRING", "averageScore": 82, "duration": 24,
-         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "MAPPA"}]}},
+         "startDate": {"year": 2024, "month": 4, "day": 5}, "genres": ["Drama", "Sci-Fi"], "studios": {"nodes": [{"name": "MAPPA"}]}, "episodes": 12},
         {"library_category": "anime", "media_status": "RELEASING", "release_date": "2024-04-05", "duration_minutes": 24,
-         "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2},
+         "media_format": "TV", "release_status": "ongoing", "source": "MANGA", "season": "SPRING", "average_score": 8.2,
+         "language": "", "episode_count": 12, "page_count": None},
         {("genre", "SF"), ("genre", "드라마"), ("studio", "MAPPA")},
     ),
     (
         "tmdb", "tv",
         {"status": "Returning Series", "vote_average": 8.1, "episode_run_time": [45], "first_air_date": "2023-01-10",
          "genres": [{"id": 10765, "name": "Sci-Fi & Fantasy"}], "production_companies": [{"name": "HBO"}],
-         "created_by": [{"name": "Craig Mazin"}]},
+         "created_by": [{"name": "Craig Mazin"}], "original_language": "en", "number_of_episodes": 9},
         {"library_category": "tv", "media_status": "Returning Series", "release_date": "2023-01-10", "duration_minutes": 45,
-         "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1},
+         "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1,
+         "language": "en", "episode_count": 9, "page_count": None},
         {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO")},
     ),
     (
         "tmdb", "movie",
         {"status": "Released", "vote_average": 7.4, "runtime": 118, "release_date": "2016-08-26",
-         "genres": [{"id": 16, "name": "애니메이션"}], "credits": {"crew": [{"name": "신카이 마코토", "job": "Director"}]}},
+         "genres": [{"id": 16, "name": "애니메이션"}], "credits": {"crew": [{"name": "신카이 마코토", "job": "Director"}]}, "original_language": "ja"},
         {"library_category": "anime", "media_status": "Released", "release_date": "2016-08-26", "duration_minutes": 118,
-         "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4},
+         "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4,
+         "language": "ja", "episode_count": None, "page_count": None},
         {("creator", "신카이 마코토"), ("genre", "애니메이션")},
     ),
     (
         "igdb", "game",
         {"genres": [{"name": "Role-playing (RPG)"}], "platforms": [{"name": "PC (Microsoft Windows)"}],
-         "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True}], "total_rating": 94.5,
+         "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True},
+                                {"company": {"name": "Bandai Namco Entertainment"}, "publisher": True}], "total_rating": 94.5,
          "release_date_text": "2022-02-25", "game_status": {"status": "Released"}},
         {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
-         "media_format": "", "release_status": "finished", "source": "", "season": "", "average_score": 9.45},
-        {("genre", "RPG"), ("platform", "PC (Microsoft Windows)"), ("studio", "FromSoftware")},
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.45,
+         "language": "", "episode_count": None, "page_count": None},
+        {("genre", "RPG"), ("platform", "PC (Microsoft Windows)"), ("publisher", "Bandai Namco Entertainment"),
+         ("studio", "FromSoftware")},
     ),
     (
         "yes24", "book",
-        {"author": "후지모토 타츠키 글,그림/김시내 역", "publishDate": "2023-05-10", "starScore": 9.6,
-         "itemFormat": "128*188mm", "itemStatus": "판매중"},
+        {"author": "후지모토 타츠키 글,그림/김시내 역", "publisher": "학산문화사", "publishDate": "2023-05-10", "starScore": 9.6,
+         "itemFormat": "128*188mm", "itemStatus": "판매중", "pages": "192쪽"},
         {"library_category": "book", "media_status": "판매중", "release_date": "2023-05-10", "duration_minutes": None,
-         "media_format": "128*188mm", "release_status": "", "source": "", "season": "", "average_score": 9.6},
-        {("creator", "후지모토 타츠키")},
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.6,
+         "language": "", "episode_count": None, "page_count": 192},
+        {("creator", "후지모토 타츠키"), ("publisher", "학산문화사")},
     ),
     (
         "national-library-korea", "book",
         {"AUTHOR": "저자: 한강 ;역자: Deborah Smith", "REAL_PUBLISH_DATE": "20140519"},
         {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
-         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None},
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": None},
         {("creator", "한강")},
+    ),
+    (
+        "open-library", "book",
+        {"author_name": ["Andy Weir"], "subject": ["Fiction"],
+         "_edition": {"publishers": ["Ballantine Books"], "languages": [{"key": "/languages/eng"}], "number_of_pages": 496,
+                      "physical_format": "Paperback", "publish_date": "2021-05-04"}},
+        {"library_category": "book", "media_status": "", "release_date": "2021-05-04", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "en", "episode_count": None, "page_count": 496},
+        {("creator", "Andy Weir"), ("publisher", "Ballantine Books")},
+    ),
+    (
+        # A search result without an edition: its publisher list covers every edition, so none is kept.
+        "open-library", "book",
+        {"author_name": ["George Orwell"], "publisher": ["Penguin", "Gallimard"], "first_publish_year": 1949,
+         "number_of_pages_median": 328},
+        {"library_category": "book", "media_status": "", "release_date": "1949", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": 328},
+        {("creator", "George Orwell")},
+    ),
+    (
+        "kakao-books", "book",
+        {"authors": ["한강"], "publisher": "창비", "datetime": "2014-05-19T00:00:00.000+09:00", "status": "정상판매"},
+        {"library_category": "book", "media_status": "정상판매", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": None},
+        {("creator", "한강"), ("publisher", "창비")},
+    ),
+    (
+        "naver-books", "book",
+        {"author": "한강", "publisher": "창비", "pubdate": "20140519"},
+        {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": None},
+        {("creator", "한강"), ("publisher", "창비")},
     ),
 ]
 
@@ -92,8 +136,9 @@ class MediaSummarySampleTests(SimpleTestCase):
     def test_provider_samples_derive_the_expected_summaries(self):
         for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
             with self.subTest(provider=provider, media_type=media_type):
-                # The samples were never refreshed, so their details are due right away.
-                expected = {**values, "detail_refresh_due_at": NEVER_REFRESHED}
+                # Never refreshed, so details are due right away unless the provider has none to fetch.
+                due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
+                expected = {**values, "detail_refresh_due_at": due}
                 self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):

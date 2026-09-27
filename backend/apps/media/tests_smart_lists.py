@@ -1,23 +1,55 @@
 import json
+import os
 import uuid
 from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
-from .models import MediaItem, MediaList, TrackingEntry
-from .smart_lists import SmartListRuleError, set_list_kind, smart_list_count, smart_list_media_ids, validate_rules
+from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
+from .smart_lists import (
+    CHOICE_FIELDS,
+    CONDITION_FIELDS,
+    PRESENCE_FIELDS,
+    RANGE_FIELDS,
+    SmartListRuleError,
+    period_bounds,
+    smart_list_contract,
+    set_list_kind,
+    smart_list_media_ids,
+    smart_list_preview,
+    validate_rules,
+)
 
 
-def rules(*conditions, sort="recent"):
-    return {"conditions": list(conditions), "sort": sort}
+def rules(*conditions, sort="recent", limit=None):
+    rule_set = {"conditions": list(conditions), "sort": sort}
+    if limit is not None:
+        rule_set["limit"] = limit
+    return rule_set
+
+
+CONTRACT_PATH = Path(__file__).with_name("smart_list_contract.json")
+
+
+class SmartListContractTests(SimpleTestCase):
+    def test_contract_file_matches_the_rules(self):
+        contract = smart_list_contract()
+        if os.environ.get("UPDATE_SMART_LIST_CONTRACT"):
+            CONTRACT_PATH.write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        self.assertEqual(
+            json.loads(CONTRACT_PATH.read_text(encoding="utf-8")),
+            contract,
+            "smart_list_contract.json is stale; rerun this test with UPDATE_SMART_LIST_CONTRACT=1",
+        )
 
 
 class SmartListRuleValidationTests(TestCase):
@@ -40,6 +72,73 @@ class SmartListRuleValidationTests(TestCase):
             "sort": "recent",
         })
 
+    def test_every_field_can_be_used_at_once(self):
+        def condition(field):
+            if field in RANGE_FIELDS:
+                return {"field": field, "min": "2026-01-01" if RANGE_FIELDS[field][1] == "date" else RANGE_FIELDS[field][2]}
+            if field in PRESENCE_FIELDS:
+                return {"field": field, "values": ["yes"]}
+            allowed = CHOICE_FIELDS[field][1] if field in CHOICE_FIELDS else None
+            return {"field": field, "values": [allowed[0] if allowed else "x"]}
+
+        every_field = [condition(field) for field in CONDITION_FIELDS]
+        self.assertEqual(len(validate_rules({"conditions": every_field})["conditions"]), len(CONDITION_FIELDS))
+        with self.assertRaises(SmartListRuleError):
+            validate_rules({"conditions": [*every_field, every_field[0]]})
+
+    def test_relative_date_periods(self):
+        self.assertEqual(
+            validate_rules({"conditions": [
+                {"field": "finished_on", "period": "this_year", "min": "2020-01-01"},
+                {"field": "added_on", "period": "last_days", "days": 30},
+            ]})["conditions"],
+            [{"field": "finished_on", "period": "this_year"}, {"field": "added_on", "period": "last_days", "days": 30}],
+        )
+        for condition in [
+            {"field": "finished_on", "period": "next_year"},
+            {"field": "finished_on", "period": "last_days"},
+            {"field": "finished_on", "period": "last_days", "days": 0},
+            {"field": "finished_on", "period": "before_days", "days": 36_501},
+            {"field": "finished_on", "period": "before_days", "days": "30"},
+            {"field": "score", "period": "this_year"},
+        ]:
+            with self.subTest(condition=condition), self.assertRaises(SmartListRuleError):
+                validate_rules({"conditions": [condition]})
+
+    def test_period_bounds_cover_whole_months_and_years(self):
+        def bounds(period, today, days=None):
+            return period_bounds({"period": period, "days": days}, today)
+
+        leap_day = date(2028, 2, 29)
+        self.assertEqual(bounds("this_year", leap_day), (date(2028, 1, 1), date(2028, 12, 31)))
+        self.assertEqual(bounds("last_year", leap_day), (date(2027, 1, 1), date(2027, 12, 31)))
+        self.assertEqual(bounds("this_month", date(2028, 2, 3)), (date(2028, 2, 1), leap_day))
+        self.assertEqual(bounds("this_month", date(2026, 12, 31)), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(bounds("last_month", date(2027, 1, 10)), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(bounds("last_month", date(2028, 3, 31)), (date(2028, 2, 1), leap_day))
+        # Today counts as one of the days.
+        self.assertEqual(bounds("last_days", date(2026, 9, 28), 30), (date(2026, 8, 30), None))
+        self.assertEqual(bounds("before_days", date(2026, 9, 28), 30), (None, date(2026, 8, 29)))
+
+    def test_limit_is_kept_only_when_set(self):
+        self.assertEqual(validate_rules({"limit": {"count": 10, "by": "score"}})["limit"], {"count": 10, "by": "score"})
+        self.assertEqual(validate_rules({"limit": {"count": 500, "by": "added"}})["limit"], {"count": 500, "by": "added"})
+        self.assertNotIn("limit", validate_rules({"limit": None}))
+
+    def test_rejects_invalid_limits(self):
+        for limit in [
+            "10",
+            {"count": 0, "by": "score"},
+            {"count": 501, "by": "score"},
+            {"count": "10", "by": "score"},
+            {"count": 1.5, "by": "score"},
+            {"count": True, "by": "score"},
+            {"count": 10},
+            {"count": 10, "by": "title"},
+        ]:
+            with self.subTest(limit=limit), self.assertRaises(SmartListRuleError):
+                validate_rules({"limit": limit})
+
     def test_rejects_invalid_rules(self):
         invalid = [
             None,
@@ -60,7 +159,6 @@ class SmartListRuleValidationTests(TestCase):
             {"conditions": [], "sort": {}},
             {"conditions": [{"field": []}]},
             {"conditions": [{"field": {"name": "status"}}]},
-            {"conditions": [{"field": "status", "values": ["planned"]}] * 21},
         ]
         for raw in invalid:
             with self.subTest(raw=raw), self.assertRaises(SmartListRuleError):
@@ -127,7 +225,7 @@ class SmartListMatchingTests(TestCase):
 
         completed_high = rules({"field": "status", "values": ["completed"]}, {"field": "score", "min": 8})
         self.assertEqual(self.matched_titles(completed_high), ["Whole"])
-        self.assertEqual(smart_list_count(self.user, validate_rules(completed_high)), 1)
+        self.assertEqual(smart_list_preview(self.user, validate_rules(completed_high)), {"count": 1, "total": 1})
         completed_low = rules({"field": "status", "values": ["completed"]}, {"field": "score", "max": 5})
         self.assertEqual(self.matched_titles(completed_low), ["Split"])
 
@@ -141,11 +239,145 @@ class SmartListMatchingTests(TestCase):
 
         with patch("apps.media.smart_lists.MAX_SMART_LIST_ITEMS", 3):
             self.assertEqual(self.matched_titles(completed), ["A", "B", "C"])
-            self.assertEqual(smart_list_count(self.user, completed), 3)
+            self.assertEqual(smart_list_preview(self.user, completed), {"count": 3, "total": 4})
             TrackingEntry.objects.filter(media__title__in=["C", "D"]).delete()
             # Five matching playthroughs, over the limit, but only two works.
             self.assertEqual(self.matched_titles(completed), ["A", "B"])
-            self.assertEqual(smart_list_count(self.user, completed), 2)
+            self.assertEqual(smart_list_preview(self.user, completed), {"count": 2, "total": 2})
+
+    def test_score_and_notes_presence(self):
+        self.entry("Scored with notes", score=8, notes="좋았다")
+        self.entry("Scored", score=6)
+        self.entry("Unscored with notes", notes="다시 보기")
+        self.entry("Bare")
+
+        def titles(field, *values):
+            return self.matched_titles(rules({"field": field, "values": list(values)}, sort="title"))
+
+        self.assertEqual(titles("has_score", "no"), ["Bare", "Unscored with notes"])
+        self.assertEqual(titles("has_score", "yes"), ["Scored", "Scored with notes"])
+        self.assertEqual(titles("has_notes", "yes"), ["Scored with notes", "Unscored with notes"])
+        self.assertEqual(titles("has_notes", "no"), ["Bare", "Scored"])
+        self.assertEqual(len(titles("has_notes", "no", "yes")), 4)
+        with self.assertRaises(SmartListRuleError):
+            validate_rules(rules({"field": "has_score", "values": ["maybe"]}))
+
+    def test_progress_percent_follows_the_library(self):
+        self.entry("Half", status="in_progress", progress=6, total=12)
+        self.entry("Almost", status="in_progress", progress=11, total=12)
+        self.entry("Done without total", status="completed")
+        self.entry("Started without total", status="in_progress", progress=3)
+
+        def titles(minimum=None, maximum=None):
+            return self.matched_titles(rules({"field": "progress", "min": minimum, "max": maximum}, sort="title"))
+
+        self.assertEqual(titles(minimum=50), ["Almost", "Done without total", "Half"])
+        self.assertEqual(titles(minimum=90), ["Almost", "Done without total"])
+        self.assertEqual(titles(maximum=50), ["Half", "Started without total"])
+        with self.assertRaises(SmartListRuleError):
+            validate_rules(rules({"field": "progress", "min": 101}))
+
+    def test_limit_picks_by_its_order_and_shows_in_the_sort(self):
+        self.entry("Zeta", score=9)
+        self.entry("Alpha", score=8)
+        self.entry("Mid", score=7)
+        self.entry("Unscored")
+        top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
+
+        self.assertEqual(self.matched_titles(top_two), ["Alpha", "Zeta"])
+        self.assertEqual(smart_list_preview(self.user, top_two), {"count": 2, "total": 4})
+        # Sorting another way reorders the same works instead of picking others.
+        self.assertEqual(self.matched_titles({**top_two, "sort": "score"}), ["Zeta", "Alpha"])
+        self.assertEqual(sorted(self.matched_titles({**top_two, "sort": "added"})), ["Alpha", "Zeta"])
+
+    def test_newest_release_compares_dates_within_a_year(self):
+        for title, release_date in [("A January", "2026-01-10"), ("Z September", "2026-09-01"), ("M April", "2026-04"),
+                                    ("B Year only", "2026"), ("C Free text", "Sep 24, 2026"), ("Older", "2025-12-31")]:
+            media = MediaItem.objects.create(media_type="movie", title=title, release_year=int(release_date[-4:] if "," in release_date else release_date[:4]))
+            MediaItem.objects.filter(pk=media.pk).update(release_date=release_date)
+            self.entry(title, media=media)
+
+        self.assertEqual(self.matched_titles(rules(sort="release")), [
+            "Z September", "M April", "A January", "B Year only", "C Free text", "Older",
+        ])
+        newest = validate_rules(rules(sort="title", limit={"count": 1, "by": "release"}))
+        self.assertEqual(self.matched_titles(newest), ["Z September"])
+
+    def test_limit_counts_media_not_playthroughs(self):
+        rewatched = self.entry("Rewatched", score=9)
+        self.entry("Rewatched", media=rewatched.media, score=8)
+        self.entry("Other", score=7)
+        self.entry("Last", score=6)
+
+        top_two = validate_rules(rules(sort="title", limit={"count": 2, "by": "score"}))
+        self.assertEqual(self.matched_titles(top_two), ["Other", "Rewatched"])
+        self.assertEqual(smart_list_preview(self.user, top_two), {"count": 2, "total": 3})
+
+    def test_matching_selection_and_display_order_need_only_one_query(self):
+        best = self.entry("Zeta", score=9)
+        self.entry("Zeta", media=best.media, score=8)
+        other = self.entry("Alpha", score=7)
+        self.entry("Last", score=6)
+        top_two = validate_rules(rules(sort="score", limit={"count": 2, "by": "score"}))
+
+        with self.assertNumQueries(1):
+            self.assertEqual(smart_list_media_ids(self.user, top_two), [best.media_id, other.media_id])
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                smart_list_media_ids(self.user, {**top_two, "sort": "title"}),
+                [other.media_id, best.media_id],
+            )
+
+    def test_relative_periods_follow_today(self):
+        self.entry("This year", finished_on=date(2026, 1, 1))
+        self.entry("Last year", finished_on=date(2025, 12, 31))
+        self.entry("Last month", finished_on=date(2026, 8, 31))
+        self.entry("Unfinished")
+
+        def titles(period, days=None):
+            condition = {"field": "finished_on", "period": period, **({"days": days} if days else {})}
+            return self.matched_titles(rules(condition, sort="title"))
+
+        with patch("apps.media.smart_lists.timezone.localdate", return_value=date(2026, 9, 28)):
+            self.assertEqual(titles("this_year"), ["Last month", "This year"])
+            self.assertEqual(titles("last_year"), ["Last year"])
+            self.assertEqual(titles("last_month"), ["Last month"])
+            self.assertEqual(titles("this_month"), [])
+            self.assertEqual(titles("last_days", 29), ["Last month"])
+            self.assertEqual(titles("last_days", 28), [])
+            self.assertEqual(titles("before_days", 29), ["Last year", "This year"])
+        # A year later the same rule picks the next year's works.
+        with patch("apps.media.smart_lists.timezone.localdate", return_value=date(2027, 3, 1)):
+            self.assertEqual(titles("last_year"), ["Last month", "This year"])
+
+    def test_upcoming_release_is_any_event_still_ahead(self):
+        airing = self.entry("Airing", "anime")
+        aired = self.entry("Aired", "anime")
+        self.entry("No schedule", "anime")
+        now = timezone.now()
+        for entry, when in [(airing, now + timedelta(days=3)), (aired, now - timedelta(days=3))]:
+            ReleaseEvent.objects.create(media=entry.media, source="anilist", source_event_id=f"{entry.pk}:1", airs_at=when)
+
+        def titles(*values):
+            return self.matched_titles(rules({"field": "upcoming_release", "values": list(values)}, sort="title"))
+
+        self.assertEqual(titles("yes"), ["Airing"])
+        self.assertEqual(titles("no"), ["Aired", "No schedule"])
+
+    def test_playthrough_compares_the_works_latest_one(self):
+        rewatched = self.entry("Rewatched", status="completed", repeats=1)
+        second = self.entry("Rewatched", media=rewatched.media, status="in_progress", repeats=1)
+        self.entry("Once", status="completed", repeats=3)
+        self.assertEqual(second.playthrough, 2)
+
+        def titles(minimum=None, maximum=None, *extra):
+            return self.matched_titles(rules({"field": "repeats", "min": minimum, "max": maximum}, *extra, sort="title"))
+
+        # The legacy repeats column disagrees with the playthrough shown as "N회차"; the playthrough wins.
+        self.assertEqual(titles(2), ["Rewatched"])
+        self.assertEqual(titles(None, 1), ["Once"])
+        # Other conditions still look at one playthrough at a time.
+        self.assertEqual(titles(2, None, {"field": "status", "values": ["completed"]}), ["Rewatched"])
 
     def test_season_entries_are_not_listed(self):
         parent = self.entry("Series", "tv", status="in_progress")
@@ -186,16 +418,20 @@ class SmartListMediaConditionTests(TestCase):
             "duration": 24,
             "averageScore": 86,
             "studios": {"nodes": [{"name": "MAPPA"}]},
+            "episodes": 12,
         })
         self.show = self.add("tmdb", "2", "tv", {
             "genres": [{"name": "Sci-Fi & Fantasy"}, {"name": "드라마"}],
             "status": "Returning Series",
             "episode_run_time": [50],
             "vote_average": 7.2,
+            "original_language": "en",
+            "number_of_episodes": 40,
         })
         self.game = self.add("igdb", "3", "game", {
             "genres": [{"name": "Shooter"}],
             "platforms": [{"name": "PlayStation 5"}],
+            "involved_companies": [{"company": {"name": "Sony Interactive Entertainment"}, "publisher": True}],
             "total_rating": 91,
         })
 
@@ -223,7 +459,11 @@ class SmartListMediaConditionTests(TestCase):
         facets = lambda media: set(media.facets.values_list("kind", "key"))
         self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "MAPPA")})
         self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마")})
-        self.assertEqual(facets(self.game), {("genre", "슈팅"), ("platform", "PlayStation 5")})
+        self.assertEqual(facets(self.game), {
+            ("genre", "슈팅"),
+            ("platform", "PlayStation 5"),
+            ("publisher", "Sony Interactive Entertainment"),
+        })
 
         self.anime.metadata["raw"]["genres"] = ["Romance"]
         self.anime.save(update_fields=["metadata"])
@@ -238,7 +478,16 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(self.titles({"field": "average_score", "min": 8}), ["anilist", "igdb"])
         self.assertEqual(self.titles({"field": "duration", "min": 30}), ["tmdb"])
         self.assertEqual(self.titles({"field": "platform", "values": ["PlayStation 5"]}), ["igdb"])
+        self.assertEqual(self.titles({"field": "publisher", "values": ["Sony Interactive Entertainment"]}), ["igdb"])
         self.assertEqual(self.titles({"field": "studio", "values": ["MAPPA"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
+
+    def test_language_and_episode_and_page_counts(self):
+        self.add("yes24", "4", "book", {"pages": "320", "publisher": "민음사"})
+        self.assertEqual(self.titles({"field": "language", "values": ["en"]}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "episode_count", "max": 13}), ["anilist"])
+        self.assertEqual(self.titles({"field": "episode_count", "min": 13}), ["tmdb"])
+        self.assertEqual(self.titles({"field": "page_count", "min": 300}), ["yes24"])
+        self.assertEqual(self.client.get("/api/media/lists/smart-options").json()["language"], [{"value": "en", "count": 1}])
 
     def test_options_list_library_values_with_counts(self):
         other = get_user_model().objects.create_user(username="smart-media-other")
@@ -248,6 +497,7 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(options["genre"][:2], [{"value": "SF", "count": 2}, {"value": "드라마", "count": 2}])
         self.assertIn({"value": "TV", "count": 2}, options["format"])
         self.assertEqual(options["platform"], [{"value": "PlayStation 5", "count": 1}])
+        self.assertEqual(options["publisher"], [{"value": "Sony Interactive Entertainment", "count": 1}])
         self.assertEqual(options["source"], [{"value": "MANGA", "count": 1}])
 
     def test_rejects_unknown_static_values_and_oversized_values(self):
@@ -284,7 +534,7 @@ class SmartListApiTests(TestCase):
         created = self.send("post", "/api/media/lists", {"title": "완료한 작품", "kind": "smart"})
         self.assertEqual(created.status_code, 200, created.content)
         self.assertEqual(created.json()["rules"], rules())
-        response = self.send("put", f"/api/media/lists/{created.json()['id']}/rules", {"rules": rule_set or self.completed})
+        response = self.send("patch", f"/api/media/lists/{created.json()['id']}/rules", {"rules": rule_set or self.completed})
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
@@ -309,16 +559,32 @@ class SmartListApiTests(TestCase):
         created = self.create_smart()
         MediaList.objects.filter(pk=created["id"]).update(title="다른 탭에서 바꾼 제목")
         planned = rules({"field": "status", "values": ["planned"]})
-        response = self.send("put", f"/api/media/lists/{created['id']}/rules", {"rules": planned})
+        response = self.send("patch", f"/api/media/lists/{created['id']}/rules", {"rules": planned})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["title"], "다른 탭에서 바꾼 제목")
         self.assertEqual([item["title"] for item in response.json()["items"]], ["Later"])
 
         self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}", {"title": "계획", "kind": "manual"}).status_code, 400)
         invalid = {"rules": {"conditions": [{"field": "status", "values": []}]}}
-        self.assertEqual(self.send("put", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
+        self.assertEqual(self.send("patch", f"/api/media/lists/{created['id']}/rules", invalid).status_code, 400)
         manual = self.send("post", "/api/media/lists", {"title": "수동"}).json()
-        self.assertEqual(self.send("put", f"/api/media/lists/{manual['id']}/rules", {"rules": planned}).status_code, 400)
+        self.assertEqual(self.send("patch", f"/api/media/lists/{manual['id']}/rules", {"rules": planned}).status_code, 400)
+
+    def test_rules_update_changes_only_the_parts_sent(self):
+        list_id = self.create_smart(rules(
+            {"field": "status", "values": ["completed"]}, limit={"count": 10, "by": "score"},
+        ))["id"]
+
+        def patch(part):
+            response = self.send("patch", f"/api/media/lists/{list_id}/rules", {"rules": part})
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()["rules"]
+
+        # A tab that only knows the old rules can still change the sort without undoing them.
+        self.assertEqual(patch({"sort": "title"}), rules(
+            {"field": "status", "values": ["completed"]}, sort="title", limit={"count": 10, "by": "score"},
+        ))
+        self.assertEqual(patch({"conditions": [], "limit": None}), rules(sort="title"))
 
     def test_items_and_sharing_are_rejected(self):
         list_id = self.create_smart()["id"]
@@ -337,9 +603,11 @@ class SmartListApiTests(TestCase):
 
     def test_preview_counts_matches(self):
         response = self.send("post", "/api/media/lists/preview", {"rules": rules()})
-        self.assertEqual(response.json(), {"count": 2})
+        self.assertEqual(response.json(), {"count": 2, "total": 2})
         response = self.send("post", "/api/media/lists/preview", {"rules": self.completed})
-        self.assertEqual(response.json(), {"count": 1})
+        self.assertEqual(response.json(), {"count": 1, "total": 1})
+        response = self.send("post", "/api/media/lists/preview", {"rules": rules(limit={"count": 1, "by": "added"})})
+        self.assertEqual(response.json(), {"count": 1, "total": 2})
         self.assertEqual(self.send("post", "/api/media/lists/preview", {"rules": {"sort": "x"}}).status_code, 400)
 
     def test_smart_to_manual_keeps_current_results(self):

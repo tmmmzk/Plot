@@ -1,4 +1,4 @@
-import type { MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules } from "../types/lists";
+import type { MediaList, MediaListKind, MediaListSummary, MediaListWrite, SmartListOptions, SmartListPreview, SmartListRules, SmartListRulesPatch } from "../types/lists";
 import type { SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
@@ -14,7 +14,8 @@ export function listMediaListMemberships({ mediaId, mediaType, providerId, provi
 }
 export function previewSmartList(rules: SmartListRules, signal?: AbortSignal): Promise<SmartListPreview> { return apiFetch("/api/media/lists/preview", { method: "POST", body: JSON.stringify({ rules }), signal }); }
 export function getSmartListOptions(signal?: AbortSignal): Promise<SmartListOptions> { return apiFetch("/api/media/lists/smart-options", { signal }); }
-export function updateSmartListRules(listId: number, rules: SmartListRules): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/rules`, { method: "PUT", body: JSON.stringify({ rules }) }); }
+/** The server merges the parts sent into the saved rules, so a save never undoes parts it left out. */
+export function updateSmartListRules(listId: number, rules: SmartListRulesPatch): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/rules`, { method: "PATCH", body: JSON.stringify({ rules }) }); }
 export function convertMediaList(listId: number, kind: MediaListKind): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/kind`, { method: "POST", body: JSON.stringify({ kind }) }); }
 export function getMediaList(listId: number, signal?: AbortSignal): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}`, { signal }); }
 export function createMediaList(payload: MediaListWrite): Promise<MediaList> { return apiFetch("/api/media/lists", { method: "POST", body: JSON.stringify(payload) }); }
