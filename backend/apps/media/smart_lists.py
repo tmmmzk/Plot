@@ -35,6 +35,7 @@ FACET_FIELDS = {
     "studio": MediaFacet.Kind.STUDIO,
     "creator": MediaFacet.Kind.CREATOR,
     "platform": MediaFacet.Kind.PLATFORM,
+    "publisher": MediaFacet.Kind.PUBLISHER,
 }
 # field: (lookup, value kind, lower bound, upper bound)
 RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {

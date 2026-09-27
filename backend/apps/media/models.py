@@ -150,6 +150,7 @@ class MediaFacet(models.Model):
         STUDIO = "studio", "Studio"
         CREATOR = "creator", "Creator"
         PLATFORM = "platform", "Platform"
+        PUBLISHER = "publisher", "Publisher"
 
     media = models.ForeignKey(MediaItem, related_name="facets", on_delete=models.CASCADE)
     kind = models.CharField(max_length=10, choices=Kind.choices)

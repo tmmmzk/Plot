@@ -187,6 +187,14 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
         self.assertEqual(normalized["characters"][0]["episode_count"], 8)
 
+    def test_open_library_ignores_the_publishers_of_every_edition(self):
+        search_result = {"author_name": ["Author"], "publisher": ["Penguin", "Gallimard", "Mondadori"]}
+        self.assertEqual(normalize_metadata("open-library", "book", search_result)["publishers"], [])
+        saved_earlier = normalize_metadata("open-library", "book", search_result, {"publishers": ["Penguin", "Gallimard"]})
+        self.assertEqual(saved_earlier["publishers"], [])
+        with_edition = {**search_result, "_edition": {"publishers": ["Penguin"]}}
+        self.assertEqual(normalize_metadata("open-library", "book", with_edition)["publishers"], ["Penguin"])
+
     def test_open_library_edition_pages_take_priority(self):
         normalized = normalize_metadata(
             "open-library",

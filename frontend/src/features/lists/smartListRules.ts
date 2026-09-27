@@ -80,12 +80,13 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
   studio: { kind: "options", label: "제작사", control: "tokens" },
   creator: { kind: "options", label: "제작자·저자", control: "tokens" },
+  publisher: { kind: "options", label: "출판사/배급사", control: "tokens" },
   platform: { kind: "options", label: "플랫폼", control: "tokens" }
 };
 
 export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
   { label: "내 기록", fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
-  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "platform"] }
+  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "publisher", "platform"] }
 ];
 
 /** Matches MAX_SMART_LIST_ITEMS in backend/apps/media/smart_lists.py. */

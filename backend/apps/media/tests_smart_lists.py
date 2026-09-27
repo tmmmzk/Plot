@@ -296,6 +296,7 @@ class SmartListMediaConditionTests(TestCase):
         self.game = self.add("igdb", "3", "game", {
             "genres": [{"name": "Shooter"}],
             "platforms": [{"name": "PlayStation 5"}],
+            "involved_companies": [{"company": {"name": "Sony Interactive Entertainment"}, "publisher": True}],
             "total_rating": 91,
         })
 
@@ -323,7 +324,11 @@ class SmartListMediaConditionTests(TestCase):
         facets = lambda media: set(media.facets.values_list("kind", "key"))
         self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "MAPPA")})
         self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마")})
-        self.assertEqual(facets(self.game), {("genre", "슈팅"), ("platform", "PlayStation 5")})
+        self.assertEqual(facets(self.game), {
+            ("genre", "슈팅"),
+            ("platform", "PlayStation 5"),
+            ("publisher", "Sony Interactive Entertainment"),
+        })
 
         self.anime.metadata["raw"]["genres"] = ["Romance"]
         self.anime.save(update_fields=["metadata"])
@@ -338,6 +343,7 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(self.titles({"field": "average_score", "min": 8}), ["anilist", "igdb"])
         self.assertEqual(self.titles({"field": "duration", "min": 30}), ["tmdb"])
         self.assertEqual(self.titles({"field": "platform", "values": ["PlayStation 5"]}), ["igdb"])
+        self.assertEqual(self.titles({"field": "publisher", "values": ["Sony Interactive Entertainment"]}), ["igdb"])
         self.assertEqual(self.titles({"field": "studio", "values": ["MAPPA"]}, {"field": "source", "values": ["MANGA"]}), ["anilist"])
 
     def test_options_list_library_values_with_counts(self):
@@ -348,6 +354,7 @@ class SmartListMediaConditionTests(TestCase):
         self.assertEqual(options["genre"][:2], [{"value": "SF", "count": 2}, {"value": "드라마", "count": 2}])
         self.assertIn({"value": "TV", "count": 2}, options["format"])
         self.assertEqual(options["platform"], [{"value": "PlayStation 5", "count": 1}])
+        self.assertEqual(options["publisher"], [{"value": "Sony Interactive Entertainment", "count": 1}])
         self.assertEqual(options["source"], [{"value": "MANGA", "count": 1}])
 
     def test_rejects_unknown_static_values_and_oversized_values(self):

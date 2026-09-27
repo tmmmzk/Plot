@@ -152,6 +152,7 @@ def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]
         "studio": _labels(metadata.get("studios")),
         "creator": _labels(metadata.get("creators")),
         "platform": _labels(metadata.get("platforms")),
+        "publisher": _labels(metadata.get("publishers")),
     }
     return {
         (kind, label[:MAX_FACET_LENGTH])

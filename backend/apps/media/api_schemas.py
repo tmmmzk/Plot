@@ -231,6 +231,7 @@ class SmartListOptionsOut(Schema):
     studio: list[SmartListOptionOut]
     creator: list[SmartListOptionOut]
     platform: list[SmartListOptionOut]
+    publisher: list[SmartListOptionOut]
 
 
 class MediaListItemsIn(Schema):

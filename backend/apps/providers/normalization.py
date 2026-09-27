@@ -442,14 +442,16 @@ def normalize_metadata(
         edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         first_sentence = work.get("first_sentence") or raw.get("first_sentence")
         description = work.get("description") or raw.get("description") or first_sentence
-        publishers = string_list(edition.get("publishers")) or string_list(raw.get("publisher"))
+        # A search result lists the publishers of every edition, so only the chosen edition's count. The
+        # stored normalized copy is not a fallback either: items saved earlier kept that full list there.
+        publishers = string_list(edition.get("publishers"))
         isbn_values = edition.get("isbn_13") or edition.get("isbn_10") or raw.get("isbn") or []
         normalized.update(
             description=clean_text(description) or normalized["description"],
             genres=string_list(work.get("subjects"), limit=12) or string_list(raw.get("subject"), limit=12) or normalized["genres"],
             media_format=str(edition.get("physical_format") or normalized["media_format"]),
             creators=string_list(raw.get("author_name")) or normalized["creators"],
-            publishers=publishers or normalized["publishers"],
+            publishers=publishers,
             language=_open_library_language(edition) or normalized["language"],
             isbn=str(isbn_values[0] if isinstance(isbn_values, list) and isbn_values else isbn_values or normalized["isbn"]),
             release_date=fuzzy_date(edition.get("publish_date") or work.get("first_publish_date") or raw.get("first_publish_year")) or normalized["release_date"],

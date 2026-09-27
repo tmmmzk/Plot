@@ -2,7 +2,7 @@ import type { SearchResult } from "./media";
 
 export type MediaListKind = "manual" | "smart";
 export type SmartListStaticChoiceField = "status" | "has_score" | "has_notes" | "category" | "release_status" | "season";
-export type SmartListOptionField = "format" | "source" | "genre" | "studio" | "creator" | "platform";
+export type SmartListOptionField = "format" | "source" | "genre" | "studio" | "creator" | "publisher" | "platform";
 export type SmartListChoiceField = SmartListStaticChoiceField | SmartListOptionField;
 export type SmartListNumberRangeField = "score" | "release_year" | "repeats" | "progress" | "duration" | "average_score";
 export type SmartListDateRangeField = "started_on" | "finished_on" | "added_on";
