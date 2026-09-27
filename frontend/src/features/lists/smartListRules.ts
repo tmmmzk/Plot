@@ -10,6 +10,7 @@ import type {
   SmartListRangeCondition,
   SmartListRangeField,
   SmartListRules,
+  SmartListSort,
   SmartListStaticChoiceField
 } from "../../types/lists";
 
@@ -76,6 +77,16 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
 export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
   { label: "내 기록", fields: ["status", "score", "finished_on", "started_on", "added_on", "repeats"] },
   { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "release_year", "season", "duration", "average_score", "studio", "creator", "platform"] }
+];
+
+/** Result order, picked on the list screen. Labels follow the library's sort names and the field labels above. */
+export const smartListSortOptions: Array<{ label: string; value: SmartListSort }> = [
+  { label: "최근 수정순", value: "recent" },
+  { label: "제목순", value: "title" },
+  { label: "출시일순", value: "release" },
+  { label: "종료일순", value: "finished" },
+  { label: "내 점수순", value: "score" },
+  { label: "추가일순", value: "added" }
 ];
 
 export function smartListValueLabel(field: SmartListChoiceField, value: string) {

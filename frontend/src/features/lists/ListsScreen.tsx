@@ -17,7 +17,7 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
-import type { MediaList, MediaListKind, MediaListWrite, SmartListRules } from "../../types/lists";
+import type { MediaList, MediaListKind, MediaListWrite, SmartListRules, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
@@ -28,6 +28,9 @@ import { ListShareDialog } from "./ListShareDialog";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
+// Rule and sort saves each send the whole rules, so they run one at a time in the order made.
+const rulesMutationScope = { id: "smart-list-rules" };
+type SmartListRulesChange = { conditions: SmartListRules["conditions"] } | { sort: SmartListSort };
 type ListDialog =
   | { kind: "create" }
   | { kind: "edit"; list: MediaList }
@@ -97,13 +100,31 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
     }
   });
+  // Each save changes only its own part and merges it into the rules as saved when it runs, so a
+  // queued save builds on the one before it, whether that one succeeded or failed.
+  const saveRules = async ({ change, listId }: { change: SmartListRulesChange; listId: number }) => {
+    const saved = queryClient.getQueryData<MediaList>(queryKeys.lists.detail(listId))?.rules;
+    if (!saved) throw new Error("리스트를 다시 불러온 뒤 저장해 주세요");
+    return updateSmartListRules(listId, { ...saved, ...change });
+  };
   const rulesMutation = useMutation({
-    mutationFn: ({ listId, rules }: { listId: number; rules: SmartListRules }) => updateSmartListRules(listId, rules),
+    mutationFn: saveRules,
+    scope: rulesMutationScope,
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated, false);
       showToast("조건을 저장했습니다");
     }
   });
+  const sortMutation = useMutation({
+    mutationFn: ({ listId, sort }: { listId: number; sort: SmartListSort }) => saveRules({ change: { sort }, listId }),
+    scope: rulesMutationScope,
+    onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
+    onError: (error) => showToast(error.message || "정렬을 저장하지 못했습니다", "error")
+  });
+  // The picked order shows until its save lands; a failed save falls back to the saved one.
+  const shownSort: SmartListSort | undefined = sortMutation.isPending && sortMutation.variables.listId === selectedList?.id
+    ? sortMutation.variables.sort
+    : selectedList?.rules?.sort;
   const convertMutation = useMutation({
     mutationFn: ({ id, kind }: { id: number; kind: MediaListKind }) => convertMediaList(id, kind),
     onSuccess: (updated) => {
@@ -210,7 +231,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       initialRules={selectedList.rules}
       pending={rulesMutation.isPending}
       onClose={closeDialog}
-      onSave={(rules) => rulesMutation.mutate({ listId: selectedList.id, rules }, { onSuccess: closeDialog })}
+      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
@@ -260,6 +281,8 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
+        onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
+        sort={shownSort}
       /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
     </section>;
   }
