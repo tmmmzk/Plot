@@ -1,15 +1,16 @@
 """Rule validation and library matching for smart media lists."""
 
-from collections.abc import Sequence
-from datetime import date
+from collections.abc import Callable, Sequence
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, Least, NullIf
+from django.utils import timezone
 
 from .media_summary import MAX_COUNT
-from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from .tracking_state import MAX_REPEATS
 
 MAX_SMART_LIST_ITEMS = 500
@@ -26,10 +27,16 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
     "source": ("media__source", None),
     "language": ("media__language", None),
 }
-# field: what "yes" means. Picking both answers matches everything.
-PRESENCE_FIELDS: dict[str, Q] = {
-    "has_score": Q(score__isnull=False),
-    "has_notes": ~Q(notes=""),
+# field: what "yes" means, built when the rules run so time-based answers stay current. Picking both
+# answers matches everything.
+PRESENCE_FIELDS: dict[str, Callable[[], Q]] = {
+    "has_score": lambda: Q(score__isnull=False),
+    "has_notes": lambda: ~Q(notes=""),
+    # Same test as the next-release line on library cards: any event still ahead of now.
+    "upcoming_release": lambda: Q(Exists(ReleaseEvent.objects.filter(
+        media_id=OuterRef("media_id"),
+        airs_at__gte=timezone.now(),
+    ))),
 }
 PRESENCE_VALUES = ["yes", "no"]
 FACET_FIELDS = {
@@ -54,6 +61,11 @@ RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {
     "page_count": ("media__page_count", "integer", 1, MAX_COUNT),
     "average_score": ("media__average_score", "number", Decimal(0), Decimal(10)),
 }
+# Date ranges relative to today in the server's time zone, like the absolute "added on" dates.
+DATE_PERIODS = ("this_year", "last_year", "this_month", "last_month", "last_days", "before_days")
+# Periods counted in days; the count is kept with the rule.
+DAY_PERIODS = ("last_days", "before_days")
+MAX_PERIOD_DAYS = 36_500
 CONDITION_FIELDS = (*CHOICE_FIELDS, *PRESENCE_FIELDS, *FACET_FIELDS, *RANGE_FIELDS)
 # Each field can be used once, so rules never need more conditions than there are fields. The cap only
 # turns away oversized payloads before each condition is validated.
@@ -128,6 +140,8 @@ def _condition(raw: Any) -> dict[str, Any]:
         ):
             raise SmartListRuleError("조건 값이 올바르지 않습니다")
         return {"field": field, "values": list(dict.fromkeys(values))}
+    if field in RANGE_FIELDS and RANGE_FIELDS[field][1] == "date" and raw.get("period") is not None:
+        return _period_condition(field, raw)
     if field in RANGE_FIELDS:
         minimum = _range_value(field, raw.get("min"))
         maximum = _range_value(field, raw.get("max"))
@@ -137,6 +151,37 @@ def _condition(raw: Any) -> dict[str, Any]:
             raise SmartListRuleError("범위의 최솟값이 최댓값보다 큽니다")
         return {"field": field, "min": minimum, "max": maximum}
     raise SmartListRuleError("지원하지 않는 조건입니다")
+
+
+def _period_condition(field: str, raw: dict[str, Any]) -> dict[str, Any]:
+    period = raw.get("period")
+    if not isinstance(period, str) or period not in DATE_PERIODS:
+        raise SmartListRuleError("지원하지 않는 기간입니다")
+    if period not in DAY_PERIODS:
+        return {"field": field, "period": period}
+    days = raw.get("days")
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= MAX_PERIOD_DAYS:
+        raise SmartListRuleError(f"기간은 1일부터 {MAX_PERIOD_DAYS:,}일까지 정할 수 있습니다")
+    return {"field": field, "period": period, "days": days}
+
+
+def period_bounds(condition: dict[str, Any], today: date) -> tuple[date | None, date | None]:
+    """The inclusive date range a relative period covers on ``today``."""
+    period = condition["period"]
+    if period == "this_year":
+        return date(today.year, 1, 1), date(today.year, 12, 31)
+    if period == "last_year":
+        return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
+    first_of_month = today.replace(day=1)
+    if period == "this_month":
+        next_month = (first_of_month + timedelta(days=32)).replace(day=1)
+        return first_of_month, next_month - timedelta(days=1)
+    if period == "last_month":
+        last_month_end = first_of_month - timedelta(days=1)
+        return last_month_end.replace(day=1), last_month_end
+    # "최근 30일" is today and the 29 days before it; "30일보다 전" is everything before that.
+    start = today - timedelta(days=condition["days"] - 1)
+    return (start, None) if period == "last_days" else (None, start - timedelta(days=1))
 
 
 def _limit(raw: Any) -> dict[str, Any] | None:
@@ -218,7 +263,8 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
     if field in PRESENCE_FIELDS:
         if len(condition["values"]) == len(PRESENCE_VALUES):
             return Q()
-        return PRESENCE_FIELDS[field] if condition["values"] == ["yes"] else ~PRESENCE_FIELDS[field]
+        present = PRESENCE_FIELDS[field]()
+        return present if condition["values"] == ["yes"] else ~present
     if field in FACET_FIELDS:
         return Q(Exists(MediaFacet.objects.filter(
             media_id=OuterRef("media_id"),
@@ -226,11 +272,15 @@ def _condition_filter(condition: dict[str, Any]) -> Q:
             key__in=condition["values"],
         )))
     lookup = RANGE_FIELDS[field][0]
+    if "period" in condition:
+        minimum, maximum = period_bounds(condition, timezone.localdate())
+    else:
+        minimum, maximum = condition["min"], condition["max"]
     query = Q()
-    if condition["min"] is not None:
-        query &= Q(**{f"{lookup}__gte": condition["min"]})
-    if condition["max"] is not None:
-        query &= Q(**{f"{lookup}__lte": condition["max"]})
+    if minimum is not None:
+        query &= Q(**{f"{lookup}__gte": minimum})
+    if maximum is not None:
+        query &= Q(**{f"{lookup}__lte": maximum})
     return query
 
 

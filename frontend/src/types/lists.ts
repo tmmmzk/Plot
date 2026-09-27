@@ -1,7 +1,7 @@
 import type { SearchResult } from "./media";
 
 export type MediaListKind = "manual" | "smart";
-export type SmartListStaticChoiceField = "status" | "has_score" | "has_notes" | "category" | "release_status" | "season";
+export type SmartListStaticChoiceField = "status" | "has_score" | "has_notes" | "category" | "release_status" | "upcoming_release" | "season";
 export type SmartListOptionField = "format" | "source" | "language" | "genre" | "studio" | "creator" | "publisher" | "platform";
 export type SmartListChoiceField = SmartListStaticChoiceField | SmartListOptionField;
 export type SmartListNumberRangeField = "score" | "release_year" | "repeats" | "progress" | "duration" | "episode_count" | "page_count" | "average_score";
@@ -13,7 +13,10 @@ export type SmartListChoiceCondition = { field: SmartListChoiceField; values: st
 export type SmartListRangeCondition =
   | { field: SmartListNumberRangeField; min: number | null; max: number | null }
   | { field: SmartListDateRangeField; min: string | null; max: string | null };
-export type SmartListCondition = SmartListChoiceCondition | SmartListRangeCondition;
+/** Relative to today; see DATE_PERIODS in backend/apps/media/smart_lists.py. `days` goes with the day periods only. */
+export type SmartListDatePeriod = "this_year" | "last_year" | "this_month" | "last_month" | "last_days" | "before_days";
+export type SmartListPeriodCondition = { field: SmartListDateRangeField; period: SmartListDatePeriod; days?: number };
+export type SmartListCondition = SmartListChoiceCondition | SmartListRangeCondition | SmartListPeriodCondition;
 export type SmartListSort = "recent" | "title" | "release" | "finished" | "score" | "added";
 /** Orders a result limit picks its works by; see LIMIT_ORDERS in backend/apps/media/smart_lists.py. */
 export type SmartListLimitOrder = "score" | "finished" | "added" | "release" | "recent";

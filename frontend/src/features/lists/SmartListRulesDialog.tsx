@@ -11,17 +11,20 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { useLeavingItems } from "../../lib/leavingItems";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import type { SmartListOptions, SmartListRules } from "../../types/lists";
+import type { SmartListDatePeriod, SmartListOptions, SmartListRules } from "../../types/lists";
 import {
   areSmartListRulesValid,
   emptySmartListCondition,
   emptySmartListLimit,
+  isSmartListDayPeriod,
   isSmartListLimitValid,
   isSmartListRangeValid,
   MAX_SMART_LIST_LIMIT,
+  MAX_SMART_LIST_PERIOD_DAYS,
   MAX_SMART_LIST_VALUES,
   normalizeSmartListRules,
   smartListFieldDefinitions,
+  smartListDatePeriodOptions,
   smartListFieldGroups,
   smartListLimitOrderOptions,
   smartListRulesDraft,
@@ -75,7 +78,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   const definition = smartListFieldDefinitions[condition.field];
   if ("min" in condition) {
     if (definition.kind !== "range") return null;
-    return <RangeInput
+    const range = <RangeInput
       ariaLabel={definition.label}
       disabled={disabled}
       invalid={!isSmartListRangeValid(condition)}
@@ -86,6 +89,41 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       value={{ min: condition.min, max: condition.max }}
       onChange={({ min, max }) => onChange({ ...condition, min, max })}
     />;
+    if (definition.input !== "date") return range;
+    const period = condition.period ?? "";
+    const dayPeriod = isSmartListDayPeriod(condition.period);
+    // Fixed dates and the period pick share one row, so switching keeps what was typed on either side.
+    return <div className="smartRuleDate">
+      <span className="smartRulePair">
+        <select
+          aria-label={`${definition.label} 기간`}
+          className="formControl"
+          disabled={disabled}
+          value={period}
+          onChange={(event) => onChange({ ...condition, period: (event.target.value || undefined) as SmartListDatePeriod | undefined })}
+        >
+          {smartListDatePeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        {dayPeriod && <>
+          <input
+            aria-invalid={!isSmartListRangeValid(condition) || undefined}
+            aria-label={`${definition.label} 일수`}
+            className="formControl"
+            disabled={disabled}
+            inputMode="numeric"
+            max={MAX_SMART_LIST_PERIOD_DAYS}
+            min={1}
+            placeholder="일수"
+            step={1}
+            type="number"
+            value={condition.days ?? ""}
+            onChange={(event) => onChange({ ...condition, days: event.target.value })}
+          />
+          <span aria-hidden="true">일</span>
+        </>}
+      </span>
+      {!period && range}
+    </div>;
   }
   const setValues = (values: string[]) => onChange({ ...condition, values });
   if (definition.kind === "choice") {
@@ -124,7 +162,7 @@ function PreviewNumber({ value }: { value: number }) {
 }
 
 function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit: SmartListLimitDraft; onChange: (limit: SmartListLimitDraft) => void }) {
-  return <span className="smartLimitInput">
+  return <span className="smartRulePair">
     <select aria-label="개수 제한 기준" className="formControl" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
       {smartListLimitOrderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>

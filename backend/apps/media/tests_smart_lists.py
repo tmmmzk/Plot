@@ -12,13 +12,14 @@ from ninja.errors import HttpError
 from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
-from .models import MediaItem, MediaList, TrackingEntry
+from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
 from .smart_lists import (
     CHOICE_FIELDS,
     CONDITION_FIELDS,
     PRESENCE_FIELDS,
     RANGE_FIELDS,
     SmartListRuleError,
+    period_bounds,
     set_list_kind,
     smart_list_media_ids,
     smart_list_preview,
@@ -66,6 +67,40 @@ class SmartListRuleValidationTests(TestCase):
         self.assertEqual(len(validate_rules({"conditions": every_field})["conditions"]), len(CONDITION_FIELDS))
         with self.assertRaises(SmartListRuleError):
             validate_rules({"conditions": [*every_field, every_field[0]]})
+
+    def test_relative_date_periods(self):
+        self.assertEqual(
+            validate_rules({"conditions": [
+                {"field": "finished_on", "period": "this_year", "min": "2020-01-01"},
+                {"field": "added_on", "period": "last_days", "days": 30},
+            ]})["conditions"],
+            [{"field": "finished_on", "period": "this_year"}, {"field": "added_on", "period": "last_days", "days": 30}],
+        )
+        for condition in [
+            {"field": "finished_on", "period": "next_year"},
+            {"field": "finished_on", "period": "last_days"},
+            {"field": "finished_on", "period": "last_days", "days": 0},
+            {"field": "finished_on", "period": "before_days", "days": 36_501},
+            {"field": "finished_on", "period": "before_days", "days": "30"},
+            {"field": "score", "period": "this_year"},
+        ]:
+            with self.subTest(condition=condition), self.assertRaises(SmartListRuleError):
+                validate_rules({"conditions": [condition]})
+
+    def test_period_bounds_cover_whole_months_and_years(self):
+        def bounds(period, today, days=None):
+            return period_bounds({"period": period, "days": days}, today)
+
+        leap_day = date(2028, 2, 29)
+        self.assertEqual(bounds("this_year", leap_day), (date(2028, 1, 1), date(2028, 12, 31)))
+        self.assertEqual(bounds("last_year", leap_day), (date(2027, 1, 1), date(2027, 12, 31)))
+        self.assertEqual(bounds("this_month", date(2028, 2, 3)), (date(2028, 2, 1), leap_day))
+        self.assertEqual(bounds("this_month", date(2026, 12, 31)), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(bounds("last_month", date(2027, 1, 10)), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(bounds("last_month", date(2028, 3, 31)), (date(2028, 2, 1), leap_day))
+        # Today counts as one of the days.
+        self.assertEqual(bounds("last_days", date(2026, 9, 28), 30), (date(2026, 8, 30), None))
+        self.assertEqual(bounds("before_days", date(2026, 9, 28), 30), (None, date(2026, 8, 29)))
 
     def test_limit_is_kept_only_when_set(self):
         self.assertEqual(validate_rules({"limit": {"count": 10, "by": "score"}})["limit"], {"count": 10, "by": "score"})
@@ -261,6 +296,42 @@ class SmartListMatchingTests(TestCase):
                 smart_list_media_ids(self.user, {**top_two, "sort": "title"}),
                 [other.media_id, best.media_id],
             )
+
+    def test_relative_periods_follow_today(self):
+        self.entry("This year", finished_on=date(2026, 1, 1))
+        self.entry("Last year", finished_on=date(2025, 12, 31))
+        self.entry("Last month", finished_on=date(2026, 8, 31))
+        self.entry("Unfinished")
+
+        def titles(period, days=None):
+            condition = {"field": "finished_on", "period": period, **({"days": days} if days else {})}
+            return self.matched_titles(rules(condition, sort="title"))
+
+        with patch("apps.media.smart_lists.timezone.localdate", return_value=date(2026, 9, 28)):
+            self.assertEqual(titles("this_year"), ["Last month", "This year"])
+            self.assertEqual(titles("last_year"), ["Last year"])
+            self.assertEqual(titles("last_month"), ["Last month"])
+            self.assertEqual(titles("this_month"), [])
+            self.assertEqual(titles("last_days", 29), ["Last month"])
+            self.assertEqual(titles("last_days", 28), [])
+            self.assertEqual(titles("before_days", 29), ["Last year", "This year"])
+        # A year later the same rule picks the next year's works.
+        with patch("apps.media.smart_lists.timezone.localdate", return_value=date(2027, 3, 1)):
+            self.assertEqual(titles("last_year"), ["Last month", "This year"])
+
+    def test_upcoming_release_is_any_event_still_ahead(self):
+        airing = self.entry("Airing", "anime")
+        aired = self.entry("Aired", "anime")
+        self.entry("No schedule", "anime")
+        now = timezone.now()
+        for entry, when in [(airing, now + timedelta(days=3)), (aired, now - timedelta(days=3))]:
+            ReleaseEvent.objects.create(media=entry.media, source="anilist", source_event_id=f"{entry.pk}:1", airs_at=when)
+
+        def titles(*values):
+            return self.matched_titles(rules({"field": "upcoming_release", "values": list(values)}, sort="title"))
+
+        self.assertEqual(titles("yes"), ["Airing"])
+        self.assertEqual(titles("no"), ["Aired", "No schedule"])
 
     def test_playthrough_compares_the_works_latest_one(self):
         rewatched = self.entry("Rewatched", status="completed", repeats=1)

@@ -6,6 +6,7 @@ const { loadSource } = require('./load-source.cjs');
 
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const format = loadSource('src/lib/format.ts', { Intl });
+const plainRules = (value) => JSON.parse(JSON.stringify(value));
 const rules = loadSource('src/features/lists/smartListRules.ts', {}, { '../../lib/mediaDefinitions': definitions, '../../lib/format': format });
 
 test('스마트 리스트 조건은 입력 문자열을 API 값으로 바꾸고 빈 경계는 null로 보낸다', () => {
@@ -163,4 +164,27 @@ test('스마트 리스트 조건 정의는 서버 규칙과 필드·값·범위�
   assert.equal(rules.MAX_SMART_LIST_LIMIT, constant(server, 'MAX_SMART_LIST_ITEMS'));
   assert.deepEqual(plain(rules.smartListLimitOrderOptions).map((option) => option.value), quoted(server.match(/^LIMIT_ORDERS = (.+)$/m)[1]));
   assert.deepEqual(plain(rules.smartListSortOptions).map((option) => option.value).sort(), keysOf('SORT_ORDERS').sort());
+  assert.deepEqual(plain(rules.smartListDatePeriodOptions).map((option) => option.value).filter(Boolean), quoted(server.match(/^DATE_PERIODS = (.+)$/m)[1]));
+  assert.equal(rules.MAX_SMART_LIST_PERIOD_DAYS, constant(server, 'MAX_PERIOD_DAYS'));
+});
+
+test('날짜 조건은 오늘 기준 기간을 쓸 수 있고, 며칠 기간은 일수가 있어야 적용된다', () => {
+  const draft = (condition) => ({ sort: 'recent', conditions: [{ field: 'finished_on', min: '2026-01-01', max: '', ...condition }] });
+  const normalized = (condition) => plainRules(rules.normalizeSmartListRules(draft(condition))).conditions;
+  // A period replaces the typed dates, which stay in the draft for switching back.
+  assert.deepEqual(normalized({ period: 'this_year' }), [{ field: 'finished_on', period: 'this_year' }]);
+  assert.deepEqual(normalized({ period: 'last_days', days: '30' }), [{ field: 'finished_on', period: 'last_days', days: 30 }]);
+  assert.deepEqual(normalized({ period: 'before_days', days: '' }), []);
+  assert.deepEqual(normalized({}), [{ field: 'finished_on', min: '2026-01-01', max: null }]);
+  assert.equal(rules.areSmartListRulesValid(draft({ period: 'last_days', days: '0' })), false);
+  assert.equal(rules.areSmartListRulesValid(draft({ period: 'last_days', days: '36501' })), false);
+  assert.equal(rules.areSmartListRulesValid(draft({ period: 'last_days', days: '1.5' })), false);
+  assert.equal(rules.areSmartListRulesValid(draft({ period: 'this_month', min: '2026-12-31', max: '2026-01-01' })), true);
+
+  const saved = { sort: 'recent', conditions: [{ field: 'added_on', period: 'before_days', days: 365 }] };
+  assert.deepEqual(plainRules(rules.normalizeSmartListRules(rules.smartListRulesDraft(saved))), saved);
+  assert.equal(rules.describeSmartListCondition({ field: 'finished_on', period: 'this_year' }), '종료 날짜: 올해');
+  assert.equal(rules.describeSmartListCondition({ field: 'added_on', period: 'last_days', days: 30 }), '추가한 날짜: 최근 30일');
+  assert.equal(rules.describeSmartListCondition({ field: 'added_on', period: 'before_days', days: 365 }), '추가한 날짜: 365일보다 전');
+  assert.equal(rules.describeSmartListCondition({ field: 'upcoming_release', values: ['yes'] }), '다가오는 공개 일정: 있음');
 });

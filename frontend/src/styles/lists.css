@@ -574,8 +574,9 @@ button.listCoverCard.hasCover:hover::after {
   color: var(--text);
 }
 
-/* Laid out like RangeInput: the order to pick by, then how many. The order's labels are the longer side. */
-.smartLimitInput {
+/* A pick and a count, laid out like RangeInput (limit order and count, date period and days). The pick's
+   labels are the longer side, and it keeps its width when the count comes and goes. */
+.smartRulePair {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
   align-items: center;
@@ -583,10 +584,16 @@ button.listCoverCard.hasCover:hover::after {
   min-width: 0;
 }
 
-.smartLimitInput > span {
+.smartRulePair > span {
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
+}
+
+.smartRuleDate {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
 
 .smartRuleOptionsError {

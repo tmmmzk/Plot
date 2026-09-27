@@ -4,10 +4,12 @@ import type {
   SmartListChoiceCondition,
   SmartListChoiceField,
   SmartListCondition,
+  SmartListDatePeriod,
   SmartListDateRangeField,
   SmartListField,
   SmartListLimit,
   SmartListLimitOrder,
+  SmartListPeriodCondition,
   SmartListNumberRangeField,
   SmartListOptionField,
   SmartListRangeCondition,
@@ -17,8 +19,11 @@ import type {
   SmartListStaticChoiceField
 } from "../../types/lists";
 
-/** A range being typed in: bounds stay as the input's text, "" when empty. */
-export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string };
+/**
+ * A range being typed in: bounds stay as the input's text, "" when empty. Date fields may instead use a
+ * `period` relative to today, with `days` as typed for the day periods.
+ */
+export type SmartListRangeDraft = { field: SmartListRangeField; min: string; max: string; period?: SmartListDatePeriod; days?: string };
 export type SmartListConditionDraft = SmartListChoiceCondition | SmartListRangeDraft;
 /** A result limit being typed in: the count stays as the input's text, "" when empty. */
 export type SmartListLimitDraft = { count: string; by: SmartListLimitOrder };
@@ -64,6 +69,7 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   has_notes: { kind: "choice", label: "메모", options: presenceOptions },
   category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: "장르", control: "tokens" },
+  upcoming_release: { kind: "choice", label: "다가오는 공개 일정", options: presenceOptions },
   release_status: {
     kind: "choice",
     label: "방영·연재 상태",
@@ -93,8 +99,25 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
 
 export const smartListFieldGroups: Array<{ label: string; fields: SmartListField[] }> = [
   { label: "내 기록", fields: ["status", "score", "has_score", "finished_on", "started_on", "added_on", "repeats", "progress", "has_notes"] },
-  { label: "작품 정보", fields: ["category", "genre", "release_status", "format", "source", "language", "release_year", "season", "duration", "episode_count", "page_count", "average_score", "studio", "creator", "publisher", "platform"] }
+  { label: "작품 정보", fields: ["category", "genre", "release_status", "upcoming_release", "format", "source", "language", "release_year", "season", "duration", "episode_count", "page_count", "average_score", "studio", "creator", "publisher", "platform"] }
 ];
+
+/** Periods a date condition can use instead of fixed dates; "" keeps the fixed dates. */
+export const smartListDatePeriodOptions: Array<{ label: string; value: SmartListDatePeriod | "" }> = [
+  { label: "직접 입력", value: "" },
+  { label: "올해", value: "this_year" },
+  { label: "지난해", value: "last_year" },
+  { label: "이번 달", value: "this_month" },
+  { label: "지난달", value: "last_month" },
+  { label: "최근 며칠", value: "last_days" },
+  { label: "며칠보다 전", value: "before_days" }
+];
+/** Matches MAX_PERIOD_DAYS in backend/apps/media/smart_lists.py. */
+export const MAX_SMART_LIST_PERIOD_DAYS = 36500;
+
+export function isSmartListDayPeriod(period: SmartListDatePeriod | undefined) {
+  return period === "last_days" || period === "before_days";
+}
 
 /** Matches MAX_SMART_LIST_ITEMS in backend/apps/media/smart_lists.py. */
 export const MAX_SMART_LIST_LIMIT = 500;
@@ -138,9 +161,11 @@ export function emptySmartListCondition(field: SmartListField): SmartListConditi
 export function smartListRulesDraft(rules: SmartListRules): SmartListRulesDraft {
   return {
     sort: rules.sort,
-    conditions: rules.conditions.map((condition) => "values" in condition
-      ? condition
-      : { field: condition.field, min: String(condition.min ?? ""), max: String(condition.max ?? "") }),
+    conditions: rules.conditions.map((condition): SmartListConditionDraft => {
+      if ("values" in condition) return condition;
+      if ("period" in condition) return { field: condition.field, min: "", max: "", period: condition.period, days: String(condition.days ?? "") };
+      return { field: condition.field, min: String(condition.min ?? ""), max: String(condition.max ?? "") };
+    }),
     limit: rules.limit ? { count: String(rules.limit.count), by: rules.limit.by } : null
   };
 }
@@ -158,7 +183,13 @@ function validBound(field: SmartListRangeField, value: string) {
 
 /** Mirrors the server's range checks so previews never send a rule it would reject. */
 export function isSmartListRangeValid(condition: SmartListRangeDraft) {
-  const { field, max, min } = condition;
+  const { field, max, min, period } = condition;
+  if (period) {
+    // An empty day count leaves the period unapplied, like an empty range.
+    if (!isSmartListDayPeriod(period) || !condition.days) return true;
+    const days = Number(condition.days);
+    return Number.isInteger(days) && days >= 1 && days <= MAX_SMART_LIST_PERIOD_DAYS;
+  }
   if (!validBound(field, min) || !validBound(field, max)) return false;
   if (!min || !max) return true;
   return smartListFieldDefinitions[field].input === "date" ? String(min) <= String(max) : Number(min) <= Number(max);
@@ -166,7 +197,9 @@ export function isSmartListRangeValid(condition: SmartListRangeDraft) {
 
 /** A condition without any value is not applied yet; it is left out of previews and saves. */
 function isConditionFilled(condition: SmartListConditionDraft) {
-  return "values" in condition ? condition.values.length > 0 : Boolean(condition.min || condition.max);
+  if ("values" in condition) return condition.values.length > 0;
+  if (condition.period) return !isSmartListDayPeriod(condition.period) || Boolean(condition.days);
+  return Boolean(condition.min || condition.max);
 }
 
 /** Matches MAX_VALUES in backend/apps/media/smart_lists.py. */
@@ -190,7 +223,8 @@ function isDateField(field: SmartListRangeField): field is SmartListDateRangeFie
   return smartListFieldDefinitions[field].input === "date";
 }
 
-function normalizeRange({ field, max, min }: SmartListRangeDraft): SmartListRangeCondition {
+function normalizeRange({ days, field, max, min, period }: SmartListRangeDraft): SmartListRangeCondition | SmartListPeriodCondition {
+  if (period && isDateField(field)) return isSmartListDayPeriod(period) ? { field, period, days: Number(days) } : { field, period };
   return isDateField(field)
     ? { field, min: min || null, max: max || null }
     : { field, min: min ? Number(min) : null, max: max ? Number(max) : null };
@@ -214,11 +248,18 @@ function formatBound(field: SmartListRangeField, value: number | string) {
   return `${value}${definition.unit ?? ""}`;
 }
 
+function describePeriod({ days, period }: SmartListPeriodCondition) {
+  if (period === "last_days") return `최근 ${days}일`;
+  if (period === "before_days") return `${days}일보다 전`;
+  return smartListDatePeriodOptions.find((option) => option.value === period)?.label ?? period;
+}
+
 export function describeSmartListCondition(condition: SmartListCondition) {
   const definition = smartListFieldDefinitions[condition.field];
   if ("values" in condition) {
     return `${definition.label}: ${condition.values.map((value) => smartListValueLabel(condition.field, value)).join(", ")}`;
   }
+  if ("period" in condition) return `${definition.label}: ${describePeriod(condition)}`;
   const { field, max, min } = condition;
   const isDate = smartListFieldDefinitions[field].input === "date";
   if (min !== null && max !== null) {
