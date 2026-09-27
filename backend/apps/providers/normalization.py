@@ -247,11 +247,13 @@ def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, Any
     return characters
 
 
-# Every ISO 639-1 language with its ISO 639-2 terminology code, and the bibliographic code where it
-# differs (after the slash). Open Library uses MARC codes, which follow the bibliographic set.
+# Every current ISO 639-1 language with its ISO 639-2 terminology code, and the bibliographic code where
+# it differs (after the slash). Open Library uses MARC codes, which follow the bibliographic set. Kept by
+# hand because the set is closed; checked against pycountry 26.2.16, where all 183 pairs match. The
+# withdrawn "bh" and "sh" are left out, so "bih" and "hbs" stay three-letter codes.
 _ISO_639 = """
 aa aar  ab abk  ae ave  af afr  ak aka  am amh  an arg  ar ara  as asm  av ava  ay aym  az aze  ba bak
-be bel  bg bul  bh bih  bi bis  bm bam  bn ben  bo bod/tib  br bre  bs bos  ca cat  ce che  ch cha
+be bel  bg bul  bi bis  bm bam  bn ben  bo bod/tib  br bre  bs bos  ca cat  ce che  ch cha
 co cos  cr cre  cs ces/cze  cu chu  cv chv  cy cym/wel  da dan  de deu/ger  dv div  dz dzo  ee ewe
 el ell/gre  en eng  eo epo  es spa  et est  eu eus/baq  fa fas/per  ff ful  fi fin  fj fij  fo fao
 fr fra/fre  fy fry  ga gle  gd gla  gl glg  gn grn  gu guj  gv glv  ha hau  he heb  hi hin  ho hmo
@@ -272,19 +274,27 @@ TWO_LETTER_LANGUAGES = {
     for two, threes in zip(*[iter(_ISO_639.split())] * 2)
     for three in threes.split("/")
 }
-# MARC codes retired before ISO 639-2 that older records still carry.
-TWO_LETTER_LANGUAGES.update({"scc": "sr", "scr": "hr", "tag": "tl", "iri": "ga", "gae": "gd", "far": "fo"})
-# Not a language: undetermined, and no linguistic content.
-NO_LANGUAGE = {"und", "zxx"}
+# Retired MARC codes that Open Library records still carry. Only read for Open Library: several of them
+# ("tag", "tar", "lap") name other languages in ISO 639-3. Language libraries do not handle these
+# either, which is part of why this table is kept by hand.
+OPEN_LIBRARY_LANGUAGES = {
+    "cam": "km", "esp": "eo", "far": "fo", "fri": "fy", "gae": "gd", "gag": "gl", "gua": "gn", "int": "ia",
+    "iri": "ga", "lan": "oc", "mla": "mg", "mol": "ro", "sao": "sm", "scc": "sr", "scr": "hr", "sho": "sn",
+    "snh": "si", "sso": "st", "swz": "ss", "taj": "tg", "tag": "tl", "tar": "tt", "tsw": "tn",
+    "eth": "gez", "lap": "smi",
+}
+# Not a language: undetermined, uncoded, and no linguistic content.
+NO_LANGUAGE = {"und", "mis", "zxx"}
 # TMDB's own codes: "cn" is Cantonese and "xx" means no spoken language.
 TMDB_LANGUAGES = {"cn": "yue", "xx": ""}
+PROVIDER_LANGUAGES = {"tmdb": TMDB_LANGUAGES, "open-library": OPEN_LIBRARY_LANGUAGES}
 
 
 def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> str:
     """One code per language across providers: ISO 639-1 where it exists, else the three-letter code."""
     code = str(value or "").strip().lower()
     if provider_codes and code in provider_codes:
-        return provider_codes[code]
+        code = provider_codes[code]
     code = TWO_LETTER_LANGUAGES.get(code, code)
     return code if re.fullmatch(r"[a-z]{2,3}", code) and code not in NO_LANGUAGE else ""
 
@@ -417,7 +427,7 @@ def normalize_metadata(
         "creators": string_list(metadata.get("creators")),
         "publishers": string_list(metadata.get("publishers")),
         "platforms": string_list(metadata.get("platforms")),
-        "language": language_code(metadata.get("language"), TMDB_LANGUAGES if provider_key == "tmdb" else None),
+        "language": language_code(metadata.get("language"), PROVIDER_LANGUAGES.get(provider_key)),
         "isbn": str(metadata.get("isbn") or ""),
         "episode_count": first_int(metadata.get("episode_count")),
         "chapter_count": first_int(metadata.get("chapter_count")),
@@ -494,7 +504,7 @@ def normalize_metadata(
             media_format=str(edition.get("physical_format") or normalized["media_format"]),
             creators=string_list(raw.get("author_name")) or normalized["creators"],
             publishers=publishers,
-            language=language_code(_open_library_language(edition)) or normalized["language"],
+            language=language_code(_open_library_language(edition), OPEN_LIBRARY_LANGUAGES) or normalized["language"],
             isbn=str(isbn_values[0] if isinstance(isbn_values, list) and isbn_values else isbn_values or normalized["isbn"]),
             release_date=fuzzy_date(edition.get("publish_date") or work.get("first_publish_date") or raw.get("first_publish_year")) or normalized["release_date"],
             page_count=first_int(edition.get("number_of_pages"), raw.get("number_of_pages_median"), raw.get("number_of_pages"), normalized["page_count"]),
