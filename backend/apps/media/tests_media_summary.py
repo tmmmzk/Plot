@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnles
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from .media_summary import NEVER_REFRESHED, derived_values, detail_refresh_due_at
+from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 
@@ -93,6 +93,42 @@ SUMMARY_SAMPLES = [
          "language": "", "episode_count": None, "page_count": None},
         {("creator", "한강")},
     ),
+    (
+        "open-library", "book",
+        {"author_name": ["Andy Weir"], "subject": ["Fiction"],
+         "_edition": {"publishers": ["Ballantine Books"], "languages": [{"key": "/languages/eng"}], "number_of_pages": 496,
+                      "physical_format": "Paperback", "publish_date": "2021-05-04"}},
+        {"library_category": "book", "media_status": "", "release_date": "2021-05-04", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "en", "episode_count": None, "page_count": 496},
+        {("creator", "Andy Weir"), ("publisher", "Ballantine Books")},
+    ),
+    (
+        # A search result without an edition: its publisher list covers every edition, so none is kept.
+        "open-library", "book",
+        {"author_name": ["George Orwell"], "publisher": ["Penguin", "Gallimard"], "first_publish_year": 1949,
+         "number_of_pages_median": 328},
+        {"library_category": "book", "media_status": "", "release_date": "1949", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": 328},
+        {("creator", "George Orwell")},
+    ),
+    (
+        "kakao-books", "book",
+        {"authors": ["한강"], "publisher": "창비", "datetime": "2014-05-19T00:00:00.000+09:00", "status": "정상판매"},
+        {"library_category": "book", "media_status": "정상판매", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": None},
+        {("creator", "한강"), ("publisher", "창비")},
+    ),
+    (
+        "naver-books", "book",
+        {"author": "한강", "publisher": "창비", "pubdate": "20140519"},
+        {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
+         "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
+         "language": "", "episode_count": None, "page_count": None},
+        {("creator", "한강"), ("publisher", "창비")},
+    ),
 ]
 
 
@@ -100,8 +136,9 @@ class MediaSummarySampleTests(SimpleTestCase):
     def test_provider_samples_derive_the_expected_summaries(self):
         for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
             with self.subTest(provider=provider, media_type=media_type):
-                # The samples were never refreshed, so their details are due right away.
-                expected = {**values, "detail_refresh_due_at": NEVER_REFRESHED}
+                # Never refreshed, so details are due right away unless the provider has none to fetch.
+                due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
+                expected = {**values, "detail_refresh_due_at": due}
                 self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):

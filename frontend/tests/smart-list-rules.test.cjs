@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadSource } = require('./load-source.cjs');
 
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
@@ -112,4 +114,53 @@ test('언어는 저장된 코드를 한국어 이름으로 보여 주고, 모르
   assert.equal(rules.describeSmartListCondition({ field: 'language', values: ['ko', 'en'] }), '언어: 한국어, 영어');
   assert.equal(rules.describeSmartListCondition({ field: 'page_count', min: 300, max: null }), '페이지 수: 300쪽 이상');
   assert.equal(rules.describeSmartListCondition({ field: 'episode_count', min: null, max: 13 }), '화수: 13화 이하');
+});
+
+test('스마트 리스트 조건 정의는 서버 규칙과 필드·값·범위·상한이 같다', () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '../../backend/apps', file), 'utf8');
+  const server = read('media/smart_lists.py');
+  const block = (name) => server.slice(server.indexOf(`\n${name}`), server.indexOf('\n}', server.indexOf(`\n${name}`)));
+  const keysOf = (name) => [...block(name).matchAll(/^ {4}"(\w+)":/gm)].map((match) => match[1]);
+  const constant = (source, name) => Number(source.match(new RegExp(`^${name} = ([\\d_]+)$`, 'm'))[1].replace(/_/g, ''));
+  const numbers = {
+    MAX_REPEATS: constant(read('media/tracking_state.py'), 'MAX_REPEATS'),
+    MAX_COUNT: constant(read('media/media_summary.py'), 'MAX_COUNT')
+  };
+  const bound = (expression) => expression === 'None' ? undefined : numbers[expression] ?? Number(expression.replace(/^Decimal\((\d+)\)$/, '$1').replace(/_/g, ''));
+  const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  // Values made inside the loaded module belong to another realm, so compare plain copies.
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const definitions = plain(rules.smartListFieldDefinitions);
+
+  const choiceKeys = keysOf('CHOICE_FIELDS');
+  const presenceKeys = keysOf('PRESENCE_FIELDS');
+  const facetKeys = keysOf('FACET_FIELDS');
+  const ranges = [...block('RANGE_FIELDS').matchAll(/^ {4}"(\w+)": \("[^"]+", "(\w+)", (.+?), (.+)\),$/gm)];
+  const serverFields = [...choiceKeys, ...presenceKeys, ...facetKeys, ...ranges.map((match) => match[1])];
+  assert.deepEqual(Object.keys(definitions).sort(), [...serverFields].sort());
+  // Every field is offered exactly once in the add menu.
+  assert.deepEqual(plain(rules.smartListFieldGroups).flatMap((group) => group.fields).sort(), [...serverFields].sort());
+
+  for (const line of block('CHOICE_FIELDS').split('\n').filter((row) => /^ {4}"/.test(row))) {
+    const [field, , ...allowed] = quoted(line);
+    const fixed = !line.includes('None)');
+    assert.equal(definitions[field].kind, fixed ? 'choice' : 'options', field);
+    // Values spelled out on the server must be the ones offered; enum-backed ones are checked by the API tests.
+    if (fixed && allowed.length) assert.deepEqual(definitions[field].options.map((option) => option.value).sort(), allowed.sort(), field);
+  }
+  const presenceValues = quoted(server.match(/^PRESENCE_VALUES = (.+)$/m)[1]);
+  for (const field of presenceKeys) assert.deepEqual(definitions[field].options.map((option) => option.value), presenceValues, field);
+  for (const field of facetKeys) assert.equal(definitions[field].kind, 'options', field);
+  for (const [, field, kind, lower, upper] of ranges) {
+    const definition = definitions[field];
+    assert.equal(definition.kind, 'range', field);
+    assert.equal(definition.input, kind === 'date' ? 'date' : 'number', field);
+    assert.deepEqual([definition.min, definition.max], [bound(lower), bound(upper)], field);
+    if (kind === 'integer') assert.equal(definition.step, 1, field);
+  }
+
+  assert.equal(rules.MAX_SMART_LIST_VALUES, constant(server, 'MAX_VALUES'));
+  assert.equal(rules.MAX_SMART_LIST_LIMIT, constant(server, 'MAX_SMART_LIST_ITEMS'));
+  assert.deepEqual(plain(rules.smartListLimitOrderOptions).map((option) => option.value), quoted(server.match(/^LIMIT_ORDERS = (.+)$/m)[1]));
+  assert.deepEqual(plain(rules.smartListSortOptions).map((option) => option.value).sort(), keysOf('SORT_ORDERS').sort());
 });
