@@ -83,7 +83,6 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
       min={definition.min}
       step={definition.step}
       type={definition.input}
-      unit={definition.unit}
       value={{ min: condition.min, max: condition.max }}
       onChange={({ min, max }) => onChange({ ...condition, min, max })}
     />;
@@ -274,7 +273,9 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
           <div className="smartRuleRows" ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
               const isLimit = "limit" in condition;
-              const label = isLimit ? "개수 제한" : smartListFieldDefinitions[condition.field].label;
+              const definition = isLimit ? undefined : smartListFieldDefinitions[condition.field];
+              const label = definition?.label ?? "개수 제한";
+              const hint = definition?.kind === "range" ? definition.hint : undefined;
               const disabled = pending || leaving;
               return (
                 <RuleRow
@@ -289,7 +290,7 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
                   scrollArea={scrollRef}
                 >
                   <div className="smartRuleRowHeading">
-                    <span className="formFieldLabel">{label}</span>
+                    <span className="formFieldLabel">{label}{hint && <span className="smartRuleHint">({hint})</span>}</span>
                     <IconButton
                       className="smartRuleRemove"
                       disabled={disabled}

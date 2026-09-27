@@ -552,6 +552,11 @@ button.listCoverCard.hasCover:hover::after {
   min-height: 24px;
 }
 
+.smartRuleHint {
+  margin-left: 2px;
+  color: var(--muted);
+}
+
 .smartRuleRemove {
   width: 24px;
   height: 24px;

@@ -41,6 +41,8 @@ type RangeDefinition = {
   max?: number;
   step?: number;
   unit?: string;
+  /** The scale or unit shown after the label, so bounds are typed in the right one. */
+  hint?: string;
 };
 
 const seasonValues = ["WINTER", "SPRING", "SUMMER", "FALL"];
@@ -52,13 +54,13 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   & Record<SmartListNumberRangeField, RangeDefinition & { input: "number" }>
   & Record<SmartListDateRangeField, RangeDefinition & { input: "date" }> = {
   status: { kind: "choice", label: "상태", options: statusOrder.map((value) => ({ label: statusLabels[value], value })) },
-  score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
+  score: { kind: "range", label: "내 점수", input: "number", min: 0, max: 10, step: 0.1, unit: "점", hint: "0–10점" },
   has_score: { kind: "choice", label: "점수 기록", options: presenceOptions },
   finished_on: { kind: "range", label: "종료 날짜", input: "date" },
   started_on: { kind: "range", label: "시작 날짜", input: "date" },
   added_on: { kind: "range", label: "추가한 날짜", input: "date" },
   repeats: { kind: "range", label: "회차", input: "number", min: 1, max: 10000, step: 1, unit: "회" },
-  progress: { kind: "range", label: "진행률", input: "number", min: 0, max: 100, step: 1, unit: "%" },
+  progress: { kind: "range", label: "진행률", input: "number", min: 0, max: 100, step: 1, unit: "%", hint: "0–100%" },
   has_notes: { kind: "choice", label: "메모", options: presenceOptions },
   category: { kind: "choice", label: "카테고리", options: mediaTypes.map(({ label, value }) => ({ label, value })) },
   genre: { kind: "options", label: "장르", control: "tokens" },
@@ -79,10 +81,10 @@ export const smartListFieldDefinitions: Record<SmartListStaticChoiceField, Choic
   language: { kind: "options", label: "언어", control: "chips", optionLabel: formatLanguage },
   release_year: { kind: "range", label: "출시 연도", input: "number", min: 1, max: 9999, step: 1, unit: "년" },
   season: { kind: "choice", label: "방영 분기", options: seasonValues.map((value) => ({ label: getSeasonLabel(value), value })) },
-  duration: { kind: "range", label: "편당 러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분" },
-  episode_count: { kind: "range", label: "화수", input: "number", min: 1, max: 100000, step: 1, unit: "화" },
-  page_count: { kind: "range", label: "페이지 수", input: "number", min: 1, max: 100000, step: 1, unit: "쪽" },
-  average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점" },
+  duration: { kind: "range", label: "편당 러닝타임", input: "number", min: 1, max: 10000, step: 1, unit: "분", hint: "분" },
+  episode_count: { kind: "range", label: "화수", input: "number", min: 1, max: 100000, step: 1, unit: "화", hint: "화" },
+  page_count: { kind: "range", label: "페이지 수", input: "number", min: 1, max: 100000, step: 1, unit: "쪽", hint: "쪽" },
+  average_score: { kind: "range", label: "평균 평점", input: "number", min: 0, max: 10, step: 0.1, unit: "점", hint: "0–10점" },
   studio: { kind: "options", label: "제작사", control: "tokens" },
   creator: { kind: "options", label: "제작자·저자", control: "tokens" },
   publisher: { kind: "options", label: "출판사/배급사", control: "tokens" },
