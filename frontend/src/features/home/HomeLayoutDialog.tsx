@@ -93,6 +93,8 @@ export default function HomeLayoutDialog({
     <DialogFrame
       className="homeLayoutDialog"
       closeDisabled={busy}
+      dirty={changed || Boolean(backgroundFile)}
+      discardDescription="홈 구성 변경은 저장되지 않습니다."
       onBack={backgroundFile ? () => setBackgroundFile(undefined) : undefined}
       onClose={onClose}
       stage={backgroundFile ? "background-crop" : "layout"}

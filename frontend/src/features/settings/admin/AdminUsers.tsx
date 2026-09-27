@@ -202,6 +202,8 @@ function ManagedUserCreateDialog({
   const [currentPassword, setCurrentPassword] = useState("");
   const [role, setRole] = useState<"user" | "admin">("user");
   const passwordsMatch = !!password && password === passwordConfirmation;
+  // The acting admin's password alone is not the new account's details.
+  const dirty = Boolean(username.trim() || email.trim() || password || passwordConfirmation || role !== "user");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -216,7 +218,14 @@ function ManagedUserCreateDialog({
   };
 
   return (
-    <DialogFrame className="managedUserDialog" onClose={onClose} title="사용자 추가">
+    <DialogFrame
+      className="managedUserDialog"
+      closeDisabled={pending}
+      dirty={dirty}
+      discardDescription="입력한 사용자 정보는 저장되지 않습니다."
+      onClose={onClose}
+      title="사용자 추가"
+    >
       <form className="managedUserDialogForm" onSubmit={submit}>
         <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
         <div className="managedUserFormGrid">
@@ -272,6 +281,17 @@ function ManagedUserDialog({
   updatePending: boolean;
 }) {
   const [view, setView] = useState<"manage" | "password">("manage");
+  // Kept here, not in the stage forms, so switching stages keeps what was entered.
+  const [account, setAccount] = useState<ManagedUserAccountDraft>(() => ({
+    role: target.role === "admin" ? "admin" : "user",
+    active: target.is_active
+  }));
+  const [password, setPassword] = useState<ManagedUserPasswordDraft>({ newPassword: "", confirmation: "", resetSecurity: false });
+  const accountChanges = managedUserAccountChanges(currentUser, target, account);
+  const unsaved = [
+    (accountChanges.role || accountChanges.active) && "계정 설정",
+    (password.newPassword || password.confirmation || password.resetSecurity) && "비밀번호 재설정"
+  ].filter(Boolean);
 
   const openPassword = () => {
     onOpenPassword();
@@ -285,6 +305,9 @@ function ManagedUserDialog({
     <DialogFrame
       backLabel="사용자 관리로 돌아가기"
       className="managedUserDialog"
+      closeDisabled={updatePending || passwordPending}
+      dirty={unsaved.length > 0}
+      discardDescription={`${unsaved.join("·")} 변경은 저장되지 않습니다.`}
       onBack={view === "password" ? openManage : undefined}
       onClose={onClose}
       stage={view}
@@ -293,7 +316,10 @@ function ManagedUserDialog({
       <div className="managedUserDialogStage" key={view}>
         {view === "manage" ? (
           <ManagedUserEditForm
+            account={account}
+            changes={accountChanges}
             currentUser={currentUser}
+            setAccount={setAccount}
             onOpenPassword={openPassword}
             onUpdate={onUpdate}
             target={target}
@@ -303,9 +329,11 @@ function ManagedUserDialog({
         ) : (
           <ManagedUserPasswordForm
             currentUser={currentUser}
+            draft={password}
             error={passwordError}
             onResetPassword={onResetPassword}
             pending={passwordPending}
+            setDraft={setPassword}
             target={target}
           />
         )}
@@ -314,26 +342,40 @@ function ManagedUserDialog({
   );
 }
 
+type ManagedUserAccountDraft = { role: "user" | "admin"; active: boolean };
+type ManagedUserPasswordDraft = { newPassword: string; confirmation: string; resetSecurity: boolean };
+
+function managedUserAccountChanges(currentUser: User, target: ManagedUser, account: ManagedUserAccountDraft) {
+  return {
+    role: currentUser.is_superuser && account.role !== target.role,
+    active: account.active !== target.is_active
+  };
+}
+
 function ManagedUserEditForm({
+  account,
+  changes,
   currentUser,
   onOpenPassword,
   onUpdate,
+  setAccount,
   target,
   updateError,
   updatePending
 }: {
+  account: ManagedUserAccountDraft;
+  changes: ReturnType<typeof managedUserAccountChanges>;
   currentUser: User;
   onOpenPassword: () => void;
   onUpdate: (patch: ManagedUserUpdate) => void;
+  setAccount: (update: (current: ManagedUserAccountDraft) => ManagedUserAccountDraft) => void;
   target: ManagedUser;
   updateError: string;
   updatePending: boolean;
 }) {
-  const [role, setRole] = useState<"user" | "admin">(target.role === "admin" ? "admin" : "user");
-  const [active, setActive] = useState(target.is_active);
+  const { active, role } = account;
   const [currentPassword, setCurrentPassword] = useState("");
-  const roleChanged = currentUser.is_superuser && role !== target.role;
-  const activeChanged = active !== target.is_active;
+  const { active: activeChanged, role: roleChanged } = changes;
   const hasAccountChanges = roleChanged || activeChanged;
 
   const submit = (event: FormEvent) => {
@@ -364,7 +406,10 @@ function ManagedUserEditForm({
         {currentUser.is_superuser && (
           <div className="managedUserSettingRow">
             <div><strong>역할</strong></div>
-            <select aria-label="역할" className="formControl managedUserRoleSelect" onChange={(event) => setRole(event.target.value as "user" | "admin")} value={role}>
+            <select aria-label="역할" className="formControl managedUserRoleSelect" onChange={(event) => {
+              const nextRole = event.target.value as "user" | "admin";
+              setAccount((current) => ({ ...current, role: nextRole }));
+            }} value={role}>
               <option value="user">사용자</option>
               <option value="admin">관리자</option>
             </select>
@@ -372,7 +417,10 @@ function ManagedUserEditForm({
         )}
         <div className="managedUserSettingRow">
           <div><strong>계정 활성화</strong></div>
-          <Switch checked={active} label={`${target.username} 계정 활성화`} onChange={(event) => setActive(event.target.checked)} />
+          <Switch checked={active} label={`${target.username} 계정 활성화`} onChange={(event) => {
+            const nextActive = event.target.checked;
+            setAccount((current) => ({ ...current, active: nextActive }));
+          }} />
         </div>
       </div>
 
@@ -380,7 +428,7 @@ function ManagedUserEditForm({
       {updateError && <Notice state="error">{updateError}</Notice>}
 
       <div className="managedUserDialogFooter">
-        <ActionButton className="managedUserPasswordTrigger" onClick={onOpenPassword} type="button">
+        <ActionButton className="managedUserPasswordTrigger" disabled={updatePending} onClick={onOpenPassword} type="button">
           <FontAwesomeIcon icon={faKey} />비밀번호 재설정
         </ActionButton>
         <div className="managedUserDialogActions">
@@ -396,21 +444,26 @@ function ManagedUserEditForm({
 
 function ManagedUserPasswordForm({
   currentUser,
+  draft,
   error,
   onResetPassword,
   pending,
+  setDraft,
   target
 }: {
   currentUser: User;
+  draft: ManagedUserPasswordDraft;
   error: string;
   onResetPassword: (currentPassword: string, newPassword: string, resetSecurity: boolean) => void;
   pending: boolean;
+  setDraft: (update: (current: ManagedUserPasswordDraft) => ManagedUserPasswordDraft) => void;
   target: ManagedUser;
 }) {
-  const [newPassword, setNewPassword] = useState("");
-  const [newPasswordConfirmation, setNewPasswordConfirmation] = useState("");
+  const { confirmation: newPasswordConfirmation, newPassword, resetSecurity } = draft;
   const [currentPassword, setCurrentPassword] = useState("");
-  const [resetSecurity, setResetSecurity] = useState(false);
+  const setNewPassword = (value: string) => setDraft((current) => ({ ...current, newPassword: value }));
+  const setNewPasswordConfirmation = (value: string) => setDraft((current) => ({ ...current, confirmation: value }));
+  const setResetSecurity = (value: boolean) => setDraft((current) => ({ ...current, resetSecurity: value }));
   const passwordsMatch = !!newPassword && newPassword === newPasswordConfirmation;
 
   const submit = (event: FormEvent) => {

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api/library";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
+import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import {
   artworkConfig,
@@ -38,6 +39,8 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
+  const focusTarget = stage.kind === "focus" ? stage.target : undefined;
+  const focusDraft = useArtworkFocusDraft(focusTarget);
   const [posterUpdate, setPosterUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
   const [backdropUpdate, setBackdropUpdate] = useState<ArtworkUpdate>({ kind: "keep" });
   const [selectionError, setSelectionError] = useState("");
@@ -133,6 +136,13 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
     || backdropUpdate.kind === "focus"
     || backdropUpdate.kind === "keep" && item.has_custom_backdrop;
   const changed = posterUpdate.kind !== "keep" || backdropUpdate.kind !== "keep";
+  // A file picked for cropping or placing counts before it is applied, like a moved position.
+  const unsavedLabels = [
+    (posterUpdate.kind !== "keep" || stage.kind === "crop" && stage.target.kind === "poster") && artworkConfig.poster.label,
+    (backdropUpdate.kind !== "keep"
+      || stage.kind === "crop" && stage.target.kind === "backdrop"
+      || Boolean(focusTarget?.file) || focusDraft.moved) && artworkConfig.backdrop.label
+  ].filter(Boolean);
   const busy = cropProcessing || saveMutation.isPending;
   const title = stage.kind === "focus"
     ? "배경 위치 조정"
@@ -141,6 +151,8 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
   return (
     <DialogFrame
       closeDisabled={busy}
+      dirty={unsavedLabels.length > 0}
+      discardDescription={`${unsavedLabels.join("·")} 변경은 저장되지 않습니다.`}
       onBack={stage.kind !== "select" ? goBack : undefined}
       onClose={onClose}
       stage={stage.kind}
@@ -154,6 +166,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
           initialFocus={stage.target.initialFocus}
           saveLabel="변경 적용"
           onCancel={cancelAdjustment}
+          onFocusChange={focusDraft.report}
           onSave={applyBackdropFocus}
         />
       ) : stage.kind === "crop" ? (

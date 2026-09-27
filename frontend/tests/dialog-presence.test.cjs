@@ -447,3 +447,17 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
   act(() => lastStage().onCancel());
   assert.equal(lastFrame().dirty, false, '위치 조정을 취소하면 옮긴 위치도 버린다');
 });
+
+test('기록 폼의 변경 여부는 저장될 값으로 비교한다', () => {
+  const { trackingDraftChanged } = loadSource('src/features/tracking/TrackingDialogs.tsx', {}, { react: React, 'react/jsx-runtime': jsxRuntime });
+  const draft = {
+    libraryCategory: 'anime', status: 'in_progress', progress: '3', total: '12', score: '7', repeats: '1',
+    startedOn: '2026-09-01', finishedOn: '', startedOnUnknown: false, finishedOnUnknown: false, notes: ''
+  };
+  assert.equal(trackingDraftChanged(draft, { ...draft }), false);
+  assert.equal(trackingDraftChanged(draft, { ...draft, score: '7.0' }), false, '같은 점수로 저장되는 입력은 변경이 아니다');
+  assert.equal(trackingDraftChanged({ ...draft, progress: '0' }, { ...draft, progress: '' }), false, '비운 진행량은 0으로 저장된다');
+  assert.equal(trackingDraftChanged(draft, { ...draft, score: '8' }), true);
+  assert.equal(trackingDraftChanged(draft, { ...draft, notes: '다시 보기' }), true);
+  assert.equal(trackingDraftChanged(draft, { ...draft, status: 'completed' }), true);
+});

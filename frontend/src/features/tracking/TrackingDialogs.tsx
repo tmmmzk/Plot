@@ -80,7 +80,13 @@ function toPayload(draft: TrackingDraft): TrackingFields {
   };
 }
 
+/** Whether saving the draft would store something other than the form it opened with. */
+export function trackingDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
+  return JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
+}
+
 function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
+  const [baseline] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const update = <K extends keyof TrackingDraft>(key: K, value: TrackingDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -100,7 +106,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
           : current.finishedOn
     }));
   };
-  return { draft, update, changeStatus };
+  return { changed: trackingDraftChanged(baseline, draft), draft, update, changeStatus };
 }
 
 export function TrackingEditDialog({
@@ -129,6 +135,7 @@ export function TrackingEditDialog({
   const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
+  const [initialSeasonNumber] = useState(seasonNumber);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const initial = initialDraft(entry, createNew);
   if (isTopTVCreation && defaultSeason) {
@@ -185,6 +192,9 @@ export function TrackingEditDialog({
   return (
     <DialogFrame
       className="trackingDialog"
+      closeDisabled={mutation.isPending}
+      dirty={form.changed || seasonNumber !== initialSeasonNumber}
+      discardDescription={createNew ? "입력한 기록은 저장되지 않습니다." : "기록 변경은 저장되지 않습니다."}
       question={confirmingDelete ? {
         confirmLabel: "기록 삭제",
         subject: entry.title,
@@ -254,7 +264,14 @@ export function AddTrackingDialog({
   });
 
   return (
-    <DialogFrame className="trackingDialog" title="라이브러리에 추가" onClose={onClose}>
+    <DialogFrame
+      className="trackingDialog"
+      closeDisabled={mutation.isPending}
+      dirty={form.changed}
+      discardDescription="입력한 기록은 저장되지 않습니다."
+      title="라이브러리에 추가"
+      onClose={onClose}
+    >
       <div className="trackingMediaSummary">
         {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
         <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{result.subtitle && <OverflowText tooltip={result.subtitle}>{result.subtitle}</OverflowText>}</div>
