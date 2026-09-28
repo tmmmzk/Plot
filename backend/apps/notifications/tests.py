@@ -80,7 +80,15 @@ class NotificationTests(TestCase):
             delivery_mode=delivery_mode,
             lead_minutes=lead_minutes,
         )
+        self.settle(channel)
         return channel
+
+    def settle(self, channel, at=None):
+        """Date the channel's settings well before the test's clock, as if configured long ago."""
+        at = at or self.now - timedelta(days=30)
+        NotificationChannel.objects.filter(pk=channel.pk).update(updated_at=at)
+        NotificationRule.objects.filter(channel=channel).update(updated_at=at)
+        channel.refresh_from_db()
 
     def test_create_channel_api_encrypts_secrets_and_creates_default_rule(self):
         self.client.force_login(self.user)
@@ -273,6 +281,7 @@ class NotificationTests(TestCase):
             name="두 번째 일정 알림",
             lead_minutes=30,
         )
+        self.settle(channel)
 
         with patch(
             "apps.notifications.delivery.latest_schedule_entries",
@@ -291,7 +300,7 @@ class NotificationTests(TestCase):
         local_date = timezone.localdate()
         now = timezone.make_aware(datetime.combine(local_date, time(8, 0)))
         rule.date_only_time = time(8, 5)
-        rule.save(update_fields=["date_only_time", "updated_at"])
+        rule.save(update_fields=["date_only_time"])
         self.event.delete()
         release = ReleaseEvent.objects.create(
             media=self.media,
@@ -319,14 +328,14 @@ class NotificationTests(TestCase):
         channel = self.create_discord_channel(lead_minutes=30)
         rule = channel.rules.get()
         rule.event_kinds = [ReleaseEvent.Kind.RELEASE]
-        rule.save(update_fields=["event_kinds", "updated_at"])
+        rule.save(update_fields=["event_kinds"])
 
         result = dispatch_due_release_notifications(now=self.now)
         self.assertEqual(result.sent_count, 0)
 
         rule.event_kinds = [ReleaseEvent.Kind.EPISODE]
         rule.excluded_media.add(self.media)
-        rule.save(update_fields=["event_kinds", "updated_at"])
+        rule.save(update_fields=["event_kinds"])
         result = dispatch_due_release_notifications(now=self.now)
 
         self.assertEqual(result.sent_count, 0)
@@ -514,6 +523,94 @@ class NotificationTests(TestCase):
         self.assertEqual(delivery.attempt_count, 2)
         self.assertEqual(delivery.status, ReleaseNotificationDelivery.Status.FAILED)
         self.assertEqual(send.call_count, 2)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_late_notification_is_sent_until_the_release_but_not_after(self, send):
+        self.create_discord_channel(lead_minutes=60)
+        aired = ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="already-aired-episode",
+            episode_number=3, airs_at=self.now - timedelta(minutes=20),
+        )
+        # Both were due over fifteen minutes ago; only the one still ahead is worth sending.
+        result = dispatch_due_release_notifications(now=self.now)
+        self.assertEqual((result.discovered_count, result.sent_count), (1, 1))
+        self.assertEqual(
+            list(ReleaseNotificationDelivery.objects.values_list("release_event_id", flat=True)), [self.event.id],
+        )
+        self.assertFalse(ReleaseNotificationDelivery.objects.filter(release_event=aired).exists())
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_short_lead_keeps_the_grace_after_its_time_even_past_the_release(self, send):
+        for lead, sent_until in ((0, 15), (10, 5)):
+            with self.subTest(lead=lead):
+                ReleaseNotificationDelivery.objects.all().delete()
+                NotificationChannel.objects.all().delete()
+                self.create_discord_channel(lead_minutes=lead)
+                after_release = lambda minutes: self.event.airs_at + timedelta(minutes=minutes)
+                too_late = dispatch_due_release_notifications(now=after_release(sent_until + 1))
+                in_time = dispatch_due_release_notifications(now=after_release(sent_until - 1))
+                self.assertEqual((too_late.sent_count, in_time.sent_count), (0, 1))
+
+    @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_date_only_release_is_sent_until_the_end_of_its_day_and_never_after(self, send):
+        channel = self.create_discord_channel(lead_minutes=60)
+        self.event.delete()
+        release_day = timezone.localdate()
+        ReleaseEvent.objects.create(
+            media=self.media, source="tmdb", source_event_id="release-day-only", kind=ReleaseEvent.Kind.RELEASE,
+            episode_number=None, label="극장 개봉", precision=ReleaseEvent.Precision.DATE,
+            airs_at=timezone.make_aware(datetime.combine(release_day, time(9, 0))),
+        )
+        midnight = timezone.make_aware(datetime.combine(release_day + timedelta(days=1), time.min))
+        next_day = dispatch_due_release_notifications(now=midnight)
+        last_minute = dispatch_due_release_notifications(now=midnight - timedelta(minutes=1))
+        self.assertEqual((next_day.sent_count, last_minute.sent_count), (0, 1))
+
+        # A notification time just before midnight gets no grace past it, for a new or a failed delivery.
+        ReleaseNotificationDelivery.objects.all().delete()
+        NotificationRule.objects.filter(channel=channel).update(date_only_time=time(23, 55))
+        after_midnight = dispatch_due_release_notifications(now=midnight + timedelta(minutes=5))
+        send.return_value = (False, "전송 실패")
+        failed = dispatch_due_release_notifications(now=midnight - timedelta(minutes=4))
+        retry = dispatch_due_release_notifications(now=midnight + timedelta(minutes=5))
+        self.assertEqual([after_midnight.discovered_count, failed.failed_count, retry.failed_count], [0, 1, 0])
+        self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 1)
+
+    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_only_a_settings_change_holds_back_notifications_that_were_already_due(self, send, send_test):
+        channel = self.create_discord_channel(lead_minutes=60)
+        rule = channel.rules.get()
+        # Due half an hour ago, but the rule changed ten minutes ago, so it would come as a late surprise.
+        self.settle(channel, at=self.now - timedelta(minutes=10))
+        result = dispatch_due_release_notifications(now=self.now)
+        self.assertEqual((result.sent_count, ReleaseNotificationDelivery.objects.count()), (0, 0))
+
+        self.settle(channel)
+        settled_at = channel.updated_at
+        self.client.force_login(self.user)
+        self.client.post(f"/api/notifications/channels/{channel.id}/test")
+        channel.refresh_from_db()
+        self.assertEqual(channel.updated_at, settled_at)
+        # Unexcluding works widens the rule, so it counts as a change even with nothing else sent.
+        self.client.patch(
+            f"/api/notifications/rules/{rule.id}", data={"excluded_media_ids": []}, content_type="application/json",
+        )
+        rule.refresh_from_db()
+        self.assertGreater(rule.updated_at, settled_at)
+
+    @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
+    @patch("apps.notifications.delivery.send_notification", return_value=(False, "전송 실패"))
+    def test_failed_delivery_retries_after_a_settings_change_until_the_release(self, send):
+        channel = self.create_discord_channel(lead_minutes=30)
+        first = dispatch_due_release_notifications(now=self.now)
+        self.settle(channel, at=self.now + timedelta(minutes=1))
+        # Past the old fifteen-minute window and after the change, but still before the release.
+        retry = dispatch_due_release_notifications(now=self.now + timedelta(minutes=20))
+        after_release = dispatch_due_release_notifications(now=self.event.airs_at + timedelta(minutes=1))
+        self.assertEqual([first.failed_count, retry.failed_count, after_release.failed_count], [1, 1, 0])
+        self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 2)
 
     def test_apprise_urls_are_built_from_validated_provider_fields(self):
         discord = self.create_discord_channel()

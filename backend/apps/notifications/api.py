@@ -402,7 +402,8 @@ def test_notification_channel(request, channel_id: int):
     channel.last_tested_at = timezone.now()
     channel.last_test_success = success
     channel.last_error = "" if success else (error or "알림을 전송하지 못했습니다")[:255]
-    channel.save(update_fields=["last_tested_at", "last_test_success", "last_error", "updated_at"])
+    # A test is not a settings change, so it must not hold back notifications that are already due.
+    channel.save(update_fields=["last_tested_at", "last_test_success", "last_error"])
     if not success:
         raise HttpError(502, channel.last_error)
     return channel_payload(channel)
@@ -494,7 +495,8 @@ def update_notification_rule(request, rule_id: int, payload: NotificationRulePat
     values = payload.dict(exclude_unset=True)
     update_fields, excluded_ids = _apply_rule_values(rule, values, user=request.user)
     with transaction.atomic():
-        if update_fields:
+        # Changing only the excluded works is still a change that can widen what the rule sends.
+        if update_fields or excluded_ids is not None:
             rule.save(update_fields=[*dict.fromkeys(update_fields), "updated_at"])
         if excluded_ids is not None:
             rule.excluded_media.set(excluded_ids)
