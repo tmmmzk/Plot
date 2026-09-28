@@ -1,0 +1,36 @@
+import { expect, test } from "./fixtures";
+import { works } from "./data";
+
+test("a saved record shows on the detail and library screens that were already loaded", async ({ page, api }) => {
+  const entry = await api.resetEntry(works.editable, { status: "planned", score: null });
+
+  // Load both screens first, so their data is cached and still fresh (30 seconds) when the record
+  // changes. Opening them only after saving would pass even if the cache were never invalidated.
+  await page.goto("/movie");
+  const library = page.getByRole("main");
+  await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toBeVisible();
+  await library.getByRole("button", { name: entry.title }).click();
+  await expect(page.getByRole("heading", { name: entry.title, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "최근 시청 기록 수정" })).toHaveText("계획됨");
+  // A reload would refill every cache and hide the bug this test is for, so mark the document.
+  await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
+
+  await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
+  const dialog = page.getByRole("dialog", { name: "기록 편집" });
+  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "완료" });
+  await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === "PATCH" && response.url().endsWith(`/api/media/library/${entry.id}`));
+  await dialog.getByRole("button", { name: "저장" }).click();
+  // The server took it, so the screens below are not showing an optimistic guess.
+  expect((await saved).status()).toBe(200);
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole("button", { name: "최근 시청 기록 수정" })).toHaveText("완료");
+  await expect(page.getByRole("button", { name: /^내 평점 9/ })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^영화 \d+$/ }).click();
+  await expect(library.getByRole("heading", { name: "완료", level: 2 })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
+});
