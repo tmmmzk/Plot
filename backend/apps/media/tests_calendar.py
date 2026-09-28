@@ -856,6 +856,14 @@ class ScheduleRefreshLimitTests(TestCase):
         self.assertFalse(ReleaseScheduleSync.objects.filter(media__in=movies).exists())
 
     @patch("apps.media.release_providers.tmdb.client")
+    def test_switched_off_provider_is_left_out_without_requests_or_reports(self, provider_client):
+        ProviderConfig.objects.filter(provider_key="tmdb").update(enabled=False)
+        self.movie("꺼둔 제공처의 영화", "1")
+        self.assertEqual(self.refresh(), ScheduleRefreshResult())
+        provider_client.assert_not_called()
+        self.assertFalse(ReleaseScheduleSync.objects.exists())
+
+    @patch("apps.media.release_providers.tmdb.client")
     def test_rejected_tmdb_credentials_stop_the_remaining_requests(self, provider_client):
         self.tmdb({"api_key": "expired-key"})
         for index in range(3):

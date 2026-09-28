@@ -36,7 +36,8 @@ class ScheduleRefreshResult:
     refreshed: int = 0
     # Works that failed on their own and now wait for a retry.
     failed: int = 0
-    # Works skipped because their provider is switched off or rejects its credentials.
+    # Works skipped because their provider turned out to lack or reject its credentials during the pass.
+    # Works of a switched-off provider are not candidates at all, so a deliberate setting is not reported.
     blocked: int = 0
     # Due works left for a later pass by the work or time limit.
     deferred: int = 0
@@ -124,9 +125,10 @@ def refresh_stale_release_schedules(
 
     Works go to the providers a few at a time, and no new group starts once `time_budget` seconds have
     passed. A group already running is not interrupted, so a pass can overrun the budget by one group.
-    A work that fails waits for its retry time so it cannot hold the front of the queue. A provider that
-    is switched off or rejects its credentials is skipped for the rest of the pass without counting
-    against its works, and the next works take their places.
+    A work that fails waits for its retry time so it cannot hold the front of the queue. Works of a
+    switched-off provider are left out before any are chosen. A provider found to lack or reject its
+    credentials is skipped for the rest of the pass without counting against its works, and the next
+    works take their places.
     """
     started = clock()
     pending = deque(_due_schedule_media())
