@@ -33,6 +33,7 @@ jobs:
       release-minor: ${{ steps.version.outputs.release-minor }}
       backend: ${{ steps.components.outputs.backend }}
       frontend: ${{ steps.components.outputs.frontend }}
+      e2e: ${{ steps.components.outputs.e2e }}
     steps:
       - name: Resolve version
         id: version
@@ -81,10 +82,12 @@ jobs:
 
           backend=true
           frontend=true
+          e2e=true
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             backend=false
             frontend=false
+            e2e=false
             changed_files=$(mktemp)
             trap 'rm -- "$changed_files"' EXIT
 
@@ -103,17 +106,23 @@ jobs:
                   ;;
                 backend/*) backend=true ;;
                 frontend/*) frontend=true ;;
+                e2e/*) e2e=true ;;
                 docker-compose*.yml|docker-compose*.yaml|.github/workflows/container-images.yml|.github/scripts/*)
                   backend=true
                   frontend=true
                   ;;
               esac
             done < "$changed_files"
+            # The browser tests run the whole stack, so a change on either side can break them.
+            if [[ "$backend" == "true" || "$frontend" == "true" ]]; then
+              e2e=true
+            fi
           fi
 
           {
             echo "backend=${backend}"
             echo "frontend=${frontend}"
+            echo "e2e=${e2e}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Verify release commit is on main
@@ -210,6 +219,44 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  e2e:
+    name: Browser tests
+    needs: prepare
+    if: needs.prepare.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Lint browser tests
+        working-directory: e2e
+        run: |
+          npm ci
+          npm run lint
+
+      # Builds this commit's backend and frontend images, seeds a throwaway stack, and removes it.
+      - name: Run browser tests
+        working-directory: e2e
+        run: ./run.sh
+
+      # Also on success: a test that only passed on retry leaves its trace here to find the cause.
+      - name: Upload browser test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-test-results
+          # Report, traces, screenshots, and the stack's logs. Only test accounts and values are in them.
+          path: e2e/artifacts
+          retention-days: 7
 
   build-backend-amd64:
     name: Build AMD64 backend image
@@ -414,10 +461,12 @@ jobs:
   publish-manifests:
     name: Publish multi-architecture images
     if: needs.prepare.outputs.release == 'true'
+    # Nothing is published, and so no release is created, until the browser tests have passed too.
     needs:
       - prepare
       - build-amd64
       - build-arm64
+      - e2e
     runs-on: ubuntu-latest
     permissions:
       contents: read
