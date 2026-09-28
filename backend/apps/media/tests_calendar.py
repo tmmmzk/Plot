@@ -868,6 +868,57 @@ class ScheduleRefreshLimitTests(TestCase):
         self.assertEqual(http.get.call_count, 1)
         self.assertFalse(ReleaseScheduleSync.objects.exists())
 
+    @patch("apps.media.release_providers.tmdb.client")
+    def test_rejected_tmdb_season_request_blocks_the_provider(self, provider_client):
+        self.tmdb({"api_key": "expired-key"})
+        for index in range(2):
+            self.track(MediaItem.MediaType.TV, f"시즌에서 거절된 드라마 {index}", "tmdb", str(index + 1))
+
+        def respond(url, **kwargs):
+            if "/season/" in url:
+                return httpx.Response(401, request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, json={"next_episode_to_air": {"season_number": 1}}, request=httpx.Request("GET", url),
+            )
+
+        http = provider_client.return_value.__enter__.return_value
+        http.get.side_effect = respond
+        with self.assertLogs("apps.media.releases", level="WARNING"):
+            result = self.refresh()
+        self.assertEqual(result, ScheduleRefreshResult(blocked=2))
+        self.assertEqual(http.get.call_count, 2)
+        self.assertFalse(ReleaseScheduleSync.objects.exists())
+
+    @patch("apps.media.release_providers.tmdb.client")
+    def test_work_that_failed_before_the_credentials_were_rejected_still_waits_for_a_retry(self, provider_client):
+        self.tmdb({"api_key": "expired-key"})
+        missing = self.movie("사라진 영화", "1")
+        for index in range(2):
+            self.movie(f"거절된 영화 {index}", str(index + 2))
+        http = provider_client.return_value.__enter__.return_value
+        http.get.side_effect = lambda url, **kwargs: httpx.Response(
+            404 if url.endswith("/1") else 401, request=httpx.Request("GET", url),
+        )
+        with self.assertLogs("apps.media.releases", level="WARNING"):
+            result = self.refresh()
+        self.assertEqual(result, ScheduleRefreshResult(failed=1, blocked=2))
+        self.assertEqual(list(ReleaseScheduleSync.objects.values_list("media_id", "failures")), [(missing.id, 1)])
+
+    @patch("apps.media.release_providers.igdb.client")
+    def test_rejected_igdb_token_blocks_the_provider(self, provider_client):
+        provider, _ = ProviderConfig.objects.update_or_create(provider_key="igdb", defaults={"enabled": True})
+        provider.set_credentials({"client_id": "igdb-client", "access_token": "expired-token"})
+        provider.save()
+        for index in range(6):
+            self.track(MediaItem.MediaType.GAME, f"토큰이 만료된 게임 {index}", "igdb", str(index + 1))
+        http = provider_client.return_value.__enter__.return_value
+        http.post.side_effect = lambda url, **kwargs: httpx.Response(401, request=httpx.Request("POST", url))
+        with self.assertLogs("apps.media.releases", level="WARNING"):
+            result = self.refresh()
+        self.assertEqual(result, ScheduleRefreshResult(blocked=6))
+        self.assertEqual(http.post.call_count, 1)
+        self.assertFalse(ReleaseScheduleSync.objects.exists())
+
     @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_failed_work_waits_for_a_growing_retry_and_success_resets_it(self, fetch):
         anime = self.track(MediaItem.MediaType.ANIME, "불러오지 못한 애니", "anilist", "7")

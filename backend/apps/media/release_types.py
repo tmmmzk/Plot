@@ -15,12 +15,16 @@ class ReleaseScheduleError(Exception):
     """A schedule refresh failed.
 
     `blocked_sources` names providers that cannot be asked at all right now (switched off, or missing or
-    rejected credentials), so their works did not fail on their own.
+    rejected credentials), so their works did not fail on their own. `failed_media_ids` names works that
+    did fail on their own, including ones that failed before their provider turned out to be blocked.
     """
 
-    def __init__(self, message: str = "", *, blocked_sources: Iterable[str] = ()):
+    def __init__(
+        self, message: str = "", *, blocked_sources: Iterable[str] = (), failed_media_ids: Iterable[int] = (),
+    ):
         super().__init__(message)
         self.blocked_sources = frozenset(blocked_sources)
+        self.failed_media_ids = frozenset(failed_media_ids)
 
 
 @dataclass(frozen=True)

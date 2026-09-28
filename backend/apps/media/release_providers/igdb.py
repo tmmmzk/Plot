@@ -67,6 +67,8 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     f"sort date asc; limit {IGDB_RELEASE_PAGE_SIZE}; offset {page_number * IGDB_RELEASE_PAGE_SIZE};"
                 )
                 response = http.post("https://api.igdb.com/v4/release_dates", content=body, headers=headers)
+                if response.status_code in {401, 403}:
+                    raise ReleaseScheduleError("IGDB 인증 정보가 올바르지 않습니다", blocked_sources={IGDB_SOURCE})
                 response.raise_for_status()
                 page = response.json()
                 if not isinstance(page, list):

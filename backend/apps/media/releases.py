@@ -132,6 +132,7 @@ def refresh_stale_release_schedules(
     pending = deque(_due_schedule_media())
     blocked_sources: set[str] = set()
     refreshed = failed = blocked = 0
+    failed_ids: set[int] = set()
     while pending and refreshed + failed < limit and clock() - started < time_budget:
         group: list[MediaItem] = []
         while pending and len(group) < min(SCHEDULE_REFRESH_GROUP, limit - refreshed - failed):
@@ -147,6 +148,7 @@ def refresh_stale_release_schedules(
             sync_release_events(group)
         except ReleaseScheduleError as exc:
             blocked_sources |= exc.blocked_sources
+            failed_ids |= exc.failed_media_ids
             logger.warning("Release schedule refresh failed: %s", exc)
         # Count what was stored rather than what was sent, so a skipped or aborted work is not a success.
         succeeded = set(
@@ -156,7 +158,7 @@ def refresh_stale_release_schedules(
         for media in group:
             if media.id in succeeded:
                 refreshed += 1
-            elif _schedule_adapter_for_media(media) in blocked_sources:
+            elif media.id not in failed_ids and _schedule_adapter_for_media(media) in blocked_sources:
                 blocked += 1
             else:
                 mark_schedule_failed(media, schedule_source_for_media(media), timezone.now())
@@ -204,6 +206,7 @@ def sync_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     removed_event_count = 0
     errors: list[str] = []
     blocked_sources: set[str] = set()
+    failed_media_ids: set[int] = set()
 
     adapters: list[tuple[str, Callable[[list[MediaItem]], ReleaseSyncResult]]] = [
         (ANILIST_SOURCE, sync_anilist_release_events),
@@ -219,6 +222,7 @@ def sync_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         except ReleaseScheduleError as exc:
             errors.append(str(exc))
             blocked_sources |= exc.blocked_sources
+            failed_media_ids |= exc.failed_media_ids
             continue
         refreshed_at = max(refreshed_at, result.refreshed_at)
         event_count += result.event_count
@@ -232,7 +236,9 @@ def sync_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
         removed_event_count += result.removed_event_count
 
     if errors:
-        raise ReleaseScheduleError(" · ".join(dict.fromkeys(errors)), blocked_sources=blocked_sources)
+        raise ReleaseScheduleError(
+            " · ".join(dict.fromkeys(errors)), blocked_sources=blocked_sources, failed_media_ids=failed_media_ids,
+        )
     return ReleaseSyncResult(
         media_count=len(unique_media),
         event_count=event_count,
