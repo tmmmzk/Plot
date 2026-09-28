@@ -317,7 +317,11 @@ class ReleaseEvent(models.Model):
 class ReleaseScheduleSync(models.Model):
     media = models.ForeignKey(MediaItem, related_name="release_schedule_syncs", on_delete=models.CASCADE)
     source = models.SlugField(max_length=80)
-    refreshed_at = models.DateTimeField()
+    # Empty until the first successful refresh; a failure alone never marks a schedule fresh.
+    refreshed_at = models.DateTimeField(null=True, blank=True)
+    # Consecutive failures since the last success, and when the worker may try again.
+    failures = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

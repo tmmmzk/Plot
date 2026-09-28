@@ -16,6 +16,9 @@ from ..release_dates import _date_only_datetime
 from ..release_store import persist_release_definitions
 from ..release_types import IGDB_SOURCE, ReleaseDefinition, ReleaseScheduleError, ReleaseSyncResult
 
+IGDB_RELEASE_PAGE_SIZE = 500
+IGDB_MAX_RELEASE_PAGES = 10
+
 def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     items_by_provider_id = {
         int(item.primary_provider_id): item
@@ -30,20 +33,20 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
 
     provider = ProviderConfig.objects.filter(provider_key=IGDB_SOURCE, enabled=True).first()
     if provider is None:
-        raise ReleaseScheduleError("IGDB 제공자가 비활성화되어 있습니다")
+        raise ReleaseScheduleError("IGDB 제공자가 비활성화되어 있습니다", blocked_sources={IGDB_SOURCE})
     credentials = provider.get_credentials()
     client_id = credentials.get("client_id")
     access_token = credentials.get("access_token")
     if not client_id:
-        raise ReleaseScheduleError("IGDB Client ID가 필요합니다")
+        raise ReleaseScheduleError("IGDB Client ID가 필요합니다", blocked_sources={IGDB_SOURCE})
     if not access_token:
         client_secret = credentials.get("client_secret")
         if not client_secret:
-            raise ReleaseScheduleError("IGDB 인증 정보가 필요합니다")
+            raise ReleaseScheduleError("IGDB 인증 정보가 필요합니다", blocked_sources={IGDB_SOURCE})
         try:
             access_token = fetch_igdb_token(provider, client_id, client_secret)
         except (ProviderSearchError, httpx.HTTPError) as exc:
-            raise ReleaseScheduleError("IGDB 인증에 실패했습니다") from exc
+            raise ReleaseScheduleError("IGDB 인증에 실패했습니다", blocked_sources={IGDB_SOURCE}) from exc
 
     headers = {
         "Client-ID": client_id,
@@ -57,22 +60,25 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     try:
         with client(provider) as http:
             rows = []
-            offset = 0
-            while True:
+            for page_number in range(IGDB_MAX_RELEASE_PAGES):
                 body = (
                     "fields id,game,date,d,m,y,human,date_format,platform.name,release_region.region,status.name; "
                     f"where game = ({provider_ids}) & date >= {cutoff}; "
-                    f"sort date asc; limit 500; offset {offset};"
+                    f"sort date asc; limit {IGDB_RELEASE_PAGE_SIZE}; offset {page_number * IGDB_RELEASE_PAGE_SIZE};"
                 )
                 response = http.post("https://api.igdb.com/v4/release_dates", content=body, headers=headers)
+                if response.status_code in {401, 403}:
+                    raise ReleaseScheduleError("IGDB 인증 정보가 올바르지 않습니다", blocked_sources={IGDB_SOURCE})
                 response.raise_for_status()
                 page = response.json()
                 if not isinstance(page, list):
                     raise ValueError("Invalid IGDB release date response")
                 rows.extend(page)
-                if len(page) < 500:
+                if len(page) < IGDB_RELEASE_PAGE_SIZE:
                     break
-                offset += 500
+            else:
+                # The query has no upper date bound, so a partial list must not remove or refresh anything.
+                raise ReleaseScheduleError("IGDB 출시 일정이 너무 많아 모두 불러오지 못했습니다")
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         raise ReleaseScheduleError("IGDB 출시 일정을 불러오지 못했습니다") from exc
 

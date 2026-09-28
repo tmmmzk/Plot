@@ -14,6 +14,16 @@ from ..release_dates import _date_only_datetime
 from ..release_store import persist_release_definitions
 from ..release_types import ReleaseDefinition, TMDB_SOURCE, ReleaseScheduleError, ReleaseSyncResult
 
+class _RejectedCredentials(Exception):
+    pass
+
+
+def _raise_for_tmdb_status(response: httpx.Response) -> None:
+    if response.status_code in {401, 403}:
+        raise _RejectedCredentials
+    response.raise_for_status()
+
+
 def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     items = [
         item
@@ -28,12 +38,12 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
 
     provider = ProviderConfig.objects.filter(provider_key=TMDB_SOURCE, enabled=True).first()
     if provider is None:
-        raise ReleaseScheduleError("TMDB 제공자가 비활성화되어 있습니다")
+        raise ReleaseScheduleError("TMDB 제공자가 비활성화되어 있습니다", blocked_sources={TMDB_SOURCE})
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key")
     access_token = credentials.get("access_token") or credentials.get("bearer_token")
     if not api_key and not access_token:
-        raise ReleaseScheduleError("TMDB 인증 정보가 필요합니다")
+        raise ReleaseScheduleError("TMDB 인증 정보가 필요합니다", blocked_sources={TMDB_SOURCE})
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     auth_params = {"api_key": api_key} if api_key else {}
     locale = str(provider.settings.get("locale", "ko-KR"))
@@ -41,6 +51,7 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
     event_count = 0
     removed_event_count = 0
     last_error = None
+    failed: list[int] = []
     try:
         with client(provider) as http:
             for item in items:
@@ -53,7 +64,7 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                         params=params,
                         headers=headers,
                     )
-                    response.raise_for_status()
+                    _raise_for_tmdb_status(response)
                     detail = response.json()
                     if not isinstance(detail, dict):
                         raise ValueError("Invalid TMDB detail response")
@@ -65,14 +76,20 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                     saved, removed = persist_release_definitions(item, TMDB_SOURCE, definitions, refreshed_at)
                     event_count += saved
                     removed_event_count += removed
+                except _RejectedCredentials:
+                    # Every remaining work would be rejected the same way, so stop asking.
+                    raise ReleaseScheduleError(
+                        "TMDB 인증 정보가 올바르지 않습니다", blocked_sources={TMDB_SOURCE}, failed_media_ids=failed,
+                    ) from None
                 except (httpx.HTTPError, ValueError, TypeError) as exc:
                     # Keep successful works fresh and leave failed works available for retry.
                     last_error = exc
+                    failed.append(item.id)
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         raise ReleaseScheduleError("TMDB 공개 일정을 불러오지 못했습니다") from exc
 
     if last_error is not None:
-        raise ReleaseScheduleError("일부 TMDB 공개 일정을 불러오지 못했습니다") from last_error
+        raise ReleaseScheduleError("일부 TMDB 공개 일정을 불러오지 못했습니다", failed_media_ids=failed) from last_error
 
     return ReleaseSyncResult(len(items), event_count, removed_event_count, refreshed_at)
 
@@ -176,7 +193,7 @@ def _tmdb_tv_events(
         params={**auth_params, "language": locale},
         headers=headers,
     )
-    response.raise_for_status()
+    _raise_for_tmdb_status(response)
     season_detail = response.json()
     if not isinstance(season_detail, dict):
         raise ValueError("Invalid TMDB season response")

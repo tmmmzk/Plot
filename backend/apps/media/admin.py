@@ -58,7 +58,7 @@ class ReleaseEventAdmin(admin.ModelAdmin):
 
 @admin.register(ReleaseScheduleSync)
 class ReleaseScheduleSyncAdmin(admin.ModelAdmin):
-    list_display = ("media", "source", "refreshed_at")
+    list_display = ("media", "source", "refreshed_at", "failures", "retry_at")
     list_filter = ("source",)
     search_fields = ("media__title", "media__primary_provider_id")
 
