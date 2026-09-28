@@ -502,9 +502,17 @@ class UserSettingsApiTests(TestCase):
                 validate_backup_document(self.backup_with_tracking(**tracking))
 
         # Progress beyond the total is trimmed, as when saving in the app.
-        self.import_backup(self.user, self.backup_with_tracking(progress=12, total=2, score=8.5))
+        self.import_backup(self.user, self.backup_with_tracking(status="in_progress", progress=12, total=2, score=8.5))
         restored = TrackingEntry.objects.get(user=self.user, media__title="복원할 영화")
         self.assertEqual((restored.progress, restored.total, restored.score), (Decimal("2.0"), 2, Decimal("8.5")))
+
+        # A completed record covers its whole total, as the app keeps it when saving.
+        self.import_backup(self.user, self.backup_with_tracking(progress=5, total=12))
+        restored.refresh_from_db()
+        self.assertEqual((restored.status, restored.progress), ("completed", Decimal("12.0")))
+        self.import_backup(self.user, self.backup_with_tracking(status="in_progress", progress=5, total=12))
+        restored.refresh_from_db()
+        self.assertEqual(restored.progress, Decimal("5.0"))
 
         # Progress too large to round is capped instead of failing with a server error.
         self.import_backup(self.user, self.backup_with_tracking(progress=1e27))

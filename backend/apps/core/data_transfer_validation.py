@@ -160,8 +160,9 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     """Tracking fields of a backup record, held to the rules the app applies when saving.
 
     Values the app rejects (score range, date order, total, notes length) are rejected; values it
-    quietly adjusts (progress beyond the total, score precision) are adjusted the same way. Automatic
-    dates and activity events are not applied, so a restore keeps the recorded history as it was.
+    quietly adjusts (completed progress, progress beyond the total, score precision) are adjusted the
+    same way. Automatic dates and activity events are not applied, so a restore keeps the recorded
+    history as it was.
     """
     status = _string(item.get("status"), "상태", maximum=20, required=True)
     if status not in TrackingEntry.Status.values:
@@ -171,6 +172,10 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=1)
     if repeats > MAX_REPEATS:
         raise HttpError(400, "반복 횟수 값이 올바르지 않습니다")
+    progress = _decimal(item.get("progress", 0), "진행도")
+    if status == TrackingEntry.Status.COMPLETED and total is not None:
+        # Same as apply_status_invariants: a completed record has covered its whole total.
+        progress = Decimal(total)
     started_on = _date(item.get("started_on"), "시작 날짜")
     finished_on = _date(item.get("finished_on"), "종료 날짜")
     _checked("시작 날짜와 종료 날짜", validate_date_range, started_on, finished_on)
@@ -180,7 +185,7 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         "season_title": _string(item.get("season_title"), "시즌 제목", maximum=255),
         "season_poster_url": _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048),
         "total": total,
-        "progress": _checked("진행도", normalize_progress, _decimal(item.get("progress", 0), "진행도"), total),
+        "progress": _checked("진행도", normalize_progress, progress, total),
         "score": None if score is None else _checked("평점", normalize_score, float(score)),
         "repeats": repeats,
         "started_on": started_on,
