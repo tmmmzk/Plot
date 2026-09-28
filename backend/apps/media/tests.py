@@ -240,6 +240,11 @@ class MediaApiTests(TestCase):
         self.assertIn("score_changed", kinds)
         self.assertNotIn("repeats_changed", kinds)
 
+    def test_huge_progress_is_capped_instead_of_failing(self):
+        response = self.patch_entry({"progress": 1e27})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["progress"], 10_000_000)
+
     def test_tracking_patch_rejects_null_for_nonnullable_fields(self):
         for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
             with self.subTest(field=field):

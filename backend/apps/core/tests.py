@@ -506,6 +506,11 @@ class UserSettingsApiTests(TestCase):
         restored = TrackingEntry.objects.get(user=self.user, media__title="복원할 영화")
         self.assertEqual((restored.progress, restored.total, restored.score), (Decimal("2.0"), 2, Decimal("8.5")))
 
+        # Progress too large to round is capped instead of failing with a server error.
+        self.import_backup(self.user, self.backup_with_tracking(progress=1e27))
+        restored.refresh_from_db()
+        self.assertEqual(restored.progress, Decimal(10_000_000))
+
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(
             media_type="tv", title="특별편이 있는 드라마", primary_provider="tmdb", primary_provider_id="specials-tv",
