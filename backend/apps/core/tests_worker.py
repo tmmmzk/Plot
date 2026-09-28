@@ -13,18 +13,22 @@ from apps.notifications.delivery import DispatchResult
 
 
 class WorkerTests(SimpleTestCase):
-    @patch("apps.core.management.commands.run_worker.sync_media_summary_batch", return_value=(0, None))
+    # No time for even one batch per pass, so only a single run's own rule can finish the summaries.
+    @patch("apps.core.management.commands.run_worker.SUMMARY_RESYNC_SECONDS", 0)
+    @patch("apps.core.management.commands.run_worker.sync_media_summary_batch")
     @patch("apps.core.management.commands.run_worker.refresh_due_media_details", return_value=0)
     @patch("apps.core.management.commands.run_worker.dispatch_due_release_notifications")
     @patch("apps.core.management.commands.run_worker.refresh_stale_release_schedules")
-    def test_schedule_refresh_is_limited_and_reports_what_it_did(self, refresh, dispatch, details, sync):
+    def test_single_run_limits_schedules_but_finishes_summaries(self, refresh, dispatch, details, sync):
         refresh.return_value = ScheduleRefreshResult(refreshed=2, failed=1, deferred=3)
         dispatch.return_value = DispatchResult(sent_count=1)
+        sync.side_effect = [(1, 200), (2, 400), (0, None)]
         output = StringIO()
         call_command("run_worker", once=True, stdout=output)
         refresh.assert_called_once_with(20, 120)
         dispatch.assert_called_once_with()
-        sync.assert_called_once_with(0)
+        self.assertEqual([call.args[0] for call in sync.call_args_list], [0, 200, 400])
+        self.assertIn("media summaries: updated=3 finished", output.getvalue())
         self.assertRegex(
             output.getvalue(),
             r"release schedules: refreshed_media=2 failed=1 blocked=0 deferred=3 elapsed=\d+\.\ds",
@@ -39,7 +43,7 @@ class WorkerTests(SimpleTestCase):
         )
         batches = Mock(side_effect=[(2, 200), RuntimeError("connection lost"), (1, 350), (0, None)])
         # Each reading moves six seconds, so one batch fits in the ten-second budget of a pass.
-        summaries = SummaryResync(clock=count(0, 6).__next__)
+        summaries = SummaryResync(10, clock=count(0, 6).__next__)
         task = WorkerTask("media summaries", summaries, finished=lambda: summaries.finished)
         state, lines = WorkerState(), []
         with patch("apps.core.management.commands.run_worker.sync_media_summary_batch", batches):

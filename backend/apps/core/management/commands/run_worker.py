@@ -1,4 +1,5 @@
 import logging
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -73,7 +74,8 @@ class SummaryResync:
     that fails leaves the position where it was.
     """
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, time_budget: float = SUMMARY_RESYNC_SECONDS, clock: Callable[[], float] = time.monotonic):
+        self.time_budget = time_budget
         self.clock = clock
         self.after_id = 0
         self.finished = False
@@ -81,7 +83,7 @@ class SummaryResync:
     def __call__(self) -> str:
         started = self.clock()
         updated = 0
-        while not self.finished and self.clock() - started < SUMMARY_RESYNC_SECONDS:
+        while not self.finished and self.clock() - started < self.time_budget:
             changed, last_id = sync_media_summary_batch(self.after_id)
             if last_id is None:
                 self.finished = True
@@ -93,8 +95,8 @@ class SummaryResync:
         return f"updated={updated}" + (" finished" if self.finished else "")
 
 
-def build_tasks() -> tuple[WorkerTask, ...]:
-    summaries = SummaryResync()
+def build_tasks(summary_budget: float = SUMMARY_RESYNC_SECONDS) -> tuple[WorkerTask, ...]:
+    summaries = SummaryResync(summary_budget)
     return (
         WorkerTask("release schedules", refresh_release_schedules),
         WorkerTask("release notifications", send_release_notifications),
@@ -149,7 +151,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
-        tasks = build_tasks()
+        # A single pass has no later pass to continue in, so it finishes the summaries in one go.
+        tasks = build_tasks(math.inf if options["once"] else SUMMARY_RESYNC_SECONDS)
         state = WorkerState()
         while True:
             run_due_tasks(tasks, state, self.stdout.write)
