@@ -12,6 +12,8 @@
 
 | 문서 | 상태 |
 | --- | --- |
+| [기술 부채 조사와 정리 순서](plans/technical-debt-audit.md) | 조사 완료, 우선순위와 수정 범위, 완료 기준 정리 |
+| [구조 전수 조사](plans/structure-audit.md) | 조사 완료, 필드 의미와 규칙 중복 중심 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 1차 완료, 조건 확장·연결 기능 남음 |
 | [iCalendar 날짜 모델 개선](plans/icalendar-follow-up.md) | 예정 |
 
