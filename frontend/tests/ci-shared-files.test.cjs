@@ -18,4 +18,6 @@ test('프론트엔드 테스트가 읽는 백엔드 파일이 바뀌면 CI가 �
   assert.deepEqual([...readByTests].sort(), shared[1].split('|').sort());
   assert.match(shared[2], /^\s*backend=true\s*$/m);
   assert.match(shared[2], /^\s*frontend=true\s*$/m);
+  // Bash stops at the first matching arm, so the catch-all must come after the shared paths.
+  assert.ok(workflow.search(/^\s*backend\/\*\)/m) > shared.index, 'shared paths come before backend/*)');
 });
