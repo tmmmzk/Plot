@@ -461,10 +461,12 @@ jobs:
   publish-manifests:
     name: Publish multi-architecture images
     if: needs.prepare.outputs.release == 'true'
+    # Nothing is published, and so no release is created, until the browser tests have passed too.
     needs:
       - prepare
       - build-amd64
       - build-arm64
+      - e2e
     runs-on: ubuntu-latest
     permissions:
       contents: read
