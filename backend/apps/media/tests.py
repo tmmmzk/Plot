@@ -229,6 +229,17 @@ class MediaApiTests(TestCase):
         response = self.patch_entry({"started_on": "2025-02-02", "finished_on": "2025-01-01"})
         self.assertEqual(response.status_code, 400)
 
+    def test_editing_without_repeats_keeps_the_stored_value_and_logs_no_change(self):
+        # The edit form leaves repeats out; its read-only field shows the playthrough, which may differ.
+        TrackingEntry.objects.filter(pk=self.entry.pk).update(repeats=3)
+        response = self.patch_entry({"score": 8.5, "status": "in_progress", "progress": 12, "notes": ""})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.entry.refresh_from_db()
+        self.assertEqual((self.entry.repeats, self.entry.playthrough), (3, 1))
+        kinds = set(TrackingEvent.objects.filter(entry=self.entry).values_list("kind", flat=True))
+        self.assertIn("score_changed", kinds)
+        self.assertNotIn("repeats_changed", kinds)
+
     def test_tracking_patch_rejects_null_for_nonnullable_fields(self):
         for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
             with self.subTest(field=field):
