@@ -600,6 +600,32 @@ class NotificationTests(TestCase):
         rule.refresh_from_db()
         self.assertGreater(rule.updated_at, settled_at)
 
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_notifications_already_sent_do_not_add_queries_on_each_pass(self, send):
+        channel = self.create_discord_channel(lead_minutes=10_080)
+        rule = channel.rules.get()
+        self.event.delete()
+
+        def queries_with_sent(count):
+            for index in range(count):
+                event = ReleaseEvent.objects.create(
+                    media=self.media, source="anilist", source_event_id=f"week-ahead-episode-{count}-{index}",
+                    episode_number=index + 1, airs_at=self.now + timedelta(days=1, minutes=index),
+                )
+                ReleaseNotificationDelivery.objects.create(
+                    channel=channel, rule=rule, release_event=event, tracking_entry=self.entry,
+                    scheduled_for=event.airs_at - timedelta(days=7), status=ReleaseNotificationDelivery.Status.SENT,
+                )
+            with CaptureQueriesContext(connection) as queries:
+                result = dispatch_due_release_notifications(now=self.now)
+            self.assertEqual(result.sent_count, 0)
+            ReleaseNotificationDelivery.objects.all().delete()
+            ReleaseEvent.objects.filter(media=self.media).delete()
+            return len(queries)
+
+        self.assertEqual(queries_with_sent(2), queries_with_sent(6))
+        send.assert_not_called()
+
     @override_settings(PLOT_NOTIFICATION_RETRY_SECONDS=30, PLOT_NOTIFICATION_MAX_ATTEMPTS=3)
     @patch("apps.notifications.delivery.send_notification", return_value=(False, "전송 실패"))
     def test_failed_delivery_retries_after_a_settings_change_until_the_release(self, send):

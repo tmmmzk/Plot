@@ -227,12 +227,27 @@ def _dispatch_before_rule(
     sent_count = 0
     failed_count = 0
 
+    due = []
     for event in events:
         scheduled_for = _scheduled_for_event(rule, event)
-        if scheduled_for > now or now >= _delivery_deadline(event, scheduled_for, grace):
-            continue
-        delivery = ReleaseNotificationDelivery.objects.filter(rule=rule, release_event=event).first()
+        if scheduled_for <= now < _delivery_deadline(event, scheduled_for, grace):
+            due.append((event, scheduled_for))
+    # One query for the rule's deliveries, so notifications already sent cost nothing on each pass.
+    existing = {
+        delivery.release_event_id: delivery
+        for delivery in ReleaseNotificationDelivery.objects.filter(
+            rule=rule, release_event_id__in=[event.id for event, _scheduled_for in due],
+        )
+    }
+
+    for event, scheduled_for in due:
+        delivery = existing.get(event.id)
         created = False
+        if delivery is not None and (
+            delivery.status == ReleaseNotificationDelivery.Status.SENT
+            or (delivery.status != ReleaseNotificationDelivery.Status.PENDING and delivery.attempt_count >= max_attempts)
+        ):
+            continue
         if delivery is None:
             if scheduled_for < changed_at:
                 continue
