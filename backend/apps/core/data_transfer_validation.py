@@ -9,7 +9,16 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
 
+from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
+from apps.media.tracking_state import (
+    MAX_REPEATS,
+    normalize_notes,
+    normalize_progress,
+    normalize_score,
+    normalize_total,
+    validate_date_range,
+)
 
 DATA_EXPORT_FORMAT = "plot-data-export"
 DATA_EXPORT_VERSION = 1
@@ -132,6 +141,61 @@ def _uuid(value: Any, label: str) -> uuid.UUID | None:
         raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
 
 
+def _checked(label: str, rule, *args):
+    """Run an app tracking rule and report its failure in the backup's own wording."""
+    try:
+        return rule(*args)
+    except HttpError as exc:
+        raise HttpError(400, f"{label} 값이 올바르지 않습니다") from exc
+
+
+def backup_tracking_key(item: dict[str, Any]) -> tuple[int | None, int]:
+    """Season number and playthrough of a backup record. Season 0 holds specials, as in the app."""
+    season_number = _integer(item.get("season_number"), "시즌 번호", minimum=0, optional=True)
+    playthrough = _integer(item.get("playthrough", 1), "회차", minimum=1)
+    return season_number, playthrough
+
+
+def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
+    """Tracking fields of a backup record, held to the rules the app applies when saving.
+
+    Values the app rejects (score range, date order, total, notes length) are rejected; values it
+    quietly adjusts (completed progress, progress beyond the total, score precision) are adjusted the
+    same way. Automatic dates and activity events are not applied, so a restore keeps the recorded
+    history as it was.
+    """
+    status = _string(item.get("status"), "상태", maximum=20, required=True)
+    if status not in TrackingEntry.Status.values:
+        raise HttpError(400, "기록 상태가 올바르지 않습니다")
+    total = _checked("전체 분량", normalize_total, _integer(item.get("total"), "전체 분량", minimum=0, optional=True))
+    score = _decimal(item.get("score"), "평점", optional=True)
+    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=1)
+    if repeats > MAX_REPEATS:
+        raise HttpError(400, "반복 횟수 값이 올바르지 않습니다")
+    progress = _decimal(item.get("progress", 0), "진행도")
+    if status == TrackingEntry.Status.COMPLETED and total is not None:
+        # Same as apply_status_invariants: a completed record has covered its whole total.
+        progress = Decimal(total)
+    started_on = _date(item.get("started_on"), "시작 날짜")
+    finished_on = _date(item.get("finished_on"), "종료 날짜")
+    _checked("시작 날짜와 종료 날짜", validate_date_range, started_on, finished_on)
+    return {
+        "status": status,
+        "library_category": _string(item.get("library_category"), "보관 분류", maximum=20),
+        "season_title": _string(item.get("season_title"), "시즌 제목", maximum=255),
+        "season_poster_url": _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048),
+        "total": total,
+        "progress": _checked("진행도", normalize_progress, progress, total),
+        "score": None if score is None else _checked("평점", normalize_score, float(score)),
+        "repeats": repeats,
+        "started_on": started_on,
+        "finished_on": finished_on,
+        "started_on_unknown": _boolean(item.get("started_on_unknown", False), "시작 날짜 상태"),
+        "finished_on_unknown": _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태"),
+        "notes": _checked("메모", normalize_notes, _string(item.get("notes"), "메모", maximum=1_000_000)),
+    }
+
+
 def validate_backup_document(payload: Any) -> BackupDocument:
     """Validate file shape and cross-record references before any database write."""
     root = _mapping(payload, "백업 파일")
@@ -165,14 +229,12 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         media_ref = _string(item.get("media_ref"), "작품 참조", maximum=80, required=True)
         if media_ref not in media_refs:
             raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
-        season = _integer(item.get("season_number"), "시즌 번호", minimum=1, optional=True)
-        playthrough = _integer(item.get("playthrough", 1), "회차", minimum=1)
+        season, playthrough = backup_tracking_key(item)
         key = (media_ref, season, playthrough)
         if key in tracking_keys:
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(key)
-        _date(item.get("started_on"), "시작 날짜")
-        _date(item.get("finished_on"), "종료 날짜")
+        backup_tracking_values(item)
         _datetime(item.get("created_at"), "기록 생성 시각")
         _datetime(item.get("updated_at"), "기록 수정 시각")
         watches = _list(item.get("episode_watches", []), "에피소드 기록", maximum=MAX_CHILD_RECORDS)

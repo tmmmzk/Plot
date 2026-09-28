@@ -1,15 +1,25 @@
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .models import TrackingEntry
-from .tracking_state import apply_status_invariants
+from .tracking_state import MAX_PROGRESS, apply_status_invariants, normalize_progress
 from .tv_tracking import episode_progress_status, released_season_groups
 
 
 class TrackingStateRuleTests(SimpleTestCase):
+    def test_progress_is_clamped_before_rounding(self):
+        # Rounding first used to overflow the Decimal context for huge values.
+        for progress in (1e27, 1e100, Decimal("1e27")):
+            with self.subTest(progress=progress):
+                self.assertEqual(normalize_progress(progress, None), Decimal(MAX_PROGRESS))
+                self.assertEqual(normalize_progress(progress, 12), Decimal("12.0"))
+        self.assertEqual(normalize_progress(-5, None), Decimal("0.0"))
+        self.assertEqual(normalize_progress(12.34, None), Decimal("12.3"))
+
     def test_zero_episode_progress_never_completes_an_empty_season(self):
         for status in TrackingEntry.Status.values:
             for total in (0, None, 12):
