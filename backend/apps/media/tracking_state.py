@@ -43,11 +43,12 @@ def normalize_score(score: float | None) -> Decimal | None:
 def normalize_progress(progress: float | Decimal, total: int | None) -> Decimal:
     if not math.isfinite(float(progress)):
         raise HttpError(400, "Progress must be a finite number")
-    value = Decimal(str(progress)).quantize(Decimal("0.1"))
-    value = min(max(value, Decimal("0")), Decimal(MAX_PROGRESS))
+    # Clamp before rounding: quantizing a huge value to one decimal needs more digits than the
+    # Decimal context has and raises InvalidOperation.
+    value = min(max(Decimal(str(progress)), Decimal("0")), Decimal(MAX_PROGRESS))
     if total is not None:
-        return min(value, Decimal(total))
-    return value
+        value = min(value, Decimal(total))
+    return value.quantize(Decimal("0.1"))
 
 
 def normalize_total(total: int | None) -> int | None:

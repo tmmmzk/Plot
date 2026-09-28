@@ -3,32 +3,6 @@
 .trackingDialog {
   display: grid;
   gap: 18px;
-  overflow: auto;
-  color: var(--text);
-}
-
-.trackingDialog header:not(.dialogHeader) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.trackingDialog h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.trackingDialog header:not(.dialogHeader) button {
-  min-height: 36px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--panel);
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .trackingDialog > .dialogHeader {

@@ -1,0 +1,183 @@
+{
+  "fields": {
+    "status": {
+      "kind": "choice",
+      "values": [
+        "completed",
+        "dropped",
+        "in_progress",
+        "paused",
+        "planned"
+      ]
+    },
+    "category": {
+      "kind": "choice",
+      "values": [
+        "anime",
+        "boardgame",
+        "book",
+        "comic",
+        "game",
+        "manga",
+        "movie",
+        "tv"
+      ]
+    },
+    "release_status": {
+      "kind": "choice",
+      "values": [
+        "cancelled",
+        "finished",
+        "hiatus",
+        "ongoing",
+        "upcoming"
+      ]
+    },
+    "season": {
+      "kind": "choice",
+      "values": [
+        "FALL",
+        "SPRING",
+        "SUMMER",
+        "WINTER"
+      ]
+    },
+    "format": {
+      "kind": "options"
+    },
+    "source": {
+      "kind": "options"
+    },
+    "language": {
+      "kind": "options"
+    },
+    "has_score": {
+      "kind": "choice",
+      "values": [
+        "no",
+        "yes"
+      ]
+    },
+    "has_notes": {
+      "kind": "choice",
+      "values": [
+        "no",
+        "yes"
+      ]
+    },
+    "upcoming_release": {
+      "kind": "choice",
+      "values": [
+        "no",
+        "yes"
+      ]
+    },
+    "genre": {
+      "kind": "options"
+    },
+    "studio": {
+      "kind": "options"
+    },
+    "creator": {
+      "kind": "options"
+    },
+    "platform": {
+      "kind": "options"
+    },
+    "publisher": {
+      "kind": "options"
+    },
+    "score": {
+      "kind": "range",
+      "input": "number",
+      "min": 0,
+      "max": 10
+    },
+    "release_year": {
+      "kind": "range",
+      "input": "integer",
+      "min": 1,
+      "max": 9999
+    },
+    "repeats": {
+      "kind": "range",
+      "input": "integer",
+      "min": 1,
+      "max": 10000
+    },
+    "progress": {
+      "kind": "range",
+      "input": "number",
+      "min": 0,
+      "max": 100
+    },
+    "started_on": {
+      "kind": "range",
+      "input": "date",
+      "min": null,
+      "max": null
+    },
+    "finished_on": {
+      "kind": "range",
+      "input": "date",
+      "min": null,
+      "max": null
+    },
+    "added_on": {
+      "kind": "range",
+      "input": "date",
+      "min": null,
+      "max": null
+    },
+    "duration": {
+      "kind": "range",
+      "input": "integer",
+      "min": 1,
+      "max": 10000
+    },
+    "episode_count": {
+      "kind": "range",
+      "input": "integer",
+      "min": 1,
+      "max": 100000
+    },
+    "page_count": {
+      "kind": "range",
+      "input": "integer",
+      "min": 1,
+      "max": 100000
+    },
+    "average_score": {
+      "kind": "range",
+      "input": "number",
+      "min": 0,
+      "max": 10
+    }
+  },
+  "max_values": 50,
+  "max_items": 500,
+  "sorts": [
+    "added",
+    "finished",
+    "recent",
+    "release",
+    "score",
+    "title"
+  ],
+  "limit_orders": [
+    "score",
+    "finished",
+    "added",
+    "release",
+    "recent"
+  ],
+  "date_periods": [
+    "this_year",
+    "last_year",
+    "this_month",
+    "last_month",
+    "last_days",
+    "before_days"
+  ],
+  "max_period_days": 36500
+}

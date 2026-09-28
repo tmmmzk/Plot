@@ -82,7 +82,14 @@ export function AvatarCropDialog({
   const cropChanged = zoom > MIN_ZOOM || Math.abs(crop.x) > 0.5 || Math.abs(crop.y) > 0.5;
 
   return (
-    <DialogFrame className="avatarCropDialog" closeDisabled={busy} onClose={onClose} title="프로필 사진 조정">
+    <DialogFrame
+      className="avatarCropDialog"
+      closeDisabled={busy}
+      dirty={cropChanged}
+      discardDescription="조정한 프로필 사진은 저장되지 않습니다."
+      onClose={onClose}
+      title="프로필 사진 조정"
+    >
       <div className={`avatarCropViewport${interacting ? " isDragging" : ""}${busy ? " isBusy" : ""}`}>
         {!imageLoaded && !cropError && <LoadingSpinner label="사진을 불러오는 중입니다" />}
         {imageUrl && (

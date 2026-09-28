@@ -38,9 +38,9 @@ from ..models import MediaItem, MediaList, MediaListItem, TrackingEntry
 from ..smart_lists import (
     SmartListRuleError,
     set_list_kind,
-    smart_list_count,
     smart_list_media_ids,
     smart_list_options,
+    smart_list_preview,
     validate_rules,
 )
 from . import router
@@ -261,7 +261,7 @@ def media_lists(request):
 
 @router.post("/lists/preview", response=SmartListPreviewOut, auth=django_auth)
 def preview_smart_list(request, payload: SmartListRulesIn):
-    return {"count": smart_list_count(request.user, _validated_rules(payload.rules))}
+    return smart_list_preview(request.user, _validated_rules(payload.rules))
 
 
 @router.get("/lists/smart-options", response=SmartListOptionsOut, auth=django_auth)
@@ -348,13 +348,17 @@ def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.put("/lists/{list_id}/rules", response=MediaListOut, auth=django_auth)
+@router.patch("/lists/{list_id}/rules", response=MediaListOut, auth=django_auth)
 @transaction.atomic
 def update_smart_list_rules(request, list_id: int, payload: SmartListRulesIn):
+    """Change only the parts of the rules sent (`conditions`, `sort`, `limit`; a null limit removes it).
+
+    Merging on the locked row keeps a sort picked in one tab from undoing conditions saved in another.
+    """
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     if media_list.kind != MediaList.Kind.SMART:
         raise HttpError(400, "일반 리스트에는 조건을 저장할 수 없습니다")
-    media_list.rules = _validated_rules(payload.rules)
+    media_list.rules = _validated_rules({**media_list.rules, **payload.rules})
     media_list.updated_at = timezone.now()
     media_list.save(update_fields=["rules", "updated_at"])
     return _fresh_payload(request.user, media_list.id)

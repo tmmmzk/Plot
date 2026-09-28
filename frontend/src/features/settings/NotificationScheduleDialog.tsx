@@ -39,7 +39,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
     if (pending || !schedule || !scheduleDraftIsComplete(schedule)) return;
     onSave(schedulePatch(schedule));
   };
-  return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} question={confirmingDelete ? {
+  return <DialogFrame className="notificationDialog" closeDisabled={pending} dirty={changed} discardDescription="알림 설정 변경은 저장되지 않습니다." onClose={onClose} question={confirmingDelete ? {
     confirmLabel: "알림 삭제", subject: channel.name,
     description: "채널과 연결된 알림 규칙을 삭제합니다. 삭제하면 되돌릴 수 없습니다.",
     error: deleteError?.message, loading: deletePending, loadingLabel: "알림 삭제 중",

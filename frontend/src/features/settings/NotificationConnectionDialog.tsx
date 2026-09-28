@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { NotificationProvider } from "../../types/notifications";
 import {
   channelDraftIsComplete,
+  channelDraftTouched,
   providerConnectionConfigurations,
   providerOptions,
   type ChannelDraft
@@ -66,7 +67,14 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
   provider: NotificationProvider;
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
-  return <DialogFrame className="notificationDialog" closeDisabled={pending} onClose={onClose} title="알림 추가">
+  return <DialogFrame
+    className="notificationDialog"
+    closeDisabled={pending}
+    dirty={channelDraftTouched(provider, draft)}
+    discardDescription="입력한 연결 정보는 저장되지 않습니다."
+    onClose={onClose}
+    title="알림 추가"
+  >
     <form className="notificationChannelForm" onSubmit={onSubmit}>
       <FormField label="전송 수단">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => onChangeProvider(event.target.value as NotificationProvider)} value={provider}>
         {providerOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

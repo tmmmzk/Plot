@@ -12,7 +12,8 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [다이얼로그 개편](plans/dialog-overhaul.md) | 1~3차 완료, 입력형 다이얼로그 변경 보호·단계 전환 정리 남음 |
+| [기술 부채 조사와 정리 순서](plans/technical-debt-audit.md) | 조사 완료, 우선순위와 수정 범위, 완료 기준 정리 |
+| [구조 전수 조사](plans/structure-audit.md) | 조사 완료, 필드 의미와 규칙 중복 중심 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 1차 완료, 조건 확장·연결 기능 남음 |
 | [iCalendar 날짜 모델 개선](plans/icalendar-follow-up.md) | 예정 |
 
@@ -28,3 +29,5 @@
 | --- | --- |
 | [리팩토링 체크리스트](archive/refactoring-checklist.md) | PR #38~#44 리팩토링 작업 이력 |
 | [백그라운드 작업 정리](archive/background-tasks.md) | worker 작업 목록, 요약 재계산, 상태별 상세 정보 주기 갱신(#50) |
+| [다이얼로그 개편](archive/dialog-overhaul.md) | 닫힘 구조, 저장하지 않은 변경 보호, 확인창, 단계·크기 정리(#51~#53, 4·5차) |
+| [iOS Safari 오버레이](archive/ios-safari-overlays.md) | 하단 바 색, 토스트 그림자, 키보드가 열릴 때 딤이 비는 문제 조사와 보류한 수정 |

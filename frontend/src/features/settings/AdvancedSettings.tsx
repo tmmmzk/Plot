@@ -139,7 +139,7 @@ export function AdvancedSettings() {
       </div>
       <DialogPresence>{cacheDeleteConfirmOpen && (
         <DialogFrame
-          className="destructiveActionDialog"
+          size="compact"
           onClose={() => setCacheDeleteConfirmOpen(false)}
           title="캐시 삭제"
         >

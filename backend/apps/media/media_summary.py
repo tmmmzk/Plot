@@ -20,9 +20,14 @@ SUMMARY_FIELDS = (
     "source",
     "season",
     "average_score",
+    "language",
+    "episode_count",
+    "page_count",
     "detail_refresh_due_at",
 )
 MAX_FACET_LENGTH = 160
+# Episode and page counts above this come from bad provider data, not a real work.
+MAX_COUNT = 100_000
 # Providers whose details can be fetched again after the item was saved from a search result.
 DETAIL_PROVIDERS = {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}
 NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
@@ -47,13 +52,12 @@ RELEASE_STATUS_GROUPS = {
     "PLANNED": "upcoming",
     "PILOT": "upcoming",
     "RUMORED": "upcoming",
-    # IGDB
-    "EARLY_ACCESS": "ongoing",
-    "ALPHA": "upcoming",
-    "BETA": "upcoming",
-    "OFFLINE": "finished",
-    "DELISTED": "finished",
 }
+# Airing and serialization status only means something for series and films. Released games usually
+# carry no status at all, so a game filter would have matched only the odd few that do.
+RELEASE_STATUS_PROVIDERS = {"anilist", "tmdb"}
+# Book formats are free text (Open Library) or page dimensions (YES24), which make no usable filter.
+FORMAT_PROVIDERS = {"anilist", "tmdb", "igdb"}
 
 # TMDB TV genres arrive untranslated and combine two genres.
 GENRE_ALIASES = {
@@ -128,6 +132,12 @@ def _labels(values: Any) -> list[str]:
     return [str(value).strip() for value in values] if isinstance(values, list) else []
 
 
+def _count(value: Any) -> int | None:
+    """An episode or page count, dropping values no real work has."""
+    number = first_int(value)
+    return number if number and 0 < number <= MAX_COUNT else None
+
+
 def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, Any]:
     duration = first_int(metadata.get("duration_minutes"))
     average = first_float(metadata.get("average_score"))
@@ -138,11 +148,14 @@ def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, An
         "media_status": str(metadata.get("media_status") or "")[:80],
         "release_date": str(metadata.get("release_date") or "")[:80],
         "duration_minutes": duration if duration and duration > 0 else None,
-        "media_format": str(metadata.get("media_format") or "").strip()[:80],
-        "release_status": _release_status_group(metadata.get("media_status")),
+        "media_format": str(metadata.get("media_format") or "").strip()[:80] if provider_key in FORMAT_PROVIDERS else "",
+        "release_status": _release_status_group(metadata.get("media_status")) if provider_key in RELEASE_STATUS_PROVIDERS else "",
         "source": str(metadata.get("source") or "").strip()[:40] if provider_key == "anilist" else "",
         "season": str(metadata.get("season") or "").strip().upper()[:10],
         "average_score": average if average is not None and 0 < average <= 10 else None,
+        "language": str(metadata.get("language") or "")[:3],
+        "episode_count": _count(metadata.get("episode_count")),
+        "page_count": _count(metadata.get("page_count")),
     }
 
 
@@ -152,6 +165,7 @@ def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]
         "studio": _labels(metadata.get("studios")),
         "creator": _labels(metadata.get("creators")),
         "platform": _labels(metadata.get("platforms")),
+        "publisher": _labels(metadata.get("publishers")),
     }
     return {
         (kind, label[:MAX_FACET_LENGTH])

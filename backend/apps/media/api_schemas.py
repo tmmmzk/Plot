@@ -211,6 +211,8 @@ class SmartListRulesIn(Schema):
 
 class SmartListPreviewOut(Schema):
     count: int
+    # Matches before the rules' limit and the list cap.
+    total: int
 
 
 class MediaListKindIn(Schema):
@@ -225,10 +227,12 @@ class SmartListOptionOut(Schema):
 class SmartListOptionsOut(Schema):
     format: list[SmartListOptionOut]
     source: list[SmartListOptionOut]
+    language: list[SmartListOptionOut]
     genre: list[SmartListOptionOut]
     studio: list[SmartListOptionOut]
     creator: list[SmartListOptionOut]
     platform: list[SmartListOptionOut]
+    publisher: list[SmartListOptionOut]
 
 
 class MediaListItemsIn(Schema):

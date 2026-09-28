@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
+import type { LibraryItem, LibrarySummary, TrackingFields, TrackingPatch } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
@@ -80,7 +80,22 @@ function toPayload(draft: TrackingDraft): TrackingFields {
   };
 }
 
+/**
+ * Edits leave `repeats` out. The form shows the playthrough number in that read-only field, so sending
+ * it back would overwrite the stored value, and log a "회차 정보 변경" event, whenever the two differ.
+ */
+function trackingUpdatePayload(draft: TrackingDraft): TrackingPatch {
+  const { repeats: _repeats, ...fields } = toPayload(draft);
+  return fields;
+}
+
+/** Whether saving the draft would store something other than the form it opened with. */
+export function trackingDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
+  return JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
+}
+
 function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
+  const [baseline] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const update = <K extends keyof TrackingDraft>(key: K, value: TrackingDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -100,7 +115,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
           : current.finishedOn
     }));
   };
-  return { draft, update, changeStatus };
+  return { changed: trackingDraftChanged(baseline, draft), draft, update, changeStatus };
 }
 
 export function TrackingEditDialog({
@@ -129,6 +144,7 @@ export function TrackingEditDialog({
   const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
+  const [initialSeasonNumber] = useState(seasonNumber);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const initial = initialDraft(entry, createNew);
   if (isTopTVCreation && defaultSeason) {
@@ -148,7 +164,7 @@ export function TrackingEditDialog({
   };
   const mutation = useMutation({
     mutationFn: () => {
-      if (!createNew) return updateLibraryItem(entry.id, toPayload(form.draft));
+      if (!createNew) return updateLibraryItem(entry.id, trackingUpdatePayload(form.draft));
       if (isTopTVCreation) {
         if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
         return createTVSeasonTracking(entry.id, seasonNumber, toPayload(form.draft));
@@ -185,6 +201,9 @@ export function TrackingEditDialog({
   return (
     <DialogFrame
       className="trackingDialog"
+      closeDisabled={mutation.isPending}
+      dirty={form.changed || seasonNumber !== initialSeasonNumber}
+      discardDescription={createNew ? "입력한 기록은 저장되지 않습니다." : "기록 변경은 저장되지 않습니다."}
       question={confirmingDelete ? {
         confirmLabel: "기록 삭제",
         subject: entry.title,
@@ -254,7 +273,14 @@ export function AddTrackingDialog({
   });
 
   return (
-    <DialogFrame className="trackingDialog" title="라이브러리에 추가" onClose={onClose}>
+    <DialogFrame
+      className="trackingDialog"
+      closeDisabled={mutation.isPending}
+      dirty={form.changed}
+      discardDescription="입력한 기록은 저장되지 않습니다."
+      title="라이브러리에 추가"
+      onClose={onClose}
+    >
       <div className="trackingMediaSummary">
         {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
         <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{result.subtitle && <OverflowText tooltip={result.subtitle}>{result.subtitle}</OverflowText>}</div>

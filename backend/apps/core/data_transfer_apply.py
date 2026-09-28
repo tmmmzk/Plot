@@ -15,8 +15,9 @@ from apps.media.smart_lists import set_list_kind
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
-    MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, _boolean, _date, _datetime, _decimal,
-    _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, validate_backup_document,
+    MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, _boolean, _datetime,
+    _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, backup_tracking_key,
+    backup_tracking_values, validate_backup_document,
 )
 from .models import UserPreferences, get_user_preferences
 
@@ -147,7 +148,6 @@ def import_user_data(
 
     watch_count = 0
     event_count = 0
-    status_values = {value for value, _ in TrackingEntry.Status.choices}
     tracking_keys: set[tuple[int, int | None, int]] = set()
     pending_parent_links: list[tuple[int, int, int]] = []
     for raw_tracking in tracking_data:
@@ -156,15 +156,12 @@ def import_user_data(
         media = media_by_ref.get(media_ref)
         if media is None:
             raise HttpError(400, "기록이 존재하지 않는 작품을 참조합니다")
-        season_number = _integer(item.get("season_number"), "시즌 번호", minimum=1, optional=True)
-        playthrough = _integer(item.get("playthrough", 1), "회차", minimum=1)
+        season_number, playthrough = backup_tracking_key(item)
         tracking_key = (media.pk, season_number, playthrough)
         if tracking_key in tracking_keys:
             raise HttpError(400, "같은 작품과 회차 기록이 중복되었습니다")
         tracking_keys.add(tracking_key)
-        status = _string(item.get("status"), "상태", maximum=20, required=True)
-        if status not in status_values:
-            raise HttpError(400, "기록 상태가 올바르지 않습니다")
+        values = backup_tracking_values(item)
 
         entry = TrackingEntry.objects.filter(
             user=user,
@@ -172,20 +169,9 @@ def import_user_data(
             season_number=season_number,
             playthrough=playthrough,
         ).first() or TrackingEntry(user=user, media=media, season_number=season_number, playthrough=playthrough)
-        entry.season_title = _string(item.get("season_title"), "시즌 제목", maximum=255)
-        entry.season_poster_url = _string(item.get("season_poster_url"), "시즌 포스터 주소", maximum=2048)
         entry.parent_entry = None
-        entry.status = status
-        entry.library_category = _string(item.get("library_category"), "보관 분류", maximum=20)
-        entry.progress = _decimal(item.get("progress", 0), "진행도")
-        entry.total = _integer(item.get("total"), "전체 분량", minimum=0, optional=True)
-        entry.score = _decimal(item.get("score"), "평점", optional=True)
-        entry.repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=1)
-        entry.started_on = _date(item.get("started_on"), "시작 날짜")
-        entry.finished_on = _date(item.get("finished_on"), "종료 날짜")
-        entry.started_on_unknown = _boolean(item.get("started_on_unknown", False), "시작 날짜 상태")
-        entry.finished_on_unknown = _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태")
-        entry.notes = _string(item.get("notes"), "메모", maximum=1_000_000)
+        for field, value in values.items():
+            setattr(entry, field, value)
         try:
             entry.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as exc:

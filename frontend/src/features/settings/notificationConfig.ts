@@ -119,6 +119,12 @@ export function emptyChannelDraft(provider: NotificationProvider = "discord"): C
   return { ...draft, ...providerConnectionConfigurations[provider]?.defaults };
 }
 
+/** Whether anything was typed beyond the provider's defaults; picking a provider alone is not input. */
+export function channelDraftTouched(provider: NotificationProvider, draft: ChannelDraft) {
+  const empty = emptyChannelDraft(provider);
+  return (Object.keys(empty) as Array<keyof ChannelDraft>).some((key) => draft[key].trim() !== empty[key].trim());
+}
+
 export function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDraft) {
   if (!draft.name.trim()) return false;
   const connection = providerConnectionConfigurations[provider];

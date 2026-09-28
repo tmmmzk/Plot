@@ -88,7 +88,7 @@ export function DialogConfirm({
       <section
         aria-labelledby={titleId}
         aria-modal="true"
-        className="dialogPanel destructiveActionDialog dialogConfirm"
+        className="dialogPanel dialogCompact dialogConfirm"
         ref={panelRef}
         role="alertdialog"
         tabIndex={-1}

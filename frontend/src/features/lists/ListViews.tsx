@@ -4,8 +4,9 @@ import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
-import type { MediaList, MediaListItem, MediaListSummary } from "../../types/lists";
+import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "../../types/lists";
 import { ManageListItemsEditor } from "./ListItemsEditors";
+import { smartListSortOptions } from "./smartListRules";
 import { SmartListRuleSummary } from "./SmartListRuleSummary";
 
 export function ListIndexView({ error, lists, onCreate, onNavigate }: {
@@ -56,6 +57,22 @@ function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
   </div>;
 }
 
+/**
+ * Sits in the button row, so it shows button-sized text over a transparent native select. The
+ * select keeps the 16px mobile font that stops iOS from zooming in on focus.
+ */
+function SmartListSortSelect({ onChange, value }: { onChange: (sort: SmartListSort) => void; value: SmartListSort }) {
+  return <label className="smartListSort">
+    {/* Every label shares one grid cell, so the control stays as wide as the longest one. */}
+    <span aria-hidden="true" className="smartListSortLabels">
+      {smartListSortOptions.map((option) => <span data-current={option.value === value || undefined} key={option.value}>{option.label}</span>)}
+    </span>
+    <select aria-label="정렬" value={value} onChange={(event) => onChange(event.target.value as SmartListSort)}>
+      {smartListSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  </label>;
+}
+
 export function ListDetailView({
   list,
   manageError,
@@ -71,7 +88,9 @@ export function ListDetailView({
   onOpenCatalog,
   onOpenDetail,
   onSaveItems,
-  onShare
+  onShare,
+  onSortChange,
+  sort
 }: {
   list: MediaList;
   manageError?: string;
@@ -88,6 +107,9 @@ export function ListDetailView({
   onOpenDetail: (entryId: number) => void;
   onSaveItems: (mediaIds: number[]) => void;
   onShare: () => void;
+  onSortChange: (sort: SmartListSort) => void;
+  /** The smart list's order as last picked, which may still be saving. */
+  sort?: SmartListSort;
 }) {
   const smartRules = list.kind === "smart" ? list.rules : null;
   return <>
@@ -101,6 +123,7 @@ export function ListDetailView({
     <section className="detailSection">
       {smartRules ? <>
         <div className="settingsSectionHeading"><h2>작품</h2><div className="artworkEditorActions">
+          <SmartListSortSelect value={sort ?? smartRules.sort} onChange={onSortChange} />
           <ActionButton variant="primary" onClick={onEditRules}><FontAwesomeIcon icon={faFilter} /> 조건 편집</ActionButton>
         </div></div>
         <SmartListRuleSummary rules={smartRules} />

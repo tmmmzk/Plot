@@ -187,6 +187,37 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
         self.assertEqual(normalized["characters"][0]["episode_count"], 8)
 
+    def test_languages_share_one_code_across_providers(self):
+        def tmdb(code):
+            return normalize_metadata("tmdb", "movie", {"original_language": code})["language"]
+
+        def open_library(code):
+            return normalize_metadata("open-library", "book", {"_edition": {"languages": [{"key": f"/languages/{code}"}]}})["language"]
+
+        self.assertEqual([tmdb("ja"), tmdb("KO"), tmdb("cn"), tmdb("xx")], ["ja", "ko", "yue", ""])
+        self.assertEqual([open_library("eng"), open_library("kor"), open_library("fre"), open_library("haw")], ["en", "ko", "fr", "haw"])
+        # TMDB and Open Library meet on one code for every language that has a two-letter one.
+        for tmdb_code, marc_code in [("ta", "tam"), ("bn", "ben"), ("te", "tel"), ("hy", "arm"), ("mi", "mao"), ("sr", "scc")]:
+            self.assertEqual(open_library(marc_code), tmdb(tmdb_code))
+        self.assertEqual([open_library("und"), open_library("zxx"), open_library("mis"), open_library("mul")], ["", "", "", "mul"])
+        # Retired MARC codes Open Library still uses; they mean other languages elsewhere, so only it reads them.
+        self.assertEqual([open_library("tar"), open_library("mol"), open_library("tag"), open_library("lap")], ["tt", "ro", "tl", "smi"])
+        self.assertEqual(tmdb("tag"), "tag")
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "tar"})["language"], "tt")
+        # The withdrawn "bh" would read as Bhojpuri, so the Bihari group keeps its own code.
+        self.assertEqual(open_library("bih"), "bih")
+        # Copies saved before codes were unified read the same way.
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "ja")
+        self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
+
+    def test_open_library_ignores_the_publishers_of_every_edition(self):
+        search_result = {"author_name": ["Author"], "publisher": ["Penguin", "Gallimard", "Mondadori"]}
+        self.assertEqual(normalize_metadata("open-library", "book", search_result)["publishers"], [])
+        saved_earlier = normalize_metadata("open-library", "book", search_result, {"publishers": ["Penguin", "Gallimard"]})
+        self.assertEqual(saved_earlier["publishers"], [])
+        with_edition = {**search_result, "_edition": {"publishers": ["Penguin"]}}
+        self.assertEqual(normalize_metadata("open-library", "book", with_edition)["publishers"], ["Penguin"])
+
     def test_open_library_edition_pages_take_priority(self):
         normalized = normalize_metadata(
             "open-library",

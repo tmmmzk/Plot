@@ -44,6 +44,14 @@ test('이메일 인증정보는 사용자 이름과 비밀번호를 함께 입�
   }
 });
 
+test('알림 추가는 제공자 기본값 밖의 입력이 있을 때만 닫기 전에 묻는다', () => {
+  assert.equal(config.channelDraftTouched('discord', config.emptyChannelDraft('discord')), false, '제공자만 고른 폼은 잃는 입력이 없다');
+  assert.equal(config.channelDraftTouched('email', config.emptyChannelDraft('email')), false, '기본 포트와 보안 방식은 입력이 아니다');
+  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhookUrl: '   ' }), false);
+  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhookUrl: 'https://discord.com/api/webhooks/1' }), true);
+  assert.equal(config.channelDraftTouched('email', { ...config.emptyChannelDraft('email'), smtpPort: '465' }), true);
+});
+
 test('알림 일정 draft와 payload 변환은 서버 응답과 원본 배열을 변경하지 않는다', () => {
   const channel = { enabled: true };
   const rule = { enabled: true, delivery_mode: 'before', lead_minutes: 60, digest_time: '09:00:00', excluded_media_ids: [3] };

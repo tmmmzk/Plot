@@ -17,7 +17,7 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
-import type { MediaList, MediaListKind, MediaListWrite, SmartListRules } from "../../types/lists";
+import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
@@ -97,13 +97,27 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });
     }
   });
+  // Saves send only what they change and the server merges it. Saves for one list still run in the
+  // order made, so quick sort changes land as picked; other lists do not wait on them.
+  const rulesScope = { id: `smart-list-rules:${listId}` };
   const rulesMutation = useMutation({
-    mutationFn: ({ listId, rules }: { listId: number; rules: SmartListRules }) => updateSmartListRules(listId, rules),
+    mutationFn: ({ change, listId }: { change: SmartListRulesPatch; listId: number }) => updateSmartListRules(listId, change),
+    scope: rulesScope,
     onSuccess: (updated) => {
       cacheMediaList(queryClient, updated, false);
       showToast("조건을 저장했습니다");
     }
   });
+  const sortMutation = useMutation({
+    mutationFn: ({ listId, sort }: { listId: number; sort: SmartListSort }) => updateSmartListRules(listId, { sort }),
+    scope: rulesScope,
+    onSuccess: (updated) => cacheMediaList(queryClient, updated, false),
+    onError: (error) => showToast(error.message || "정렬을 저장하지 못했습니다", "error")
+  });
+  // The picked order shows until its save lands; a failed save falls back to the saved one.
+  const shownSort: SmartListSort | undefined = sortMutation.isPending && sortMutation.variables.listId === selectedList?.id
+    ? sortMutation.variables.sort
+    : selectedList?.rules?.sort;
   const convertMutation = useMutation({
     mutationFn: ({ id, kind }: { id: number; kind: MediaListKind }) => convertMediaList(id, kind),
     onSuccess: (updated) => {
@@ -210,12 +224,12 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       initialRules={selectedList.rules}
       pending={rulesMutation.isPending}
       onClose={closeDialog}
-      onSave={(rules) => rulesMutation.mutate({ listId: selectedList.id, rules }, { onSuccess: closeDialog })}
+      onSave={(rules) => rulesMutation.mutate({ change: { conditions: rules.conditions, limit: rules.limit ?? null }, listId: selectedList.id }, { onSuccess: closeDialog })}
     />;
   } else if (selectedList && dialog?.kind === "share") {
     dialogElement = <ListShareDialog key={dialogKey} list={selectedList} onUpdated={(updated) => cacheMediaList(queryClient, updated, false)} onClose={closeDialog} />;
   } else if (dialog?.kind === "delete") {
-    dialogElement = <DialogFrame key={dialogKey} className="destructiveActionDialog" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
+    dialogElement = <DialogFrame key={dialogKey} size="compact" closeDisabled={deleteMutation.isPending} onClose={closeDialog} title="리스트 삭제">
       <DestructiveActionConfirm
         confirmLabel="삭제"
         description="리스트만 삭제되며 라이브러리의 작품과 기록은 그대로 남습니다."
@@ -260,6 +274,8 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
+        onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
+        sort={shownSort}
       /> : <ListIndexView error={listsQuery.error} lists={lists} onCreate={() => { createMutation.reset(); setDialog({ kind: "create" }); }} onNavigate={onNavigate} />}
     </section>;
   }

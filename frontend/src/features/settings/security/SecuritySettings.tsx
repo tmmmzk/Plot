@@ -254,7 +254,7 @@ export function SecuritySettingsPanel({ username }: { username: string }) {
           username={username}
         />
       ) : dialog && (
-        <DialogFrame className="securityDialog" onClose={closeDialog} title={dialogTitle(dialog)}>
+        <DialogFrame className="securityDialog" onClose={closeDialog} stage={dialog.kind} title={dialogTitle(dialog)}>
           <div className="securityDialogStage" key={dialog.kind}>
             {dialog.kind === "totp-setup" && (
               startMutation.isPending || !setup ? (

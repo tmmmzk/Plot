@@ -28,10 +28,11 @@ export const homeSectionOptions: Array<{ key: HomeSectionKey; label: string }> =
 export const mediaFormatLabels: Record<string, string> = {
   TV: "TV 시리즈", TV_SHORT: "단편 TV", MOVIE: "극장판", SPECIAL: "스페셜", OVA: "OVA", ONA: "ONA", MUSIC: "뮤직",
   MANGA: "만화", NOVEL: "소설", ONE_SHOT: "단편", "Main Game": "본편", "DLC Addon": "DLC", Expansion: "확장팩",
-  "Standalone Expansion": "독립 확장팩", "Expanded Game": "확장판", Bundle: "번들", Remake: "리메이크", Remaster: "리마스터", Port: "이식판"
+  "Standalone Expansion": "독립 확장팩", "Expanded Game": "확장판", Bundle: "번들", Remake: "리메이크", Remaster: "리마스터", Port: "이식판",
+  Mod: "모드", Episode: "에피소드", Season: "시즌", Pack: "팩", Update: "업데이트", Fork: "포크"
 };
 export const mediaStatusLabels: Record<string, string> = { FINISHED: "완결", RELEASING: "방영 중", NOT_YET_RELEASED: "방영 예정", CANCELLED: "취소됨", HIATUS: "휴재" };
-export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "게임 원작", COMIC: "코믹 원작", OTHER: "기타" };
+export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
 export const emptyMediaMetadata: MediaMetadata = {
   description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", studios: [], average_score: null,
