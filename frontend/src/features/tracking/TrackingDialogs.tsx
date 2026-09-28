@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
+import type { LibraryItem, LibrarySummary, TrackingFields, TrackingPatch } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
@@ -78,6 +78,15 @@ function toPayload(draft: TrackingDraft): TrackingFields {
     finished_on_unknown: draft.finishedOnUnknown,
     notes: draft.notes
   };
+}
+
+/**
+ * Edits leave `repeats` out. The form shows the playthrough number in that read-only field, so sending
+ * it back would overwrite the stored value, and log a "회차 정보 변경" event, whenever the two differ.
+ */
+function trackingUpdatePayload(draft: TrackingDraft): TrackingPatch {
+  const { repeats: _repeats, ...fields } = toPayload(draft);
+  return fields;
 }
 
 /** Whether saving the draft would store something other than the form it opened with. */
@@ -155,7 +164,7 @@ export function TrackingEditDialog({
   };
   const mutation = useMutation({
     mutationFn: () => {
-      if (!createNew) return updateLibraryItem(entry.id, toPayload(form.draft));
+      if (!createNew) return updateLibraryItem(entry.id, trackingUpdatePayload(form.draft));
       if (isTopTVCreation) {
         if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
         return createTVSeasonTracking(entry.id, seasonNumber, toPayload(form.draft));
