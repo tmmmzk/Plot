@@ -84,7 +84,7 @@ function toPayload(draft: TrackingDraft): TrackingFields {
  * Edits leave `repeats` out. The form shows the playthrough number in that read-only field, so sending
  * it back would overwrite the stored value, and log a "회차 정보 변경" event, whenever the two differ.
  */
-export function trackingUpdatePayload(draft: TrackingDraft): TrackingPatch {
+function trackingUpdatePayload(draft: TrackingDraft): TrackingPatch {
   const { repeats: _repeats, ...fields } = toPayload(draft);
   return fields;
 }

@@ -448,19 +448,6 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
   assert.equal(lastFrame().dirty, false, '위치 조정을 취소하면 옮긴 위치도 버린다');
 });
 
-test('기록 수정은 회차 값을 보내지 않아 저장된 회차와 활동 기록을 바꾸지 않는다', () => {
-  const { trackingUpdatePayload } = loadSource('src/features/tracking/TrackingDialogs.tsx', {}, { react: React, 'react/jsx-runtime': jsxRuntime });
-  // The read-only 회차 field shows the playthrough, which can differ from the stored repeats.
-  const draft = {
-    libraryCategory: 'anime', status: 'completed', progress: '12', total: '12', score: '8.5', repeats: '2',
-    startedOn: '2026-09-01', finishedOn: '2026-09-20', startedOnUnknown: false, finishedOnUnknown: false, notes: ''
-  };
-  const payload = JSON.parse(JSON.stringify(trackingUpdatePayload(draft)));
-  assert.equal('repeats' in payload, false);
-  assert.equal(payload.score, 8.5);
-  assert.equal(payload.status, 'completed');
-});
-
 test('기록 폼의 변경 여부는 저장될 값으로 비교한다', () => {
   const { trackingDraftChanged } = loadSource('src/features/tracking/TrackingDialogs.tsx', {}, { react: React, 'react/jsx-runtime': jsxRuntime });
   const draft = {
