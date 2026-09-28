@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db.models import F, Prefetch, Q
@@ -120,6 +120,18 @@ def _scheduled_for_event(rule: NotificationRule, event: ReleaseEvent):
     return event.airs_at - timedelta(minutes=rule.lead_minutes)
 
 
+def _delivery_deadline(event: ReleaseEvent, scheduled_for, grace):
+    """When a notification stops being sent or retried.
+
+    A timed release stops at its air time, but never sooner than the grace after the notification time,
+    so an at-the-time notification still goes out. A date-only release lasts until the end of its day in
+    the server's time zone and no later, since a message sent after it would name a past day.
+    """
+    if event.precision == ReleaseEvent.Precision.DATE:
+        return _aware_local(timezone.localtime(event.airs_at).date() + timedelta(days=1), time.min)
+    return max(event.airs_at, scheduled_for + grace)
+
+
 def _claim_delivery(model, delivery_id: int, *, now, retry_delay, stale_processing, max_attempts) -> bool:
     retry_cutoff = now - retry_delay
     stale_cutoff = now - stale_processing
@@ -205,26 +217,49 @@ def _dispatch_before_rule(
 ) -> DispatchResult:
     lead = timedelta(minutes=rule.lead_minutes)
     events = _event_queryset(rule, entries).filter(
-        airs_at__gte=now - timedelta(days=1),
+        airs_at__gte=now - timedelta(days=1) - grace,
         airs_at__lte=now + lead + timedelta(days=1),
     ).order_by("airs_at", "id")
+    # A notification that was already due when the rule or channel last changed is not newly sent, so
+    # widening a rule or switching it back on does not send a burst of late notifications at once.
+    changed_at = max(rule.updated_at, rule.channel.updated_at)
     discovered_count = 0
     sent_count = 0
     failed_count = 0
 
+    due = []
     for event in events:
         scheduled_for = _scheduled_for_event(rule, event)
-        if scheduled_for > now or scheduled_for < now - grace:
-            continue
-        delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
-            rule=rule,
-            release_event=event,
-            defaults={
-                "channel": rule.channel,
-                "tracking_entry": entries[event.media_id],
-                "scheduled_for": scheduled_for,
-            },
+        if scheduled_for <= now < _delivery_deadline(event, scheduled_for, grace):
+            due.append((event, scheduled_for))
+    # One query for the rule's deliveries, so notifications already sent cost nothing on each pass.
+    existing = {
+        delivery.release_event_id: delivery
+        for delivery in ReleaseNotificationDelivery.objects.filter(
+            rule=rule, release_event_id__in=[event.id for event, _scheduled_for in due],
         )
+    }
+
+    for event, scheduled_for in due:
+        delivery = existing.get(event.id)
+        created = False
+        if delivery is not None and (
+            delivery.status == ReleaseNotificationDelivery.Status.SENT
+            or (delivery.status != ReleaseNotificationDelivery.Status.PENDING and delivery.attempt_count >= max_attempts)
+        ):
+            continue
+        if delivery is None:
+            if scheduled_for < changed_at:
+                continue
+            delivery, created = ReleaseNotificationDelivery.objects.get_or_create(
+                rule=rule,
+                release_event=event,
+                defaults={
+                    "channel": rule.channel,
+                    "tracking_entry": entries[event.media_id],
+                    "scheduled_for": scheduled_for,
+                },
+            )
         if created:
             discovered_count += 1
         elif delivery.status != ReleaseNotificationDelivery.Status.SENT:
