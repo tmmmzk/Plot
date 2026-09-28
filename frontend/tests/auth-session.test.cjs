@@ -42,6 +42,13 @@ test('logout and every completed login start a new document even with storage bl
       },
       '../../app/routing': { authModeFromLocation: () => 'login' },
       '../../lib/queryKeys': { queryKeys },
+      '../../api/auth': { completeTwoFactorLogin() {}, login() {}, loginWithPasskey() {}, logout() {}, register() {} },
+      '../../api/admin': { getAuthPosterManifest() {} },
+      '../../lib/cache': loadSource('src/lib/cache.ts'),
+      '../ui': { OverflowText: 'OverflowText' },
+      '../ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
+      '../../components/ui': { ActionButton: 'ActionButton', FormField: 'FormField', PasswordField: 'PasswordField' },
+      '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
     };
     loadSource('src/components/layout/AppChrome.tsx', {}, imports).SidebarProfile({ username: 'A', avatar: '' });
     mutations.shift().onSuccess();

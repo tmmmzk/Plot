@@ -36,6 +36,9 @@ function harness(items = []) {
     '@tanstack/react-query': { useQuery: (options) => { query = options; return { data: { items } }; } },
     '../../lib/mediaDefinitions': { emptyMediaMetadata: {} },
     '../../lib/queryKeys': { queryKeys },
+    '../../api/admin': { getAuthPosterManifest() {} },
+    '../../components/ui': { ActionButton: 'ActionButton' },
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
   });
   function walk(node, out = []) {
     if (Array.isArray(node)) node.forEach((child) => walk(child, out));
