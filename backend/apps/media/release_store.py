@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import transaction
 
+from .media_summary import MAX_RETRY_DELAY
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync
 from .release_types import ReleaseDefinition
+
+SCHEDULE_RETRY_DELAY = timedelta(minutes=5)
 
 
 @transaction.atomic
@@ -68,5 +71,13 @@ def _mark_schedule_refreshed(media: MediaItem, source: str, refreshed_at: dateti
     ReleaseScheduleSync.objects.update_or_create(
         media=media,
         source=source,
-        defaults={"refreshed_at": refreshed_at},
+        defaults={"refreshed_at": refreshed_at, "failures": 0, "retry_at": None},
     )
+
+
+def mark_schedule_failed(media: MediaItem, source: str, failed_at: datetime) -> None:
+    """Push a work back by a delay that doubles with each consecutive failure, up to a day."""
+    state, _ = ReleaseScheduleSync.objects.get_or_create(media=media, source=source)
+    state.failures += 1
+    state.retry_at = failed_at + min(SCHEDULE_RETRY_DELAY * 2 ** min(state.failures - 1, 16), MAX_RETRY_DELAY)
+    state.save(update_fields=["failures", "retry_at"])

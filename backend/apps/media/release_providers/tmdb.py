@@ -28,12 +28,12 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
 
     provider = ProviderConfig.objects.filter(provider_key=TMDB_SOURCE, enabled=True).first()
     if provider is None:
-        raise ReleaseScheduleError("TMDB 제공자가 비활성화되어 있습니다")
+        raise ReleaseScheduleError("TMDB 제공자가 비활성화되어 있습니다", blocked_sources={TMDB_SOURCE})
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key")
     access_token = credentials.get("access_token") or credentials.get("bearer_token")
     if not api_key and not access_token:
-        raise ReleaseScheduleError("TMDB 인증 정보가 필요합니다")
+        raise ReleaseScheduleError("TMDB 인증 정보가 필요합니다", blocked_sources={TMDB_SOURCE})
     headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
     auth_params = {"api_key": api_key} if api_key else {}
     locale = str(provider.settings.get("locale", "ko-KR"))
@@ -53,6 +53,11 @@ def sync_tmdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                         params=params,
                         headers=headers,
                     )
+                    if response.status_code in {401, 403}:
+                        # Every remaining work would be rejected the same way, so stop asking.
+                        raise ReleaseScheduleError(
+                            "TMDB 인증 정보가 올바르지 않습니다", blocked_sources={TMDB_SOURCE},
+                        )
                     response.raise_for_status()
                     detail = response.json()
                     if not isinstance(detail, dict):

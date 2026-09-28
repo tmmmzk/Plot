@@ -8,7 +8,6 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
 from apps.media.metadata import refresh_due_media_details
-from apps.media.release_types import ReleaseScheduleError
 from apps.media.releases import refresh_stale_release_schedules
 from apps.media.summary_sync import sync_media_summaries
 from apps.notifications.delivery import dispatch_due_release_notifications
@@ -16,6 +15,10 @@ from apps.notifications.delivery import dispatch_due_release_notifications
 logger = logging.getLogger(__name__)
 # Library works whose provider details are refreshed per pass; spreads provider requests over time.
 DETAIL_REFRESH_BATCH = 5
+# Works whose schedules are refreshed per pass, and the seconds after which no new provider request
+# group starts, so a long refresh leaves room for the notification task after it.
+SCHEDULE_REFRESH_BATCH = 20
+SCHEDULE_REFRESH_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -29,13 +32,15 @@ class WorkerTask:
 
 
 def refresh_release_schedules() -> str:
-    try:
-        result = refresh_stale_release_schedules()
-    except ReleaseScheduleError:
-        # A provider outage is expected to persist for a while; keep it out of the error log.
-        logger.warning("Release schedule refresh failed", exc_info=True)
+    # Provider failures are logged as warnings inside; an outage is expected to persist for a while.
+    started = time.monotonic()
+    result = refresh_stale_release_schedules(SCHEDULE_REFRESH_BATCH, SCHEDULE_REFRESH_SECONDS)
+    if not (result.refreshed or result.failed or result.blocked or result.deferred):
         return ""
-    return f"refreshed_media={result.media_count}" if result.media_count else ""
+    return (
+        f"refreshed_media={result.refreshed} failed={result.failed} blocked={result.blocked} "
+        f"deferred={result.deferred} elapsed={time.monotonic() - started:.1f}s"
+    )
 
 
 def send_release_notifications() -> str:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TypedDict
@@ -11,7 +12,15 @@ METADATA_SOURCE = "metadata"
 
 
 class ReleaseScheduleError(Exception):
-    pass
+    """A schedule refresh failed.
+
+    `blocked_sources` names providers that cannot be asked at all right now (switched off, or missing or
+    rejected credentials), so their works did not fail on their own.
+    """
+
+    def __init__(self, message: str = "", *, blocked_sources: Iterable[str] = ()):
+        super().__init__(message)
+        self.blocked_sources = frozenset(blocked_sources)
 
 
 @dataclass(frozen=True)

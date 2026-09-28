@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase
 
 from apps.core.management.commands.run_worker import TASKS, WorkerTask, run_due_tasks
-from apps.media.release_types import ReleaseScheduleError
+from apps.media.releases import ScheduleRefreshResult
 from apps.notifications.delivery import DispatchResult
 
 
@@ -14,17 +14,18 @@ class WorkerTests(SimpleTestCase):
     @patch("apps.core.management.commands.run_worker.refresh_due_media_details", return_value=0)
     @patch("apps.core.management.commands.run_worker.dispatch_due_release_notifications")
     @patch("apps.core.management.commands.run_worker.refresh_stale_release_schedules")
-    def test_schedule_failure_does_not_skip_notification_dispatch(self, refresh, dispatch, details, sync):
-        refresh.side_effect = ReleaseScheduleError("provider unavailable")
+    def test_schedule_refresh_is_limited_and_reports_what_it_did(self, refresh, dispatch, details, sync):
+        refresh.return_value = ScheduleRefreshResult(refreshed=2, failed=1, deferred=3)
         dispatch.return_value = DispatchResult(sent_count=1)
         output = StringIO()
-        with self.assertLogs("apps.core.management.commands.run_worker", level="WARNING") as logs:
-            call_command("run_worker", once=True, stdout=output)
-        # A provider outage is a warning, not a worker error.
-        self.assertEqual([record.levelname for record in logs.records], ["WARNING"])
-        refresh.assert_called_once_with()
+        call_command("run_worker", once=True, stdout=output)
+        refresh.assert_called_once_with(20, 120)
         dispatch.assert_called_once_with()
         sync.assert_called_once_with()
+        self.assertRegex(
+            output.getvalue(),
+            r"release schedules: refreshed_media=2 failed=1 blocked=0 deferred=3 elapsed=\d+\.\ds",
+        )
         self.assertIn("release notifications: discovered=0 sent=1 failed=0", output.getvalue())
 
     @patch("apps.core.management.commands.run_worker.close_old_connections")
