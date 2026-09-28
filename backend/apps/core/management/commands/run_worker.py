@@ -1,15 +1,17 @@
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
+from django.utils import timezone
 
 from apps.media.metadata import refresh_due_media_details
 from apps.media.releases import refresh_stale_release_schedules
-from apps.media.summary_sync import sync_media_summaries
+from apps.media.summary_sync import sync_media_summary_batch
 from apps.notifications.delivery import dispatch_due_release_notifications
 
 logger = logging.getLogger(__name__)
@@ -19,6 +21,10 @@ DETAIL_REFRESH_BATCH = 5
 # group starts, so a long refresh leaves room for the notification task after it.
 SCHEDULE_REFRESH_BATCH = 20
 SCHEDULE_REFRESH_SECONDS = 120
+# Seconds of summary batches per pass after a start; the next batch waits for the next pass.
+SUMMARY_RESYNC_SECONDS = 10
+# A task that prints nothing still gets a line when it takes this long.
+SLOW_TASK_SECONDS = 30
 
 
 @dataclass(frozen=True)
@@ -27,19 +33,24 @@ class WorkerTask:
 
     name: str
     run: Callable[[], str]
-    # Runs on every pass unless set; a one-off task runs until it succeeds once.
-    once: bool = False
+    # Runs on every pass unless set; then it stops after a successful pass that reports it has finished.
+    finished: Callable[[], bool] | None = None
+
+
+@dataclass
+class WorkerState:
+    finished: set[str] = field(default_factory=set)
+    last_success: dict[str, datetime] = field(default_factory=dict)
 
 
 def refresh_release_schedules() -> str:
     # Provider failures are logged as warnings inside; an outage is expected to persist for a while.
-    started = time.monotonic()
     result = refresh_stale_release_schedules(SCHEDULE_REFRESH_BATCH, SCHEDULE_REFRESH_SECONDS)
     if not (result.refreshed or result.failed or result.blocked or result.deferred):
         return ""
     return (
         f"refreshed_media={result.refreshed} failed={result.failed} blocked={result.blocked} "
-        f"deferred={result.deferred} elapsed={time.monotonic() - started:.1f}s"
+        f"deferred={result.deferred}"
     )
 
 
@@ -55,39 +66,73 @@ def refresh_media_details() -> str:
     return f"refreshed_media={refreshed}" if refreshed else ""
 
 
-def resync_media_summaries() -> str:
-    updated = sync_media_summaries()
-    return f"updated={updated}" if updated else ""
+class SummaryResync:
+    """Brings stored summaries up to the code that just started, a few batches per pass.
+
+    The position lives only in memory, so a restarted worker starts over, which is the point. A batch
+    that fails leaves the position where it was.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self.clock = clock
+        self.after_id = 0
+        self.finished = False
+
+    def __call__(self) -> str:
+        started = self.clock()
+        updated = 0
+        while not self.finished and self.clock() - started < SUMMARY_RESYNC_SECONDS:
+            changed, last_id = sync_media_summary_batch(self.after_id)
+            if last_id is None:
+                self.finished = True
+            else:
+                updated += changed
+                self.after_id = last_id
+        if not (updated or self.finished):
+            return ""
+        return f"updated={updated}" + (" finished" if self.finished else "")
 
 
-TASKS = (
-    WorkerTask("release schedules", refresh_release_schedules),
-    WorkerTask("release notifications", send_release_notifications),
-    WorkerTask("media details", refresh_media_details),
-    # Brings stored summaries up to the code that just started, after the first pass's other work.
-    WorkerTask("media summaries", resync_media_summaries, once=True),
-)
+def build_tasks() -> tuple[WorkerTask, ...]:
+    summaries = SummaryResync()
+    return (
+        WorkerTask("release schedules", refresh_release_schedules),
+        WorkerTask("release notifications", send_release_notifications),
+        WorkerTask("media details", refresh_media_details),
+        # After the other work of each pass, so it cannot hold up a notification check.
+        WorkerTask("media summaries", summaries, finished=lambda: summaries.finished),
+    )
 
 
-def run_due_tasks(tasks, done: set[str], write: Callable[[str], None]) -> None:
+def run_due_tasks(
+    tasks, state: WorkerState, write: Callable[[str], None], clock: Callable[[], float] = time.monotonic,
+) -> None:
     """Run every task that is due. A failing task is logged and does not stop the others.
 
-    A one-off task is added to `done` only when it succeeds, so a failed one is retried next pass.
+    A printed line ends with how long the task took, and a slow task gets one even with nothing to
+    report. A failure is logged with how long it took and the task's last success since the worker started.
     """
     for task in tasks:
-        if task.name in done:
+        if task.name in state.finished:
             continue
         # A task that failed on a broken connection must not leave it for the next one.
         close_old_connections()
+        started = clock()
         try:
             line = task.run()
         except Exception:
-            logger.exception("Worker task failed: %s", task.name)
+            last_success = state.last_success.get(task.name)
+            logger.exception(
+                "Worker task failed: %s elapsed=%.1fs (last success: %s)",
+                task.name, clock() - started, last_success.isoformat() if last_success else "none since start",
+            )
             continue
-        if task.once:
-            done.add(task.name)
-        if line:
-            write(f"{task.name}: {line}")
+        elapsed = clock() - started
+        state.last_success[task.name] = timezone.now()
+        if task.finished is not None and task.finished():
+            state.finished.add(task.name)
+        if line or elapsed >= SLOW_TASK_SECONDS:
+            write(f"{task.name}: {line + ' ' if line else ''}elapsed={elapsed:.1f}s")
 
 
 class Command(BaseCommand):
@@ -104,9 +149,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         interval = max(int(options["interval"]), 15)
-        done: set[str] = set()
+        tasks = build_tasks()
+        state = WorkerState()
         while True:
-            run_due_tasks(TASKS, done, self.stdout.write)
+            run_due_tasks(tasks, state, self.stdout.write)
             if options["once"]:
                 return
             time.sleep(interval)
