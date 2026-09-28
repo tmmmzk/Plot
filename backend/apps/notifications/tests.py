@@ -577,28 +577,62 @@ class NotificationTests(TestCase):
         self.assertEqual([after_midnight.discovered_count, failed.failed_count, retry.failed_count], [0, 1, 0])
         self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 1)
 
-    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
-    def test_only_a_settings_change_holds_back_notifications_that_were_already_due(self, send, send_test):
+    def test_a_rule_or_channel_change_holds_back_notifications_that_were_already_due(self, send):
+        channel = self.create_discord_channel(lead_minutes=60)
+        # Due half an hour ago, but one of them changed ten minutes ago, so it would come as a late surprise.
+        for changed in (NotificationChannel.objects.filter(pk=channel.pk), NotificationRule.objects.filter(channel=channel)):
+            with self.subTest(changed=changed.model.__name__):
+                self.settle(channel)
+                changed.update(updated_at=self.now - timedelta(minutes=10))
+                result = dispatch_due_release_notifications(now=self.now)
+                self.assertEqual((result.sent_count, ReleaseNotificationDelivery.objects.count()), (0, 0))
+        self.settle(channel)
+        self.assertEqual(dispatch_due_release_notifications(now=self.now).sent_count, 1)
+
+    @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
+    def test_only_a_real_settings_change_moves_the_change_time(self, send_test):
         channel = self.create_discord_channel(lead_minutes=60)
         rule = channel.rules.get()
-        # Due half an hour ago, but the rule changed ten minutes ago, so it would come as a late surprise.
-        self.settle(channel, at=self.now - timedelta(minutes=10))
-        result = dispatch_due_release_notifications(now=self.now)
-        self.assertEqual((result.sent_count, ReleaseNotificationDelivery.objects.count()), (0, 0))
-
+        rule.excluded_media.add(self.media)
         self.settle(channel)
         settled_at = channel.updated_at
         self.client.force_login(self.user)
-        self.client.post(f"/api/notifications/channels/{channel.id}/test")
-        channel.refresh_from_db()
-        self.assertEqual(channel.updated_at, settled_at)
-        # Unexcluding works widens the rule, so it counts as a change even with nothing else sent.
+
+        def change_times():
+            channel.refresh_from_db()
+            rule.refresh_from_db()
+            return channel.updated_at, rule.updated_at
+
+        response = self.client.post(f"/api/notifications/channels/{channel.id}/test")
+        self.assertEqual(response.status_code, 200)
+        send_test.assert_called_once()
+        # Saving what is already there, the way the settings screen does, is not a change either.
+        same = [
+            self.client.post(
+                f"/api/notifications/channels/{channel.id}/enabled",
+                data={"enabled": True, "rule_id": rule.id, "rule_patch": {"lead_minutes": 60}},
+                content_type="application/json",
+            ),
+            self.client.patch(
+                f"/api/notifications/channels/{channel.id}", data={"name": "Discord"}, content_type="application/json",
+            ),
+            self.client.patch(
+                f"/api/notifications/rules/{rule.id}",
+                data={"lead_minutes": 60, "excluded_media_ids": [self.media.id]}, content_type="application/json",
+            ),
+        ]
+        self.assertEqual([response.status_code for response in same], [200, 200, 200])
+        self.assertEqual(change_times(), (settled_at, settled_at))
+
+        # Unexcluding a work widens the rule, so it counts as a change even with nothing else sent.
         self.client.patch(
             f"/api/notifications/rules/{rule.id}", data={"excluded_media_ids": []}, content_type="application/json",
         )
-        rule.refresh_from_db()
-        self.assertGreater(rule.updated_at, settled_at)
+        channel_changed, rule_changed = change_times()
+        self.assertEqual(channel_changed, settled_at)
+        self.assertGreater(rule_changed, settled_at)
+        self.assertFalse(rule.excluded_media.exists())
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_notifications_already_sent_do_not_add_queries_on_each_pass(self, send):
