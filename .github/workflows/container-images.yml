@@ -95,6 +95,12 @@ jobs:
 
             while IFS= read -r -d '' file; do
               case "$file" in
+                # Backend files the frontend tests read to compare definitions; a change here
+                # can break either side. Keep in sync with frontend/tests/ci-shared-files.test.cjs.
+                backend/apps/media/smart_list_contract.json|backend/apps/notifications/models.py)
+                  backend=true
+                  frontend=true
+                  ;;
                 backend/*) backend=true ;;
                 frontend/*) frontend=true ;;
                 docker-compose*.yml|docker-compose*.yaml|.github/workflows/container-images.yml|.github/scripts/*)
