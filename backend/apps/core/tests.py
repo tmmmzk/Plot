@@ -3,6 +3,7 @@ import io
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as datetime_timezone
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -21,7 +22,10 @@ from ninja.errors import HttpError
 from apps.media.models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
 
 from .login_service import client_address, reserve_login_attempt
-from .data_transfer import import_user_data
+from apps.media.tracking import create_tv_season_tracking
+from apps.media.tracking_schemas import TrackingEntryCreateIn
+
+from .data_transfer import export_user_data, import_user_data
 from .data_transfer_validation import validate_backup_document
 from .models import PasskeyCredential, UserPreferences, UserSecurity, get_user_preferences
 from .security import (
@@ -472,6 +476,52 @@ class UserSettingsApiTests(TestCase):
         }
         with self.assertRaisesMessage(HttpError, "시작 날짜 값이 올바르지 않습니다"):
             validate_backup_document(invalid_date)
+
+    def backup_with_tracking(self, **tracking):
+        return {
+            "format": "plot-data-export",
+            "version": 1,
+            "preferences": {},
+            "media": [{"ref": "media-1", "media_type": "movie", "title": "복원할 영화", "slug": "restore-movie"}],
+            "trackings": [{"media_ref": "media-1", "status": "completed", "playthrough": 1, **tracking}],
+        }
+
+    def import_backup(self, user, document):
+        return import_user_data(user, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+
+    def test_backup_tracking_values_follow_the_app_rules(self):
+        # Values the app refuses when saving are refused on restore too.
+        for tracking, message in [
+            ({"score": 99}, "평점 값이 올바르지 않습니다"),
+            ({"started_on": "2026-09-28", "finished_on": "2026-09-01"}, "시작 날짜와 종료 날짜 값이 올바르지 않습니다"),
+            ({"total": 10_000_001}, "전체 분량 값이 올바르지 않습니다"),
+            ({"repeats": 10_001}, "반복 횟수 값이 올바르지 않습니다"),
+            ({"notes": "x" * 20_001}, "메모 값이 올바르지 않습니다"),
+        ]:
+            with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(HttpError, message):
+                validate_backup_document(self.backup_with_tracking(**tracking))
+
+        # Progress beyond the total is trimmed, as when saving in the app.
+        self.import_backup(self.user, self.backup_with_tracking(progress=12, total=2, score=8.5))
+        restored = TrackingEntry.objects.get(user=self.user, media__title="복원할 영화")
+        self.assertEqual((restored.progress, restored.total, restored.score), (Decimal("2.0"), 2, Decimal("8.5")))
+
+    def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
+        media = MediaItem.objects.create(
+            media_type="tv", title="특별편이 있는 드라마", primary_provider="tmdb", primary_provider_id="specials-tv",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=media, status="in_progress")
+        with patch("apps.media.tracking.get_or_refresh_structure", return_value={
+            "groups": [{"id": "0", "number": 0, "title": "Specials", "item_count": 2}],
+        }):
+            specials = create_tv_season_tracking(self.user, parent.pk, 0, TrackingEntryCreateIn())
+        self.assertEqual(specials.season_number, 0)
+
+        restored_user = get_user_model().objects.create_user(username="specials-restore")
+        self.import_backup(restored_user, export_user_data(self.user))
+        restored = TrackingEntry.objects.get(user=restored_user, season_number=0)
+        self.assertEqual(restored.parent_entry.season_number, None)
+        self.assertEqual(restored.season_title, specials.season_title)
 
     def test_backup_apply_rolls_back_preferences_media_and_tracking_after_late_failure(self):
         payload = {
