@@ -81,11 +81,22 @@ function toPayload(draft: TrackingDraft): TrackingFields {
 }
 
 /**
+ * The category goes only when the user changed it from `unchanged`. The field opens on the category the
+ * title shows, which may be its automatic one, and the server stores whatever it receives as the user's
+ * own choice for every record of the title; sent back untouched, it would stop the title from following
+ * a later automatic reclassification.
+ */
+function savedFields(draft: TrackingDraft, unchanged: string): TrackingFields {
+  const { library_category: _category, ...fields } = toPayload(draft);
+  return draft.libraryCategory === unchanged ? fields : { ...fields, library_category: draft.libraryCategory };
+}
+
+/**
  * Edits leave `repeats` out. The form shows the playthrough number in that read-only field, so sending
  * it back would overwrite the stored value, and log a "회차 정보 변경" event, whenever the two differ.
  */
-function trackingUpdatePayload(draft: TrackingDraft): TrackingPatch {
-  const { repeats: _repeats, ...fields } = toPayload(draft);
+function trackingUpdatePayload(draft: TrackingDraft, baseline: TrackingDraft): TrackingPatch {
+  const { repeats: _repeats, ...fields } = savedFields(draft, baseline.libraryCategory);
   return fields;
 }
 
@@ -115,7 +126,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
           : current.finishedOn
     }));
   };
-  return { changed: trackingDraftChanged(baseline, draft), draft, update, changeStatus };
+  return { baseline, changed: trackingDraftChanged(baseline, draft), draft, update, changeStatus };
 }
 
 export function TrackingEditDialog({
@@ -164,14 +175,15 @@ export function TrackingEditDialog({
   };
   const mutation = useMutation({
     mutationFn: () => {
-      if (!createNew) return updateLibraryItem(entry.id, trackingUpdatePayload(form.draft));
+      if (!createNew) return updateLibraryItem(entry.id, trackingUpdatePayload(form.draft, form.baseline));
+      const fields = savedFields(form.draft, form.baseline.libraryCategory);
       if (isTopTVCreation) {
         if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
-        return createTVSeasonTracking(entry.id, seasonNumber, toPayload(form.draft));
+        return createTVSeasonTracking(entry.id, seasonNumber, fields);
       }
       return entry.season_number !== null && parentEntryId
-        ? createTVSeasonTracking(parentEntryId, entry.season_number, toPayload(form.draft))
-        : createLibraryTracking(entry.id, toPayload(form.draft));
+        ? createTVSeasonTracking(parentEntryId, entry.season_number, fields)
+        : createLibraryTracking(entry.id, fields);
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
@@ -260,8 +272,10 @@ export function AddTrackingDialog({
   const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
   const mutation = useMutation({
     mutationFn: () => {
-      const { metadata: _metadata, ...providerResult } = result;
-      return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
+      const { metadata, library_category: _category, ...providerResult } = result;
+      // The server classifies a new title from its metadata; a category that differs from that, such as
+      // the search tab's for a result it could not classify, is the user's choice and goes along.
+      return addToLibrary({ ...providerResult, ...savedFields(form.draft, metadata.library_category || result.media_type) });
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => [...(current ?? []), entry]);

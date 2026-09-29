@@ -41,6 +41,22 @@ class ClassificationTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get("/api/media/library").json()[0]["library_category"], "manga")
 
+    def test_a_title_saved_without_a_category_keeps_following_its_automatic_one(self):
+        payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book",
+                   "title": "재분류될 책", "raw": {"goodsType": "만화", "pages": 180}}
+        added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        self.assertEqual(added["library_category"], "manga")
+        self.assertNotEqual(added["classification_basis"], "user")
+        # A save that leaves the category out, as the record form does when it was not changed.
+        response = self.client.patch(f'/api/media/library/{added["id"]}', json.dumps({"score": 8}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(TrackingEntry.objects.get(pk=added["id"]).library_category, "")
+
+        media = MediaItem.objects.get(pk=added["media_id"])
+        media.metadata = {**media.metadata, "raw": {"pages": 180}}
+        media.save()
+        self.assertEqual(self.client.get(f'/api/media/library/{added["id"]}').json()["library_category"], "book")
+
     def test_tmdb_animation_still_uses_tv_and_episode_progress(self):
         media = MediaItem.objects.create(media_type="tv", title="애니", primary_provider="tmdb", primary_provider_id="1429",
                                          metadata={"raw": {"genres": [{"id": 16}], "number_of_episodes": 87}})

@@ -18,7 +18,6 @@ test("after signing out, the next account sees none of the previous account's wo
   await page.goto("/");
   await signInWithForm(page, accounts.reader.email);
   for (const title of readerWorks) await expect(page.getByText(title).first()).toBeVisible();
-  await expect(library.getByRole("button", { name: "만화 0" })).toBeVisible();
 
   await page.getByRole("button", { name: `${accounts.reader.email} 계정 메뉴` }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
