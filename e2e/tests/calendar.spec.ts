@@ -104,30 +104,31 @@ for (const browser of browsers) {
       if (browser.marchIcs.episode11) expect(episode11[0]).toContain("\r\nDTSTART:20260228T153000Z\r\n");
       expect(eventsFor(`${works.airing} · E10`)).toHaveLength(0);
     });
+
+    test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page, api }) => {
+      const day = await nextEpisodeDay(api);
+      // The browser's clock stands on the day the stack was seeded, so the card counts three days to it.
+      // At 20:00 in Seoul it is still that day in Los Angeles, early in the morning.
+      await page.clock.setFixedTime(new Date(`${addDays(day, -3)}T20:00:00+09:00`));
+      await page.goto("/");
+      const card = page.getByRole("region", { name: "진행 중" })
+        .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12 · 3일 후$`) });
+      await expect(card).toBeVisible();
+
+      await card.click();
+      await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
+      const nextRelease = page.getByRole("region", { name: "다음 방영" });
+      await expect(nextRelease).toContainText("에피소드 12");
+      const when = nextRelease.getByText("3일 후");
+      await expect(when).toBeVisible();
+      await when.hover();
+      await expect(page.getByRole("tooltip")).toHaveText(day);
+
+      await page.goto(`/calendar?month=${day.slice(0, 7)}`);
+      await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · 에피소드 12` })).toBeVisible();
+    });
   });
 }
-
-test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page, api }) => {
-  const day = await nextEpisodeDay(api);
-  // The browser's clock stands on the day the stack was seeded, so the card counts three days to it.
-  await page.clock.setFixedTime(new Date(`${addDays(day, -3)}T12:00:00+09:00`));
-  await page.goto("/");
-  const card = page.getByRole("region", { name: "진행 중" })
-    .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12 · 3일 후$`) });
-  await expect(card).toBeVisible();
-
-  await card.click();
-  await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
-  const nextRelease = page.getByRole("region", { name: "다음 방영" });
-  await expect(nextRelease).toContainText("에피소드 12");
-  const when = nextRelease.getByText("3일 후");
-  await expect(when).toBeVisible();
-  await when.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(day);
-
-  await page.goto(`/calendar?month=${day.slice(0, 7)}`);
-  await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · 에피소드 12` })).toBeVisible();
-});
 
 test("pausing a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
   const day = await nextEpisodeDay(api);

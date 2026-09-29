@@ -5,10 +5,10 @@ from hashlib import sha256
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.utils import timezone
 from icalendar import Calendar, Event
 
 from .models import ReleaseEvent
+from .release_dates import release_day
 from .releases import latest_schedule_entries
 from .serializers import _deduplicate_release_events
 
@@ -25,11 +25,6 @@ def validate_range(start: date, end: date) -> None:
         raise ValueError("일정 종료일은 시작일보다 뒤여야 합니다")
     if end - start > timedelta(days=370):
         raise ValueError("일정은 최대 370일 범위로 조회할 수 있습니다")
-
-
-def release_date(event: ReleaseEvent) -> date:
-    # Date-only providers save 09:00 in the server's configured timezone.
-    return timezone.localtime(event.airs_at, timezone.get_default_timezone()).date()
 
 
 def _event_uid(event: ReleaseEvent) -> str:
@@ -69,13 +64,7 @@ def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[Re
         airs_at__lt=end_utc,
     ).select_related("media")
     selected = _deduplicate_release_events(list(candidates))
-    return [
-        event for event in selected
-        if start <= (
-            release_date(event) if event.precision == ReleaseEvent.Precision.DATE
-            else event.airs_at.astimezone(zone).date()
-        ) < end
-    ]
+    return [event for event in selected if start <= (release_day(event) or event.airs_at.astimezone(zone).date()) < end]
 
 
 def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -> bytes:
@@ -93,8 +82,7 @@ def calendar_bytes(user, start: date, end: date, zone_name: str, request=None) -
         event.add("uid", _event_uid(item))
         event.add("dtstamp", modified)
         event.add("last-modified", modified)
-        if item.precision == ReleaseEvent.Precision.DATE:
-            day = release_date(item)
+        if (day := release_day(item)) is not None:
             event.add("dtstart", day)
             event.add("dtend", day + timedelta(days=1))
         else:

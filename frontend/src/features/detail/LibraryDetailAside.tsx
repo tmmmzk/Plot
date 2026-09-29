@@ -4,7 +4,7 @@ import { FactsSkeleton, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { providerNames } from "../../lib/mediaDefinitions";
 import { getDetailRows } from "./detailMetadata";
-import { formatNextRelease } from "../../lib/nextRelease";
+import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import type { LibraryItem } from "../../types/library";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
@@ -15,14 +15,15 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
       ? `에피소드 ${nextRelease.episode_number}`
       : `시즌 ${nextRelease.season_number} · 에피소드 ${nextRelease.episode_number}`;
   const schedule = formatNextRelease(nextRelease, preferences);
+  const when = nextReleaseWhen(nextRelease);
   return (
     <section aria-label="다음 방영" className="factsSection detailSection nextReleaseSection">
       <div className="nextReleaseContent">
         <strong>{episode}</strong>
-        <Tooltip content={schedule?.exact ?? nextRelease.airs_at}>
+        <Tooltip content={schedule?.exact ?? when}>
           {(triggerProps) => (
-            <time {...triggerProps} dateTime={nextRelease.airs_at} tabIndex={0}>
-              {schedule?.relative ?? nextRelease.airs_at}
+            <time {...triggerProps} dateTime={when} tabIndex={0}>
+              {schedule?.relative ?? when}
             </time>
           )}
         </Tooltip>
