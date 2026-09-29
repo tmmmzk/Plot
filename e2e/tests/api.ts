@@ -20,6 +20,14 @@ export type Entry = {
   library_category: string;
 };
 
+/** A calendar event as the release-events feed returns it; only date-only ones carry `release_date`. */
+export type ReleaseEvent = {
+  title: string;
+  episode_number: number | null;
+  precision: "date" | "datetime";
+  release_date: string | null;
+};
+
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
 /** An empty `library_category` clears the user's choice, so the title follows its automatic category again. */
@@ -103,6 +111,13 @@ export class PlotApi {
       });
       expect(response.status(), await response.text()).toBe(200);
     }
+  }
+
+  /** The calendar's events from `start` up to `end` (YYYY-MM-DD), with days as a browser in `tz` sees them. */
+  async releaseEvents(start: string, end: string, tz = "Asia/Seoul"): Promise<ReleaseEvent[]> {
+    const response = await this.request.get(`/api/media/release-events?${new URLSearchParams({ start, end, tz })}`);
+    expect(response.ok()).toBe(true);
+    return (await response.json() as { events: ReleaseEvent[] }).events;
   }
 
   async events(entry: Pick<Entry, "id">): Promise<TrackingEvent[]> {

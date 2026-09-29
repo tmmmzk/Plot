@@ -21,12 +21,20 @@ export const works = {
   deletable: "중증외상센터",
   /** Played hours with no total. */
   game: "젤다의 전설 야생의 숨결",
+  /** Completed, with a date-only release on 2026-03-01. */
+  released: "프로젝트 헤일메리",
+  /**
+   * Timed episodes 10 and 11 at 2026-02-28 23:30 and 2026-03-01 00:30 in Seoul, then date-only
+   * episodes 12 and 13 three and ten days after the stack was seeded.
+   */
+  airing: "바이올렛 에버가든",
   /** Only the other account tracks it, and it is the only manga, so the sidebar counts differ too. */
   othersOnly: "안녕 에리"
 } as const;
 
 export const readerWorks = [
-  works.editable, works.series, works.seasons, works.deletable, works.reread, works.reading, works.game
+  works.editable, works.series, works.seasons, works.deletable, works.reread, works.reading, works.game,
+  works.released, works.airing
 ];
 
 export function password() {
