@@ -253,6 +253,29 @@ class ReleaseCalendarTests(TestCase):
                 (8, "date", "2026-09-30"),
             )
 
+    @patch("apps.media.metadata.enrich_media_for_detail")
+    def test_date_only_episode_keeps_its_day_after_the_server_time_zone_changes(self, enrich_detail):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        # Saved in Kiritimati (UTC+14); in Honolulu (UTC-10) the stored time reads 09:00 on the 27th.
+        with override_settings(TIME_ZONE="Pacific/Kiritimati"):
+            ReleaseEvent.objects.create(
+                media=self.media, source="tmdb", source_event_id="moved-zone", episode_number=8,
+                **date_only_fields(date(2028, 2, 28)),
+            )
+        self.client.force_login(self.user)
+
+        # 22:00 on the 28th in Honolulu: the episode airs today there too.
+        with (
+            override_settings(TIME_ZONE="Pacific/Honolulu"),
+            patch("django.utils.timezone.now", return_value=datetime(2028, 2, 29, 8, 0, tzinfo=UTC)),
+        ):
+            detail = self.client.get(f"/api/media/library/{self.entry.id}").json()["next_release"]
+            library = self.client.get("/api/media/library").json()
+        summary = next(item for item in library if item["id"] == self.entry.id)["next_release"]
+        for next_release in (detail, summary):
+            self.assertEqual((next_release["episode_number"], next_release["release_date"]), (8, "2028-02-28"))
+
     @patch("apps.media.release_providers.anilist.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(

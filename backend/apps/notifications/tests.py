@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -574,6 +574,36 @@ class NotificationTests(TestCase):
         retry = dispatch_due_release_notifications(now=midnight + timedelta(minutes=5))
         self.assertEqual([after_midnight.discovered_count, failed.failed_count, retry.failed_count], [0, 1, 0])
         self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 1)
+
+    @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
+    def test_date_only_release_keeps_its_day_after_the_server_time_zone_changes(self, send):
+        self.event.delete()
+        release_day = date(2028, 2, 28)
+        # Saved in Kiritimati (UTC+14); in Honolulu (UTC-10) the stored time reads 09:00 on the 27th.
+        with override_settings(TIME_ZONE="Pacific/Kiritimati"):
+            ReleaseEvent.objects.create(
+                media=self.media, source="tmdb", source_event_id="moved-zone", kind=ReleaseEvent.Kind.RELEASE,
+                episode_number=None, label="극장 개봉", **date_only_fields(release_day),
+            )
+
+        with override_settings(TIME_ZONE="Pacific/Honolulu"):
+            def at(day, hour, minute=0):
+                return timezone.make_aware(datetime.combine(day, time(hour, minute)))
+
+            day_before = release_day - timedelta(days=1)
+            # Settled before the fixed dates below, not before the real today, so the test runs on any date.
+            channel = self.create_discord_channel()
+            self.settle(channel, at=at(day_before, 0))
+            self.assertEqual(dispatch_due_release_notifications(now=at(day_before, 10)).sent_count, 0)
+            self.assertEqual(dispatch_due_release_notifications(now=at(release_day, 10)).sent_count, 1)
+            self.assertIn("오늘", send.call_args.kwargs["body"])
+
+            channel.delete()
+            digest = self.create_discord_channel(delivery_mode=NotificationRule.DeliveryMode.DAILY_DIGEST)
+            self.settle(digest, at=at(day_before, 0))
+            self.assertEqual(dispatch_due_release_notifications(now=at(day_before, 9, 30)).sent_count, 0)
+            self.assertEqual(dispatch_due_release_notifications(now=at(release_day, 9, 30)).sent_count, 1)
+            self.assertIn("극장 개봉", send.call_args.kwargs["body"])
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_a_rule_or_channel_change_holds_back_notifications_that_were_already_due(self, send):
