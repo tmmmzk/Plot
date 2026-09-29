@@ -211,6 +211,11 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             if structure_revision(media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
+        # The dialog opens on the category it expects the title to get. Only the server knows the title's
+        # automatic category (an existing title keeps its stored metadata), so the same value is compared
+        # here and, being no choice of the user's, not stored as one: the title keeps following it.
+        if payload.library_category == (media.library_category or media.media_type):
+            payload = payload.model_copy(update={"library_category": ""})
         entry = create_tracking_entry(request.user, media, payload)
         sync_entry_total(entry)
         create_initial_tv_season(entry, payload, initial_tv_groups)

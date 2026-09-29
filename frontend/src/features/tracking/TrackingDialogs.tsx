@@ -84,7 +84,8 @@ function toPayload(draft: TrackingDraft): TrackingFields {
  * The category goes only when the user changed it from `unchanged`. The field opens on the category the
  * title shows, which may be its automatic one, and the server stores whatever it receives as the user's
  * own choice for every record of the title; sent back untouched, it would stop the title from following
- * a later automatic reclassification.
+ * a later automatic reclassification. Adding a title sends it always and leaves the comparison to the
+ * server, which alone knows the automatic category.
  */
 function savedFields(draft: TrackingDraft, unchanged: string): TrackingFields {
   const { library_category: _category, ...fields } = toPayload(draft);
@@ -272,10 +273,10 @@ export function AddTrackingDialog({
   const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
   const mutation = useMutation({
     mutationFn: () => {
-      const { metadata, library_category: _category, ...providerResult } = result;
-      // The server classifies a new title from its metadata; a category that differs from that, such as
-      // the search tab's for a result it could not classify, is the user's choice and goes along.
-      return addToLibrary({ ...providerResult, ...savedFields(form.draft, metadata.library_category || result.media_type) });
+      // The category always goes: whether it differs from the title's automatic one depends on metadata
+      // the server may already hold for the title, so the server decides.
+      const { metadata: _metadata, ...providerResult } = result;
+      return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => [...(current ?? []), entry]);

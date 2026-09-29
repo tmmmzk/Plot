@@ -124,28 +124,22 @@ test('기록을 추가할 때는 카테고리를 바꿨을 때만 보낸다', as
   }
 });
 
-test('라이브러리에 추가할 때는 서버가 분류할 카테고리와 다를 때만 카테고리를 보낸다', async () => {
-  const searched = {
+test('라이브러리에 추가할 때는 창에 보인 카테고리를 그대로 보내고 비교는 서버에 맡긴다', async () => {
+  // Whether manga is this title's automatic category depends on metadata the server may already hold.
+  const result = {
     provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류된 책', subtitle: '', year: 2026,
     poster_url: '', external_url: '', total: null, raw: {},
+    library_category: 'manga', classification_basis: 'goodsType', metadata: { library_category: 'manga' },
   };
-  const cases = [
-    // Classified by the provider: the server reaches the same category from the metadata.
-    [{ ...searched, library_category: 'manga', classification_basis: 'provider', metadata: { library_category: 'manga' } }, undefined],
-    // Not classified, so the search screen filled in the tab the user searched from.
-    [{ ...searched, library_category: 'manga', classification_basis: 'unknown', metadata: { library_category: '' } }, 'manga'],
-  ];
-  for (const [result, sent] of cases) {
-    const calls = [];
-    const { AddTrackingDialog } = loadDialog({
-      addToLibrary: async (payload) => {
-        calls.push(JSON.parse(JSON.stringify(payload)));
-        return { ...recordedBook, id: 4 };
-      },
-    });
-    await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].library_category, sent);
-    assert.equal(calls[0].title, '분류된 책');
-  }
+  const calls = [];
+  const { AddTrackingDialog } = loadDialog({
+    addToLibrary: async (payload) => {
+      calls.push(JSON.parse(JSON.stringify(payload)));
+      return { ...recordedBook, id: 4 };
+    },
+  });
+  await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].library_category, 'manga');
+  assert.equal(calls[0].title, '분류된 책');
 });
