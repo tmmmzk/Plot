@@ -1,3 +1,4 @@
+from decimal import Decimal
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -40,3 +41,7 @@ class SeedE2ETests(TestCase):
         self.assertEqual(season.parent_entry.status, "in_progress")
         reread = TrackingEntry.objects.get(media__title="나미야 잡화점의 기적", playthrough=1)
         self.assertEqual(reread.repeats, 3)
+        self.assertEqual(
+            list(TrackingEntry.objects.filter(media__title="체르노빌").values_list("repeats", flat=True)), [3, 3],
+        )
+        self.assertEqual(TrackingEntry.objects.get(media__title="젤다의 전설 야생의 숨결").progress, Decimal("12.5"))

@@ -26,14 +26,19 @@ ACCOUNTS = ("reader@e2e.test", "other@e2e.test")
 WORKS = {
     "reader@e2e.test": [
         {"media_type": "movie", "title": "탑건: 매버릭", "total": 1, "records": [{"status": "planned"}]},
-        {"media_type": "tv", "title": "체르노빌", "seasons": [5], "records": [{"status": "in_progress", "progress": 2}]},
+        {
+            "media_type": "tv", "title": "체르노빌", "seasons": [5],
+            "records": [{"status": "in_progress", "progress": 2, "repeats": 3}],
+        },
         {
             "media_type": "tv", "title": "세브란스: 단절", "seasons": [9, 10],
             "records": [{"status": "in_progress", "progress": 3}],
         },
+        {"media_type": "tv", "title": "중증외상센터", "seasons": [8], "records": [{"status": "in_progress", "progress": 1}]},
         {
             "media_type": "book", "title": "나미야 잡화점의 기적", "total": 456,
-            # A repeats value that differs from the playthrough number shows whether a save overwrote it.
+            # A repeats value that differs from the playthrough number (here and on 체르노빌) shows
+            # whether a save overwrote it.
             "records": [
                 {"status": "completed", "progress": 456, "repeats": 3},
                 {"status": "in_progress", "progress": 100},
@@ -43,6 +48,8 @@ WORKS = {
             "media_type": "book", "title": "해리포터와 아즈카반의 죄수", "total": 544,
             "records": [{"status": "in_progress", "progress": 120}],
         },
+        # Played hours, with no total to stop at.
+        {"media_type": "game", "title": "젤다의 전설 야생의 숨결", "records": [{"status": "in_progress", "progress": 12.5}]},
     ],
     "other@e2e.test": [
         {"media_type": "manga", "title": "안녕 에리", "total": 1, "records": [{"status": "completed", "progress": 1}]},
