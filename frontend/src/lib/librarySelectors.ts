@@ -50,6 +50,7 @@ export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: numb
   if (item.status === "completed" && item.media_type === "game" && item.progress > 0) parts.push(formatHours(item.progress));
   if (includeScore && item.score !== null) parts.push(`${item.score}점`); return parts.join(" · ");
 }
-export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
+/** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
+export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga" || mediaType === "comic") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: LibrarySummary) { if (!item.total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(item.progress / item.total * 100, 0), 100); }
 export function sortTrackingEntries(entries: LibraryItem[]) { return [...entries].sort((a, b) => b.playthrough - a.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
