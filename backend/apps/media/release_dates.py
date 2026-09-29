@@ -27,23 +27,22 @@ def _date_only_datetime(value: date) -> datetime:
     )
 
 
-def release_day(event: ReleaseEvent) -> date | None:
-    """The day of a date-only event, or None for a timed one.
+def date_only_fields(day: date) -> dict:
+    """What a date-only event on `day` stores: its day, and 09:00 of it in the server's time zone to sort by."""
+    return {"precision": ReleaseEvent.Precision.DATE, "airs_at": _date_only_datetime(day), "release_date": day}
 
-    Providers save a date-only event at 09:00 of its day in the server's time zone, so that zone is where
-    its day is read back. Every screen, the .ics, and notifications take the day from here.
-    """
-    if event.precision != ReleaseEvent.Precision.DATE:
-        return None
-    return timezone.localtime(event.airs_at, timezone.get_default_timezone()).date()
+
+def release_day(event: ReleaseEvent) -> date | None:
+    """The day of a date-only event, or None for a timed one. Every screen, the .ics, and notifications
+    take the day from here."""
+    return event.release_date
 
 
 def upcoming_release_q(now: datetime) -> Q:
     """Events still ahead: a date-only one for the whole of its day in the server's time zone, and a
     timed one until it airs."""
-    zone = timezone.get_default_timezone()
-    start_of_today = timezone.make_aware(datetime.combine(timezone.localdate(now, zone), time.min), zone)
+    today = timezone.localdate(now, timezone.get_default_timezone())
     return (
-        Q(precision=ReleaseEvent.Precision.DATE, airs_at__gte=start_of_today)
+        Q(precision=ReleaseEvent.Precision.DATE, release_date__gte=today)
         | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=now)
     )

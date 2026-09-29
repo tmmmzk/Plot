@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.core.models import get_user_preferences
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
-from apps.media.release_dates import _date_only_datetime
+from apps.media.release_dates import date_only_fields
 from apps.media.release_providers.metadata import sync_metadata_release_events
 from apps.media.release_store import persist_release_definitions
 from apps.media.structures import store_structure_snapshot
@@ -123,8 +123,10 @@ def seed_schedule(media: MediaItem, episodes: dict[int, datetime | int]) -> None
             "season_number": None,
             "episode_number": number,
             "label": "",
-            "precision": ReleaseEvent.Precision.DATETIME if timed else ReleaseEvent.Precision.DATE,
-            "airs_at": airs if timed else _date_only_datetime(timezone.localdate() + timedelta(days=airs)),
+            **(
+                {"precision": ReleaseEvent.Precision.DATETIME, "airs_at": airs, "release_date": None} if timed
+                else date_only_fields(timezone.localdate() + timedelta(days=airs))
+            ),
         })
     if definitions:
         persist_release_definitions(media, "e2e", definitions, timezone.now())

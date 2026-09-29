@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from ..models import MediaItem, ReleaseEvent
-from ..release_dates import _date_only_datetime
+from ..release_dates import date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import ReleaseDefinition, TMDB_SOURCE, ReleaseScheduleError, ReleaseSyncResult
 
@@ -157,8 +157,7 @@ def _tmdb_movie_events(item: MediaItem, detail: dict[str, Any], locale: str) -> 
             "season_number": None,
             "episode_number": None,
             "label": label,
-            "precision": ReleaseEvent.Precision.DATE,
-            "airs_at": _date_only_datetime(release_date),
+            **date_only_fields(release_date),
         }
     ]
 
@@ -216,8 +215,7 @@ def _tmdb_tv_events(
                 "season_number": episode_season,
                 "episode_number": episode_number,
                 "label": name[:160],
-                "precision": ReleaseEvent.Precision.DATE,
-                "airs_at": _date_only_datetime(air_date),
+                **date_only_fields(air_date),
             }
         )
     return definitions
