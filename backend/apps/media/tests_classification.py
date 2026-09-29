@@ -41,6 +41,66 @@ class ClassificationTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get("/api/media/library").json()[0]["library_category"], "manga")
 
+    def test_a_title_saved_without_a_category_keeps_following_its_automatic_one(self):
+        payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book",
+                   "title": "재분류될 책", "raw": {"goodsType": "만화", "pages": 180}}
+        added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        self.assertEqual(added["library_category"], "manga")
+        self.assertNotEqual(added["classification_basis"], "user")
+        # A save that leaves the category out, as the record form does when it was not changed.
+        response = self.client.patch(f'/api/media/library/{added["id"]}', json.dumps({"score": 8}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(TrackingEntry.objects.get(pk=added["id"]).library_category, "")
+
+        media = MediaItem.objects.get(pk=added["media_id"])
+        media.metadata = {**media.metadata, "raw": {"pages": 180}}
+        media.save()
+        self.assertEqual(self.client.get(f'/api/media/library/{added["id"]}').json()["library_category"], "book")
+
+    def test_adding_with_the_automatic_category_stores_no_choice_but_another_category_is_kept(self):
+        def add(provider_id, raw, category):
+            payload = {"provider_key": "yes24", "provider_id": provider_id, "media_type": "book", "title": "추가할 책",
+                       "raw": raw, "library_category": category}
+            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, 200, response.content)
+            item = response.json()
+            return item, TrackingEntry.objects.get(pk=item["id"]).library_category
+
+        # The dialog's default, the same as what the server classifies from the metadata.
+        item, stored = add("70101", {"goodsType": "만화"}, "manga")
+        self.assertEqual((item["library_category"], stored), ("manga", ""))
+        # A tab the user searched from for a result that could not be classified.
+        item, stored = add("70102", {}, "manga")
+        self.assertEqual((item["library_category"], stored), ("manga", "manga"))
+
+    def test_adding_again_with_the_automatic_category_drops_an_earlier_choice_instead_of_passing_it_on(self):
+        media = MediaItem.objects.create(media_type="book", title="다시 담는 책", primary_provider="yes24", primary_provider_id="70301",
+                                         metadata={"raw": {"goodsType": "도서"}})
+        earlier = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
+        # A second add dialog, opened before the first add pinned manga, still shows the automatic book.
+        payload = {"provider_key": "yes24", "provider_id": "70301", "media_type": "book", "title": "다시 담는 책",
+                   "raw": {"goodsType": "도서"}, "library_category": "book"}
+        response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["library_category"], "book")
+        self.assertEqual(
+            list(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), ["", ""],
+        )
+        earlier.refresh_from_db()
+        self.assertEqual(earlier.library_category, "")
+
+    def test_adding_a_title_someone_added_before_compares_with_its_stored_classification(self):
+        media = MediaItem.objects.create(media_type="book", title="이미 있는 책", primary_provider="yes24", primary_provider_id="70201",
+                                         metadata={"raw": {"goodsType": "도서"}})
+        TrackingEntry.objects.create(user=self.other, media=media)
+        self.assertEqual(MediaItem.objects.get(pk=media.pk).library_category or media.media_type, "book")
+        # The new search result says manga, so the dialog showed manga; the server keeps the stored metadata.
+        payload = {"provider_key": "yes24", "provider_id": "70201", "media_type": "book", "title": "이미 있는 책",
+                   "raw": {"goodsType": "만화"}, "library_category": "manga"}
+        item = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        self.assertEqual(item["library_category"], "manga")
+        self.assertEqual(TrackingEntry.objects.get(pk=item["id"]).library_category, "manga")
+
     def test_tmdb_animation_still_uses_tv_and_episode_progress(self):
         media = MediaItem.objects.create(media_type="tv", title="애니", primary_provider="tmdb", primary_provider_id="1429",
                                          metadata={"raw": {"genres": [{"id": 16}], "number_of_episodes": 87}})

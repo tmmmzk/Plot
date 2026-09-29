@@ -8,13 +8,13 @@ const { loadSource } = require('./load-source.cjs');
 
 const keys = loadSource('src/lib/queryKeys.ts');
 
-function loadDialog(updateLibraryItem) {
+function loadDialog(library) {
   const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
   return loadSource('src/features/tracking/TrackingDialogs.tsx', {}, {
     react: React,
     'react/jsx-runtime': jsxRuntime,
     '@tanstack/react-query': require('@tanstack/react-query'),
-    '../../api/library': { updateLibraryItem },
+    '../../api/library': typeof library === 'function' ? { updateLibraryItem: library } : library,
     '../../components/dialog/DialogFrame': { DialogFrame: passthrough },
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
@@ -59,9 +59,87 @@ test('기록 창에서 점수만 바꿔 저장하면 API에 회차 값이 가지
     assert.equal(calls.length, 1);
     assert.equal(calls[0].id, 1);
     assert.equal('repeats' in calls[0].patch, false);
+    // The category it opened with is not the user's choice either, so it stays out as well.
+    assert.equal('library_category' in calls[0].patch, false);
     assert.equal(calls[0].patch.score, 9.5);
   } finally {
     await act(async () => renderer.unmount());
     client.clear();
   }
+});
+
+const preferences = { locale: 'ko-KR', set_finished_on_complete: true, set_started_on_progress: true };
+const recordedBook = {
+  id: 2, media_id: 2, title: '다시 읽은 책', media_type: 'book', library_category: 'book',
+  season_number: null, status: 'completed', progress: 300, total: 300, score: null, progress_unit: 'page',
+  repeats: 1, playthrough: 1, started_on: null, finished_on: null, started_on_unknown: false, finished_on_unknown: false, notes: '',
+};
+
+async function renderAndSubmit(element, change) {
+  const client = new QueryClient();
+  let renderer;
+  await act(async () => {
+    renderer = create(React.createElement(QueryClientProvider, { client }, element));
+  });
+  try {
+    if (change) await act(async () => change(renderer.root));
+    await act(async () => renderer.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  } finally {
+    await act(async () => renderer.unmount());
+    client.clear();
+  }
+}
+
+const chooseCategory = (value) => (root) => root.findAllByType('select')[0].props.onChange({ target: { value } });
+
+test('기록 창에서 카테고리를 바꿔 저장하면 바꾼 카테고리를 보낸다', async () => {
+  const calls = [];
+  const { TrackingEditDialog } = loadDialog(async (id, patch) => {
+    calls.push(JSON.parse(JSON.stringify(patch)));
+    return { ...recordedBook, ...patch };
+  });
+  await renderAndSubmit(
+    React.createElement(TrackingEditDialog, { entry: recordedBook, onClose() {}, onDeleted() {}, preferences }),
+    chooseCategory('manga'),
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].library_category, 'manga');
+});
+
+test('기록을 추가할 때는 카테고리를 바꿨을 때만 보낸다', async () => {
+  for (const [chosen, sent] of [[null, undefined], ['manga', 'manga']]) {
+    const calls = [];
+    const { TrackingEditDialog } = loadDialog({
+      createLibraryTracking: async (id, payload) => {
+        calls.push(JSON.parse(JSON.stringify(payload)));
+        return { ...recordedBook, id: 3, playthrough: 2 };
+      },
+    });
+    await renderAndSubmit(
+      React.createElement(TrackingEditDialog, { createNew: true, entry: recordedBook, onClose() {}, onDeleted() {}, preferences }),
+      chosen && chooseCategory(chosen),
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].library_category, sent);
+  }
+});
+
+test('라이브러리에 추가할 때는 창에 보인 카테고리를 그대로 보내고 비교는 서버에 맡긴다', async () => {
+  // Whether manga is this title's automatic category depends on metadata the server may already hold.
+  const result = {
+    provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류된 책', subtitle: '', year: 2026,
+    poster_url: '', external_url: '', total: null, raw: {},
+    library_category: 'manga', classification_basis: 'goodsType', metadata: { library_category: 'manga' },
+  };
+  const calls = [];
+  const { AddTrackingDialog } = loadDialog({
+    addToLibrary: async (payload) => {
+      calls.push(JSON.parse(JSON.stringify(payload)));
+      return { ...recordedBook, id: 4 };
+    },
+  });
+  await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].library_category, 'manga');
+  assert.equal(calls[0].title, '분류된 책');
 });

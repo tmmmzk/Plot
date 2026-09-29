@@ -81,7 +81,7 @@ export function LibraryRecordsSection({
           isGame ? (
             <article className="recordCard gameRecordCard" key={entry.id}>
               <button
-                aria-label="플레이 기록 수정"
+                aria-label={`${label} 수정`}
                 className="recordCardEditTarget"
                 onClick={() => onEdit(entry)}
                 type="button"
@@ -117,7 +117,7 @@ export function LibraryRecordsSection({
           ) : (
             <article className="recordCard" key={entry.id}>
               <button
-                aria-label="시청 기록 수정"
+                aria-label={`${label} 수정`}
                 className="recordCardEditTarget"
                 onClick={() => onEdit(entry)}
                 type="button"

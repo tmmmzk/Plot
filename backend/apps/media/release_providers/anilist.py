@@ -150,7 +150,7 @@ def fetch_anilist_airing_schedules(provider_ids: list[int]) -> dict[int, dict[st
         return {}
     provider = ProviderConfig.objects.filter(provider_key=ANILIST_SOURCE, enabled=True).first()
     if provider is None:
-        raise ReleaseScheduleError("AniList 제공자가 비활성화되어 있습니다")
+        raise ReleaseScheduleError("AniList 제공자가 비활성화되어 있습니다", blocked_sources={ANILIST_SOURCE})
 
     schedules = {provider_id: {"episodes": None, "nodes": []} for provider_id in provider_ids}
     airing_page = 1

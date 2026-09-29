@@ -31,6 +31,34 @@ updates:
           - minor
           - patch
 
+  # The browser tests. @playwright/test must stay on the same version as the image in e2e/Dockerfile;
+  # the Dockerfile fetches the matching browser when they drift, so a lone bump still runs.
+  - package-ecosystem: npm
+    target-branch: develop
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:10"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 1
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+    cooldown:
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      e2e-non-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: pip
     target-branch: develop
     directory: /backend
@@ -95,6 +123,7 @@ updates:
     directories:
       - /backend
       - /frontend
+      - /e2e
       - /.github/workflows
     schedule:
       interval: weekly

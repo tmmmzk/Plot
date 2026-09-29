@@ -1,0 +1,106 @@
+# A throwaway stack for the browser tests. It shares no project name, volume, or .env with the real
+# one, and ./run.sh removes it with its volumes after every run. The backend, database, and Redis sit
+# on an internal network with no route out, so no provider can be called even by mistake.
+name: plot-e2e
+
+x-backend-environment: &backend-environment
+  DJANGO_SECRET_KEY: e2e-only-secret-key-not-used-anywhere-else-0000000000
+  PLOT_CREDENTIAL_SECRET: e2e-only-credential-secret-not-used-anywhere-else
+  DJANGO_ALLOWED_HOSTS: frontend,localhost,127.0.0.1
+  DJANGO_CSRF_TRUSTED_ORIGINS: http://frontend,http://localhost:18080,http://127.0.0.1:18080
+  POSTGRES_DB: plot
+  POSTGRES_USER: plot
+  POSTGRES_PASSWORD: e2e-only-database-password
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  REDIS_URL: redis://redis:6379/0
+  PLOT_TRUSTED_PROXY_HOPS: 1
+  PLOT_E2E: "true"
+  PLOT_E2E_PASSWORD: ${PLOT_E2E_PASSWORD:-e2e-only-account-password}
+  TZ: Asia/Seoul
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: plot
+      POSTGRES_USER: plot
+      POSTGRES_PASSWORD: e2e-only-database-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plot -d plot"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    image: plot-backend:e2e
+    build:
+      context: ../backend
+      args:
+        APP_VERSION: e2e
+    environment: *backend-environment
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  frontend:
+    image: plot-frontend:e2e
+    build:
+      context: ../frontend
+      args:
+        APP_VERSION: e2e
+    depends_on:
+      backend:
+        condition: service_healthy
+    # The only service on both networks: the browser reaches it, and it reaches the backend.
+    networks: [app, edge]
+    # Published on the host for debugging a run (npx playwright test --ui against it).
+    ports:
+      - "127.0.0.1:18080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  runner:
+    image: plot-e2e-runner
+    build: .
+    profiles: [runner]
+    environment:
+      PLOT_E2E_BASE_URL: http://frontend
+      PLOT_E2E_PASSWORD: ${PLOT_E2E_PASSWORD:-e2e-only-account-password}
+      PLOT_E2E_AUTH_DIR: /tmp/auth
+      CI: ${CI:-}
+      HOME: /tmp
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    volumes:
+      - ./artifacts:/e2e/artifacts
+    networks: [edge]
+    ipc: host
+
+networks:
+  app:
+    internal: true
+  edge:

@@ -9,7 +9,7 @@
 
 ## 서버 상태와 모듈 경계
 
-테스트는 검증 대상에 따라 구분한다. `detail-models`, `season-overview`, `media-metadata`는 순수 함수 검증이고, `notification-settings`, `tracking-cache`는 React·QueryClient를 사용하는 상태 통합 검증을 포함한다. `module-boundaries`는 정적 경계 검사다. 혼합 파일의 순수 함수 테스트는 그대로 유지하며, 실제 DOM의 포커스·레이아웃 확인은 브라우저 검증으로 별도 수행한다. 이 구분을 위해 테스트 폴더나 실행 도구를 추가하지 않는다.
+테스트는 검증 대상에 따라 구분한다. `detail-models`, `season-overview`, `media-metadata`는 순수 함수 검증이고, `notification-settings`, `tracking-cache`는 React·QueryClient를 사용하는 상태 통합 검증을 포함한다. `module-boundaries`는 정적 경계 검사다. 혼합 파일의 순수 함수 테스트는 그대로 유지한다. 실제 DOM의 포커스, 화면 이동, 캐시 반영처럼 실제 브라우저와 백엔드가 있어야 하는 흐름은 [브라우저 흐름 테스트](../e2e/README.md)(Playwright)가 맡는다.
 
 - React Query 키는 `src/lib/queryKeys.ts`에서 정의한다. 화면에서 배열 키를 직접 만들지 않는다.
 - 전체 기본 캐시 시간은 `src/main.tsx`, 미디어 캐시 시간은 `src/lib/cache.ts`에서 관리한다. 기능별 `staleTime`과 `gcTime`은 공개 공유 목록처럼 재검증 정책이 다르거나, 제공자 응답처럼 유효 시간이 명확한 경우에만 해당 query 가까이에 둔다.

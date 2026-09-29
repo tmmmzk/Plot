@@ -255,18 +255,16 @@ def set_notification_enabled(request, channel_id: int, payload: NotificationEnab
                 raise HttpError(404, "알림 규칙을 찾을 수 없습니다")
         if payload.rule_patch is not None and rule is None:
             raise HttpError(400, "수정할 알림 규칙을 선택해 주세요")
-        channel.enabled = payload.enabled
-        channel.save(update_fields=["enabled", "updated_at"])
+        if channel.enabled != payload.enabled:
+            channel.enabled = payload.enabled
+            channel.save(update_fields=["enabled", "updated_at"])
         if rule is not None:
             values = payload.rule_patch.dict(exclude_unset=True) if payload.rule_patch is not None else {}
             if "channel_id" in values and values["channel_id"] != channel.id:
                 raise HttpError(400, "알림 규칙의 채널은 함께 변경할 수 없습니다")
             values.pop("channel_id", None)
             values["enabled"] = payload.enabled
-            update_fields, excluded_ids = _apply_rule_values(rule, values, user=request.user)
-            rule.save(update_fields=[*dict.fromkeys(update_fields), "updated_at"])
-            if excluded_ids is not None:
-                rule.excluded_media.set(excluded_ids)
+            _update_rule(rule, values, user=request.user)
         return {"channel": channel_payload(channel), "rule": rule_payload(rule) if rule else None}
 
 
@@ -335,14 +333,18 @@ def update_notification_channel(request, channel_id: int, payload: NotificationC
     channel = user_channel(request, channel_id)
     payload_data = payload.dict(exclude_unset=True)
     update_fields: list[str] = []
+    # Only real changes are stored, so saving the same settings leaves `updated_at` (see delivery) alone.
     if "name" in payload_data:
-        channel.name = _name(payload_data["name"], label="알림 채널 이름")
-        update_fields.append("name")
+        name = _name(payload_data["name"], label="알림 채널 이름")
+        if name != channel.name:
+            channel.name = name
+            update_fields.append("name")
     if "enabled" in payload_data:
         if not isinstance(payload_data["enabled"], bool):
             raise HttpError(400, "알림 채널 활성화 값이 올바르지 않습니다")
-        channel.enabled = payload_data["enabled"]
-        update_fields.append("enabled")
+        if payload_data["enabled"] != channel.enabled:
+            channel.enabled = payload_data["enabled"]
+            update_fields.append("enabled")
 
     provider = _provider(payload_data.get("provider", channel.provider))
     config_changed = "config" in payload_data or provider != channel.provider
@@ -358,6 +360,9 @@ def update_notification_channel(request, channel_id: int, payload: NotificationC
             )
         except NotificationConfigurationError as exc:
             raise HttpError(400, str(exc)) from exc
+        # The stored config is encrypted afresh on every save, so compare what it decrypts to.
+        config_changed = provider != channel.provider or config != current_config
+    if config_changed:
         channel.provider = provider
         channel.destination_label = destination_label
         channel.set_config(config)
@@ -402,7 +407,8 @@ def test_notification_channel(request, channel_id: int):
     channel.last_tested_at = timezone.now()
     channel.last_test_success = success
     channel.last_error = "" if success else (error or "알림을 전송하지 못했습니다")[:255]
-    channel.save(update_fields=["last_tested_at", "last_test_success", "last_error", "updated_at"])
+    # A test is not a settings change, so it must not hold back notifications that are already due.
+    channel.save(update_fields=["last_tested_at", "last_test_success", "last_error"])
     if not success:
         raise HttpError(502, channel.last_error)
     return channel_payload(channel)
@@ -470,6 +476,27 @@ def _apply_rule_values(rule: NotificationRule, values: dict[str, Any], *, user) 
     return update_fields, excluded_ids
 
 
+def _update_rule(rule: NotificationRule, values: dict[str, Any], *, user) -> None:
+    """Apply `values` to a saved rule and store only what actually changed.
+
+    `updated_at` moves only on a real change: delivery holds back notifications that were already due
+    before it, so saving the same settings again must not hold any back.
+    """
+    before = {field.attname: getattr(rule, field.attname) for field in rule._meta.concrete_fields}
+    excluded_before = set(rule.excluded_media.values_list("id", flat=True))
+    update_fields, excluded_ids = _apply_rule_values(rule, values, user=user)
+    changed = [
+        name for name in dict.fromkeys(update_fields)
+        if getattr(rule, rule._meta.get_field(name).attname) != before[rule._meta.get_field(name).attname]
+    ]
+    # Changing only the excluded works is still a change that can widen what the rule sends.
+    excluded_changed = excluded_ids is not None and set(excluded_ids) != excluded_before
+    if changed or excluded_changed:
+        rule.save(update_fields=[*changed, "updated_at"])
+    if excluded_changed:
+        rule.excluded_media.set(excluded_ids)
+
+
 @router.post("/rules", response=NotificationRuleOut, auth=django_auth)
 def create_notification_rule(request, payload: NotificationRuleCreateIn):
     require_csrf(request)
@@ -491,13 +518,8 @@ def create_notification_rule(request, payload: NotificationRuleCreateIn):
 def update_notification_rule(request, rule_id: int, payload: NotificationRulePatchIn):
     require_csrf(request)
     rule = user_rule(request, rule_id)
-    values = payload.dict(exclude_unset=True)
-    update_fields, excluded_ids = _apply_rule_values(rule, values, user=request.user)
     with transaction.atomic():
-        if update_fields:
-            rule.save(update_fields=[*dict.fromkeys(update_fields), "updated_at"])
-        if excluded_ids is not None:
-            rule.excluded_media.set(excluded_ids)
+        _update_rule(rule, payload.dict(exclude_unset=True), user=request.user)
     return rule_payload(rule)
 
 

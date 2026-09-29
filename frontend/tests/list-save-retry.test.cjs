@@ -38,6 +38,8 @@ test('리스트 화면은 공백이 정리된 응답을 받아도 표지만 재�
         throw new Error('표지 실패');
       },
     },
+    '../../components/dialog/DialogPresence': { DialogPresence: 'DialogPresence' },
+    './ListViews': { ListDetailView: 'ListDetailView', ListIndexView: 'ListIndexView' },
   });
   let renderer;
   await act(async () => { renderer = create(React.createElement(ListsScreen, { library: [], preferences: {} })); });

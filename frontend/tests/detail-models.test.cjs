@@ -62,3 +62,13 @@ test('카탈로그 표시 모델은 검색 초기 데이터와 상세 응답을 
   assert.equal(model.enrichedResult.raw.search, true);
   assert.equal(model.enrichedResult.raw.detail, true);
 });
+
+test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {
+  const named = Object.fromEntries(['movie', 'tv', 'anime', 'book', 'manga', 'comic', 'game', 'boardgame']
+    .map((type) => [type, selectors.getRecordSectionLabel(type)]));
+  assert.deepEqual(named, {
+    movie: '시청 기록', tv: '시청 기록', anime: '시청 기록',
+    book: '독서 기록', manga: '독서 기록', comic: '독서 기록',
+    game: '플레이 기록', boardgame: '플레이 기록',
+  });
+});
