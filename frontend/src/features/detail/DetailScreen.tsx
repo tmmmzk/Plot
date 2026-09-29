@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getRecordSectionLabel, sortTrackingEntries } from "../../lib/librarySelectors";
 import { getStatusLabel, isRefreshableProvider, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
@@ -312,12 +312,7 @@ export function DetailScreen({
 }
 
 function StatusControls({ entry, onEdit }: { entry: LibraryItem; onEdit: () => void }) {
-  const label =
-    entry.media_type === "game" || entry.media_type === "boardgame"
-      ? "최근 플레이 기록 수정"
-      : entry.media_type === "book"
-        ? "최근 독서 기록 수정"
-        : "최근 시청 기록 수정";
+  const label = `최근 ${getRecordSectionLabel(entry.media_type)} 수정`;
   return (
     <button aria-label={label} className={`heroStatus status-${entry.status}`} onClick={onEdit} type="button">
       {getStatusLabel(entry.status)}
