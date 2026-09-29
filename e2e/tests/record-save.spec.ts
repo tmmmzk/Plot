@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { works } from "./data";
 
 test("a saved record shows on the detail and library screens that were already loaded", async ({ page, api }) => {
-  const entry = await api.resetEntry(works.editable, { status: "planned", score: null });
+  const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
 
   // Load both screens first, so their data is cached and still fresh (30 seconds) when the record
   // changes. Opening them only after saving would pass even if the cache were never invalidated.

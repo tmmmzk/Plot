@@ -3,7 +3,7 @@ import { detailPath } from "./api";
 import { works } from "./data";
 
 test("closing a changed record asks first, keeps the edit on cancel, and returns focus after closing", async ({ page, api }) => {
-  const entry = await api.resetEntry(works.editable, { status: "planned", score: null });
+  const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
   await page.goto(detailPath(entry));
 
   const opener = page.getByRole("button", { name: "최근 시청 기록 수정" });
@@ -27,7 +27,7 @@ test("closing a changed record asks first, keeps the edit on cancel, and returns
 });
 
 test("closing an unchanged record does not ask", async ({ page, api }) => {
-  const entry = await api.resetEntry(works.editable, { status: "planned", score: null });
+  const entry = await api.resetEntry(await api.entry(works.editable), { status: "planned", score: null });
   await page.goto(detailPath(entry));
 
   const opener = page.getByRole("button", { name: "최근 시청 기록 수정" });
