@@ -1,17 +1,29 @@
 import { expect, test } from "./fixtures";
 import { works } from "./data";
+import type { PlotApi } from "./api";
 import type { Page } from "@playwright/test";
 
 // Every view of a release must agree on its day: the month grid, the list, the downloaded .ics, and
 // the next-release line on cards and the detail screen. The server runs in Seoul. A date-only release
 // keeps its day in any browser, while a timed one falls on the browser's own day.
 
-/** The day `days` after today in Seoul, as YYYY-MM-DD. The seed counts date-only episodes from it too. */
-function seoulDay(days: number) {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const day = new Date(`${today}T00:00:00Z`);
+/** YYYY-MM-DD `days` after the day `from` (YYYY-MM-DD). */
+function addDays(from: string, days: number) {
+  const day = new Date(`${from}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
+}
+
+/**
+ * Episode 12's day. The seed puts it three days after the day the stack was seeded, so the tests read
+ * it back instead of counting from today, which may have moved on since.
+ */
+async function nextEpisodeDay(api: PlotApi) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  const events = await api.releaseEvents(addDays(today, -7), addDays(today, 14));
+  const episode = events.find((event) => event.title === works.airing && event.episode_number === 12);
+  if (!episode?.release_date) throw new Error("Episode 12 is not within a week of today; reseed the stack");
+  return episode.release_date;
 }
 
 /** One day of the month grid as the desktop layout shows it. */
@@ -95,8 +107,10 @@ for (const browser of browsers) {
   });
 }
 
-test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page }) => {
-  const day = seoulDay(3);
+test("the next episode has the same day on its card, its detail screen, and the calendar", async ({ page, api }) => {
+  const day = await nextEpisodeDay(api);
+  // The browser's clock stands on the day the stack was seeded, so the card counts three days to it.
+  await page.clock.setFixedTime(new Date(`${addDays(day, -3)}T12:00:00+09:00`));
   await page.goto("/");
   const card = page.getByRole("region", { name: "진행 중" })
     .getByRole("button", { name: new RegExp(`^${works.airing}: .*, 다음 일정 에피소드 12 · 3일 후$`) });
@@ -115,13 +129,27 @@ test("the next episode has the same day on its card, its detail screen, and the 
   await expect(gridDay(page, day).getByRole("button", { name: `${works.airing} · 에피소드 12` })).toBeVisible();
 });
 
-test("pausing a work takes its episodes off the calendar", async ({ page, api }) => {
-  const day = seoulDay(3);
+test("pausing a work from its record takes its episodes off the calendar already loaded", async ({ page, api }) => {
+  const day = await nextEpisodeDay(api);
   await page.goto(`/calendar?month=${day.slice(0, 7)}&view=list`);
-  await expect(page.getByRole("button", { name: new RegExp(`^${works.airing} 에피소드 12`) })).toBeVisible();
+  const episode = page.getByRole("button", { name: new RegExp(`^${works.airing} 에피소드 12`) });
+  await expect(episode).toBeVisible();
+  // A reload would refill every cache and hide a calendar that was never refreshed, so mark the document.
+  await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
 
-  await api.resetEntry(await api.entry(works.airing), { status: "paused" });
-  await page.reload();
+  await episode.click();
+  await expect(page.getByRole("heading", { name: works.airing, level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
+  const dialog = page.getByRole("dialog", { name: "기록 편집" });
+  await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "중단" });
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === "PATCH" && /\/api\/media\/library\/\d+$/.test(response.url()));
+  await dialog.getByRole("button", { name: "저장" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(dialog).toBeHidden();
+
+  await page.goBack();
   await expect(page.getByText("이 달에 등록된 일정이 없습니다.")).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(`^${works.airing}`) })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
