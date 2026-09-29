@@ -57,6 +57,17 @@ class ICalendarTests(TestCase):
         self.assertEqual(len(self.parsed(zone="Asia/Seoul")[1]), 0)
         self.assertEqual(self.parsed(zone="America/Los_Angeles")[1][0].decoded("dtstart"), self.event.airs_at)
 
+    def test_an_episode_moved_across_the_months_edge_shows_only_on_its_new_day(self):
+        # A newer row for the same episode, as when a provider replaces its ID, moves it to March 1.
+        moved = ReleaseEvent.objects.create(
+            media=self.media, source="anilist", source_event_id="123:3:new", kind="episode",
+            season_number=1, episode_number=3, **date_only_fields(date(2028, 3, 1)),
+        )
+        self.assertGreater(moved.updated_at, self.event.updated_at)
+        self.assertEqual(self.parsed()[1], [])
+        march = self.parsed(start=date(2028, 3, 1), end=date(2028, 4, 1))[1]
+        self.assertEqual([event.decoded("dtstart") for event in march], [date(2028, 3, 1)])
+
     def test_date_only_day_stays_when_the_server_time_zone_changes(self):
         # Saved in Kiritimati (UTC+14) and read after the server moved to Honolulu (UTC-10): the stored
         # time is 09:00 in both, a day apart, so only the stored day can tell which day it was.

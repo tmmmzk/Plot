@@ -53,15 +53,20 @@ def _description(event: ReleaseEvent) -> str:
 def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[ReleaseEvent]:
     if not entries:
         return []
-    # Date-only rows are chosen by their day. Timed rows come from a window wide enough for an IANA zone
-    # on either side of the date line, and are kept by their day in `zone`.
+    # Candidates reach a couple of days past the range: a timed row may fall inside it in any IANA zone,
+    # and a duplicate row of an episode that moved across the range's edge must meet its newer row in
+    # deduplication before the range is applied, or the stale one would show.
     start_padding = min(2, (start - date.min).days)
     end_padding = min(2, (date.max - end).days)
-    start_utc = datetime.combine(start - timedelta(days=start_padding), time.min, UTC)
-    end_utc = datetime.combine(end + timedelta(days=end_padding), time.min, UTC)
+    first_day = start - timedelta(days=start_padding)
+    last_day = end + timedelta(days=end_padding)
     candidates = ReleaseEvent.objects.filter(
-        Q(precision=ReleaseEvent.Precision.DATE, release_date__gte=start, release_date__lt=end)
-        | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=start_utc, airs_at__lt=end_utc),
+        Q(precision=ReleaseEvent.Precision.DATE, release_date__gte=first_day, release_date__lt=last_day)
+        | Q(
+            precision=ReleaseEvent.Precision.DATETIME,
+            airs_at__gte=datetime.combine(first_day, time.min, UTC),
+            airs_at__lt=datetime.combine(last_day, time.min, UTC),
+        ),
         media_id__in=entries,
     ).select_related("media")
     selected = _deduplicate_release_events(list(candidates))
