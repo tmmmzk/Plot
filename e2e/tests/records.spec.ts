@@ -134,3 +134,32 @@ test.describe("adding a playthrough", () => {
     expect((await api.entry(works.seasons, { season: 1 })).playthrough).toBe(2);
   });
 });
+
+test("deleting a TV playthrough takes its season along and leaves the earlier one on every screen", async ({ page, api }) => {
+  await api.keepPlaythroughs(works.deletable, 1);
+  const added = await api.addSeasonPlaythrough(works.deletable, 1);
+  expect(added.playthrough).toBe(2);
+
+  // Load the TV series screen first, so a stale cache would still show the deleted playthrough.
+  await page.goto("/tv/series");
+  const card = (summary: string) => page.getByRole("button", { name: `${works.deletable} · 시즌 1${summary}`, exact: true });
+  await expect(card("")).toBeVisible();
+  await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
+  await card("").click();
+  await expect(page.getByRole("heading", { name: `${works.deletable} · 시즌 1`, level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
+  const dialog = page.getByRole("dialog", { name: "기록 편집" });
+  await dialog.getByRole("button", { name: "기록 삭제" }).click();
+  const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
+  await page.getByRole("alertdialog").getByRole("button", { name: /삭제/ }).click();
+  expect((await deleted).status()).toBe(200);
+
+  const left = await api.entries(works.deletable);
+  expect(left.map((entry) => `${entry.season_number === null ? "work" : `season ${entry.season_number}`} #${entry.playthrough}`).sort())
+    .toEqual(["season 1 #1", "work #1"]);
+  await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
+  await expect(card(": 에피소드 1 / 8")).toBeVisible();
+  await expect(card("")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
+});

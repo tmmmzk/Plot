@@ -15,11 +15,13 @@ export type Entry = {
   playthrough: number;
   season_number: number | null;
   parent_entry_id: number | null;
+  started_on: string | null;
+  finished_on: string | null;
 };
 
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
-type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score">>;
+type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "finished_on">>;
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();
@@ -77,6 +79,17 @@ export class PlotApi {
     const updated = (await this.all()).find((item) => item.id === entry.id);
     if (!updated) throw new Error(`Record ${entry.id} disappeared while it was reset`);
     return updated;
+  }
+
+  /** Records another playthrough of a TV season the way the season screen does. */
+  async addSeasonPlaythrough(title: string, season: number) {
+    const parent = await this.entry(title);
+    const response = await this.request.post(`/api/media/library/${parent.id}/seasons/${season}/trackings`, {
+      data: { status: "planned" },
+      headers: { "X-CSRFToken": await csrfToken(this.request) }
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    return this.entry(title);
   }
 
   /** Deletes the work's playthroughs a test added (a TV one takes its season along), keeping the seeded ones. */
