@@ -272,7 +272,9 @@ git push origin v1.0.0
 
 ## 서드파티 고지
 
-사용 중인 라이브러리와 폰트의 저작권·라이선스 고지는 앱의 `설정 > 정보`와 다음 파일에서 확인할 수 있습니다.
+폰트의 저작권·라이선스 고지는 앱의 `설정 > 정보`에서 확인할 수 있습니다.
 
-- [백엔드 서드파티 고지](backend/licenses/THIRD-PARTY-NOTICES.txt)
-- [프론트엔드 서드파티 고지](frontend/public/licenses/THIRD-PARTY-NOTICES.txt)
+라이브러리 고지는 이미지를 빌드할 때 그때의 의존성에서 생성해 이미지에 넣습니다. 저장소에는 두지 않습니다.
+
+- 프론트엔드: 배포된 앱의 `/licenses/THIRD-PARTY-NOTICES.txt`. 소스에서 만들려면 `frontend`에서 `npm run licenses`
+- 백엔드: 백엔드 이미지의 `/app/licenses/THIRD-PARTY-NOTICES.txt`. 생성 스크립트는 `backend/scripts/generate-third-party-notices.py`
