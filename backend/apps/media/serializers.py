@@ -15,6 +15,7 @@ from apps.media.models import (
     TrackingEntry,
     TrackingEvent,
 )
+from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking import activity_value, first_int
 from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
@@ -38,9 +39,9 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
         return None
 
     events = ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id=entry.media_id,
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
     )
     if entry.season_number is not None:
         events = events.filter(season_number=entry.season_number)
@@ -56,6 +57,7 @@ def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
         "episode_number": event.episode_number,
         "precision": event.precision,
         "airs_at": event.airs_at,
+        "release_date": release_day(event),
     }
 
 
@@ -76,9 +78,9 @@ def next_release_payload_map(
 
     first_by_media: dict[int, ReleaseEvent] = {}
     events = ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id__in={entry.media_id for entry in eligible},
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
     ).order_by("airs_at", "id")
     for event in events:
         first_by_media.setdefault(event.media_id, event)

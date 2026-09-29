@@ -85,6 +85,8 @@ class NextReleaseOut(Schema):
     episode_number: int
     precision: str
     airs_at: datetime
+    # The day of a date-only release; null for a timed one, whose day depends on the viewer's time zone.
+    release_date: date | None = None
 
 
 class LibraryItemOut(Schema):

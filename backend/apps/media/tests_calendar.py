@@ -225,6 +225,35 @@ class ReleaseCalendarTests(TestCase):
             self.assertEqual(by_id[planned.id]["next_release"]["episode_number"], 5)
             self.assertIsNone(by_id[paused.id]["next_release"])
 
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    @patch("apps.media.metadata.enrich_media_for_detail")
+    def test_date_only_episode_stays_next_for_the_whole_of_its_day(self, enrich_detail):
+        self.media.metadata = {"raw": {"status": "RELEASING"}}
+        self.media.save(update_fields=["metadata"])
+        schedule = [
+            (6, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 9, 29))),
+            (7, ReleaseEvent.Precision.DATETIME, datetime(2026, 9, 30, 12, 0, tzinfo=UTC)),
+            (8, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 9, 30))),
+            (9, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 10, 7))),
+        ]
+        for number, precision, airs_at in schedule:
+            ReleaseEvent.objects.create(
+                media=self.media, source="tmdb", source_event_id=f"episode-{number}",
+                episode_number=number, precision=precision, airs_at=airs_at,
+            )
+        self.client.force_login(self.user)
+
+        # 22:00 in Seoul on the 30th: episode 7 has aired, but episode 8 airs today and is still next.
+        with patch("django.utils.timezone.now", return_value=datetime(2026, 9, 30, 13, 0, tzinfo=UTC)):
+            detail = self.client.get(f"/api/media/library/{self.entry.id}").json()["next_release"]
+            library = self.client.get("/api/media/library").json()
+        summary = next(item for item in library if item["id"] == self.entry.id)["next_release"]
+        for next_release in (detail, summary):
+            self.assertEqual(
+                (next_release["episode_number"], next_release["precision"], next_release["release_date"]),
+                (8, "date", "2026-09-30"),
+            )
+
     @patch("apps.media.release_providers.anilist.client")
     def test_fetch_anilist_schedule_reads_nested_pages(self, provider_client):
         ProviderConfig.objects.update_or_create(

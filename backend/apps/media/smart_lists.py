@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
+from .release_dates import upcoming_release_q
 from .tracking_state import MAX_REPEATS
 
 MAX_SMART_LIST_ITEMS = 500
@@ -32,10 +33,11 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
 PRESENCE_FIELDS: dict[str, Callable[[], Q]] = {
     "has_score": lambda: Q(score__isnull=False),
     "has_notes": lambda: ~Q(notes=""),
-    # Same test as the next-release line on library cards: any event still ahead of now.
+    # Same test as the next-release line on library cards: any event still ahead, a date-only one
+    # until its day ends.
     "upcoming_release": lambda: Q(Exists(ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id=OuterRef("media_id"),
-        airs_at__gte=timezone.now(),
     ))),
 }
 PRESENCE_VALUES = ["yes", "no"]

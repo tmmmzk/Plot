@@ -1,13 +1,13 @@
 import json
 import os
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -15,6 +15,7 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
+from .release_dates import _date_only_datetime
 from .smart_lists import (
     CHOICE_FIELDS,
     CONDITION_FIELDS,
@@ -363,6 +364,27 @@ class SmartListMatchingTests(TestCase):
 
         self.assertEqual(titles("yes"), ["Airing"])
         self.assertEqual(titles("no"), ["Aired", "No schedule"])
+
+    @override_settings(TIME_ZONE="Asia/Seoul")
+    def test_upcoming_release_keeps_a_date_only_event_for_the_whole_of_its_day(self):
+        for title, day in [("Airs today", date(2026, 9, 30)), ("Aired yesterday", date(2026, 9, 29))]:
+            entry = self.entry(title, "tv")
+            ReleaseEvent.objects.create(
+                media=entry.media, source="tmdb", source_event_id=f"{entry.pk}:1",
+                precision=ReleaseEvent.Precision.DATE, airs_at=_date_only_datetime(day),
+            )
+        timed = self.entry("Aired tonight", "anime")
+        ReleaseEvent.objects.create(
+            media=timed.media, source="anilist", source_event_id=f"{timed.pk}:1",
+            airs_at=datetime(2026, 9, 30, 12, 0, tzinfo=UTC),
+        )
+
+        # 22:00 in Seoul, long after the 09:00 a date-only day is stored at and after the timed episode.
+        with patch("django.utils.timezone.now", return_value=datetime(2026, 9, 30, 13, 0, tzinfo=UTC)):
+            self.assertEqual(
+                self.matched_titles(rules({"field": "upcoming_release", "values": ["yes"]}, sort="title")),
+                ["Airs today"],
+            )
 
     def test_playthrough_compares_the_works_latest_one(self):
         rewatched = self.entry("Rewatched", status="completed", repeats=1)
