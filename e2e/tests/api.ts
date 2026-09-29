@@ -8,10 +8,18 @@ export type Entry = {
   media_type: string;
   slug: string;
   status: string;
+  progress: number;
+  total: number | null;
   score: number | null;
+  repeats: number;
   playthrough: number;
   season_number: number | null;
+  parent_entry_id: number | null;
 };
+
+export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
+
+type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score">>;
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();
@@ -37,29 +45,62 @@ export async function signIn(request: APIRequestContext, email: string) {
 export class PlotApi {
   constructor(private readonly request: APIRequestContext) {}
 
-  /** The work's own record for its latest playthrough; TV season records share the title and are skipped. */
-  async entry(title: string): Promise<Entry> {
+  private async all(): Promise<Entry[]> {
     const response = await this.request.get("/api/media/library");
     expect(response.ok()).toBe(true);
-    const [entry] = (await response.json() as Entry[])
-      .filter((item) => item.title === title && item.season_number === null)
+    return await response.json() as Entry[];
+  }
+
+  async entries(title: string): Promise<Entry[]> {
+    return (await this.all()).filter((item) => item.title === title);
+  }
+
+  /**
+   * One record of a work: its own record (not a TV season's) unless `season` is given, for the latest
+   * playthrough unless `playthrough` is given.
+   */
+  async entry(title: string, { playthrough, season = null }: { playthrough?: number; season?: number | null } = {}) {
+    const [entry] = (await this.entries(title))
+      .filter((item) => item.season_number === season && (playthrough === undefined || item.playthrough === playthrough))
       .sort((a, b) => b.playthrough - a.playthrough);
-    if (!entry) throw new Error(`The account does not track "${title}"; check seed_e2e`);
+    if (!entry) throw new Error(`The account has no such record of "${title}"; check seed_e2e`);
     return entry;
   }
 
   /** Puts a record back to a known state, so a test never starts from what an earlier one saved. */
-  async resetEntry(title: string, values: Partial<Pick<Entry, "status" | "score">>) {
-    const { id } = await this.entry(title);
-    const response = await this.request.patch(`/api/media/library/${id}`, {
+  async resetEntry(entry: Pick<Entry, "id">, values: EntryValues) {
+    const response = await this.request.patch(`/api/media/library/${entry.id}`, {
       data: values,
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
     expect(response.status(), await response.text()).toBe(200);
-    return this.entry(title);
+    const updated = (await this.all()).find((item) => item.id === entry.id);
+    if (!updated) throw new Error(`Record ${entry.id} disappeared while it was reset`);
+    return updated;
+  }
+
+  /** Deletes the work's playthroughs a test added (a TV one takes its season along), keeping the seeded ones. */
+  async keepPlaythroughs(title: string, count: number) {
+    const added = (await this.entries(title)).filter((item) => item.season_number === null && item.playthrough > count);
+    for (const entry of added) {
+      const response = await this.request.delete(`/api/media/library/${entry.id}`, {
+        headers: { "X-CSRFToken": await csrfToken(this.request) }
+      });
+      expect(response.status(), await response.text()).toBe(200);
+    }
+  }
+
+  async events(entry: Pick<Entry, "id">): Promise<TrackingEvent[]> {
+    const response = await this.request.get(`/api/media/library/${entry.id}/events`);
+    expect(response.ok()).toBe(true);
+    return await response.json() as TrackingEvent[];
   }
 }
 
 export function detailPath(entry: Pick<Entry, "media_type" | "slug">) {
   return `/${entry.media_type}/${encodeURIComponent(entry.slug)}`;
+}
+
+export function seasonPath(entry: Pick<Entry, "slug">, season: number) {
+  return `/tv/${encodeURIComponent(entry.slug)}/season/${season}`;
 }

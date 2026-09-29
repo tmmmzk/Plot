@@ -1,0 +1,136 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import { detailPath, seasonPath, type Entry, type PlotApi } from "./api";
+import { works } from "./data";
+
+// The record form sends its whole draft back on save. These flows catch the form sending something
+// the user did not change, or a save that other screens do not pick up.
+
+function savedResponse(page: Page, method: "PATCH" | "POST") {
+  return page.waitForResponse((response) =>
+    response.request().method() === method && /\/api\/media\/library\/\d+(\/.*)?$/.test(new URL(response.url()).pathname));
+}
+
+async function newEventFields(api: PlotApi, entries: Entry[], before: Set<number>) {
+  const events = (await Promise.all(entries.map((entry) => api.events(entry)))).flat();
+  return [...new Set(events.filter((event) => !before.has(event.id)).map((event) => event.payload.field))];
+}
+
+async function eventIds(api: PlotApi, entries: Entry[]) {
+  return new Set((await Promise.all(entries.map((entry) => api.events(entry)))).flat().map((event) => event.id));
+}
+
+test.describe("saving only a score keeps everything else", () => {
+  test("an older book playthrough keeps its status, progress, and repeats", async ({ page, api }) => {
+    await api.keepPlaythroughs(works.reread, 2);
+    const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { score: null });
+    const before = await eventIds(api, [first]);
+
+    await page.goto(detailPath(first));
+    const card = page.getByRole("region", { name: "독서 기록" }).getByRole("article").filter({ hasText: "완료" });
+    await card.getByRole("button", { name: /기록 수정$/ }).click();
+    const dialog = page.getByRole("dialog", { name: "기록 편집" });
+    await dialog.getByRole("spinbutton", { name: "점수" }).fill("7");
+    const saved = savedResponse(page, "PATCH");
+    await dialog.getByRole("button", { name: "저장" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+
+    const after = await api.entry(works.reread, { playthrough: 1 });
+    expect({ status: after.status, progress: after.progress, repeats: after.repeats, score: after.score })
+      .toEqual({ status: "completed", progress: 456, repeats: first.repeats, score: 7 });
+    // Nothing but the score shows up in the history either, such as a made-up repeats change.
+    expect(await newEventFields(api, [first], before)).toEqual(["score"]);
+  });
+
+  test("a TV record keeps its season's status and episodes", async ({ page, api }) => {
+    await api.keepPlaythroughs(works.series, 1);
+    const parent = await api.resetEntry(await api.entry(works.series), { score: null });
+    const season = await api.entry(works.series, { season: 1 });
+    const before = await eventIds(api, [parent, season]);
+
+    await page.goto(detailPath(parent));
+    await page.getByRole("button", { name: "최근 시청 기록 수정" }).click();
+    const dialog = page.getByRole("dialog", { name: "기록 편집" });
+    await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
+    const saved = savedResponse(page, "PATCH");
+    await dialog.getByRole("button", { name: "저장" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+
+    for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
+      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats })
+        .toEqual({ status: original.status, progress: original.progress, repeats: original.repeats });
+    }
+    expect(await newEventFields(api, [parent, season], before)).toEqual(["score"]);
+  });
+});
+
+test.describe("adding a playthrough", () => {
+  test("a book's new playthrough becomes the one the detail and library show", async ({ page, api }) => {
+    await api.keepPlaythroughs(works.reread, 2);
+    const latest = await api.entry(works.reread);
+    await page.goto(detailPath(latest));
+
+    await page.getByRole("button", { name: "기록 추가" }).click();
+    const dialog = page.getByRole("dialog", { name: "기록 추가" });
+    await expect(dialog.getByRole("spinbutton", { name: "회차" })).toHaveValue("3");
+    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "계획됨" });
+    const saved = savedResponse(page, "POST");
+    await dialog.getByRole("button", { name: "저장" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+
+    await expect(page.getByRole("region", { name: "독서 기록" }).getByText("계획됨 · 3회차")).toBeVisible();
+    await expect(page.getByRole("button", { name: "최근 독서 기록 수정" })).toHaveText("계획됨");
+    // The library lists a work once, by its latest playthrough.
+    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^도서 \d+$/ }).click();
+    const library = page.getByRole("main");
+    await expect(library.getByRole("heading", { name: "도서", level: 1 })).toBeVisible();
+    await expect(library.getByRole("button", { name: new RegExp(`^${works.reread}`) })).toHaveCount(1);
+    await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toBeVisible();
+  });
+
+  test("a TV work records a season chosen from its detail screen", async ({ page, api }) => {
+    await api.keepPlaythroughs(works.seasons, 1);
+    const entry = await api.entry(works.seasons);
+    await page.goto(detailPath(entry));
+
+    await page.getByRole("button", { name: "기록 추가" }).click();
+    const dialog = page.getByRole("dialog", { name: "기록 추가" });
+    await dialog.getByRole("combobox", { name: "시즌" }).selectOption({ label: "시즌 2" });
+    await expect(dialog.getByRole("spinbutton", { name: "전체 진행량" })).toHaveValue("10");
+    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "진행 중" });
+    const saved = savedResponse(page, "POST");
+    await dialog.getByRole("button", { name: "저장" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+
+    await expect(page.getByRole("region", { name: "시즌" }).getByRole("button", { name: /^TV 시즌 2 진행 중/ })).toBeVisible();
+    await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
+    await expect(page.getByRole("heading", { name: "TV 시리즈", level: 1 })).toBeVisible();
+    // Season 2 was the only season without a record, so its card leaves that group for the watched ones.
+    await expect(page.getByRole("button", { name: `${works.seasons} · 시즌 2`, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "기록 없음", level: 2 })).toHaveCount(0);
+  });
+
+  test("a TV season records another playthrough from its own screen", async ({ page, api }) => {
+    await api.keepPlaythroughs(works.seasons, 1);
+    const entry = await api.entry(works.seasons);
+    await page.goto(seasonPath(entry, 1));
+    await expect(page.getByRole("heading", { name: `${works.seasons} · 시즌 1`, level: 1 })).toBeVisible();
+
+    await page.getByRole("button", { name: "기록 추가" }).click();
+    const dialog = page.getByRole("dialog", { name: "기록 추가" });
+    await expect(dialog.getByRole("spinbutton", { name: "회차" })).toHaveValue("2");
+    await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "계획됨" });
+    const saved = savedResponse(page, "POST");
+    await dialog.getByRole("button", { name: "저장" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+
+    await expect(page.getByRole("region", { name: "시청 기록" }).getByText("계획됨 · 2회차")).toBeVisible();
+    expect((await api.entry(works.seasons, { season: 1 })).playthrough).toBe(2);
+  });
+});
