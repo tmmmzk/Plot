@@ -73,6 +73,22 @@ class ClassificationTests(TestCase):
         item, stored = add("70102", {}, "manga")
         self.assertEqual((item["library_category"], stored), ("manga", "manga"))
 
+    def test_adding_again_with_the_automatic_category_drops_an_earlier_choice_instead_of_passing_it_on(self):
+        media = MediaItem.objects.create(media_type="book", title="다시 담는 책", primary_provider="yes24", primary_provider_id="70301",
+                                         metadata={"raw": {"goodsType": "도서"}})
+        earlier = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
+        # A second add dialog, opened before the first add pinned manga, still shows the automatic book.
+        payload = {"provider_key": "yes24", "provider_id": "70301", "media_type": "book", "title": "다시 담는 책",
+                   "raw": {"goodsType": "도서"}, "library_category": "book"}
+        response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["library_category"], "book")
+        self.assertEqual(
+            list(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), ["", ""],
+        )
+        earlier.refresh_from_db()
+        self.assertEqual(earlier.library_category, "")
+
     def test_adding_a_title_someone_added_before_compares_with_its_stored_classification(self):
         media = MediaItem.objects.create(media_type="book", title="이미 있는 책", primary_provider="yes24", primary_provider_id="70201",
                                          metadata={"raw": {"goodsType": "도서"}})
