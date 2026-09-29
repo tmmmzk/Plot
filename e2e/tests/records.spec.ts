@@ -68,10 +68,13 @@ test.describe("saving only a score keeps everything else", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    for (const saved of [await api.entry(works.series), await api.entry(works.series, { season: 1 })]) {
-      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats }).toEqual(kept);
+    // The score is saved on the season and mirrored to its parent, so each record has it and a score
+    // change of its own, and nothing else.
+    for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
+      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats, score: saved.score })
+        .toEqual({ ...kept, score: 9 });
+      expect(await newEventFields(api, [original], before)).toEqual(["score"]);
     }
-    expect(await newEventFields(api, [parent, season], before)).toEqual(["score"]);
   });
 });
 
