@@ -15,7 +15,7 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
-from .release_dates import _date_only_datetime
+from .release_dates import date_only_fields
 from .smart_lists import (
     CHOICE_FIELDS,
     CONDITION_FIELDS,
@@ -371,7 +371,7 @@ class SmartListMatchingTests(TestCase):
             entry = self.entry(title, "tv")
             ReleaseEvent.objects.create(
                 media=entry.media, source="tmdb", source_event_id=f"{entry.pk}:1",
-                precision=ReleaseEvent.Precision.DATE, airs_at=_date_only_datetime(day),
+                **date_only_fields(day),
             )
         timed = self.entry("Aired tonight", "anime")
         ReleaseEvent.objects.create(

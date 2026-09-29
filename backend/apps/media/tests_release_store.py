@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from threading import Barrier
 from unittest.mock import patch
 
@@ -8,6 +8,7 @@ from django.db.models.query import QuerySet
 from django.test import TransactionTestCase, skipUnlessDBFeature
 
 from .models import MediaItem, ReleaseEvent
+from .release_dates import date_only_fields
 from .release_store import persist_release_definitions
 
 
@@ -19,8 +20,7 @@ class ReleaseStoreConcurrencyTests(TransactionTestCase):
         definition = {
             "source_event_id": "game:77:2026-10-01",
             "kind": "release",
-            "precision": "date",
-            "airs_at": datetime(2026, 10, 1, tzinfo=UTC),
+            **date_only_fields(date(2026, 10, 1)),
         }
         inserting = Barrier(2)
         original_create = QuerySet.create

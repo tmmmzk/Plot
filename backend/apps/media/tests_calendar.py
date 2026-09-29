@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.providers.models import ProviderConfig
 
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
-from .release_dates import _date_only_datetime
+from .release_dates import date_only_fields
 from .release_types import ReleaseScheduleError
 from .releases import (
     ReleaseSyncResult,
@@ -231,15 +231,14 @@ class ReleaseCalendarTests(TestCase):
         self.media.metadata = {"raw": {"status": "RELEASING"}}
         self.media.save(update_fields=["metadata"])
         schedule = [
-            (6, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 9, 29))),
-            (7, ReleaseEvent.Precision.DATETIME, datetime(2026, 9, 30, 12, 0, tzinfo=UTC)),
-            (8, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 9, 30))),
-            (9, ReleaseEvent.Precision.DATE, _date_only_datetime(date(2026, 10, 7))),
+            (6, date_only_fields(date(2026, 9, 29))),
+            (7, {"airs_at": datetime(2026, 9, 30, 12, 0, tzinfo=UTC)}),
+            (8, date_only_fields(date(2026, 9, 30))),
+            (9, date_only_fields(date(2026, 10, 7))),
         ]
-        for number, precision, airs_at in schedule:
+        for number, fields in schedule:
             ReleaseEvent.objects.create(
-                media=self.media, source="tmdb", source_event_id=f"episode-{number}",
-                episode_number=number, precision=precision, airs_at=airs_at,
+                media=self.media, source="tmdb", source_event_id=f"episode-{number}", episode_number=number, **fields,
             )
         self.client.force_login(self.user)
 
@@ -381,8 +380,7 @@ class ReleaseCalendarTests(TestCase):
         state = ReleaseScheduleSync.objects.create(media=failed, source="tmdb", refreshed_at=old_time)
         event = ReleaseEvent.objects.create(
             media=failed, source="tmdb", source_event_id="existing-movie-release",
-            kind=ReleaseEvent.Kind.RELEASE, precision=ReleaseEvent.Precision.DATE,
-            airs_at=timezone.now() + timedelta(days=1),
+            kind=ReleaseEvent.Kind.RELEASE, **date_only_fields(timezone.localdate() + timedelta(days=1)),
         )
         requested = []
 
@@ -510,7 +508,7 @@ class ReleaseCalendarTests(TestCase):
                     for day in (cutoff_day - timedelta(days=1), cutoff_day, cutoff_day + timedelta(days=1)):
                         events.append(ReleaseEvent.objects.create(
                             media=game, source="igdb", source_event_id=f"game:1942:{day.isoformat()}",
-                            kind="release", precision="date", airs_at=_date_only_datetime(day),
+                            kind="release", **date_only_fields(day),
                         ))
                     http.post.return_value.json.return_value = [] if empty_response else [{
                         "id": 1, "game": 1942, "date": cutoff, "date_format": 0,
@@ -1007,8 +1005,8 @@ class ScheduleRefreshLimitTests(TestCase):
         provider.save()
         game = self.track(MediaItem.MediaType.GAME, "출시일이 끝없는 게임", "igdb", "1")
         event = ReleaseEvent.objects.create(
-            media=game, source="igdb", source_event_id="game:1:2027-01-01", kind="release", precision="date",
-            airs_at=timezone.now() + timedelta(days=30),
+            media=game, source="igdb", source_event_id="game:1:2027-01-01", kind="release",
+            **date_only_fields(timezone.localdate() + timedelta(days=30)),
         )
         http = provider_client.return_value.__enter__.return_value
         http.post.return_value.json.return_value = [{"id": 1, "game": 1}] * IGDB_RELEASE_PAGE_SIZE

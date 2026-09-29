@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import TypedDict
 
 ANILIST_SOURCE = "anilist"
@@ -43,3 +43,5 @@ class ReleaseDefinition(TypedDict, total=False):
     label: str
     precision: str
     airs_at: datetime
+    # The day of a date-only release; None for a timed one.
+    release_date: date | None

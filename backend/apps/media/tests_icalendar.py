@@ -13,7 +13,7 @@ from icalendar import Calendar
 
 from .icalendar_service import calendar_bytes
 from .models import CalendarSubscription, MediaItem, ReleaseEvent, TrackingEntry
-from .release_dates import _date_only_datetime
+from .release_dates import date_only_fields
 from .release_store import persist_release_definitions
 
 
@@ -30,7 +30,7 @@ class ICalendarTests(TestCase):
         self.event = ReleaseEvent.objects.create(
             media=self.media, source="anilist", source_event_id="123:3", kind="episode",
             season_number=1, episode_number=3, label="제목,;\\\n줄바꿈",
-            precision="date", airs_at=_date_only_datetime(date(2028, 2, 29)),
+            **date_only_fields(date(2028, 2, 29)),
         )
 
     def parsed(self, user=None, start=date(2028, 2, 1), end=date(2028, 3, 1), zone="Asia/Seoul"):
@@ -51,16 +51,30 @@ class ICalendarTests(TestCase):
     def test_exact_time_uses_browser_zone_at_month_boundary(self):
         self.event.precision = "datetime"
         self.event.airs_at = datetime(2028, 3, 1, 0, 30, tzinfo=UTC)
+        self.event.release_date = None
         self.event.save()
         self.assertEqual(len(self.parsed(zone="America/Los_Angeles")[1]), 1)
         self.assertEqual(len(self.parsed(zone="Asia/Seoul")[1]), 0)
         self.assertEqual(self.parsed(zone="America/Los_Angeles")[1][0].decoded("dtstart"), self.event.airs_at)
 
+    def test_date_only_day_stays_when_the_server_time_zone_changes(self):
+        # Saved in Kiritimati (UTC+14) and read after the server moved to Honolulu (UTC-10): the stored
+        # time is 09:00 in both, a day apart, so only the stored day can tell which day it was.
+        with override_settings(TIME_ZONE="Pacific/Kiritimati"):
+            for field, value in date_only_fields(date(2028, 2, 28)).items():
+                setattr(self.event, field, value)
+            self.event.save()
+        with override_settings(TIME_ZONE="Pacific/Honolulu"):
+            self.assertEqual(timezone.localtime(self.event.airs_at).hour, 9)
+            events = self.parsed()[1]
+        self.assertEqual(events[0].decoded("dtstart"), date(2028, 2, 28))
+
     def test_uid_survives_title_date_and_token_changes(self):
         first = str(self.parsed()[1][0]["UID"])
         self.media.title = "새 제목"
         self.media.save()
-        self.event.airs_at = _date_only_datetime(date(2028, 2, 28))
+        for field, value in date_only_fields(date(2028, 2, 28)).items():
+            setattr(self.event, field, value)
         self.event.save()
         second = str(self.parsed()[1][0]["UID"])
         self.assertEqual(first, second)
@@ -159,14 +173,12 @@ class ICalendarTests(TestCase):
         TrackingEntry.objects.create(user=self.user, media=game, status="planned")
         old = ReleaseEvent.objects.create(
             media=game, source="igdb", source_event_id="game:77:2028-02-15", kind="release",
-            episode_number=None, label="출시 · PC", precision="date",
-            airs_at=_date_only_datetime(date(2028, 2, 15)),
+            episode_number=None, label="출시 · PC", **date_only_fields(date(2028, 2, 15)),
         )
         old_uid = str(next(item for item in self.parsed()[1] if "게임" in str(item["SUMMARY"]))["UID"])
         persist_release_definitions(game, "igdb", [{
             "source_event_id": "game:77:2028-02-20", "kind": "release", "episode_number": None,
-            "season_number": None, "label": "출시 · PC, Switch", "precision": "date",
-            "airs_at": _date_only_datetime(date(2028, 2, 20)),
+            "season_number": None, "label": "출시 · PC, Switch", **date_only_fields(date(2028, 2, 20)),
         }], timezone.now())
         self.assertFalse(ReleaseEvent.objects.filter(pk=old.pk).exists())
         game_events = [item for item in self.parsed()[1] if "게임" in str(item["SUMMARY"])]

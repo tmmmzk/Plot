@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
 from .config import (
@@ -309,8 +310,7 @@ class NotificationTests(TestCase):
             kind=ReleaseEvent.Kind.RELEASE,
             episode_number=None,
             label="한국 극장 개봉",
-            precision=ReleaseEvent.Precision.DATE,
-            airs_at=timezone.make_aware(datetime.combine(local_date, time(9, 0))),
+            **date_only_fields(local_date),
         )
 
         before = dispatch_due_release_notifications(now=now)
@@ -359,8 +359,7 @@ class NotificationTests(TestCase):
             kind=ReleaseEvent.Kind.RELEASE,
             episode_number=None,
             label="한국 극장 개봉",
-            precision=ReleaseEvent.Precision.DATE,
-            airs_at=timezone.make_aware(datetime.combine(local_now.date(), time(9, 0))),
+            **date_only_fields(local_now.date()),
         )
 
         first = dispatch_due_release_notifications(now=now)
@@ -559,8 +558,7 @@ class NotificationTests(TestCase):
         release_day = timezone.localdate()
         ReleaseEvent.objects.create(
             media=self.media, source="tmdb", source_event_id="release-day-only", kind=ReleaseEvent.Kind.RELEASE,
-            episode_number=None, label="극장 개봉", precision=ReleaseEvent.Precision.DATE,
-            airs_at=timezone.make_aware(datetime.combine(release_day, time(9, 0))),
+            episode_number=None, label="극장 개봉", **date_only_fields(release_day),
         )
         midnight = timezone.make_aware(datetime.combine(release_day + timedelta(days=1), time.min))
         next_day = dispatch_due_release_notifications(now=midnight)

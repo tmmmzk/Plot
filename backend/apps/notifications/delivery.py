@@ -217,9 +217,14 @@ def _dispatch_before_rule(
     max_attempts,
 ) -> DispatchResult:
     lead = timedelta(minutes=rule.lead_minutes)
+    # A date-only event can only be due on its own day; a timed one is looked for within a day of now.
     events = _event_queryset(rule, entries).filter(
-        airs_at__gte=now - timedelta(days=1) - grace,
-        airs_at__lte=now + lead + timedelta(days=1),
+        Q(precision=ReleaseEvent.Precision.DATE, release_date=timezone.localdate(now))
+        | Q(
+            precision=ReleaseEvent.Precision.DATETIME,
+            airs_at__gte=now - timedelta(days=1) - grace,
+            airs_at__lte=now + lead + timedelta(days=1),
+        ),
     ).order_by("airs_at", "id")
     # A notification that was already due when the rule or channel last changed is not newly sent, so
     # widening a rule or switching it back on does not send a burst of late notifications at once.
@@ -328,8 +333,8 @@ def _dispatch_digest_rule(
     target_end = target_start + timedelta(days=1)
     events = list(
         _event_queryset(rule, entries).filter(
-            airs_at__gte=target_start,
-            airs_at__lt=target_end,
+            Q(precision=ReleaseEvent.Precision.DATE, release_date=target_date)
+            | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=target_start, airs_at__lt=target_end),
         ).order_by("airs_at", "media__title", "id")
     )
     if not events:

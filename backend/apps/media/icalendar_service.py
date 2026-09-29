@@ -5,6 +5,7 @@ from hashlib import sha256
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.db.models import Q
 from icalendar import Calendar, Event
 
 from .models import ReleaseEvent
@@ -52,16 +53,16 @@ def _description(event: ReleaseEvent) -> str:
 def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[ReleaseEvent]:
     if not entries:
         return []
-    # The wider candidate window covers date-only rows stored in the default zone
-    # and exact-time rows viewed in an IANA zone on either side of the date line.
+    # Date-only rows are chosen by their day. Timed rows come from a window wide enough for an IANA zone
+    # on either side of the date line, and are kept by their day in `zone`.
     start_padding = min(2, (start - date.min).days)
     end_padding = min(2, (date.max - end).days)
     start_utc = datetime.combine(start - timedelta(days=start_padding), time.min, UTC)
     end_utc = datetime.combine(end + timedelta(days=end_padding), time.min, UTC)
     candidates = ReleaseEvent.objects.filter(
+        Q(precision=ReleaseEvent.Precision.DATE, release_date__gte=start, release_date__lt=end)
+        | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=start_utc, airs_at__lt=end_utc),
         media_id__in=entries,
-        airs_at__gte=start_utc,
-        airs_at__lt=end_utc,
     ).select_related("media")
     selected = _deduplicate_release_events(list(candidates))
     return [event for event in selected if start <= (release_day(event) or event.airs_at.astimezone(zone).date()) < end]
