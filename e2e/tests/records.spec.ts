@@ -174,3 +174,30 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
   await expect(card("")).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { e2eDocument?: boolean }).e2eDocument)).toBe(true);
 });
+
+test("changing a record's category moves the work to that tab of the library already loaded", async ({ page, api }) => {
+  const entry = await api.resetEntry(await api.entry(works.reading), { library_category: "" });
+  expect(entry.library_category).toBe("book");
+  const tab = (name: string) => page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
+  const listed = page.getByRole("main").getByRole("button", { name: new RegExp(`^${works.reading}`) });
+
+  await page.goto("/");
+  await tab("도서").click();
+  await expect(listed).toBeVisible();
+  await listed.click();
+  await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
+  const dialog = page.getByRole("dialog", { name: "기록 편집" });
+  await dialog.getByRole("combobox", { name: "카테고리" }).selectOption({ label: "만화" });
+  const saved = savedResponse(page, "PATCH");
+  await dialog.getByRole("button", { name: "저장" }).click();
+  // Only a changed category goes to the server, and this one was changed.
+  expect((await saved).request().postDataJSON()).toMatchObject({ library_category: "manga" });
+  await expect(dialog).toBeHidden();
+
+  await tab("만화").click();
+  await expect(page.getByRole("heading", { name: "만화", level: 1 })).toBeVisible();
+  await expect(listed).toBeVisible();
+  await tab("도서").click();
+  await expect(page.getByRole("heading", { name: "도서", level: 1 })).toBeVisible();
+  await expect(listed).toHaveCount(0);
+});

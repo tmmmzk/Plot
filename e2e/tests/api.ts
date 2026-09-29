@@ -17,11 +17,13 @@ export type Entry = {
   parent_entry_id: number | null;
   started_on: string | null;
   finished_on: string | null;
+  library_category: string;
 };
 
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
-type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "repeats" | "finished_on">>;
+/** An empty `library_category` clears the user's choice, so the title follows its automatic category again. */
+type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "repeats" | "finished_on" | "library_category">>;
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();
