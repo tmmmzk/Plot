@@ -21,7 +21,7 @@ export type Entry = {
 
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
-type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "finished_on">>;
+type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "repeats" | "finished_on">>;
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();

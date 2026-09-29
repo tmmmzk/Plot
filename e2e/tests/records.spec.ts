@@ -21,10 +21,14 @@ async function eventIds(api: PlotApi, entries: Entry[]) {
   return new Set((await Promise.all(entries.map((entry) => api.events(entry)))).flat().map((event) => event.id));
 }
 
+// These tests set every value they check, not only the one they change: a retry must not start from
+// what a broken save left behind and then take it for the right value.
 test.describe("saving only a score keeps everything else", () => {
   test("an older book playthrough keeps its status, progress, and repeats", async ({ page, api }) => {
     await api.keepPlaythroughs(works.reread, 2);
-    const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { score: null });
+    const kept = { status: "completed", progress: 456, repeats: 3 };
+    const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { ...kept, score: null });
+    expect({ status: first.status, progress: first.progress, repeats: first.repeats }).toEqual(kept);
     const before = await eventIds(api, [first]);
 
     await page.goto(detailPath(first));
@@ -39,15 +43,20 @@ test.describe("saving only a score keeps everything else", () => {
 
     const after = await api.entry(works.reread, { playthrough: 1 });
     expect({ status: after.status, progress: after.progress, repeats: after.repeats, score: after.score })
-      .toEqual({ status: "completed", progress: 456, repeats: first.repeats, score: 7 });
+      .toEqual({ ...kept, score: 7 });
     // Nothing but the score shows up in the history either, such as a made-up repeats change.
     expect(await newEventFields(api, [first], before)).toEqual(["score"]);
   });
 
   test("a TV record keeps its season's status and episodes", async ({ page, api }) => {
     await api.keepPlaythroughs(works.series, 1);
-    const parent = await api.resetEntry(await api.entry(works.series), { score: null });
+    // Set on the parent, the values go to its season and back, as a save from the screen does.
+    const kept = { status: "in_progress", progress: 2, repeats: 3 };
+    const parent = await api.resetEntry(await api.entry(works.series), { ...kept, score: null });
     const season = await api.entry(works.series, { season: 1 });
+    for (const entry of [parent, season]) {
+      expect({ status: entry.status, progress: entry.progress, repeats: entry.repeats }).toEqual(kept);
+    }
     const before = await eventIds(api, [parent, season]);
 
     await page.goto(detailPath(parent));
@@ -59,9 +68,8 @@ test.describe("saving only a score keeps everything else", () => {
     expect((await saved).status()).toBe(200);
     await expect(dialog).toBeHidden();
 
-    for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
-      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats })
-        .toEqual({ status: original.status, progress: original.progress, repeats: original.repeats });
+    for (const saved of [await api.entry(works.series), await api.entry(works.series, { season: 1 })]) {
+      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats }).toEqual(kept);
     }
     expect(await newEventFields(api, [parent, season], before)).toEqual(["score"]);
   });
