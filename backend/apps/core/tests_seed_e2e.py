@@ -26,8 +26,17 @@ class SeedE2ETests(TestCase):
         for user in users:
             self.assertTrue(user.check_password("e2e-test-password"))
             self.assertTrue(UserPreferences.objects.get(user=user).setup_completed)
+            works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
             self.assertEqual(
-                sorted(TrackingEntry.objects.filter(user=user).values_list("media__title", flat=True)),
-                sorted(work["title"] for work in WORKS[user.email]),
+                sorted(works.values_list("media__title", "playthrough")),
+                sorted((work["title"], number) for work in WORKS[user.email] for number in range(1, len(work["records"]) + 1)),
             )
         self.assertFalse(ProviderConfig.objects.filter(enabled=True).exists())
+
+        # Each TV work starts on its first season, with the episodes watched so far, like one added in the app.
+        season = TrackingEntry.objects.get(media__title="세브란스: 단절", season_number=1)
+        self.assertEqual((season.status, season.progress, season.total), ("in_progress", 3, 9))
+        self.assertEqual(season.episode_watches.count(), 3)
+        self.assertEqual(season.parent_entry.status, "in_progress")
+        reread = TrackingEntry.objects.get(media__title="나미야 잡화점의 기적", playthrough=1)
+        self.assertEqual(reread.repeats, 3)

@@ -1,5 +1,7 @@
 """Seed the throwaway stack the browser tests run against (e2e/). Refuses to run anywhere else."""
 
+from datetime import date, timedelta
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
@@ -7,25 +9,96 @@ from django.db import transaction
 
 from apps.core.models import get_user_preferences
 from apps.media.models import MediaItem, TrackingEntry
+from apps.media.structures import store_structure_snapshot
+from apps.media.tracking import create_initial_tv_season, create_tracking_entry
+from apps.media.tracking_schemas import TrackingEntryCreateIn
+from apps.media.tracking_totals import sync_entry_total
 from apps.providers.models import ProviderConfig
 
 # Accounts the tests sign in as. The password comes from the e2e environment, never from here.
 ACCOUNTS = ("reader@e2e.test", "other@e2e.test")
 
-# The works each account tracks. Provider fields stay blank: the stack is offline, and a provider ID
-# would make every detail view try (and fail) a refresh. The tests find works by title through
-# e2e/tests/data.ts, which must list the same titles. No posters, so no image host is needed.
+# The works each account tracks, with one record per playthrough in order. Provider fields stay
+# blank: the stack is offline, and a provider ID would make every detail view try (and fail) a
+# refresh. A TV work lists its seasons' episode counts, stored as the structure a provider would
+# have returned. The tests find works by title through e2e/tests/data.ts, which must list the same
+# titles. No posters, so no image host is needed.
 WORKS = {
     "reader@e2e.test": [
-        {"media_type": "movie", "title": "탑건: 매버릭", "status": "planned", "total": 1},
-        {"media_type": "tv", "title": "체르노빌", "status": "planned", "total": 5},
-        {"media_type": "book", "title": "나미야 잡화점의 기적", "status": "completed", "progress": 456, "total": 456},
-        {"media_type": "book", "title": "해리포터와 아즈카반의 죄수", "status": "in_progress", "progress": 120, "total": 544},
+        {"media_type": "movie", "title": "탑건: 매버릭", "total": 1, "records": [{"status": "planned"}]},
+        {"media_type": "tv", "title": "체르노빌", "seasons": [5], "records": [{"status": "in_progress", "progress": 2}]},
+        {
+            "media_type": "tv", "title": "세브란스: 단절", "seasons": [9, 10],
+            "records": [{"status": "in_progress", "progress": 3}],
+        },
+        {
+            "media_type": "book", "title": "나미야 잡화점의 기적", "total": 456,
+            # A repeats value that differs from the playthrough number shows whether a save overwrote it.
+            "records": [
+                {"status": "completed", "progress": 456, "repeats": 3},
+                {"status": "in_progress", "progress": 100},
+            ],
+        },
+        {
+            "media_type": "book", "title": "해리포터와 아즈카반의 죄수", "total": 544,
+            "records": [{"status": "in_progress", "progress": 120}],
+        },
     ],
     "other@e2e.test": [
-        {"media_type": "manga", "title": "안녕 에리", "status": "completed", "progress": 1, "total": 1},
+        {"media_type": "manga", "title": "안녕 에리", "total": 1, "records": [{"status": "completed", "progress": 1}]},
     ],
 }
+
+
+def season_structures(episode_counts: list[int]) -> dict[str, dict]:
+    """The base and per-season structures a TV provider returns, keyed by group; all aired a year ago."""
+    aired = (date.today() - timedelta(days=365)).isoformat()
+    groups = [
+        {
+            "id": str(number), "title": f"시즌 {number}", "number": number, "item_count": count,
+            "release_date": aired, "poster_url": "", "description": "", "end_date": aired,
+            "media_status": "FINISHED", "average_score": None, "duration_minutes": None,
+        }
+        for number, count in enumerate(episode_counts, start=1)
+    ]
+
+    def structure(selected: int) -> dict:
+        return {
+            "kind": "episodes", "provider": "", "selected_group": str(selected), "groups": groups, "related": [],
+            "items": [
+                {
+                    "id": f"{selected}:{episode}", "number": episode, "title": f"에피소드 {episode}",
+                    "subtitle": f"S{selected:02d}E{episode:02d}", "description": "", "release_date": aired,
+                    "image_url": "", "external_url": "", "duration_minutes": None,
+                }
+                for episode in range(1, episode_counts[selected - 1] + 1)
+            ],
+        }
+
+    return {"": structure(1), **{str(number): structure(number) for number in range(1, len(episode_counts) + 1)}}
+
+
+def seed_work(user, work: dict) -> None:
+    # save() fills the summary columns lists and filters read.
+    media, _ = MediaItem.objects.get_or_create(
+        media_type=work["media_type"], title=work["title"], primary_provider="",
+    )
+    if TrackingEntry.objects.filter(user=user, media=media).exists():
+        return
+    seasons = work.get("seasons")
+    if seasons:
+        for group, structure in season_structures(seasons).items():
+            store_structure_snapshot(media, structure, group)
+    # The same steps the app takes when a work is added and when a playthrough is recorded.
+    for record in work["records"]:
+        payload = TrackingEntryCreateIn(
+            status=record["status"], progress=record.get("progress", 0), total=work.get("total"),
+            repeats=record.get("repeats", 1),
+        )
+        entry = create_tracking_entry(user, media, payload)
+        sync_entry_total(entry)
+        if seasons:
+            create_initial_tv_season(entry, payload)
 
 
 class Command(BaseCommand):
@@ -51,16 +124,5 @@ class Command(BaseCommand):
                 preferences.setup_completed = True
                 preferences.save(update_fields=["setup_completed"])
                 for work in WORKS[email]:
-                    # save() fills the summary columns lists and filters read.
-                    media, _ = MediaItem.objects.get_or_create(
-                        media_type=work["media_type"], title=work["title"], primary_provider="",
-                    )
-                    TrackingEntry.objects.update_or_create(
-                        user=user, media=media, season_number=None,
-                        defaults={
-                            "status": work["status"],
-                            "progress": work.get("progress", 0),
-                            "total": work.get("total"),
-                        },
-                    )
+                    seed_work(user, work)
         self.stdout.write(self.style.SUCCESS(f"Seeded {len(ACCOUNTS)} accounts for the browser tests"))
