@@ -304,6 +304,14 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
         self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
         self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
+    def test_legacy_empty_default_list_stays_not_requested(self):
+        for provider, media_type, keys in (("anilist", "anime", ("character_participations", "performances")), ("tmdb", "tv", ("performances",))):
+            migrated, status = migrate_credits(provider, media_type, {"normalized": {"characters": []}})
+            self.assertEqual(status, "preserved")
+            public = credits_payload(provider, media_type, migrated)
+            for key in keys:
+                self.assertEqual(public[key]["availability"], "not_requested")
+
         self.assertEqual(credits_payload("tmdb", "tv", metadata)["performances"]["availability"], "not_requested")
 
 

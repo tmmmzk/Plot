@@ -80,11 +80,13 @@ def _legacy_credits(provider: str, media_type: str, old: Any) -> dict:
             count = count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else None
             performances.append({"performer": {"ref": ref, "name": actor_name, "native_name": None, "image_url": item.get("image_url") or None, "external_url": f"https://www.themoviedb.org/person/{ref['provider_id']}" if ref else None}, "character_ref": None, "character_name": name if name != actor_name else None, "performance_type": "unknown", "language": None, "source_credit_id": item.get("credit_id") or None, "episode_count": count})
     return StoredCredits.model_validate({
-        "character_participations": {"items": characters, "coverage": "unknown", "language_filter": None} if provider == "anilist" and isinstance(old, list) else None,
-        "performances": {"items": performances, "coverage": "unknown", "language_filter": "ja" if provider == "anilist" else None} if provider in {"anilist", "tmdb"} and isinstance(old, list) else None,
+        "character_participations": {"items": characters, "coverage": "unknown", "language_filter": None} if provider == "anilist" and found else None,
+        "performances": {"items": performances, "coverage": "unknown", "language_filter": "ja" if provider == "anilist" else None} if provider in {"anilist", "tmdb"} and found else None,
     }).model_dump()
 
 
+    # The old normalizer wrote [] by default, so an empty legacy list does not prove an empty cast.
+    found = bool(characters or performances)
 def migrate_credits(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
     """The only reader of legacy normalized credits; used by backfill and versioned backups."""
     versions = metadata.get("contract_versions", {})
