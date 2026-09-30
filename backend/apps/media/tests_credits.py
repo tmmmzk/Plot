@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.media.catalog_contract import CONTRACT_PATH, serialized_contract
 from apps.media.credits import credits_payload, migrate_credits, set_credits
-from apps.media.library_service import upsert_media_from_add_payload
+from apps.media.library_service import fetch_add_credits, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import entry_payload
@@ -230,6 +230,14 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(response.json()["catalog"]["credits"]["performances"]["availability"], "not_requested")
         self.assertEqual(response.json()["catalog"]["credits"]["performances"]["items"], [])
 
+    def test_add_fetches_again_when_only_the_failed_fetch_placeholder_is_stored(self):
+        MediaItem.objects.create(title="Placeholder", media_type="anime", primary_provider="anilist", primary_provider_id="302", metadata=set_credits({}, None))
+        with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
+            detail, _ = fetch_add_credits(AddLibraryItemIn(provider_key="anilist", provider_id="302", media_type="anime", title="Placeholder"))
+            fetch_add_credits(AddLibraryItemIn(provider_key="tmdb", provider_id="100", media_type="tv", title="Stored"))
+        fetch.assert_called_once_with("anilist", "302", "anime")
+        self.assertEqual(detail, FIXTURE["raw"])
+
     def test_adding_a_record_after_concurrent_refresh_preserves_newer_facts(self):
         observed = self.media.updated_at
         self.refresh({"aggregate_credits": {"cast": []}})
@@ -296,14 +304,6 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual((legacy_entry.progress, legacy_entry.repeats, legacy_entry.playthrough, legacy_entry.notes), (3, 7, 2, "Keep"))
         self.assertFalse(TrackingEvent.objects.exists())
 
-    def test_legacy_without_raw_is_preserved_with_unknown_coverage_and_not_used_on_normal_reads(self):
-        metadata = {"normalized": {"characters": [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]}}
-        migrated, status = migrate_credits("tmdb", "tv", metadata)
-        self.assertEqual(status, "preserved")
-        self.assertEqual(migrated["catalog"]["credits"]["performances"]["coverage"], "unknown")
-        self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
-        self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
-        self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
     def test_legacy_empty_default_list_stays_not_requested(self):
         for provider, media_type, keys in (("anilist", "anime", ("character_participations", "performances")), ("tmdb", "tv", ("performances",))):
             migrated, status = migrate_credits(provider, media_type, {"normalized": {"characters": []}})
@@ -312,6 +312,14 @@ class CreditsPersistenceTests(TestCase):
             for key in keys:
                 self.assertEqual(public[key]["availability"], "not_requested")
 
+    def test_legacy_without_raw_is_preserved_with_unknown_coverage_and_not_used_on_normal_reads(self):
+        metadata = {"normalized": {"characters": [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]}}
+        migrated, status = migrate_credits("tmdb", "tv", metadata)
+        self.assertEqual(status, "preserved")
+        self.assertEqual(migrated["catalog"]["credits"]["performances"]["coverage"], "unknown")
+        self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
+        self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
+        self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
         self.assertEqual(credits_payload("tmdb", "tv", metadata)["performances"]["availability"], "not_requested")
 
 

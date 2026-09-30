@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 from ninja.errors import HttpError
 
-from apps.media.credits import ingest_credits, set_credits, stored_credits
+from apps.media.credits import credits_collected, ingest_credits, set_credits
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -80,7 +80,7 @@ def fetch_add_credits(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
     observed = media.updated_at if media else None
-    if payload.provider_key not in {"anilist", "tmdb"} or (media and stored_credits(media.metadata or {}) is not None):
+    if payload.provider_key not in {"anilist", "tmdb"} or (media and credits_collected(media.metadata or {})):
         return {}, observed
     try:
         return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed
