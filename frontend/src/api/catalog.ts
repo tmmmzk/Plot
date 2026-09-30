@@ -1,5 +1,5 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogDetail, CreditEntity, CharacterDetail, DiscoverMediaType, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogDetail, CreditDetail, CreditEntity, DiscoverMediaType, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
@@ -19,9 +19,9 @@ export function supportsCreditDetail(entity: CreditEntity) {
   return entity.ref?.provider === "anilist" && entity.ref.entity_type === "character"
     || entity.ref?.provider === "tmdb" && entity.ref.entity_type === "person";
 }
-export function getCharacterDetail(mediaId: string, mediaType: string, entity: CreditEntity, signal?: AbortSignal): Promise<CharacterDetail> {
+export function getCharacterDetail(entity: CreditEntity, signal?: AbortSignal): Promise<CreditDetail> {
   if (!entity.ref || !supportsCreditDetail(entity)) return Promise.reject(new Error("상세 조회를 지원하지 않는 인물 또는 캐릭터입니다"));
-  const params = new URLSearchParams({ provider_key: entity.ref.provider, media_id: mediaId, media_type: mediaType, character_name: entity.name, entity_id: entity.ref.provider_id, entity_type: entity.ref.entity_type });
+  const params = new URLSearchParams({ provider_key: entity.ref.provider, entity_type: entity.ref.entity_type, entity_id: entity.ref.provider_id });
   return apiFetch(`/api/media/characters/detail?${params.toString()}`, { signal });
 }
 export function getCatalogStructure(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal, group = ""): Promise<MediaStructure> {

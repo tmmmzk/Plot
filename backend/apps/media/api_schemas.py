@@ -6,23 +6,6 @@ from ninja import Schema
 from apps.providers.credit_types import CatalogOut, EntityRef
 
 
-class CharacterPersonOut(Schema):
-    name: str
-    native_name: str
-    image_url: str
-    description: str
-    language: str
-    gender: str
-    birth_date: str
-    death_date: str
-    age: str
-    home_town: str
-    blood_type: str
-    occupations: list[str]
-    years_active: str
-    external_url: str
-
-
 class CharacterAppearanceOut(Schema):
     provider_id: str
     title: str
@@ -40,24 +23,39 @@ class CharacterAlternativeNameOut(Schema):
     spoiler: bool
 
 
+# Detail responses describe one entity. Its role in the current work is a credit the client already has.
 class CharacterDetailOut(Schema):
     provider_key: str
-    entity_type: Literal["character", "person"]
+    entity_type: Literal["character"]
     ref: EntityRef
     name: str
-    native_name: str
+    native_name: str | None
     alternative_names: list[CharacterAlternativeNameOut]
-    role: str
-    image_url: str
-    description: str
-    gender: str
-    birth_date: str
-    age: str
-    height: str
-    blood_type: str
-    episode_count: int | None
-    external_url: str
-    performer: CharacterPersonOut | None
+    image_url: str | None
+    description: str | None
+    gender: str | None
+    birth_date: str | None
+    age: str | None
+    height: str | None
+    blood_type: str | None
+    external_url: str | None
+    appearances: list[CharacterAppearanceOut]
+
+
+class PersonDetailOut(Schema):
+    provider_key: str
+    entity_type: Literal["person"]
+    ref: EntityRef
+    name: str
+    image_url: str | None
+    description: str | None
+    gender: str | None
+    birth_date: str | None
+    death_date: str | None
+    age: str | None
+    home_town: str | None
+    occupations: list[str]
+    external_url: str | None
     appearances: list[CharacterAppearanceOut]
 
 

@@ -60,42 +60,37 @@ export interface components {
         /** CharacterDetailOut */
         CharacterDetailOut: {
             /** Age */
-            age: string;
+            age: string | null;
             /** Alternative Names */
             alternative_names: components["schemas"]["CharacterAlternativeNameOut"][];
             /** Appearances */
             appearances: components["schemas"]["CharacterAppearanceOut"][];
             /** Birth Date */
-            birth_date: string;
+            birth_date: string | null;
             /** Blood Type */
-            blood_type: string;
+            blood_type: string | null;
             /** Description */
-            description: string;
+            description: string | null;
             /**
              * Entity Type
-             * @enum {string}
+             * @constant
              */
-            entity_type: "character" | "person";
-            /** Episode Count */
-            episode_count: number | null;
+            entity_type: "character";
             /** External Url */
-            external_url: string;
+            external_url: string | null;
             /** Gender */
-            gender: string;
+            gender: string | null;
             /** Height */
-            height: string;
+            height: string | null;
             /** Image Url */
-            image_url: string;
+            image_url: string | null;
             /** Name */
             name: string;
             /** Native Name */
-            native_name: string;
-            performer: components["schemas"]["CharacterPersonOut"] | null;
+            native_name: string | null;
             /** Provider Key */
             provider_key: string;
             ref: components["schemas"]["EntityRef"];
-            /** Role */
-            role: string;
         };
         /** CharacterParticipation */
         CharacterParticipation: {
@@ -107,37 +102,6 @@ export interface components {
             participation_role: "MAIN" | "SUPPORTING" | "BACKGROUND" | "unknown";
             /** Source Role */
             source_role: string | null;
-        };
-        /** CharacterPersonOut */
-        CharacterPersonOut: {
-            /** Age */
-            age: string;
-            /** Birth Date */
-            birth_date: string;
-            /** Blood Type */
-            blood_type: string;
-            /** Death Date */
-            death_date: string;
-            /** Description */
-            description: string;
-            /** External Url */
-            external_url: string;
-            /** Gender */
-            gender: string;
-            /** Home Town */
-            home_town: string;
-            /** Image Url */
-            image_url: string;
-            /** Language */
-            language: string;
-            /** Name */
-            name: string;
-            /** Native Name */
-            native_name: string;
-            /** Occupations */
-            occupations: string[];
-            /** Years Active */
-            years_active: string;
         };
         /** CreditEntity */
         CreditEntity: {
@@ -200,6 +164,39 @@ export interface components {
             performer: components["schemas"]["CreditEntity"];
             /** Source Credit Id */
             source_credit_id: string | null;
+        };
+        /** PersonDetailOut */
+        PersonDetailOut: {
+            /** Age */
+            age: string | null;
+            /** Appearances */
+            appearances: components["schemas"]["CharacterAppearanceOut"][];
+            /** Birth Date */
+            birth_date: string | null;
+            /** Death Date */
+            death_date: string | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Entity Type
+             * @constant
+             */
+            entity_type: "person";
+            /** External Url */
+            external_url: string | null;
+            /** Gender */
+            gender: string | null;
+            /** Home Town */
+            home_town: string | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Name */
+            name: string;
+            /** Occupations */
+            occupations: string[];
+            /** Provider Key */
+            provider_key: string;
+            ref: components["schemas"]["EntityRef"];
         };
     };
     responses: never;

@@ -1032,7 +1032,6 @@ class ProviderAdapterTests(TestCase):
                     "gender": "Female",
                     "dateOfBirth": {"year": None, "month": 3, "day": 4},
                     "age": "45-",
-                    "bloodType": "A",
                     "siteUrl": "https://anilist.co/character/10",
                     "media": {
                         "edges": [{
@@ -1051,14 +1050,7 @@ class ProviderAdapterTests(TestCase):
             },
         })
 
-        detail = fetch_character_detail(
-            "anilist",
-            entity_id="10",
-            media_id="1",
-            media_type="anime",
-            character_name="Hero",
-            role="MAIN",
-        )
+        detail = fetch_character_detail("anilist", entity_id="10")
 
         self.assertEqual(detail["description"], "Hero is brave. ~!Secret past.!~")
         self.assertEqual(detail["height"], "161 cm")
@@ -1072,7 +1064,8 @@ class ProviderAdapterTests(TestCase):
             ],
         )
         self.assertEqual(detail["birth_date"], "03-04")
-        self.assertIsNone(detail["performer"])
+        self.assertIsNone(detail["blood_type"])
+        self.assertNotIn("performer", detail)
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
     @patch("apps.providers.characters.client")
@@ -1105,20 +1098,17 @@ class ProviderAdapterTests(TestCase):
         )
         client.return_value = stub
 
-        detail = fetch_character_detail(
-            "tmdb",
-            entity_id="30",
-            media_id="7",
-            media_type="tv",
-            character_name="Lead",
-            episode_count=7,
-        )
+        detail = fetch_character_detail("tmdb", entity_id="30")
 
+        # The person is described once; the role in the opened work stays in the work's credits.
         self.assertEqual(detail["name"], "Actor")
         self.assertEqual(detail["ref"]["entity_type"], "person")
-        self.assertEqual(detail["episode_count"], 7)
-        self.assertEqual(detail["performer"]["name"], "Actor")
+        self.assertEqual((detail["description"], detail["gender"], detail["home_town"]), ("Biography", "Female", "Seoul"))
+        self.assertIsNone(detail["death_date"])
+        for field in ("performer", "episode_count", "role", "height", "alternative_names"):
+            self.assertNotIn(field, detail)
         self.assertEqual(detail["appearances"][0]["title"], "Another Show")
+        self.assertEqual(fetch_character_detail("tmdb", entity_id="30"), detail)
         self.assertEqual(len(stub.calls), 1)
         self.assertTrue(stub.calls[0][1].endswith("/person/30"))
 

@@ -1386,27 +1386,20 @@ class MediaApiTests(TestCase):
                 {"text": "The Hero", "spoiler": False},
                 {"text": "Secret alias", "spoiler": True},
             ],
-            "role": "MAIN",
             "image_url": "https://example.com/hero.jpg",
             "description": "Description",
-            "gender": "",
-            "birth_date": "",
-            "age": "",
+            "gender": None,
+            "birth_date": None,
+            "age": None,
             "height": "161 cm",
-            "blood_type": "",
-            "episode_count": None,
+            "blood_type": None,
             "external_url": "https://anilist.co/character/10",
-            "performer": None,
             "appearances": [],
         }
 
         response = self.client.get("/api/media/characters/detail", {
             "provider_key": "anilist",
-            "media_id": "1",
-            "media_type": "anime",
-            "character_name": "Hero",
             "entity_type": "character", "entity_id": "10",
-            "role": "MAIN",
         })
 
         self.assertEqual(response.status_code, 200)
@@ -1416,16 +1409,8 @@ class MediaApiTests(TestCase):
             {"text": "Secret alias", "spoiler": True},
         ])
         self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
-        fetch_character_detail.assert_called_once_with(
-            "anilist",
-            entity_id="10",
-            media_id="1",
-            media_type="anime",
-            character_name="Hero",
-            role="MAIN",
-            credit_id="",
-            episode_count=None,
-        )
+        self.assertIsNone(response.json()["gender"])
+        fetch_character_detail.assert_called_once_with("anilist", entity_id="10")
 
     @patch("apps.providers.structure.fetch_provider_structure")
     def test_catalog_structure_returns_provider_structure(self, fetch_structure):

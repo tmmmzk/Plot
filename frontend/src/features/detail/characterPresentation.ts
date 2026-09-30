@@ -42,6 +42,14 @@ export function characterSectionLabels(kind: CreditCard["kind"]) {
     ? { heading: "캐릭터", itemLabel: "캐릭터", loadingLabel: "캐릭터 상세 정보 로딩 중" }
     : { heading: "출연진", itemLabel: "출연진", loadingLabel: "출연자 상세 정보 로딩 중" };
 }
+// The role lines of the opened work. Episode count 0 is shown as nothing rather than "0화".
+export function performanceRoleLines(performances: PerformanceCredit[]) {
+  return performances.map((credit) => {
+    const episodes = credit.episode_count ? `${credit.episode_count}화` : "";
+    const name = credit.character_name || (performances.length > 1 || episodes ? "배역 미상" : "");
+    return episodes ? `${name} (${episodes})` : name;
+  }).filter(Boolean);
+}
 export function characterCreditPresentation(card: CreditCard, showVoiceActorInfo = true) {
   if (card.kind === "character") {
     const voices = card.performances.filter((credit) => credit.performance_type === "voice");

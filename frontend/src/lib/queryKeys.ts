@@ -66,12 +66,7 @@ export const queryKeys = {
   },
   discover: (mediaType: string) => ["discover", mediaType] as const,
   characters: {
-    detail: (
-      provider: string,
-      characterId: string,
-      creditId: string | number | null | undefined,
-      mediaProviderId: string
-    ) => ["character-detail", provider, characterId, creditId, mediaProviderId] as const
+    detail: (provider: string, entityType: string, entityId: string) => ["character-detail", provider, entityType, entityId] as const
   },
   sharedLists: {
     detail: (token: string) => ["shared-list", token] as const

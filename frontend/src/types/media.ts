@@ -9,10 +9,11 @@ export type CharacterParticipation = components["schemas"]["CharacterParticipati
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 export type Catalog = components["schemas"]["CatalogOut"];
-export type CharacterPerson = components["schemas"]["CharacterPersonOut"];
 export type CharacterAppearance = components["schemas"]["CharacterAppearanceOut"];
 export type CharacterAlternativeName = components["schemas"]["CharacterAlternativeNameOut"];
 export type CharacterDetail = components["schemas"]["CharacterDetailOut"];
+export type PersonDetail = components["schemas"]["PersonDetailOut"];
+export type CreditDetail = CharacterDetail | PersonDetail;
 
 export type MediaMetadata = {
   publication_format?: string; edition_statement?: string; volume_label?: string; series_title?: string;

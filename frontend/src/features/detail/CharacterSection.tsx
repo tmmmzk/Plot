@@ -1,6 +1,6 @@
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { getCharacterDetail, supportsCreditDetail } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -10,15 +10,16 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CatalogCredits, CharacterAppearance, CharacterDetail, CharacterPerson, CreditEntity, PerformanceCredit, RelatedMedia } from "../../types/media";
+import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, PerformanceCredit, PersonDetail, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
+import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
   Male: "남성",
   "Non-binary": "논바이너리"
 };
+const genderLabel = (value: string | null) => value ? genderLabels[value] ?? value : "";
 
 export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRelated, preferences, seriesScope = false }: {
   credits: CatalogCredits;
@@ -55,22 +56,20 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
         {seriesScope && kind === "person" && <p className="characterCollectionNote">시리즈 전체 출연진이며, 출연 회차도 시리즈 전체 기준입니다.</p>}
       </div>;
     })}
-    <DialogPresence>{selected && <CharacterDetailDialog card={selected} mediaProviderId={mediaProviderId} mediaType={mediaType} onOpenRelated={onOpenRelated} preferences={preferences} onClose={() => setSelected(null)} />}</DialogPresence>
+    <DialogPresence>{selected && <CharacterDetailDialog card={selected} onOpenRelated={onOpenRelated} preferences={preferences} onClose={() => setSelected(null)} />}</DialogPresence>
   </section>;
 }
 
-function CharacterDetailDialog({ card, mediaProviderId, mediaType, onClose, onOpenRelated, preferences }: {
+function CharacterDetailDialog({ card, onClose, onOpenRelated, preferences }: {
   card: CreditCard;
-  mediaProviderId: string;
-  mediaType: string;
   onClose: () => void;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   const ref = card.entity.ref;
   const detailQuery = useQuery({
-    queryKey: queryKeys.characters.detail(ref?.provider ?? "", ref?.provider_id ?? "", ref?.entity_type ?? "", mediaProviderId),
-    queryFn: ({ signal }) => getCharacterDetail(mediaProviderId, mediaType, card.entity, signal),
+    queryKey: queryKeys.characters.detail(ref?.provider ?? "", ref?.entity_type ?? "", ref?.provider_id ?? ""),
+    queryFn: ({ signal }) => getCharacterDetail(card.entity, signal),
     enabled: supportsCreditDetail(card.entity),
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
@@ -92,6 +91,27 @@ function CharacterDetailContent({
   onOpenRelated,
   preferences
 }: {
+  detail: CreditDetail;
+  fallback: CreditEntity;
+  performances: PerformanceCredit[];
+  participationRole?: string;
+  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  preferences: UserPreferences;
+}) {
+  if (detail.entity_type === "person") {
+    return <CastDetailContent detail={detail} fallback={fallback} performances={performances} onOpenRelated={onOpenRelated} preferences={preferences} />;
+  }
+  return <CharacterProfileContent detail={detail} fallback={fallback} performances={performances} participationRole={participationRole} onOpenRelated={onOpenRelated} preferences={preferences} />;
+}
+
+function CharacterProfileContent({
+  detail,
+  fallback,
+  performances,
+  participationRole,
+  onOpenRelated,
+  preferences
+}: {
   detail: CharacterDetail;
   fallback: CreditEntity;
   performances: PerformanceCredit[];
@@ -99,27 +119,13 @@ function CharacterDetailContent({
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
-  if (detail.entity_type === "person" && detail.performer) {
-    return (
-      <CastDetailContent
-        detail={detail}
-        fallback={fallback}
-        performances={performances}
-        onOpenRelated={onOpenRelated}
-        person={detail.performer}
-        preferences={preferences}
-      />
-    );
-  }
-
   const characterFacts = [
     ["역할", characterRoleLabel(participationRole ?? "unknown")],
-    ["성별", genderLabels[detail.gender] ?? detail.gender],
+    ["성별", genderLabel(detail.gender)],
     ["나이", formatAge(detail.age)],
     ["키", detail.height],
     ["생일", formatPartialDate(detail.birth_date)],
-    ["혈액형", detail.blood_type],
-    ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""]
+    ["혈액형", detail.blood_type]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
   const voiceActors = performances.filter((credit) => credit.performance_type === "voice");
@@ -208,42 +214,47 @@ function CastDetailContent({
   fallback,
   performances,
   onOpenRelated,
-  person,
   preferences
 }: {
-  detail: CharacterDetail;
+  detail: PersonDetail;
   fallback: CreditEntity;
   performances: PerformanceCredit[];
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
-  person: CharacterPerson;
   preferences: UserPreferences;
 }) {
   const facts = [
-    ["분야", person.occupations.map(tmdbDepartmentLabel).join(", ")],
-    ["성별", genderLabels[person.gender] ?? person.gender],
-    ["나이", formatAge(person.age)],
-    ["생년월일", formatPartialDate(person.birth_date)],
-    ["사망일", formatPartialDate(person.death_date)],
-    ["출생지", person.home_town],
-    ["활동 기간", person.years_active]
+    ["분야", detail.occupations.map(tmdbDepartmentLabel).join(", ")],
+    ["성별", genderLabel(detail.gender)],
+    ["나이", formatAge(detail.age)],
+    ["생년월일", formatPartialDate(detail.birth_date)],
+    ["사망일", formatPartialDate(detail.death_date)],
+    ["출생지", detail.home_town]
   ].filter((row): row is [string, string] => Boolean(row[1]));
+  // The role belongs to the opened work, so it comes from the work's credits rather than the person profile.
+  const roles = performanceRoleLines(performances);
 
   return (
     <div className="characterDetailContent">
       <div className="characterDetailLead">
-        <Portrait imageUrl={person.image_url || detail.image_url || fallback.image_url} label={person.name} large />
+        <Portrait imageUrl={detail.image_url || fallback.image_url} label={detail.name} large />
         <div className="characterDetailIdentity">
-          {person.native_name && person.native_name !== person.name && <p>{person.native_name}</p>}
-          {!!facts.length && <DetailFacts rows={facts} />}
+          {(!!roles.length || !!facts.length) && (
+            <DetailFacts rows={facts}>
+              {!!roles.length && (
+                <div className="characterDetailFactWide">
+                  <dt>배역</dt>
+                  <dd>{roles.map((line, index) => <span key={index}>{line}</span>)}</dd>
+                </div>
+              )}
+            </DetailFacts>
+          )}
         </div>
       </div>
 
-      {!!performances.length && <section className="characterDetailSection"><h3>배역</h3><ul className="characterPerformanceList">{performances.map((credit, index) => <li key={index}>{credit.character_name || "배역 미상"}{credit.episode_count !== null && <span> · 시리즈 전체 {credit.episode_count}화</span>}</li>)}</ul></section>}
-
-      {person.description && (
+      {detail.description && (
         <section className="characterDetailSection">
           <h3>소개</h3>
-          <p className="characterDetailDescription">{person.description}</p>
+          <p className="characterDetailDescription">{detail.description}</p>
         </section>
       )}
 
@@ -263,8 +274,8 @@ function CastDetailContent({
         </section>
       )}
 
-      {person.external_url && (
-        <a className="characterDetailSourceLink" href={person.external_url} rel="noreferrer" target="_blank">
+      {detail.external_url && (
+        <a className="characterDetailSourceLink" href={detail.external_url} rel="noreferrer" target="_blank">
           TMDB에서 인물 보기
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
@@ -377,9 +388,10 @@ function Spoiler({ children }: { children: string }) {
   );
 }
 
-function DetailFacts({ rows }: { rows: [string, string][] }) {
+function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, string][] }) {
   return (
     <dl className="factList characterDetailFacts">
+      {children}
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
   );
@@ -408,7 +420,7 @@ function Portrait({ imageUrl, label, large = false }: { imageUrl: string | null;
   );
 }
 
-function formatPartialDate(value: string) {
+function formatPartialDate(value: string | null) {
   if (!value) return "";
   const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (full) return `${Number(full[1])}년 ${Number(full[2])}월 ${Number(full[3])}일`;
@@ -419,8 +431,8 @@ function formatPartialDate(value: string) {
   return /^\d{4}$/.test(value) ? `${value}년` : value;
 }
 
-function formatAge(value: string) {
-  const age = value.trim().replace(/[-–—]\s*$/, "");
+function formatAge(value: string | null) {
+  const age = (value ?? "").trim().replace(/[-–—]\s*$/, "");
   if (!age) return "";
   return /^\d+(?:\s*[-–—]\s*\d+)?$/.test(age) ? `${age}세` : age;
 }

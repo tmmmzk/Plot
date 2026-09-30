@@ -209,7 +209,7 @@ class CreditsPersistenceTests(TestCase):
     def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
         with patch("apps.providers.characters.fetch_character_detail") as fetch:
             for kind, identifier in (("character", "20"), ("person", ""), ("person", "²"), ("person", "1" * 121)):
-                response = self.client.get("/api/media/characters/detail", {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Same name", "entity_type": kind, "entity_id": identifier})
+                response = self.client.get("/api/media/characters/detail", {"provider_key": "tmdb", "entity_type": kind, "entity_id": identifier})
                 self.assertEqual(response.status_code, 400)
             fetch.assert_not_called()
 

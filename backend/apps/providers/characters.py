@@ -20,61 +20,31 @@ class CharacterDetailNotFound(ProviderSearchError):
     pass
 
 
-def fetch_character_detail(
-    provider_key: str,
-    *,
-    entity_id: str,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-    role: str = "",
-    credit_id: str = "",
-    episode_count: int | None = None,
-) -> dict[str, Any]:
+def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, Any]:
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if not provider or "details" not in provider.capabilities or provider_key not in {"anilist", "tmdb"}:
         raise CharacterDetailNotFound("Character provider is unavailable")
 
-    key = cache_key(
-        "character-detail",
-        "v6",
-        provider.provider_key,
-        provider.updated_at.isoformat(),
-        entity_id,
-        media_id,
-        media_type,
-        character_name,
-        role,
-        credit_id,
-        episode_count,
-    )
+    # One entry per entity: the same person opened from different works shares it. provider.updated_at keeps
+    # settings such as locale apart.
+    key = cache_key("character-detail", "v7", provider.provider_key, provider.updated_at.isoformat(), entity_id)
     cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
 
     if provider_key == "anilist":
-        detail = _fetch_anilist_character(
-            provider,
-            entity_id=entity_id,
-            media_id=media_id,
-            media_type=media_type,
-            character_name=character_name,
-            role=role,
-        )
+        detail = _fetch_anilist_character(provider, entity_id=entity_id)
     else:
-        detail = _fetch_tmdb_person(
-            provider,
-            entity_id=entity_id,
-            media_id=media_id,
-            media_type=media_type,
-            character_name=character_name,
-            credit_id=credit_id,
-            episode_count=episode_count,
-        )
+        detail = _fetch_tmdb_person(provider, entity_id=entity_id)
 
     ttl = int(getattr(settings, "PLOT_CHARACTER_DETAIL_CACHE_SECONDS", 2_592_000))
     cache_set(key, detail, max(3_600, ttl))
     return detail
+
+
+def _optional(value: Any) -> str | None:
+    text = str(value or "").strip()
+    return text or None
 
 
 def _numeric_id(value: Any) -> int | None:
@@ -160,15 +130,7 @@ def _anilist_payload(response: Any) -> dict[str, Any]:
     return payload.get("data") or {}
 
 
-def _fetch_anilist_character(
-    provider: ProviderConfig,
-    *,
-    entity_id: str,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-    role: str,
-) -> dict[str, Any]:
+def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dict[str, Any]:
     character_id = _numeric_id(entity_id)
     if character_id is None:
         raise CharacterDetailNotFound("Character identifier is missing")
@@ -215,6 +177,8 @@ def _fetch_anilist_character(
     if not isinstance(character, dict):
         raise CharacterDetailNotFound("Character was not found")
     name = character.get("name") if isinstance(character.get("name"), dict) else {}
+    if not _name(name):
+        raise CharacterDetailNotFound("Character has no name")
     description, height = _anilist_character_description(character.get("description"))
     media_edges = (((character.get("media") or {}).get("edges")) or [])
     appearances = []
@@ -239,20 +203,17 @@ def _fetch_anilist_character(
         "provider_key": "anilist",
         "entity_type": "character",
         "ref": {"provider": "anilist", "entity_type": "character", "provider_id": str(character["id"])},
-        "name": _name(name) or character_name,
-        "native_name": str(name.get("native") or ""),
+        "name": _name(name),
+        "native_name": _optional(name.get("native")),
         "alternative_names": _anilist_alternative_names(name),
-        "role": role,
-        "image_url": _image(character.get("image")),
-        "description": description,
-        "gender": str(character.get("gender") or ""),
-        "birth_date": _partial_date(character.get("dateOfBirth")),
-        "age": _anilist_age(character.get("age")),
-        "height": height,
-        "blood_type": str(character.get("bloodType") or ""),
-        "episode_count": None,
-        "external_url": str(character.get("siteUrl") or ""),
-        "performer": None,
+        "image_url": _optional(_image(character.get("image"))),
+        "description": _optional(description),
+        "gender": _optional(character.get("gender")),
+        "birth_date": _optional(_partial_date(character.get("dateOfBirth"))),
+        "age": _optional(_anilist_age(character.get("age"))),
+        "height": _optional(height),
+        "blood_type": _optional(character.get("bloodType")),
+        "external_url": _optional(character.get("siteUrl")),
         "appearances": appearances,
     }
 
@@ -301,16 +262,7 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
     return appearances
 
 
-def _fetch_tmdb_person(
-    provider: ProviderConfig,
-    *,
-    entity_id: str,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-    credit_id: str,
-    episode_count: int | None,
-) -> dict[str, Any]:
+def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str, Any]:
     person_id = _numeric_id(entity_id)
     if person_id is None:
         raise CharacterDetailNotFound("Person identifier is missing")
@@ -339,42 +291,24 @@ def _fetch_tmdb_person(
             person["biography"] = fallback.get("biography") or ""
 
     combined_credits = person.get("combined_credits") if isinstance(person.get("combined_credits"), dict) else {}
+    name = str(person.get("name") or "").strip()
+    if not name:
+        raise CharacterDetailNotFound("Cast member has no name")
     birthday = str(person.get("birthday") or "")
     deathday = str(person.get("deathday") or "")
-    gender = {1: "Female", 2: "Male", 3: "Non-binary"}.get(first_int(person.get("gender")), "")
-    performer = {
-        "name": str(person.get("name") or ""),
-        "native_name": str(person.get("original_name") or ""),
-        "image_url": tmdb_image_url(person.get("profile_path"), "h632"),
-        "description": clean_text(person.get("biography")),
-        "language": "",
-        "gender": gender,
-        "birth_date": birthday,
-        "death_date": deathday,
-        "age": _person_age(birthday, deathday),
-        "home_town": str(person.get("place_of_birth") or ""),
-        "blood_type": "",
-        "occupations": string_list([person.get("known_for_department")], limit=4),
-        "years_active": "",
-        "external_url": f"https://www.themoviedb.org/person/{person_id}",
-    }
     return {
         "provider_key": "tmdb",
         "entity_type": "person",
         "ref": {"provider": "tmdb", "entity_type": "person", "provider_id": str(person_id)},
-        "name": performer["name"],
-        "native_name": "",
-        "alternative_names": [],
-        "role": "",
-        "image_url": performer["image_url"],
-        "description": "",
-        "gender": "",
-        "birth_date": "",
-        "age": "",
-        "height": "",
-        "blood_type": "",
-        "episode_count": episode_count,
-        "external_url": performer["external_url"],
-        "performer": performer,
+        "name": name,
+        "image_url": _optional(tmdb_image_url(person.get("profile_path"), "h632")),
+        "description": _optional(clean_text(person.get("biography"))),
+        "gender": {1: "Female", 2: "Male", 3: "Non-binary"}.get(first_int(person.get("gender"))),
+        "birth_date": _optional(birthday),
+        "death_date": _optional(deathday),
+        "age": _optional(_person_age(birthday, deathday)),
+        "home_town": _optional(person.get("place_of_birth")),
+        "occupations": string_list([person.get("known_for_department")], limit=4),
+        "external_url": f"https://www.themoviedb.org/person/{person_id}",
         "appearances": _tmdb_appearances(combined_credits),
     }

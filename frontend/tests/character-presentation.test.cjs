@@ -7,7 +7,7 @@ const { loadSource } = require('./load-source.cjs');
 const fixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_credits.fixture.json'), 'utf8'));
 const contract = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_contract.openapi.json'), 'utf8'));
 const presentation = loadSource('src/features/detail/characterPresentation.ts');
-const { creditCards, characterCreditPresentation, tmdbDepartmentLabel } = presentation;
+const { creditCards, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const { mergeMediaMetadata } = loadSource('src/features/detail/detailMetadata.ts', {}, {
   '../../lib/format': loadSource('src/lib/format.ts'), '../../lib/mediaDefinitions': definitions
@@ -77,7 +77,7 @@ function component(detail) {
 const renderedText = (renderer) => JSON.stringify(renderer.toJSON());
 
 test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보존한다', async () => {
-  const detail = { entity_type: 'character', name: 'Hero', native_name: '勇者', alternative_names: [], description: '', gender: '', birth_date: '', age: '', height: '', blood_type: '', episode_count: null, image_url: '', external_url: '', performer: null, appearances: [] };
+  const detail = { entity_type: 'character', name: 'Hero', native_name: '勇者', alternative_names: [], description: null, gender: null, birth_date: null, age: null, height: null, blood_type: null, image_url: null, external_url: null, appearances: [] };
   let renderer;
   await act(async () => { renderer = create(React.createElement(component(detail), { credits: fixture.catalog.credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
@@ -88,18 +88,27 @@ test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보
   await act(async () => renderer.unmount());
 });
 
-test('실제 인물 화면은 모든 배역과 시리즈 범위를 보여주며 성우라고 부르지 않는다', async () => {
-  const person = { name: 'Same name', native_name: '', image_url: '', description: '', occupations: ['Acting'], gender: '', age: '', birth_date: '', death_date: '', home_town: '', years_active: '', external_url: '' };
-  const detail = { entity_type: 'person', name: 'Same name', performer: person, appearances: [] };
+test('실제 인물 화면은 인물 정보를 한 번만 쓰고 현재 작품의 모든 배역을 정보 행에 합친다', async () => {
+  const detail = { entity_type: 'person', name: 'Same name', image_url: null, description: 'Bio', occupations: ['Acting'], gender: 'Male', age: null, birth_date: null, death_date: null, home_town: null, external_url: null, appearances: [] };
   let renderer;
   await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', seriesScope: true, onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
   assert.match(renderedText(renderer), /시리즈 전체 출연진/);
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
-  assert.equal(renderer.root.findAllByType('li').length, 2);
-  assert.match(renderedText(renderer), /First/);
-  assert.match(renderedText(renderer), /Second/);
+  const textOf = (node) => typeof node === 'string' ? node : node.children.map(textOf).join('|');
+  const dialog = textOf(renderer.root.findByType('dl'));
+  assert.match(dialog, /^배역\|First \(8화\)\|Second \(8화\)\|분야/);
+  assert.match(renderedText(renderer), /남성/);
   assert.doesNotMatch(renderedText(renderer), /성우/);
   await act(async () => renderer.unmount());
+});
+
+test('배역 행은 0화와 빈 값을 숨기고, 구분이 필요할 때만 배역 미상을 쓴다', () => {
+  const role = (name, episodes) => ({ ...performance('1', name), episode_count: episodes });
+  assert.deepEqual(performanceRoleLines([role('Lead', null)]), ['Lead']);
+  assert.deepEqual(performanceRoleLines([role('Lead', 0)]), ['Lead']);
+  assert.deepEqual(performanceRoleLines([role('', null)]), []);
+  assert.deepEqual(performanceRoleLines([role('', 3)]), ['배역 미상 (3화)']);
+  assert.deepEqual(performanceRoleLines([role('Lead', 5), role('', 2)]), ['Lead (5화)', '배역 미상 (2화)']);
 });
 
 test('AniList 성우 참조는 인물 ID를 캐릭터 조회에 보내지 않고 외부 링크로 연다', async () => {
@@ -109,7 +118,7 @@ test('AniList 성우 참조는 인물 ID를 캐릭터 조회에 보내지 않고
   await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
   assert.equal(renderer.root.findAllByType('button').length, 0);
   assert.equal(renderer.root.findAllByType('a')[0].props.href, 'https://anilist.co/staff/20');
-  await assert.rejects(catalog.getCharacterDetail('1', 'anime', credits.performances.items[0].performer), /지원하지 않는/);
+  await assert.rejects(catalog.getCharacterDetail(credits.performances.items[0].performer), /지원하지 않는/);
   await act(async () => renderer.unmount());
 });
 
