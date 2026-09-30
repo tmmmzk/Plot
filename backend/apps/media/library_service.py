@@ -1,10 +1,13 @@
 """Validate library additions and persist their provider search metadata."""
 
 import json
+from datetime import datetime
 from typing import Any
 
+import httpx
 from ninja.errors import HttpError
 
+from apps.media.credits import credits_collected, ingest_credits, set_credits
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -16,6 +19,8 @@ from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
+from apps.providers.search import fetch_provider_detail
+from apps.providers.types import ProviderSearchError
 
 MAX_RAW_METADATA_BYTES = 500_000
 
@@ -70,11 +75,29 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     }
 
 
-def upsert_media_from_add_payload(payload: AddLibraryItemIn) -> MediaItem:
+def fetch_add_credits(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
+    """Resolve trusted provider facts outside the write transaction."""
+    validate_add_payload(payload)
+    media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
+    observed = media.updated_at if media else None
+    if payload.provider_key not in {"anilist", "tmdb"} or (media and credits_collected(media.metadata or {})):
+        return {}, observed
+    try:
+        return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed
+    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError):
+        return {}, observed
+
+
+def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
     """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
-    raw = payload.raw or {}
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw)
+    raw = dict(payload.raw or {})
+    if payload.provider_key == "anilist":
+        raw.pop("characters", None)
+    elif payload.provider_key == "tmdb":
+        raw.pop("aggregate_credits", None)
+        raw.pop("credits", None)
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw, include_credits=False)
     media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
@@ -97,13 +120,21 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn) -> MediaItem:
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
     )
     effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized)
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False)
     next_metadata = {
         **existing_metadata,
         "external_url": existing_metadata.get("external_url") or values["external_url"],
         "raw": effective_raw,
         "normalized": normalized,
     }
+    if created or media.updated_at == observed_updated_at:
+        next_metadata, valid = ingest_credits(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
+        if valid and trusted_detail:
+            key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
+            if key in trusted_detail:
+                next_metadata["raw"] = {**effective_raw, key: trusted_detail[key]}
+    if not next_metadata.get("contract_versions", {}).get("credits"):
+        next_metadata = set_credits(next_metadata, None)
     update_fields: list[str] = []
     if media.metadata != next_metadata:
         media.metadata = next_metadata

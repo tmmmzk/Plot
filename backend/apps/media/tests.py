@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
+from plot.test_client import CatalogClient as Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -1350,16 +1351,19 @@ class MediaApiTests(TestCase):
                 },
             },
         )
+        from apps.media.credits import migrate_credits
+        media.metadata, _ = migrate_credits("anilist", "anime", media.metadata)
+        media.save(update_fields=["metadata", "updated_at"])
         entry = TrackingEntry.objects.create(user=self.user, media=media, status="planned")
 
         response = self.client.get(f"/api/media/library/{entry.id}")
 
         self.assertEqual(response.status_code, 200)
-        credit = response.json()["characters"][0]
-        self.assertEqual(credit["voice_actor_name"], "Actor One")
-        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
-        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
-        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
+        credits = response.json()["catalog"]["credits"]["performances"]["items"]
+        self.assertEqual([credit["performer"]["name"] for credit in credits], ["Actor One", "Actor Two"])
+        self.assertEqual(credits[0]["performer"]["native_name"], "声優一")
+        self.assertEqual(credits[0]["performer"]["external_url"], "https://anilist.co/staff/20")
+        self.assertTrue(credits[0]["performer"]["image_url"].startswith("/images/proxy/"))
 
     @patch("apps.providers.characters.fetch_character_detail")
     def test_character_detail_returns_provider_profile(self, fetch_character_detail):
@@ -1375,33 +1379,27 @@ class MediaApiTests(TestCase):
         fetch_character_detail.return_value = {
             "provider_key": "anilist",
             "entity_type": "character",
+            "ref": {"provider": "anilist", "entity_type": "character", "provider_id": "10"},
             "name": "Hero",
             "native_name": "勇者",
             "alternative_names": [
                 {"text": "The Hero", "spoiler": False},
                 {"text": "Secret alias", "spoiler": True},
             ],
-            "role": "MAIN",
             "image_url": "https://example.com/hero.jpg",
             "description": "Description",
-            "gender": "",
-            "birth_date": "",
-            "age": "",
+            "gender": None,
+            "birth_date": None,
+            "age": None,
             "height": "161 cm",
-            "blood_type": "",
-            "episode_count": None,
+            "blood_type": None,
             "external_url": "https://anilist.co/character/10",
-            "performer": None,
             "appearances": [],
         }
 
         response = self.client.get("/api/media/characters/detail", {
             "provider_key": "anilist",
-            "media_id": "1",
-            "media_type": "anime",
-            "character_name": "Hero",
-            "entity_id": "10",
-            "role": "MAIN",
+            "entity_type": "character", "entity_id": "10",
         })
 
         self.assertEqual(response.status_code, 200)
@@ -1411,16 +1409,8 @@ class MediaApiTests(TestCase):
             {"text": "Secret alias", "spoiler": True},
         ])
         self.assertTrue(response.json()["image_url"].startswith("/images/proxy/"))
-        fetch_character_detail.assert_called_once_with(
-            "anilist",
-            entity_id="10",
-            media_id="1",
-            media_type="anime",
-            character_name="Hero",
-            role="MAIN",
-            credit_id="",
-            episode_count=None,
-        )
+        self.assertIsNone(response.json()["gender"])
+        fetch_character_detail.assert_called_once_with("anilist", entity_id="10")
 
     @patch("apps.providers.structure.fetch_provider_structure")
     def test_catalog_structure_returns_provider_structure(self, fetch_structure):

@@ -7,6 +7,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
+from plot.test_client import CatalogClient as Client
 from PIL import Image
 
 from apps.providers.models import ProviderConfig
@@ -310,9 +311,15 @@ class ImageApiPayloadTests(TestCase):
                         {
                             "role": "MAIN",
                             "node": {
+                                "id": 10,
                                 "name": {"full": "Character"},
                                 "image": {"large": "https://images.example.com/character.jpg"},
                             },
+                            "voiceActors": [{
+                                "id": 20,
+                                "name": {"full": "Actor"},
+                                "image": {"large": "https://images.example.com/actor.jpg"},
+                            }],
                         }
                     ]
                 },
@@ -325,7 +332,9 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(payload["poster_url"].startswith("/images/proxy/"))
         self.assertTrue(payload["metadata"]["backdrop_url"].startswith("/images/proxy/"))
-        self.assertTrue(payload["metadata"]["characters"][0]["image_url"].startswith("/images/proxy/"))
+        credits = payload["metadata"]["catalog"]["credits"]
+        self.assertTrue(credits["character_participations"]["items"][0]["character"]["image_url"].startswith("/images/proxy/"))
+        self.assertTrue(credits["performances"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
 
     def test_search_drops_unsupported_optional_poster_before_add(self):
         result = ProviderSearchResult(

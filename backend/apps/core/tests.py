@@ -16,6 +16,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
+from plot.test_client import CatalogClient as Client
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -310,7 +311,7 @@ class UserSettingsApiTests(TestCase):
         self.assertIn("attachment;", exported["Content-Disposition"])
         payload = json.loads(exported.content)
         self.assertEqual(payload["format"], "plot-data-export")
-        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["version"], 2)
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         self.assertEqual(payload["preferences"]["library_sort"], "progress")
         self.assertEqual(len(payload["media"]), 1)

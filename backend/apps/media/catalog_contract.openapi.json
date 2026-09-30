@@ -1,0 +1,739 @@
+{
+  "components": {
+    "schemas": {
+      "CatalogCreditsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "character_participations": {
+            "$ref": "#/components/schemas/CharacterCollectionOut"
+          },
+          "performances": {
+            "$ref": "#/components/schemas/PerformanceCollectionOut"
+          }
+        },
+        "required": [
+          "character_participations",
+          "performances"
+        ],
+        "title": "CatalogCreditsOut",
+        "type": "object"
+      },
+      "CatalogOut": {
+        "additionalProperties": false,
+        "properties": {
+          "credits": {
+            "$ref": "#/components/schemas/CatalogCreditsOut"
+          }
+        },
+        "required": [
+          "credits"
+        ],
+        "title": "CatalogOut",
+        "type": "object"
+      },
+      "CharacterAlternativeNameOut": {
+        "properties": {
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "spoiler"
+        ],
+        "title": "CharacterAlternativeNameOut",
+        "type": "object"
+      },
+      "CharacterAppearanceOut": {
+        "properties": {
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Name"
+          },
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "participation_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Role"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_id",
+          "title",
+          "subtitle",
+          "media_type",
+          "participation_role",
+          "character_name",
+          "image_url",
+          "release_year",
+          "external_url"
+        ],
+        "title": "CharacterAppearanceOut",
+        "type": "object"
+      },
+      "CharacterCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "coverage": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterParticipation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "language_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Filter"
+          }
+        },
+        "required": [
+          "items",
+          "coverage",
+          "language_filter",
+          "availability"
+        ],
+        "title": "CharacterCollectionOut",
+        "type": "object"
+      },
+      "CharacterDetailOut": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "alternative_names": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterAlternativeNameOut"
+            },
+            "title": "Alternative Names",
+            "type": "array"
+          },
+          "appearances": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterAppearanceOut"
+            },
+            "title": "Appearances",
+            "type": "array"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "blood_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "entity_type": {
+            "const": "character",
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "native_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Name"
+          },
+          "provider_key": {
+            "title": "Provider Key",
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/EntityRef"
+          }
+        },
+        "required": [
+          "provider_key",
+          "entity_type",
+          "ref",
+          "name",
+          "native_name",
+          "alternative_names",
+          "image_url",
+          "description",
+          "gender",
+          "birth_date",
+          "age",
+          "height",
+          "blood_type",
+          "external_url",
+          "appearances"
+        ],
+        "title": "CharacterDetailOut",
+        "type": "object"
+      },
+      "CharacterParticipation": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CreditEntity"
+          },
+          "participation_role": {
+            "enum": [
+              "MAIN",
+              "SUPPORTING",
+              "BACKGROUND",
+              "unknown"
+            ],
+            "title": "Participation Role",
+            "type": "string"
+          },
+          "source_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Role"
+          }
+        },
+        "required": [
+          "character",
+          "participation_role",
+          "source_role"
+        ],
+        "title": "CharacterParticipation",
+        "type": "object"
+      },
+      "CreditEntity": {
+        "additionalProperties": false,
+        "properties": {
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "native_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Name"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "native_name",
+          "image_url",
+          "external_url"
+        ],
+        "title": "CreditEntity",
+        "type": "object"
+      },
+      "EntityRef": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_type": {
+            "enum": [
+              "character",
+              "person"
+            ],
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "anilist",
+              "tmdb"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_id": {
+            "maxLength": 120,
+            "pattern": "^[1-9][0-9]*$",
+            "title": "Provider Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "entity_type",
+          "provider_id"
+        ],
+        "title": "EntityRef",
+        "type": "object"
+      },
+      "PerformanceCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "coverage": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceCredit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "language_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Filter"
+          }
+        },
+        "required": [
+          "items",
+          "coverage",
+          "language_filter",
+          "availability"
+        ],
+        "title": "PerformanceCollectionOut",
+        "type": "object"
+      },
+      "PerformanceCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Name"
+          },
+          "character_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "episode_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Count"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "performance_type": {
+            "enum": [
+              "voice",
+              "unknown"
+            ],
+            "title": "Performance Type",
+            "type": "string"
+          },
+          "performer": {
+            "$ref": "#/components/schemas/CreditEntity"
+          },
+          "source_credit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Credit Id"
+          }
+        },
+        "required": [
+          "performer",
+          "character_ref",
+          "character_name",
+          "performance_type",
+          "language",
+          "source_credit_id",
+          "episode_count"
+        ],
+        "title": "PerformanceCredit",
+        "type": "object"
+      },
+      "PersonDetailOut": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "appearances": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterAppearanceOut"
+            },
+            "title": "Appearances",
+            "type": "array"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "death_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Death Date"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "entity_type": {
+            "const": "person",
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "home_town": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Town"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occupations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Occupations",
+            "type": "array"
+          },
+          "provider_key": {
+            "title": "Provider Key",
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/EntityRef"
+          }
+        },
+        "required": [
+          "provider_key",
+          "entity_type",
+          "ref",
+          "name",
+          "image_url",
+          "description",
+          "gender",
+          "birth_date",
+          "death_date",
+          "age",
+          "home_town",
+          "occupations",
+          "external_url",
+          "appearances"
+        ],
+        "title": "PersonDetailOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Plot credits contract",
+    "version": "credits-1"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}

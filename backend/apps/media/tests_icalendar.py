@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.db import close_old_connections
 from django.db.models.query import QuerySet
 from django.test import Client, RequestFactory
+from plot.test_client import CatalogClient as Client
 from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 from icalendar import Calendar

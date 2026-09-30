@@ -8,6 +8,7 @@ import httpx
 from django.db import transaction
 from django.utils import timezone
 
+from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
@@ -55,9 +56,13 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     _lock_media_revision(media.pk, media.updated_at)
     previous_total = provider_total(media)
     previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
-    metadata = media.metadata or {}
+    metadata, credits_valid = ingest_credits(media.metadata or {}, media.primary_provider, media.media_type, detail)
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    merged_raw = {**raw, **detail}
+    accepted_detail = dict(detail)
+    if not credits_valid:
+        accepted_detail.pop("characters", None)
+        accepted_detail.pop("aggregate_credits" if media.media_type == "tv" else "credits", None)
+    merged_raw = {**raw, **accepted_detail}
     if media.primary_provider == "open-library":
         previous_edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         next_edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
@@ -69,7 +74,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     metadata.pop("detail_refresh_failed_at", None)
     metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
-    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw)
+    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw, include_credits=False)
     metadata["normalized"] = normalized
 
     poster_url = ""

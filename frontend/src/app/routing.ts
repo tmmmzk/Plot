@@ -40,7 +40,7 @@ const emptyMetadata: MediaMetadata = {
   duration_minutes: null,
   season: "",
   season_year: null,
-  characters: [],
+  catalog: { credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } } },
   release_date: "",
   end_date: "",
   creators: [],

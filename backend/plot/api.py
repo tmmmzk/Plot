@@ -4,6 +4,7 @@ from apps.core.api import router as core_router
 from apps.core.models import get_user_preferences
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
+from apps.media.contract import CatalogContractMismatch
 from apps.media.serializers import library_summary_payloads
 from apps.notifications.api import router as notifications_router
 from apps.providers.api import router as providers_router
@@ -13,6 +14,11 @@ from ninja import NinjaAPI
 from ninja.security import django_auth
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
+
+@api.exception_handler(CatalogContractMismatch)
+def catalog_contract_mismatch(request, exc):
+    return JsonResponse({"code": "contract_mismatch", "detail": "새 버전이 배포되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."}, status=409)
+
 
 api.add_router("", core_router)
 api.add_router("", security_router)

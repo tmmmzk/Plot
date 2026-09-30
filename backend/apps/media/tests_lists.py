@@ -7,6 +7,7 @@ from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
+from plot.test_client import CatalogClient as Client
 
 from apps.providers.models import ProviderConfig
 

@@ -125,7 +125,7 @@ export function DetailScreen({
     trackings: trackingsQuery.data ?? []
   });
   const {
-    characters,
+    credits,
     displayItem: seasonMetadata,
     isGame,
     latest,
@@ -229,14 +229,13 @@ export function DetailScreen({
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection metadata={item} />}
-          {!!characters.length && (
+          {!!(credits.character_participations.items.length || credits.performances.items.length) && (
             <CharacterSection
-              characters={characters}
+              credits={credits}
               mediaProviderId={item.provider_id}
               mediaType={item.media_type}
               onOpenRelated={openRelated}
               preferences={preferences}
-              provider={item.provider}
             />
           )}
         </div>

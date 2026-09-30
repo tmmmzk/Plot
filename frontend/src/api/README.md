@@ -4,10 +4,18 @@ Each feature imports its API module and response types directly. `api/index.ts` 
 `types.ts` exist only as compatibility entry points for code outside this source
 tree; application code must not import them.
 
-The frontend keeps handwritten response types for now. Django Ninja's OpenAPI
-document remains the server contract, while automated contract coverage is kept
-for the responses where a mismatch is most costly: bootstrap, search pagination,
-notification settings, data import, and security flows. Generated types can
-replace those modules when the server schemas describe nested metadata without
-open dictionaries; generating the current schema would mostly turn those fields
-into `unknown` and would add a second name-mapping layer.
+Credits and character/person detail types come from the Django Ninja schemas in
+`backend/apps/media/catalog_contract.openapi.json`. `openapi-typescript` is pinned
+to generate `src/types/catalog.generated.ts`; the rest of the response types stay
+handwritten. A shared credits fixture also connects backend API and frontend
+rendering tests.
+
+After changing a credits schema, run `python manage.py export_catalog_contract`
+from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
+snapshot (`export_catalog_contract --check`) and generated types
+(`npm run catalog:check`). Do not edit the generated file directly.
+
+The common request client sends `X-Plot-Catalog-Contract: credits-1`. Changed
+catalog and library responses require it. A missing or different value returns
+409 with `code: contract_mismatch` and a refresh notice before reads or writes.
+Other 409 responses keep their own error messages.

@@ -59,7 +59,7 @@ export function CatalogDetailScreen({
     structure: structureQuery.data
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
-  const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
+  const hasOverviewContent = hasTimeToBeat || (metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) > 0;
 
   if (detailQuery.isLoading) {
     return <DetailSkeleton variant="catalog" />;
@@ -103,14 +103,13 @@ export function CatalogDetailScreen({
         {hasOverviewContent && (
           <div className="detailPrimary catalogDetailPrimary">
             {hasTimeToBeat && <GameTimeToBeatSection metadata={metadata} />}
-            {!!metadata.characters.length && (
+            {!!(metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) && (
               <CharacterSection
-                characters={metadata.characters}
+                credits={metadata.catalog.credits}
                 mediaProviderId={result.provider_id}
                 mediaType={result.media_type}
                 onOpenRelated={openRelated}
                 preferences={preferences}
-                provider={result.provider_key}
               />
             )}
           </div>

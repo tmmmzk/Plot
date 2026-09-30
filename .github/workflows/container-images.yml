@@ -100,7 +100,7 @@ jobs:
               case "$file" in
                 # Backend files the frontend tests read to compare definitions; a change here
                 # can break either side. Keep in sync with frontend/tests/ci-shared-files.test.cjs.
-                backend/apps/media/smart_list_contract.json|backend/apps/notifications/models.py)
+                backend/apps/media/smart_list_contract.json|backend/apps/notifications/models.py|backend/apps/media/catalog_contract.openapi.json|backend/apps/media/catalog_credits.fixture.json)
                   backend=true
                   frontend=true
                   ;;
@@ -180,6 +180,10 @@ jobs:
         working-directory: backend
         run: pip install --require-hashes -r requirements.txt -r requirements-test.txt
 
+      - name: Check credits OpenAPI contract
+        working-directory: backend
+        run: python manage.py export_catalog_contract --check
+
       - name: Check migrations
         working-directory: backend
         run: python manage.py makemigrations --check --dry-run
@@ -207,6 +211,10 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Check credits generated types
+        working-directory: frontend
+        run: npm run catalog:check
 
       - name: Run frontend tests
         working-directory: frontend

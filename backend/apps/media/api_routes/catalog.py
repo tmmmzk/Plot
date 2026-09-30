@@ -6,12 +6,14 @@ import apps.media.image_storage as media_images
 import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
+from apps.media.contract import catalog_auth
 from apps.core.models import get_user_preferences
 from apps.media.api_schemas import (
     CatalogDetailOut,
     CharacterDetailOut,
     DeleteResponseOut,
     MediaStructureOut,
+    PersonDetailOut,
     SearchResponseOut,
 )
 from apps.media.image_sources import ImageCacheError, public_image_payload, public_image_url
@@ -36,7 +38,7 @@ from . import router
 MAX_QUERY_LENGTH = 200
 
 
-@router.get("/search", response=SearchResponseOut, auth=django_auth)
+@router.get("/search", response=SearchResponseOut, auth=catalog_auth)
 def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
@@ -95,35 +97,13 @@ def clear_search_cache(request):
     return {"ok": True}
 
 
-@router.get("/characters/detail", response=CharacterDetailOut, auth=django_auth)
-def character_detail(
-    request,
-    provider_key: str,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-    entity_id: str = "",
-    role: str = "",
-    credit_id: str = "",
-    episode_count: int | None = None,
-):
-    if media_type not in MediaItem.MediaType.values:
-        raise HttpError(400, "Invalid media type")
-    if not character_name.strip() or len(character_name) > 200:
-        raise HttpError(400, "Invalid character name")
-    if len(media_id) > 120 or any(len(value) > 120 for value in (entity_id, credit_id)):
-        raise HttpError(400, "Invalid character identifier")
+@router.get("/characters/detail", response=CharacterDetailOut | PersonDetailOut, auth=catalog_auth)
+def character_detail(request, provider_key: str, entity_type: str, entity_id: str):
+    expected_type = {"anilist": "character", "tmdb": "person"}.get(provider_key)
+    if entity_type != expected_type or len(entity_id) > 120 or not entity_id.isascii() or not entity_id.isdigit() or int(entity_id) < 1:
+        raise HttpError(400, "Invalid entity reference")
     try:
-        detail = providers_characters.fetch_character_detail(
-            provider_key,
-            entity_id=entity_id,
-            media_id=media_id,
-            media_type=media_type,
-            character_name=character_name.strip(),
-            role=role[:40],
-            credit_id=credit_id,
-            episode_count=episode_count,
-        )
+        detail = providers_characters.fetch_character_detail(provider_key, entity_id=entity_id)
     except CharacterDetailNotFound as exc:
         raise HttpError(404, "캐릭터 상세 정보를 찾지 못했습니다") from exc
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
@@ -131,7 +111,7 @@ def character_detail(
     return public_image_payload(detail)
 
 
-@router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
+@router.get("/catalog/detail", response=CatalogDetailOut, auth=catalog_auth)
 def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")

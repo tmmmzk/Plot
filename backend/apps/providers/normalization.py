@@ -177,76 +177,6 @@ def _image(value: Any) -> str:
     return str(value.get("extraLarge") or value.get("large") or value.get("medium") or "").strip()
 
 
-def _anilist_characters(raw: dict[str, Any]) -> list[dict[str, Any]]:
-    connection = raw.get("characters") if isinstance(raw.get("characters"), dict) else {}
-    edges = connection.get("edges") if isinstance(connection.get("edges"), list) else []
-    characters: list[dict[str, Any]] = []
-    for edge in edges:
-        if not isinstance(edge, dict):
-            continue
-        node = edge.get("node") if isinstance(edge.get("node"), dict) else {}
-        voice_actors = edge.get("voiceActors") if isinstance(edge.get("voiceActors"), list) else []
-        voice_actors = [actor for actor in voice_actors if isinstance(actor, dict) and _name(actor.get("name"))]
-        voice_actor = voice_actors[0] if voice_actors else {}
-        name = _name(node.get("name"))
-        if not name:
-            continue
-        characters.append(
-            {
-                "provider_id": str(node.get("id") or ""),
-                "name": name,
-                "role": str(edge.get("role") or ""),
-                "image_url": _image(node.get("image")),
-                "voice_actor_id": str(voice_actor.get("id") or ""),
-                "voice_actor_name": _name(voice_actor.get("name")),
-                "voice_actor_image_url": _image(voice_actor.get("image")),
-                "voice_actor_language": str(voice_actor.get("languageV2") or ""),
-                "voice_actors": [
-                    {
-                        "id": str(actor.get("id") or ""),
-                        "name": _name(actor.get("name")),
-                        "native_name": str(actor["name"].get("native") or ""),
-                        "image_url": _image(actor.get("image")),
-                        "language": str(actor.get("languageV2") or ""),
-                        "external_url": str(actor.get("siteUrl") or ""),
-                    }
-                    for actor in voice_actors
-                ],
-                "credit_id": "",
-                "episode_count": None,
-            }
-        )
-    return characters[:12]
-
-
-def _tmdb_characters(raw: dict[str, Any], media_type: str) -> list[dict[str, Any]]:
-    credits_key = "aggregate_credits" if media_type == "tv" else "credits"
-    credits = raw.get(credits_key) if isinstance(raw.get(credits_key), dict) else {}
-    cast = credits.get("cast") if isinstance(credits.get("cast"), list) else []
-    characters: list[dict[str, Any]] = []
-    for person in cast[:12]:
-        if not isinstance(person, dict) or not person.get("name"):
-            continue
-        roles = person.get("roles") if isinstance(person.get("roles"), list) else []
-        selected_role = roles[0] if roles and isinstance(roles[0], dict) else {}
-        role = str(person.get("character") or selected_role.get("character") or "")
-        characters.append(
-            {
-                "provider_id": str(person.get("id") or ""),
-                "name": role or str(person["name"]),
-                "role": "CAST",
-                "image_url": tmdb_image_url(person.get("profile_path"), "w342"),
-                "voice_actor_id": str(person.get("id") or ""),
-                "voice_actor_name": str(person["name"]),
-                "voice_actor_image_url": "",
-                "voice_actor_language": "",
-                "credit_id": str(person.get("credit_id") or selected_role.get("credit_id") or ""),
-                "episode_count": first_int(selected_role.get("episode_count")),
-            }
-        )
-    return characters
-
-
 # Every current ISO 639-1 language with its ISO 639-2 terminology code, and the bibliographic code where
 # it differs (after the slash). Open Library uses MARC codes, which follow the bibliographic set. Kept by
 # hand because the set is closed; checked against pycountry 26.2.16, where all 183 pairs match. The
@@ -406,6 +336,7 @@ def normalize_metadata(
     media_type: str,
     raw: dict[str, Any] | None,
     metadata: dict[str, Any] | None = None,
+    *, include_credits: bool = True,
 ) -> dict[str, Any]:
     raw = raw if isinstance(raw, dict) else {}
     metadata = metadata if isinstance(metadata, dict) else {}
@@ -421,7 +352,6 @@ def normalize_metadata(
         "duration_minutes": first_int(metadata.get("duration_minutes")),
         "season": str(metadata.get("season") or ""),
         "season_year": first_int(metadata.get("season_year")),
-        "characters": [],
         "release_date": str(metadata.get("release_date") or ""),
         "end_date": str(metadata.get("end_date") or ""),
         "creators": string_list(metadata.get("creators")),
@@ -458,7 +388,6 @@ def normalize_metadata(
             duration_minutes=first_int(raw.get("duration"), normalized["duration_minutes"]),
             season=str(raw.get("season") or normalized["season"]),
             season_year=first_int(raw.get("seasonYear"), normalized["season_year"]),
-            characters=_anilist_characters(raw),
             release_date=fuzzy_date(raw.get("startDate")) or normalized["release_date"],
             end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
             episode_count=first_int(raw.get("episodes"), normalized["episode_count"]),
@@ -482,7 +411,6 @@ def normalize_metadata(
             studios=string_list(production_companies) or normalized["studios"],
             average_score=first_float(raw.get("vote_average"), normalized["average_score"]),
             duration_minutes=first_int(raw.get("runtime"), runtime_values[0] if runtime_values else None, normalized["duration_minutes"]),
-            characters=_tmdb_characters(raw, media_type),
             release_date=fuzzy_date(raw.get("release_date") or raw.get("first_air_date")) or normalized["release_date"],
             end_date=fuzzy_date(raw.get("last_air_date")) or normalized["end_date"],
             creators=creators or normalized["creators"],
@@ -609,6 +537,9 @@ def normalize_metadata(
         normalized["edition_title"] = str(raw.get("version_title") or "")
     if provider_key in {"yes24", "kakao-books"}:
         normalized["availability_status"] = normalized["media_status"]
+    if include_credits:
+        from apps.providers.credits import response_credits
+        normalized["catalog"] = {"credits": response_credits(provider_key, media_type, raw)}
     return normalized
 
 

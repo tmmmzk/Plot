@@ -8,6 +8,10 @@ class IsolatedCacheTestRunner(DiscoverRunner):
 
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
+        from django.test import SimpleTestCase
+        from plot.test_client import CatalogClient
+        self.original_client_class = SimpleTestCase.client_class
+        SimpleTestCase.client_class = CatalogClient
         self.cache_settings = override_settings(CACHES={
             alias: {
                 "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -21,4 +25,6 @@ class IsolatedCacheTestRunner(DiscoverRunner):
         try:
             super().teardown_test_environment(**kwargs)
         finally:
+            from django.test import SimpleTestCase
+            SimpleTestCase.client_class = self.original_client_class
             self.cache_settings.disable()

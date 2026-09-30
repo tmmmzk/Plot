@@ -59,7 +59,7 @@ export function createLibraryDetailModel({
   } : item;
   const isGame = item.media_type === "game" || item.media_type === "boardgame";
   return {
-    characters: item.characters ?? [],
+    credits: item.catalog.credits,
     displayItem,
     isGame,
     isSeasonDetail,

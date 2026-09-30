@@ -3,45 +3,7 @@ from typing import Any, Literal
 
 from ninja import Schema
 
-
-class VoiceActorOut(Schema):
-    id: str
-    name: str
-    native_name: str
-    image_url: str
-    language: str
-    external_url: str
-
-
-class CharacterOut(Schema):
-    provider_id: str = ""
-    name: str
-    role: str
-    image_url: str
-    voice_actor_id: str = ""
-    voice_actor_name: str
-    voice_actor_image_url: str
-    voice_actor_language: str = ""
-    voice_actors: list[VoiceActorOut] = []
-    credit_id: str = ""
-    episode_count: int | None = None
-
-
-class CharacterPersonOut(Schema):
-    name: str
-    native_name: str
-    image_url: str
-    description: str
-    language: str
-    gender: str
-    birth_date: str
-    death_date: str
-    age: str
-    home_town: str
-    blood_type: str
-    occupations: list[str]
-    years_active: str
-    external_url: str
+from apps.providers.credit_types import CatalogOut, EntityRef
 
 
 class CharacterAppearanceOut(Schema):
@@ -49,7 +11,8 @@ class CharacterAppearanceOut(Schema):
     title: str
     subtitle: str
     media_type: str
-    role: str
+    participation_role: str | None
+    character_name: str | None
     image_url: str
     release_year: int | None
     external_url: str
@@ -60,23 +23,39 @@ class CharacterAlternativeNameOut(Schema):
     spoiler: bool
 
 
+# Detail responses describe one entity. Its role in the current work is a credit the client already has.
 class CharacterDetailOut(Schema):
     provider_key: str
-    entity_type: str
+    entity_type: Literal["character"]
+    ref: EntityRef
     name: str
-    native_name: str
+    native_name: str | None
     alternative_names: list[CharacterAlternativeNameOut]
-    role: str
-    image_url: str
-    description: str
-    gender: str
-    birth_date: str
-    age: str
-    height: str
-    blood_type: str
-    episode_count: int | None
-    external_url: str
-    performer: CharacterPersonOut | None
+    image_url: str | None
+    description: str | None
+    gender: str | None
+    birth_date: str | None
+    age: str | None
+    height: str | None
+    blood_type: str | None
+    external_url: str | None
+    appearances: list[CharacterAppearanceOut]
+
+
+class PersonDetailOut(Schema):
+    provider_key: str
+    entity_type: Literal["person"]
+    ref: EntityRef
+    name: str
+    image_url: str | None
+    description: str | None
+    gender: str | None
+    birth_date: str | None
+    death_date: str | None
+    age: str | None
+    home_town: str | None
+    occupations: list[str]
+    external_url: str | None
     appearances: list[CharacterAppearanceOut]
 
 
@@ -146,7 +125,7 @@ class LibraryItemOut(Schema):
     duration_minutes: int | None
     season: str
     season_year: int | None
-    characters: list[CharacterOut]
+    catalog: CatalogOut
     release_date: str
     end_date: str
     creators: list[str]
@@ -241,6 +220,48 @@ class MediaListItemsIn(Schema):
     media_ids: list[int]
 
 
+class CatalogMetadataOut(Schema):
+    catalog: CatalogOut
+    description: str
+    backdrop_url: str
+    genres: list[str]
+    media_format: str
+    media_status: str
+    source: str
+    studios: list[str]
+    average_score: float | None
+    duration_minutes: int | None
+    season: str
+    season_year: int | None
+    release_date: str
+    end_date: str
+    creators: list[str]
+    publishers: list[str]
+    platforms: list[str]
+    language: str
+    isbn: str
+    episode_count: int | None
+    chapter_count: int | None
+    volume_count: int | None
+    page_count: int | None
+    time_to_beat_hastily_hours: float | None
+    time_to_beat_normally_hours: float | None
+    time_to_beat_completely_hours: float | None
+    time_to_beat_count: int | None
+    progress_unit: str
+    library_category: str
+    classification_basis: str
+    score_scale: int
+    publication_format: str = ""
+    edition_statement: str = ""
+    volume_label: str = ""
+    series_title: str = ""
+    edition_title: str = ""
+    availability_status: str = ""
+    isbn_identifiers: list[str] = []
+    edition_id: str = ""
+
+
 class MediaListItemOut(Schema):
     media_id: int
     entry_id: int | None
@@ -258,7 +279,7 @@ class MediaListItemOut(Schema):
     total: int | None
     # Only catalog-only items carry provider payloads; library items open their detail screen.
     raw: dict[str, Any] | None
-    metadata: dict[str, Any] | None
+    metadata: CatalogMetadataOut | None
 
 
 class MediaListSummaryOut(Schema):
@@ -295,7 +316,7 @@ class SearchResultOut(Schema):
     external_url: str
     total: int | None
     raw: dict[str, Any]
-    metadata: dict[str, Any]
+    metadata: CatalogMetadataOut
 
 
 class SearchProblemOut(Schema):
@@ -330,7 +351,7 @@ class DiscoverResponseOut(Schema):
 
 class CatalogDetailOut(Schema):
     raw: dict[str, Any]
-    metadata: dict[str, Any]
+    metadata: CatalogMetadataOut
     artwork_point_color: str = ""
 
 
