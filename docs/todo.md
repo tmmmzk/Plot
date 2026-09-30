@@ -6,6 +6,11 @@
 
 ## 예정
 
-- [작품 데이터 계약 정리](plans/catalog-contract-implementation-plan.md): [전수 조사](plans/api-field-semantics-audit.md)의 AF01–AF20을 6개 PR로 구현한다. 계약·날짜 → 제공처 변환·저장과 AniList/TMDB 대표 경로 검증 → 작품·출연 화면 → 기록·리스트·활동 → 백업·이행·배포 → 호환 코드 정리 순서
-- [UI와 나머지 구조 정리](plans/structure-audit.md#통합-실행-순서): CSS 소유권·공용 부품·스타일 값 정리, 남은 규칙 중복과 검색·라이브러리 비용 측정. 데이터 계약 작업은 위 최종 계획에서 진행한다
-- [스마트 리스트 남은 단계](plans/smart-lists-plan.md#남은-작업): 조건 확장, 홈 섹션·공유 공개 범위·추천 템플릿
+1. [작품 데이터 계약 정리](plans/catalog-contract-implementation-plan.md): 부분 날짜 표시 → AniList/TMDB 출연 관계 → 원제·출판 정보 → 회차·분류. 각 묶음에서 저장·화면·백업·기존 데이터 이행을 끝내고 따로 배포한다. 지금은 부분 날짜 수정부터 시작한다
+2. [검색 대기 시간](plans/technical-debt-audit.md#d09-검색의-개별-timeout과-전체-대기-시간이-맞지-않는다): 제공처별 소요 시간과 전체 예산을 정하고 지연·실패 중에도 부분 결과가 제때 돌아오게 한다
+3. [UI 정리](plans/structure-audit.md#통합-실행-순서): 대표 화면·모바일 검증 → CSS 소유권 → 공용 부품 → 실제로 어긋난 스타일 값 순서
+4. [라이브러리 성능 측정](plans/technical-debt-audit.md#d10-전체-라이브러리가-초기-진입과-mutation-비용에-연결돼-있다): 기록 수별 초기 로딩·변경 후 재조회 비용을 확인하고 기준을 넘을 때만 구조를 바꾼다
+5. [스마트 리스트 연결 기능](plans/smart-lists-plan.md#연결-기능-6단계): 홈 섹션·공유 공개 범위·추천 템플릿 중 필요한 기능부터 추가한다. 채택한 조건 확장은 완료됐고 OR/NOT 등은 하지 않기로 했다
+6. [별도 구조 정리](plans/structure-audit.md#통합-실행-순서): 남은 규칙 중복·tracking/알림 책임 분리는 해당 코드를 수정할 때 진행한다
+
+데이터 조사 AF01–AF20을 전부 한 번에 완료하는 계획은 아니다. 활동 payload·회사 역할·runtime·작품 관계 등 후속 범위는 [구현 계획의 항목별 표](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속)에서 관리한다. 이미 끝난 회차 덮어쓰기·백업 기본 검증·CI·worker 한도·종일 일정·브라우저 테스트 기반은 다시 구현하지 않는다.

@@ -12,8 +12,8 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 구현 전, 6개 PR로 계약·변환·화면·이행을 진행하고 AniList/TMDB 대표 경로를 먼저 검증 |
-| [스마트 리스트](plans/smart-lists-plan.md) | 1차 완료, 조건 확장·연결 기능 남음 |
+| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 구현 전, 부분 날짜 → 출연 관계 → 원제·출판 정보 → 회차·분류를 각각 이행·배포. 나머지는 후속 |
+| [스마트 리스트](plans/smart-lists-plan.md) | 기본 기능·채택한 조건 구현, 홈·공유 공개 범위·추천 템플릿 연결 남음 |
 | [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반과 주요 흐름 구현, 리스트·UI 검증 등 후속 범위 정리 |
 
 ## 참고
