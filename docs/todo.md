@@ -6,7 +6,7 @@
 
 ## 예정
 
-1. [작품 데이터 계약 정리](plans/catalog-contract-implementation-plan.md): 부분 날짜 표시 → AniList/TMDB 출연 관계 → 원제·출판 정보 → 회차·분류. 각 묶음에서 저장·화면·백업·기존 데이터 이행을 끝내고 따로 배포한다. 지금은 부분 날짜 수정부터 시작한다
+1. [작품 데이터 계약 정리](plans/catalog-contract-implementation-plan.md): AniList/TMDB 출연 관계 → 원제·출판 정보 → 회차·분류. 잘못 섞인 필드와 타입을 재설계하고, 각 묶음에서 저장·화면·백업·기존 데이터 이행과 옛 필드 소비 제거를 끝내고 따로 배포한다. 부분 날짜 표시는 별도 작은 수정으로 진행한다
 2. [검색 대기 시간](plans/technical-debt-audit.md#d09-검색의-개별-timeout과-전체-대기-시간이-맞지-않는다): 제공처별 소요 시간과 전체 예산을 정하고 지연·실패 중에도 부분 결과가 제때 돌아오게 한다
 3. [UI 정리](plans/structure-audit.md#통합-실행-순서): 대표 화면·모바일 검증 → CSS 소유권 → 공용 부품 → 실제로 어긋난 스타일 값 순서
 4. [라이브러리 성능 측정](plans/technical-debt-audit.md#d10-전체-라이브러리가-초기-진입과-mutation-비용에-연결돼-있다): 기록 수별 초기 로딩·변경 후 재조회 비용을 확인하고 기준을 넘을 때만 구조를 바꾼다
