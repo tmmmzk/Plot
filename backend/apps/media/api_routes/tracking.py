@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from apps.media.contract import catalog_contract
+from apps.media.contract import catalog_auth
 from apps.media import tracking
 from apps.media.api_schemas import (
     DeleteResponseOut,
@@ -40,16 +40,14 @@ from apps.media.tracking_totals import sync_entry_total
 from . import router
 
 
-@router.post("/library/{entry_id}/trackings", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/library/{entry_id}/trackings", response=LibraryItemOut, auth=catalog_auth)
 def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreateIn):
     entry = tracking.create_library_tracking(request.user, entry_id, payload)
     sync_entry_total(entry)
     return entry_payload(entry)
 
 
-@router.post("/library/{entry_id}/seasons/{season_number}/trackings", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/library/{entry_id}/seasons/{season_number}/trackings", response=LibraryItemOut, auth=catalog_auth)
 def create_tv_season_tracking(request, entry_id: int, season_number: int, payload: TrackingEntryCreateIn):
     entry = tracking.create_tv_season_tracking(request.user, entry_id, season_number, payload)
     return entry_payload(entry)
@@ -155,8 +153,7 @@ def delete_episode_watch(request, watch_id: int):
     return {"ok": True}
 
 
-@router.post("/items/{media_id}/trackings", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/items/{media_id}/trackings", response=LibraryItemOut, auth=catalog_auth)
 @transaction.atomic
 def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn):
     media = get_object_or_404(MediaItem.objects.select_for_update(), id=media_id)
@@ -167,8 +164,7 @@ def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn
     return entry_payload(entry)
 
 
-@router.get("/items/{media_id}/trackings", response=list[LibraryItemOut], auth=django_auth)
-@catalog_contract
+@router.get("/items/{media_id}/trackings", response=list[LibraryItemOut], auth=catalog_auth)
 def media_trackings(request, media_id: int):
     get_object_or_404(MediaItem, id=media_id)
     entries = list(
@@ -212,15 +208,13 @@ def delete_tracking_event(request, event_id: int):
     return {"ok": True}
 
 
-@router.post("/library/{entry_id}/progress", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/library/{entry_id}/progress", response=LibraryItemOut, auth=catalog_auth)
 def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentIn):
     entry = tracking.adjust_library_progress(request.user, entry_id, payload)
     return entry_payload(entry)
 
 
-@router.patch("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.patch("/library/{entry_id}", response=LibraryItemOut, auth=catalog_auth)
 def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
     entry, synced_count = tracking.update_library_item(request.user, entry_id, payload)
     return {**entry_payload(entry), "synced_season_count": synced_count}

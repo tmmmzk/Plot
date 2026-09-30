@@ -6,7 +6,7 @@ import apps.media.image_storage as media_images
 import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
-from apps.media.contract import catalog_contract
+from apps.media.contract import catalog_auth
 from apps.core.models import get_user_preferences
 from apps.media.api_schemas import (
     CatalogDetailOut,
@@ -37,8 +37,7 @@ from . import router
 MAX_QUERY_LENGTH = 200
 
 
-@router.get("/search", response=SearchResponseOut, auth=django_auth)
-@catalog_contract
+@router.get("/search", response=SearchResponseOut, auth=catalog_auth)
 def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
@@ -97,8 +96,7 @@ def clear_search_cache(request):
     return {"ok": True}
 
 
-@router.get("/characters/detail", response=CharacterDetailOut, auth=django_auth)
-@catalog_contract
+@router.get("/characters/detail", response=CharacterDetailOut, auth=catalog_auth)
 def character_detail(
     request,
     provider_key: str,
@@ -138,8 +136,7 @@ def character_detail(
     return public_image_payload(detail)
 
 
-@router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
-@catalog_contract
+@router.get("/catalog/detail", response=CatalogDetailOut, auth=catalog_auth)
 def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")

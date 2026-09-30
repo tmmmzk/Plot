@@ -10,7 +10,7 @@
 
 2026-09-30에 캐릭터·출연 계약을 저장·추가·갱신·조회·화면·백업까지 연결했다. 정상 조회는 저장된 credits만 읽고, 옛 데이터 해석은 backfill과 백업 변환에만 남긴다. AniList의 성우 관계와 TMDB의 모든 배역을 보존하며, 상세 조회에는 개체 종류가 맞는 실제 제공처 ID를 요구한다. AniList 성우처럼 현재 상세 어댑터가 없는 참조는 외부 링크를 사용한다.
 
-계약은 `metadata.contract_versions.credits=1`, 공개 요청 표식은 `credits-1`이다. 변경 API는 누락·불일치 표식을 처리 전에 409 `contract_mismatch`로 거부한다. 변경 도메인의 OpenAPI snapshot과 프론트 생성 타입, 공통 fixture를 CI에서 대조한다. 백업은 version 2로 내보내며 version 1과 2를 외부 조회 없이 복원한다. 미지의 최상위·도메인 버전은 거부한다.
+계약은 `metadata.contract_versions.credits=1`, 공개 요청 표식은 `credits-1`이다. 변경 API는 누락·불일치 표식을 인증 직후, 요청 필드 검증 전에 409 `contract_mismatch`로 거부한다. 구 화면이 새 필수 필드 없이 요청해도 422가 아니라 새로고침 안내를 받는다. 다른 origin에서 호출할 수 있도록 CORS 허용 헤더에도 표식을 넣었다. 변경 도메인의 OpenAPI snapshot과 프론트 생성 타입, 공통 fixture를 CI에서 대조한다. 백업은 version 2로 내보내며 version 1과 2를 외부 조회 없이 복원한다. 미지의 최상위·도메인 버전은 거부한다.
 
 이행 명령은 다음과 같다. 운영에서는 아래의 점검·스냅샷 절차를 먼저 수행한다.
 

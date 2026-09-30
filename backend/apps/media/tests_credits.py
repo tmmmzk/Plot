@@ -193,6 +193,19 @@ class CreditsPersistenceTests(TestCase):
 
     def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
         with patch("apps.providers.characters.fetch_character_detail") as fetch:
+    def test_old_tab_request_missing_new_fields_gets_refresh_notice_instead_of_validation_error(self):
+        bare = BareClient()
+        old_query = {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Role", "entity_id": "1"}
+        self.assertEqual(bare.get("/api/media/characters/detail", old_query).status_code, 401)
+        bare.force_login(self.user)
+        response = bare.get("/api/media/characters/detail", old_query)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "contract_mismatch")
+
+    def test_cross_origin_clients_may_send_the_contract_header(self):
+        response = BareClient().options("/api/media/library/1", HTTP_ORIGIN="http://localhost:5173", HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-plot-catalog-contract")
+        self.assertIn("x-plot-catalog-contract", response.headers["Access-Control-Allow-Headers"])
+
             for kind, identifier in (("character", "20"), ("person", ""), ("person", "²"), ("person", "1" * 121)):
                 response = self.client.get("/api/media/characters/detail", {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Same name", "entity_type": kind, "entity_id": identifier})
                 self.assertEqual(response.status_code, 400)

@@ -1,6 +1,6 @@
 """Reject old open browser tabs before reading or writing the changed credits contract."""
 
-from functools import wraps
+from ninja.security import SessionAuth
 
 CATALOG_CONTRACT = "credits-1"
 
@@ -9,10 +9,13 @@ class CatalogContractMismatch(Exception):
     pass
 
 
-def catalog_contract(view):
-    @wraps(view)
-    def checked(request, *args, **kwargs):
-        if request.headers.get("X-Plot-Catalog-Contract") != CATALOG_CONTRACT:
+class CatalogContractAuth(SessionAuth):
+    # Runs as auth so an old tab gets the refresh notice after login checks but before request validation.
+    def authenticate(self, request, key):
+        user = super().authenticate(request, key)
+        if user is not None and request.headers.get("X-Plot-Catalog-Contract") != CATALOG_CONTRACT:
             raise CatalogContractMismatch
-        return view(request, *args, **kwargs)
-    return checked
+        return user
+
+
+catalog_auth = CatalogContractAuth()

@@ -9,7 +9,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 import apps.providers.search as providers_search
-from apps.media.contract import catalog_contract
+from apps.media.contract import catalog_auth
 from apps.media import metadata
 from apps.media.api_schemas import (
     LibraryItemOut,
@@ -81,8 +81,7 @@ def library_structures(request, entry_ids: str):
     return {"results": results}
 
 
-@router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=catalog_auth)
 def library_detail_by_slug(request, media_type: str, slug: str):
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(404, "Library item not found")
@@ -106,8 +105,7 @@ def library_detail_by_slug(request, media_type: str, slug: str):
     return entry_payload(entry, artwork)
 
 
-@router.get("/library/{entry_id}", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.get("/library/{entry_id}", response=LibraryItemOut, auth=catalog_auth)
 def library_detail(request, entry_id: int):
     entry = get_object_or_404(
         TrackingEntry.objects.select_related("media"),
@@ -172,8 +170,7 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     return entry
 
 
-@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=catalog_auth)
 def refresh_library_item(request, entry_id: int):
     entry = _refresh_library_item(request, entry_id)
     artwork = ensure_entry_artwork_point_color(entry)
@@ -239,8 +236,7 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     return entry
 
 
-@router.post("/library", response=LibraryItemOut, auth=django_auth)
-@catalog_contract
+@router.post("/library", response=LibraryItemOut, auth=catalog_auth)
 def add_to_library(request, payload: AddLibraryItemIn):
     entry = _add_to_library(request, payload)
     artwork = ensure_entry_artwork_point_color(entry)
