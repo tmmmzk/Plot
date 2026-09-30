@@ -11,7 +11,7 @@ export function sameEntity(left: EntityRef | null, right: EntityRef | null) {
   return !!left && !!right && left.provider === right.provider && left.entity_type === right.entity_type && left.provider_id === right.provider_id;
 }
 
-export function creditCards(credits: CatalogCredits): CreditCard[] {
+export function creditCards(credits: CatalogCredits, showVoiceActorInfo = true): CreditCard[] {
   const linked = new Set<PerformanceCredit>();
   const cards: CreditCard[] = credits.character_participations.items.map((participation) => {
     const performances = credits.performances.items.filter((credit) => sameEntity(credit.character_ref, participation.character.ref));
@@ -20,6 +20,8 @@ export function creditCards(credits: CatalogCredits): CreditCard[] {
   });
   for (const credit of credits.performances.items) {
     if (linked.has(credit)) continue;
+    // Voice actors without a matched character are still voice credits, so the hide setting applies.
+    if (!showVoiceActorInfo && credit.performance_type === "voice") continue;
     // Anonymous entities cannot be merged by name: two people may have the same name.
     const card = credit.performer.ref ? cards.find((item) => item.kind === "person" && sameEntity(item.entity.ref, credit.performer.ref)) : undefined;
     if (card) card.performances.push(credit);

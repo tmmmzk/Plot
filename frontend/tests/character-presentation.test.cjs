@@ -106,9 +106,22 @@ test('AniList 성우 참조는 인물 ID를 캐릭터 조회에 보내지 않고
   const credits = structuredClone(fixture.catalog.credits);
   credits.character_participations.items = [];
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
   assert.equal(renderer.root.findAllByType('button').length, 0);
   assert.equal(renderer.root.findAllByType('a')[0].props.href, 'https://anilist.co/staff/20');
   await assert.rejects(catalog.getCharacterDetail('1', 'anime', credits.performances.items[0].performer), /지원하지 않는/);
+  await act(async () => renderer.unmount());
+});
+
+test('캐릭터와 연결되지 않은 성우도 성우 표시 설정을 따른다', async () => {
+  const credits = structuredClone(fixture.catalog.credits);
+  credits.performances.items.forEach((credit) => { credit.character_ref = null; });
+  credits.performances.items.push(performance('3', 'Live role'));
+  assert.equal(creditCards(credits).filter((card) => card.kind === 'person').length, 3);
+  assert.deepEqual(creditCards(credits, false).filter((card) => card.kind === 'person').map((card) => card.performances[0].character_name), ['Live role']);
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
+  assert.doesNotMatch(renderedText(renderer), /Actor One|Actor Two/);
+  assert.match(renderedText(renderer), /Live role/);
   await act(async () => renderer.unmount());
 });

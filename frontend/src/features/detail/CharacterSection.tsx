@@ -29,7 +29,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
   seriesScope?: boolean;
 }) {
   const [selected, setSelected] = useState<CreditCard | null>(null);
-  const cards = creditCards(credits);
+  const cards = creditCards(credits, preferences.show_voice_actor_info);
   useEffect(() => setSelected(null), [mediaProviderId, mediaType]);
   return <section className="charactersSection detailSection">
     {(["character", "person"] as const).map((kind) => {
