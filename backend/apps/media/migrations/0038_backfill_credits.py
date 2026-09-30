@@ -1,3 +1,5 @@
+import copy
+
 from django.db import migrations
 
 from apps.media.credits import migrate_credits
@@ -19,7 +21,28 @@ def backfill(apps, schema_editor):
             MediaItem.objects.filter(pk=media.pk).update(metadata=metadata)
 
 
+def restore_legacy(apps, schema_editor):
+    # The previous release reads normalized.characters, or rebuilds it from raw. Put back the list that only
+    # survived in legacy.credits and drop the new contract, so a later forward run converts current data again.
+    MediaItem = apps.get_model("media", "MediaItem")
+    for media in MediaItem.objects.order_by("pk").only("id", "metadata").iterator(chunk_size=200):
+        metadata = copy.deepcopy(media.metadata) if isinstance(media.metadata, dict) else {}
+        legacy = metadata.get("legacy")
+        if isinstance(legacy, dict) and "credits" in legacy:
+            normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+            metadata["normalized"] = {**normalized, "characters": legacy.pop("credits")}
+        for key in ("catalog", "contract_versions"):
+            value = metadata.get(key)
+            if isinstance(value, dict):
+                value.pop("credits", None)
+        for key in ("legacy", "catalog", "contract_versions"):
+            if metadata.get(key) == {}:
+                metadata.pop(key)
+        if metadata != media.metadata:
+            MediaItem.objects.filter(pk=media.pk).update(metadata=metadata)
+
+
 class Migration(migrations.Migration):
     dependencies = [("media", "0037_release_event_date_matches_precision")]
 
-    operations = [migrations.RunPython(backfill, migrations.RunPython.noop)]
+    operations = [migrations.RunPython(backfill, restore_legacy)]

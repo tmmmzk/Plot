@@ -341,3 +341,21 @@ class CreditsMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_rollback_restores_legacy_only_credits_for_the_previous_release(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        OldMediaItem = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem")
+        characters = [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]
+        before = {"normalized": {"title": "Kept", "characters": characters}}
+        media = OldMediaItem.objects.create(title="Legacy", slug="legacy-only", media_type="tv", primary_provider="tmdb", primary_provider_id="401", metadata=before)
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_from])
+            restored = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem").objects.get(pk=media.pk)
+            self.assertEqual(restored.metadata, before)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
