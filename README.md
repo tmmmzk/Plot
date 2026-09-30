@@ -188,7 +188,7 @@ docker compose start
 
 백엔드 컨테이너가 시작될 때 데이터베이스 마이그레이션과 정적 파일 수집을 자동으로 수행합니다. `docker compose down -v`는 PostgreSQL 볼륨까지 삭제하므로 데이터를 지우려는 경우가 아니면 사용하지 마세요.
 
-캐릭터·출연 저장 계약(`credits-1`)을 처음 도입하는 릴리스는 기존 metadata JSON도 이행해야 합니다. frontend·worker·backend를 멈추고 DB 스냅샷을 남긴 뒤, 새 이미지의 `python manage.py backfill_credits --dry-run`과 `--apply`를 실행합니다. 오류·충돌 없이 이행을 확인한 후 같은 태그의 세 서비스를 함께 교체합니다. 일반 업데이트 명령 전에 [점검·이행·복구 절차](docs/plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 확인하세요.
+캐릭터·출연 저장 계약(`credits-1`)을 처음 도입하는 릴리스는 backend 시작 시 마이그레이션으로 기존 metadata JSON을 이행합니다. 구 worker가 이행 중에 옛 형식을 쓰지 않도록 frontend·worker·backend를 멈추고 DB 스냅샷을 남긴 뒤 같은 태그의 세 서비스를 함께 교체합니다. 이행 결과는 `python manage.py backfill_credits --dry-run`이 모두 `current`인지로 확인합니다. 일반 업데이트 명령 전에 [점검·이행·복구 절차](docs/plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 확인하세요.
 
 PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 

@@ -12,15 +12,13 @@
 
 계약은 `metadata.contract_versions.credits=1`, 공개 요청 표식은 `credits-1`이다. 변경 API는 누락·불일치 표식을 인증 직후, 요청 필드 검증 전에 409 `contract_mismatch`로 거부한다. 구 화면이 새 필수 필드 없이 요청해도 422가 아니라 새로고침 안내를 받는다. 다른 origin에서 호출할 수 있도록 CORS 허용 헤더에도 표식을 넣었다. 변경 도메인의 OpenAPI snapshot과 프론트 생성 타입, 공통 fixture를 CI에서 대조한다. 백업은 version 2로 내보내며 version 1과 2를 외부 조회 없이 복원한다. 미지의 최상위·도메인 버전은 거부한다.
 
-이행 명령은 다음과 같다. 운영에서는 아래의 점검·스냅샷 절차를 먼저 수행한다.
+기존 작품의 이행은 데이터 마이그레이션 `0038_backfill_credits`가 수행한다. backend 시작 시 `migrate`와 함께 실행되므로 작품마다 새로 불러오지 않아도 기존 캐릭터·출연진이 보인다. 변환할 수 없는 작품이 있으면 마이그레이션이 실패해 backend가 시작되지 않는다. 운영에서는 아래의 점검·스냅샷 절차를 먼저 수행하고, 마이그레이션 뒤 다음 명령으로 결과를 확인한다.
 
 ```sh
 python manage.py backfill_credits --dry-run --batch 200
-python manage.py backfill_credits --apply --batch 200
-python manage.py backfill_credits --apply --batch 200
 ```
 
-마지막 재실행은 `current`만 남고 작품 timestamp와 기록·이력도 같아야 한다. dry-run이 기본이며 converted/preserved/current/conflict/error를 보고한다. 충돌·오류가 있으면 실패 상태로 종료한다. 행 잠금과 `updated_at` 비교로 늦은 갱신을 막고, 외부 API나 tracking 이벤트를 만들지 않는다.
+확인 결과는 `current`만 남고 작품 timestamp와 기록·이력도 같아야 한다. `--apply`는 수동 복구용으로 남긴다. dry-run이 기본이며 converted/preserved/current/conflict/error를 보고한다. 충돌·오류가 있으면 실패 상태로 종료한다. 행 잠금과 `updated_at` 비교로 늦은 갱신을 막고, 외부 API나 tracking 이벤트를 만들지 않는다.
 
 실제 격리 DB와 브라우저에서 다중 성우·다중 배역, 같은 이름의 다른 ID, ID 없음, 정상 빈 목록, 키 누락·검증 실패, 늦은 응답, 구 백업 복원, 반복 이행을 검증했다. 백엔드 전체 494개, 프론트 157개, 브라우저 E2E 29개가 통과했다. OpenAPI·생성 타입 대조, migration 변경 검사, 프론트·E2E lint와 프로덕션 빌드도 통과했다. 변경 뒤 이미지 경로 26개를 추가로 확인했다. 화면은 375px 모바일과 데스크톱 레이아웃에서 확인했다.
 
@@ -266,7 +264,7 @@ metadata
 
 1. 변경 경로와 운영 소비처, 이전·새 이미지 태그, 이행 대상 건수와 실행 시간을 확인한다. 테스트 환경에서 실제 DB 사본 또는 적절한 fixture로 backfill·복구 리허설을 마친다.
 2. 외부 요청과 쓰기를 멈추고 스냅샷을 뜬다. `docker compose stop frontend worker backend` 순서로 멈춰 새 요청을 먼저 막고, 진행 중인 요청과 worker 작업이 끝났는지 로그로 확인한다. db·redis는 계속 둔다. [README의 덤프 명령](../../README.md#데이터-백업과-복원)으로 `plot-db-<old>.sql`을 남기고 `<old>` 태그를 기록한다. 이 작업에서 `image_data` 볼륨은 삭제·이행하지 않는다.
-3. `PLOT_IMAGE_TAG=<new> docker compose run --rm backend python manage.py <도메인 backfill> --dry-run`으로 판정을 확인한 뒤 `--apply`로 실행한다. entrypoint가 `migrate`를 먼저 실행하고, `run`은 서비스 포트를 열지 않는다. dry-run 판정과 처리 건수를 대조한다.
+3. `PLOT_IMAGE_TAG=<new> docker compose run --rm backend python manage.py <도메인 backfill> --dry-run`을 실행한다. entrypoint가 먼저 `migrate`로 데이터 이행 마이그레이션을 적용하고, `run`은 서비스 포트를 열지 않는다. 이어지는 dry-run이 모두 `current`인지와 처리 건수를 대조한다.
 4. `PLOT_IMAGE_TAG=<new> docker compose up -d backend`로 backend만 올려 `127.0.0.1:${PLOT_BACKEND_PORT}`에서 API를 확인한다. 화면은 `PLOT_IMAGE_TAG=<new> PLOT_HTTP_PORT=127.0.0.1:18080 docker compose up -d frontend`로 로컬에만 열어 SSH 터널로 대표 작품·인물/캐릭터 화면·기록·백업을 확인한다. worker는 아직 멈춰 둔다. 필요한 캐시만 만료한다.
 5. 실패하면 아직 쓰기가 막힌 상태에서 되돌린다. `docker compose stop frontend backend` 후 DB를 비우고(`dropdb`·`createdb`) 2의 덤프를 `psql`로 복원한 뒤 `PLOT_IMAGE_TAG=<old>`로 올린다. 성공하면 `PLOT_IMAGE_TAG=<new> docker compose up -d`로 frontend를 원래 포트로 다시 열고 worker를 시작한다. 열린 구 화면의 변경 API 요청은 계약 표식 검사로 거부하고 새로고침을 안내한다.
 6. 쓰기 재개 후 문제가 발견되면 다시 쓰기를 멈추고 현재 DB도 덤프로 보존한다. 재개 후 생긴 기록을 잃는 과거 스냅샷 복원은 자동으로 하지 않는다. 수정 배포 또는 새 기록 보존 방안을 정해 복구한다.

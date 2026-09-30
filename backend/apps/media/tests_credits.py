@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import Client as BareClient, SimpleTestCase, TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from ninja.errors import HttpError
 from pydantic import ValidationError
@@ -191,8 +193,6 @@ class CreditsPersistenceTests(TestCase):
         self.assertIsNone(self.entry.score)
         self.assertEqual(bare.get("/api/auth/me").status_code, 200)
 
-    def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
-        with patch("apps.providers.characters.fetch_character_detail") as fetch:
     def test_old_tab_request_missing_new_fields_gets_refresh_notice_instead_of_validation_error(self):
         bare = BareClient()
         old_query = {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Role", "entity_id": "1"}
@@ -206,6 +206,8 @@ class CreditsPersistenceTests(TestCase):
         response = BareClient().options("/api/media/library/1", HTTP_ORIGIN="http://localhost:5173", HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-plot-catalog-contract")
         self.assertIn("x-plot-catalog-contract", response.headers["Access-Control-Allow-Headers"])
 
+    def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
+        with patch("apps.providers.characters.fetch_character_detail") as fetch:
             for kind, identifier in (("character", "20"), ("person", ""), ("person", "²"), ("person", "1" * 121)):
                 response = self.client.get("/api/media/characters/detail", {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Same name", "entity_type": kind, "entity_id": identifier})
                 self.assertEqual(response.status_code, 400)
@@ -303,3 +305,23 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
         self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
         self.assertEqual(credits_payload("tmdb", "tv", metadata)["performances"]["availability"], "not_requested")
+
+
+class CreditsMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0037_release_event_date_matches_precision")
+    migrate_to = ("media", "0038_backfill_credits")
+
+    def test_backend_startup_converts_existing_media_without_touching_timestamps(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        OldMediaItem = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem")
+        media = OldMediaItem.objects.create(title="Legacy", slug="legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": tv_raw()})
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            migrated = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaItem").objects.get(pk=media.pk)
+            self.assertEqual(len(migrated.metadata["catalog"]["credits"]["performances"]["items"]), 28)
+            self.assertEqual(migrated.updated_at, media.updated_at)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
