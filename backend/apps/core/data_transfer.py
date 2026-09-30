@@ -5,6 +5,7 @@ from typing import Any
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from apps.media.credits import migrate_credits
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList, MediaListItem,
     TrackingEntry, TrackingEvent,
@@ -77,7 +78,7 @@ def export_user_data(user) -> dict[str, Any]:
                 "poster_url": media.poster_url,
                 "primary_provider": media.primary_provider,
                 "primary_provider_id": media.primary_provider_id,
-                "metadata": media.metadata,
+                "metadata": migrate_credits(media.primary_provider, media.media_type, media.metadata or {})[0],
                 "external_ids": [
                     {
                         "provider": external.provider,

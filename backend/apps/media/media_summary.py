@@ -7,6 +7,7 @@ from typing import Any
 from django.conf import settings
 from django.utils import timezone
 
+from apps.media.credits import credits_payload
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
@@ -108,7 +109,9 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     stored = stored if isinstance(stored, dict) else {}
     raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
     normalized = stored.get("normalized") if isinstance(stored.get("normalized"), dict) else {}
-    return normalize_metadata(provider_key, media_type, raw, normalized)
+    result = normalize_metadata(provider_key, media_type, raw, normalized, include_credits=False)
+    result["catalog"] = {"credits": credits_payload(provider_key, media_type, stored)}
+    return result
 
 
 def _release_status_group(status: Any) -> str:

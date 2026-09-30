@@ -5,11 +5,18 @@ import { emptyMediaMetadata, getMediaTypeLabel, getSeasonLabel, mediaFormatLabel
 export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>): MediaMetadata {
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) }; if (!detail) return merged;
   const textKeys: Array<keyof MediaMetadata> = ["description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "isbn", "progress_unit", "library_category", "classification_basis", "publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"];
-  const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "characters", "creators", "publishers", "platforms"];
+  const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "creators", "publishers", "platforms"];
   textKeys.forEach((key) => { if (detail[key]) (merged[key] as MediaMetadata[typeof key]) = detail[key] as MediaMetadata[typeof key]; });
   listKeys.forEach((key) => { const value = detail[key]; if (Array.isArray(value) && value.length) (merged[key] as unknown[]) = value; });
   const numberKeys: Array<keyof MediaMetadata> = ["average_score", "duration_minutes", "season_year", "episode_count", "chapter_count", "volume_count", "page_count", "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count", "score_scale"];
   numberKeys.forEach((key) => { if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number; });
+  if (detail.catalog) {
+    const credits = detail.catalog.credits;
+    merged.catalog = { credits: {
+      character_participations: credits.character_participations.availability === "not_requested" ? merged.catalog.credits.character_participations : credits.character_participations,
+      performances: credits.performances.availability === "not_requested" ? merged.catalog.credits.performances : credits.performances
+    } };
+  }
   return merged;
 }
 export function mergeProviderRaw(searchRaw: Record<string, unknown>, detailRaw?: Record<string, unknown>) { return { ...searchRaw, ...(detailRaw ?? {}) }; }

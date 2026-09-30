@@ -263,7 +263,7 @@ def fetch_provider_detail(
         return {}
     key = cache_key(
         "provider-detail",
-        "v3",
+        "v4",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,

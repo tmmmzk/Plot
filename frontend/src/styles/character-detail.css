@@ -21,6 +21,7 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   scroll-snap-align: none;
   transition: background var(--motion-hover) var(--ease-ui);
@@ -28,6 +29,14 @@
 
 .characterItem:hover {
   background: var(--control-focus);
+}
+
+div.characterItem {
+  cursor: default;
+}
+
+div.characterItem:hover {
+  background: var(--panel);
 }
 
 .characterItem:focus-visible {
@@ -422,3 +431,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.characterCollectionNote { color: var(--muted); font-size: var(--font-size-label); margin: 8px 0 0; }
+.characterPerformanceList { margin: 0; padding-left: 18px; }
+.characterPerformanceList li + li { margin-top: 6px; }
+.characterPerformanceList span { color: var(--muted); }

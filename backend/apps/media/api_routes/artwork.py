@@ -7,6 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
 
+from apps.media.contract import catalog_contract
 from apps.media.api_schemas import LibraryItemOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
@@ -46,6 +47,7 @@ def validate_focus_coordinate(value, label: str) -> float:
 
 
 @router.post("/library/{entry_id}/artwork/{kind}", response=LibraryItemOut, auth=django_auth)
+@catalog_contract
 @transaction.atomic
 def upload_library_artwork(request, entry_id: int, kind: str, file: File[UploadedFile]):
     require_csrf(request)
@@ -104,6 +106,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
 
 
 @router.patch("/library/{entry_id}/artwork/backdrop/focus", response=LibraryItemOut, auth=django_auth)
+@catalog_contract
 @transaction.atomic
 def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusIn):
     require_csrf(request)
@@ -121,6 +124,7 @@ def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusI
 
 
 @router.delete("/library/{entry_id}/artwork/{kind}", response=LibraryItemOut, auth=django_auth)
+@catalog_contract
 @transaction.atomic
 def delete_library_artwork(request, entry_id: int, kind: str):
     require_csrf(request)

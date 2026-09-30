@@ -6,6 +6,7 @@ import apps.media.image_storage as media_images
 import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
+from apps.media.contract import catalog_contract
 from apps.core.models import get_user_preferences
 from apps.media.api_schemas import (
     CatalogDetailOut,
@@ -37,6 +38,7 @@ MAX_QUERY_LENGTH = 200
 
 
 @router.get("/search", response=SearchResponseOut, auth=django_auth)
+@catalog_contract
 def search(request, query: str, media_type: str | None = None, page: int = 1):
     query = normalize_search_query(query)
     if not query or len(query) > MAX_QUERY_LENGTH:
@@ -96,17 +98,22 @@ def clear_search_cache(request):
 
 
 @router.get("/characters/detail", response=CharacterDetailOut, auth=django_auth)
+@catalog_contract
 def character_detail(
     request,
     provider_key: str,
     media_id: str,
     media_type: str,
     character_name: str,
-    entity_id: str = "",
+    entity_type: str,
+    entity_id: str,
     role: str = "",
     credit_id: str = "",
     episode_count: int | None = None,
 ):
+    expected_type = {"anilist": "character", "tmdb": "person"}.get(provider_key)
+    if entity_type != expected_type or len(entity_id) > 120 or not entity_id.isascii() or not entity_id.isdigit() or int(entity_id) < 1:
+        raise HttpError(400, "Invalid entity reference")
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     if not character_name.strip() or len(character_name) > 200:
@@ -132,6 +139,7 @@ def character_detail(
 
 
 @router.get("/catalog/detail", response=CatalogDetailOut, auth=django_auth)
+@catalog_contract
 def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")

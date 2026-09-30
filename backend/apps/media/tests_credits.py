@@ -1,0 +1,292 @@
+"""Credits survive ingestion, concurrent refresh, API projections, backups and backfill."""
+
+import copy
+import io
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import Client as BareClient, SimpleTestCase, TestCase
+from django.utils import timezone
+from ninja.errors import HttpError
+from pydantic import ValidationError
+
+from apps.core.data_transfer import export_user_data, import_user_data
+from apps.media.catalog_contract import CONTRACT_PATH, serialized_contract
+from apps.media.credits import credits_payload, migrate_credits, set_credits
+from apps.media.library_service import upsert_media_from_add_payload
+from apps.media.metadata import MediaDetailConflict, update_media_from_detail
+from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
+from apps.media.serializers import entry_payload
+from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.providers.credit_types import CatalogOut, StoredCredits
+from apps.providers.credits import CreditsParseError, provider_credits
+from apps.providers.models import ProviderConfig
+
+FIXTURE = json.loads(Path(__file__).with_name("catalog_credits.fixture.json").read_text())
+
+
+def tv_raw():
+    return {"aggregate_credits": {"cast": [
+        {"id": number, "name": f"Actor {number}", "profile_path": None, "roles": [
+            {"character": "First role", "credit_id": f"{number}-a", "episode_count": 8},
+            {"character": "Second role", "credit_id": f"{number}-b", "episode_count": 0},
+        ]} for number in range(1, 15)
+    ]}}
+
+
+class CreditsContractTests(SimpleTestCase):
+    def test_public_openapi_snapshot_matches_the_running_api(self):
+        self.assertEqual(CONTRACT_PATH.read_text(), serialized_contract())
+
+    def test_fixture_preserves_distinct_entities_multiple_voices_and_request_language(self):
+        credits = provider_credits("anilist", "anime", FIXTURE["raw"])
+        public = credits_payload("anilist", "anime", set_credits({}, credits))
+        self.assertEqual(public, FIXTURE["catalog"]["credits"])
+        self.assertEqual(public["performances"]["items"][0]["language"], "ja")
+        self.assertEqual(public["character_participations"]["coverage"], "partial")
+        self.assertEqual(len(public["character_participations"]["items"]), 2)
+        CatalogOut.model_validate({"credits": public})
+
+    def test_tmdb_all_received_people_and_roles_have_person_ids_and_unknown_performance_type(self):
+        value = provider_credits("tmdb", "tv", tv_raw())
+        self.assertEqual(len(value["performances"]["items"]), 28)
+        self.assertIsNone(value["character_participations"])
+        for credit in value["performances"]["items"]:
+            self.assertEqual(credit["performer"]["ref"]["entity_type"], "person")
+            self.assertIsNone(credit["character_ref"])
+            self.assertIsNone(credit["language"])
+            self.assertEqual(credit["performance_type"], "unknown")
+        self.assertEqual(value["performances"]["items"][1]["episode_count"], 0)
+
+    def test_named_entities_without_ids_are_not_matched_by_name(self):
+        raw = copy.deepcopy(FIXTURE["raw"])
+        del raw["characters"]["edges"][0]["node"]["id"]
+        raw["characters"]["edges"][0]["voiceActors"][0]["id"] = True
+        value = provider_credits("anilist", "anime", raw)
+        self.assertIsNone(value["character_participations"]["items"][0]["character"]["ref"])
+        self.assertIsNone(value["performances"]["items"][0]["character_ref"])
+        self.assertIsNone(value["performances"]["items"][0]["performer"]["ref"])
+        for bad_id in ("²", "1" * 121):
+            raw["characters"]["edges"][0]["node"]["id"] = bad_id
+            self.assertIsNone(provider_credits("anilist", "anime", raw)["character_participations"]["items"][0]["character"]["ref"])
+
+    def test_empty_missing_and_invalid_provider_lists_are_distinct(self):
+        self.assertEqual(provider_credits("tmdb", "movie", {"credits": {"cast": []}})["performances"]["items"], [])
+        self.assertIsNone(provider_credits("tmdb", "movie", {"credits": {}}))
+        self.assertIsNone(provider_credits("tmdb", "movie", {}))
+        for bad in ({"credits": []}, {"credits": {"cast": [None]}}, {"aggregate_credits": {"cast": [{"name": "Actor", "roles": "bad"}]}}):
+            with self.subTest(bad=bad), self.assertRaises(CreditsParseError):
+                provider_credits("tmdb", "tv" if "aggregate_credits" in bad else "movie", bad)
+
+    def test_coverage_and_availability_do_not_claim_a_full_unrequested_list(self):
+        raw = copy.deepcopy(FIXTURE["raw"])
+        raw["characters"]["pageInfo"]["hasNextPage"] = False
+        self.assertEqual(provider_credits("anilist", "anime", raw)["character_participations"]["coverage"], "complete")
+        del raw["characters"]["pageInfo"]
+        self.assertEqual(provider_credits("anilist", "anime", raw)["character_participations"]["coverage"], "unknown")
+        self.assertEqual(credits_payload("tmdb", "tv", {})["character_participations"]["availability"], "unavailable")
+        self.assertEqual(credits_payload("anilist", "anime", {})["performances"]["availability"], "not_requested")
+        self.assertEqual(credits_payload("igdb", "game", {})["performances"]["availability"], "unavailable")
+
+    def test_invalid_entity_kind_and_unsafe_external_link_are_rejected(self):
+        value = provider_credits("anilist", "anime", FIXTURE["raw"])
+        value["performances"]["items"][0]["performer"]["ref"]["entity_type"] = "character"
+        with self.assertRaises(ValidationError):
+            StoredCredits.model_validate(value)
+        value = provider_credits("anilist", "anime", FIXTURE["raw"])
+        value["performances"]["items"][0]["performer"]["external_url"] = "javascript:alert(1)"
+        with self.assertRaises(ValidationError):
+            StoredCredits.model_validate(value)
+
+
+class CreditsPersistenceTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="credits-owner")
+        self.other = get_user_model().objects.create_user(username="credits-other")
+        self.client.force_login(self.user)
+        for provider, media_types in (("anilist", ["anime", "manga"]), ("tmdb", ["movie", "tv"])):
+            ProviderConfig.objects.update_or_create(provider_key=provider, defaults={"display_name": provider, "media_types": media_types, "capabilities": ["details", "search"], "enabled": True})
+        self.media = MediaItem.objects.create(title="Credits series", primary_provider="tmdb", primary_provider_id="100", media_type="tv", metadata=set_credits({"raw": tv_raw(), "detail_refreshed_at": timezone.now().isoformat()}, provider_credits("tmdb", "tv", tv_raw())))
+        self.entry = TrackingEntry.objects.create(user=self.user, media=self.media, total=12)
+
+    def refresh(self, detail):
+        update_media_from_detail(self.media, detail)
+        self.media.refresh_from_db()
+        return credits_payload("tmdb", "tv", self.media.metadata)["performances"]
+
+    def test_missing_or_invalid_refresh_preserves_both_facts_and_last_good_raw(self):
+        before = copy.deepcopy(self.media.metadata)
+        for detail in ({"name": "New title"}, {"aggregate_credits": {}}, {"aggregate_credits": {"cast": "bad"}}, {"aggregate_credits": {"cast": [{"name": "Valid", "roles": []}, None]}}):
+            with self.subTest(detail=detail):
+                self.refresh(detail)
+                self.assertEqual(self.media.metadata["catalog"], before["catalog"])
+                self.assertEqual(self.media.metadata["raw"]["aggregate_credits"], before["raw"]["aggregate_credits"])
+        self.assertFalse(TrackingEvent.objects.exists())
+
+    def test_successful_empty_refresh_clears_stored_and_public_lists(self):
+        result = self.refresh({"aggregate_credits": {"cast": []}})
+        self.assertEqual(result["availability"], "available")
+        self.assertEqual(result["coverage"], "complete")
+        self.assertEqual(result["items"], [])
+        self.assertEqual(entry_payload(self.entry)["catalog"]["credits"]["performances"]["items"], [])
+
+    def test_refresh_replaces_partial_anilist_lists_as_a_pair(self):
+        media = MediaItem.objects.create(title="Anime", primary_provider="anilist", primary_provider_id="200", media_type="anime", metadata=set_credits({"raw": FIXTURE["raw"]}, provider_credits("anilist", "anime", FIXTURE["raw"])))
+        old = copy.deepcopy(media.metadata["catalog"])
+        for actors in ([None], None):
+            bad = copy.deepcopy(FIXTURE["raw"])
+            if actors is None:
+                del bad["characters"]["edges"][0]["voiceActors"]
+            else:
+                bad["characters"]["edges"][0]["voiceActors"] = actors
+            update_media_from_detail(media, bad)
+            media.refresh_from_db()
+            self.assertEqual(media.metadata["catalog"], old)
+            self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
+        update_media_from_detail(media, {"characters": {"edges": [], "pageInfo": {"hasNextPage": False}}})
+        media.refresh_from_db()
+        self.assertEqual(media.metadata["catalog"]["credits"]["performances"]["items"], [])
+        self.assertEqual(media.metadata["catalog"]["credits"]["character_participations"]["items"], [])
+
+    def test_late_detail_response_cannot_overwrite_newer_credits(self):
+        stale = MediaItem.objects.get(pk=self.media.pk)
+        self.refresh({"aggregate_credits": {"cast": []}})
+        with self.assertRaises(MediaDetailConflict):
+            update_media_from_detail(stale, tv_raw())
+        self.media.refresh_from_db()
+        self.assertEqual(self.media.metadata["catalog"]["credits"]["performances"]["items"], [])
+
+    def test_serialization_reads_stored_contract_without_reinterpreting_raw(self):
+        with patch("apps.providers.credits.provider_credits", side_effect=AssertionError("No raw parser on reads")):
+            payload = entry_payload(self.entry)
+        self.assertNotIn("characters", payload)
+        self.assertEqual(len(payload["catalog"]["credits"]["performances"]["items"]), 28)
+
+    def test_detail_and_mutation_apis_return_the_same_complete_credits(self):
+        with patch("apps.media.artwork_service.ensure_entry_artwork_point_color", return_value=None):
+            detail = self.client.get(f"/api/media/library/{self.entry.pk}")
+        self.assertEqual(detail.status_code, 200, detail.content)
+        changed = self.client.patch(f"/api/media/library/{self.entry.pk}", data=json.dumps({"score": 7}), content_type="application/json")
+        self.assertEqual(changed.status_code, 200, changed.content)
+        self.assertEqual(changed.json()["catalog"], detail.json()["catalog"])
+        self.assertEqual(len(changed.json()["catalog"]["credits"]["performances"]["items"]), 28)
+
+    def test_old_open_tab_gets_refresh_notice_before_any_write_or_fetch(self):
+        bare = BareClient()
+        bare.force_login(self.user)
+        with patch("apps.providers.search.fetch_provider_detail") as fetch:
+            for version in ("", "old"):
+                for method in ("get", "patch"):
+                    options = {"HTTP_X_PLOT_CATALOG_CONTRACT": version}
+                    if method == "patch":
+                        options.update(data=json.dumps({"score": 10}), content_type="application/json")
+                    response = getattr(bare, method)(f"/api/media/library/{self.entry.pk}", **options)
+                    self.assertEqual(response.status_code, 409)
+                    self.assertEqual(response.json()["code"], "contract_mismatch")
+            fetch.assert_not_called()
+        self.entry.refresh_from_db()
+        self.assertIsNone(self.entry.score)
+        self.assertEqual(bare.get("/api/auth/me").status_code, 200)
+
+    def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
+        with patch("apps.providers.characters.fetch_character_detail") as fetch:
+            for kind, identifier in (("character", "20"), ("person", ""), ("person", "²"), ("person", "1" * 121)):
+                response = self.client.get("/api/media/characters/detail", {"provider_key": "tmdb", "media_id": "100", "media_type": "tv", "character_name": "Same name", "entity_type": kind, "entity_id": identifier})
+                self.assertEqual(response.status_code, 400)
+            fetch.assert_not_called()
+
+    def test_normal_add_uses_server_facts_and_ignores_forged_client_credits(self):
+        payload = {"provider_key": "anilist", "provider_id": "300", "media_type": "anime", "title": "Added anime", "raw": {"characters": {"edges": []}}}
+        with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
+            response = self.client.post("/api/media/library", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        fetch.assert_called_once_with("anilist", "300", "anime")
+        self.assertEqual(response.json()["catalog"], FIXTURE["catalog"])
+        media = MediaItem.objects.get(pk=response.json()["media_id"])
+        self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
+
+    def test_add_with_failed_detail_is_allowed_and_has_no_client_derived_credits(self):
+        with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("provider failure")):
+            response = self.client.post("/api/media/library", data=json.dumps({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime", "raw": FIXTURE["raw"]}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["catalog"]["credits"]["performances"]["availability"], "not_requested")
+        self.assertEqual(response.json()["catalog"]["credits"]["performances"]["items"], [])
+
+    def test_adding_a_record_after_concurrent_refresh_preserves_newer_facts(self):
+        observed = self.media.updated_at
+        self.refresh({"aggregate_credits": {"cast": []}})
+        from django.db import transaction
+        with transaction.atomic():
+            media = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="tmdb", provider_id="100", media_type="tv", title="Old client title"), trusted_detail=tv_raw(), observed_updated_at=observed)
+        self.assertEqual(media.metadata["catalog"]["credits"]["performances"]["items"], [])
+
+    def test_backup_v1_and_v2_restore_new_media_without_enabled_provider_and_keep_existing_shared_facts(self):
+        backup = export_user_data(self.user)
+        self.assertEqual(backup["version"], 2)
+        for version in (1, 2):
+            with self.subTest(version=version):
+                document = copy.deepcopy(backup)
+                document["version"] = version
+                document["media"][0]["primary_provider_id"] = f"new-{version}"
+                document["media"][0]["slug"] = f"restore-{version}"
+                if version == 1:
+                    document["media"][0]["metadata"].pop("catalog")
+                    document["media"][0]["metadata"].pop("contract_versions")
+                ProviderConfig.objects.filter(provider_key="tmdb").update(enabled=False)
+                with patch("apps.providers.search.fetch_provider_detail", side_effect=AssertionError("Restore does not fetch")):
+                    import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+                restored = MediaItem.objects.get(primary_provider_id=f"new-{version}")
+                self.assertEqual(restored.metadata["catalog"]["credits"], self.media.metadata["catalog"]["credits"])
+        altered = copy.deepcopy(backup)
+        altered["media"][0]["metadata"]["catalog"]["credits"]["performances"]["items"] = []
+        import_user_data(self.other, altered, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+        self.media.refresh_from_db()
+        self.assertEqual(len(self.media.metadata["catalog"]["credits"]["performances"]["items"]), 28)
+
+    def test_backup_unknown_top_level_or_domain_versions_and_bad_contract_roll_back(self):
+        before = (MediaItem.objects.count(), TrackingEntry.objects.count())
+        for change in ("top", "domain", "unknown", "bad", "bad-catalog"):
+            document = export_user_data(self.user)
+            if change == "top": document["version"] = 3
+            elif change == "domain": document["media"][0]["metadata"]["contract_versions"]["credits"] = 2
+            elif change == "unknown": document["media"][0]["metadata"]["contract_versions"]["unknown"] = 1
+            elif change == "bad-catalog":
+                document["media"][0]["metadata"].pop("contract_versions")
+                document["media"][0]["metadata"]["catalog"] = []
+            else: document["media"][0]["metadata"]["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"] = "character"
+            with self.subTest(change=change), self.assertRaises(HttpError):
+                import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+            self.assertEqual((MediaItem.objects.count(), TrackingEntry.objects.count()), before)
+
+    def test_backfill_dry_run_apply_and_resume_preserve_records_and_do_not_generate_events(self):
+        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": tv_raw()})
+        legacy_entry = TrackingEntry.objects.create(user=self.other, media=legacy, progress=3, total=12, repeats=7, playthrough=2, notes="Keep")
+        old_stamp = legacy.updated_at
+        out = io.StringIO()
+        call_command("backfill_credits", stdout=out)
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.updated_at, old_stamp)
+        self.assertNotIn("catalog", legacy.metadata)
+        call_command("backfill_credits", apply=True, batch=1, stdout=io.StringIO())
+        legacy.refresh_from_db()
+        stamp = legacy.updated_at
+        self.assertEqual(len(legacy.metadata["catalog"]["credits"]["performances"]["items"]), 28)
+        call_command("backfill_credits", apply=True, stdout=io.StringIO())
+        legacy.refresh_from_db()
+        legacy_entry.refresh_from_db()
+        self.assertEqual(legacy.updated_at, stamp)
+        self.assertEqual((legacy_entry.progress, legacy_entry.repeats, legacy_entry.playthrough, legacy_entry.notes), (3, 7, 2, "Keep"))
+        self.assertFalse(TrackingEvent.objects.exists())
+
+    def test_legacy_without_raw_is_preserved_with_unknown_coverage_and_not_used_on_normal_reads(self):
+        metadata = {"normalized": {"characters": [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]}}
+        migrated, status = migrate_credits("tmdb", "tv", metadata)
+        self.assertEqual(status, "preserved")
+        self.assertEqual(migrated["catalog"]["credits"]["performances"]["coverage"], "unknown")
+        self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
+        self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
+        self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
+        self.assertEqual(credits_payload("tmdb", "tv", metadata)["performances"]["availability"], "not_requested")

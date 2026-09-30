@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 
-import { getCharacterDetail } from "../../api/catalog";
+import { getCharacterDetail, supportsCreditDetail } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
@@ -10,9 +10,9 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CharacterAppearance, CharacterCredit, CharacterDetail, CharacterPerson, RelatedMedia, VoiceActorCredit } from "../../types/media";
+import type { CatalogCredits, CharacterAppearance, CharacterDetail, CharacterPerson, CreditEntity, PerformanceCredit, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { characterCreditPresentation, characterDialogTitle, characterRoleLabel, characterSectionLabels, tmdbDepartmentLabel } from "./characterPresentation";
+import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
@@ -20,131 +20,93 @@ const genderLabels: Record<string, string> = {
   "Non-binary": "논바이너리"
 };
 
-export function CharacterSection({
-  characters,
-  mediaProviderId,
-  mediaType,
-  onOpenRelated,
-  preferences,
-  provider
-}: {
-  characters: CharacterCredit[];
+export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRelated, preferences, seriesScope = false }: {
+  credits: CatalogCredits;
   mediaProviderId: string;
   mediaType: string;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
-  provider: string;
+  seriesScope?: boolean;
 }) {
-  const [selected, setSelected] = useState<CharacterCredit | null>(null);
-  const labels = characterSectionLabels(provider);
-  useEffect(() => setSelected(null), [mediaProviderId, mediaType, provider]);
-
-  return (
-    <section className="charactersSection detailSection">
-      <DragScrollRail actions={<span className="sectionCount">{characters.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={characters.length} label={labels.itemLabel}>
-        {characters.map((character) => {
-          const presentation = characterCreditPresentation(character, provider, preferences.show_voice_actor_info);
-          return (
-            <button
-              aria-haspopup="dialog"
-              className="characterItem"
-              key={`${character.provider_id}:${character.name}:${character.voice_actor_name}`}
-              onClick={() => setSelected(character)}
-              type="button"
-            >
-              <Portrait imageUrl={character.image_url} label={presentation.primary} />
-              <div>
-                <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
-                {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
-                {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
-              </div>
-            </button>
-          );
-        })}
-      </DragScrollRail>
-      <DialogPresence>{selected && (
-        <CharacterDetailDialog
-          character={selected}
-          mediaProviderId={mediaProviderId}
-          mediaType={mediaType}
-          onOpenRelated={onOpenRelated}
-          preferences={preferences}
-          provider={provider}
-          onClose={() => setSelected(null)}
-        />
-      )}</DialogPresence>
-    </section>
-  );
+  const [selected, setSelected] = useState<CreditCard | null>(null);
+  const cards = creditCards(credits);
+  useEffect(() => setSelected(null), [mediaProviderId, mediaType]);
+  return <section className="charactersSection detailSection">
+    {(["character", "person"] as const).map((kind) => {
+      const group = cards.filter((card) => card.kind === kind);
+      if (!group.length) return null;
+      const labels = characterSectionLabels(kind);
+      const collection = kind === "character" ? credits.character_participations : credits.performances;
+      return <div key={kind}>
+        <DragScrollRail actions={<span className="sectionCount">{group.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
+          {group.map((card, index) => {
+            const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
+            const content = <><Portrait imageUrl={card.entity.image_url} label={presentation.primary} /><div>
+              <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
+              {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
+              {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
+            </div></>;
+            return supportsCreditDetail(card.entity)
+              ? <button aria-haspopup="dialog" className="characterItem" key={index} onClick={() => setSelected(card)} type="button">{content}</button>
+              : card.entity.external_url
+                ? <a className="characterItem" href={card.entity.external_url} key={index} rel="noreferrer" target="_blank">{content}</a>
+              : <div className="characterItem" key={index}>{content}</div>;
+          })}
+        </DragScrollRail>
+        {collection.coverage !== "complete" && <p className="characterCollectionNote">{collection.coverage === "partial" ? "제공처에서 받은 일부 목록입니다." : "수집 범위를 확인할 수 없는 목록입니다."}</p>}
+        {seriesScope && kind === "person" && <p className="characterCollectionNote">시리즈 전체 출연진이며, 출연 회차도 시리즈 전체 기준입니다.</p>}
+      </div>;
+    })}
+    <DialogPresence>{selected && <CharacterDetailDialog card={selected} mediaProviderId={mediaProviderId} mediaType={mediaType} onOpenRelated={onOpenRelated} preferences={preferences} onClose={() => setSelected(null)} />}</DialogPresence>
+  </section>;
 }
 
-function CharacterDetailDialog({
-  character,
-  mediaProviderId,
-  mediaType,
-  onClose,
-  onOpenRelated,
-  preferences,
-  provider
-}: {
-  character: CharacterCredit;
+function CharacterDetailDialog({ card, mediaProviderId, mediaType, onClose, onOpenRelated, preferences }: {
+  card: CreditCard;
   mediaProviderId: string;
   mediaType: string;
   onClose: () => void;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
-  provider: string;
 }) {
+  const ref = card.entity.ref;
   const detailQuery = useQuery({
-    queryKey: queryKeys.characters.detail(
-      provider,
-      character.provider_id || character.name,
-      character.credit_id,
-      mediaProviderId
-    ),
-    queryFn: ({ signal }) => getCharacterDetail(provider, mediaProviderId, mediaType, character, signal),
+    queryKey: queryKeys.characters.detail(ref?.provider ?? "", ref?.provider_id ?? "", ref?.entity_type ?? "", mediaProviderId),
+    queryFn: ({ signal }) => getCharacterDetail(mediaProviderId, mediaType, card.entity, signal),
+    enabled: supportsCreditDetail(card.entity),
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const detail = detailQuery.data;
-  const labels = characterSectionLabels(provider);
-
-  return (
-    <DialogFrame className="characterDetailDialog" title={characterDialogTitle(detail, character, provider)} onClose={onClose}>
-      {detailQuery.isLoading && <CharacterDetailSkeleton label={labels.loadingLabel} />}
-      {detailQuery.error && (
-        <div className="characterDetailError">
-          <Notice state="error">{detailQuery.error.message}</Notice>
-          <ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton>
-        </div>
-      )}
-      {detail && (
-        <CharacterDetailContent
-          detail={detail}
-          fallback={character}
-          onOpenRelated={onOpenRelated}
-          preferences={preferences}
-        />
-      )}
-    </DialogFrame>
-  );
+  const labels = characterSectionLabels(card.kind);
+  return <DialogFrame className="characterDetailDialog" title={detail?.name || card.entity.name} onClose={onClose}>
+    {detailQuery.isLoading && <CharacterDetailSkeleton label={labels.loadingLabel} />}
+    {detailQuery.error && <div className="characterDetailError"><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton></div>}
+    {detail && <CharacterDetailContent detail={detail} fallback={card.entity} performances={card.performances} participationRole={card.participation?.participation_role} onOpenRelated={onOpenRelated} preferences={preferences} />}
+  </DialogFrame>;
 }
 
 function CharacterDetailContent({
   detail,
   fallback,
+  performances,
+  participationRole,
   onOpenRelated,
   preferences
 }: {
   detail: CharacterDetail;
-  fallback: CharacterCredit;
+  fallback: CreditEntity;
+  performances: PerformanceCredit[];
+  participationRole?: string;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
-  if (detail.entity_type === "cast" && detail.performer) {
+  if (detail.entity_type === "person" && detail.performer) {
     return (
       <CastDetailContent
         detail={detail}
         fallback={fallback}
+        performances={performances}
         onOpenRelated={onOpenRelated}
         person={detail.performer}
         preferences={preferences}
@@ -153,7 +115,7 @@ function CharacterDetailContent({
   }
 
   const characterFacts = [
-    ["역할", characterRoleLabel(detail.role)],
+    ["역할", characterRoleLabel(participationRole ?? "unknown")],
     ["성별", genderLabels[detail.gender] ?? detail.gender],
     ["나이", formatAge(detail.age)],
     ["키", detail.height],
@@ -162,18 +124,7 @@ function CharacterDetailContent({
     ["출연", detail.episode_count !== null ? `${detail.episode_count}개 에피소드` : ""]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
-  const voiceActors: VoiceActorCredit[] = fallback.voice_actors?.length
-    ? fallback.voice_actors
-    : fallback.voice_actor_name
-      ? [{
-          id: fallback.voice_actor_id,
-          name: fallback.voice_actor_name,
-          native_name: "",
-          image_url: fallback.voice_actor_image_url,
-          language: fallback.voice_actor_language,
-          external_url: ""
-        }]
-      : [];
+  const voiceActors = performances.filter((credit) => credit.performance_type === "voice");
 
   return (
     <div className="characterDetailContent">
@@ -202,14 +153,15 @@ function CharacterDetailContent({
         </section>
       )}
 
-      {detail.provider_key === "anilist" && preferences.show_voice_actor_info && voiceActors.length > 0 && (
+      {preferences.show_voice_actor_info && voiceActors.length > 0 && (
         <section className="characterDetailSection">
           <h3>성우</h3>
           <div className="characterVoiceActorList">
-            {voiceActors.map((actor) => {
-              const externalUrl = actor.external_url || (/^\d+$/.test(actor.id) ? `https://anilist.co/staff/${actor.id}` : "");
+            {voiceActors.map((credit, index) => {
+              const actor = credit.performer;
+              const externalUrl = actor.external_url;
               return (
-                <div className="characterVoiceActor" key={`${actor.id}:${actor.name}`}>
+                <div className="characterVoiceActor" key={index}>
                   <Portrait imageUrl={actor.image_url} label={actor.name} />
                   <div className="characterVoiceActorCopy">
                     {externalUrl ? (
@@ -218,7 +170,7 @@ function CharacterDetailContent({
                       </a>
                     ) : <strong>{actor.name}</strong>}
                     {actor.native_name && actor.native_name !== actor.name && <span>{actor.native_name}</span>}
-                    {actor.language && <small>{actor.language === "Japanese" ? "일본어" : actor.language}</small>}
+                    {credit.language && <small>{credit.language === "ja" ? "일본어" : credit.language}</small>}
                   </div>
                 </div>
               );
@@ -256,19 +208,19 @@ function CharacterDetailContent({
 function CastDetailContent({
   detail,
   fallback,
+  performances,
   onOpenRelated,
   person,
   preferences
 }: {
   detail: CharacterDetail;
-  fallback: CharacterCredit;
+  fallback: CreditEntity;
+  performances: PerformanceCredit[];
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   person: CharacterPerson;
   preferences: UserPreferences;
 }) {
   const facts = [
-    ["배역", detail.name && detail.name !== person.name ? detail.name : ""],
-    ["출연 회차", detail.episode_count !== null ? `${detail.episode_count}화` : ""],
     ["분야", person.occupations.map(tmdbDepartmentLabel).join(", ")],
     ["성별", genderLabels[person.gender] ?? person.gender],
     ["나이", formatAge(person.age)],
@@ -287,6 +239,8 @@ function CastDetailContent({
           {!!facts.length && <DetailFacts rows={facts} />}
         </div>
       </div>
+
+      {!!performances.length && <section className="characterDetailSection"><h3>배역</h3><ul className="characterPerformanceList">{performances.map((credit, index) => <li key={index}>{credit.character_name || "배역 미상"}{credit.episode_count !== null && <span> · 시리즈 전체 {credit.episode_count}화</span>}</li>)}</ul></section>}
 
       {person.description && (
         <section className="characterDetailSection">
@@ -331,7 +285,7 @@ function AppearanceCard({
   openExternally: boolean;
 }) {
   const metadata = [
-    appearance.role ? characterRoleLabel(appearance.role) : "",
+    appearance.participation_role ? characterRoleLabel(appearance.participation_role) : appearance.character_name ?? "",
     appearance.release_year
   ].filter(Boolean).join(" · ");
   const content = (
@@ -357,7 +311,7 @@ function appearanceToRelatedMedia(appearance: CharacterAppearance): RelatedMedia
     id: appearance.provider_id,
     title: appearance.title,
     subtitle: appearance.subtitle,
-    relation: appearance.role,
+    relation: appearance.participation_role || appearance.character_name || "",
     media_type: appearance.media_type,
     poster_url: appearance.image_url,
     external_url: appearance.external_url,
@@ -448,7 +402,7 @@ function CharacterDetailSkeleton({ label }: { label: string }) {
   );
 }
 
-function Portrait({ imageUrl, label, large = false }: { imageUrl: string; label: string; large?: boolean }) {
+function Portrait({ imageUrl, label, large = false }: { imageUrl: string | null; label: string; large?: boolean }) {
   return (
     <span className={`characterImage${large ? " characterDetailPortrait" : ""}`}>
       {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}

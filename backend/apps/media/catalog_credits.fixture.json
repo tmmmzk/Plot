@@ -1,0 +1,144 @@
+{
+  "provider": "anilist",
+  "media_type": "anime",
+  "raw": {
+    "characters": {
+      "pageInfo": {
+        "hasNextPage": true
+      },
+      "edges": [
+        {
+          "role": "MAIN",
+          "node": {
+            "id": 10,
+            "name": {
+              "full": "Hero",
+              "native": "勇者"
+            }
+          },
+          "voiceActors": [
+            {
+              "id": 20,
+              "name": {
+                "full": "Actor One",
+                "native": "声優一"
+              },
+              "languageV2": "English",
+              "siteUrl": "https://anilist.co/staff/20"
+            },
+            {
+              "id": 21,
+              "name": {
+                "full": "Actor Two"
+              }
+            }
+          ]
+        },
+        {
+          "role": "SUPPORTING",
+          "node": {
+            "id": 11,
+            "name": {
+              "full": "Hero"
+            }
+          },
+          "voiceActors": []
+        }
+      ]
+    }
+  },
+  "catalog": {
+    "credits": {
+      "character_participations": {
+        "items": [
+          {
+            "character": {
+              "ref": {
+                "provider": "anilist",
+                "entity_type": "character",
+                "provider_id": "10"
+              },
+              "name": "Hero",
+              "native_name": "勇者",
+              "image_url": null,
+              "external_url": "https://anilist.co/character/10"
+            },
+            "participation_role": "MAIN",
+            "source_role": "MAIN"
+          },
+          {
+            "character": {
+              "ref": {
+                "provider": "anilist",
+                "entity_type": "character",
+                "provider_id": "11"
+              },
+              "name": "Hero",
+              "native_name": null,
+              "image_url": null,
+              "external_url": "https://anilist.co/character/11"
+            },
+            "participation_role": "SUPPORTING",
+            "source_role": "SUPPORTING"
+          }
+        ],
+        "coverage": "partial",
+        "language_filter": null,
+        "availability": "available"
+      },
+      "performances": {
+        "items": [
+          {
+            "performer": {
+              "ref": {
+                "provider": "anilist",
+                "entity_type": "person",
+                "provider_id": "20"
+              },
+              "name": "Actor One",
+              "native_name": "声優一",
+              "image_url": null,
+              "external_url": "https://anilist.co/staff/20"
+            },
+            "character_ref": {
+              "provider": "anilist",
+              "entity_type": "character",
+              "provider_id": "10"
+            },
+            "character_name": "Hero",
+            "performance_type": "voice",
+            "language": "ja",
+            "source_credit_id": null,
+            "episode_count": null
+          },
+          {
+            "performer": {
+              "ref": {
+                "provider": "anilist",
+                "entity_type": "person",
+                "provider_id": "21"
+              },
+              "name": "Actor Two",
+              "native_name": null,
+              "image_url": null,
+              "external_url": "https://anilist.co/staff/21"
+            },
+            "character_ref": {
+              "provider": "anilist",
+              "entity_type": "character",
+              "provider_id": "10"
+            },
+            "character_name": "Hero",
+            "performance_type": "voice",
+            "language": "ja",
+            "source_credit_id": null,
+            "episode_count": null
+          }
+        ],
+        "coverage": "partial",
+        "language_filter": "ja",
+        "availability": "available"
+      }
+    }
+  }
+}

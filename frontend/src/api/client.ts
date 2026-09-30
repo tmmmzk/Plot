@@ -4,6 +4,7 @@ const requestTimeoutMs = 30_000;
 export class ApiError extends Error {
   status: number;
   fields?: Record<string, string[]>;
+  code?: string;
 
   constructor(message: string, status: number, fields?: Record<string, string[]>) {
     super(message);
@@ -76,6 +77,7 @@ async function responseText(response: Response) {
 export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = requestTimeoutMs): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
+  headers.set("X-Plot-Catalog-Contract", "credits-1");
   const requestController = new AbortController();
   let timedOut = false;
   // Keep caller cancellation recognizable even when its reason is not an AbortError.
@@ -115,7 +117,9 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, timeo
           : response.status === 400 ? "요청 내용을 확인해 주세요" : `${response.status} ${response.statusText}`;
       const message = parsedError.message
         ?? (text && !looksLikeHtml && text.length <= 500 ? text : fallback);
-      throw new ApiError(message, response.status, parsedError.fields);
+      const error = new ApiError(message, response.status, parsedError.fields);
+      if (parsed && typeof parsed === "object" && "code" in parsed && typeof parsed.code === "string") error.code = parsed.code;
+      throw error;
     }
 
     if (!text.trim()) return undefined as T;

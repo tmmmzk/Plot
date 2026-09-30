@@ -6,6 +6,7 @@ import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from plot.test_client import CatalogClient as Client
 
 from apps.providers.adapters.anilist import search_anilist
 from apps.providers.adapters.igdb import fetch_igdb_detail
@@ -139,11 +140,13 @@ class ProviderNormalizationTests(SimpleTestCase):
             }]},
         })
 
-        credit = normalized["characters"][0]
-        self.assertEqual(credit["voice_actor_name"], "Actor One")
-        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
-        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
-        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
+        credits = normalized["catalog"]["credits"]
+        self.assertEqual(credits["character_participations"]["items"][0]["character"]["name"], "Hero")
+        voices = credits["performances"]["items"]
+        self.assertEqual([credit["performer"]["name"] for credit in voices], ["Actor One", "Actor Two"])
+        self.assertEqual(voices[0]["performer"]["native_name"], "声優一")
+        self.assertEqual(voices[0]["performer"]["external_url"], "https://anilist.co/staff/20")
+        self.assertEqual(voices[0]["language"], "ja")
 
     def test_anilist_localizes_genres_and_preserves_unknown_values(self):
         normalized = normalize_metadata(
@@ -181,11 +184,12 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 18)
         self.assertEqual(normalized["duration_minutes"], 52)
         self.assertEqual(normalized["creators"], ["Creator"])
-        self.assertEqual(normalized["characters"][0]["name"], "Lead")
-        self.assertEqual(normalized["characters"][0]["provider_id"], "10")
-        self.assertEqual(normalized["characters"][0]["role"], "CAST")
-        self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
-        self.assertEqual(normalized["characters"][0]["episode_count"], 8)
+        credit = normalized["catalog"]["credits"]["performances"]["items"][0]
+        self.assertEqual(credit["character_name"], "Lead")
+        self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
+        self.assertIsNone(credit["character_ref"])
+        self.assertEqual(credit["source_credit_id"], "credit-1")
+        self.assertEqual(credit["episode_count"], 8)
 
     def test_languages_share_one_code_across_providers(self):
         def tmdb(code):
@@ -1072,16 +1076,9 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
     @patch("apps.providers.characters.client")
-    def test_tmdb_character_detail_recovers_old_cast_identity_from_media(self, client):
+    def test_tmdb_person_detail_uses_person_id_and_preserves_biography_and_appearances(self, client):
         self.provider("tmdb", ["tv"], {"api_key": "key"})
         stub = StubClient(
-            {
-                "cast": [{
-                    "id": 30,
-                    "name": "Actor",
-                    "roles": [{"character": "Lead", "credit_id": "credit-30", "episode_count": 7}],
-                }],
-            },
             {
                 "id": 30,
                 "name": "Actor",
@@ -1110,17 +1107,20 @@ class ProviderAdapterTests(TestCase):
 
         detail = fetch_character_detail(
             "tmdb",
+            entity_id="30",
             media_id="7",
             media_type="tv",
             character_name="Lead",
+            episode_count=7,
         )
 
-        self.assertEqual(detail["name"], "Lead")
+        self.assertEqual(detail["name"], "Actor")
+        self.assertEqual(detail["ref"]["entity_type"], "person")
         self.assertEqual(detail["episode_count"], 7)
         self.assertEqual(detail["performer"]["name"], "Actor")
         self.assertEqual(detail["appearances"][0]["title"], "Another Show")
-        self.assertTrue(stub.calls[0][1].endswith("/tv/7/aggregate_credits"))
-        self.assertTrue(stub.calls[1][1].endswith("/person/30"))
+        self.assertEqual(len(stub.calls), 1)
+        self.assertTrue(stub.calls[0][1].endswith("/person/30"))
 
     @patch("apps.providers.http_client.client")
     def test_tmdb_popular_retries_a_transient_timeout(self, client):

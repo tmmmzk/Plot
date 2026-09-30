@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import Client, TestCase
+from plot.test_client import CatalogClient as Client
 from django.utils import timezone
 
 from .models import PasskeyCredential, UserSecurity

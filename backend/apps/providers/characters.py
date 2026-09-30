@@ -23,7 +23,7 @@ class CharacterDetailNotFound(ProviderSearchError):
 def fetch_character_detail(
     provider_key: str,
     *,
-    entity_id: str = "",
+    entity_id: str,
     media_id: str,
     media_type: str,
     character_name: str,
@@ -37,7 +37,7 @@ def fetch_character_detail(
 
     key = cache_key(
         "character-detail",
-        "v5",
+        "v6",
         provider.provider_key,
         provider.updated_at.isoformat(),
         entity_id,
@@ -62,7 +62,7 @@ def fetch_character_detail(
             role=role,
         )
     else:
-        detail = _fetch_tmdb_cast(
+        detail = _fetch_tmdb_person(
             provider,
             entity_id=entity_id,
             media_id=media_id,
@@ -79,7 +79,7 @@ def fetch_character_detail(
 
 def _numeric_id(value: Any) -> int | None:
     text = str(value or "").strip()
-    return int(text) if text.isdigit() else None
+    return int(text) if len(text) <= 120 and text.isascii() and text.isdigit() and int(text) > 0 else None
 
 
 def _name(value: Any) -> str:
@@ -160,53 +160,6 @@ def _anilist_payload(response: Any) -> dict[str, Any]:
     return payload.get("data") or {}
 
 
-def _resolve_anilist_ids(
-    provider: ProviderConfig,
-    *,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-) -> int:
-    anilist_media_id = _numeric_id(media_id)
-    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
-    if anilist_media_id is None or not anilist_type:
-        raise CharacterDetailNotFound("Character identifier is missing")
-    query = """
-    query CharacterIdentity($mediaId: Int!, $type: MediaType!) {
-      Media(id: $mediaId, type: $type) {
-        characters(sort: [ROLE, RELEVANCE], perPage: 25) {
-          edges {
-            node { id name { userPreferred full native alternative alternativeSpoiler } }
-          }
-        }
-      }
-    }
-    """
-    with client(provider) as http:
-        data = _anilist_payload(http.post(
-            "https://graphql.anilist.co",
-            json={"query": query, "variables": {"mediaId": anilist_media_id, "type": anilist_type}},
-        ))
-    target = character_name.strip().casefold()
-    edges = (((data.get("Media") or {}).get("characters") or {}).get("edges") or [])
-    for edge in edges:
-        node = edge.get("node") if isinstance(edge, dict) else {}
-        names = node.get("name") if isinstance(node, dict) else {}
-        candidates = [
-            names.get("userPreferred"),
-            names.get("full"),
-            names.get("native"),
-            *(names.get("alternative") or []),
-            *(names.get("alternativeSpoiler") or []),
-        ]
-        if target not in {str(item or "").strip().casefold() for item in candidates}:
-            continue
-        character_id = _numeric_id(node.get("id"))
-        if character_id is not None:
-            return character_id
-    raise CharacterDetailNotFound("Character was not found in this media")
-
-
 def _fetch_anilist_character(
     provider: ProviderConfig,
     *,
@@ -218,12 +171,7 @@ def _fetch_anilist_character(
 ) -> dict[str, Any]:
     character_id = _numeric_id(entity_id)
     if character_id is None:
-        character_id = _resolve_anilist_ids(
-            provider,
-            media_id=media_id,
-            media_type=media_type,
-            character_name=character_name,
-        )
+        raise CharacterDetailNotFound("Character identifier is missing")
 
     query = """
     query CharacterDetail($characterId: Int!) {
@@ -280,7 +228,8 @@ def _fetch_anilist_character(
             "title": _name(title),
             "subtitle": str(title.get("native") or ""),
             "media_type": str(node.get("type") or "").lower(),
-            "role": str(edge.get("characterRole") or ""),
+            "participation_role": str(edge.get("characterRole") or "") or None,
+            "character_name": None,
             "image_url": _image(node.get("coverImage")),
             "release_year": first_int((node.get("startDate") or {}).get("year")),
             "external_url": str(node.get("siteUrl") or ""),
@@ -289,6 +238,7 @@ def _fetch_anilist_character(
     return {
         "provider_key": "anilist",
         "entity_type": "character",
+        "ref": {"provider": "anilist", "entity_type": "character", "provider_id": str(character["id"])},
         "name": _name(name) or character_name,
         "native_name": str(name.get("native") or ""),
         "alternative_names": _anilist_alternative_names(name),
@@ -305,60 +255,6 @@ def _fetch_anilist_character(
         "performer": None,
         "appearances": appearances,
     }
-
-
-def _tmdb_cast_identity(cast: list[Any], character_name: str) -> tuple[int, str, str, int | None]:
-    target = character_name.strip().casefold()
-    for person in cast:
-        if not isinstance(person, dict):
-            continue
-        roles = person.get("roles") if isinstance(person.get("roles"), list) else []
-        role_entries = roles or [{
-            "character": person.get("character"),
-            "credit_id": person.get("credit_id"),
-            "episode_count": None,
-        }]
-        candidates = {str(person.get("name") or "").strip().casefold()}
-        candidates.update(str(item.get("character") or "").strip().casefold() for item in role_entries if isinstance(item, dict))
-        if target not in candidates:
-            continue
-        person_id = _numeric_id(person.get("id"))
-        if person_id is None:
-            continue
-        matched_role = next(
-            (item for item in role_entries if str(item.get("character") or "").strip().casefold() == target),
-            role_entries[0],
-        )
-        return (
-            person_id,
-            str(matched_role.get("credit_id") or ""),
-            str(matched_role.get("character") or character_name),
-            first_int(matched_role.get("episode_count")),
-        )
-    raise CharacterDetailNotFound("Cast member was not found in this media")
-
-
-def _resolve_tmdb_cast(
-    provider: ProviderConfig,
-    *,
-    media_id: str,
-    media_type: str,
-    character_name: str,
-) -> tuple[int, str, str, int | None]:
-    tmdb_media_id = _numeric_id(media_id)
-    if tmdb_media_id is None or media_type not in {"movie", "tv"}:
-        raise CharacterDetailNotFound("Cast identifier is missing")
-    headers, auth_params = _tmdb_auth(provider)
-    locale = str(provider.settings.get("locale", "ko-KR"))
-    suffix = "aggregate_credits" if media_type == "tv" else "credits"
-    with client(provider) as http:
-        response = _tmdb_get(
-            http,
-            f"https://api.themoviedb.org/3/{media_type}/{tmdb_media_id}/{suffix}",
-            params={**auth_params, "language": locale},
-            headers=headers,
-        )
-    return _tmdb_cast_identity(response.json().get("cast") or [], character_name)
 
 
 def _person_age(birth_date: str, death_date: str) -> str:
@@ -394,7 +290,8 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
             "title": str(item.get("title") or item.get("name") or ""),
             "subtitle": str(item.get("original_title") or item.get("original_name") or ""),
             "media_type": media_type,
-            "role": str(item.get("character") or ""),
+            "participation_role": None,
+            "character_name": str(item.get("character") or "") or None,
             "image_url": tmdb_image_url(item.get("poster_path"), "w185"),
             "release_year": first_int(str(item.get("release_date") or item.get("first_air_date") or "")[:4]),
             "external_url": f"https://www.themoviedb.org/{media_type}/{provider_id}",
@@ -404,7 +301,7 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
     return appearances
 
 
-def _fetch_tmdb_cast(
+def _fetch_tmdb_person(
     provider: ProviderConfig,
     *,
     entity_id: str,
@@ -416,15 +313,7 @@ def _fetch_tmdb_cast(
 ) -> dict[str, Any]:
     person_id = _numeric_id(entity_id)
     if person_id is None:
-        person_id, resolved_credit_id, resolved_name, resolved_episode_count = _resolve_tmdb_cast(
-            provider,
-            media_id=media_id,
-            media_type=media_type,
-            character_name=character_name,
-        )
-        credit_id = credit_id or resolved_credit_id
-        character_name = resolved_name or character_name
-        episode_count = episode_count if episode_count is not None else resolved_episode_count
+        raise CharacterDetailNotFound("Person identifier is missing")
 
     headers, auth_params = _tmdb_auth(provider)
     locale = str(provider.settings.get("locale", "ko-KR"))
@@ -450,11 +339,6 @@ def _fetch_tmdb_cast(
             person["biography"] = fallback.get("biography") or ""
 
     combined_credits = person.get("combined_credits") if isinstance(person.get("combined_credits"), dict) else {}
-    selected_credit = next(
-        (item for item in combined_credits.get("cast", []) if isinstance(item, dict) and item.get("credit_id") == credit_id),
-        None,
-    )
-    selected_name = str((selected_credit or {}).get("character") or character_name or person.get("name") or "")
     birthday = str(person.get("birthday") or "")
     deathday = str(person.get("deathday") or "")
     gender = {1: "Female", 2: "Male", 3: "Non-binary"}.get(first_int(person.get("gender")), "")
@@ -476,11 +360,12 @@ def _fetch_tmdb_cast(
     }
     return {
         "provider_key": "tmdb",
-        "entity_type": "cast",
-        "name": selected_name,
+        "entity_type": "person",
+        "ref": {"provider": "tmdb", "entity_type": "person", "provider_id": str(person_id)},
+        "name": performer["name"],
         "native_name": "",
         "alternative_names": [],
-        "role": "CAST",
+        "role": "",
         "image_url": performer["image_url"],
         "description": "",
         "gender": "",
