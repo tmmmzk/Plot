@@ -21,13 +21,12 @@ const genderLabels: Record<string, string> = {
 };
 const genderLabel = (value: string | null) => value ? genderLabels[value] ?? value : "";
 
-export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRelated, preferences, seriesScope = false }: {
+export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRelated, preferences }: {
   credits: CatalogCredits;
   mediaProviderId: string;
   mediaType: string;
   onOpenRelated: (related: RelatedMedia, provider: string) => void;
   preferences: UserPreferences;
-  seriesScope?: boolean;
 }) {
   const [selected, setSelected] = useState<CreditCard | null>(null);
   const cards = creditCards(credits, preferences.show_voice_actor_info);
@@ -37,24 +36,21 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
       const labels = characterSectionLabels(kind);
-      return <div className="characterGroup" key={kind}>
-        <DragScrollRail actions={<span className="sectionCount">{group.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
-          {group.map((card, index) => {
-            const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
-            const content = <><Portrait imageUrl={card.entity.image_url} label={presentation.primary} /><div>
-              <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
-              {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
-              {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
-            </div></>;
-            return supportsCreditDetail(card.entity)
-              ? <button aria-haspopup="dialog" className="characterItem" key={index} onClick={() => setSelected(card)} type="button">{content}</button>
-              : card.entity.external_url
-                ? <a className="characterItem" href={card.entity.external_url} key={index} rel="noreferrer" target="_blank">{content}</a>
-              : <div className="characterItem" key={index}>{content}</div>;
-          })}
-        </DragScrollRail>
-        {seriesScope && kind === "person" && <p className="characterCollectionNote">시리즈 전체 출연진이며, 출연 회차도 시리즈 전체 기준입니다.</p>}
-      </div>;
+      return <DragScrollRail key={kind} actions={<span className="sectionCount">{group.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
+        {group.map((card, index) => {
+          const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
+          const content = <><Portrait imageUrl={card.entity.image_url} label={presentation.primary} /><div>
+            <OverflowText as="strong" focusParent tooltip={presentation.primary}>{presentation.primary}</OverflowText>
+            {presentation.secondary && <OverflowText tooltip={presentation.secondary}>{presentation.secondary}</OverflowText>}
+            {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
+          </div></>;
+          return supportsCreditDetail(card.entity)
+            ? <button aria-haspopup="dialog" className="characterItem" key={index} onClick={() => setSelected(card)} type="button">{content}</button>
+            : card.entity.external_url
+              ? <a className="characterItem" href={card.entity.external_url} key={index} rel="noreferrer" target="_blank">{content}</a>
+            : <div className="characterItem" key={index}>{content}</div>;
+        })}
+      </DragScrollRail>;
     })}
     <DialogPresence>{selected && <CharacterDetailDialog card={selected} onOpenRelated={onOpenRelated} preferences={preferences} onClose={() => setSelected(null)} />}</DialogPresence>
   </section>;

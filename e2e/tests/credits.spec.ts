@@ -18,7 +18,6 @@ test("the person rail keeps every role and clearly marks series-level counts", a
   await expect(page.locator(".characterItem").first()).toContainText("Ada Park");
   await expect(page.locator(".characterItem").first()).toContainText("연구원, 의사");
   await expect(page.locator(".charactersSection")).not.toContainText("성우");
-  await expect(page.getByText("시리즈 전체 출연진이며, 출연 회차도 시리즈 전체 기준입니다.")).toBeVisible();
   // A recording response replaces the detail cache. It must carry the same complete credits.
   await api.resetEntry(entry, { score: 7 });
   await page.reload();

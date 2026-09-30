@@ -110,7 +110,6 @@ export function CatalogDetailScreen({
                 mediaType={result.media_type}
                 onOpenRelated={openRelated}
                 preferences={preferences}
-                seriesScope={result.media_type === "tv"}
               />
             )}
           </div>

@@ -91,8 +91,7 @@ test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보
 test('실제 인물 화면은 인물 정보를 한 번만 쓰고 현재 작품의 모든 배역을 정보 행에 합친다', async () => {
   const detail = { entity_type: 'person', name: 'Same name', image_url: null, description: 'Bio', occupations: ['Acting'], gender: 'Male', age: null, birth_date: null, death_date: null, home_town: null, external_url: null, appearances: [] };
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', seriesScope: true, onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
-  assert.match(renderedText(renderer), /시리즈 전체 출연진/);
+  await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
   const textOf = (node) => typeof node === 'string' ? node : node.children.map(textOf).join('|');
   const dialog = textOf(renderer.root.findByType('dl'));

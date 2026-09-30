@@ -236,7 +236,6 @@ export function DetailScreen({
               mediaType={item.media_type}
               onOpenRelated={openRelated}
               preferences={preferences}
-              seriesScope={item.media_type === "tv"}
             />
           )}
         </div>
