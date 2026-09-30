@@ -8,7 +8,6 @@ test("stored character participation joins all received voices and distinguishes
   await expect(page.locator(".characterItem")).toHaveCount(2);
   await expect(page.locator(".characterItem").first()).toContainText("성우: Actor One 외 1명");
   await expect(page.locator(".characterItem").nth(1)).toContainText("조연");
-  await expect(page.getByText("제공처에서 받은 일부 목록입니다.")).toBeVisible();
 });
 
 test("the person rail keeps every role and clearly marks series-level counts", async ({ page, api }) => {

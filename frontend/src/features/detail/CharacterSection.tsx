@@ -36,8 +36,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
       const labels = characterSectionLabels(kind);
-      const collection = kind === "character" ? credits.character_participations : credits.performances;
-      return <div key={kind}>
+      return <div className="characterGroup" key={kind}>
         <DragScrollRail actions={<span className="sectionCount">{group.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
           {group.map((card, index) => {
             const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
@@ -53,7 +52,6 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
               : <div className="characterItem" key={index}>{content}</div>;
           })}
         </DragScrollRail>
-        {collection.coverage !== "complete" && <p className="characterCollectionNote">{collection.coverage === "partial" ? "제공처에서 받은 일부 목록입니다." : "수집 범위를 확인할 수 없는 목록입니다."}</p>}
         {seriesScope && kind === "person" && <p className="characterCollectionNote">시리즈 전체 출연진이며, 출연 회차도 시리즈 전체 기준입니다.</p>}
       </div>;
     })}

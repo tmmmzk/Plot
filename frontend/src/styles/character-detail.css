@@ -432,7 +432,8 @@ div.characterItem:hover {
   }
 }
 
-.characterCollectionNote { color: var(--muted); font-size: var(--font-size-label); margin: 8px 0 0; }
+.characterGroup { display: grid; gap: var(--space-2); min-width: 0; }
+.characterCollectionNote { color: var(--muted); font-size: var(--font-size-label); margin: 0; }
 .characterPerformanceList { margin: 0; padding-left: 18px; }
 .characterPerformanceList li + li { margin-top: 6px; }
 .characterPerformanceList span { color: var(--muted); }
