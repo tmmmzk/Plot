@@ -145,6 +145,33 @@ class PublicationPolicyTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 2}})
 
+    def test_empty_legacy_defaults_do_not_create_publication_facts(self):
+        for provider in ("yes24", "kakao-books", "national-library-korea", "open-library", "anilist"):
+            for normalized in (
+                {"release_date": "", "end_date": ""},
+                {"page_count": None, "chapter_count": None, "volume_count": None},
+            ):
+                with self.subTest(provider=provider, normalized=normalized):
+                    _, metadata, _ = migrate_publication(provider, "book", "1", None, {"normalized": normalized})
+                    self.assertIsNone(stored_publication(metadata))
+                    self.assertTrue(metadata["publication_pending"])
+                    self.assertEqual(metadata["legacy"]["publication"]["normalized"], normalized)
+
+    def test_legacy_zero_quantities_and_explicit_source_clears_are_preserved(self):
+        normalized = {"page_count": 0, "chapter_count": 0, "volume_count": 0, "release_date": "1999"}
+        for raw in ({}, {"pages": None, "publishDate": None}):
+            with self.subTest(raw=raw):
+                _, metadata, _ = migrate_publication("yes24", "book", "1", None, {"raw": raw, "normalized": normalized})
+                publication = stored_publication(metadata)
+                self.assertEqual(publication["chapters"]["value"], 0)
+                self.assertEqual(publication["volumes"]["value"], 0)
+                if raw:
+                    self.assertIsNone(publication["edition"]["pages"])
+                    self.assertIsNone(publication["edition"]["published_at"])
+                else:
+                    self.assertEqual(publication["edition"]["pages"]["value"], 0)
+                    self.assertEqual(publication["edition"]["published_at"]["value"], "1999")
+
 
 class PublicationPersistenceTests(TestCase):
     def setUp(self):
@@ -198,6 +225,27 @@ class PublicationPersistenceTests(TestCase):
         media.refresh_from_db()
         self.assertNotIn("publication_pending", media.metadata)
         self.assertEqual(stored_publication(media.metadata)["edition"]["pages"]["value"], 207)
+
+    def test_backfilled_empty_book_fetches_publication_when_added(self):
+        for case in FIXTURE:
+            if case["provider"] not in {"yes24", "kakao-books", "national-library-korea"}:
+                continue
+            with self.subTest(provider=case["provider"]):
+                media = MediaItem.objects.create(title="Legacy", media_type="book", primary_provider=case["provider"], primary_provider_id="empty-legacy", metadata={
+                    "raw": {}, "normalized": {"release_date": "", "end_date": "", "page_count": None, "chapter_count": None, "volume_count": None, "language": "", "isbn": "", "publishers": []},
+                })
+                call_command("backfill_publication", apply=True, stdout=io.StringIO())
+                media.refresh_from_db()
+                self.assertIsNone(stored_publication(media.metadata))
+                self.assertTrue(media.metadata["publication_pending"])
+                payload = {"provider_key": case["provider"], "provider_id": "empty-legacy", "media_type": "book", "title": "Legacy"}
+                with patch("apps.media.library_service.fetch_provider_detail", return_value=case["raw"]) as fetch:
+                    response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+                self.assertEqual(response.status_code, 200, response.content)
+                fetch.assert_called_once_with(case["provider"], "empty-legacy", "book")
+                assert_subset(self, response.json()["catalog"]["publication"], case["expected"])
+                media.refresh_from_db()
+                self.assertNotIn("publication_pending", media.metadata)
 
     def test_selected_edition_partial_refresh_and_user_total_are_preserved(self):
         saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")

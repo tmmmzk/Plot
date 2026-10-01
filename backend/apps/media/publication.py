@@ -82,16 +82,17 @@ def _legacy_value(provider: str, normalized: dict, value: dict | None) -> dict |
     """Fallback only when scope is known; an OL search's all-edition facts stay in legacy."""
     value = copy.deepcopy(value or {})
     edition = value.get("edition") or {}
+    # Empty legacy defaults are not evidence; explicit source clears in value still win.
     for field, old, unit in (("chapters", "chapter_count", "chapter"), ("volumes", "volume_count", "volume")):
         if field not in value and old in normalized:
             parsed = quantity(normalized[old], unit, "legacy")
-            if parsed is not MISSING:
+            if parsed is not MISSING and parsed is not None:
                 value[field] = parsed
     if provider == "anilist":
         for field, old in (("first_published_at", "release_date"), ("last_published_at", "end_date")):
             if field not in value and old in normalized:
                 parsed = publication_date(normalized[old], basis="legacy")
-                if parsed is not MISSING:
+                if parsed is not MISSING and parsed is not None:
                     value[field] = parsed
     elif provider != "open-library":
         for field, old in (("format", "publication_format"), ("statement", "edition_statement"), ("volume_label", "volume_label"), ("series_title", "series_title"), ("availability", "availability_status")):
@@ -102,11 +103,11 @@ def _legacy_value(provider: str, normalized: dict, value: dict | None) -> dict |
                 edition[field] = normalized[old]
         if "published_at" not in edition and "release_date" in normalized:
             parsed = publication_date(normalized["release_date"], basis="legacy")
-            if parsed is not MISSING:
+            if parsed is not MISSING and parsed is not None:
                 edition["published_at"] = parsed
         if "pages" not in edition and "page_count" in normalized:
             parsed = quantity(normalized["page_count"], "page", "legacy")
-            if parsed is not MISSING:
+            if parsed is not MISSING and parsed is not None:
                 edition["pages"] = parsed
         if "languages" not in edition and normalized.get("language"):
             code = language_code(normalized["language"])
