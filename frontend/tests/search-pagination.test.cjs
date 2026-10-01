@@ -144,7 +144,7 @@ test('request error retains retry and previous-page escape', () => {
 
 test('single-provider search hides the provider and ebook flag from the summary', () => {
   const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
-    metadata: { publication_format: '전자책', edition_statement: '기타' } };
+    metadata: { catalog: { publication: { edition: { format: '전자책', statement: '기타' } } } } };
   const { html } = render(data(1, 1, false, [item]));
   const summaries = [...html.matchAll(/<span class="searchResultSummary" data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);

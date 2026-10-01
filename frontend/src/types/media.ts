@@ -10,6 +10,9 @@ export type CharacterParticipation = components["schemas"]["CharacterParticipati
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 export type Catalog = components["schemas"]["CatalogOut"];
+export type Publication = components["schemas"]["Publication"];
+export type PublicationDate = components["schemas"]["PublicationDate"];
+export type PublicationQuantity = components["schemas"]["PublicationQuantity"];
 export type CharacterAppearance = components["schemas"]["CharacterAppearanceOut"];
 export type CharacterAlternativeName = components["schemas"]["CharacterAlternativeNameOut"];
 export type CharacterDetail = components["schemas"]["CharacterDetailOut"];
@@ -17,14 +20,12 @@ export type PersonDetail = components["schemas"]["PersonDetailOut"];
 export type CreditDetail = CharacterDetail | PersonDetail;
 
 export type MediaMetadata = {
-  publication_format?: string; edition_statement?: string; volume_label?: string; series_title?: string;
-  edition_title?: string; availability_status?: string; library_category?: string; classification_basis?: string;
+  edition_title?: string; library_category?: string; classification_basis?: string;
   score_scale?: number; description: string; backdrop_url: string; backdrop_focus_x?: number; backdrop_focus_y?: number;
   genres: string[]; media_format: string; media_status: string; source: string; studios: string[];
   average_score: number | null; duration_minutes: number | null; season: string; season_year: number | null;
   catalog: Catalog; release_date: string; end_date: string; creators: string[]; publishers: string[];
-  platforms: string[]; language: string; isbn: string; episode_count: number | null; chapter_count: number | null;
-  volume_count: number | null; page_count: number | null; time_to_beat_hastily_hours: number | null;
+  platforms: string[]; language: string; episode_count: number | null; time_to_beat_hastily_hours: number | null;
   time_to_beat_normally_hours: number | null; time_to_beat_completely_hours: number | null;
   time_to_beat_count: number | null; progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
 };

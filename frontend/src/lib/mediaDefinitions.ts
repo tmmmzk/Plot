@@ -36,11 +36,16 @@ export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", 
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
 export const emptyMediaMetadata: MediaMetadata = {
   description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", studios: [], average_score: null,
-  duration_minutes: null, season: "", season_year: null, catalog: { credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } } }, release_date: "", end_date: "", creators: [], publishers: [],
-  platforms: [], language: "", isbn: "", episode_count: null, chapter_count: null, volume_count: null, page_count: null,
+  duration_minutes: null, season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } } }, release_date: "", end_date: "", creators: [], publishers: [],
+  platforms: [], language: "", episode_count: null,
   time_to_beat_hastily_hours: null, time_to_beat_normally_hours: null, time_to_beat_completely_hours: null, time_to_beat_count: null, progress_unit: "item"
 };
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
+export function getPublicationTotal(mediaType: string, metadata: MediaMetadata): number | null {
+  const publication = metadata.catalog.publication;
+  const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
+  return value && value.basis !== "estimate" && value.value > 0 ? value.value : null;
+}
 export function getStatusLabel(status: string) { return statusLabels[status as TrackingStatus] ?? status; }
 export function getStatusIcon(status: string) { return { planned: faBookmark, in_progress: faPlay, completed: faCheck, paused: faPause, dropped: faXmark }[status] ?? faCircleQuestion; }
 export function getHomeSectionLabel(key: HomeSectionKey) { return homeSectionOptions.find((option) => option.key === key)?.label ?? key; }

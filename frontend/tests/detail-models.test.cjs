@@ -16,6 +16,7 @@ const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
 });
 const season = loadSource('src/features/detail/seasonOverview.ts');
 const { createCatalogDetailModel, createLibraryDetailModel } = loadSource('src/features/detail/detailModels.ts', {}, {
+  '../../lib/mediaDefinitions': definitions,
   '../../lib/librarySelectors': selectors,
   './detailMetadata': metadata,
   './seasonOverview': season

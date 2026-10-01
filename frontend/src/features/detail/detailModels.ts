@@ -1,4 +1,5 @@
 import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getPublicationTotal } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw } from "./detailMetadata";
 import type { CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryItem, LibrarySummary, MediaStructure, TrackingEvent } from "../../types/library";
@@ -88,7 +89,7 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
     ...result,
     original_title: detail?.original_title ?? result.original_title,
     library_category: result.library_category || metadata.library_category,
-    total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
+    total: ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, metadata) : result.total,
     raw: mergeProviderRaw(result.raw, detail?.raw),
     metadata
   };

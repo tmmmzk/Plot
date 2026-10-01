@@ -25,7 +25,7 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-1,titles-1');
+  assert.equal(contract.info.version, 'credits-1,titles-1,publication-1');
 });
 
 test('같은 사람의 모든 배역을 묶고 동명이인은 합치지 않는다', () => {
@@ -54,7 +54,7 @@ test('정상 빈 목록은 비우며, 조회하지 않은 응답과 실패만 �
   const unrequested = structuredClone(cleared);
   unrequested.catalog.credits.character_participations.availability = 'not_requested';
   unrequested.catalog.credits.performances.availability = 'not_requested';
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeMediaMetadata(base, unrequested).catalog)), fixture.catalog);
+  assert.deepEqual(JSON.parse(JSON.stringify(mergeMediaMetadata(base, unrequested).catalog.credits)), fixture.catalog.credits);
   assert.deepEqual(mergeMediaMetadata(base).catalog, fixture.catalog);
 });
 

@@ -1,5 +1,5 @@
 import type { NextRelease } from "./releaseSchedules";
-import type { MediaMetadata, RelatedMedia, SearchResult, TitleFields } from "./media";
+import type { MediaMetadata, PublicationDate, RelatedMedia, SearchResult, TitleFields } from "./media";
 
 export type LibraryItem = {
   id: number; media_id: number; slug: string; title: string; media_type: string;
@@ -18,7 +18,7 @@ export type LibrarySummary = Pick<LibraryItem,
   "provider_id" | "season_number" | "parent_entry_id" | "season_title" | "season_poster_url" |
   "duration_minutes" | "media_status" | "release_date" | "next_release" | "progress_unit">;
 export type StructureGroup = { id: string; title: string; number: number | null; item_count: number | null; release_date: string; poster_url: string; description: string; end_date: string; media_status: string; average_score: number | null; duration_minutes: number | null };
-export type StructureItem = { id: string; number: number | null; title: string; subtitle: string; description: string; release_date: string; image_url: string; external_url: string; duration_minutes: number | null };
+export type StructureItem = { id: string; number: number | null; title: string; subtitle: string; description: string; release_date: string; publication_date?: PublicationDate | null; image_url: string; external_url: string; duration_minutes: number | null };
 export type EpisodeWatch = { id: number; entry_id: number; playthrough: number; season_number: number; episode_number: number; provider_episode_id: string; watched_at: string | null; watched_at_unknown: boolean; created_at: string };
 export type MediaStructure = { kind: "none" | "episodes" | "editions" | "series"; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
 export type LibraryStructuresResponse = { results: Array<{ entry_id: number; structure?: MediaStructure | null; error: string }> };

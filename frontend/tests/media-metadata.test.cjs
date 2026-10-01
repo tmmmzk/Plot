@@ -31,14 +31,20 @@ test('provider detail enriches search metadata without dropping existing fields'
 });
 
 test('edition metadata survives sparse detail responses', () => {
-  const merged = mergeMediaMetadata({ publication_format: '종이책', edition_statement: '개정판' }, { edition_statement: '' });
-  assert.equal(merged.publication_format, '종이책');
-  assert.equal(merged.edition_statement, '개정판');
+  const catalog = (publication) => ({ ...definitions.emptyMediaMetadata.catalog, publication });
+  const merged = mergeMediaMetadata(
+    { catalog: catalog({ edition: { format: '종이책', statement: '개정판' } }) },
+    { catalog: catalog({ edition: { pages: { value: 300, unit: 'page', basis: 'reported' } } }) }
+  );
+  assert.equal(merged.catalog.publication.edition.format, '종이책');
+  assert.equal(merged.catalog.publication.edition.statement, '개정판');
+  assert.equal(merged.catalog.publication.edition.pages.value, 300);
 });
 
 test('native manga novels use publication labels without changing identity', () => {
   const item = { ...mergeMediaMetadata(), media_type: 'manga', library_category: 'book',
-    provider: 'anilist', media_format: 'NOVEL', media_status: 'RELEASING', release_date: '2026-01-01' };
+    provider: 'anilist', media_format: 'NOVEL', media_status: 'RELEASING',
+    catalog: { ...definitions.emptyMediaMetadata.catalog, publication: { first_published_at: { value: '2026-01-01', precision: 'day', basis: 'reported' } } } };
   const rows = getDetailRows(item);
   assert.ok(rows.some(([label, value]) => label === '연재 상태' && value === '연재 중'));
   assert.ok(rows.some(([label]) => label === '출간 시작'));
@@ -46,16 +52,19 @@ test('native manga novels use publication labels without changing identity', () 
   assert.equal(item.media_type, 'manga');
 });
 
-test('book details hide sales status and duplicate format but retain edition facts', () => {
+test('book details distinguish sales, binding and edition facts from the work classification', () => {
   const item = { ...mergeMediaMetadata(), media_type: 'book', library_category: 'manga', provider: 'yes24',
-    publication_format: '종이책', edition_statement: '양장본', media_format: '양장본', availability_status: '품절',
-    page_count: 207, total: 207 };
+    total: 999, catalog: { ...definitions.emptyMediaMetadata.catalog, publication: { edition: {
+      format: '종이책', binding: '양장본', statement: '개정판', availability: '품절',
+      pages: { value: 207, unit: 'page', basis: 'reported' }
+    } } } };
   const rows = getDetailRows(item);
   assert.ok(rows.some(([label, value]) => label === '카테고리' && value === '만화'));
-  assert.ok(rows.some(([label, value]) => label === '페이지' && value === '207'));
-  assert.ok(rows.some(([label, value]) => label === '판사항' && value === '양장본'));
-  assert.ok(!rows.some(([label]) => ['판매 상태', '형식', '보관 분류'].includes(label)));
-  assert.equal(item.availability_status, '품절');
+  assert.ok(rows.some(([label, value]) => label === '페이지' && value === '207쪽'));
+  assert.ok(rows.some(([label, value]) => label === '판사항' && value === '개정판'));
+  assert.ok(rows.some(([label, value]) => label === '제본' && value === '양장본'));
+  assert.ok(rows.some(([label, value]) => label === '판매 상태' && value === '품절'));
+  assert.ok(!rows.some(([label]) => ['형식', '보관 분류'].includes(label)));
 });
 
 test('unknown numeric facts are not displayed as invented totals', () => {
@@ -73,7 +82,7 @@ const searchResult = (overrides = {}) => ({
 
 test('search summaries hide the selected category, provider and routine publication data', () => {
   for (const edition_statement of ['기타', '무선제본', '양장본', '양장', 'PDF', 'EPUB', 'Paperback', 'Hardcover', '일반판']) {
-    const item = searchResult({ metadata: { publication_format: '종이책', edition_statement } });
+    const item = searchResult({ metadata: { catalog: { publication: { edition: { format: '종이책', statement: edition_statement } } } } });
     assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
   }
 });
@@ -85,7 +94,7 @@ test('mixed search and differing categories retain the category distinction', ()
 
 test('search summaries keep meaningful edition differences without a separate row', () => {
   for (const edition_statement of ['개정판', '증보판', '큰글자도서', '큰 글씨 책', '합본', '축약판', 'Large Print', 'Revised Edition']) {
-    const item = searchResult({ metadata: { publication_format: '전자책', edition_statement } });
+    const item = searchResult({ metadata: { catalog: { publication: { edition: { format: '전자책', statement: edition_statement } } } } });
     assert.equal(getSearchResultSummary(item, 'manga'), `${edition_statement} · Tatsuki Fujimoto · 2026`);
   }
 });
@@ -98,20 +107,20 @@ test('search summaries show the provider when results mix providers', () => {
 
 test('title, edition and subtitle repetitions are removed ignoring spacing and case', () => {
   const item = searchResult({ title: 'THE HOBBIT (Revised Edition)', subtitle: 'The Hobbit',
-    metadata: { edition_statement: 'Revised  Edition', edition_title: 'REVISED EDITION' } });
+    metadata: { catalog: { publication: { edition: { statement: 'Revised  Edition' } } } } });
   assert.equal(getSearchResultSummary(item, 'manga'), '2026');
-  assert.equal(getSearchResultSummary(searchResult({ subtitle: '합본', metadata: { edition_statement: '합본', edition_title: '합본' } }), 'manga'), '합본 · 2026');
+  assert.equal(getSearchResultSummary(searchResult({ subtitle: '합본', metadata: { catalog: { publication: { edition: { statement: '합본' } } } } }), 'manga'), '합본 · 2026');
 });
 
 test('volume numbers remain meaningful without duplicating title numbers or matching partial digits', () => {
-  const item = searchResult({ title: '체인소 맨', metadata: { volume_label: '15' } });
+  const item = searchResult({ title: '체인소 맨', metadata: { catalog: { publication: { edition: { volume_label: '15' } } } } });
   assert.equal(getSearchResultSummary(item, 'manga'), '15권 · Tatsuki Fujimoto · 2026');
   item.title = '체인소 맨 15';
   assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
-  item.metadata.volume_label = '1';
+  item.metadata.catalog.publication.edition.volume_label = '1';
   assert.equal(getSearchResultSummary(item, 'manga'), '1권 · Tatsuki Fujimoto · 2026');
   item.title = '체인소 맨 08';
-  item.metadata.volume_label = '8권';
+  item.metadata.catalog.publication.edition.volume_label = '8권';
   assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
 });
 
