@@ -86,6 +86,7 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const metadata = mergeMediaMetadata(result.metadata, detail?.metadata);
   const enrichedResult: SearchResult = {
     ...result,
+    original_title: detail?.original_title ?? result.original_title,
     library_category: result.library_category || metadata.library_category,
     total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
     raw: mergeProviderRaw(result.raw, detail?.raw),

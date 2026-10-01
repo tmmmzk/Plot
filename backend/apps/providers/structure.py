@@ -4,6 +4,8 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
+from apps.providers.titles import original_title
+
 from apps.providers.adapters.igdb import fetch_igdb_token
 from apps.providers.adapters.tmdb import _tmdb_auth
 from apps.providers.cache import cache_get, cache_key, cache_set
@@ -42,7 +44,7 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        "v4",
+        "v5",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -290,6 +292,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
                 "id": str(node.get("id") or ""),
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
                 "subtitle": title.get("native") or "",
+                "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": str(edge.get("relationType") or "RELATED"),
                 "media_type": "anime" if node.get("type") == "ANIME" else "manga",
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
@@ -313,6 +316,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
                 "id": media_key[1],
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
                 "subtitle": title.get("native") or "",
+                "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": "추천",
                 "media_type": media_key[0],
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
@@ -474,6 +478,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
                 "id": str(game_id),
                 "title": game.get("name") or "제목 없음",
                 "subtitle": str(game.get("version_title") or ""),
+                "original_title": None,
                 "relation": relation_by_id.get(game_id, "연관 작품"),
                 "media_type": "game",
                 "poster_url": (
@@ -497,6 +502,7 @@ def _tmdb_related(item: dict[str, Any], relation: str) -> dict[str, Any]:
         "id": item_id,
         "title": item.get("title") or item.get("name") or "제목 없음",
         "subtitle": item.get("original_title") or item.get("original_name") or "",
+        "original_title": original_title("tmdb", media_type, item),
         "relation": relation,
         "media_type": media_type,
         "poster_url": _tmdb_image(item.get("poster_path"), "w500"),

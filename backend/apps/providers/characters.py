@@ -4,6 +4,8 @@ import re
 from datetime import date
 from typing import Any
 
+from apps.providers.titles import original_title
+
 from django.conf import settings
 
 from apps.providers.adapters.tmdb import _tmdb_auth, _tmdb_get
@@ -27,7 +29,7 @@ def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, An
 
     # One entry per entity: the same person opened from different works shares it. provider.updated_at keeps
     # settings such as locale apart.
-    key = cache_key("character-detail", "v7", provider.provider_key, provider.updated_at.isoformat(), entity_id)
+    key = cache_key("character-detail", "v8", provider.provider_key, provider.updated_at.isoformat(), entity_id)
     cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
@@ -191,6 +193,7 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
             "provider_id": str(node.get("id") or ""),
             "title": _name(title),
             "subtitle": str(title.get("native") or ""),
+            "original_title": original_title("anilist", str(node.get("type") or "").lower(), node),
             "media_type": str(node.get("type") or "").lower(),
             "participation_role": str(edge.get("characterRole") or "") or None,
             "character_name": None,
@@ -250,6 +253,7 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
             "provider_id": provider_id,
             "title": str(item.get("title") or item.get("name") or ""),
             "subtitle": str(item.get("original_title") or item.get("original_name") or ""),
+            "original_title": original_title("tmdb", media_type, item),
             "media_type": media_type,
             "participation_role": None,
             "character_name": str(item.get("character") or "") or None,

@@ -6,6 +6,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from apps.media.credits import migrate_credits
+from apps.media.titles import migrate_titles
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList, MediaListItem,
     TrackingEntry, TrackingEvent,
@@ -67,18 +68,20 @@ def export_user_data(user) -> dict[str, Any]:
     media_payload = []
     for media_id in sorted(media_items):
         media = media_items[media_id]
+        metadata, _ = migrate_credits(media.primary_provider, media.media_type, media.metadata or {})
+        original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, metadata)
         media_payload.append(
             {
                 "ref": media_refs[media_id],
                 "media_type": media.media_type,
                 "title": media.title,
                 "slug": media.slug,
-                "original_title": media.original_title,
+                "original_title": original_title,
                 "release_year": media.release_year,
                 "poster_url": media.poster_url,
                 "primary_provider": media.primary_provider,
                 "primary_provider_id": media.primary_provider_id,
-                "metadata": migrate_credits(media.primary_provider, media.media_type, media.metadata or {})[0],
+                "metadata": metadata,
                 "external_ids": [
                     {
                         "provider": external.provider,

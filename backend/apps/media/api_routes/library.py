@@ -20,7 +20,7 @@ from apps.media.api_schemas import (
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
-from apps.media.library_service import fetch_add_credits, upsert_media_from_add_payload, validate_add_payload
+from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import (
     metadata_from_media,
@@ -178,7 +178,7 @@ def refresh_library_item(request, entry_id: int):
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
-    trusted_detail, observed_media_updated_at = fetch_add_credits(payload)
+    trusted_detail, observed_media_updated_at = fetch_add_detail(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
     initial_tv_structure: dict[str, Any] | None = None
     if payload.media_type == MediaItem.MediaType.TV:

@@ -316,6 +316,7 @@ function appearanceToRelatedMedia(appearance: CharacterAppearance): RelatedMedia
     id: appearance.provider_id,
     title: appearance.title,
     subtitle: appearance.subtitle,
+    original_title: appearance.original_title ?? null,
     relation: appearance.participation_role || appearance.character_name || "",
     media_type: appearance.media_type,
     poster_url: appearance.image_url,

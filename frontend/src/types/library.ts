@@ -1,8 +1,8 @@
 import type { NextRelease } from "./releaseSchedules";
-import type { MediaMetadata, RelatedMedia, SearchResult } from "./media";
+import type { MediaMetadata, RelatedMedia, SearchResult, TitleFields } from "./media";
 
 export type LibraryItem = {
-  id: number; media_id: number; slug: string; title: string; original_title: string; media_type: string;
+  id: number; media_id: number; slug: string; title: string; media_type: string;
   status: string; progress: number; total: number | null; score: number | null; repeats: number; playthrough: number;
   started_on: string | null; finished_on: string | null; started_on_unknown: boolean; finished_on_unknown: boolean;
   notes: string; created_at: string; updated_at: string; release_year: number | null; poster_url: string;
@@ -10,7 +10,7 @@ export type LibraryItem = {
   season_number: number | null; parent_entry_id: number | null; season_title: string; season_poster_url: string;
   has_custom_poster: boolean; has_custom_backdrop: boolean; default_backdrop_url: string;
   next_release: NextRelease | null; synced_season_count?: number;
-} & MediaMetadata;
+} & MediaMetadata & TitleFields;
 export type LibrarySummary = Pick<LibraryItem,
   "id" | "media_id" | "slug" | "title" | "media_type" | "library_category" | "status" | "progress" |
   "total" | "score" | "repeats" | "playthrough" | "started_on" | "finished_on" | "started_on_unknown" |

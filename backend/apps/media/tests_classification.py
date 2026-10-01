@@ -235,8 +235,10 @@ class ClassificationTests(TestCase):
                 fetch_detail.return_value = detail
                 response = self.client.post(f"/api/media/library/{entry.id}/refresh")
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(response.json()["original_title"], expected)
+                self.assertIsNone(response.json()["original_title"])
+                self.assertEqual(response.json()["creators"], [expected] if expected else [])
                 media.refresh_from_db()
-                self.assertEqual(media.original_title, expected)
+                self.assertEqual(media.original_title, "")
+                self.assertEqual(media.metadata["legacy"]["original_title"], "기존 저자")
                 if "AUTHOR" in detail:
                     self.assertEqual(media.metadata["raw"]["AUTHOR"], detail["AUTHOR"])

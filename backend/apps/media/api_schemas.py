@@ -10,6 +10,7 @@ class CharacterAppearanceOut(Schema):
     provider_id: str
     title: str
     subtitle: str
+    original_title: str | None = None
     media_type: str
     participation_role: str | None
     character_name: str | None
@@ -83,7 +84,7 @@ class LibraryItemOut(Schema):
     media_id: int
     slug: str
     title: str
-    original_title: str
+    original_title: str | None
     media_type: str
     status: str
     progress: float
@@ -268,6 +269,7 @@ class MediaListItemOut(Schema):
     slug: str
     title: str
     subtitle: str
+    original_title: str | None
     media_type: str
     library_category: str
     provider_key: str
@@ -311,6 +313,7 @@ class SearchResultOut(Schema):
     media_type: str
     title: str
     subtitle: str
+    original_title: str | None
     year: int | None
     poster_url: str
     external_url: str
@@ -350,6 +353,7 @@ class DiscoverResponseOut(Schema):
 
 
 class CatalogDetailOut(Schema):
+    original_title: str | None
     raw: dict[str, Any]
     metadata: CatalogMetadataOut
     artwork_point_color: str = ""
@@ -385,6 +389,7 @@ class RelatedMediaOut(Schema):
     id: str
     title: str
     subtitle: str
+    original_title: str | None = None
     relation: str
     media_type: str
     poster_url: str

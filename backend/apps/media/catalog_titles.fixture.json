@@ -1,0 +1,10 @@
+[
+  {"provider": "anilist", "media_type": "anime", "subtitle": "表示用", "original_title": "原題", "raw": {"title": {"english": "Title", "native": "原題"}}},
+  {"provider": "tmdb", "media_type": "movie", "subtitle": "Display text", "original_title": "Original film", "raw": {"title": "영화", "original_title": "Original film"}},
+  {"provider": "tmdb", "media_type": "tv", "subtitle": "Display text", "original_title": "Severance", "raw": {"name": "세브란스", "original_name": "Severance"}},
+  {"provider": "yes24", "media_type": "book", "subtitle": "저자", "original_title": null, "raw": {"title": "책", "author": "저자"}},
+  {"provider": "kakao-books", "media_type": "book", "subtitle": "저자", "original_title": null, "raw": {"title": "책", "authors": ["저자"]}},
+  {"provider": "national-library-korea", "media_type": "book", "subtitle": "저자", "original_title": null, "raw": {"TITLE": "책", "AUTHOR": "저자: 저자"}},
+  {"provider": "open-library", "media_type": "book", "subtitle": "Publisher · 300p", "original_title": null, "raw": {"_edition": {"title": "Book", "subtitle": "Edition subtitle", "number_of_pages": 300}}},
+  {"provider": "igdb", "media_type": "game", "subtitle": "PC · Deluxe Edition", "original_title": null, "raw": {"name": "Game", "platforms": [{"name": "PC"}], "version_title": "Deluxe Edition"}}
+]

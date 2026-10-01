@@ -8,6 +8,7 @@ from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers.classification import classify
 from apps.providers.discover import DISCOVER_SECTIONS
 from apps.providers.normalization import normalize_metadata
+from apps.providers.titles import original_title
 
 from . import router
 
@@ -30,6 +31,7 @@ def discover(request, media_type: str = "movie", limit: int = 20):
                 "items": [
                     {
                         **result.__dict__,
+                        "original_title": original_title(result.provider_key, result.media_type, result.raw),
                         **classify(result.provider_key, result.media_type, result.raw),
                         "poster_url": public_image_url(result.poster_url),
                         "metadata": public_image_payload(

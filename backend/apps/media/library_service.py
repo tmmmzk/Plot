@@ -15,6 +15,7 @@ from apps.media.image_sources import (
     unwrap_proxy_image_url,
 )
 from apps.media.models import MediaExternalId, MediaItem
+from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
@@ -75,12 +76,14 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     }
 
 
-def fetch_add_credits(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
+def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     """Resolve trusted provider facts outside the write transaction."""
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
     observed = media.updated_at if media else None
-    if payload.provider_key not in {"anilist", "tmdb"} or (media and credits_collected(media.metadata or {})):
+    metadata = (media.metadata or {}) if media else {}
+    titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
+    if payload.provider_key not in {"anilist", "tmdb"} or (credits_collected(metadata) and titles_ready):
         return {}, observed
     try:
         return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed
@@ -104,10 +107,12 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         media_type=payload.media_type,
         defaults={
             "title": values["title"],
-            "original_title": values["subtitle"],
             "release_year": payload.year,
             "poster_url": values["poster_url"],
             "metadata": {
+                "contract_versions": {"titles": TITLES_VERSION},
+                "display_subtitle": values["subtitle"],
+                "original_title_pending": payload.provider_key in {"anilist", "tmdb"},
                 "external_url": values["external_url"],
                 "raw": raw,
                 "normalized": normalized,
@@ -115,6 +120,7 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         },
     )
     existing_metadata = media.metadata or {}
+    next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
     existing_normalized = (
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
@@ -127,12 +133,20 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         "raw": effective_raw,
         "normalized": normalized,
     }
+    if not next_metadata.get("display_subtitle"):
+        next_metadata["display_subtitle"] = values["subtitle"]
     if created or media.updated_at == observed_updated_at:
+        next_original_title, next_metadata = ingest_titles(payload.provider_key, payload.media_type, next_original_title, next_metadata, trusted_detail or {})
+        # Keep trusted title evidence in raw too; client-supplied lookalikes never set a title fact.
+        if trusted_detail:
+            title_key = "title" if payload.provider_key == "anilist" else "original_name" if payload.media_type == "tv" else "original_title"
+            if title_key in trusted_detail:
+                next_metadata["raw"] = {**effective_raw, title_key: trusted_detail[title_key]}
         next_metadata, valid = ingest_credits(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
         if valid and trusted_detail:
             key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
             if key in trusted_detail:
-                next_metadata["raw"] = {**effective_raw, key: trusted_detail[key]}
+                next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
     update_fields: list[str] = []
@@ -142,8 +156,8 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     if not media.title:
         media.title = values["title"]
         update_fields.append("title")
-    if not media.original_title and values["subtitle"]:
-        media.original_title = values["subtitle"]
+    if media.original_title != next_original_title:
+        media.original_title = next_original_title
         update_fields.append("original_title")
     if media.release_year is None and payload.year is not None:
         media.release_year = payload.year

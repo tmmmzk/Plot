@@ -18,6 +18,338 @@
         "title": "CatalogCreditsOut",
         "type": "object"
       },
+      "CatalogDetailOut": {
+        "properties": {
+          "artwork_point_color": {
+            "default": "",
+            "title": "Artwork Point Color",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/CatalogMetadataOut"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          }
+        },
+        "required": [
+          "original_title",
+          "raw",
+          "metadata"
+        ],
+        "title": "CatalogDetailOut",
+        "type": "object"
+      },
+      "CatalogMetadataOut": {
+        "properties": {
+          "availability_status": {
+            "default": "",
+            "title": "Availability Status",
+            "type": "string"
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "backdrop_url": {
+            "title": "Backdrop Url",
+            "type": "string"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogOut"
+          },
+          "chapter_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Count"
+          },
+          "classification_basis": {
+            "title": "Classification Basis",
+            "type": "string"
+          },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "edition_id": {
+            "default": "",
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "edition_statement": {
+            "default": "",
+            "title": "Edition Statement",
+            "type": "string"
+          },
+          "edition_title": {
+            "default": "",
+            "title": "Edition Title",
+            "type": "string"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "episode_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Count"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "isbn": {
+            "title": "Isbn",
+            "type": "string"
+          },
+          "isbn_identifiers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Isbn Identifiers",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "library_category": {
+            "title": "Library Category",
+            "type": "string"
+          },
+          "media_format": {
+            "title": "Media Format",
+            "type": "string"
+          },
+          "media_status": {
+            "title": "Media Status",
+            "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "publication_format": {
+            "default": "",
+            "title": "Publication Format",
+            "type": "string"
+          },
+          "publishers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publishers",
+            "type": "array"
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "score_scale": {
+            "title": "Score Scale",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "series_title": {
+            "default": "",
+            "title": "Series Title",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "studios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Studios",
+            "type": "array"
+          },
+          "time_to_beat_completely_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Completely Hours"
+          },
+          "time_to_beat_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Count"
+          },
+          "time_to_beat_hastily_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Hastily Hours"
+          },
+          "time_to_beat_normally_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Normally Hours"
+          },
+          "volume_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Count"
+          },
+          "volume_label": {
+            "default": "",
+            "title": "Volume Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalog",
+          "description",
+          "backdrop_url",
+          "genres",
+          "media_format",
+          "media_status",
+          "source",
+          "studios",
+          "average_score",
+          "duration_minutes",
+          "season",
+          "season_year",
+          "release_date",
+          "end_date",
+          "creators",
+          "publishers",
+          "platforms",
+          "language",
+          "isbn",
+          "episode_count",
+          "chapter_count",
+          "volume_count",
+          "page_count",
+          "time_to_beat_hastily_hours",
+          "time_to_beat_normally_hours",
+          "time_to_beat_completely_hours",
+          "time_to_beat_count",
+          "progress_unit",
+          "library_category",
+          "classification_basis",
+          "score_scale"
+        ],
+        "title": "CatalogMetadataOut",
+        "type": "object"
+      },
       "CatalogOut": {
         "additionalProperties": false,
         "properties": {
@@ -73,6 +405,17 @@
           "media_type": {
             "title": "Media Type",
             "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
           },
           "participation_role": {
             "anyOf": [
@@ -727,12 +1070,116 @@
         ],
         "title": "PersonDetailOut",
         "type": "object"
+      },
+      "SearchResultOut": {
+        "properties": {
+          "classification_basis": {
+            "title": "Classification Basis",
+            "type": "string"
+          },
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "library_category": {
+            "title": "Library Category",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/CatalogMetadataOut"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_key": {
+            "title": "Provider Key",
+            "type": "string"
+          },
+          "provider_name": {
+            "title": "Provider Name",
+            "type": "string"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "library_category",
+          "classification_basis",
+          "provider_key",
+          "provider_name",
+          "provider_id",
+          "media_type",
+          "title",
+          "subtitle",
+          "original_title",
+          "year",
+          "poster_url",
+          "external_url",
+          "total",
+          "raw",
+          "metadata"
+        ],
+        "title": "SearchResultOut",
+        "type": "object"
       }
     }
   },
   "info": {
-    "title": "Plot credits contract",
-    "version": "credits-1"
+    "title": "Plot catalog contract",
+    "version": "credits-1,titles-1"
   },
   "openapi": "3.1.0",
   "paths": {}

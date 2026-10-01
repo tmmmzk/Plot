@@ -194,7 +194,7 @@ def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: d
     stored = stored if isinstance(stored, dict) else {}
     due = NEVER_REFRESHED
     refreshed = _timestamp(stored.get("detail_refreshed_at"))
-    if refreshed:
+    if refreshed and not stored.get("original_title_pending"):
         raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
         due = refreshed + timedelta(seconds=metadata_refresh_ttl(provider_key, media_type, {**raw, **metadata}))
     failed = _timestamp(stored.get("detail_refresh_failed_at"))
