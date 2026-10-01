@@ -250,7 +250,7 @@ class TitlePersistenceTests(TestCase):
 
 
 class TitlesMigrationTests(TransactionTestCase):
-    def test_startup_migrates_title_evidence_and_rollback_restores_legacy_text(self):
+    def test_startup_migrates_title_evidence_and_rollback_restores_previous_titles(self):
         previous = ("media", "0038_backfill_credits")
         current = ("media", "0039_backfill_titles")
         executor = MigrationExecutor(connection)
@@ -258,10 +258,18 @@ class TitlesMigrationTests(TransactionTestCase):
         OldMedia = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
         book = OldMedia.objects.create(title="Book", slug="legacy-book", media_type="book", primary_provider="yes24", original_title="Writer", metadata=set_credits({"raw": {"author": "Writer"}}, None))
         anime = OldMedia.objects.create(title="Anime", slug="legacy-anime", media_type="anime", primary_provider="anilist", original_title="Display text", metadata=set_credits({"raw": {"title": {"native": "原題"}}}, None))
+        cases = [(book, ""), (anime, "原題")]
+        for index, (provider, media_type, raw, expected) in enumerate((
+            ("anilist", "anime", {"title": {"native": "原題"}}, "原題"),
+            ("tmdb", "movie", {"original_title": "Original movie"}, "Original movie"),
+            ("tmdb", "tv", {"original_name": "Original series"}, "Original series"),
+        )):
+            old = OldMedia.objects.create(title="Blank original", slug=f"blank-original-{index}", media_type=media_type, primary_provider=provider, original_title="", metadata=set_credits({"raw": raw}, None))
+            cases.append((old, expected))
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
-            for old, expected in ((book, ""), (anime, "原題")):
+            for old, expected in cases:
                 migrated = MediaItem.objects.get(pk=old.pk)
                 self.assertEqual(migrated.original_title, expected)
                 self.assertEqual(migrated.updated_at, old.updated_at)
@@ -269,8 +277,10 @@ class TitlesMigrationTests(TransactionTestCase):
                 self.assertEqual(migrated.metadata["contract_versions"], {"credits": 1, "titles": 1})
             executor = MigrationExecutor(connection)
             executor.migrate([previous])
-            self.assertEqual(MediaItem.objects.get(pk=book.pk).original_title, "Writer")
-            self.assertEqual(MediaItem.objects.get(pk=anime.pk).original_title, "Display text")
+            for old, _ in cases:
+                restored = MediaItem.objects.get(pk=old.pk)
+                self.assertEqual(restored.original_title, old.original_title)
+                self.assertEqual(restored.updated_at, old.updated_at)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

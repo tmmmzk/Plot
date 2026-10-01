@@ -39,7 +39,7 @@ def migrate_titles(provider: str, media_type: str, current: str, metadata: dict)
     value = current if provider in {"", "manual"} else ""
     value, result = ingest_titles(provider, media_type, value, metadata, raw)
     result["display_subtitle"] = subtitle
-    if current and current != value:
+    if current != value:
         legacy = result.get("legacy", {})
         if not isinstance(legacy, dict):
             raise ValueError("Invalid legacy metadata")
