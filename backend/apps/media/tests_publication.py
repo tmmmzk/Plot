@@ -18,9 +18,10 @@ from apps.core.data_transfer_validation import validate_backup_document
 from apps.media.credits import set_credits
 from apps.media.library_service import upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, metadata_from_media, update_media_from_detail
-from apps.media.models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent
+from apps.media.models import MediaFacet, MediaItem, MediaList, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from apps.media.publication import ingest_publication, migrate_publication, stored_publication
 from apps.media.smart_lists import smart_list_media_ids, smart_list_options
+from apps.media.structures import get_or_refresh_structure, structure_revision
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, normalize_metadata
@@ -74,6 +75,38 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertEqual(metadata["genres"], [])
         self.assertEqual(metadata["catalog"]["publication"]["subjects"], ["History"])
 
+    def test_summary_publishers_do_not_share_the_canonical_publication_list(self):
+        stored = ingest_publication({}, "open-library", "book", FIXTURE[0]["raw"])
+        for metadata in (
+            normalize_metadata("open-library", "book", FIXTURE[0]["raw"]),
+            metadata_from_media(MediaItem(media_type="book", primary_provider="open-library", metadata=stored)),
+        ):
+            before = copy.deepcopy(metadata["catalog"]["publication"])
+            metadata["publishers"].append("Display-only publisher")
+            self.assertEqual(metadata["catalog"]["publication"], before)
+
+    def test_isbn_partial_updates_preserve_the_unmentioned_or_invalid_family(self):
+        isbn13, isbn10 = "9788936434595", "8936434594"
+        for provider, initial, keys in (
+            ("open-library", FIXTURE[0]["raw"], ("isbn_13", "isbn_10")),
+            ("yes24", FIXTURE[2]["raw"], ("isbn13", "isbn10")),
+        ):
+            metadata = ingest_publication({}, provider, "book", initial)
+            before = copy.deepcopy(metadata)
+            for fields, expected in (
+                ({keys[1]: []}, [isbn13]),
+                ({keys[0]: None}, [isbn10]),
+                ({keys[0]: [isbn13]}, [isbn13, isbn10]),
+                ({keys[0]: "invalid", keys[1]: []}, [isbn13]),
+                ({keys[0]: [isbn10]}, [isbn13, isbn10]),
+                ({keys[0]: [], keys[1]: []}, []),
+            ):
+                with self.subTest(provider=provider, fields=fields):
+                    detail = {"_edition": {"key": "/books/OL1M", **fields}} if provider == "open-library" else fields
+                    updated = ingest_publication(metadata, provider, "book", detail)
+                    self.assertEqual(stored_publication(updated)["edition"]["isbns"], expected)
+            self.assertEqual(metadata, before)
+
     def test_sales_and_physical_values_do_not_become_work_status_or_format(self):
         metadata = normalize_metadata("yes24", "book", FIXTURE[2]["raw"])
         self.assertEqual((metadata["media_status"], metadata["media_format"]), ("", ""))
@@ -107,6 +140,8 @@ class PublicationPolicyTests(SimpleTestCase):
         for value in ({"chapters": {"value": 1, "unit": "page", "basis": "reported"}}, {"edition": {"isbns": ["9788936434596"]}}, {"edition": {"languages": ["English"]}}, {"edition": {"published_at": {"value": "2024-02-30", "precision": "day"}}}):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 Publication.model_validate(value)
+            with self.subTest(stored=value), self.assertRaises(ValidationError):
+                metadata_from_media(MediaItem(media_type="book", primary_provider="yes24", metadata={"catalog": {"publication": value}}))
         with self.assertRaises(ValueError):
             migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 2}})
 
@@ -170,15 +205,53 @@ class PublicationPersistenceTests(TestCase):
         entry = TrackingEntry.objects.get(pk=saved["id"])
         entry.total, entry.progress = 999, 20
         entry.save()
-        update_media_from_detail(media, {"_edition": {"key": "/books/OL2M", "number_of_pages": 800}})
-        media.refresh_from_db()
-        self.assertEqual(stored_publication(media.metadata)["edition"]["id"], "/books/OL1M")
+        for incoming in ({"key": "/books/OL2M", "number_of_pages": 800}, None, {}):
+            with self.subTest(incoming=incoming):
+                detail = {"_edition": incoming}
+                update_media_from_detail(media, detail)
+                media.refresh_from_db()
+                payload = AddLibraryItemIn(provider_key="open-library", provider_id="/works/OL1W", media_type="book", title="Seed")
+                with transaction.atomic():
+                    upsert_media_from_add_payload(payload, trusted_detail=detail, observed_updated_at=media.updated_at)
+                media.refresh_from_db()
+                self.assertEqual(stored_publication(media.metadata)["edition"]["id"], "/books/OL1M")
+                self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
         update_media_from_detail(media, {"_edition": {"key": "/books/OL1M", "number_of_pages": 400}})
         media.refresh_from_db(); entry.refresh_from_db()
         edition = stored_publication(media.metadata)["edition"]
         self.assertEqual((edition["pages"]["value"], edition["languages"]), (400, ["en", "fr"]))
         self.assertEqual((entry.total, entry.progress), (999, 20))
         self.assertEqual(media.release_year, 1951)
+
+    def test_catalog_preview_keeps_the_saved_edition_and_isbn_families_without_writing(self):
+        saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        before = copy.deepcopy(media.metadata)
+        for detail, expected_isbns in (
+            ({"_work": {"subjects": ["Updated subject"]}, "_edition": {"key": "/books/OL2M", "number_of_pages": 800}}, ["9788936434595", "8936434594"]),
+            ({"_edition": None}, ["9788936434595", "8936434594"]),
+            ({"_edition": {"key": "/books/OL1M", "isbn_10": []}}, ["9788936434595"]),
+        ):
+            with self.subTest(detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
+                response = self.client.get("/api/media/catalog/detail", {"provider_key": "open-library", "provider_id": "/works/OL1W", "media_type": "book"})
+                self.assertEqual(response.status_code, 200, response.content)
+                publication = response.json()["metadata"]["catalog"]["publication"]
+                edition = publication["edition"]
+                self.assertEqual((edition["id"], edition["pages"]["value"]), ("/books/OL1M", 320))
+                self.assertEqual(edition["isbns"], expected_isbns)
+                if "_work" in detail:
+                    self.assertEqual(publication["subjects"], ["Updated subject"])
+        media.refresh_from_db()
+        self.assertEqual(media.metadata, before)
+
+    def test_isbn_partial_refresh_is_preserved_in_storage_and_backup(self):
+        saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        update_media_from_detail(media, {"_edition": {"key": "/books/OL1M", "isbn_10": []}})
+        media.refresh_from_db()
+        self.assertEqual(stored_publication(media.metadata)["edition"]["isbns"], ["9788936434595"])
+        backup = validate_backup_document(export_user_data(self.user))
+        self.assertEqual(stored_publication(backup.media[0]["metadata"])["edition"]["isbns"], ["9788936434595"])
 
     def test_late_detail_and_add_cannot_overwrite_newer_publication(self):
         saved = self.add("yes24", FIXTURE[2]["raw"])
@@ -253,6 +326,27 @@ class PublicationPersistenceTests(TestCase):
         self.assertEqual((entry.progress, entry.total, entry.notes), (20, 999, "Keep"))
         self.assertFalse(TrackingEvent.objects.exists())
 
+    def test_backfill_upgrades_cached_edition_dates_even_when_publication_is_current(self):
+        saved = self.add("open-library", FIXTURE[0]["raw"], provider_id="/works/OL1W")
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        payload = {"kind": "editions", "items": [{"id": "/books/OL1M", "release_date": "1991-11"}]}
+        snapshot = MediaStructureSnapshot.objects.create(media=media, payload=payload, revision=structure_revision(media))
+        before = (snapshot.refreshed_at, media.updated_at, copy.deepcopy(media.metadata))
+        with patch("apps.media.structures.fetch_provider_structure", side_effect=AssertionError("No external call")):
+            out = io.StringIO()
+            call_command("backfill_publication", stdout=out)
+            self.assertIn("structures=1", out.getvalue())
+            snapshot.refresh_from_db()
+            self.assertEqual(snapshot.payload, payload)
+            call_command("backfill_publication", apply=True, stdout=io.StringIO())
+            upgraded = get_or_refresh_structure(media)
+            self.assertEqual(upgraded["items"][0]["publication_date"], {"value": "1991-11", "precision": "month", "basis": "reported"})
+            out = io.StringIO()
+            call_command("backfill_publication", apply=True, stdout=out)
+            self.assertIn("structures=0", out.getvalue())
+        snapshot.refresh_from_db(); media.refresh_from_db()
+        self.assertEqual((snapshot.refreshed_at, media.updated_at, media.metadata), before)
+
 
 class PublicationMigrationTests(TransactionTestCase):
     def test_migration_round_trip_restores_blank_year_metadata_summary_and_facets(self):
@@ -260,19 +354,27 @@ class PublicationMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection); executor.migrate([previous])
         OldMedia = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
         OldFacet = executor.loader.project_state([previous]).apps.get_model("media", "MediaFacet")
+        OldSnapshot = executor.loader.project_state([previous]).apps.get_model("media", "MediaStructureSnapshot")
         old_metadata = set_credits({"raw": FIXTURE[0]["raw"], "contract_versions": {"titles": 1}}, None)
         media = OldMedia.objects.create(title="Old", slug="old-publication", media_type="book", primary_provider="open-library", primary_provider_id="/works/OL1W", metadata=old_metadata, release_year=None, page_count=999, language="en", release_date="1991")
         OldFacet.objects.create(media_id=media.pk, kind="publisher", key="Original facet")
+        payload = {"kind": "editions", "items": [{"id": "/books/OL1M", "release_date": "1991-11"}, {"id": "/books/OL2M", "release_date": "circa 1984"}]}
+        cached = OldSnapshot.objects.create(media_id=media.pk, payload=payload, revision="")
         before = (media.updated_at, copy.deepcopy(media.metadata), media.page_count, media.release_date)
         try:
             executor = MigrationExecutor(connection); executor.migrate([current])
             migrated = MediaItem.objects.get(pk=media.pk)
             self.assertEqual((migrated.release_year, migrated.page_count), (1951, 320))
             self.assertEqual(set(migrated.facets.filter(kind="language").values_list("key", flat=True)), {"en", "fr"})
+            with patch("apps.media.structures.fetch_provider_structure", side_effect=AssertionError("No external call")):
+                items = get_or_refresh_structure(migrated)["items"]
+            self.assertEqual([item["publication_date"]["precision"] for item in items], ["month", "text"])
+            self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).refreshed_at, cached.refreshed_at)
             executor = MigrationExecutor(connection); executor.migrate([previous])
             restored = MediaItem.objects.get(pk=media.pk)
             self.assertIsNone(restored.release_year)
             self.assertEqual((restored.updated_at, restored.metadata, restored.page_count, restored.release_date), before)
             self.assertEqual(list(restored.facets.values_list("kind", "key")), [("publisher", "Original facet")])
+            self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).payload, payload)
         finally:
             executor = MigrationExecutor(connection); executor.migrate(executor.loader.graph.leaf_nodes())

@@ -12,7 +12,7 @@ from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
 from apps.media.titles import ingest_titles, migrate_titles
-from apps.media.publication import ingest_publication, stored_publication
+from apps.media.publication import ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_year
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
@@ -71,8 +71,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if media.primary_provider == "open-library":
         previous_edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         next_edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
-        if previous_edition.get("key") and previous_edition.get("key") != next_edition.get("key"):
-            # Refreshing a Work must not silently switch an existing record's edition.
+        if should_keep_selected_edition(media.primary_provider, previous_edition.get("key"), next_edition.get("key")):
             merged_raw["_edition"] = previous_edition
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()

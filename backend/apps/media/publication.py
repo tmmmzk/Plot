@@ -39,15 +39,19 @@ def set_publication(metadata: dict, value: dict | None, *, pending: bool = False
     return result
 
 
+def should_keep_selected_edition(provider: str, selected_id: str | None, incoming_id: str | None) -> bool:
+    """A Work response cannot replace a selected Open Library edition, even with no edition."""
+    return provider == "open-library" and bool(selected_id) and incoming_id != selected_id
+
+
 def ingest_publication(metadata: dict, provider: str, media_type: str, detail: dict, provider_id: str = "") -> dict:
     current = stored_publication(metadata)
-    patch = publication_patch(provider, media_type, detail, provider_id)
+    previous_edition = (current or {}).get("edition") or {}
+    patch = publication_patch(provider, media_type, detail, provider_id, previous_isbns=previous_edition.get("isbns", []))
     if patch is None:
         return set_publication(metadata, None)
-    previous_edition = (current or {}).get("edition") or {}
     next_edition = patch.get("edition") or {}
-    if provider == "open-library" and previous_edition.get("id") and next_edition.get("id") != previous_edition["id"]:
-        # A Work response cannot change an already selected edition, including to an empty one.
+    if should_keep_selected_edition(provider, previous_edition.get("id"), next_edition.get("id")):
         patch.pop("edition", None)
     if provider == "national-library-korea" and "REAL_PUBLISH_DATE" not in detail:
         previous_date = previous_edition.get("published_at") or {}
@@ -60,6 +64,18 @@ def ingest_publication(metadata: dict, provider: str, media_type: str, detail: d
     if isinstance(patch.get("edition"), dict):
         value["edition"] = {**previous_edition, **patch["edition"]}
     return set_publication(metadata, value)
+
+
+def migrate_publication_structure(payload: dict) -> dict:
+    """Upgrade cached edition dates from their saved text, without a provider request."""
+    if not isinstance(payload, dict) or payload.get("kind") != "editions" or not isinstance(payload.get("items"), list):
+        return payload
+    result = copy.deepcopy(payload)
+    for item in result.get("items", []):
+        if isinstance(item, dict) and "publication_date" not in item:
+            parsed = publication_date(item.get("release_date"))
+            item["publication_date"] = None if parsed is MISSING else parsed
+    return result
 
 
 def _legacy_value(provider: str, normalized: dict, value: dict | None) -> dict | None:

@@ -7,7 +7,7 @@ from django.db import transaction
 
 from apps.media.media_summary import SUMMARY_FIELDS
 from apps.media.models import MediaItem
-from apps.media.publication import migrate_publication
+from apps.media.publication import migrate_publication, migrate_publication_structure
 
 
 class Command(BaseCommand):
@@ -23,7 +23,7 @@ class Command(BaseCommand):
         batch = options["batch"]
         if not 1 <= batch <= 5000:
             raise CommandError("--batch must be between 1 and 5000")
-        counts = Counter(converted=0, preserved=0, current=0, conflict=0, error=0, pending=0)
+        counts = Counter(converted=0, preserved=0, current=0, conflict=0, error=0, pending=0, structures=0)
         for probe in MediaItem.objects.order_by("pk").only("id", "updated_at").iterator(chunk_size=batch):
             try:
                 with transaction.atomic():
@@ -41,6 +41,14 @@ class Command(BaseCommand):
                     if options["apply"] and status != "current":
                         media.metadata, media.release_year = metadata, year
                         media.save(update_fields=["metadata", "release_year"])
+                    if media.primary_provider == "open-library":
+                        for structure in media.structure_snapshots.select_for_update().filter(payload__kind="editions"):
+                            payload = migrate_publication_structure(structure.payload)
+                            if payload != structure.payload:
+                                counts["structures"] += 1
+                                if options["apply"]:
+                                    structure.payload = payload
+                                    structure.save(update_fields=["payload"])
             except ValueError:
                 counts["error"] += 1
                 self.stderr.write(f"media_id={probe.pk}: invalid publication or unsupported domain version")

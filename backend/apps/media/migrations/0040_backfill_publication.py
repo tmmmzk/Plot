@@ -1,7 +1,7 @@
 from django.db import migrations, models
 
 from apps.media.media_summary import SUMMARY_FIELDS, derived_values
-from apps.media.publication import migrate_publication, restore_publication
+from apps.media.publication import migrate_publication, migrate_publication_structure, restore_publication
 
 
 def backfill(apps, schema_editor):
@@ -37,9 +37,29 @@ def restore_legacy(apps, schema_editor):
             MediaFacet.objects.filter(media_id=media.pk, kind="language").delete()
 
 
+def backfill_structure_dates(apps, schema_editor):
+    Snapshot = apps.get_model("media", "MediaStructureSnapshot")
+    for snapshot in Snapshot.objects.filter(media__primary_provider="open-library", payload__kind="editions").iterator(chunk_size=200):
+        payload = migrate_publication_structure(snapshot.payload)
+        if payload != snapshot.payload:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=payload)
+
+
+def restore_structure_dates(apps, schema_editor):
+    Snapshot = apps.get_model("media", "MediaStructureSnapshot")
+    for snapshot in Snapshot.objects.filter(media__primary_provider="open-library", payload__kind="editions").iterator(chunk_size=200):
+        payload = snapshot.payload
+        if isinstance(payload.get("items"), list):
+            for item in payload["items"]:
+                if isinstance(item, dict):
+                    item.pop("publication_date", None)
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=payload)
+
+
 class Migration(migrations.Migration):
     dependencies = [("media", "0039_backfill_titles")]
     operations = [
         migrations.AlterField(model_name="mediafacet", name="kind", field=models.CharField(choices=[("genre", "Genre"), ("studio", "Studio"), ("creator", "Creator"), ("platform", "Platform"), ("publisher", "Publisher"), ("language", "Language")], max_length=10)),
         migrations.RunPython(backfill, restore_legacy),
+        migrations.RunPython(backfill_structure_dates, restore_structure_dates),
     ]

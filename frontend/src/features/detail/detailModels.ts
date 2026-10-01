@@ -84,7 +84,7 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   const existing = library.find((item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type);
-  const metadata = mergeMediaMetadata(result.metadata, detail?.metadata);
+  const metadata = mergeMediaMetadata(result.metadata, detail?.metadata, result.provider_key);
   const enrichedResult: SearchResult = {
     ...result,
     original_title: detail?.original_title ?? result.original_title,

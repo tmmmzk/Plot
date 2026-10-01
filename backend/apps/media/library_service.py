@@ -16,7 +16,7 @@ from apps.media.image_sources import (
 )
 from apps.media.models import MediaExternalId, MediaItem
 from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
-from apps.media.publication import PUBLICATION_VERSION, ingest_publication, stored_publication
+from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES, publication_year
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_schemas import AddLibraryItemIn
@@ -158,7 +158,7 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             previous_edition = (stored_publication(existing_metadata) or {}).get("edition") or {}
             accepted = dict(trusted_detail)
             next_edition = accepted.get("_edition") if isinstance(accepted.get("_edition"), dict) else {}
-            if payload.provider_key == "open-library" and previous_edition.get("id") and next_edition.get("key") != previous_edition["id"]:
+            if should_keep_selected_edition(payload.provider_key, previous_edition.get("id"), next_edition.get("key")):
                 accepted.pop("_edition", None)
             next_metadata["raw"] = {**next_metadata["raw"], **accepted}
     if next_metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION:

@@ -71,6 +71,32 @@ test('부분 상세는 기존 판본을 보존하고 명시적 null과 빈 목�
   assert.deepEqual(unavailable.catalog.publication, fixture[0].expected);
 });
 
+test('저장된 판본과 다른 상세 응답은 ISBN과 페이지를 섞거나 기록 총량을 바꾸지 않는다', () => {
+  const previous = fixture[0].expected;
+  const before = JSON.stringify(previous);
+  const result = { provider_key: 'open-library', provider_id: '/works/OL1W', media_type: 'book',
+    title: 'Saved work', total: 320, raw: {}, metadata: { catalog: catalog(previous) } };
+  for (const edition of [
+    { id: '/books/OL2M', pages: { value: 800, unit: 'page', basis: 'reported' } },
+    { pages: { value: 800, unit: 'page', basis: 'reported' } },
+    null, undefined,
+  ]) {
+    const model = models.createCatalogDetailModel({ library: [], result, detail: {
+      metadata: { catalog: catalog({ subjects: ['Updated subject'], ...(edition === undefined ? {} : { edition }) }) }, raw: {},
+    } });
+    assert.equal(model.enrichedResult.total, 320);
+    assert.deepEqual(model.metadata.catalog.publication.edition, previous.edition);
+    assert.deepEqual(model.metadata.catalog.publication.subjects, ['Updated subject']);
+  }
+  const sameEdition = models.createCatalogDetailModel({ library: [], result, detail: {
+    metadata: { catalog: catalog({ edition: { id: '/books/OL1M', languages: [], pages: { value: 400, unit: 'page', basis: 'reported' } } }) }, raw: {},
+  } });
+  assert.equal(sameEdition.enrichedResult.total, 400);
+  assert.deepEqual(sameEdition.metadata.catalog.publication.edition.languages, []);
+  assert.deepEqual(sameEdition.metadata.catalog.publication.edition.isbns, previous.edition.isbns);
+  assert.equal(JSON.stringify(previous), before);
+});
+
 test('연도와 월은 임의의 1일을 붙이지 않고 일 단위 날짜는 시간대와 표시 설정을 지킨다', () => {
   const previous = process.env.TZ;
   try {

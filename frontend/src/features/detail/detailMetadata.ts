@@ -1,8 +1,21 @@
-import type { MediaMetadata, SearchResult } from "../../types/media";
+import type { MediaMetadata, Publication, SearchResult } from "../../types/media";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { emptyMediaMetadata, getMediaTypeLabel, getSeasonLabel, mediaFormatLabels, mediaStatusLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
-export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>): MediaMetadata {
+function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
+  if (incoming == null) return previous;
+  const selected = previous?.edition;
+  let edition = incoming.edition;
+  // Work responses must not replace a selected edition or borrow facts from another edition.
+  if (selected?.id && (provider === "open-library" || edition?.id) && edition?.id !== selected.id) {
+    edition = selected;
+  } else if (edition) {
+    edition = { ...selected, ...edition };
+  }
+  return { ...previous, ...incoming, ...(edition === undefined ? {} : { edition }) };
+}
+
+export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>, provider?: string): MediaMetadata {
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) }; if (!detail) return merged;
   const textKeys: Array<keyof MediaMetadata> = ["description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "progress_unit", "library_category", "classification_basis", "edition_title"];
   const listKeys: Array<keyof MediaMetadata> = ["genres", "studios", "creators", "publishers", "platforms"];
@@ -12,12 +25,7 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
   numberKeys.forEach((key) => { if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number; });
   if (detail.catalog) {
     const credits = detail.catalog.credits;
-    const publication = detail.catalog.publication;
-    const previous = merged.catalog.publication;
-    merged.catalog = { publication: publication == null ? previous ?? null : {
-      ...previous, ...publication,
-      ...(publication.edition === undefined ? {} : { edition: publication.edition === null ? null : { ...previous?.edition, ...publication.edition } })
-    }, credits: {
+    merged.catalog = { publication: mergePublication(merged.catalog.publication ?? null, detail.catalog.publication, provider), credits: {
       character_participations: credits.character_participations.availability === "not_requested" ? merged.catalog.credits.character_participations : credits.character_participations,
       performances: credits.performances.availability === "not_requested" ? merged.catalog.credits.performances : credits.performances
     } };

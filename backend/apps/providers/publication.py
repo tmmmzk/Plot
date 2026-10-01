@@ -1,6 +1,7 @@
 """Convert only supplied publication fields; absent or malformed fields are not patches."""
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
@@ -97,6 +98,23 @@ def _isbns(value: Any):
     return parsed if parsed or not values else MISSING
 
 
+def _isbn_fields(source: dict, keys: tuple[str, str], previous: Sequence[str]):
+    """ISBN-13 and ISBN-10 are independent source fields, including when one is cleared."""
+    result = list(previous)
+    changed = False
+    for length, key in zip((13, 10), keys):
+        if key not in source:
+            continue
+        values = _isbns(source[key])
+        if values is MISSING or any(len(value) != length for value in values):
+            continue
+        result = [value for value in result if len(value) != length] + values
+        changed = True
+    if not changed:
+        return MISSING
+    return list(dict.fromkeys(value for length in (13, 10) for value in result if len(value) == length))
+
+
 def _languages(value: Any):
     if value is None:
         return []
@@ -120,7 +138,7 @@ def _put(target: dict, name: str, source: dict, key: str, convert=text):
             target[name] = value
 
 
-def publication_patch(provider: str, media_type: str, raw: dict, provider_id: str = "") -> dict | None:
+def publication_patch(provider: str, media_type: str, raw: dict, provider_id: str = "", *, previous_isbns: Sequence[str] = ()) -> dict | None:
     if media_type not in PUBLICATION_TYPES:
         return None
     patch, edition = {}, {}
@@ -137,10 +155,9 @@ def publication_patch(provider: str, media_type: str, raw: dict, provider_id: st
         if isinstance(record, dict) and record:
             for field, key, convert in (("id", "key", text), ("title", "title", text), ("subtitle", "subtitle", text), ("published_at", "publish_date", publication_date), ("languages", "languages", _languages), ("publishers", "publishers", strings), ("pages", "number_of_pages", lambda value: quantity(value, "page")), ("statement", "edition_name", text)):
                 _put(edition, field, record, key, convert)
-            if "isbn_13" in record or "isbn_10" in record:
-                parts = [_isbns(record[key]) for key in ("isbn_13", "isbn_10") if key in record]
-                if all(part is not MISSING for part in parts):
-                    edition["isbns"] = list(dict.fromkeys(isbn for part in parts for isbn in part))
+            isbns = _isbn_fields(record, ("isbn_13", "isbn_10"), previous_isbns)
+            if isbns is not MISSING:
+                edition["isbns"] = isbns
             _put(edition, "physical_description", record, "physical_format")
             physical = text(record.get("physical_format"))
             if "physical_format" in record and physical is not MISSING:
@@ -161,10 +178,9 @@ def publication_patch(provider: str, media_type: str, raw: dict, provider_id: st
         for name, key, convert in mappings[provider]:
             _put(edition, name, raw, key, convert)
         if provider == "yes24":
-            if "isbn13" in raw or "isbn10" in raw:
-                parts = [_isbns(raw[key]) for key in ("isbn13", "isbn10") if key in raw]
-                if all(part is not MISSING for part in parts):
-                    edition["isbns"] = list(dict.fromkeys(isbn for part in parts for isbn in part))
+            isbns = _isbn_fields(raw, ("isbn13", "isbn10"), previous_isbns)
+            if isbns is not MISSING:
+                edition["isbns"] = isbns
             if "goodsType" in raw:
                 kind = text(raw["goodsType"])
                 if kind is not MISSING:
@@ -198,8 +214,8 @@ def response_publication(provider: str, media_type: str, raw: dict) -> dict | No
 
 
 def publication_projection(value: dict | None) -> dict:
-    """Derived scalar summary/filter fields; stored publication remains the only source."""
-    publication = Publication.model_validate(value).model_dump() if value else {}
+    """Derive summary fields from a validated publication without parsing it again."""
+    publication = value or {}
     edition = publication.get("edition") or {}
     published = publication.get("first_published_at") or edition.get("published_at")
     last = publication.get("last_published_at")
@@ -210,7 +226,7 @@ def publication_projection(value: dict | None) -> dict:
         "end_date": last["value"] if last else "",
         "language": languages[0] if languages else "",
         "isbn": next(iter(edition.get("isbns") or []), ""),
-        "publishers": edition.get("publishers") or [],
+        "publishers": list(edition.get("publishers") or []),
         "page_count": pages["value"] if pages and pages["value"] > 0 and pages["basis"] != "estimate" else None,
         "chapter_count": publication["chapters"]["value"] if publication.get("chapters") else None,
         "volume_count": publication["volumes"]["value"] if publication.get("volumes") else None,

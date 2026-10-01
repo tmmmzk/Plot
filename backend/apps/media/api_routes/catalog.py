@@ -20,6 +20,7 @@ from apps.media.api_schemas import (
 from apps.media.image_sources import ImageCacheError, public_image_payload, public_image_url
 from apps.media.image_storage import remote_artwork_point_color
 from apps.media.models import MediaItem
+from apps.media.publication import ingest_publication
 from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
@@ -27,6 +28,7 @@ from apps.providers.characters import CharacterDetailNotFound
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
+from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
@@ -109,10 +111,24 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         raw = providers_search.fetch_provider_detail(provider_key, provider_id[:120], media_type)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
+    saved = None
+    if media_type in PUBLICATION_TYPES:
+        saved = MediaItem.objects.filter(
+            primary_provider=provider_key,
+            primary_provider_id=provider_id[:120],
+            media_type=media_type,
+        ).only("metadata").first()
+    metadata = normalize_metadata(provider_key, media_type, raw, include_publication=saved is None)
+    if saved is not None:
+        # Ingestion validates the merged value; do not parse a discarded preview first.
+        updated = ingest_publication(saved.metadata or {}, provider_key, media_type, raw, provider_id[:120])
+        publication = updated["catalog"]["publication"]
+        metadata["catalog"]["publication"] = publication
+        metadata.update(publication_projection(publication))
     return {
         "raw": raw,
         "original_title": original_title(provider_key, media_type, raw),
-        "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
+        "metadata": public_image_payload(metadata),
         "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }
 
