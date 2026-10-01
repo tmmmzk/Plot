@@ -155,6 +155,7 @@ class MediaFacet(models.Model):
         CREATOR = "creator", "Creator"
         PLATFORM = "platform", "Platform"
         PUBLISHER = "publisher", "Publisher"
+        LANGUAGE = "language", "Language"
 
     media = models.ForeignKey(MediaItem, related_name="facets", on_delete=models.CASCADE)
     kind = models.CharField(max_length=10, choices=Kind.choices)

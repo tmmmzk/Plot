@@ -31,6 +31,7 @@ from .models import (
 )
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
+from .publication import ingest_publication
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -101,7 +102,7 @@ class MediaApiTests(TestCase):
         response = self.client.get(f"/api/media/library/{self.entry.id}")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["page_count"], 321)
+        self.assertEqual(payload["catalog"]["publication"]["edition"]["pages"]["value"], 321)
         self.assertEqual(payload["total"], 321)
         self.assertEqual(payload["progress_unit"], "page")
         self.assertEqual(payload["creators"], ["Writer"])
@@ -1022,7 +1023,8 @@ class MediaApiTests(TestCase):
     def test_yes24_detail_enrichment_and_manual_refresh_update_saved_book(self, fetch_detail, fetch_structure):
         self.media.primary_provider = "yes24"
         self.media.primary_provider_id = "12345678"
-        self.media.metadata = {"raw": {"isbn13": "9780000000001", "pages": 300}}
+        raw = {"isbn13": "9788936434595", "pages": 300}
+        self.media.metadata = ingest_publication({"raw": raw}, "yes24", "book", raw)
         self.media.save()
         # A total that followed the provider moves with the refresh in the same response.
         self.entry.total = 300
@@ -1077,7 +1079,7 @@ class MediaApiTests(TestCase):
         fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=True)
         self.media.refresh_from_db()
         self.assertEqual(self.media.poster_url, "https://example.com/new-cover.jpg")
-        self.assertEqual(self.media.metadata["raw"]["isbn13"], "9780000000001")
+        self.assertEqual(self.media.metadata["raw"]["isbn13"], "9788936434595")
 
     @patch("apps.media.structures.fetch_provider_structure")
     @patch("apps.providers.search.fetch_provider_detail")
@@ -1184,7 +1186,7 @@ class MediaApiTests(TestCase):
         payload = response.json()
         self.assertEqual(payload["media_type"], "book")
         self.assertEqual(payload["sections"][0]["key"], "realtime")
-        self.assertEqual(payload["sections"][0]["items"][0]["metadata"]["page_count"], 320)
+        self.assertEqual(payload["sections"][0]["items"][0]["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 320)
         discover.assert_called_once_with("book", limit=20)
 
     def test_discover_requires_authentication(self):
@@ -1205,7 +1207,8 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         metadata = response.json()["results"][0]["metadata"]
         self.assertEqual(metadata["creators"], ["Writer"])
-        self.assertEqual(metadata["page_count"], 240)
+        self.assertEqual(metadata["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
+        self.assertIsNone(response.json()["results"][0]["total"])
 
     def test_search_cleans_legacy_national_library_cached_subtitles(self):
         author = "저자: Tatsuki Fujimoto ;역자: 김시내"
@@ -1307,7 +1310,7 @@ class MediaApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
-        self.assertEqual(response.json()["metadata"]["page_count"], 275)
+        self.assertEqual(response.json()["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 275)
 
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})

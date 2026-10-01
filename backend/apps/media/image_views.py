@@ -82,7 +82,7 @@ def _media_metadata(media: MediaItem) -> dict[str, Any]:
     metadata = media.metadata or {}
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized, include_credits=False)
+    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized, include_credits=False, include_publication=False)
 
 
 @require_GET

@@ -49,7 +49,7 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
                 year=item.get("first_publish_year"),
                 poster_url=f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else "",
                 external_url=f"https://openlibrary.org{key}" if key else "",
-                total=item.get("number_of_pages_median"),
+                total=None,
                 raw=item,
             )
         )

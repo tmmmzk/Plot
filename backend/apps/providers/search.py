@@ -177,7 +177,7 @@ def search_provider(
 
 def _search_cache_key(provider, query, media_types, cache_namespace, page):
     return cache_key(
-        "provider-search", "pagination-v4", page, cache_namespace,
+        "provider-search", "pagination-v5", page, cache_namespace,
         provider.provider_key, provider.updated_at.isoformat(),
         normalize_search_query(query).casefold(), sorted(set(media_types)),
         str(provider.settings.get("locale", "")).strip(),

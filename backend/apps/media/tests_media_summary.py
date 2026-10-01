@@ -14,6 +14,7 @@ from django.utils import timezone
 from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .publication import ingest_publication
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
 
@@ -53,7 +54,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "tv", "media_status": "Returning Series", "release_date": "2023-01-10", "duration_minutes": 45,
          "media_format": "TV", "release_status": "ongoing", "source": "", "season": "", "average_score": 8.1,
          "language": "en", "episode_count": 9, "page_count": None},
-        {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO")},
+        {("creator", "Craig Mazin"), ("genre", "SF"), ("genre", "판타지"), ("studio", "HBO"), ("language", "en")},
     ),
     (
         "tmdb", "movie",
@@ -62,7 +63,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "anime", "media_status": "Released", "release_date": "2016-08-26", "duration_minutes": 118,
          "media_format": "MOVIE", "release_status": "finished", "source": "", "season": "", "average_score": 7.4,
          "language": "ja", "episode_count": None, "page_count": None},
-        {("creator", "신카이 마코토"), ("genre", "애니메이션")},
+        {("creator", "신카이 마코토"), ("genre", "애니메이션"), ("language", "ja")},
     ),
     (
         "igdb", "game",
@@ -80,7 +81,7 @@ SUMMARY_SAMPLES = [
         "yes24", "book",
         {"author": "후지모토 타츠키 글,그림/김시내 역", "publisher": "학산문화사", "publishDate": "2023-05-10", "starScore": 9.6,
          "itemFormat": "128*188mm", "itemStatus": "판매중", "pages": "192쪽"},
-        {"library_category": "book", "media_status": "판매중", "release_date": "2023-05-10", "duration_minutes": None,
+        {"library_category": "book", "media_status": "", "release_date": "2023-05-10", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.6,
          "language": "", "episode_count": None, "page_count": 192},
         {("creator", "후지모토 타츠키"), ("publisher", "학산문화사")},
@@ -101,7 +102,7 @@ SUMMARY_SAMPLES = [
         {"library_category": "book", "media_status": "", "release_date": "2021-05-04", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
          "language": "en", "episode_count": None, "page_count": 496},
-        {("creator", "Andy Weir"), ("publisher", "Ballantine Books")},
+        {("creator", "Andy Weir"), ("publisher", "Ballantine Books"), ("language", "en")},
     ),
     (
         # A search result without an edition: its publisher list covers every edition, so none is kept.
@@ -110,13 +111,13 @@ SUMMARY_SAMPLES = [
          "number_of_pages_median": 328},
         {"library_category": "book", "media_status": "", "release_date": "1949", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
-         "language": "", "episode_count": None, "page_count": 328},
+         "language": "", "episode_count": None, "page_count": None},
         {("creator", "George Orwell")},
     ),
     (
         "kakao-books", "book",
         {"authors": ["한강"], "publisher": "창비", "datetime": "2014-05-19T00:00:00.000+09:00", "status": "정상판매"},
-        {"library_category": "book", "media_status": "정상판매", "release_date": "2014-05-19", "duration_minutes": None,
+        {"library_category": "book", "media_status": "", "release_date": "2014-05-19", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": None,
          "language": "", "episode_count": None, "page_count": None},
         {("creator", "한강"), ("publisher", "창비")},
@@ -139,7 +140,8 @@ class MediaSummarySampleTests(SimpleTestCase):
                 # Never refreshed, so details are due right away unless the provider has none to fetch.
                 due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
                 expected = {**values, "detail_refresh_due_at": due}
-                self.assertEqual(derived_values(provider, media_type, {"raw": raw}), (expected, facets))
+                metadata = ingest_publication({"raw": raw}, provider, media_type, raw)
+                self.assertEqual(derived_values(provider, media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):
         refreshed = timezone.now().replace(microsecond=0)

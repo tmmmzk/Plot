@@ -16,6 +16,8 @@ from apps.media.image_sources import (
 )
 from apps.media.models import MediaExternalId, MediaItem
 from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
+from apps.media.publication import PUBLICATION_VERSION, ingest_publication, stored_publication
+from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES, publication_year
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
@@ -83,7 +85,11 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     observed = media.updated_at if media else None
     metadata = (media.metadata or {}) if media else {}
     titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
-    if payload.provider_key not in {"anilist", "tmdb"} or (credits_collected(metadata) and titles_ready):
+    needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
+    needs_publication = payload.media_type in PUBLICATION_TYPES and payload.provider_key in PUBLICATION_PROVIDERS and (
+        metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION or stored_publication(metadata) is None or metadata.get("publication_pending")
+    )
+    if not needs_screen and not needs_publication:
         return {}, observed
     try:
         return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed
@@ -100,7 +106,7 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     elif payload.provider_key == "tmdb":
         raw.pop("aggregate_credits", None)
         raw.pop("credits", None)
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw, include_credits=False)
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False)
     media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
@@ -126,7 +132,7 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
     )
     effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False)
+    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False)
     next_metadata = {
         **existing_metadata,
         "external_url": existing_metadata.get("external_url") or values["external_url"],
@@ -147,6 +153,16 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
             if key in trusted_detail:
                 next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
+        next_metadata = ingest_publication(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {}, values["provider_id"])
+        if trusted_detail and payload.media_type in PUBLICATION_TYPES:
+            previous_edition = (stored_publication(existing_metadata) or {}).get("edition") or {}
+            accepted = dict(trusted_detail)
+            next_edition = accepted.get("_edition") if isinstance(accepted.get("_edition"), dict) else {}
+            if payload.provider_key == "open-library" and previous_edition.get("id") and next_edition.get("key") != previous_edition["id"]:
+                accepted.pop("_edition", None)
+            next_metadata["raw"] = {**next_metadata["raw"], **accepted}
+    if next_metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION:
+        next_metadata = ingest_publication(next_metadata, payload.provider_key, payload.media_type, {}, values["provider_id"])
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
     update_fields: list[str] = []
@@ -159,7 +175,12 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     if media.original_title != next_original_title:
         media.original_title = next_original_title
         update_fields.append("original_title")
-    if media.release_year is None and payload.year is not None:
+    if payload.media_type in PUBLICATION_TYPES:
+        year = publication_year(stored_publication(next_metadata))
+        if media.release_year != year:
+            media.release_year = year
+            update_fields.append("release_year")
+    elif media.release_year is None and payload.year is not None:
         media.release_year = payload.year
         update_fields.append("release_year")
     if not media.poster_url and values["poster_url"]:

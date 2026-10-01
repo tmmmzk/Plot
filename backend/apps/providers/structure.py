@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from apps.providers.titles import original_title
+from apps.providers.publication import MISSING, publication_date
 
 from apps.providers.adapters.igdb import fetch_igdb_token
 from apps.providers.adapters.tmdb import _tmdb_auth
@@ -44,7 +45,7 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        "v5",
+        "v6",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -374,6 +375,7 @@ def fetch_open_library_structure(provider: ProviderConfig, provider_id: str) -> 
         publishers = edition.get("publishers") if isinstance(edition.get("publishers"), list) else []
         pages = _int_or_none(edition.get("number_of_pages"))
         details = [str(value) for value in publishers[:2] if value]
+        published = publication_date(edition.get("publish_date"))
         if pages:
             details.append(f"{pages}페이지")
         items.append(
@@ -383,7 +385,8 @@ def fetch_open_library_structure(provider: ProviderConfig, provider_id: str) -> 
                 "title": edition.get("title") or edition.get("full_title") or "제목 없음",
                 "subtitle": " · ".join(details),
                 "description": _text_value(edition.get("notes")),
-                "release_date": str(edition.get("publish_date") or ""),
+                "release_date": "" if published is MISSING else str(edition.get("publish_date") or ""),
+                "publication_date": None if published is MISSING else published,
                 "image_url": f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg" if covers else "",
                 "external_url": f"https://openlibrary.org{edition_key}" if edition_key else "",
                 "duration_minutes": None,

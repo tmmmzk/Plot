@@ -15,6 +15,7 @@ from apps.core.data_transfer_apply import import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
+from .publication import ingest_publication
 from .release_dates import date_only_fields
 from .smart_lists import (
     CHOICE_FIELDS,
@@ -463,7 +464,7 @@ class SmartListMediaConditionTests(TestCase):
             title=f"{provider} title",
             primary_provider=provider,
             primary_provider_id=provider_id,
-            metadata={"raw": raw},
+            metadata=ingest_publication({"raw": raw}, provider, media_type, raw, provider_id),
         )
         TrackingEntry.objects.create(user=self.user, media=media)
         return media
@@ -480,7 +481,7 @@ class SmartListMediaConditionTests(TestCase):
         )
         facets = lambda media: set(media.facets.values_list("kind", "key"))
         self.assertEqual(facets(self.anime), {("genre", "드라마"), ("genre", "SF"), ("studio", "MAPPA")})
-        self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마")})
+        self.assertEqual(facets(self.show), {("genre", "SF"), ("genre", "판타지"), ("genre", "드라마"), ("language", "en")})
         self.assertEqual(facets(self.game), {
             ("genre", "슈팅"),
             ("platform", "PlayStation 5"),
