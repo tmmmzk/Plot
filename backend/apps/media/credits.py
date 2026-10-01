@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from apps.media.contract import validate_contract_versions
 from apps.providers.credit_types import StoredCredits
 from apps.providers.credits import CREDITS_VERSION, CreditsParseError, _ref, provider_credits, public_credits
 
@@ -96,8 +97,7 @@ def _legacy_credits(provider: str, media_type: str, old: Any) -> dict:
 def migrate_credits(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
     """The only reader of legacy normalized credits; used by backfill and versioned backups."""
     versions = metadata.get("contract_versions", {})
-    if not isinstance(versions, dict) or any(key != "credits" or type(value) is not int or value != CREDITS_VERSION for key, value in versions.items()):
-        raise ValueError("Unsupported catalog domain version")
+    validate_contract_versions(metadata)
     if "credits" in versions:
         value = StoredCredits.model_validate(stored_credits(metadata)).model_dump()
         return set_credits(metadata, value), "current"

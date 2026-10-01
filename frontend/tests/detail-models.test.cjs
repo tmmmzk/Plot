@@ -1,5 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const React = require('react');
+const { act, create } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const format = loadSource('src/lib/format.ts');
@@ -16,6 +19,54 @@ const { createCatalogDetailModel, createLibraryDetailModel } = loadSource('src/f
   '../../lib/librarySelectors': selectors,
   './detailMetadata': metadata,
   './seasonOverview': season
+});
+const titleFixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_titles.fixture.json'), 'utf8'));
+
+test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 부제는 그대로 보존한다', () => {
+  for (const example of titleFixture) {
+    const result = {
+      provider_key: example.provider, media_type: example.media_type, title: 'Title',
+      subtitle: example.subtitle, original_title: example.original_title, raw: example.raw,
+      metadata: definitions.emptyMediaMetadata
+    };
+    const model = createCatalogDetailModel({ result, library: [] });
+    assert.equal(model.enrichedResult.original_title, example.original_title);
+    assert.equal(model.enrichedResult.subtitle, example.subtitle);
+    const related = definitions.relatedToSearchResult({
+      id: '1', title: 'Title', subtitle: example.subtitle, original_title: example.original_title,
+      media_type: example.media_type, release_year: null
+    }, example.provider);
+    assert.equal(related.original_title, example.original_title);
+    assert.equal(related.subtitle, example.subtitle);
+  }
+  const result = { provider_key: 'tmdb', media_type: 'movie', title: 'Title', subtitle: 'Display', original_title: 'Verified original', raw: {}, metadata: definitions.emptyMediaMetadata };
+  const updated = createCatalogDetailModel({ result, library: [], detail: { original_title: 'New original' } });
+  assert.equal(updated.enrichedResult.original_title, 'New original');
+  const unknown = createCatalogDetailModel({ result, library: [], detail: { original_title: null } });
+  assert.equal(unknown.enrichedResult.original_title, 'Verified original');
+});
+
+test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 않고 상세 원제를 표시한다', () => {
+  let detail;
+  const { CatalogDetailScreen } = loadSource('src/features/detail/CatalogDetailScreen.tsx', {}, {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../../components/ui': { ActionButton: ({ children }) => React.createElement('button', null, children) },
+    '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children },
+    '../../lib/mediaDefinitions': definitions,
+    './detailModels': { createCatalogDetailModel },
+    './useDetailData': { useCatalogDetailData: () => ({ detailQuery: { data: detail }, structureQuery: {} }) },
+    './MediaOverview': { MediaHero: ({ originalTitle }) => React.createElement('header', null, originalTitle) }
+  });
+  const result = { provider_key: 'yes24', media_type: 'book', title: 'Book', subtitle: 'Writer', original_title: null, raw: {}, metadata: definitions.emptyMediaMetadata };
+  const props = { result, library: [], preferences: definitions.defaultPreferences };
+  let renderer;
+  act(() => { renderer = create(React.createElement(CatalogDetailScreen, props)); });
+  assert.equal(renderer.root.findByType('header').children.length, 0);
+  detail = { original_title: 'Confirmed original', metadata: definitions.emptyMediaMetadata };
+  act(() => { renderer.update(React.createElement(CatalogDetailScreen, props)); });
+  assert.deepEqual(renderer.root.findByType('header').children, ['Confirmed original']);
+  act(() => { renderer.unmount(); });
 });
 
 function entry(overrides = {}) {

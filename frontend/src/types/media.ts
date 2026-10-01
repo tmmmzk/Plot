@@ -3,6 +3,7 @@ export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
 
 import type { components } from "./catalog.generated";
 
+export type TitleFields = Pick<components["schemas"]["SearchResultOut"], "original_title">;
 export type EntityRef = components["schemas"]["EntityRef"];
 export type CreditEntity = components["schemas"]["CreditEntity"];
 export type CharacterParticipation = components["schemas"]["CharacterParticipation"];
@@ -31,10 +32,10 @@ export type SearchResult = {
   library_category?: string; classification_basis?: string; provider_key: string; provider_name: string;
   provider_id: string; media_type: MediaType; title: string; subtitle: string; year: number | null;
   poster_url: string; external_url: string; total: number | null; raw: Record<string, unknown>; metadata: MediaMetadata;
-};
-export type CatalogDetail = { raw: Record<string, unknown>; metadata: MediaMetadata; artwork_point_color: string };
+} & TitleFields;
+export type CatalogDetail = { raw: Record<string, unknown>; metadata: MediaMetadata; artwork_point_color: string } & TitleFields;
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: DiscoverMediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
-export type RelatedMedia = { id: string; title: string; subtitle: string; relation: string; media_type: string; poster_url: string; external_url: string; release_year: number | null };
+export type RelatedMedia = { id: string; title: string; subtitle: string; relation: string; media_type: string; poster_url: string; external_url: string; release_year: number | null } & TitleFields;

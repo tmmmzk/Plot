@@ -1,8 +1,18 @@
-"""Reject old open browser tabs before reading or writing the changed credits contract."""
+"""Reject old open browser tabs before reading or writing changed catalog contracts."""
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-1"
+CATALOG_CONTRACT = "credits-1,titles-1"
+
+
+def validate_contract_versions(metadata: dict) -> None:
+    versions = metadata.get("contract_versions", {})
+    supported = {"credits": 1, "titles": 1}
+    if not isinstance(versions, dict) or any(
+        key not in supported or type(value) is not int or value != supported[key]
+        for key, value in versions.items()
+    ):
+        raise ValueError("Unsupported catalog domain version")
 
 
 class CatalogContractMismatch(Exception):

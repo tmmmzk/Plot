@@ -121,7 +121,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
             if media.primary_provider == "tmdb"
             else media.title
         ),
-        "original_title": media.original_title,
+        "original_title": media.original_title or None,
         "media_type": media.media_type,
         "status": entry.status,
         "progress": activity_value(entry.progress),

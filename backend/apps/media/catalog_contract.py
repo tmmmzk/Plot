@@ -30,9 +30,9 @@ def catalog_openapi() -> dict:
                     visit(item)
         visit(schemas[name])
 
-    for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut"):
+    for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut", "SearchResultOut", "CatalogDetailOut"):
         include(root)
-    return {"openapi": schema["openapi"], "info": {"title": "Plot credits contract", "version": CATALOG_CONTRACT}, "paths": {}, "components": {"schemas": selected}}
+    return {"openapi": schema["openapi"], "info": {"title": "Plot catalog contract", "version": CATALOG_CONTRACT}, "paths": {}, "components": {"schemas": selected}}
 
 
 def serialized_contract() -> str:

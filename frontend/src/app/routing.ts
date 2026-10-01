@@ -189,6 +189,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
         subtitle: url.searchParams.get("subtitle") || "",
+        original_title: null,
         year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
         poster_url: url.searchParams.get("poster") || "",
         external_url: url.searchParams.get("external") || "",

@@ -51,5 +51,5 @@ export function getRelationLabel(relation: string) {
 }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 export function relatedToSearchResult(related: RelatedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, raw: {}, metadata: emptyMediaMetadata };
+  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, raw: {}, metadata: emptyMediaMetadata };
 }

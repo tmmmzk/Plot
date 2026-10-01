@@ -8,6 +8,125 @@ export interface components {
             character_participations: components["schemas"]["CharacterCollectionOut"];
             performances: components["schemas"]["PerformanceCollectionOut"];
         };
+        /** CatalogDetailOut */
+        CatalogDetailOut: {
+            /**
+             * Artwork Point Color
+             * @default
+             */
+            artwork_point_color: string;
+            metadata: components["schemas"]["CatalogMetadataOut"];
+            /** Original Title */
+            original_title: string | null;
+            /** Raw */
+            raw: {
+                [key: string]: unknown;
+            };
+        };
+        /** CatalogMetadataOut */
+        CatalogMetadataOut: {
+            /**
+             * Availability Status
+             * @default
+             */
+            availability_status: string;
+            /** Average Score */
+            average_score: number | null;
+            /** Backdrop Url */
+            backdrop_url: string;
+            catalog: components["schemas"]["CatalogOut"];
+            /** Chapter Count */
+            chapter_count: number | null;
+            /** Classification Basis */
+            classification_basis: string;
+            /** Creators */
+            creators: string[];
+            /** Description */
+            description: string;
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /**
+             * Edition Id
+             * @default
+             */
+            edition_id: string;
+            /**
+             * Edition Statement
+             * @default
+             */
+            edition_statement: string;
+            /**
+             * Edition Title
+             * @default
+             */
+            edition_title: string;
+            /** End Date */
+            end_date: string;
+            /** Episode Count */
+            episode_count: number | null;
+            /** Genres */
+            genres: string[];
+            /** Isbn */
+            isbn: string;
+            /**
+             * Isbn Identifiers
+             * @default []
+             */
+            isbn_identifiers: string[];
+            /** Language */
+            language: string;
+            /** Library Category */
+            library_category: string;
+            /** Media Format */
+            media_format: string;
+            /** Media Status */
+            media_status: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Platforms */
+            platforms: string[];
+            /** Progress Unit */
+            progress_unit: string;
+            /**
+             * Publication Format
+             * @default
+             */
+            publication_format: string;
+            /** Publishers */
+            publishers: string[];
+            /** Release Date */
+            release_date: string;
+            /** Score Scale */
+            score_scale: number;
+            /** Season */
+            season: string;
+            /** Season Year */
+            season_year: number | null;
+            /**
+             * Series Title
+             * @default
+             */
+            series_title: string;
+            /** Source */
+            source: string;
+            /** Studios */
+            studios: string[];
+            /** Time To Beat Completely Hours */
+            time_to_beat_completely_hours: number | null;
+            /** Time To Beat Count */
+            time_to_beat_count: number | null;
+            /** Time To Beat Hastily Hours */
+            time_to_beat_hastily_hours: number | null;
+            /** Time To Beat Normally Hours */
+            time_to_beat_normally_hours: number | null;
+            /** Volume Count */
+            volume_count: number | null;
+            /**
+             * Volume Label
+             * @default
+             */
+            volume_label: string;
+        };
         /** CatalogOut */
         CatalogOut: {
             credits: components["schemas"]["CatalogCreditsOut"];
@@ -29,6 +148,8 @@ export interface components {
             image_url: string;
             /** Media Type */
             media_type: string;
+            /** Original Title */
+            original_title?: string | null;
             /** Participation Role */
             participation_role: string | null;
             /** Provider Id */
@@ -197,6 +318,40 @@ export interface components {
             /** Provider Key */
             provider_key: string;
             ref: components["schemas"]["EntityRef"];
+        };
+        /** SearchResultOut */
+        SearchResultOut: {
+            /** Classification Basis */
+            classification_basis: string;
+            /** External Url */
+            external_url: string;
+            /** Library Category */
+            library_category: string;
+            /** Media Type */
+            media_type: string;
+            metadata: components["schemas"]["CatalogMetadataOut"];
+            /** Original Title */
+            original_title: string | null;
+            /** Poster Url */
+            poster_url: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Provider Key */
+            provider_key: string;
+            /** Provider Name */
+            provider_name: string;
+            /** Raw */
+            raw: {
+                [key: string]: unknown;
+            };
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
+            /** Year */
+            year: number | null;
         };
     };
     responses: never;

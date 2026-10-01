@@ -11,6 +11,7 @@ from ninja.errors import HttpError
 from pydantic import ValidationError
 
 from apps.media.credits import migrate_credits
+from apps.media.titles import migrate_titles
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
@@ -227,11 +228,13 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         _datetime(item.get("updated_at"), "작품 수정 시각")
         _list(item.get("external_ids", []), "외부 ID", maximum=500)
         metadata = _mapping(item.get("metadata", {}), "작품 부가 정보")
+        original_title = _string(item.get("original_title"), "원제", maximum=255)
         try:
             metadata, _ = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            original_title, metadata, _ = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
         except (ValueError, ValidationError) as exc:
-            raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 출연 정보가 올바르지 않습니다") from exc
-        converted_media.append({**item, "metadata": metadata})
+            raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
+        converted_media.append({**item, "original_title": original_title, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()
     for raw_tracking in trackings:

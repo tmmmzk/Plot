@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, F, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
@@ -11,7 +11,7 @@ from ninja.security import django_auth
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import user_artwork_map
 from apps.media.image_sources import public_image_payload
-from apps.media.library_service import fetch_add_credits, upsert_media_from_add_payload
+from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import normalized_metadata
 from apps.media.serializers import library_summary_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
@@ -67,6 +67,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         )
         .select_related("media")
         .defer("notes", "media__metadata")
+        .annotate(list_subtitle=F("media__metadata__display_subtitle"))
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
@@ -84,12 +85,14 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     )
     payloads = []
     for media in media_items:
+        entry = entry_by_media.get(media.id)
         payload = {
             "media_id": media.id,
             "entry_id": None,
             "slug": media.slug,
             "title": media.title,
-            "subtitle": media.original_title,
+            "subtitle": (entry.list_subtitle or "") if entry else str((media.metadata or {}).get("display_subtitle") or ""),
+            "original_title": media.original_title or None,
             "media_type": media.media_type,
             "library_category": media.library_category,
             "provider_key": media.primary_provider,
@@ -102,7 +105,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "raw": None,
             "metadata": None,
         }
-        entry = entry_by_media.get(media.id)
         if entry is not None:
             summary = library_summary_payload(entry, artwork=artworks.get(media.id))
             payload.update(
@@ -427,7 +429,7 @@ def add_catalog_media_to_list(request, list_id: int, payload: AddLibraryItemIn):
     # Check ownership before making any external request, then resolve facts before taking locks.
     media_list = get_object_or_404(MediaList, id=list_id, user=request.user)
     _require_manual(media_list)
-    trusted_detail, observed_updated_at = fetch_add_credits(payload)
+    trusted_detail, observed_updated_at = fetch_add_detail(payload)
     with transaction.atomic():
         media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
         _require_manual(media_list)

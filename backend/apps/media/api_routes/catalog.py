@@ -27,6 +27,7 @@ from apps.providers.classification import classify
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import national_library_creators, normalize_metadata
 from apps.providers.parsing import normalize_search_query
+from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
     SearchCacheError,
@@ -66,6 +67,7 @@ def search(request, query: str, media_type: str | None = None, page: int = 1):
         "results": [
             {
                 **result.__dict__,
+                "original_title": original_title(result.provider_key, result.media_type, result.raw),
                 **classify(result.provider_key, result.media_type, result.raw),
                 # Old search cache entries still contain the unparsed responsibility statement.
                 "subtitle": ", ".join(national_library_creators(
@@ -124,6 +126,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
     return {
         "raw": raw,
+        "original_title": original_title(provider_key, media_type, raw),
         "metadata": public_image_payload(normalize_metadata(provider_key, media_type, raw)),
         "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }

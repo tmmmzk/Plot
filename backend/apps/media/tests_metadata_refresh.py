@@ -39,6 +39,8 @@ class MetadataRefreshTests(TestCase):
         )
 
     def refresh(self, mode, entry, detail):
+        title_source = {"original_name": None} if entry.media.media_type == "tv" else {"title": {"native": None}}
+        detail = {**title_source, **detail}
         with patch("apps.providers.search.fetch_provider_detail", return_value=detail), patch(
             "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
         ):
@@ -133,7 +135,7 @@ class MetadataRefreshTests(TestCase):
 
         def fail_meanwhile(*args, **kwargs):
             metadata.mark_detail_refresh_failed(media.pk, media.updated_at)
-            return {"episodes": 24}
+            return {"episodes": 24, "title": {"native": None}}
 
         with patch("apps.providers.search.fetch_provider_detail", side_effect=fail_meanwhile), patch(
             "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
@@ -149,7 +151,7 @@ class MetadataRefreshTests(TestCase):
 
         def save_then_fail(*args, **kwargs):
             current = MediaItem.objects.get(pk=media.pk)
-            metadata.update_media_from_detail(current, {"episodes": 24})
+            metadata.update_media_from_detail(current, {"episodes": 24, "title": {"native": None}})
             raise RuntimeError("late failure")
 
         with patch("apps.providers.search.fetch_provider_detail", side_effect=save_then_fail), self.assertLogs(
@@ -197,7 +199,7 @@ class DueDetailRefreshTests(TestCase):
         self.assertEqual(metadata.refresh_due_media_details(limit=1), 1)
         self.assertEqual(enrich.call_args.args[0].pk, never.pk)
 
-    @patch("apps.media.metadata.provider_search.fetch_provider_detail", return_value={"status": "RELEASING"})
+    @patch("apps.media.metadata.provider_search.fetch_provider_detail", return_value={"status": "RELEASING", "title": {"native": None}})
     def test_fetches_fresh_details_even_when_the_stored_due_time_is_outdated(self, fetch):
         media = self.media("1", refreshed_hours_ago=1)
         # A due time computed earlier (e.g. while a grace period applied) that a fresh check would not give.
@@ -220,7 +222,7 @@ class DueDetailRefreshTests(TestCase):
             self.assertEqual(media.metadata["detail_refresh_failures"], failures)
         failed_at = datetime.fromisoformat(media.metadata["detail_refresh_failed_at"])
         self.assertEqual(media.detail_refresh_due_at, failed_at + timedelta(minutes=10))
-        fetch.return_value = {"status": "RELEASING"}
+        fetch.return_value = {"status": "RELEASING", "title": {"native": None}}
         MediaItem._base_manager.filter(pk=media.pk).update(detail_refresh_due_at=timezone.now())
         metadata.refresh_due_media_details(limit=5)
         media.refresh_from_db()
@@ -232,7 +234,7 @@ class DueDetailRefreshTests(TestCase):
                 media = self.media(f"saved-{bool(late)}")
 
                 def refresh_meanwhile(*args, **kwargs):
-                    metadata.update_media_from_detail(MediaItem.objects.get(pk=media.pk), {"status": "HIATUS"})
+                    metadata.update_media_from_detail(MediaItem.objects.get(pk=media.pk), {"status": "HIATUS", "title": {"native": None}})
                     return late
 
                 with patch("apps.media.metadata.provider_search.fetch_provider_detail", side_effect=refresh_meanwhile):
