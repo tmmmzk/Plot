@@ -1,4 +1,5 @@
 import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { getPublicationTotal } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, mergeMediaMetadata, mergeProviderRaw } from "./detailMetadata";
 import type { CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryItem, LibrarySummary, MediaStructure, TrackingEvent } from "../../types/library";
@@ -83,12 +84,13 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   const existing = library.find((item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type);
-  const metadata = mergeMediaMetadata(result.metadata, detail?.metadata);
+  const metadata = mergeMediaMetadata(result.metadata, detail?.metadata, result.provider_key);
   const enrichedResult: SearchResult = {
     ...result,
+    year: detail?.year !== undefined ? detail.year : result.year,
     original_title: detail?.original_title ?? result.original_title,
     library_category: result.library_category || metadata.library_category,
-    total: result.media_type === "book" ? metadata.page_count ?? result.total : result.total,
+    total: ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, metadata) : result.total,
     raw: mergeProviderRaw(result.raw, detail?.raw),
     metadata
   };
@@ -96,6 +98,6 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const selectedOverview = isSeasonDetail ? seasonOverview(result.title, result.poster_url, metadata, season, selectedSeason) : undefined;
   const displayMetadata = selectedOverview?.metadata ?? metadata;
   const displayTitle = selectedOverview?.title ?? result.title;
-  const rows = getCatalogDetailRows(selectedOverview ? { ...result, year: selectedOverview.year, total: selectedOverview.total } : result, displayMetadata);
+  const rows = getCatalogDetailRows(selectedOverview ? { ...enrichedResult, year: selectedOverview.year, total: selectedOverview.total } : enrichedResult, displayMetadata);
   return { displayMetadata, displayTitle, enrichedResult, existing, isSeasonDetail, metadata, rows, season, selectedSeason };
 }

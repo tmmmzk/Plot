@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from typing import Any
-from .classification import classify, page_count, isbn_identifiers
+from .classification import classify
 
 
 PROGRESS_UNITS = {
@@ -137,15 +137,6 @@ def fuzzy_date(value: Any) -> str:
     return str(value or "").strip()
 
 
-def api_date(value: Any) -> str:
-    text = str(value or "").strip()
-    compact = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", text)
-    if compact:
-        return f"{compact.group(1)}-{compact.group(2)}-{compact.group(3)}"
-    iso = re.match(r"^(\d{4}-\d{2}-\d{2})", text)
-    return iso.group(1) if iso else text
-
-
 def tmdb_image_url(path: Any, size: str = "w1280") -> str:
     value = str(path or "").strip()
     if not value:
@@ -227,13 +218,6 @@ def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> s
         code = provider_codes[code]
     code = TWO_LETTER_LANGUAGES.get(code, code)
     return code if re.fullmatch(r"[a-z]{2,3}", code) and code not in NO_LANGUAGE else ""
-
-
-def _open_library_language(edition: dict[str, Any]) -> str:
-    languages = edition.get("languages") if isinstance(edition.get("languages"), list) else []
-    if not languages or not isinstance(languages[0], dict):
-        return ""
-    return str(languages[0].get("key") or "").rsplit("/", 1)[-1]
 
 
 def _split_people(value: Any) -> list[str]:
@@ -336,7 +320,7 @@ def normalize_metadata(
     media_type: str,
     raw: dict[str, Any] | None,
     metadata: dict[str, Any] | None = None,
-    *, include_credits: bool = True,
+    *, include_credits: bool = True, include_publication: bool = True,
 ) -> dict[str, Any]:
     raw = raw if isinstance(raw, dict) else {}
     metadata = metadata if isinstance(metadata, dict) else {}
@@ -371,8 +355,7 @@ def normalize_metadata(
     }
     normalized.update(classify(provider_key, media_type, raw))
     normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
-    for field in ("publication_format", "edition_statement", "volume_label", "series_title", "edition_title", "availability_status"):
-        normalized[field] = str(metadata.get(field) or "")
+    normalized["edition_title"] = str(metadata.get("edition_title") or "")
 
     if provider_key == "anilist":
         studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
@@ -388,12 +371,13 @@ def normalize_metadata(
             duration_minutes=first_int(raw.get("duration"), normalized["duration_minutes"]),
             season=str(raw.get("season") or normalized["season"]),
             season_year=first_int(raw.get("seasonYear"), normalized["season_year"]),
-            release_date=fuzzy_date(raw.get("startDate")) or normalized["release_date"],
-            end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
             episode_count=first_int(raw.get("episodes"), normalized["episode_count"]),
-            chapter_count=first_int(raw.get("chapters"), normalized["chapter_count"]),
-            volume_count=first_int(raw.get("volumes"), normalized["volume_count"]),
         )
+        if media_type == "anime":
+            normalized.update(
+                release_date=fuzzy_date(raw.get("startDate")) or normalized["release_date"],
+                end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
+            )
     elif provider_key == "tmdb":
         production_companies = raw.get("production_companies")
         creators = string_list(raw.get("created_by"))
@@ -419,32 +403,16 @@ def normalize_metadata(
         )
     elif provider_key == "open-library":
         work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
-        edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         first_sentence = work.get("first_sentence") or raw.get("first_sentence")
         description = work.get("description") or raw.get("description") or first_sentence
-        # A search result lists the publishers of every edition, so only the chosen edition's count. The
-        # stored normalized copy is not a fallback either: items saved earlier kept that full list there.
-        publishers = string_list(edition.get("publishers"))
-        isbn_values = edition.get("isbn_13") or edition.get("isbn_10") or raw.get("isbn") or []
         normalized.update(
             description=clean_text(description) or normalized["description"],
-            genres=string_list(work.get("subjects"), limit=12) or string_list(raw.get("subject"), limit=12) or normalized["genres"],
-            media_format=str(edition.get("physical_format") or normalized["media_format"]),
             creators=string_list(raw.get("author_name")) or normalized["creators"],
-            publishers=publishers,
-            language=language_code(_open_library_language(edition), OPEN_LIBRARY_LANGUAGES) or normalized["language"],
-            isbn=str(isbn_values[0] if isinstance(isbn_values, list) and isbn_values else isbn_values or normalized["isbn"]),
-            release_date=fuzzy_date(edition.get("publish_date") or work.get("first_publish_date") or raw.get("first_publish_year")) or normalized["release_date"],
-            page_count=first_int(edition.get("number_of_pages"), raw.get("number_of_pages_median"), raw.get("number_of_pages"), normalized["page_count"]),
         )
     elif provider_key == "kakao-books":
         normalized.update(
             description=clean_text(raw.get("contents")) or normalized["description"],
-            media_status=str(raw.get("status") or normalized["media_status"]),
             creators=_split_people(raw.get("authors")) or normalized["creators"],
-            publishers=string_list(raw.get("publisher")) or normalized["publishers"],
-            isbn=str(raw.get("isbn") or normalized["isbn"]),
-            release_date=api_date(raw.get("datetime")) or normalized["release_date"],
         )
     elif provider_key == "yes24":
         content_detail = raw.get("contentDetail") if isinstance(raw.get("contentDetail"), dict) else {}
@@ -452,31 +420,17 @@ def normalize_metadata(
         normalized.update(
             description=clean_text(content_detail.get("bookSummary") or content_detail.get("bookIntroduction"))
             or normalized["description"],
-            media_format=str(raw.get("itemFormat") or normalized["media_format"]),
-            media_status=str(raw.get("itemStatus") or normalized["media_status"]),
             creators=yes24_creators(raw.get("author") or normalized["creators"]),
-            publishers=string_list(raw.get("publisher")) or normalized["publishers"],
             average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
-            isbn=str(raw.get("isbn13") or raw.get("isbn10") or normalized["isbn"]),
-            release_date=api_date(raw.get("publishDate")) or normalized["release_date"],
-            page_count=page_count(raw.get("pages")) or normalized["page_count"],
         )
     elif provider_key == "naver-books":
         normalized.update(
             description=clean_text(raw.get("description")) or normalized["description"],
             creators=_split_people(clean_text(raw.get("author"))) or normalized["creators"],
-            publishers=string_list(clean_text(raw.get("publisher"))) or normalized["publishers"],
-            isbn=str(raw.get("isbn") or normalized["isbn"]),
-            release_date=api_date(raw.get("pubdate")) or normalized["release_date"],
         )
     elif provider_key == "national-library-korea":
         normalized.update(
-            media_format=str(raw.get("FORM") or normalized["media_format"]),
             creators=national_library_creators(raw.get("AUTHOR") or raw.get("author") or normalized["creators"]),
-            publishers=string_list(str(raw.get("PUBLISHER") or "")) or normalized["publishers"],
-            isbn=str(raw.get("EA_ISBN") or normalized["isbn"]),
-            release_date=api_date(raw.get("REAL_PUBLISH_DATE") or raw.get("PUBLISH_PREDATE")) or normalized["release_date"],
-            page_count=page_count(raw.get("PAGE")) or normalized["page_count"],
         )
     elif provider_key == "igdb":
         companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
@@ -515,31 +469,26 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
         )
 
-    if provider_key == "kakao-books":
-        normalized["isbn_identifiers"] = isbn_identifiers(raw.get("isbn"))
-        normalized["isbn"] = next(iter(normalized["isbn_identifiers"]), normalized["isbn"])
-    if provider_key == "open-library":
-        edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
-        normalized["edition_id"] = edition.get("key") or ""
-        normalized["edition_statement"] = str(edition.get("edition_name") or edition.get("physical_format") or "")
-    if provider_key == "national-library-korea":
-        normalized.update(
-            publication_format=str(raw.get("FORM") or ""),
-            edition_statement=str(raw.get("EDITION_STMT") or raw.get("FORM_DETAIL") or ""),
-            volume_label=str(raw.get("VOL") or ""),
-            series_title=str(raw.get("SERIES_TITLE") or ""),
-        )
-    if provider_key == "yes24":
-        kind = raw.get("goodsType")
-        normalized["publication_format"] = "전자책" if kind == "eBook" or str(raw.get("goodsSortNm") or "").startswith("eBook-") else "종이책" if kind in {"도서", "만화"} else ""
-        normalized["edition_statement"] = str(raw.get("itemFormat") or "")
     if provider_key == "igdb":
         normalized["edition_title"] = str(raw.get("version_title") or "")
-    if provider_key in {"yes24", "kakao-books"}:
-        normalized["availability_status"] = normalized["media_status"]
     if include_credits:
         from apps.providers.credits import response_credits
         normalized["catalog"] = {"credits": response_credits(provider_key, media_type, raw)}
+    from apps.providers.publication import PUBLICATION_FIELDS, PUBLICATION_TYPES, publication_projection, response_publication
+    if media_type in PUBLICATION_TYPES:
+        if provider_key in {"open-library", "yes24", "kakao-books", "national-library-korea", "naver-books"}:
+            normalized["media_status"], normalized["media_format"] = "", ""
+        if provider_key == "open-library":
+            normalized["genres"] = []
+        if include_publication:
+            publication = response_publication(provider_key, media_type, raw)
+            normalized.update(publication_projection(publication))
+            normalized.setdefault("catalog", {})["publication"] = publication
+        else:
+            for field in PUBLICATION_FIELDS:
+                normalized.pop(field, None)
+    elif include_publication:
+        normalized.setdefault("catalog", {})["publication"] = None
     return normalized
 
 
@@ -547,7 +496,8 @@ def canonical_total(media_type: str, normalized: dict[str, Any]) -> int | None:
     if media_type in {"anime", "tv"}:
         return first_int(normalized.get("episode_count"))
     if media_type == "manga":
-        return first_int(normalized.get("chapter_count"))
+        count = first_int(normalized.get("chapter_count"))
+        return count if count and count > 0 else None
     if media_type == "book":
         return first_int(normalized.get("page_count"))
     if media_type == "movie":

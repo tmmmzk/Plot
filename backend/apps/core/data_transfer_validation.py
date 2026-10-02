@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from apps.media.credits import migrate_credits
 from apps.media.titles import migrate_titles
+from apps.media.publication import migrate_publication
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
@@ -232,9 +233,10 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         try:
             metadata, _ = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
             original_title, metadata, _ = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
+            release_year, metadata, _ = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
         except (ValueError, ValidationError) as exc:
             raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
-        converted_media.append({**item, "original_title": original_title, "metadata": metadata})
+        converted_media.append({**item, "original_title": original_title, "release_year": release_year, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()
     for raw_tracking in trackings:

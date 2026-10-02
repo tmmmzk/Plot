@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from apps.providers.publication_types import Publication
+
 
 class CreditValue(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -94,3 +96,4 @@ class CatalogCreditsOut(CreditValue):
 
 class CatalogOut(CreditValue):
     credits: CatalogCreditsOut
+    publication: Publication | None = None

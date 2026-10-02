@@ -207,11 +207,11 @@ class ProviderNormalizationTests(SimpleTestCase):
         # Retired MARC codes Open Library still uses; they mean other languages elsewhere, so only it reads them.
         self.assertEqual([open_library("tar"), open_library("mol"), open_library("tag"), open_library("lap")], ["tt", "ro", "tl", "smi"])
         self.assertEqual(tmdb("tag"), "tag")
-        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "tar"})["language"], "tt")
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "tar"})["language"], "")
         # The withdrawn "bh" would read as Bhojpuri, so the Bihari group keeps its own code.
         self.assertEqual(open_library("bih"), "bih")
-        # Copies saved before codes were unified read the same way.
-        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "ja")
+        # Old publication fields are converted explicitly by migration, not on normal reads.
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "")
         self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
 
     def test_open_library_ignores_the_publishers_of_every_edition(self):
@@ -234,7 +234,7 @@ class ProviderNormalizationTests(SimpleTestCase):
                     "number_of_pages": 321,
                     "publishers": ["Publisher"],
                     "publish_date": "2022-05-01",
-                    "isbn_13": ["9780000000001"],
+                    "isbn_13": ["9788936434595"],
                     "languages": [{"key": "/languages/eng"}],
                 },
             },
@@ -242,7 +242,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["page_count"], 321)
         self.assertEqual(normalized["progress_unit"], "page")
         self.assertEqual(normalized["publishers"], ["Publisher"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(canonical_total("book", normalized), 321)
 
     def test_korean_book_and_legacy_naver_metadata_do_not_invent_pages(self):
@@ -282,14 +282,14 @@ class ProviderNormalizationTests(SimpleTestCase):
             {
                 "AUTHOR": "Writer",
                 "PUBLISHER": "Press",
-                "EA_ISBN": "9780000000001",
+                "EA_ISBN": "9788936434595",
                 "PUBLISH_PREDATE": "2024-02-03",
                 "PAGE": "312",
             },
         )
         self.assertEqual(normalized["creators"], ["Writer"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 312)
 
@@ -338,7 +338,7 @@ class ProviderNormalizationTests(SimpleTestCase):
             {
                 "author": "Writer, Translator",
                 "publisher": "Press",
-                "isbn13": "9780000000001",
+                "isbn13": "9788936434595",
                 "publishDate": "2024-02-03",
                 "itemStatus": "판매중",
                 "itemFormat": "152*225mm",
@@ -353,7 +353,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["description"], "Synopsis")
         self.assertEqual(normalized["creators"], ["Writer", "Translator"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 584)
         self.assertEqual(normalized["average_score"], 9.4)
@@ -1186,7 +1186,7 @@ class ProviderAdapterTests(TestCase):
                         "TITLE": "Book",
                         "AUTHOR": "Writer",
                         "PUBLISHER": "Press",
-                        "EA_ISBN": "9780000000001",
+                        "EA_ISBN": "9788936434595",
                         "PUBLISH_PREDATE": "2024-02-03",
                         "PAGE": "312",
                         "TITLE_URL": "https://example.com/cover.jpg",

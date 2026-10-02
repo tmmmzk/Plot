@@ -43,6 +43,17 @@
             "additionalProperties": true,
             "title": "Raw",
             "type": "object"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -55,11 +66,6 @@
       },
       "CatalogMetadataOut": {
         "properties": {
-          "availability_status": {
-            "default": "",
-            "title": "Availability Status",
-            "type": "string"
-          },
           "average_score": {
             "anyOf": [
               {
@@ -77,17 +83,6 @@
           },
           "catalog": {
             "$ref": "#/components/schemas/CatalogOut"
-          },
-          "chapter_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter Count"
           },
           "classification_basis": {
             "title": "Classification Basis",
@@ -114,16 +109,6 @@
               }
             ],
             "title": "Duration Minutes"
-          },
-          "edition_id": {
-            "default": "",
-            "title": "Edition Id",
-            "type": "string"
-          },
-          "edition_statement": {
-            "default": "",
-            "title": "Edition Statement",
-            "type": "string"
           },
           "edition_title": {
             "default": "",
@@ -152,18 +137,6 @@
             "title": "Genres",
             "type": "array"
           },
-          "isbn": {
-            "title": "Isbn",
-            "type": "string"
-          },
-          "isbn_identifiers": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Isbn Identifiers",
-            "type": "array"
-          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -180,17 +153,6 @@
             "title": "Media Status",
             "type": "string"
           },
-          "page_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page Count"
-          },
           "platforms": {
             "items": {
               "type": "string"
@@ -200,11 +162,6 @@
           },
           "progress_unit": {
             "title": "Progress Unit",
-            "type": "string"
-          },
-          "publication_format": {
-            "default": "",
-            "title": "Publication Format",
             "type": "string"
           },
           "publishers": {
@@ -236,11 +193,6 @@
               }
             ],
             "title": "Season Year"
-          },
-          "series_title": {
-            "default": "",
-            "title": "Series Title",
-            "type": "string"
           },
           "source": {
             "title": "Source",
@@ -296,22 +248,6 @@
               }
             ],
             "title": "Time To Beat Normally Hours"
-          },
-          "volume_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Volume Count"
-          },
-          "volume_label": {
-            "default": "",
-            "title": "Volume Label",
-            "type": "string"
           }
         },
         "required": [
@@ -333,11 +269,7 @@
           "publishers",
           "platforms",
           "language",
-          "isbn",
           "episode_count",
-          "chapter_count",
-          "volume_count",
-          "page_count",
           "time_to_beat_hastily_hours",
           "time_to_beat_normally_hours",
           "time_to_beat_completely_hours",
@@ -355,6 +287,16 @@
         "properties": {
           "credits": {
             "$ref": "#/components/schemas/CatalogCreditsOut"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Publication"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1071,6 +1013,322 @@
         "title": "PersonDetailOut",
         "type": "object"
       },
+      "Publication": {
+        "additionalProperties": false,
+        "properties": {
+          "chapters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationEdition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimated_pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subjects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "volumes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Id"
+          }
+        },
+        "title": "Publication",
+        "type": "object"
+      },
+      "PublicationDate": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "default": "reported",
+            "enum": [
+              "reported",
+              "scheduled",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "year",
+              "month",
+              "day",
+              "text"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "precision"
+        ],
+        "title": "PublicationDate",
+        "type": "object"
+      },
+      "PublicationEdition": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability"
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "isbns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Isbns",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "physical_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Physical Description"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publishers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publishers",
+            "type": "array"
+          },
+          "series_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Title"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "volume_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Label"
+          }
+        },
+        "title": "PublicationEdition",
+        "type": "object"
+      },
+      "PublicationQuantity": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "reported",
+              "estimate",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "page",
+              "chapter",
+              "volume"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "basis"
+        ],
+        "title": "PublicationQuantity",
+        "type": "object"
+      },
       "SearchResultOut": {
         "properties": {
           "classification_basis": {
@@ -1174,12 +1432,89 @@
         ],
         "title": "SearchResultOut",
         "type": "object"
+      },
+      "StructureItemOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "subtitle",
+          "description",
+          "release_date",
+          "image_url",
+          "external_url",
+          "duration_minutes"
+        ],
+        "title": "StructureItemOut",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1"
+    "version": "credits-1,titles-1,publication-1"
   },
   "openapi": "3.1.0",
   "paths": {}

@@ -26,7 +26,6 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
     "season": ("media__season", ["WINTER", "SPRING", "SUMMER", "FALL"]),
     "format": ("media__media_format", None),
     "source": ("media__source", None),
-    "language": ("media__language", None),
 }
 # field: what "yes" means, built when the rules run so time-based answers stay current. Picking both
 # answers matches everything.
@@ -47,6 +46,7 @@ FACET_FIELDS = {
     "creator": MediaFacet.Kind.CREATOR,
     "platform": MediaFacet.Kind.PLATFORM,
     "publisher": MediaFacet.Kind.PUBLISHER,
+    "language": MediaFacet.Kind.LANGUAGE,
 }
 # field: (lookup, value kind, lower bound, upper bound)
 RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {

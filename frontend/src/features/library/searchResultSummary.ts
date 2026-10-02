@@ -4,7 +4,8 @@ import { getMediaTypeLabel, mediaFormatLabels } from "../../lib/mediaDefinitions
 export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
   const { metadata } = result; const category = result.library_category || result.media_type;
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase(); const title = compact(result.title);
-  const edition = metadata.edition_statement?.trim() || ""; let volume = metadata.volume_label?.trim() || "";
+  const selectedEdition = metadata.catalog?.publication?.edition;
+  const edition = selectedEdition?.statement?.trim() || ""; let volume = selectedEdition?.volume_label?.trim() || "";
   const volumeNumber = volume.match(/^(\d+)\s*권?$/);
   if (volumeNumber) { const number = Number(volumeNumber[1]); volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`; }
   const details = [

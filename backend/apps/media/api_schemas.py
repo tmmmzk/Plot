@@ -4,6 +4,7 @@ from typing import Any, Literal
 from ninja import Schema
 
 from apps.providers.credit_types import CatalogOut, EntityRef
+from apps.providers.publication_types import PublicationDate
 
 
 class CharacterAppearanceOut(Schema):
@@ -70,13 +71,7 @@ class NextReleaseOut(Schema):
 
 
 class LibraryItemOut(Schema):
-    publication_format: str = ""
-    edition_statement: str = ""
-    volume_label: str = ""
-    series_title: str = ""
     edition_title: str = ""
-    availability_status: str = ""
-    isbn_identifiers: list[str] = []
     library_category: str
     classification_basis: str = "unknown"
     score_scale: int = 10
@@ -133,11 +128,7 @@ class LibraryItemOut(Schema):
     publishers: list[str]
     platforms: list[str]
     language: str
-    isbn: str
     episode_count: int | None
-    chapter_count: int | None
-    volume_count: int | None
-    page_count: int | None
     time_to_beat_hastily_hours: float | None
     time_to_beat_normally_hours: float | None
     time_to_beat_completely_hours: float | None
@@ -240,11 +231,7 @@ class CatalogMetadataOut(Schema):
     publishers: list[str]
     platforms: list[str]
     language: str
-    isbn: str
     episode_count: int | None
-    chapter_count: int | None
-    volume_count: int | None
-    page_count: int | None
     time_to_beat_hastily_hours: float | None
     time_to_beat_normally_hours: float | None
     time_to_beat_completely_hours: float | None
@@ -253,14 +240,7 @@ class CatalogMetadataOut(Schema):
     library_category: str
     classification_basis: str
     score_scale: int
-    publication_format: str = ""
-    edition_statement: str = ""
-    volume_label: str = ""
-    series_title: str = ""
     edition_title: str = ""
-    availability_status: str = ""
-    isbn_identifiers: list[str] = []
-    edition_id: str = ""
 
 
 class MediaListItemOut(Schema):
@@ -353,6 +333,8 @@ class DiscoverResponseOut(Schema):
 
 
 class CatalogDetailOut(Schema):
+    # Omitted means no year evidence; null explicitly replaces/clears a fallback.
+    year: int | None = None
     original_title: str | None
     raw: dict[str, Any]
     metadata: CatalogMetadataOut
@@ -374,6 +356,7 @@ class StructureGroupOut(Schema):
 
 
 class StructureItemOut(Schema):
+    publication_date: PublicationDate | None = None
     id: str
     number: int | None
     title: str

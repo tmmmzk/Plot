@@ -124,7 +124,7 @@ class CreditsPersistenceTests(TestCase):
         for detail in ({"name": "New title"}, {"aggregate_credits": {}}, {"aggregate_credits": {"cast": "bad"}}, {"aggregate_credits": {"cast": [{"name": "Valid", "roles": []}, None]}}):
             with self.subTest(detail=detail):
                 self.refresh(detail)
-                self.assertEqual(self.media.metadata["catalog"], before["catalog"])
+                self.assertEqual(self.media.metadata["catalog"]["credits"], before["catalog"]["credits"])
                 self.assertEqual(self.media.metadata["raw"]["aggregate_credits"], before["raw"]["aggregate_credits"])
         self.assertFalse(TrackingEvent.objects.exists())
 
@@ -146,7 +146,7 @@ class CreditsPersistenceTests(TestCase):
                 bad["characters"]["edges"][0]["voiceActors"] = actors
             update_media_from_detail(media, bad)
             media.refresh_from_db()
-            self.assertEqual(media.metadata["catalog"], old)
+            self.assertEqual(media.metadata["catalog"]["credits"], old["credits"])
             self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
         update_media_from_detail(media, {"characters": {"edges": [], "pageInfo": {"hasNextPage": False}}})
         media.refresh_from_db()
@@ -219,7 +219,7 @@ class CreditsPersistenceTests(TestCase):
             response = self.client.post("/api/media/library", data=json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         fetch.assert_called_once_with("anilist", "300", "anime")
-        self.assertEqual(response.json()["catalog"], FIXTURE["catalog"])
+        self.assertEqual(response.json()["catalog"]["credits"], FIXTURE["catalog"]["credits"])
         media = MediaItem.objects.get(pk=response.json()["media_id"])
         self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
 

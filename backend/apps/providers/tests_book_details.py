@@ -62,7 +62,9 @@ class BookDetailTests(TestCase):
         ]})
         detail = fetch_national_library_detail(provider, "8936434594")
         normalized = normalize_metadata(provider.provider_key, "book", detail)
-        self.assertEqual((normalized["page_count"], normalized["release_date"], normalized["edition_statement"]), (276, "2022-03-28", "양장본"))
+        edition = normalized["catalog"]["publication"]["edition"]
+        self.assertEqual((normalized["page_count"], normalized["release_date"], edition["physical_description"]), (276, "2022-03-28", "양장본"))
+        self.assertNotIn("statement", edition)
         self.assertEqual(http.get.call_args.kwargs["params"]["isbn"], "9788936434595")
 
     @patch("apps.providers.http_client.client")
@@ -89,7 +91,7 @@ class BookDetailTests(TestCase):
 
     def test_publication_medium_and_story_classification_remain_separate(self):
         value = normalize_metadata("yes24", "book", {"goodsType": "eBook", "goodsSortNm": "eBook-만화-판타지/SF"})
-        self.assertEqual((value["publication_format"], value["library_category"]), ("전자책", "manga"))
+        self.assertEqual((value["catalog"]["publication"]["edition"]["format"], value["library_category"]), ("전자책", "manga"))
 
     @patch("apps.providers.http_client.client")
     def test_empty_and_malformed_kakao_responses_are_distinct(self, client):

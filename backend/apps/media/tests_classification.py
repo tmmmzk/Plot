@@ -12,6 +12,7 @@ from apps.providers.search_sources import matches_search_category
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import MediaItem, TrackingEntry
+from .publication import ingest_publication
 
 
 class ClassificationTests(TestCase):
@@ -26,7 +27,8 @@ class ClassificationTests(TestCase):
     def test_yes24_manga_keeps_book_identity_pages_and_user_category(self):
         payload = {"provider_key": "yes24", "provider_id": "64408", "media_type": "book",
                    "title": "원피스 1", "raw": {"goodsType": "만화", "pages": 207}}
-        response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        with patch("apps.media.library_service.fetch_provider_detail", return_value=payload["raw"]):
+            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         item = response.json()
         self.assertEqual((item["media_type"], item["library_category"], item["progress_unit"], item["total"]),
@@ -192,8 +194,10 @@ class ClassificationTests(TestCase):
 
     def test_refresh_does_not_replace_existing_open_library_edition(self):
         from .metadata import metadata_from_media, update_media_from_detail
+        raw = {"_edition": {"key": "/books/OL1M", "number_of_pages": 207}}
+        year, metadata = ingest_publication({"raw": raw}, "open-library", "book", raw, release_year=None)
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="open-library", primary_provider_id="/works/OL1W",
-            metadata={"raw": {"_edition": {"key": "/books/OL1M", "number_of_pages": 207}}})
+            metadata=metadata, release_year=year)
         update_media_from_detail(media, {"_edition": {"key": "/books/OL2M", "number_of_pages": 300}})
         self.assertEqual(metadata_from_media(media)["page_count"], 207)
         self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
@@ -215,7 +219,7 @@ class ClassificationTests(TestCase):
                 item = response.json()
                 self.assertEqual((item["provider_id"], item["library_category"], item["total"], item["progress_unit"]),
                                  (identifier, "manga", 300, "page"))
-                self.assertEqual(item["isbn"], "9788936434595")
+                self.assertEqual(item["catalog"]["publication"]["edition"]["isbns"], ["9788936434595"])
                 entry.refresh_from_db()
                 self.assertEqual(entry.progress, 12)
 

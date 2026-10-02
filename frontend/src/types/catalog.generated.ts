@@ -22,21 +22,16 @@ export interface components {
             raw: {
                 [key: string]: unknown;
             };
+            /** Year */
+            year?: number | null;
         };
         /** CatalogMetadataOut */
         CatalogMetadataOut: {
-            /**
-             * Availability Status
-             * @default
-             */
-            availability_status: string;
             /** Average Score */
             average_score: number | null;
             /** Backdrop Url */
             backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"];
-            /** Chapter Count */
-            chapter_count: number | null;
             /** Classification Basis */
             classification_basis: string;
             /** Creators */
@@ -45,16 +40,6 @@ export interface components {
             description: string;
             /** Duration Minutes */
             duration_minutes: number | null;
-            /**
-             * Edition Id
-             * @default
-             */
-            edition_id: string;
-            /**
-             * Edition Statement
-             * @default
-             */
-            edition_statement: string;
             /**
              * Edition Title
              * @default
@@ -66,13 +51,6 @@ export interface components {
             episode_count: number | null;
             /** Genres */
             genres: string[];
-            /** Isbn */
-            isbn: string;
-            /**
-             * Isbn Identifiers
-             * @default []
-             */
-            isbn_identifiers: string[];
             /** Language */
             language: string;
             /** Library Category */
@@ -81,17 +59,10 @@ export interface components {
             media_format: string;
             /** Media Status */
             media_status: string;
-            /** Page Count */
-            page_count: number | null;
             /** Platforms */
             platforms: string[];
             /** Progress Unit */
             progress_unit: string;
-            /**
-             * Publication Format
-             * @default
-             */
-            publication_format: string;
             /** Publishers */
             publishers: string[];
             /** Release Date */
@@ -102,11 +73,6 @@ export interface components {
             season: string;
             /** Season Year */
             season_year: number | null;
-            /**
-             * Series Title
-             * @default
-             */
-            series_title: string;
             /** Source */
             source: string;
             /** Studios */
@@ -119,17 +85,11 @@ export interface components {
             time_to_beat_hastily_hours: number | null;
             /** Time To Beat Normally Hours */
             time_to_beat_normally_hours: number | null;
-            /** Volume Count */
-            volume_count: number | null;
-            /**
-             * Volume Label
-             * @default
-             */
-            volume_label: string;
         };
         /** CatalogOut */
         CatalogOut: {
             credits: components["schemas"]["CatalogCreditsOut"];
+            publication?: components["schemas"]["Publication"] | null;
         };
         /** CharacterAlternativeNameOut */
         CharacterAlternativeNameOut: {
@@ -319,6 +279,81 @@ export interface components {
             provider_key: string;
             ref: components["schemas"]["EntityRef"];
         };
+        /** Publication */
+        Publication: {
+            chapters?: components["schemas"]["PublicationQuantity"] | null;
+            edition?: components["schemas"]["PublicationEdition"] | null;
+            estimated_pages?: components["schemas"]["PublicationQuantity"] | null;
+            first_published_at?: components["schemas"]["PublicationDate"] | null;
+            last_published_at?: components["schemas"]["PublicationDate"] | null;
+            /** Subjects */
+            subjects?: string[];
+            volumes?: components["schemas"]["PublicationQuantity"] | null;
+            /** Work Id */
+            work_id?: string | null;
+        };
+        /** PublicationDate */
+        PublicationDate: {
+            /**
+             * Basis
+             * @default reported
+             * @enum {string}
+             */
+            basis: "reported" | "scheduled" | "legacy";
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "year" | "month" | "day" | "text";
+            /** Value */
+            value: string;
+        };
+        /** PublicationEdition */
+        PublicationEdition: {
+            /** Availability */
+            availability?: string | null;
+            /** Binding */
+            binding?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Isbns */
+            isbns?: string[];
+            /** Languages */
+            languages?: string[];
+            pages?: components["schemas"]["PublicationQuantity"] | null;
+            /** Physical Description */
+            physical_description?: string | null;
+            published_at?: components["schemas"]["PublicationDate"] | null;
+            /** Publishers */
+            publishers?: string[];
+            /** Series Title */
+            series_title?: string | null;
+            /** Statement */
+            statement?: string | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Volume Label */
+            volume_label?: string | null;
+        };
+        /** PublicationQuantity */
+        PublicationQuantity: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "reported" | "estimate" | "legacy";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "page" | "chapter" | "volume";
+            /** Value */
+            value: number;
+        };
         /** SearchResultOut */
         SearchResultOut: {
             /** Classification Basis */
@@ -352,6 +387,28 @@ export interface components {
             total: number | null;
             /** Year */
             year: number | null;
+        };
+        /** StructureItemOut */
+        StructureItemOut: {
+            /** Description */
+            description: string;
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /** External Url */
+            external_url: string;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url: string;
+            /** Number */
+            number: number | null;
+            publication_date?: components["schemas"]["PublicationDate"] | null;
+            /** Release Date */
+            release_date: string;
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
         };
     };
     responses: never;

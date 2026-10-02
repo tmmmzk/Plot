@@ -11,6 +11,7 @@ from apps.providers.models import ProviderConfig
 
 from .models import MediaItem, ReleaseEvent, ReleaseScheduleSync, TrackingEntry
 from .release_dates import date_only_fields
+from .publication import set_publication
 from .release_types import ReleaseScheduleError
 from .releases import (
     ReleaseSyncResult,
@@ -22,6 +23,10 @@ from .releases import (
     sync_metadata_release_events,
     sync_tmdb_release_events,
 )
+
+
+def publication_date_metadata():
+    return set_publication({}, {"edition": {"published_at": {"value": "2027-09-03", "precision": "day", "basis": "reported"}}})
 
 
 class ReleaseCalendarTests(TestCase):
@@ -65,7 +70,7 @@ class ReleaseCalendarTests(TestCase):
                 title=f"Calendar Book {index}",
                 primary_provider="open-library",
                 primary_provider_id=f"/works/OL{index}W",
-                metadata={"normalized": {"release_date": "2027-09-03"}},
+                metadata=publication_date_metadata(),
             )
             TrackingEntry.objects.create(
                 user=self.user,
@@ -551,7 +556,7 @@ class ReleaseCalendarTests(TestCase):
             title="Calendar Book",
             primary_provider="open-library",
             primary_provider_id="/works/OL1W",
-            metadata={"normalized": {"release_date": "2027-09-03"}},
+            metadata=publication_date_metadata(),
         )
         TrackingEntry.objects.create(
             user=self.user,
@@ -575,7 +580,7 @@ class ReleaseCalendarTests(TestCase):
                 title=f"Unsupported {media_type}",
                 primary_provider="metadata-provider",
                 primary_provider_id=f"{media_type}-1",
-                metadata={"normalized": {"release_date": "2027-09-03"}},
+                metadata=publication_date_metadata(),
             )
             TrackingEntry.objects.create(
                 user=self.user,
@@ -823,7 +828,7 @@ class SharedScheduleRefreshTests(TestCase):
         state = ReleaseScheduleSync.objects.create(media=self.media, source="anilist", refreshed_at=previous)
         book = MediaItem.objects.create(
             title="Book", media_type=MediaItem.MediaType.BOOK, primary_provider="open-library",
-            primary_provider_id="book", metadata={"normalized": {"release_date": "2027-09-03"}},
+            primary_provider_id="book", metadata=publication_date_metadata(),
         )
         TrackingEntry.objects.create(user=self.user, media=book, status=TrackingEntry.Status.PLANNED)
         with self.assertLogs("apps.media.releases", level="WARNING"):
@@ -856,7 +861,7 @@ class ScheduleRefreshLimitTests(TestCase):
         # A book with an exact date is refreshed from its own metadata, without a provider request.
         return self.track(
             MediaItem.MediaType.BOOK, title, "open-library", f"/works/{title}",
-            metadata={"normalized": {"release_date": "2027-09-03"}}, **kwargs,
+            metadata=publication_date_metadata(), **kwargs,
         )
 
     def movie(self, title, provider_id):

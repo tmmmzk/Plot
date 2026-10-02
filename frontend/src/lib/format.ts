@@ -1,4 +1,5 @@
 import type { UserPreferences } from "../types/preferences";
+import type { PublicationDate, PublicationQuantity } from "../types/media";
 
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
@@ -23,6 +24,14 @@ export function formatDateRange(startedOn: string | null, finishedOn: string | n
   if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
 }
 export function formatLooseDate(value: string, preferences: UserPreferences) { const parsed = calendarDate(value); return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences); }
+export function formatPublicationDate(value?: PublicationDate | null, preferences?: UserPreferences) {
+  if (!value) return "";
+  return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;
+}
+export function formatPublicationQuantity(value?: PublicationQuantity | null) {
+  if (!value) return "";
+  return `${value.basis === "estimate" ? "약 " : ""}${value.value}${({ page: "쪽", chapter: "화", volume: "권" } as const)[value.unit]}`;
+}
 const languageNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames("ko", { type: "language", fallback: "none" }) : undefined;
 /** Korean name for a stored language code (two letters where one exists, see language_code in the backend). */
 export function formatLanguage(language: string) { const code = language.trim().toLowerCase(); if (!/^[a-z]{2,3}$/.test(code)) return language; try { return languageNames?.of(code) ?? language; } catch { return language; } }

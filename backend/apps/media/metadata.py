@@ -12,6 +12,8 @@ from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
 from apps.media.titles import ingest_titles, migrate_titles
+from apps.media.publication import ingest_publication, should_keep_selected_edition
+from apps.providers.publication import PUBLICATION_TYPES
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
@@ -59,6 +61,10 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
     original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
     metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
+    release_year, metadata = ingest_publication(
+        metadata, media.primary_provider, media.media_type, detail, media.primary_provider_id,
+        release_year=media.release_year,
+    )
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     accepted_detail = dict(detail)
     if not credits_valid:
@@ -68,12 +74,11 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if media.primary_provider == "open-library":
         previous_edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         next_edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
-        if previous_edition.get("key") and previous_edition.get("key") != next_edition.get("key"):
-            # Refreshing a Work must not silently switch an existing record's edition.
+        if should_keep_selected_edition(media.primary_provider, previous_edition.get("key"), next_edition.get("key")):
             merged_raw["_edition"] = previous_edition
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()
-    if metadata.get("original_title_pending"):
+    if metadata.get("original_title_pending") or metadata.get("publication_pending"):
         # A partial/malformed title response must not trigger a fetch on every read or worker tick.
         metadata["detail_refresh_failed_at"] = metadata["detail_refreshed_at"]
         metadata["detail_refresh_failures"] = (first_int(metadata.get("detail_refresh_failures")) or 0) + 1
@@ -81,7 +86,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         metadata.pop("detail_refresh_failed_at", None)
         metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
-    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw, include_credits=False)
+    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw, include_credits=False, include_publication=False)
     metadata["normalized"] = normalized
 
     poster_url = ""
@@ -137,9 +142,10 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if original_title != media.original_title:
         media.original_title = original_title
         update_fields.append("original_title")
-    release_date = str(normalized.get("release_date") or "")
-    release_year = first_int(release_date[:4])
-    if release_year:
+    if media.media_type not in PUBLICATION_TYPES:
+        release_date = str(normalized.get("release_date") or "")
+        release_year = first_int(release_date[:4])
+    if (release_year is not None or media.media_type in PUBLICATION_TYPES) and media.release_year != release_year:
         media.release_year = release_year
         update_fields.append("release_year")
     media.metadata = metadata
