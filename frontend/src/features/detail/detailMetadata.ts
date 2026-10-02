@@ -1,4 +1,5 @@
 import type { MediaMetadata, Publication, SearchResult } from "../../types/media";
+import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { emptyMediaMetadata, getMediaTypeLabel, getSeasonLabel, mediaFormatLabels, mediaStatusLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
@@ -35,8 +36,8 @@ export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Parti
 export function mergeProviderRaw(searchRaw: Record<string, unknown>, detailRaw?: Record<string, unknown>) { return { ...searchRaw, ...(detailRaw ?? {}) }; }
 export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) { return getDetailRows({ ...metadata, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total }); }
 
-export function getDetailRows(item: MediaMetadata & { title?: string; provider: string; media_type: string; release_year: number | null; total: number | null; progress?: number; season_number?: number | null; season_title?: string }, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
-  const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.library_category || item.media_type)]];
+export function getDetailRows(item: MediaMetadata & { classification?: LibraryClassification; title?: string; provider: string; media_type: string; release_year: number | null; total: number | null; progress?: number; season_number?: number | null; season_title?: string }, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
+  const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
   if (["book", "manga", "comic"].includes(item.media_type)) {
     const publication = item.catalog.publication; const edition = publication?.edition;
     const rows: Array<[string, string]> = [

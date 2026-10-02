@@ -9,12 +9,13 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.media.contract import catalog_auth
-from apps.media.artwork_service import user_artwork_map
+from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.image_sources import public_image_payload
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
-from apps.media.media_summary import normalized_metadata
+from apps.media.media_summary import media_summary, normalized_metadata
 from apps.media.serializers import library_summary_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.tracking_contract import classification_payload, representative_seasons
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total
 
@@ -78,6 +79,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     media_items = [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
 
     artworks = user_artwork_map(user_id, entry_by_media)
+    seasons = representative_seasons(list(entry_by_media.values()))
     provider_names = dict(
         ProviderConfig.objects.filter(
             provider_key__in={media.primary_provider for media in media_items}
@@ -94,7 +96,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "subtitle": (entry.list_subtitle or "") if entry else str((media.metadata or {}).get("display_subtitle") or ""),
             "original_title": media.original_title or None,
             "media_type": media.media_type,
-            "library_category": media.library_category,
+            "classification": classification_payload(media, entry.library_category if entry else ""),
             "provider_key": media.primary_provider,
             "provider_name": provider_names.get(media.primary_provider, media.primary_provider),
             "provider_id": media.primary_provider_id,
@@ -106,11 +108,10 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "metadata": None,
         }
         if entry is not None:
-            summary = library_summary_payload(entry, artwork=artworks.get(media.id))
+            summary = library_summary_payload(entry, artwork=artworks.get(media.id), seasons=seasons)
             payload.update(
                 entry_id=entry.id,
                 title=summary["title"],
-                library_category=summary["library_category"],
                 poster_url=summary["poster_url"],
                 total=summary["total"],
             )
@@ -193,7 +194,7 @@ def _list_summary_payloads(user) -> list[dict]:
         if media is not None:
             entry = entry_by_media.get(media.id)
             automatic_cover_url = (
-                library_summary_payload(entry, artwork=artworks.get(media.id))["poster_url"]
+                _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
                 if entry is not None
                 else media_image_url(media.id, "poster", media.poster_url)
             )

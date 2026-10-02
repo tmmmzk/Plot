@@ -1,0 +1,191 @@
+"""Current record contracts preserve stored history, identity, and user boundaries."""
+
+import copy
+import json
+import uuid
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from apps.core.data_transfer import export_user_data, import_user_data
+
+from .contract import CATALOG_CONTRACT
+from .models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
+from .tracking_contract import representative_seasons, season_scope_map
+
+
+class TrackingContractTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="tracking-contract")
+        self.other = get_user_model().objects.create_user(username="other-tracking-contract")
+        self.client.force_login(self.user)
+        enrichment = patch("apps.media.api_routes.library.metadata.enrich_media_for_detail", return_value=False)
+        enrichment.start()
+        self.addCleanup(enrichment.stop)
+
+    def patch_entry(self, entry, values):
+        response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps(values), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def assert_classification(self, item, automatic, override, effective):
+        self.assertEqual(item["classification"], {"automatic": automatic, "override": override, "effective": effective})
+        self.assertNotIn("library_category", item)
+        self.assertNotIn("classification_basis", item)
+
+    def test_pin_current_automatic_category_then_return_to_auto_for_all_own_records(self):
+        media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", metadata={"raw": {"goodsType": "만화"}})
+        first = TrackingEntry.objects.create(user=self.user, media=media)
+        second = TrackingEntry.objects.create(user=self.user, media=media, playthrough=2)
+        other = TrackingEntry.objects.create(user=self.other, media=media)
+
+        pinned = self.patch_entry(first, {"library_category_override": "manga"})
+        self.assert_classification(pinned, "manga", "manga", "manga")
+        media.metadata = {"raw": {"goodsType": "도서"}}
+        media.save()
+        detail = self.client.get(f"/api/media/library/{second.id}").json()
+        self.assert_classification(detail, "book", "manga", "manga")
+        self.assertEqual((detail["media_type"], detail["progress_unit"]), ("book", "page"))
+
+        automatic = self.patch_entry(second, {"library_category_override": None})
+        self.assert_classification(automatic, "book", None, "book")
+        self.assertEqual(set(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), {""})
+        other.refresh_from_db()
+        self.assertEqual(other.library_category, "")
+
+    def test_new_playthrough_preserves_omitted_choice_and_can_explicitly_clear_it(self):
+        media = MediaItem.objects.create(title="Book", media_type="book")
+        first = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", repeats=7)
+        for payload, expected in [({}, "manga"), ({"library_category_override": None}, None)]:
+            response = self.client.post(f"/api/media/library/{first.id}/trackings", json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assert_classification(response.json(), "book", expected, expected or "book")
+        first.refresh_from_db()
+        self.assertEqual((first.library_category, first.playthrough, first.repeats), ("", 1, 7))
+
+    def test_summary_detail_list_and_anonymous_share_keep_native_identity_and_classification(self):
+        media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", metadata={"raw": {"goodsType": "만화"}})
+        entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="game", notes="private notes", score=9)
+        TrackingEntry.objects.create(user=self.other, media=media, library_category="movie")
+        media_list = MediaList.objects.create(user=self.user, title="List", share_token=uuid.uuid4())
+        MediaListItem.objects.create(media_list=media_list, media=media, position=0)
+        responses = [
+            self.client.get("/api/media/library").json()[0],
+            self.client.get(f"/api/media/library/{entry.id}").json(),
+            self.client.get(f"/api/media/lists/{media_list.id}").json()["items"][0],
+        ]
+        public = Client().get(f"/api/shared-lists/{media_list.share_token}")
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public["Cache-Control"], "no-store")
+        shared = public.json()["items"][0]
+        self.assertEqual(set(shared), {"title", "year", "media_type", "classification", "poster_url"})
+        for item in [*responses, shared]:
+            self.assert_classification(item, "manga", "game", "game")
+            self.assertEqual(item["media_type"], "book")
+        self.client.force_login(self.other)
+        self.assert_classification(self.client.get("/api/media/library").json()[0], "manga", "movie", "movie")
+
+    def test_catalog_only_list_and_share_have_no_user_override(self):
+        media = MediaItem.objects.create(title="TV", media_type="tv", primary_provider="tmdb", metadata={"raw": {"genres": [{"id": 16}]}})
+        media_list = MediaList.objects.create(user=self.user, title="List", share_token=uuid.uuid4())
+        MediaListItem.objects.create(media_list=media_list, media=media, position=0)
+        for item in [
+            self.client.get(f"/api/media/lists/{media_list.id}").json()["items"][0],
+            Client().get(f"/api/shared-lists/{media_list.share_token}").json()["items"][0],
+        ]:
+            self.assert_classification(item, "anime", None, "anime")
+            self.assertEqual(item["media_type"], "tv")
+
+    def test_parent_scope_names_its_own_linked_season_even_when_numbers_differ(self):
+        media = MediaItem.objects.create(title="Series", media_type="tv")
+        standalone = TrackingEntry.objects.create(user=self.user, media=media)
+        parent = TrackingEntry.objects.create(user=self.user, media=media, playthrough=3, repeats=8, progress=2, total=4)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, progress=2, total=4)
+        foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
+        TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
+        expected = {"kind": "season_summary", "entry_id": season.id, "season_number": 0, "playthrough": 2}
+        summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
+        detail = self.client.get(f"/api/media/library/{parent.id}").json()
+        trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
+        for item in [summary[parent.id], detail, trackings[parent.id]]:
+            self.assertEqual(item["tracking_scope"], expected)
+            self.assertEqual(item["playthrough"], 3)
+            self.assertNotIn("repeats", item)
+        self.assertEqual(summary[standalone.id]["tracking_scope"], {"kind": "work"})
+        self.assertEqual(summary[season.id]["tracking_scope"], {**expected, "kind": "season"})
+        self.assertNotIn(foreign_parent.id, summary)
+
+    def test_tv_summary_scopes_have_constant_queries_without_loading_metadata_json(self):
+        def create(number):
+            media = MediaItem.objects.create(title=f"Series {number}", media_type="tv")
+            parent = TrackingEntry.objects.create(user=self.user, media=media)
+            TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=number)
+        create(1)
+        with CaptureQueriesContext(connection) as one:
+            self.client.get("/api/media/library")
+        for number in range(2, 5):
+            create(number)
+        with CaptureQueriesContext(connection) as many:
+            response = self.client.get("/api/media/library")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(one), len(many))
+        self.assertFalse(any('"media_mediaitem"."metadata"' in query["sql"] for query in many.captured_queries))
+
+    def test_scope_helpers_ignore_a_season_linked_to_another_users_parent(self):
+        media = MediaItem.objects.create(title="Series", media_type="tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=media)
+        season = TrackingEntry.objects.create(user=self.other, media=media, parent_entry=parent, season_number=0)
+        self.assertEqual(representative_seasons([parent]), {})
+        self.assertEqual(season_scope_map([parent, season]), {})
+
+    def test_editing_tv_parent_keeps_distinct_legacy_counts_and_episode_history(self):
+        media = MediaItem.objects.create(title="Series", media_type="tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=media, repeats=8, progress=2, total=4, status="in_progress")
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, repeats=5, progress=2, total=4, status="in_progress")
+        watch = EpisodeWatch.objects.create(entry=season, episode_number=2, watched_at=timezone.now())
+        self.patch_entry(parent, {"score": 9, "repeats": 99, "playthrough": 99})
+        parent.refresh_from_db()
+        season.refresh_from_db()
+        self.assertEqual((parent.repeats, season.repeats, parent.playthrough, season.playthrough), (8, 5, 1, 1))
+        self.assertEqual((parent.score, season.score), (9, 9))
+        self.assertTrue(EpisodeWatch.objects.filter(pk=watch.pk, entry=season).exists())
+        self.assertFalse(TrackingEvent.objects.filter(entry__in=[parent, season], kind="repeats_changed").exists())
+
+    def test_backup_v1_v2_restore_both_legacy_counts_and_original_times_without_new_events(self):
+        media = MediaItem.objects.create(title="Series", media_type="tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=media, playthrough=3, repeats=8, library_category="anime")
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, library_category="anime")
+        original_time = timezone.now() - timedelta(days=30)
+        TrackingEntry.objects.filter(pk__in=[parent.id, season.id]).update(created_at=original_time, updated_at=original_time)
+        event_payload = {"field": "repeats", "from": 3, "to": 5, "playthrough": 2}
+        TrackingEvent.objects.create(entry=season, kind="repeats_changed", payload=event_payload)
+        document = export_user_data(self.user)
+        self.assertEqual({item["season_number"]: (item["playthrough"], item["repeats"]) for item in document["trackings"]}, {None: (3, 8), 0: (2, 5)})
+        for version in (1, 2):
+            restored = get_user_model().objects.create_user(username=f"restored-tracking-{version}")
+            backup = copy.deepcopy(document)
+            backup["version"] = version
+            for _ in range(2):
+                import_user_data(restored, backup, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+                exported = export_user_data(restored)["trackings"]
+                self.assertEqual(exported, document["trackings"])
+                self.assertEqual(TrackingEntry.objects.filter(user=restored).count(), 2)
+                self.assertEqual(TrackingEvent.objects.filter(entry__user=restored).count(), 1)
+
+    def test_old_header_is_rejected_before_read_or_input_validation(self):
+        bare = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT.rsplit(",", 1)[0])
+        bare.force_login(self.user)
+        for path, method, payload in [
+            ("/api/media/library", "get", None),
+            ("/api/media/timeline", "get", None),
+            ("/api/media/library", "post", {"library_category": "book"}),
+        ]:
+            response = getattr(bare, method)(path, json.dumps(payload), content_type="application/json") if payload is not None else getattr(bare, method)(path)
+            self.assertEqual(response.status_code, 409, response.content)
+            self.assertEqual(response.json()["code"], "contract_mismatch")
+        self.assertEqual(Client().get("/api/media/library").status_code, 401)

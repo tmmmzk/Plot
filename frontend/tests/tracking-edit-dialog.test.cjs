@@ -33,10 +33,9 @@ function loadDialog(library) {
 test('기록 창에서 점수만 바꿔 저장하면 API에 회차 값이 가지 않는다', async () => {
   const calls = [];
   const entry = {
-    id: 1, media_id: 1, title: '다시 본 영화', media_type: 'movie', library_category: 'movie',
+    id: 1, media_id: 1, title: '다시 본 영화', media_type: 'movie', classification: { automatic: 'movie', override: null, effective: 'movie' }, tracking_scope: { kind: 'work' },
     season_number: null, status: 'completed', progress: 1, total: 1, score: 9, progress_unit: 'item',
-    // The stored repeats differs from the playthrough the read-only 회차 field shows.
-    repeats: 3, playthrough: 1,
+    playthrough: 1,
     started_on: '2026-05-01', finished_on: '2026-05-02', started_on_unknown: false, finished_on_unknown: false, notes: '',
   };
   const { TrackingEditDialog } = loadDialog(async (id, patch) => {
@@ -60,7 +59,7 @@ test('기록 창에서 점수만 바꿔 저장하면 API에 회차 값이 가지
     assert.equal(calls[0].id, 1);
     assert.equal('repeats' in calls[0].patch, false);
     // The category it opened with is not the user's choice either, so it stays out as well.
-    assert.equal('library_category' in calls[0].patch, false);
+    assert.equal('library_category_override' in calls[0].patch, false);
     assert.equal(calls[0].patch.score, 9.5);
   } finally {
     await act(async () => renderer.unmount());
@@ -70,9 +69,9 @@ test('기록 창에서 점수만 바꿔 저장하면 API에 회차 값이 가지
 
 const preferences = { locale: 'ko-KR', set_finished_on_complete: true, set_started_on_progress: true };
 const recordedBook = {
-  id: 2, media_id: 2, title: '다시 읽은 책', media_type: 'book', library_category: 'book',
+  id: 2, media_id: 2, title: '다시 읽은 책', media_type: 'book', classification: { automatic: 'book', override: null, effective: 'book' }, tracking_scope: { kind: 'work' },
   season_number: null, status: 'completed', progress: 300, total: 300, score: null, progress_unit: 'page',
-  repeats: 1, playthrough: 1, started_on: null, finished_on: null, started_on_unknown: false, finished_on_unknown: false, notes: '',
+  playthrough: 1, started_on: null, finished_on: null, started_on_unknown: false, finished_on_unknown: false, notes: '',
 };
 
 async function renderAndSubmit(element, change) {
@@ -103,7 +102,7 @@ test('기록 창에서 카테고리를 바꿔 저장하면 바꾼 카테고리�
     chooseCategory('manga'),
   );
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].library_category, 'manga');
+  assert.equal(calls[0].library_category_override, 'manga');
 });
 
 test('기록을 추가할 때는 카테고리를 바꿨을 때만 보낸다', async () => {
@@ -120,12 +119,13 @@ test('기록을 추가할 때는 카테고리를 바꿨을 때만 보낸다', as
       chosen && chooseCategory(chosen),
     );
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].library_category, sent);
+    assert.equal(calls[0].library_category_override, sent);
+    assert.equal('repeats' in calls[0], false);
+    assert.equal('playthrough' in calls[0], false);
   }
 });
 
-test('라이브러리에 추가할 때는 창에 보인 카테고리를 그대로 보내고 비교는 서버에 맡긴다', async () => {
-  // Whether manga is this title's automatic category depends on metadata the server may already hold.
+test('자동 분류된 작품을 추가할 때는 지정 값 null을 보내 자동 분류를 따른다', async () => {
   const result = {
     provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류된 책', subtitle: '', year: 2026,
     poster_url: '', external_url: '', total: null, raw: {},
@@ -140,6 +140,47 @@ test('라이브러리에 추가할 때는 창에 보인 카테고리를 그대�
   });
   await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].library_category, 'manga');
+  assert.equal(calls[0].library_category_override, null);
+  assert.equal('library_category' in calls[0], false);
+  assert.equal('repeats' in calls[0], false);
+  assert.equal('playthrough' in calls[0], false);
   assert.equal(calls[0].title, '분류된 책');
+});
+
+test('같은 자동 분류를 직접 고정하거나 지정 분류를 자동으로 되돌리는 선택을 구분한다', async () => {
+  for (const [override, chosen, expected] of [[null, 'book', 'book'], ['book', '', null]]) {
+    const calls = [];
+    const entry = { ...recordedBook, classification: { automatic: 'book', override, effective: 'book' } };
+    const { TrackingEditDialog } = loadDialog(async (id, payload) => { calls.push(payload); return entry; });
+    await renderAndSubmit(
+      React.createElement(TrackingEditDialog, { entry, onClose() {}, onDeleted() {}, preferences }),
+      chooseCategory(chosen),
+    );
+    assert.equal(calls[0].library_category_override, expected);
+  }
+});
+
+test('분류 미상 검색 결과의 선택 탭은 사용자 지정으로 보내며 자동 값과 섞지 않는다', async () => {
+  const calls = [];
+  const { AddTrackingDialog } = loadDialog({ addToLibrary: async (payload) => { calls.push(payload); return recordedBook; } });
+  const result = { provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류 미상', raw: {}, metadata: { library_category: 'book' }, library_category: 'manga' };
+  await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
+  assert.equal(calls[0].library_category_override, 'manga');
+});
+
+test('TV 부모 편집창은 부모 번호와 다른 대표 시즌 회차를 보여주고 번호를 보내지 않는다', async () => {
+  const entry = { ...recordedBook, media_type: 'tv', progress_unit: 'episode', playthrough: 3,
+    classification: { automatic: 'tv', override: null, effective: 'tv' },
+    tracking_scope: { kind: 'season_summary', entry_id: 9, season_number: 0, playthrough: 2 } };
+  const calls = [];
+  const { TrackingEditDialog } = loadDialog(async (id, payload) => { calls.push(payload); return entry; });
+  await renderAndSubmit(
+    React.createElement(TrackingEditDialog, { entry, onClose() {}, onDeleted() {}, preferences }),
+    (root) => {
+      assert.equal(root.find((node) => node.type === 'input' && node.props.type === 'number' && node.props.readOnly).props.value, '2');
+      assert.equal(root.find((node) => node.type === 'input' && node.props.value === '시즌 0').props.readOnly, true);
+    },
+  );
+  assert.equal('playthrough' in calls[0], false);
+  assert.equal('repeats' in calls[0], false);
 });

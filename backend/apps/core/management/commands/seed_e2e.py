@@ -168,12 +168,14 @@ def seed_work(user, work: dict) -> None:
     for record in work["records"]:
         payload = TrackingEntryCreateIn(
             status=record["status"], progress=record.get("progress", 0), total=work.get("total"),
-            repeats=record.get("repeats", 1),
         )
         entry = create_tracking_entry(user, media, payload)
         sync_entry_total(entry)
         if seasons:
             create_initial_tv_season(entry, payload)
+        if "repeats" in record:
+            # Simulate an old stored count; current record inputs never write this archival value.
+            TrackingEntry.objects.filter(pk__in=[entry.pk, *entry.season_entries.values_list("pk", flat=True)]).update(repeats=record["repeats"])
     if "metadata" in work:
         seed_schedule(media, work.get("episodes", {}))
 

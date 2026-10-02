@@ -17,6 +17,7 @@ from apps.media.models import (
 )
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
+from apps.media.tracking_contract import classification_payload, representative_seasons, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
 from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
 from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata, national_library_creators
@@ -117,11 +118,13 @@ def next_release_payload_map(
     }
 
 
-def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
+def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict[int, dict] | None = None) -> dict:
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
     media_metadata = public_image_payload(source_metadata)
+    media_metadata.pop("library_category", None)
+    media_metadata.pop("classification_basis", None)
     artwork = _entry_artwork(entry, artwork)
     poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
         entry,
@@ -152,8 +155,8 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "progress": activity_value(entry.progress),
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
-        "repeats": max(entry.repeats, 1),
         "playthrough": entry.playthrough,
+        "tracking_scope": tracking_scope_payload(entry, representative_seasons([entry]) if seasons is None else seasons),
         "started_on": entry.started_on,
         "finished_on": entry.finished_on,
         "started_on_unknown": entry.started_on_unknown,
@@ -179,8 +182,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
         "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,
         **media_metadata,
-        "library_category": entry.library_category or media_metadata["library_category"],
-        "classification_basis": "user" if entry.library_category else media_metadata["classification_basis"],
+        "classification": classification_payload(media, entry.library_category),
     }
 
 
@@ -190,6 +192,7 @@ def library_summary_payload(
     artwork=_ARTWORK_UNSET,
     *,
     next_release: dict[str, Any] | None = None,
+    seasons: dict[int, dict] | None = None,
 ) -> dict[str, Any]:
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
@@ -209,8 +212,8 @@ def library_summary_payload(
         "progress": activity_value(entry.progress),
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
-        "repeats": max(entry.repeats, 1),
         "playthrough": entry.playthrough,
+        "tracking_scope": tracking_scope_payload(entry, representative_seasons([entry]) if seasons is None else seasons),
         "started_on": entry.started_on,
         "finished_on": entry.finished_on,
         "started_on_unknown": entry.started_on_unknown,
@@ -230,7 +233,7 @@ def library_summary_payload(
         "release_date": str(metadata.get("release_date") or ""),
         "next_release": next_release,
         "progress_unit": str(metadata.get("progress_unit") or "item"),
-        "library_category": entry.library_category or metadata.get("library_category") or media.media_type,
+        "classification": classification_payload(media, entry.library_category),
     }
 
 
@@ -244,12 +247,14 @@ def library_summary_payloads(user) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
     next_releases = next_release_payload_map(entries, summaries)
+    seasons = season_scope_map(entries)
     return [
         library_summary_payload(
             entry,
             summaries[entry.media_id],
             artworks.get(entry.media_id),
             next_release=next_releases.get(entry.id),
+            seasons=seasons,
         )
         for entry in entries
     ]

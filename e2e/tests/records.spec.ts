@@ -26,9 +26,10 @@ async function eventIds(api: PlotApi, entries: Entry[]) {
 test.describe("saving only a score keeps everything else", () => {
   test("an older book playthrough keeps its status, progress, and repeats", async ({ page, api }) => {
     await api.keepPlaythroughs(works.reread, 2);
-    const kept = { status: "completed", progress: 456, repeats: 3 };
+    const kept = { status: "completed", progress: 456 };
     const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { ...kept, score: null });
-    expect({ status: first.status, progress: first.progress, repeats: first.repeats }).toEqual(kept);
+    expect({ status: first.status, progress: first.progress }).toEqual(kept);
+    expect(await api.legacyRepeats(first)).toBe(3);
     const before = await eventIds(api, [first]);
 
     await page.goto(detailPath(first));
@@ -42,8 +43,9 @@ test.describe("saving only a score keeps everything else", () => {
     await expect(dialog).toBeHidden();
 
     const after = await api.entry(works.reread, { playthrough: 1 });
-    expect({ status: after.status, progress: after.progress, repeats: after.repeats, score: after.score })
+    expect({ status: after.status, progress: after.progress, score: after.score })
       .toEqual({ ...kept, score: 7 });
+    expect(await api.legacyRepeats(after)).toBe(3);
     // Nothing but the score shows up in the history either, such as a made-up repeats change.
     expect(await newEventFields(api, [first], before)).toEqual(["score"]);
   });
@@ -51,11 +53,12 @@ test.describe("saving only a score keeps everything else", () => {
   test("a TV record keeps its season's status and episodes", async ({ page, api }) => {
     await api.keepPlaythroughs(works.series, 1);
     // Set on the parent, the values go to its season and back, as a save from the screen does.
-    const kept = { status: "in_progress", progress: 2, repeats: 3 };
+    const kept = { status: "in_progress", progress: 2 };
     const parent = await api.resetEntry(await api.entry(works.series), { ...kept, score: null });
     const season = await api.entry(works.series, { season: 1 });
     for (const entry of [parent, season]) {
-      expect({ status: entry.status, progress: entry.progress, repeats: entry.repeats }).toEqual(kept);
+      expect({ status: entry.status, progress: entry.progress }).toEqual(kept);
+      expect(await api.legacyRepeats(entry)).toBe(3);
     }
     const before = await eventIds(api, [parent, season]);
 
@@ -71,8 +74,9 @@ test.describe("saving only a score keeps everything else", () => {
     // The score is saved on the season and mirrored to its parent, so each record has it and a score
     // change of its own, and nothing else.
     for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
-      expect({ status: saved.status, progress: saved.progress, repeats: saved.repeats, score: saved.score })
+      expect({ status: saved.status, progress: saved.progress, score: saved.score })
         .toEqual({ ...kept, score: 9 });
+      expect(await api.legacyRepeats(saved)).toBe(3);
       expect(await newEventFields(api, [original], before)).toEqual(["score"]);
     }
   });
@@ -176,8 +180,8 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
 });
 
 test("changing a record's category moves the work to that tab of the library already loaded", async ({ page, api }) => {
-  const entry = await api.resetEntry(await api.entry(works.reading), { library_category: "" });
-  expect(entry.library_category).toBe("book");
+  const entry = await api.resetEntry(await api.entry(works.reading), { library_category_override: null });
+  expect(entry.classification.effective).toBe("book");
   const tab = (name: string) => page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
   const listed = page.getByRole("main").getByRole("button", { name: new RegExp(`^${works.reading}`) });
 
@@ -191,7 +195,7 @@ test("changing a record's category moves the work to that tab of the library alr
   const saved = savedResponse(page, "PATCH");
   await dialog.getByRole("button", { name: "저장" }).click();
   // Only a changed category goes to the server, and this one was changed.
-  expect((await saved).request().postDataJSON()).toMatchObject({ library_category: "manga" });
+  expect((await saved).request().postDataJSON()).toMatchObject({ library_category_override: "manga" });
   await expect(dialog).toBeHidden();
 
   await tab("만화").click();

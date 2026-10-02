@@ -12,6 +12,7 @@ from apps.providers.normalization import clean_localized_title
 
 from .image_sources import custom_artwork_image_url, media_image_url, season_image_url
 from .media_summary import media_summary
+from .tracking_contract import classification_payload
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 
@@ -264,7 +265,7 @@ def _entry_summaries(user_id: int, candidates: list[ActivityCandidate]) -> dict[
                 else entry.media.title
             ),
             "media_type": entry.media.media_type,
-            "library_category": entry.library_category or metadata["library_category"],
+            "classification": classification_payload(entry.media, entry.library_category),
             "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url) or poster_url,
             "progress_unit": metadata["progress_unit"],
         }
@@ -288,7 +289,7 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
         "media_id": candidate.entry.media_id,
         "title": summary["title"],
         "media_type": summary["media_type"],
-        "library_category": summary["library_category"],
+        "classification": summary["classification"],
         "poster_url": summary["poster_url"],
         "playthrough": candidate.entry.playthrough,
         "season_number": candidate.entry.season_number,

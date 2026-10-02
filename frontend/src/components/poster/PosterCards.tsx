@@ -30,7 +30,6 @@ export function PosterShelf({
   onOpenDetail,
   preferences,
   quickProgress = false,
-  seasonTrackingsByMedia,
   showNextRelease = false,
   showDateMetadata = false,
   showStatusIcon = false,
@@ -45,7 +44,6 @@ export function PosterShelf({
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   quickProgress?: boolean;
-  seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
   showNextRelease?: boolean;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
@@ -70,11 +68,11 @@ export function PosterShelf({
       {!items.length && emptyLabel && <Notice>{emptyLabel}</Notice>}
       {!!items.length && (
         layout === "grid"
-          ? <PosterGrid items={items} preferences={preferences} seasonTrackingsByMedia={seasonTrackingsByMedia} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
+          ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
               <DragScrollRail className="posterRail" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
@@ -87,7 +85,6 @@ export function PosterGrid({
   items,
   onOpenDetail,
   preferences,
-  seasonTrackingsByMedia,
   showDateMetadata = true,
   showStatusIcon = true,
   showStatusSummary = true,
@@ -96,7 +93,6 @@ export function PosterGrid({
   items: LibrarySummary[];
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
-  seasonTrackingsByMedia?: Map<number, LibrarySummary[]>;
   showDateMetadata?: boolean;
   showStatusIcon?: boolean;
   showStatusSummary?: boolean;
@@ -110,7 +106,6 @@ export function PosterGrid({
           key={item.id}
           preferences={preferences}
           quickProgress={false}
-          seasonTrackings={seasonTrackingsByMedia?.get(item.media_id)}
           showDateMetadata={showDateMetadata}
           showStatusIcon={showStatusIcon}
           showStatusSummary={showStatusSummary}
@@ -150,7 +145,6 @@ export function PosterCard({
   onOpen,
   preferences,
   quickProgress,
-  seasonTrackings,
   showDateMetadata,
   showNextRelease = false,
   showStatusIcon,
@@ -161,7 +155,6 @@ export function PosterCard({
   onOpen: () => void;
   preferences: UserPreferences;
   quickProgress: boolean;
-  seasonTrackings?: LibrarySummary[];
   showDateMetadata: boolean;
   showNextRelease?: boolean;
   showStatusIcon: boolean;
@@ -188,16 +181,10 @@ export function PosterCard({
   const nextReleaseText = showNextRelease && item.next_release
     ? `에피소드 ${item.next_release.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
-  const lastSeason = seasonTrackings?.length ? seasonTrackings[seasonTrackings.length - 1] : undefined;
-  const currentSeason = seasonTrackings?.find((season) => season.status === "in_progress")
-    ?? seasonTrackings?.find((season) => season.status === "paused")
-    ?? seasonTrackings?.find((season) => season.status === "planned")
-    ?? lastSeason;
   return (
     <article className="posterCardSlot">
-      <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.media_type).slice(0, 2)} onOpen={onOpen}
+      <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${item.title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
-        badge={item.media_type === "tv" && item.season_number === null && currentSeason ? `시즌 ${currentSeason.season_number}` : undefined}
       >
           {nextReleaseText ? (
             <span className="posterStatusMetadata posterNextRelease">

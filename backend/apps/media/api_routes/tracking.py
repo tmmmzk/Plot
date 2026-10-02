@@ -38,6 +38,7 @@ from apps.media.tracking_schemas import (
 from apps.media.tracking_totals import sync_entry_total
 
 from . import router
+from apps.media.tracking_contract import season_scope_map
 
 
 @router.post("/library/{entry_id}/trackings", response=LibraryItemOut, auth=catalog_auth)
@@ -173,7 +174,8 @@ def media_trackings(request, media_id: int):
         .order_by("playthrough", "id")
     )
     artwork = user_artwork_map(request.user.id, [media_id]).get(media_id)
-    return [entry_payload(entry, artwork) for entry in entries]
+    seasons = season_scope_map(entries)
+    return [entry_payload(entry, artwork, seasons=seasons) for entry in entries]
 
 
 @router.get("/library/{entry_id}/events", response=list[TrackingEventOut], auth=django_auth)

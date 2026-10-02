@@ -1,6 +1,164 @@
 {
   "components": {
     "schemas": {
+      "AddLibraryItemIn": {
+        "properties": {
+          "external_url": {
+            "default": "",
+            "title": "External Url",
+            "type": "string"
+          },
+          "finished_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On"
+          },
+          "finished_on_unknown": {
+            "default": false,
+            "title": "Finished On Unknown",
+            "type": "boolean"
+          },
+          "library_category_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Category Override"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "poster_url": {
+            "default": "",
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "progress": {
+            "default": 0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_key": {
+            "title": "Provider Key",
+            "type": "string"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On"
+          },
+          "started_on_unknown": {
+            "default": false,
+            "title": "Started On Unknown",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "planned",
+            "title": "Status",
+            "type": "string"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "provider_key",
+          "provider_id",
+          "media_type",
+          "title"
+        ],
+        "title": "AddLibraryItemIn",
+        "type": "object"
+      },
       "CatalogCreditsOut": {
         "additionalProperties": false,
         "properties": {
@@ -742,6 +900,952 @@
         "title": "EntityRef",
         "type": "object"
       },
+      "LibraryClassificationOut": {
+        "properties": {
+          "automatic": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Automatic",
+            "type": "string"
+          },
+          "effective": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Effective",
+            "type": "string"
+          },
+          "override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override"
+          }
+        },
+        "required": [
+          "automatic",
+          "override",
+          "effective"
+        ],
+        "title": "LibraryClassificationOut",
+        "type": "object"
+      },
+      "LibraryItemOut": {
+        "properties": {
+          "artwork_point_color": {
+            "default": "",
+            "title": "Artwork Point Color",
+            "type": "string"
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "backdrop_focus_x": {
+            "default": 0.5,
+            "title": "Backdrop Focus X",
+            "type": "number"
+          },
+          "backdrop_focus_y": {
+            "default": 0.5,
+            "title": "Backdrop Focus Y",
+            "type": "number"
+          },
+          "backdrop_url": {
+            "title": "Backdrop Url",
+            "type": "string"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogOut"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/LibraryClassificationOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "default_backdrop_url": {
+            "default": "",
+            "title": "Default Backdrop Url",
+            "type": "string"
+          },
+          "default_poster_url": {
+            "default": "",
+            "title": "Default Poster Url",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "edition_title": {
+            "default": "",
+            "title": "Edition Title",
+            "type": "string"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "episode_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Count"
+          },
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "finished_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On"
+          },
+          "finished_on_unknown": {
+            "title": "Finished On Unknown",
+            "type": "boolean"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "has_custom_backdrop": {
+            "default": false,
+            "title": "Has Custom Backdrop",
+            "type": "boolean"
+          },
+          "has_custom_poster": {
+            "default": false,
+            "title": "Has Custom Poster",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "media_format": {
+            "title": "Media Format",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "media_status": {
+            "title": "Media Status",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "next_release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "parent_entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Entry Id"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "publishers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publishers",
+            "type": "array"
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "score_scale": {
+            "default": 10,
+            "title": "Score Scale",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          },
+          "season_poster_url": {
+            "title": "Season Poster Url",
+            "type": "string"
+          },
+          "season_title": {
+            "title": "Season Title",
+            "type": "string"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On"
+          },
+          "started_on_unknown": {
+            "title": "Started On Unknown",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "studios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Studios",
+            "type": "array"
+          },
+          "synced_season_count": {
+            "default": 0,
+            "title": "Synced Season Count",
+            "type": "integer"
+          },
+          "time_to_beat_completely_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Completely Hours"
+          },
+          "time_to_beat_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Count"
+          },
+          "time_to_beat_hastily_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Hastily Hours"
+          },
+          "time_to_beat_normally_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Beat Normally Hours"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "tracking_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkTrackingScopeOut"
+              },
+              {
+                "$ref": "#/components/schemas/SeasonTrackingScopeOut"
+              }
+            ],
+            "title": "Tracking Scope"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "tracking_scope",
+          "id",
+          "media_id",
+          "slug",
+          "title",
+          "original_title",
+          "media_type",
+          "status",
+          "progress",
+          "total",
+          "score",
+          "playthrough",
+          "started_on",
+          "finished_on",
+          "started_on_unknown",
+          "finished_on_unknown",
+          "notes",
+          "created_at",
+          "updated_at",
+          "release_year",
+          "poster_url",
+          "external_url",
+          "provider",
+          "provider_id",
+          "parent_entry_id",
+          "season_number",
+          "season_title",
+          "season_poster_url",
+          "description",
+          "backdrop_url",
+          "genres",
+          "media_format",
+          "media_status",
+          "source",
+          "studios",
+          "average_score",
+          "duration_minutes",
+          "season",
+          "season_year",
+          "catalog",
+          "release_date",
+          "end_date",
+          "creators",
+          "publishers",
+          "platforms",
+          "language",
+          "episode_count",
+          "time_to_beat_hastily_hours",
+          "time_to_beat_normally_hours",
+          "time_to_beat_completely_hours",
+          "time_to_beat_count",
+          "next_release",
+          "progress_unit"
+        ],
+        "title": "LibraryItemOut",
+        "type": "object"
+      },
+      "LibrarySummaryOut": {
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/LibraryClassificationOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "finished_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On"
+          },
+          "finished_on_unknown": {
+            "title": "Finished On Unknown",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "media_status": {
+            "title": "Media Status",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "next_release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent_entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Entry Id"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          },
+          "season_poster_url": {
+            "title": "Season Poster Url",
+            "type": "string"
+          },
+          "season_title": {
+            "title": "Season Title",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On"
+          },
+          "started_on_unknown": {
+            "title": "Started On Unknown",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "tracking_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkTrackingScopeOut"
+              },
+              {
+                "$ref": "#/components/schemas/SeasonTrackingScopeOut"
+              }
+            ],
+            "title": "Tracking Scope"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "tracking_scope",
+          "id",
+          "media_id",
+          "slug",
+          "title",
+          "media_type",
+          "status",
+          "progress",
+          "total",
+          "score",
+          "playthrough",
+          "started_on",
+          "finished_on",
+          "started_on_unknown",
+          "finished_on_unknown",
+          "created_at",
+          "updated_at",
+          "release_year",
+          "poster_url",
+          "provider",
+          "provider_id",
+          "parent_entry_id",
+          "season_number",
+          "season_title",
+          "season_poster_url",
+          "duration_minutes",
+          "media_status",
+          "release_date",
+          "progress_unit"
+        ],
+        "title": "LibrarySummaryOut",
+        "type": "object"
+      },
+      "MediaListItemOut": {
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/LibraryClassificationOut"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogMetadataOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_key": {
+            "title": "Provider Key",
+            "type": "string"
+          },
+          "provider_name": {
+            "title": "Provider Name",
+            "type": "string"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "media_id",
+          "entry_id",
+          "slug",
+          "title",
+          "subtitle",
+          "original_title",
+          "media_type",
+          "classification",
+          "provider_key",
+          "provider_name",
+          "provider_id",
+          "year",
+          "poster_url",
+          "external_url",
+          "total",
+          "raw",
+          "metadata"
+        ],
+        "title": "MediaListItemOut",
+        "type": "object"
+      },
+      "NextReleaseOut": {
+        "properties": {
+          "airs_at": {
+            "format": "date-time",
+            "title": "Airs At",
+            "type": "string"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "season_number",
+          "episode_number",
+          "precision",
+          "airs_at"
+        ],
+        "title": "NextReleaseOut",
+        "type": "object"
+      },
       "PerformanceCollectionOut": {
         "additionalProperties": false,
         "properties": {
@@ -1433,6 +2537,38 @@
         "title": "SearchResultOut",
         "type": "object"
       },
+      "SeasonTrackingScopeOut": {
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "season",
+              "season_summary"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "entry_id",
+          "season_number",
+          "playthrough"
+        ],
+        "title": "SeasonTrackingScopeOut",
+        "type": "object"
+      },
       "StructureItemOut": {
         "properties": {
           "description": {
@@ -1509,12 +2645,368 @@
         ],
         "title": "StructureItemOut",
         "type": "object"
+      },
+      "TimelineRecordOut": {
+        "properties": {
+          "activity_key": {
+            "title": "Activity Key",
+            "type": "string"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/LibraryClassificationOut"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "integer"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "episode_title": {
+            "title": "Episode Title",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "activity_key",
+          "kind",
+          "entry_id",
+          "media_id",
+          "title",
+          "media_type",
+          "classification",
+          "poster_url",
+          "playthrough",
+          "season_number",
+          "episode_number",
+          "episode_title",
+          "progress_unit",
+          "payload",
+          "occurred_on",
+          "occurred_at"
+        ],
+        "title": "TimelineRecordOut",
+        "type": "object"
+      },
+      "TrackingEntryCreateIn": {
+        "properties": {
+          "finished_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On"
+          },
+          "finished_on_unknown": {
+            "default": false,
+            "title": "Finished On Unknown",
+            "type": "boolean"
+          },
+          "library_category_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Category Override"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "progress": {
+            "default": 0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On"
+          },
+          "started_on_unknown": {
+            "default": false,
+            "title": "Started On Unknown",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "planned",
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "title": "TrackingEntryCreateIn",
+        "type": "object"
+      },
+      "TrackingEntryPatchIn": {
+        "properties": {
+          "finished_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On"
+          },
+          "finished_on_unknown": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished On Unknown"
+          },
+          "library_category_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Category Override"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On"
+          },
+          "started_on_unknown": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started On Unknown"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "title": "TrackingEntryPatchIn",
+        "type": "object"
+      },
+      "WorkTrackingScopeOut": {
+        "properties": {
+          "kind": {
+            "const": "work",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WorkTrackingScopeOut",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-1"
+    "version": "credits-1,titles-1,publication-1,tracking-1"
   },
   "openapi": "3.1.0",
   "paths": {}
