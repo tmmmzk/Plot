@@ -459,12 +459,14 @@ class SmartListMediaConditionTests(TestCase):
         })
 
     def add(self, provider, provider_id, media_type, raw):
+        year, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, provider_id, release_year=None)
         media = MediaItem.objects.create(
             media_type=media_type,
             title=f"{provider} title",
             primary_provider=provider,
             primary_provider_id=provider_id,
-            metadata=ingest_publication({"raw": raw}, provider, media_type, raw, provider_id),
+            metadata=metadata,
+            release_year=year,
         )
         TrackingEntry.objects.create(user=self.user, media=media)
         return media

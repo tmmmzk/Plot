@@ -12,8 +12,8 @@ from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
 from apps.media.titles import ingest_titles, migrate_titles
-from apps.media.publication import ingest_publication, should_keep_selected_edition, stored_publication
-from apps.providers.publication import PUBLICATION_TYPES, publication_year
+from apps.media.publication import ingest_publication, should_keep_selected_edition
+from apps.providers.publication import PUBLICATION_TYPES
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
@@ -61,7 +61,10 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
     original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
     metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
-    metadata = ingest_publication(metadata, media.primary_provider, media.media_type, detail, media.primary_provider_id)
+    release_year, metadata = ingest_publication(
+        metadata, media.primary_provider, media.media_type, detail, media.primary_provider_id,
+        release_year=media.release_year,
+    )
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     accepted_detail = dict(detail)
     if not credits_valid:
@@ -139,8 +142,9 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if original_title != media.original_title:
         media.original_title = original_title
         update_fields.append("original_title")
-    release_date = str(normalized.get("release_date") or "")
-    release_year = publication_year(stored_publication(metadata)) if media.media_type in PUBLICATION_TYPES else first_int(release_date[:4])
+    if media.media_type not in PUBLICATION_TYPES:
+        release_date = str(normalized.get("release_date") or "")
+        release_year = first_int(release_date[:4])
     if (release_year is not None or media.media_type in PUBLICATION_TYPES) and media.release_year != release_year:
         media.release_year = release_year
         update_fields.append("release_year")

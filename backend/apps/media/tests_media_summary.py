@@ -140,7 +140,7 @@ class MediaSummarySampleTests(SimpleTestCase):
                 # Never refreshed, so details are due right away unless the provider has none to fetch.
                 due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
                 expected = {**values, "detail_refresh_due_at": due}
-                metadata = ingest_publication({"raw": raw}, provider, media_type, raw)
+                _, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, release_year=None)
                 self.assertEqual(derived_values(provider, media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):

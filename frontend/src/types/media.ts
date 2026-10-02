@@ -34,7 +34,7 @@ export type SearchResult = {
   provider_id: string; media_type: MediaType; title: string; subtitle: string; year: number | null;
   poster_url: string; external_url: string; total: number | null; raw: Record<string, unknown>; metadata: MediaMetadata;
 } & TitleFields;
-export type CatalogDetail = { raw: Record<string, unknown>; metadata: MediaMetadata; artwork_point_color: string } & TitleFields;
+export type CatalogDetail = { year?: number | null; raw: Record<string, unknown>; metadata: MediaMetadata; artwork_point_color: string } & TitleFields;
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };

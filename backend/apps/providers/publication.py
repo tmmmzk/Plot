@@ -233,8 +233,19 @@ def publication_projection(value: dict | None) -> dict:
     }
 
 
-def publication_year(value: dict | None) -> int | None:
-    if not value:
+def publication_year_patch(value: dict | None, accepted_patch: dict | None):
+    """Project a year update without confusing absent evidence with an explicit clear.
+
+    A number replaces the summary year, None clears it, and MISSING retains its
+    existing search/legacy fallback. Only accepted date fields can retire that
+    fallback; counts, identifiers and rejected edition changes cannot.
+    """
+    publication = value or {}
+    published = publication.get("first_published_at") or (publication.get("edition") or {}).get("published_at")
+    if published and published["precision"] != "text":
+        return int(published["value"][:4])
+    patch = accepted_patch or {}
+    edition = patch.get("edition", MISSING)
+    if "first_published_at" in patch or edition is None or (isinstance(edition, dict) and "published_at" in edition):
         return None
-    published = value.get("first_published_at") or (value.get("edition") or {}).get("published_at")
-    return int(published["value"][:4]) if published and published["precision"] != "text" else None
+    return MISSING

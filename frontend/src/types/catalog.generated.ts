@@ -22,6 +22,8 @@ export interface components {
             raw: {
                 [key: string]: unknown;
             };
+            /** Year */
+            year?: number | null;
         };
         /** CatalogMetadataOut */
         CatalogMetadataOut: {

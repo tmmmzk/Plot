@@ -44,6 +44,7 @@ export function getDetailRows(item: MediaMetadata & { title?: string; provider: 
       [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPublicationDate(publication?.first_published_at)],
       ["출간 종료", formatPublicationDate(publication?.last_published_at)],
       [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPublicationDate(edition?.published_at)],
+      ["출간 연도", !publication?.first_published_at && !edition?.published_at && item.release_year != null ? String(item.release_year) : ""],
       ["판본 제목", edition?.title && edition.title !== item.title ? edition.title : ""], ["판본 부제", edition?.subtitle ?? ""],
       ["출판사", edition?.publishers?.join(", ") ?? ""], ["언어", edition?.languages?.map(formatLanguage).join(", ") ?? ""],
       ["ISBN", edition?.isbns?.join(", ") ?? ""], ["페이지", formatPublicationQuantity(edition?.pages ?? publication?.estimated_pages)],

@@ -87,6 +87,7 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const metadata = mergeMediaMetadata(result.metadata, detail?.metadata, result.provider_key);
   const enrichedResult: SearchResult = {
     ...result,
+    year: detail?.year !== undefined ? detail.year : result.year,
     original_title: detail?.original_title ?? result.original_title,
     library_category: result.library_category || metadata.library_category,
     total: ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, metadata) : result.total,
@@ -97,6 +98,6 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const selectedOverview = isSeasonDetail ? seasonOverview(result.title, result.poster_url, metadata, season, selectedSeason) : undefined;
   const displayMetadata = selectedOverview?.metadata ?? metadata;
   const displayTitle = selectedOverview?.title ?? result.title;
-  const rows = getCatalogDetailRows(selectedOverview ? { ...result, year: selectedOverview.year, total: selectedOverview.total } : result, displayMetadata);
+  const rows = getCatalogDetailRows(selectedOverview ? { ...enrichedResult, year: selectedOverview.year, total: selectedOverview.total } : enrichedResult, displayMetadata);
   return { displayMetadata, displayTitle, enrichedResult, existing, isSeasonDetail, metadata, rows, season, selectedSeason };
 }

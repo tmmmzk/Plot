@@ -17,7 +17,7 @@ from apps.media.image_sources import (
 from apps.media.models import MediaExternalId, MediaItem
 from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
-from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES, publication_year
+from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import AddLibraryItemIn
@@ -127,6 +127,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         },
     )
     previous_total = provider_total(media) if not created and payload.media_type in PUBLICATION_TYPES else None
+    # The creation defaults seed a display/filter year. It is never promoted to
+    # a work or edition date, and subsequent adds cannot reseed a cleared year.
+    next_release_year = media.release_year
     existing_metadata = media.metadata or {}
     next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
@@ -155,7 +158,10 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
             if key in trusted_detail:
                 next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
-        next_metadata = ingest_publication(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {}, values["provider_id"])
+        next_release_year, next_metadata = ingest_publication(
+            next_metadata, payload.provider_key, payload.media_type, trusted_detail or {}, values["provider_id"],
+            release_year=next_release_year,
+        )
         if trusted_detail and payload.media_type in PUBLICATION_TYPES:
             previous_edition = (stored_publication(existing_metadata) or {}).get("edition") or {}
             accepted = dict(trusted_detail)
@@ -164,7 +170,10 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
                 accepted.pop("_edition", None)
             next_metadata["raw"] = {**next_metadata["raw"], **accepted}
     if next_metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION:
-        next_metadata = ingest_publication(next_metadata, payload.provider_key, payload.media_type, {}, values["provider_id"])
+        next_release_year, next_metadata = ingest_publication(
+            next_metadata, payload.provider_key, payload.media_type, {}, values["provider_id"],
+            release_year=next_release_year,
+        )
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
     update_fields: list[str] = []
@@ -178,9 +187,8 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         media.original_title = next_original_title
         update_fields.append("original_title")
     if payload.media_type in PUBLICATION_TYPES:
-        year = publication_year(stored_publication(next_metadata))
-        if media.release_year != year:
-            media.release_year = year
+        if media.release_year != next_release_year:
+            media.release_year = next_release_year
             update_fields.append("release_year")
     elif media.release_year is None and payload.year is not None:
         media.release_year = payload.year

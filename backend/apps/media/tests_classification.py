@@ -195,8 +195,9 @@ class ClassificationTests(TestCase):
     def test_refresh_does_not_replace_existing_open_library_edition(self):
         from .metadata import metadata_from_media, update_media_from_detail
         raw = {"_edition": {"key": "/books/OL1M", "number_of_pages": 207}}
+        year, metadata = ingest_publication({"raw": raw}, "open-library", "book", raw, release_year=None)
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="open-library", primary_provider_id="/works/OL1W",
-            metadata=ingest_publication({"raw": raw}, "open-library", "book", raw))
+            metadata=metadata, release_year=year)
         update_media_from_detail(media, {"_edition": {"key": "/books/OL2M", "number_of_pages": 300}})
         self.assertEqual(metadata_from_media(media)["page_count"], 207)
         self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")

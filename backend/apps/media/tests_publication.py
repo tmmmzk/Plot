@@ -20,6 +20,7 @@ from apps.media.library_service import upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, metadata_from_media, update_media_from_detail
 from apps.media.models import MediaFacet, MediaItem, MediaList, MediaStructureSnapshot, TrackingEntry, TrackingEvent
 from apps.media.publication import ingest_publication, migrate_publication, stored_publication
+from apps.media.serializers import catalog_result_payload
 from apps.media.smart_lists import smart_list_media_ids, smart_list_options
 from apps.media.structures import get_or_refresh_structure, structure_revision
 from apps.media.tracking_schemas import AddLibraryItemIn
@@ -56,12 +57,12 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertIs(publication_date({"year": 2024, "month": "5"}), MISSING)
 
     def test_missing_invalid_and_explicitly_empty_fields_have_different_updates(self):
-        metadata = ingest_publication({}, "open-library", "book", FIXTURE[0]["raw"])
+        _, metadata = ingest_publication({}, "open-library", "book", FIXTURE[0]["raw"], release_year=None)
         before = stored_publication(metadata)
         for detail in ({}, {"_edition": {"key": "/books/OL1M", "languages": "eng", "number_of_pages": "xiv, 200 p."}}, {"_edition": {"key": "/books/OL1M", "isbn_13": ["9788936434596"], "languages": [{"key": "/languages/invalid"}]}}):
-            updated = ingest_publication(metadata, "open-library", "book", detail)
+            _, updated = ingest_publication(metadata, "open-library", "book", detail, release_year=None)
             self.assertEqual(stored_publication(updated), before)
-        updated = ingest_publication(metadata, "open-library", "book", {"_edition": {"key": "/books/OL1M", "languages": [], "isbn_13": [], "isbn_10": [], "publishers": [], "number_of_pages": None, "physical_format": None, "publish_date": None}})
+        _, updated = ingest_publication(metadata, "open-library", "book", {"_edition": {"key": "/books/OL1M", "languages": [], "isbn_13": [], "isbn_10": [], "publishers": [], "number_of_pages": None, "physical_format": None, "publish_date": None}}, release_year=None)
         edition = stored_publication(updated)["edition"]
         self.assertEqual((edition["languages"], edition["isbns"], edition["publishers"]), ([], [], []))
         self.assertEqual((edition["pages"], edition["binding"], edition["published_at"]), (None, None, None))
@@ -76,7 +77,7 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertEqual(metadata["catalog"]["publication"]["subjects"], ["History"])
 
     def test_summary_publishers_do_not_share_the_canonical_publication_list(self):
-        stored = ingest_publication({}, "open-library", "book", FIXTURE[0]["raw"])
+        _, stored = ingest_publication({}, "open-library", "book", FIXTURE[0]["raw"], release_year=None)
         for metadata in (
             normalize_metadata("open-library", "book", FIXTURE[0]["raw"]),
             metadata_from_media(MediaItem(media_type="book", primary_provider="open-library", metadata=stored)),
@@ -91,7 +92,7 @@ class PublicationPolicyTests(SimpleTestCase):
             ("open-library", FIXTURE[0]["raw"], ("isbn_13", "isbn_10")),
             ("yes24", FIXTURE[2]["raw"], ("isbn13", "isbn10")),
         ):
-            metadata = ingest_publication({}, provider, "book", initial)
+            _, metadata = ingest_publication({}, provider, "book", initial, release_year=None)
             before = copy.deepcopy(metadata)
             for fields, expected in (
                 ({keys[1]: []}, [isbn13]),
@@ -103,7 +104,7 @@ class PublicationPolicyTests(SimpleTestCase):
             ):
                 with self.subTest(provider=provider, fields=fields):
                     detail = {"_edition": {"key": "/books/OL1M", **fields}} if provider == "open-library" else fields
-                    updated = ingest_publication(metadata, provider, "book", detail)
+                    _, updated = ingest_publication(metadata, provider, "book", detail, release_year=None)
                     self.assertEqual(stored_publication(updated)["edition"]["isbns"], expected)
             self.assertEqual(metadata, before)
 
@@ -118,10 +119,10 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertEqual(migrated["legacy"]["publication"]["normalized"]["edition_statement"], "128*188mm")
 
     def test_actual_publication_date_survives_a_partial_scheduled_date_response(self):
-        metadata = ingest_publication({}, "national-library-korea", "book", FIXTURE[4]["raw"])
-        updated = ingest_publication(metadata, "national-library-korea", "book", {"PUBLISH_PREDATE": "20270101"})
+        _, metadata = ingest_publication({}, "national-library-korea", "book", FIXTURE[4]["raw"], release_year=None)
+        _, updated = ingest_publication(metadata, "national-library-korea", "book", {"PUBLISH_PREDATE": "20270101"}, release_year=None)
         self.assertEqual(stored_publication(updated)["edition"]["published_at"], {"value": "2023-02", "precision": "month", "basis": "reported"})
-        changed = ingest_publication(updated, "national-library-korea", "book", {"REAL_PUBLISH_DATE": None, "PUBLISH_PREDATE": "20270101"})
+        _, changed = ingest_publication(updated, "national-library-korea", "book", {"REAL_PUBLISH_DATE": None, "PUBLISH_PREDATE": "20270101"}, release_year=None)
         self.assertEqual(stored_publication(changed)["edition"]["published_at"]["basis"], "scheduled")
 
     def test_old_normalized_facts_are_only_used_by_explicit_migration(self):
@@ -145,6 +146,58 @@ class PublicationPolicyTests(SimpleTestCase):
                     self.assertEqual(migrate_publication(provider, kind, "1", year, metadata), (year, metadata, "current"))
         year, _, _ = migrate_publication("open-library", "book", "/works/OL1W", 1999, {"raw": FIXTURE[0]["raw"]})
         self.assertEqual(year, 1951)
+
+    def test_year_projection_distinguishes_omitted_invalid_replaced_and_cleared_dates(self):
+        for provider, media_type, date_key, detail in (
+            ("yes24", "book", "publishDate", {"pages": 200}),
+            ("anilist", "manga", "startDate", {"chapters": 20}),
+            ("open-library", "book", "first_publish_date", {"subjects": ["History"]}),
+        ):
+            year, metadata, _ = migrate_publication(provider, media_type, "1", 1999, {})
+            for fields, expected in (
+                ({}, 1999),
+                ({date_key: []}, 1999),
+                ({date_key: "2005-06"}, 2005),
+                ({date_key: "circa 2005"}, None),
+                ({date_key: None}, None),
+            ):
+                with self.subTest(provider=provider, fields=fields):
+                    actual, updated = ingest_publication(metadata, provider, media_type, {**detail, **fields}, "1", release_year=year)
+                    self.assertEqual(actual, expected)
+                    # A subsequent partial response must not resurrect a cleared legacy year.
+                    repeated, _ = ingest_publication(updated, provider, media_type, detail, "1", release_year=actual)
+                    self.assertEqual(repeated, expected)
+
+    def test_year_projection_uses_only_accepted_edition_dates(self):
+        _, metadata = ingest_publication({}, "open-library", "book", {"_edition": {"key": "/books/OL1M"}}, release_year=None)
+        for edition in (None, {"key": "/books/OL2M", "publish_date": "2020"}):
+            with self.subTest(edition=edition):
+                year, _ = ingest_publication(metadata, "open-library", "book", {"_edition": edition}, release_year=1999)
+                self.assertEqual(year, 1999)
+        year, _ = ingest_publication(metadata, "open-library", "book", {"_edition": {"key": "/books/OL1M", "publish_date": None}}, release_year=1999)
+        self.assertIsNone(year)
+
+    def test_search_migration_and_ingestion_share_year_precedence(self):
+        for provider, kind, date_key in (
+            ("yes24", "book", "publishDate"),
+            ("kakao-books", "book", "datetime"),
+            ("national-library-korea", "book", "REAL_PUBLISH_DATE"),
+            ("open-library", "book", "first_publish_date"),
+            ("anilist", "manga", "startDate"),
+        ):
+            for raw, expected in (
+                ({}, 1999),
+                ({date_key: []}, 1999),
+                ({date_key: "2005-06"}, 2005),
+                ({date_key: "circa 2005"}, None),
+                ({date_key: None}, None),
+            ):
+                with self.subTest(provider=provider, raw=raw):
+                    result = ProviderSearchResult(provider, provider, "1", kind, "Title", year=1999, raw=raw)
+                    self.assertEqual(catalog_result_payload(result)["year"], expected)
+                    migrated, _, _ = migrate_publication(provider, kind, "1", 1999, {"raw": raw})
+                    ingested, _ = ingest_publication({}, provider, kind, raw, "1", release_year=1999)
+                    self.assertEqual((migrated, ingested), (expected, expected))
 
     def test_invalid_domain_units_isbns_languages_dates_and_versions_are_rejected(self):
         for value in ({"chapters": {"value": 1, "unit": "page", "basis": "reported"}}, {"edition": {"isbns": ["9788936434596"]}}, {"edition": {"languages": ["English"]}}, {"edition": {"published_at": {"value": "2024-02-30", "precision": "day"}}}):
@@ -278,6 +331,88 @@ class PublicationPersistenceTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["catalog"]["publication"], saved["catalog"]["publication"])
         self.assertEqual(response.json()["total"], saved["total"])
+
+    def test_migrated_year_survives_partial_refresh_and_add_until_date_is_cleared(self):
+        year, metadata, _ = migrate_publication("yes24", "book", "legacy-year", 1999, {"normalized": {"page_count": 100}})
+        media = MediaItem.objects.create(title="Legacy year", primary_provider="yes24", primary_provider_id="legacy-year", media_type="book", release_year=year, metadata=metadata)
+        update_media_from_detail(media, {"pages": 200})
+        media.refresh_from_db()
+        self.assertEqual(media.release_year, 1999)
+        self.add("yes24", {"pages": 300}, provider_id="legacy-year")
+        media.refresh_from_db()
+        self.assertEqual(media.release_year, 1999)
+        self.add("yes24", {"publishDate": None}, provider_id="legacy-year")
+        media.refresh_from_db()
+        self.assertIsNone(media.release_year)
+        update_media_from_detail(media, {"pages": 400})
+        media.refresh_from_db()
+        self.assertIsNone(media.release_year)
+
+    def test_date_clear_on_refresh_and_replacement_on_add_update_the_year(self):
+        saved = self.add("yes24", FIXTURE[2]["raw"])
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        self.assertIsNotNone(media.release_year)
+        update_media_from_detail(media, {"publishDate": None})
+        media.refresh_from_db()
+        self.assertIsNone(media.release_year)
+        self.add("yes24", {"publishDate": "2005-06"})
+        media.refresh_from_db()
+        self.assertEqual(media.release_year, 2005)
+
+    def test_search_year_survives_outage_and_cannot_resurrect_after_a_date_clear(self):
+        payload = {"provider_key": "yes24", "provider_id": "year-seed", "media_type": "book", "title": "Seed", "year": 1999}
+        with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
+            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        saved = response.json()
+        self.assertEqual(saved["release_year"], 1999)
+        self.assertIsNone(saved["catalog"]["publication"])
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        self.assertTrue(media.metadata["publication_pending"])
+
+        # Seeding a new item must not become permission to overwrite an existing year.
+        with patch("apps.media.library_service.fetch_provider_detail", return_value={"pages": 200}):
+            repeated = self.client.post("/api/media/library", json.dumps({**payload, "year": 2010}), content_type="application/json")
+        self.assertEqual(repeated.status_code, 200, repeated.content)
+        self.assertEqual(repeated.json()["release_year"], 1999)
+        media.refresh_from_db()
+        self.assertIsNone(stored_publication(media.metadata)["edition"]["published_at"])
+        backup = validate_backup_document(export_user_data(self.user))
+        self.assertEqual(backup.media[0]["release_year"], 1999)
+
+        update_media_from_detail(media, {"publishDate": "2005-06"})
+        media.refresh_from_db()
+        self.assertEqual(media.release_year, 2005)
+        update_media_from_detail(media, {"publishDate": None})
+        media.refresh_from_db()
+        self.assertIsNone(media.release_year)
+        with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
+            cleared = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(cleared.status_code, 200, cleared.content)
+        self.assertIsNone(cleared.json()["release_year"])
+        backup = validate_backup_document(export_user_data(self.user))
+        self.assertIsNone(backup.media[0]["release_year"])
+
+    def test_detail_year_distinguishes_no_evidence_from_an_explicit_clear(self):
+        query = {"provider_key": "yes24", "provider_id": "preview-year", "media_type": "book"}
+        for detail, expected in (({}, MISSING), ({"pages": 200}, MISSING), ({"publishDate": "2005"}, 2005), ({"publishDate": None}, None)):
+            with self.subTest(detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
+                response = self.client.get("/api/media/catalog/detail", query)
+                self.assertEqual(response.status_code, 200, response.content)
+                if expected is MISSING:
+                    self.assertNotIn("year", response.json())
+                else:
+                    self.assertEqual(response.json()["year"], expected)
+
+        year, metadata, _ = migrate_publication("yes24", "book", "preview-year", 1999, {})
+        media = MediaItem.objects.create(title="Legacy", primary_provider="yes24", primary_provider_id="preview-year", media_type="book", release_year=year, metadata=metadata)
+        for detail, expected in (({}, 1999), ({"pages": 200}, 1999), ({"publishDate": "2005"}, 2005), ({"publishDate": None}, None)):
+            with self.subTest(saved_detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
+                response = self.client.get("/api/media/catalog/detail", query)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["year"], expected)
+        media.refresh_from_db()
+        self.assertEqual(media.release_year, 1999)
 
     def test_backfilled_empty_book_fetches_publication_when_added(self):
         for case in FIXTURE:

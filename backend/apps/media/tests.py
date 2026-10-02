@@ -1024,7 +1024,7 @@ class MediaApiTests(TestCase):
         self.media.primary_provider = "yes24"
         self.media.primary_provider_id = "12345678"
         raw = {"isbn13": "9788936434595", "pages": 300}
-        self.media.metadata = ingest_publication({"raw": raw}, "yes24", "book", raw)
+        self.media.release_year, self.media.metadata = ingest_publication({"raw": raw}, "yes24", "book", raw, release_year=None)
         self.media.save()
         # A total that followed the provider moves with the refresh in the same response.
         self.entry.total = 300

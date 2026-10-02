@@ -28,7 +28,7 @@ from apps.providers.characters import CharacterDetailNotFound
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
-from apps.providers.publication import PUBLICATION_TYPES, publication_projection
+from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_projection, publication_year_patch
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
@@ -117,15 +117,23 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
             primary_provider=provider_key,
             primary_provider_id=provider_id[:120],
             media_type=media_type,
-        ).only("metadata").first()
+        ).only("metadata", "release_year").first()
     metadata = normalize_metadata(provider_key, media_type, raw, include_publication=saved is None)
+    year = MISSING
     if saved is not None:
         # Ingestion validates the merged value; do not parse a discarded preview first.
-        updated = ingest_publication(saved.metadata or {}, provider_key, media_type, raw, provider_id[:120])
+        year, updated = ingest_publication(
+            saved.metadata or {}, provider_key, media_type, raw, provider_id[:120],
+            release_year=saved.release_year,
+        )
         publication = updated["catalog"]["publication"]
         metadata["catalog"]["publication"] = publication
         metadata.update(publication_projection(publication))
+    elif media_type in PUBLICATION_TYPES:
+        publication = metadata["catalog"].get("publication")
+        year = publication_year_patch(publication, publication)
     return {
+        **({"year": year} if year is not MISSING else {}),
         "raw": raw,
         "original_title": original_title(provider_key, media_type, raw),
         "metadata": public_image_payload(metadata),

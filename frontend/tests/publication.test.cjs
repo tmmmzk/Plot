@@ -131,3 +131,26 @@ test('판본 행도 부분 날짜를 사용하며 출간 예정일은 실제 출
     catalog: catalog({ edition: { published_at: { value: '2027-01', precision: 'month', basis: 'scheduled' } } }) });
   assert.ok(rows.some(([label, value]) => label === '출간 예정' && value === '2027-01'));
 });
+
+test('출간 연도만 있는 검색 결과는 날짜로 승격하지 않고 상세의 명시적 연도 변경을 따른다', () => {
+  const result = { provider_key: 'yes24', provider_id: 'year-seed', media_type: 'book',
+    title: 'Year only', year: 1999, total: null, raw: {}, metadata: definitions.emptyMediaMetadata };
+  for (const [detailYear, expected] of [[undefined, 1999], [2005, 2005], [null, null]]) {
+    const model = models.createCatalogDetailModel({ library: [], result, detail: {
+      ...(detailYear === undefined ? {} : { year: detailYear }),
+      metadata: { catalog: catalog(null) }, raw: {},
+    } });
+    assert.equal(model.enrichedResult.year, expected);
+    const rows = Object.fromEntries(model.rows);
+    assert.equal(rows['출간 연도'], expected === null ? undefined : String(expected));
+    assert.equal(rows['최초 출간'], undefined);
+    assert.equal(rows['출간일'], undefined);
+  }
+  const publication = { edition: { published_at: { value: '2005-06', precision: 'month', basis: 'reported' } } };
+  const model = models.createCatalogDetailModel({ library: [], result, detail: {
+    year: 2005, metadata: { catalog: catalog(publication) }, raw: {},
+  } });
+  const rows = Object.fromEntries(model.rows);
+  assert.equal(rows['출간일'], '2005-06');
+  assert.equal(rows['출간 연도'], undefined);
+});

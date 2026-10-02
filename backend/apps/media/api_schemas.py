@@ -333,6 +333,8 @@ class DiscoverResponseOut(Schema):
 
 
 class CatalogDetailOut(Schema):
+    # Omitted means no year evidence; null explicitly replaces/clears a fallback.
+    year: int | None = None
     original_title: str | None
     raw: dict[str, Any]
     metadata: CatalogMetadataOut

@@ -43,6 +43,17 @@
             "additionalProperties": true,
             "title": "Raw",
             "type": "object"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
