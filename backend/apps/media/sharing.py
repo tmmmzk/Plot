@@ -8,6 +8,7 @@ from .image_sources import ImageCacheError, ImageSourceError
 from .image_storage import _get_custom_artwork, _get_persistent_image
 from .image_views import _not_found, _serve_image
 from .models import MediaList, TrackingEntry, UserMediaArtwork
+from .tracking_contract import classification_payload
 
 
 def shared_list(token):
@@ -51,7 +52,6 @@ def shared_list_detail(request, token):
     for membership in memberships:
         media = membership.media
         entry = entry_by_media.get(media.id)
-        media_type = (entry.library_category if entry else "") or media.library_category or media.media_type
         items.append(
             {
                 "title": (
@@ -60,7 +60,8 @@ def shared_list_detail(request, token):
                     else media.title
                 ),
                 "year": media.release_year,
-                "media_type": media_type,
+                "media_type": media.media_type,
+                "classification": classification_payload(media, entry.library_category if entry else ""),
                 "poster_url": (
                     f"{prefix}/{media.id}"
                     if media.poster_url or media.id in custom_poster_media_ids

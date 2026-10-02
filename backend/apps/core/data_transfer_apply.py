@@ -285,7 +285,6 @@ def import_user_data(
             parent.progress = entry.progress
             parent.total = entry.total
             parent.score = entry.score
-            parent.repeats = entry.repeats
             parent.started_on = entry.started_on
             parent.finished_on = entry.finished_on
             parent.started_on_unknown = entry.started_on_unknown
@@ -297,17 +296,16 @@ def import_user_data(
                     "progress",
                     "total",
                     "score",
-                    "repeats",
                     "started_on",
                     "finished_on",
                     "started_on_unknown",
                     "finished_on_unknown",
                     "notes",
-                    "updated_at",
                 ]
             )
         entry.parent_entry = parent
-        entry.save(update_fields=["parent_entry", "updated_at"])
+        # Restoring a relationship is not a new user edit; keep the backup's timestamps.
+        entry.save(update_fields=["parent_entry"])
         claimed_parent_ids.add(parent.id)
 
     for raw_list in media_list_data:

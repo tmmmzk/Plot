@@ -37,7 +37,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
     const scoreCounts = new Map<string, number>();
     const increment = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (const item of library) {
-      const category = item.library_category || item.media_type;
+      const category = item.classification.effective;
       increment(mediaCounts, category);
       increment(statusCounts, item.status);
       increment(mediaStatusCounts, `${category}:${item.status}`);

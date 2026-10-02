@@ -6,7 +6,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { queryKeys } from "../../lib/queryKeys";
-import { dateTime } from "../../lib/format";
 import { getHomeSectionItems } from "../../lib/librarySelectors";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
@@ -24,34 +23,18 @@ export function HomeScreen({
   loading,
   onOpenDiscover,
   onOpenDetail,
-  preferences,
-  seasonLibrary
+  preferences
 }: {
   library: LibrarySummary[];
   loading: boolean;
   onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
-  seasonLibrary: LibrarySummary[];
 }) {
   const queryClient = useQueryClient();
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
-  const seasonTrackingsByMedia = useMemo(() => {
-    const latestBySeason = new Map<string, LibrarySummary>();
-    seasonLibrary.forEach((entry) => {
-      const key = `${entry.media_id}:${entry.season_number}`;
-      const current = latestBySeason.get(key);
-      if (!current || entry.playthrough > current.playthrough || (entry.playthrough === current.playthrough && dateTime(entry.updated_at) > dateTime(current.updated_at))) {
-        latestBySeason.set(key, entry);
-      }
-    });
-    const grouped = new Map<number, LibrarySummary[]>();
-    latestBySeason.forEach((entry) => grouped.set(entry.media_id, [...(grouped.get(entry.media_id) ?? []), entry]));
-    grouped.forEach((entries) => entries.sort((a, b) => (a.season_number ?? 0) - (b.season_number ?? 0)));
-    return grouped;
-  }, [seasonLibrary]);
   const sectionItems = useMemo(() => {
     const result = new Map<HomeSectionKey, LibrarySummary[]>();
 
@@ -106,7 +89,6 @@ export function HomeScreen({
           loading={false}
           preferences={preferences}
           quickProgress
-          seasonTrackingsByMedia={seasonTrackingsByMedia}
           showNextRelease={section.key === "in_progress" || section.key === "planned"}
           showStatusSummary={!(["in_progress", "planned", "completed"] as HomeSectionKey[]).includes(section.key)}
           title={getHomeSectionLabel(section.key)}

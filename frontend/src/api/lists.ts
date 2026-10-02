@@ -25,7 +25,7 @@ export function deleteMediaList(listId: number): Promise<{ ok: boolean }> { retu
 export function addLibraryMediaToList(listId: number, mediaId: number): Promise<MediaList> { return apiFetch(`/api/media/lists/${listId}/items/${mediaId}`, { method: "POST" }); }
 export function addCatalogMediaToList(listId: number, result: SearchResult): Promise<MediaList> {
   return apiFetch(`/api/media/lists/${listId}/items`, { method: "POST", body: JSON.stringify({
-    library_category: result.library_category ?? "", provider_key: result.provider_key, provider_id: result.provider_id,
+    provider_key: result.provider_key, provider_id: result.provider_id,
     media_type: result.media_type, title: result.title, subtitle: result.subtitle, year: result.year,
     poster_url: result.poster_url, external_url: result.external_url, total: result.total, raw: additionRaw(result.provider_key, result.raw)
   }) });

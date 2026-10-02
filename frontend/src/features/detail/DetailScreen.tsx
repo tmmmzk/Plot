@@ -131,7 +131,6 @@ export function DetailScreen({
     latest,
     seasonMetadataLoading,
     seasonOptions: tvSeasonOptions,
-    seasonTrackingByParent: tvSeasonTrackingByParent,
     visibleEvents,
     visibleRecords
   } = model;
@@ -222,7 +221,6 @@ export function DetailScreen({
             item={item}
             preferences={preferences}
             records={visibleRecords}
-            seasonTrackingByParent={tvSeasonTrackingByParent}
             onCreate={() => setCreatingRecord(true)}
             onEdit={openTrackingEditor}
             onOpenActivity={() => setActivityOpen(true)}

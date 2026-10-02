@@ -192,7 +192,7 @@ class MediaListApiTests(TestCase):
         payload = response.json()
         self.assertEqual(set(payload), {"title", "description", "shared_by", "items"})
         self.assertEqual(payload["shared_by"], self.user.username)
-        self.assertEqual(set(payload["items"][0]), {"title", "year", "media_type", "poster_url"})
+        self.assertEqual(set(payload["items"][0]), {"title", "year", "media_type", "classification", "poster_url"})
         poster = anonymous.get(payload["items"][0]["poster_url"])
         self.assertEqual(poster.status_code, 200)
         self.assertEqual(poster["Cache-Control"], "no-store")

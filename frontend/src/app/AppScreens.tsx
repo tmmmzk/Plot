@@ -68,7 +68,6 @@ export function AppScreens({
           library={model.library}
           loading={libraryLoading}
           preferences={preferences}
-          seasonLibrary={model.seasonEntries}
           onOpenDiscover={() => navigate({ kind: "discover", mediaType: "movie" })}
           onOpenDetail={onOpenDetail}
         />

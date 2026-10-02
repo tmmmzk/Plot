@@ -9,14 +9,15 @@ import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { LibraryItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 
-function RecordCardHeading({ entry, attachedSeason }: { entry: LibraryItem; attachedSeason?: LibraryItem }) {
+function RecordCardHeading({ entry }: { entry: LibraryItem }) {
   const status = getStatusLabel(entry.status);
-  if (attachedSeason?.season_number !== null && attachedSeason?.season_number !== undefined) {
+  const scope = entry.tracking_scope;
+  if (scope.kind === "season_summary") {
     return (
       <header className="recordCardSeasonHeading">
-        <span className="posterSeasonBadge">시즌 {attachedSeason.season_number}</span>
+        <span className="posterSeasonBadge">시즌 {scope.season_number}</span>
         <strong>
-          {status} · {attachedSeason.playthrough}회차
+          {status} · {scope.playthrough}회차
         </strong>
       </header>
     );
@@ -38,7 +39,6 @@ export function LibraryRecordsSection({
   item,
   preferences,
   records,
-  seasonTrackingByParent,
   onCreate,
   onEdit,
   onOpenActivity
@@ -49,7 +49,6 @@ export function LibraryRecordsSection({
   item: LibraryItem;
   preferences: UserPreferences;
   records: LibraryItem[];
-  seasonTrackingByParent: ReadonlyMap<number, LibraryItem>;
   onCreate: () => void;
   onEdit: (entry: LibraryItem) => void;
   onOpenActivity: () => void;
@@ -122,7 +121,7 @@ export function LibraryRecordsSection({
                 onClick={() => onEdit(entry)}
                 type="button"
               />
-              <RecordCardHeading entry={entry} attachedSeason={seasonTrackingByParent.get(entry.id)} />
+              <RecordCardHeading entry={entry} />
               <span>
                 <FontAwesomeIcon icon={faCalendarDays} />
                 {formatDateRange(

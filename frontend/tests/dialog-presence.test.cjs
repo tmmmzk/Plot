@@ -451,7 +451,7 @@ test('기존 표지 위치를 옮기는 중에 닫으면 저장하지 않은 표
 test('기록 폼의 변경 여부는 저장될 값으로 비교한다', () => {
   const { trackingDraftChanged } = loadSource('src/features/tracking/TrackingDialogs.tsx', {}, { react: React, 'react/jsx-runtime': jsxRuntime });
   const draft = {
-    libraryCategory: 'anime', status: 'in_progress', progress: '3', total: '12', score: '7', repeats: '1',
+    libraryCategory: 'anime', status: 'in_progress', progress: '3', total: '12', score: '7', playthrough: '1', automaticCategory: 'anime',
     startedOn: '2026-09-01', finishedOn: '', startedOnUnknown: false, finishedOnUnknown: false, notes: ''
   };
   assert.equal(trackingDraftChanged(draft, { ...draft }), false);

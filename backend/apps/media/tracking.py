@@ -32,7 +32,6 @@ from .tracking_schemas import (
 
 from .tracking_state import (
     MAX_PROGRESS,
-    MAX_REPEATS,
     apply_status_invariants,
     first_int,
     normalize_notes,
@@ -73,7 +72,6 @@ TV_PARENT_MIRRORED_FIELDS = (
     "progress",
     "total",
     "score",
-    "repeats",
     "started_on",
     "finished_on",
     "started_on_unknown",
@@ -274,10 +272,8 @@ def create_tracking_entry(
     # A media-row lock serializes playthrough allocation for every user/media pair.
     # The database uniqueness constraint remains the final invariant.
     media = MediaItem.objects.select_for_update().get(id=media.id)
-    category = payload.library_category
-    if category and category not in MediaItem.MediaType.values:
-        raise HttpError(400, "보관 분류가 올바르지 않습니다")
-    if not category:
+    category = payload.library_category_override or ""
+    if "library_category_override" not in payload.model_fields_set:
         category = TrackingEntry.objects.filter(user=user, media=media).exclude(library_category="").values_list("library_category", flat=True).first() or ""
     else:
         TrackingEntry.objects.filter(user=user, media=media).update(library_category=category)
@@ -308,7 +304,6 @@ def create_tracking_entry(
         progress=progress,
         total=total,
         score=normalize_score(payload.score),
-        repeats=min(max(payload.repeats, 1), MAX_REPEATS),
         started_on=started_on,
         finished_on=finished_on,
         started_on_unknown=started_on_unknown,
@@ -867,15 +862,13 @@ def _update_library_item(
             entry = attached_season
     before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
-    if "library_category" in payload_data:
-        category = payload_data["library_category"]
-        if category not in ["", *MediaItem.MediaType.values]:
-            raise HttpError(400, "보관 분류가 올바르지 않습니다")
+    if "library_category_override" in payload_data:
+        category = payload_data["library_category_override"] or ""
         # Category belongs to this user's title, including all seasons/playthroughs.
         TrackingEntry.objects.filter(user=user, media=entry.media).update(library_category=category)
         entry.library_category = category
         requested_entry.library_category = category
-    for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
+    for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise HttpError(400, f"{field} cannot be null")
     previous_status = entry.status
@@ -887,8 +880,6 @@ def _update_library_item(
         entry.total = normalize_total(payload_data["total"])
     if "score" in payload_data:
         entry.score = normalize_score(payload_data["score"])
-    if "repeats" in payload_data:
-        entry.repeats = min(max(payload_data["repeats"], 1), MAX_REPEATS)
     if "started_on" in payload_data:
         entry.started_on = payload_data["started_on"]
         if entry.started_on is not None:

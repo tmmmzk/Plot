@@ -76,7 +76,7 @@ export function AddListItemsDialog({
               {filteredLibrary.map((item) => <MediaPickerItem
                 added={currentMediaIds.has(item.media_id)}
                 key={item.media_id}
-                meta={[item.release_year, getMediaTypeLabel(item.library_category || item.media_type)].filter(Boolean).join(" · ")}
+                meta={[item.release_year, getMediaTypeLabel(item.classification.effective)].filter(Boolean).join(" · ")}
                 pending={pendingKey === `media:${item.media_id}`}
                 disabled={!!pendingKey}
                 posterUrl={item.poster_url}
@@ -136,8 +136,8 @@ function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.media_id, disabled: pending });
   return (
     <article ref={setNodeRef} className={`posterCardSlot listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
-      <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.library_category || item.media_type)} posterUrl={item.poster_url} title={item.title} />
-      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.library_category || item.media_type), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
+      <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.poster_url} title={item.title} />
+      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
       <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className="listManagePosterDrag" disabled={pending} title="드래그하여 순서 변경" type="button" />
       <IconButton className="listManageRemove" disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
     </article>

@@ -23,6 +23,12 @@ const { createCatalogDetailModel, createLibraryDetailModel } = loadSource('src/f
 });
 const titleFixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_titles.fixture.json'), 'utf8'));
 
+test('상세 카테고리는 사용자 최종 분류를 표시하고 자동 분류가 없는 카탈로그는 원래 유형을 표시한다', () => {
+  const item = { ...definitions.emptyMediaMetadata, provider: 'yes24', media_type: 'book', release_year: null, total: null, library_category: '' };
+  assert.deepEqual(Array.from(metadata.getDetailRows(item)[0]), ['카테고리', '도서']);
+  assert.deepEqual(Array.from(metadata.getDetailRows({ ...item, classification: { automatic: 'book', override: 'manga', effective: 'manga' } })[0]), ['카테고리', '만화']);
+});
+
 test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 부제는 그대로 보존한다', () => {
   for (const example of titleFixture) {
     const result = {
@@ -95,6 +101,28 @@ test('라이브러리 상세 표시 모델은 선택 시즌의 메타데이터�
   assert.equal(model.displayItem.poster_url, '/s2.jpg');
   assert.equal(model.latest.id, 2);
   assert.equal(model.visibleEvents.length, 1);
+});
+
+test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이 API 범위만으로 표시된다', () => {
+  const parent = entry({ playthrough: 3, status: 'in_progress', progress: 2, total: 4,
+    tracking_scope: { kind: 'season_summary', entry_id: 20, season_number: 0, playthrough: 2 } });
+  const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
+  const { LibraryRecordsSection } = loadSource('src/features/detail/LibraryRecordsSection.tsx', {}, {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    '../../components/scroll/DragScrollRail': { DragScrollRail: passthrough },
+    '../../components/ui': { IconButton: passthrough, Notice: passthrough, OverflowText: passthrough },
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
+    '../../lib/format': format, '../../lib/librarySelectors': selectors, '../../lib/mediaDefinitions': definitions
+  });
+  let renderer;
+  act(() => { renderer = create(React.createElement(LibraryRecordsSection, {
+    item: parent, records: [parent], preferences: definitions.defaultPreferences, isGame: false,
+    onCreate() {}, onEdit() {}, onOpenActivity() {}
+  })); });
+  const heading = renderer.root.findByType('header');
+  assert.deepEqual(heading.findByType('span').children, ['시즌 ', '0']);
+  assert.deepEqual(heading.findByType('strong').children, ['진행 중', ' · ', '2', '회차']);
+  act(() => { renderer.unmount(); });
 });
 
 test('카탈로그 표시 모델은 검색 초기 데이터와 상세 응답을 보존해 합친다', () => {
