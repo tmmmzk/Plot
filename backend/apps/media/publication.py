@@ -145,7 +145,8 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider):
             result["normalized"].pop(key, None)
-    return publication_year(value), result, "preserved" if snapshot["normalized"] else "converted"
+    year = publication_year(value)
+    return year if year is not None else release_year, result, "preserved" if snapshot["normalized"] else "converted"
 
 
 def restore_publication(metadata: dict, release_year: int | None) -> tuple[int | None, dict]:

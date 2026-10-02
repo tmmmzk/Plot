@@ -136,6 +136,16 @@ class PublicationPolicyTests(SimpleTestCase):
         self.assertIsNone(stored_publication(ol))
         self.assertEqual(ol["legacy"]["publication"]["normalized"]["page_count"], 321)
 
+    def test_migration_preserves_existing_year_without_a_convertible_date(self):
+        for provider, kind in (("yes24", "book"), ("kakao-books", "book"), ("open-library", "book"), ("anilist", "manga"), ("manual", "comic")):
+            for normalized in ({}, {"release_date": "", "page_count": None}, {"chapter_count": 12}, {"release_date": "unknown"}):
+                with self.subTest(provider=provider, normalized=normalized):
+                    year, metadata, _ = migrate_publication(provider, kind, "1", 1999, {"normalized": normalized})
+                    self.assertEqual(year, 1999)
+                    self.assertEqual(migrate_publication(provider, kind, "1", year, metadata), (year, metadata, "current"))
+        year, _, _ = migrate_publication("open-library", "book", "/works/OL1W", 1999, {"raw": FIXTURE[0]["raw"]})
+        self.assertEqual(year, 1951)
+
     def test_invalid_domain_units_isbns_languages_dates_and_versions_are_rejected(self):
         for value in ({"chapters": {"value": 1, "unit": "page", "basis": "reported"}}, {"edition": {"isbns": ["9788936434596"]}}, {"edition": {"languages": ["English"]}}, {"edition": {"published_at": {"value": "2024-02-30", "precision": "day"}}}):
             with self.subTest(value=value), self.assertRaises(ValidationError):
@@ -351,6 +361,21 @@ class PublicationPersistenceTests(TestCase):
             self.assertEqual(stored_publication(restored.metadata)["edition"]["pages"]["value"], 207)
             self.assertEqual(TrackingEntry.objects.get(user=other, media=restored).total, backup["trackings"][0]["total"])
 
+    def test_old_backup_conversion_and_export_preserve_year_only_publications(self):
+        for provider, kind in (("yes24", "book"), ("anilist", "manga"), ("manual", "comic")):
+            media = MediaItem.objects.create(title="Year only", media_type=kind, primary_provider=provider, primary_provider_id=f"year-only-{kind}", release_year=1999)
+            TrackingEntry.objects.create(user=self.user, media=media)
+        backup = export_user_data(self.user)
+        self.assertEqual([item["release_year"] for item in backup["media"]], [1999] * 3)
+        for version in (1, 2):
+            with self.subTest(version=version):
+                old = copy.deepcopy(backup)
+                old["version"] = version
+                for item in old["media"]:
+                    item["metadata"] = {"normalized": {"release_date": "", "chapter_count": 12}}
+                converted = validate_backup_document(old)
+                self.assertEqual([item["release_year"] for item in converted.media], [1999] * 3)
+
     def test_old_browser_contract_is_rejected(self):
         client = BareClient(); client.force_login(self.user)
         response = client.get("/api/media/search", {"query": "Book"}, HTTP_X_PLOT_CATALOG_CONTRACT="credits-1,titles-1")
@@ -405,6 +430,7 @@ class PublicationMigrationTests(TransactionTestCase):
         OldSnapshot = executor.loader.project_state([previous]).apps.get_model("media", "MediaStructureSnapshot")
         old_metadata = set_credits({"raw": FIXTURE[0]["raw"], "contract_versions": {"titles": 1}}, None)
         media = OldMedia.objects.create(title="Old", slug="old-publication", media_type="book", primary_provider="open-library", primary_provider_id="/works/OL1W", metadata=old_metadata, release_year=None, page_count=999, language="en", release_date="1991")
+        year_only = [OldMedia.objects.create(title=f"Year only {kind}", slug=f"year-only-{kind}", media_type=kind, primary_provider="manual", metadata={}, release_year=1999) for kind in ("book", "manga", "comic")]
         OldFacet.objects.create(media_id=media.pk, kind="publisher", key="Original facet")
         payload = {"kind": "editions", "items": [{"id": "/books/OL1M", "release_date": "1991-11"}, {"id": "/books/OL2M", "release_date": "circa 1984"}]}
         cached = OldSnapshot.objects.create(media_id=media.pk, payload=payload, revision="")
@@ -412,6 +438,7 @@ class PublicationMigrationTests(TransactionTestCase):
         try:
             executor = MigrationExecutor(connection); executor.migrate([current])
             migrated = MediaItem.objects.get(pk=media.pk)
+            self.assertEqual(list(MediaItem.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
             self.assertEqual((migrated.release_year, migrated.page_count), (1951, 320))
             self.assertEqual(set(migrated.facets.filter(kind="language").values_list("key", flat=True)), {"en", "fr"})
             with patch("apps.media.structures.fetch_provider_structure", side_effect=AssertionError("No external call")):
@@ -420,6 +447,7 @@ class PublicationMigrationTests(TransactionTestCase):
             self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).refreshed_at, cached.refreshed_at)
             executor = MigrationExecutor(connection); executor.migrate([previous])
             restored = MediaItem.objects.get(pk=media.pk)
+            self.assertEqual(list(MediaItem.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
             self.assertIsNone(restored.release_year)
             self.assertEqual((restored.updated_at, restored.metadata, restored.page_count, restored.release_date), before)
             self.assertEqual(list(restored.facets.values_list("kind", "key")), [("publisher", "Original facet")])
