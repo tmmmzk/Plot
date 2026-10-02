@@ -11,7 +11,11 @@ from apps.providers.publication_types import Publication
 
 PUBLICATION_TYPES = {"book", "manga", "comic"}
 PUBLICATION_PROVIDERS = {"open-library", "yes24", "kakao-books", "national-library-korea", "anilist"}
-PUBLICATION_FIELDS = ("release_date", "end_date", "language", "isbn", "isbn_identifiers", "publishers", "page_count", "chapter_count", "volume_count", "publication_format", "edition_statement", "volume_label", "series_title", "availability_status", "edition_id")
+PUBLICATION_FIELDS = (
+    "release_date", "end_date", "language", "isbn", "isbn_identifiers", "publishers",
+    "page_count", "chapter_count", "volume_count", "publication_format",
+    "edition_statement", "volume_label", "series_title", "availability_status", "edition_id",
+)
 MISSING = object()
 
 
@@ -63,7 +67,13 @@ def publication_date(value: Any, *, basis: str = "reported"):
     if iso:
         value = iso[1]
     # English month names are common in Open Library. No locale-dependent parser or guessed day.
-    months = {name.lower(): index for index, name in enumerate(("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"), 1)}
+    months = {
+        name.lower(): index
+        for index, name in enumerate((
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ), 1)
+    }
     named = re.fullmatch(r"([A-Za-z]+) (?:(\d{1,2}),? )?(\d{4})", value)
     if named and named[1].lower() in months:
         value = f"{named[3]}-{months[named[1].lower()]:02d}" + (f"-{int(named[2]):02d}" if named[2] else "")
@@ -138,73 +148,142 @@ def _put(target: dict, name: str, source: dict, key: str, convert=text):
             target[name] = value
 
 
-def publication_patch(provider: str, media_type: str, raw: dict, provider_id: str = "", *, previous_isbns: Sequence[str] = ()) -> dict | None:
+# These tables pair source fields with their converters. Provider-specific rules stay in the
+# conversion functions below, where their precedence can be read directly.
+_OPEN_LIBRARY_EDITION_FIELDS = (
+    ("id", "key", text),
+    ("title", "title", text),
+    ("subtitle", "subtitle", text),
+    ("published_at", "publish_date", publication_date),
+    ("languages", "languages", _languages),
+    ("publishers", "publishers", strings),
+    ("pages", "number_of_pages", lambda value: quantity(value, "page")),
+    ("statement", "edition_name", text),
+)
+_BOOKSELLER_EDITION_FIELDS = {
+    "yes24": (
+        ("title", "title", text),
+        ("published_at", "publishDate", publication_date),
+        ("publishers", "publisher", strings),
+        ("pages", "pages", lambda value: quantity(value, "page")),
+        ("availability", "itemStatus", text),
+        ("physical_description", "itemFormat", text),
+    ),
+    "kakao-books": (
+        ("title", "title", text),
+        ("published_at", "datetime", publication_date),
+        ("isbns", "isbn", _isbns),
+        ("publishers", "publisher", strings),
+        ("availability", "status", text),
+    ),
+    "national-library-korea": (
+        ("title", "TITLE", text),
+        ("isbns", "EA_ISBN", _isbns),
+        ("pages", "PAGE", lambda value: quantity(value, "page")),
+        ("publishers", "PUBLISHER", strings),
+        ("format", "FORM", text),
+        ("statement", "EDITION_STMT", text),
+        ("physical_description", "FORM_DETAIL", text),
+        ("volume_label", "VOL", text),
+        ("series_title", "SERIES_TITLE", text),
+    ),
+    "naver-books": (
+        ("title", "title", text),
+        ("published_at", "pubdate", publication_date),
+        ("isbns", "isbn", _isbns),
+        ("publishers", "publisher", strings),
+    ),
+}
+
+
+def _open_library_patch(raw: dict, previous_isbns: Sequence[str]) -> dict:
+    patch = {}
+    work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
+    if isinstance(work.get("key"), str) and re.fullmatch(r"/works/OL\d+W", work["key"]):
+        patch["work_id"] = work["key"]
+    date_key = "first_publish_date" if "first_publish_date" in work else "first_publish_year"
+    _put(patch, "first_published_at", work, date_key, publication_date)
+    subject_key = "subjects" if "subjects" in work else "subject"
+    _put(patch, "subjects", work, subject_key, strings)
+    _put(patch, "estimated_pages", raw, "number_of_pages_median", lambda value: quantity(value, "page", "estimate"))
+
+    record = raw.get("_edition")
+    if record is None and "_edition" in raw:
+        patch["edition"] = None
+    if not isinstance(record, dict) or not record:
+        return patch
+
+    edition = {}
+    for field, key, convert in _OPEN_LIBRARY_EDITION_FIELDS:
+        _put(edition, field, record, key, convert)
+    isbns = _isbn_fields(record, ("isbn_13", "isbn_10"), previous_isbns)
+    if isbns is not MISSING:
+        edition["isbns"] = isbns
+    _put(edition, "physical_description", record, "physical_format")
+    physical = text(record.get("physical_format"))
+    if "physical_format" in record and physical is not MISSING:
+        edition["binding"], edition["format"] = None, None
+    if isinstance(physical, str):
+        if physical.casefold() in {"paperback", "hardcover", "hardback", "mass market paperback", "양장", "양장본", "무선제본"}:
+            edition["binding"], edition["physical_description"] = physical, None
+        elif physical.casefold() in {"ebook", "e-book", "epub", "pdf"}:
+            edition["format"], edition["physical_description"] = "전자책", None
+    if edition:
+        patch["edition"] = edition
+    return patch
+
+
+def _bookseller_edition(provider: str, raw: dict, previous_isbns: Sequence[str]) -> dict:
+    edition = {}
+    for name, key, convert in _BOOKSELLER_EDITION_FIELDS[provider]:
+        _put(edition, name, raw, key, convert)
+    if provider == "yes24":
+        isbns = _isbn_fields(raw, ("isbn13", "isbn10"), previous_isbns)
+        if isbns is not MISSING:
+            edition["isbns"] = isbns
+        if "goodsType" in raw:
+            kind = text(raw["goodsType"])
+            if kind is not MISSING:
+                formats = {"eBook": "전자책", "도서": "종이책", "만화": "종이책"}
+                edition["format"] = formats.get(kind)
+        if isinstance(raw.get("goodsSortNm"), str) and raw["goodsSortNm"].startswith("eBook-"):
+            edition["format"] = "전자책"
+    elif provider == "national-library-korea":
+        if raw.get("REAL_PUBLISH_DATE"):
+            _put(edition, "published_at", raw, "REAL_PUBLISH_DATE", publication_date)
+        elif "PUBLISH_PREDATE" in raw:
+            _put(edition, "published_at", raw, "PUBLISH_PREDATE", lambda value: publication_date(value, basis="scheduled"))
+        else:
+            _put(edition, "published_at", raw, "REAL_PUBLISH_DATE", publication_date)
+    return edition
+
+
+def publication_patch(
+    provider: str,
+    media_type: str,
+    raw: dict,
+    provider_id: str = "",
+    *,
+    previous_isbns: Sequence[str] = (),
+) -> dict | None:
     if media_type not in PUBLICATION_TYPES:
         return None
-    patch, edition = {}, {}
     if provider == "open-library":
-        work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
-        if isinstance(work.get("key"), str) and re.fullmatch(r"/works/OL\d+W", work["key"]):
-            patch["work_id"] = work["key"]
-        date_key = "first_publish_date" if "first_publish_date" in work else "first_publish_year"
-        _put(patch, "first_published_at", work, date_key, publication_date)
-        subject_key = "subjects" if "subjects" in work else "subject"
-        _put(patch, "subjects", work, subject_key, strings)
-        _put(patch, "estimated_pages", raw, "number_of_pages_median", lambda value: quantity(value, "page", "estimate"))
-        record = raw.get("_edition")
-        if isinstance(record, dict) and record:
-            for field, key, convert in (("id", "key", text), ("title", "title", text), ("subtitle", "subtitle", text), ("published_at", "publish_date", publication_date), ("languages", "languages", _languages), ("publishers", "publishers", strings), ("pages", "number_of_pages", lambda value: quantity(value, "page")), ("statement", "edition_name", text)):
-                _put(edition, field, record, key, convert)
-            isbns = _isbn_fields(record, ("isbn_13", "isbn_10"), previous_isbns)
-            if isbns is not MISSING:
-                edition["isbns"] = isbns
-            _put(edition, "physical_description", record, "physical_format")
-            physical = text(record.get("physical_format"))
-            if "physical_format" in record and physical is not MISSING:
-                edition["binding"], edition["format"] = None, None
-            if isinstance(physical, str) and physical.casefold() in {"paperback", "hardcover", "hardback", "mass market paperback", "양장", "양장본", "무선제본"}:
-                edition["binding"], edition["physical_description"] = physical, None
-            elif isinstance(physical, str) and physical.casefold() in {"ebook", "e-book", "epub", "pdf"}:
-                edition["format"], edition["physical_description"] = "전자책", None
-        elif record is None and "_edition" in raw:
-            patch["edition"] = None
-    elif provider in {"yes24", "kakao-books", "national-library-korea", "naver-books"}:
-        mappings = {
-            "yes24": (("title", "title", text), ("published_at", "publishDate", publication_date), ("publishers", "publisher", strings), ("pages", "pages", lambda value: quantity(value, "page")), ("availability", "itemStatus", text), ("physical_description", "itemFormat", text)),
-            "kakao-books": (("title", "title", text), ("published_at", "datetime", publication_date), ("isbns", "isbn", _isbns), ("publishers", "publisher", strings), ("availability", "status", text)),
-            "national-library-korea": (("title", "TITLE", text), ("isbns", "EA_ISBN", _isbns), ("pages", "PAGE", lambda value: quantity(value, "page")), ("publishers", "PUBLISHER", strings), ("format", "FORM", text), ("statement", "EDITION_STMT", text), ("physical_description", "FORM_DETAIL", text), ("volume_label", "VOL", text), ("series_title", "SERIES_TITLE", text)),
-            "naver-books": (("title", "title", text), ("published_at", "pubdate", publication_date), ("isbns", "isbn", _isbns), ("publishers", "publisher", strings)),
-        }
-        for name, key, convert in mappings[provider]:
-            _put(edition, name, raw, key, convert)
-        if provider == "yes24":
-            isbns = _isbn_fields(raw, ("isbn13", "isbn10"), previous_isbns)
-            if isbns is not MISSING:
-                edition["isbns"] = isbns
-            if "goodsType" in raw:
-                kind = text(raw["goodsType"])
-                if kind is not MISSING:
-                    edition["format"] = "전자책" if kind == "eBook" else "종이책" if kind in {"도서", "만화"} else None
-            if isinstance(raw.get("goodsSortNm"), str) and raw["goodsSortNm"].startswith("eBook-"):
-                edition["format"] = "전자책"
-        elif provider == "national-library-korea":
-            if raw.get("REAL_PUBLISH_DATE"):
-                _put(edition, "published_at", raw, "REAL_PUBLISH_DATE", publication_date)
-            elif "PUBLISH_PREDATE" in raw:
-                _put(edition, "published_at", raw, "PUBLISH_PREDATE", lambda value: publication_date(value, basis="scheduled"))
-            else:
-                _put(edition, "published_at", raw, "REAL_PUBLISH_DATE", publication_date)
-    elif provider == "anilist":
+        return _open_library_patch(raw, previous_isbns)
+    if provider in _BOOKSELLER_EDITION_FIELDS:
+        edition = _bookseller_edition(provider, raw, previous_isbns)
+        if edition and provider_id:
+            edition["id"] = provider_id
+        return {"edition": edition} if edition else {}
+
+    patch = {}
+    if provider == "anilist":
         _put(patch, "first_published_at", raw, "startDate", publication_date)
         _put(patch, "last_published_at", raw, "endDate", publication_date)
         _put(patch, "chapters", raw, "chapters", lambda value: quantity(value, "chapter"))
         _put(patch, "volumes", raw, "volumes", lambda value: quantity(value, "volume"))
         if patch and provider_id:
             patch["work_id"] = provider_id
-    if edition:
-        if provider != "open-library" and provider_id:
-            edition["id"] = provider_id
-        patch["edition"] = edition
     return patch
 
 
