@@ -17,7 +17,7 @@ from apps.media.models import (
 )
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
-from apps.media.tracking_contract import classification_payload, representative_seasons, season_scope_map, tracking_scope_payload
+from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
 from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
 from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata, national_library_creators
@@ -156,7 +156,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
         "playthrough": entry.playthrough,
-        "tracking_scope": tracking_scope_payload(entry, representative_seasons([entry]) if seasons is None else seasons),
+        "tracking_scope": tracking_scope_payload(entry, seasons),
         "started_on": entry.started_on,
         "finished_on": entry.finished_on,
         "started_on_unknown": entry.started_on_unknown,
@@ -213,7 +213,7 @@ def library_summary_payload(
         "total": entry.total,
         "score": float(entry.score) if entry.score is not None else None,
         "playthrough": entry.playthrough,
-        "tracking_scope": tracking_scope_payload(entry, representative_seasons([entry]) if seasons is None else seasons),
+        "tracking_scope": tracking_scope_payload(entry, seasons),
         "started_on": entry.started_on,
         "finished_on": entry.finished_on,
         "started_on_unknown": entry.started_on_unknown,

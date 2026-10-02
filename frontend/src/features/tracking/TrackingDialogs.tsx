@@ -32,7 +32,7 @@ const statuses: Array<{ value: TrackingStatus; label: string }> = [
 ];
 
 type TrackingDraft = {
-  libraryCategory: LibraryClassification["override"] | "";
+  libraryCategory: LibraryClassification["effective"] | "";
   automaticCategory: string;
   status: TrackingStatus;
   progress: string;
@@ -49,21 +49,23 @@ type TrackingDraft = {
 function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
   const automaticCategory = entry?.classification.automatic || result?.metadata.library_category || result?.media_type || "book";
   const contextCategory = result?.library_category;
+  const isNew = createNew || !!result;
+  const playthrough = entry?.tracking_scope.kind === "season_summary"
+    ? entry.tracking_scope.playthrough
+    : entry?.playthrough ?? 1;
   return {
     libraryCategory: entry?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory as LibraryClassification["effective"] : ""),
     automaticCategory,
-    status: createNew || result ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
-    progress: createNew || result ? "0" : String(entry?.progress ?? 0),
+    status: isNew ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
+    progress: isNew ? "0" : String(entry?.progress ?? 0),
     total: String(result?.total ?? entry?.total ?? ""),
-    score: createNew || result || entry?.score === null ? "" : String(entry?.score ?? ""),
-    playthrough: createNew
-      ? String((entry?.playthrough ?? 0) + 1)
-      : String(entry?.tracking_scope.kind === "season_summary" ? entry.tracking_scope.playthrough : entry?.playthrough ?? 1),
-    startedOn: createNew || result ? "" : (entry?.started_on ?? ""),
-    finishedOn: createNew || result ? "" : (entry?.finished_on ?? ""),
-    startedOnUnknown: createNew || result ? false : (entry?.started_on_unknown ?? false),
-    finishedOnUnknown: createNew || result ? false : (entry?.finished_on_unknown ?? false),
-    notes: createNew || result ? "" : (entry?.notes ?? "")
+    score: isNew ? "" : String(entry?.score ?? ""),
+    playthrough: String(createNew ? (entry?.playthrough ?? 0) + 1 : playthrough),
+    startedOn: isNew ? "" : (entry?.started_on ?? ""),
+    finishedOn: isNew ? "" : (entry?.finished_on ?? ""),
+    startedOnUnknown: isNew ? false : (entry?.started_on_unknown ?? false),
+    finishedOnUnknown: isNew ? false : (entry?.finished_on_unknown ?? false),
+    notes: isNew ? "" : (entry?.notes ?? "")
   };
 }
 
@@ -85,8 +87,9 @@ function toPayload(draft: TrackingDraft): TrackingFields {
 
 /** Omission preserves the saved choice; null explicitly returns to automatic classification. */
 function savedFields(draft: TrackingDraft, unchanged: TrackingDraft["libraryCategory"]): TrackingFields {
-  const { library_category_override: _category, ...fields } = toPayload(draft);
-  return draft.libraryCategory === unchanged ? fields : { ...fields, library_category_override: draft.libraryCategory || null };
+  const fields = toPayload(draft);
+  if (draft.libraryCategory === unchanged) delete fields.library_category_override;
+  return fields;
 }
 
 /** Whether saving the draft would store something other than the form it opened with. */
@@ -165,8 +168,8 @@ export function TrackingEditDialog({
   };
   const mutation = useMutation({
     mutationFn: () => {
-      if (!createNew) return updateLibraryItem(entry.id, savedFields(form.draft, form.baseline.libraryCategory));
       const fields = savedFields(form.draft, form.baseline.libraryCategory);
+      if (!createNew) return updateLibraryItem(entry.id, fields);
       if (isTopTVCreation) {
         if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
         return createTVSeasonTracking(entry.id, seasonNumber, fields);
@@ -341,7 +344,7 @@ function TrackingForm({
     <form className="trackingForm" onSubmit={submit}>
         {seasonField}
         <FormField label="카테고리">{(controlId) =>
-          <select className="formControl" id={controlId} value={draft.libraryCategory ?? ""} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
+          <select className="formControl" id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
             <option value="">자동 ({getMediaTypeLabel(draft.automaticCategory)})</option>
             {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>

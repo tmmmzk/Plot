@@ -16,6 +16,8 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
         entry.id for entry in entries
         if entry.media.media_type == MediaItem.MediaType.TV and entry.season_number is None
     }
+    if not parents:
+        return {}
     return {
         season["parent_entry_id"]: season
         for season in TrackingEntry.objects.filter(
@@ -24,7 +26,7 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
             user_id=F("parent_entry__user_id"),
             media_id=F("parent_entry__media_id"),
         ).values("id", "parent_entry_id", "season_number", "playthrough")
-    } if parents else {}
+    }
 
 
 def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
@@ -37,10 +39,14 @@ def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
     }
 
 
-def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict]) -> dict:
+def tracking_scope_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict:
     if entry.season_number is not None:
         return {"kind": "season", "entry_id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
-    season = seasons.get(entry.id) if entry.media.media_type == MediaItem.MediaType.TV else None
+    if entry.media.media_type != MediaItem.MediaType.TV:
+        return {"kind": "work"}
+    if seasons is None:
+        seasons = representative_seasons([entry])
+    season = seasons.get(entry.id)
     if season is not None:
         return {"kind": "season_summary", "entry_id": season["id"], "season_number": season["season_number"], "playthrough": season["playthrough"]}
     return {"kind": "work"}

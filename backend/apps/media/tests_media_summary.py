@@ -358,6 +358,31 @@ class MediaSummaryQueryTests(TestCase):
         self.assert_skips_metadata(queries)
         self.assertTrue(response.json()[0]["cover_url"])
 
+    def test_list_detail_needs_no_extra_query_for_a_linked_tv_season(self):
+        media = MediaItem.objects.create(
+            title="시리즈 - Series", original_title="Series", media_type="movie", primary_provider="tmdb",
+            poster_url="https://image.tmdb.org/t/p/w780/series.jpg",
+        )
+        parent = TrackingEntry.objects.create(user=self.user, media=media, total=12)
+        media_list = MediaList.objects.create(user=self.user, title="Watchlist")
+        MediaListItem.objects.create(media_list=media_list, media=media, position=0)
+        before, movie_queries = self.captured_get(f"/api/media/lists/{media_list.id}")
+
+        media.media_type = "tv"
+        media.save()
+        TrackingEntry.objects.create(
+            user=self.user, media=media, parent_entry=parent, season_number=1, total=12,
+        )
+        after, tv_queries = self.captured_get(f"/api/media/lists/{media_list.id}")
+
+        self.assertEqual(len(tv_queries), len(movie_queries))
+        first = before.json()["items"][0]
+        item = after.json()["items"][0]
+        for field in ("entry_id", "title", "poster_url", "total"):
+            self.assertEqual(item[field], first[field])
+        self.assertEqual(item["total"], 12)
+        self.assertEqual(item["title"], "시리즈")
+
 
 class MediaSummaryMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0028_remove_calendarsubscription_rotated_at")

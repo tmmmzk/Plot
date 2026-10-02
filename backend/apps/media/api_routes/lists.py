@@ -13,11 +13,10 @@ from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.image_sources import public_image_payload
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
-from apps.media.serializers import library_summary_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
-from apps.media.tracking_contract import classification_payload, representative_seasons
+from apps.media.tracking_contract import classification_payload
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total
+from apps.providers.normalization import canonical_total, clean_localized_title
 
 from ..api_schemas import (
     DeleteResponseOut,
@@ -79,7 +78,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     media_items = [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
 
     artworks = user_artwork_map(user_id, entry_by_media)
-    seasons = representative_seasons(list(entry_by_media.values()))
     provider_names = dict(
         ProviderConfig.objects.filter(
             provider_key__in={media.primary_provider for media in media_items}
@@ -108,12 +106,15 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "metadata": None,
         }
         if entry is not None:
-            summary = library_summary_payload(entry, artwork=artworks.get(media.id), seasons=seasons)
             payload.update(
                 entry_id=entry.id,
-                title=summary["title"],
-                poster_url=summary["poster_url"],
-                total=summary["total"],
+                title=(
+                    clean_localized_title(media.title, media.original_title)
+                    if media.primary_provider == "tmdb"
+                    else media.title
+                ),
+                poster_url=_resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0],
+                total=entry.total,
             )
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
