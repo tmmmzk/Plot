@@ -236,6 +236,49 @@ class PublicationPersistenceTests(TestCase):
         self.assertNotIn("publication_pending", media.metadata)
         self.assertEqual(stored_publication(media.metadata)["edition"]["pages"]["value"], 207)
 
+    def test_preview_and_add_share_facts_and_keep_automatic_totals_in_sync(self):
+        saved = self.add("yes24", FIXTURE[2]["raw"])
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        original_entry = TrackingEntry.objects.get(pk=saved["id"])
+        custom_entry = TrackingEntry.objects.create(user=self.user, media=media, playthrough=2, total=999)
+        fresh = {**FIXTURE[2]["raw"], "pages": 400}
+        with patch("apps.providers.search.fetch_provider_detail", return_value=fresh):
+            preview = self.client.get("/api/media/catalog/detail", {"provider_key": "yes24", "provider_id": "1", "media_type": "book"})
+        self.assertEqual(preview.status_code, 200, preview.content)
+        preview_publication = preview.json()["metadata"]["catalog"]["publication"]
+        payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed", "total": preview_publication["edition"]["pages"]["value"]}
+        with patch("apps.media.library_service.fetch_provider_detail", return_value=fresh):
+            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        added = response.json()
+        self.assertEqual(added["catalog"]["publication"], preview_publication)
+        original_entry.refresh_from_db()
+        custom_entry.refresh_from_db()
+        self.assertEqual((original_entry.total, added["total"], custom_entry.total), (400, 400, 999))
+
+        media.refresh_from_db()
+        update_media_from_detail(media, {"pages": 500})
+        original_entry.refresh_from_db()
+        custom_entry.refresh_from_db()
+        self.assertEqual((original_entry.total, TrackingEntry.objects.get(pk=added["id"]).total, custom_entry.total), (500, 500, 999))
+
+    def test_list_add_refreshes_existing_publication_and_library_totals(self):
+        saved = self.add("yes24", FIXTURE[2]["raw"])
+        media_list = MediaList.objects.create(user=self.user, title="Updated publications")
+        self.add("yes24", {"pages": 400}, url=f"/api/media/lists/{media_list.pk}/items")
+        media = MediaItem.objects.get(pk=saved["media_id"])
+        self.assertEqual(stored_publication(media.metadata)["edition"]["pages"]["value"], 400)
+        self.assertEqual(TrackingEntry.objects.get(pk=saved["id"]).total, 400)
+
+    def test_add_with_unavailable_detail_keeps_existing_publication_and_total(self):
+        saved = self.add("yes24", FIXTURE[2]["raw"])
+        payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed"}
+        with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
+            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["catalog"]["publication"], saved["catalog"]["publication"])
+        self.assertEqual(response.json()["total"], saved["total"])
+
     def test_backfilled_empty_book_fetches_publication_when_added(self):
         for case in FIXTURE:
             if case["provider"] not in {"yes24", "kakao-books", "national-library-korea"}:

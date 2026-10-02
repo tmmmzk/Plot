@@ -19,6 +19,7 @@ from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES, publication_year
 from apps.media.tracking import normalize_optional_url
+from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -86,9 +87,9 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     metadata = (media.metadata or {}) if media else {}
     titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
     needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
-    needs_publication = payload.media_type in PUBLICATION_TYPES and payload.provider_key in PUBLICATION_PROVIDERS and (
-        metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION or stored_publication(metadata) is None or metadata.get("publication_pending")
-    )
+    # Use the same cached provider detail as the catalog preview, even for an existing work.
+    # Otherwise the preview's automatic total becomes a user override of stale stored facts.
+    needs_publication = payload.media_type in PUBLICATION_TYPES and payload.provider_key in PUBLICATION_PROVIDERS
     if not needs_screen and not needs_publication:
         return {}, observed
     try:
@@ -125,6 +126,7 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             },
         },
     )
+    previous_total = provider_total(media) if not created and payload.media_type in PUBLICATION_TYPES else None
     existing_metadata = media.metadata or {}
     next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
@@ -188,6 +190,8 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         update_fields.append("poster_url")
     if update_fields:
         media.save(update_fields=[*update_fields, "updated_at"])
+        if not created and payload.media_type in PUBLICATION_TYPES:
+            reconcile_entry_totals(media, previous_total)
     MediaExternalId.objects.get_or_create(
         media=media,
         provider=payload.provider_key,
