@@ -6,6 +6,7 @@ import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from plot.test_client import CatalogClient as Client
 
 from apps.providers.adapters.anilist import search_anilist
 from apps.providers.adapters.igdb import fetch_igdb_detail
@@ -139,11 +140,13 @@ class ProviderNormalizationTests(SimpleTestCase):
             }]},
         })
 
-        credit = normalized["characters"][0]
-        self.assertEqual(credit["voice_actor_name"], "Actor One")
-        self.assertEqual([actor["name"] for actor in credit["voice_actors"]], ["Actor One", "Actor Two"])
-        self.assertEqual(credit["voice_actors"][0]["native_name"], "声優一")
-        self.assertEqual(credit["voice_actors"][0]["external_url"], "https://anilist.co/staff/20")
+        credits = normalized["catalog"]["credits"]
+        self.assertEqual(credits["character_participations"]["items"][0]["character"]["name"], "Hero")
+        voices = credits["performances"]["items"]
+        self.assertEqual([credit["performer"]["name"] for credit in voices], ["Actor One", "Actor Two"])
+        self.assertEqual(voices[0]["performer"]["native_name"], "声優一")
+        self.assertEqual(voices[0]["performer"]["external_url"], "https://anilist.co/staff/20")
+        self.assertEqual(voices[0]["language"], "ja")
 
     def test_anilist_localizes_genres_and_preserves_unknown_values(self):
         normalized = normalize_metadata(
@@ -181,11 +184,12 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 18)
         self.assertEqual(normalized["duration_minutes"], 52)
         self.assertEqual(normalized["creators"], ["Creator"])
-        self.assertEqual(normalized["characters"][0]["name"], "Lead")
-        self.assertEqual(normalized["characters"][0]["provider_id"], "10")
-        self.assertEqual(normalized["characters"][0]["role"], "CAST")
-        self.assertEqual(normalized["characters"][0]["credit_id"], "credit-1")
-        self.assertEqual(normalized["characters"][0]["episode_count"], 8)
+        credit = normalized["catalog"]["credits"]["performances"]["items"][0]
+        self.assertEqual(credit["character_name"], "Lead")
+        self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
+        self.assertIsNone(credit["character_ref"])
+        self.assertEqual(credit["source_credit_id"], "credit-1")
+        self.assertEqual(credit["episode_count"], 8)
 
     def test_languages_share_one_code_across_providers(self):
         def tmdb(code):
@@ -203,11 +207,11 @@ class ProviderNormalizationTests(SimpleTestCase):
         # Retired MARC codes Open Library still uses; they mean other languages elsewhere, so only it reads them.
         self.assertEqual([open_library("tar"), open_library("mol"), open_library("tag"), open_library("lap")], ["tt", "ro", "tl", "smi"])
         self.assertEqual(tmdb("tag"), "tag")
-        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "tar"})["language"], "tt")
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "tar"})["language"], "")
         # The withdrawn "bh" would read as Bhojpuri, so the Bihari group keeps its own code.
         self.assertEqual(open_library("bih"), "bih")
-        # Copies saved before codes were unified read the same way.
-        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "ja")
+        # Old publication fields are converted explicitly by migration, not on normal reads.
+        self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "")
         self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
 
     def test_open_library_ignores_the_publishers_of_every_edition(self):
@@ -230,7 +234,7 @@ class ProviderNormalizationTests(SimpleTestCase):
                     "number_of_pages": 321,
                     "publishers": ["Publisher"],
                     "publish_date": "2022-05-01",
-                    "isbn_13": ["9780000000001"],
+                    "isbn_13": ["9788936434595"],
                     "languages": [{"key": "/languages/eng"}],
                 },
             },
@@ -238,7 +242,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["page_count"], 321)
         self.assertEqual(normalized["progress_unit"], "page")
         self.assertEqual(normalized["publishers"], ["Publisher"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(canonical_total("book", normalized), 321)
 
     def test_korean_book_and_legacy_naver_metadata_do_not_invent_pages(self):
@@ -278,14 +282,14 @@ class ProviderNormalizationTests(SimpleTestCase):
             {
                 "AUTHOR": "Writer",
                 "PUBLISHER": "Press",
-                "EA_ISBN": "9780000000001",
+                "EA_ISBN": "9788936434595",
                 "PUBLISH_PREDATE": "2024-02-03",
                 "PAGE": "312",
             },
         )
         self.assertEqual(normalized["creators"], ["Writer"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 312)
 
@@ -334,7 +338,7 @@ class ProviderNormalizationTests(SimpleTestCase):
             {
                 "author": "Writer, Translator",
                 "publisher": "Press",
-                "isbn13": "9780000000001",
+                "isbn13": "9788936434595",
                 "publishDate": "2024-02-03",
                 "itemStatus": "판매중",
                 "itemFormat": "152*225mm",
@@ -349,7 +353,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["description"], "Synopsis")
         self.assertEqual(normalized["creators"], ["Writer", "Translator"])
         self.assertEqual(normalized["publishers"], ["Press"])
-        self.assertEqual(normalized["isbn"], "9780000000001")
+        self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
         self.assertEqual(normalized["page_count"], 584)
         self.assertEqual(normalized["average_score"], 9.4)
@@ -1028,7 +1032,6 @@ class ProviderAdapterTests(TestCase):
                     "gender": "Female",
                     "dateOfBirth": {"year": None, "month": 3, "day": 4},
                     "age": "45-",
-                    "bloodType": "A",
                     "siteUrl": "https://anilist.co/character/10",
                     "media": {
                         "edges": [{
@@ -1047,14 +1050,7 @@ class ProviderAdapterTests(TestCase):
             },
         })
 
-        detail = fetch_character_detail(
-            "anilist",
-            entity_id="10",
-            media_id="1",
-            media_type="anime",
-            character_name="Hero",
-            role="MAIN",
-        )
+        detail = fetch_character_detail("anilist", entity_id="10")
 
         self.assertEqual(detail["description"], "Hero is brave. ~!Secret past.!~")
         self.assertEqual(detail["height"], "161 cm")
@@ -1068,20 +1064,14 @@ class ProviderAdapterTests(TestCase):
             ],
         )
         self.assertEqual(detail["birth_date"], "03-04")
-        self.assertIsNone(detail["performer"])
+        self.assertIsNone(detail["blood_type"])
+        self.assertNotIn("performer", detail)
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
     @patch("apps.providers.characters.client")
-    def test_tmdb_character_detail_recovers_old_cast_identity_from_media(self, client):
+    def test_tmdb_person_detail_uses_person_id_and_preserves_biography_and_appearances(self, client):
         self.provider("tmdb", ["tv"], {"api_key": "key"})
         stub = StubClient(
-            {
-                "cast": [{
-                    "id": 30,
-                    "name": "Actor",
-                    "roles": [{"character": "Lead", "credit_id": "credit-30", "episode_count": 7}],
-                }],
-            },
             {
                 "id": 30,
                 "name": "Actor",
@@ -1108,19 +1098,19 @@ class ProviderAdapterTests(TestCase):
         )
         client.return_value = stub
 
-        detail = fetch_character_detail(
-            "tmdb",
-            media_id="7",
-            media_type="tv",
-            character_name="Lead",
-        )
+        detail = fetch_character_detail("tmdb", entity_id="30")
 
-        self.assertEqual(detail["name"], "Lead")
-        self.assertEqual(detail["episode_count"], 7)
-        self.assertEqual(detail["performer"]["name"], "Actor")
+        # The person is described once; the role in the opened work stays in the work's credits.
+        self.assertEqual(detail["name"], "Actor")
+        self.assertEqual(detail["ref"]["entity_type"], "person")
+        self.assertEqual((detail["description"], detail["gender"], detail["home_town"]), ("Biography", "Female", "Seoul"))
+        self.assertIsNone(detail["death_date"])
+        for field in ("performer", "episode_count", "role", "height", "alternative_names"):
+            self.assertNotIn(field, detail)
         self.assertEqual(detail["appearances"][0]["title"], "Another Show")
-        self.assertTrue(stub.calls[0][1].endswith("/tv/7/aggregate_credits"))
-        self.assertTrue(stub.calls[1][1].endswith("/person/30"))
+        self.assertEqual(fetch_character_detail("tmdb", entity_id="30"), detail)
+        self.assertEqual(len(stub.calls), 1)
+        self.assertTrue(stub.calls[0][1].endswith("/person/30"))
 
     @patch("apps.providers.http_client.client")
     def test_tmdb_popular_retries_a_transient_timeout(self, client):
@@ -1196,7 +1186,7 @@ class ProviderAdapterTests(TestCase):
                         "TITLE": "Book",
                         "AUTHOR": "Writer",
                         "PUBLISHER": "Press",
-                        "EA_ISBN": "9780000000001",
+                        "EA_ISBN": "9788936434595",
                         "PUBLISH_PREDATE": "2024-02-03",
                         "PAGE": "312",
                         "TITLE_URL": "https://example.com/cover.jpg",

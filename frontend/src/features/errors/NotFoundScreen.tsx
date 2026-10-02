@@ -123,6 +123,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
                   media_type: poster.media_type,
                   title: poster.title,
                   subtitle: "",
+                  original_title: null,
                   year: poster.year,
                   poster_url: poster.image_url,
                   external_url: `https://www.themoviedb.org/${poster.media_type}/${poster.tmdb_id}`,

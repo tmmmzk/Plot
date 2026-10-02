@@ -7,6 +7,9 @@ from typing import Any
 from django.conf import settings
 from django.utils import timezone
 
+from apps.media.credits import credits_payload
+from apps.media.publication import stored_publication
+from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
@@ -108,7 +111,12 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     stored = stored if isinstance(stored, dict) else {}
     raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
     normalized = stored.get("normalized") if isinstance(stored.get("normalized"), dict) else {}
-    return normalize_metadata(provider_key, media_type, raw, normalized)
+    result = normalize_metadata(provider_key, media_type, raw, normalized, include_credits=False, include_publication=False)
+    publication = stored_publication(stored)
+    if media_type in PUBLICATION_TYPES:
+        result.update(publication_projection(publication))
+    result["catalog"] = {"credits": credits_payload(provider_key, media_type, stored), "publication": publication}
+    return result
 
 
 def _release_status_group(status: Any) -> str:
@@ -166,6 +174,7 @@ def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]
         "creator": _labels(metadata.get("creators")),
         "platform": _labels(metadata.get("platforms")),
         "publisher": _labels(metadata.get("publishers")),
+        "language": _labels(((metadata.get("catalog", {}).get("publication") or {}).get("edition") or {}).get("languages")) or ([metadata["language"]] if metadata.get("language") else []),
     }
     return {
         (kind, label[:MAX_FACET_LENGTH])
@@ -191,7 +200,7 @@ def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: d
     stored = stored if isinstance(stored, dict) else {}
     due = NEVER_REFRESHED
     refreshed = _timestamp(stored.get("detail_refreshed_at"))
-    if refreshed:
+    if refreshed and not (stored.get("original_title_pending") or stored.get("publication_pending")):
         raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
         due = refreshed + timedelta(seconds=metadata_refresh_ttl(provider_key, media_type, {**raw, **metadata}))
     failed = _timestamp(stored.get("detail_refresh_failed_at"))

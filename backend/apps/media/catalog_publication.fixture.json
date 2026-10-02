@@ -1,0 +1,37 @@
+[
+  {
+    "provider": "open-library", "media_type": "book",
+    "raw": {"_work": {"key": "/works/OL1W", "first_publish_date": "1951", "subjects": ["Fiction", "Schools"]}, "_edition": {"key": "/books/OL1M", "title": "Selected edition", "subtitle": "Edition subtitle", "publish_date": "November 1991", "languages": [{"key": "/languages/eng"}, {"key": "/languages/fre"}], "isbn_13": ["9788936434595"], "isbn_10": ["8936434594"], "publishers": ["Edition publisher"], "number_of_pages": 320, "physical_format": "Hardcover", "edition_name": "Revised Edition"}},
+    "expected": {"work_id": "/works/OL1W", "first_published_at": {"value": "1951", "precision": "year", "basis": "reported"}, "subjects": ["Fiction", "Schools"], "edition": {"id": "/books/OL1M", "subtitle": "Edition subtitle", "published_at": {"value": "1991-11", "precision": "month", "basis": "reported"}, "languages": ["en", "fr"], "isbns": ["9788936434595", "8936434594"], "publishers": ["Edition publisher"], "pages": {"value": 320, "unit": "page", "basis": "reported"}, "binding": "Hardcover", "statement": "Revised Edition"}}
+  },
+  {
+    "provider": "open-library", "media_type": "book",
+    "raw": {"key": "/works/OL2W", "first_publish_year": 1961, "number_of_pages_median": 304, "publisher": ["All editions publisher"], "isbn": ["9788936434595"], "subject": ["History"]},
+    "expected": {"work_id": "/works/OL2W", "first_published_at": {"value": "1961", "precision": "year", "basis": "reported"}, "estimated_pages": {"value": 304, "unit": "page", "basis": "estimate"}, "edition": null, "subjects": ["History"]}
+  },
+  {
+    "provider": "yes24", "media_type": "book",
+    "raw": {"title": "Book", "publishDate": "2021-03-04", "isbn13": "9788936434595", "isbn10": "8936434594", "pages": "207쪽", "publisher": "Publisher", "itemStatus": "품절", "itemFormat": "128*188mm", "goodsType": "만화"},
+    "expected": {"first_published_at": null, "edition": {"published_at": {"value": "2021-03-04", "precision": "day", "basis": "reported"}, "pages": {"value": 207, "unit": "page", "basis": "reported"}, "format": "종이책", "physical_description": "128*188mm", "statement": null, "availability": "품절", "isbns": ["9788936434595", "8936434594"]}}
+  },
+  {
+    "provider": "kakao-books", "media_type": "book",
+    "raw": {"title": "Book", "datetime": "2024-01-01T00:00:00.000+09:00", "isbn": "8936434594 9788936434595", "publisher": "Publisher", "status": "절판", "authors": ["Author"], "translators": ["Translator"]},
+    "expected": {"first_published_at": null, "edition": {"published_at": {"value": "2024-01-01", "precision": "day", "basis": "reported"}, "availability": "절판", "isbns": ["9788936434595", "8936434594"], "pages": null}}
+  },
+  {
+    "provider": "national-library-korea", "media_type": "book",
+    "raw": {"TITLE": "Book", "REAL_PUBLISH_DATE": "202302", "PUBLISH_PREDATE": "20230101", "EA_ISBN": "9788936434595", "PAGE": "276 p.", "PUBLISHER": "Publisher", "FORM": "종이책", "EDITION_STMT": "개정판", "FORM_DETAIL": "삽화 ; 22cm", "VOL": "2", "SERIES_TITLE": "총서"},
+    "expected": {"edition": {"published_at": {"value": "2023-02", "precision": "month", "basis": "reported"}, "pages": {"value": 276, "unit": "page", "basis": "reported"}, "format": "종이책", "statement": "개정판", "physical_description": "삽화 ; 22cm", "volume_label": "2", "series_title": "총서"}, "volumes": null}
+  },
+  {
+    "provider": "anilist", "media_type": "manga",
+    "raw": {"title": {"native": "原題"}, "format": "NOVEL", "status": "RELEASING", "startDate": {"year": 2022, "month": null, "day": null}, "endDate": null, "chapters": 0, "volumes": 7},
+    "expected": {"first_published_at": {"value": "2022", "precision": "year", "basis": "reported"}, "last_published_at": null, "chapters": {"value": 0, "unit": "chapter", "basis": "reported"}, "volumes": {"value": 7, "unit": "volume", "basis": "reported"}, "edition": null}
+  },
+  {
+    "provider": "naver-books", "media_type": "book",
+    "raw": {"title": "Old book", "pubdate": "20080715", "isbn": "9788936434595", "publisher": "Publisher"},
+    "expected": {"edition": {"published_at": {"value": "2008-07-15", "precision": "day", "basis": "reported"}, "isbns": ["9788936434595"]}}
+  }
+]

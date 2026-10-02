@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from apps.providers.titles import original_title as source_original_title
+
 import httpx
 
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
@@ -107,6 +109,7 @@ def _tmdb_search_result(
         media_type=media_type,
         title=title or original_title or "Untitled",
         subtitle=original_title or "",
+        original_title=source_original_title(provider.provider_key, media_type, item),
         year=parsing.year_from_iso_date(date_value),
         poster_url=f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else "",
         external_url=f"https://www.themoviedb.org/{media_type}/{item.get('id')}",

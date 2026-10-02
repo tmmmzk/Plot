@@ -20,6 +20,27 @@ test('API 오류는 구조화된 필드 검증 메시지를 같은 형식으로 
   });
 });
 
+test('새 계약 표식을 조회와 저장에 보내고 계약 오류를 다른 409와 구분한다', async () => {
+  const requests = [];
+  const message = '새 버전이 배포되었습니다. 페이지를 새로고침해 주세요.';
+  const client = loadClient(async (path, options) => {
+    requests.push({ path, headers: options.headers });
+    return new Response(JSON.stringify({ detail: message, code: 'contract_mismatch' }), { status: 409 });
+  }, 'csrftoken=test-csrf');
+  for (const method of ['GET', 'PATCH']) {
+    await assert.rejects(client.apiFetch('/api/media/library/1', { method }), error => {
+      assert.equal(error.status, 409);
+      assert.equal(error.code, 'contract_mismatch');
+      assert.equal(error.message, message);
+      return true;
+    });
+  }
+  assert.equal(requests.length, 2);
+  for (const request of requests) assert.equal(request.headers.get('X-Plot-Catalog-Contract'), 'credits-1,titles-1,publication-1');
+  const conflict = loadClient(async () => new Response(JSON.stringify({ detail: '작품이 변경되었습니다' }), { status: 409 }));
+  await assert.rejects(conflict.apiFetch('/api/test'), error => error.code === undefined);
+});
+
 test('일반 400 오류와 호스트 거부 안내를 구분한다', async () => {
   const general = loadClient(async () => new Response('', { status: 400 }));
   await assert.rejects(general.apiFetch('/api/test'), /요청 내용을 확인해 주세요/);

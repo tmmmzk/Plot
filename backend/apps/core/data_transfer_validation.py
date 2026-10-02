@@ -8,7 +8,11 @@ from typing import Any
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from ninja.errors import HttpError
+from pydantic import ValidationError
 
+from apps.media.credits import migrate_credits
+from apps.media.titles import migrate_titles
+from apps.media.publication import migrate_publication
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
@@ -21,7 +25,7 @@ from apps.media.tracking_state import (
 )
 
 DATA_EXPORT_FORMAT = "plot-data-export"
-DATA_EXPORT_VERSION = 1
+DATA_EXPORT_VERSION = 2
 MAX_MEDIA_ITEMS = 50_000
 MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
@@ -203,7 +207,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
     if (
         root.get("format") != CURRENT_BACKUP_FORMAT.name
         or isinstance(version, bool)
-        or version != CURRENT_BACKUP_FORMAT.version
+        or type(version) is not int
+        or version not in {1, CURRENT_BACKUP_FORMAT.version}
     ):
         raise HttpError(400, "지원하지 않는 백업 파일입니다")
 
@@ -212,6 +217,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
     media_lists = _list(root.get("lists", []), "리스트 데이터", maximum=MAX_MEDIA_LISTS)
     preferences = _mapping(root.get("preferences", {}), "설정 데이터")
 
+    converted_media = []
     media_refs: set[str] = set()
     for raw_media in media:
         item = _mapping(raw_media, "작품")
@@ -222,6 +228,15 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         _datetime(item.get("created_at"), "작품 생성 시각")
         _datetime(item.get("updated_at"), "작품 수정 시각")
         _list(item.get("external_ids", []), "외부 ID", maximum=500)
+        metadata = _mapping(item.get("metadata", {}), "작품 부가 정보")
+        original_title = _string(item.get("original_title"), "원제", maximum=255)
+        try:
+            metadata, _ = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            original_title, metadata, _ = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
+            release_year, metadata, _ = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
+        except (ValueError, ValidationError) as exc:
+            raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
+        converted_media.append({**item, "original_title": original_title, "release_year": release_year, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()
     for raw_tracking in trackings:
@@ -268,4 +283,4 @@ def validate_backup_document(payload: Any) -> BackupDocument:
                 raise HttpError(400, "리스트 작품이 올바르지 않거나 중복되었습니다")
             seen.add(media_ref)
 
-    return BackupDocument(CURRENT_BACKUP_FORMAT, preferences, media, trackings, media_lists)
+    return BackupDocument(BackupFormatVersion(DATA_EXPORT_FORMAT, version), preferences, converted_media, trackings, media_lists)

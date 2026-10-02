@@ -59,7 +59,7 @@ export function CatalogDetailScreen({
     structure: structureQuery.data
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
-  const hasOverviewContent = hasTimeToBeat || metadata.characters.length > 0;
+  const hasOverviewContent = hasTimeToBeat || (metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) > 0;
 
   if (detailQuery.isLoading) {
     return <DetailSkeleton variant="catalog" />;
@@ -89,7 +89,7 @@ export function CatalogDetailScreen({
         )}
         artworkPointColor={isSeasonDetail ? undefined : detailQuery.data?.artwork_point_color}
         metadata={displayMetadata}
-        originalTitle={result.subtitle}
+        originalTitle={enrichedResult.original_title}
         posterUrl={selectedSeason?.poster_url || result.poster_url}
         title={displayTitle}
         onReadMore={() => setSynopsisOpen(true)}
@@ -103,14 +103,13 @@ export function CatalogDetailScreen({
         {hasOverviewContent && (
           <div className="detailPrimary catalogDetailPrimary">
             {hasTimeToBeat && <GameTimeToBeatSection metadata={metadata} />}
-            {!!metadata.characters.length && (
+            {!!(metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) && (
               <CharacterSection
-                characters={metadata.characters}
+                credits={metadata.catalog.credits}
                 mediaProviderId={result.provider_id}
                 mediaType={result.media_type}
                 onOpenRelated={openRelated}
                 preferences={preferences}
-                provider={result.provider_key}
               />
             )}
           </div>
@@ -208,7 +207,7 @@ function CatalogStructureSection({
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
-                    id: item.id, title: item.title, subtitle: item.subtitle, relation: "판본",
+                    id: item.id, title: item.title, subtitle: item.subtitle, original_title: null, relation: "판본",
                     media_type: "book", poster_url: item.image_url, external_url: item.external_url,
                     release_year: null
                   }, structure.provider)}>이 판본으로 기록</ActionButton>

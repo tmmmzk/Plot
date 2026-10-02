@@ -8,6 +8,7 @@ from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.release_dates import release_day
 from apps.media.releases import latest_schedule_entries
 
 from .models import (
@@ -36,7 +37,7 @@ def _event_descriptor(event: ReleaseEvent) -> str:
 
 def _event_schedule_phrase(event: ReleaseEvent, *, today) -> str:
     local_airtime = timezone.localtime(event.airs_at)
-    event_date = local_airtime.date()
+    event_date = release_day(event) or local_airtime.date()
     if event_date == today:
         date_label = "오늘"
     elif event_date == today + timedelta(days=1):
@@ -115,8 +116,8 @@ def _aware_local(local_date, local_time):
 
 
 def _scheduled_for_event(rule: NotificationRule, event: ReleaseEvent):
-    if event.precision == ReleaseEvent.Precision.DATE:
-        return _aware_local(timezone.localtime(event.airs_at).date(), rule.date_only_time)
+    if (day := release_day(event)) is not None:
+        return _aware_local(day, rule.date_only_time)
     return event.airs_at - timedelta(minutes=rule.lead_minutes)
 
 
@@ -127,8 +128,8 @@ def _delivery_deadline(event: ReleaseEvent, scheduled_for, grace):
     so an at-the-time notification still goes out. A date-only release lasts until the end of its day in
     the server's time zone and no later, since a message sent after it would name a past day.
     """
-    if event.precision == ReleaseEvent.Precision.DATE:
-        return _aware_local(timezone.localtime(event.airs_at).date() + timedelta(days=1), time.min)
+    if (day := release_day(event)) is not None:
+        return _aware_local(day + timedelta(days=1), time.min)
     return max(event.airs_at, scheduled_for + grace)
 
 
@@ -216,9 +217,14 @@ def _dispatch_before_rule(
     max_attempts,
 ) -> DispatchResult:
     lead = timedelta(minutes=rule.lead_minutes)
+    # A date-only event can only be due on its own day; a timed one is looked for within a day of now.
     events = _event_queryset(rule, entries).filter(
-        airs_at__gte=now - timedelta(days=1) - grace,
-        airs_at__lte=now + lead + timedelta(days=1),
+        Q(precision=ReleaseEvent.Precision.DATE, release_date=timezone.localdate(now))
+        | Q(
+            precision=ReleaseEvent.Precision.DATETIME,
+            airs_at__gte=now - timedelta(days=1) - grace,
+            airs_at__lte=now + lead + timedelta(days=1),
+        ),
     ).order_by("airs_at", "id")
     # A notification that was already due when the rule or channel last changed is not newly sent, so
     # widening a rule or switching it back on does not send a burst of late notifications at once.
@@ -327,8 +333,8 @@ def _dispatch_digest_rule(
     target_end = target_start + timedelta(days=1)
     events = list(
         _event_queryset(rule, entries).filter(
-            airs_at__gte=target_start,
-            airs_at__lt=target_end,
+            Q(precision=ReleaseEvent.Precision.DATE, release_date=target_date)
+            | Q(precision=ReleaseEvent.Precision.DATETIME, airs_at__gte=target_start, airs_at__lt=target_end),
         ).order_by("airs_at", "media__title", "id")
     )
     if not events:

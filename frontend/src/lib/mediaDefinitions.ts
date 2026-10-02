@@ -36,11 +36,16 @@ export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", 
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
 export const emptyMediaMetadata: MediaMetadata = {
   description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", studios: [], average_score: null,
-  duration_minutes: null, season: "", season_year: null, characters: [], release_date: "", end_date: "", creators: [], publishers: [],
-  platforms: [], language: "", isbn: "", episode_count: null, chapter_count: null, volume_count: null, page_count: null,
+  duration_minutes: null, season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } } }, release_date: "", end_date: "", creators: [], publishers: [],
+  platforms: [], language: "", episode_count: null,
   time_to_beat_hastily_hours: null, time_to_beat_normally_hours: null, time_to_beat_completely_hours: null, time_to_beat_count: null, progress_unit: "item"
 };
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
+export function getPublicationTotal(mediaType: string, metadata: MediaMetadata): number | null {
+  const publication = metadata.catalog.publication;
+  const value = mediaType === "book" ? publication?.edition?.pages : mediaType === "manga" ? publication?.chapters : undefined;
+  return value && value.basis !== "estimate" && value.value > 0 ? value.value : null;
+}
 export function getStatusLabel(status: string) { return statusLabels[status as TrackingStatus] ?? status; }
 export function getStatusIcon(status: string) { return { planned: faBookmark, in_progress: faPlay, completed: faCheck, paused: faPause, dropped: faXmark }[status] ?? faCircleQuestion; }
 export function getHomeSectionLabel(key: HomeSectionKey) { return homeSectionOptions.find((option) => option.key === key)?.label ?? key; }
@@ -51,5 +56,5 @@ export function getRelationLabel(relation: string) {
 }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 export function relatedToSearchResult(related: RelatedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, raw: {}, metadata: emptyMediaMetadata };
+  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, raw: {}, metadata: emptyMediaMetadata };
 }

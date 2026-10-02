@@ -1,14 +1,22 @@
 """Seed the throwaway stack the browser tests run against (e2e/). Refuses to run anywhere else."""
 
-from datetime import date, timedelta
+import json
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.core.models import get_user_preferences
-from apps.media.models import MediaItem, TrackingEntry
+from apps.media.credits import set_credits
+from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.release_dates import date_only_fields
+from apps.media.release_providers.metadata import sync_metadata_release_events
+from apps.providers.credits import provider_credits
+from apps.media.release_store import persist_release_definitions
 from apps.media.structures import store_structure_snapshot
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import TrackingEntryCreateIn
@@ -50,6 +58,24 @@ WORKS = {
         },
         # Played hours, with no total to stop at.
         {"media_type": "game", "title": "젤다의 전설 야생의 숨결", "records": [{"status": "in_progress", "progress": 12.5}]},
+        # Its exact release date becomes a date-only release on the calendar.
+        {
+            "media_type": "movie", "title": "프로젝트 헤일메리", "total": 1, "metadata": {"release_date": "2026-03-01"},
+            "records": [{"status": "completed", "progress": 1}],
+        },
+        # Still airing, with timed episodes either side of a month's end in Seoul and date-only ones
+        # to come, the next of which the cards show.
+        {
+            "media_type": "anime", "title": "바이올렛 에버가든", "total": 13,
+            "metadata": {"release_date": "2026-01-10", "media_status": "RELEASING"},
+            "records": [{"status": "in_progress", "progress": 9}],
+            "episodes": {
+                10: datetime(2026, 2, 28, 14, 30, tzinfo=UTC),
+                11: datetime(2026, 2, 28, 15, 30, tzinfo=UTC),
+                12: 3,
+                13: 10,
+            },
+        },
     ],
     "other@e2e.test": [
         {"media_type": "manga", "title": "안녕 에리", "total": 1, "records": [{"status": "completed", "progress": 1}]},
@@ -85,11 +111,53 @@ def season_structures(episode_counts: list[int]) -> dict[str, dict]:
     return {"": structure(1), **{str(number): structure(number) for number in range(1, len(episode_counts) + 1)}}
 
 
+def seed_schedule(media: MediaItem, episodes: dict[int, datetime | int]) -> None:
+    """Store the schedule the providers would have, the way a refresh stores it.
+
+    An episode's value is either the time it airs or, for a date-only one, how many days from today.
+    The exact release date gives the work its schedule and marks it fresh, so no page asks for more.
+    """
+    sync_metadata_release_events([media])
+    definitions = []
+    for number, airs in episodes.items():
+        timed = isinstance(airs, datetime)
+        definitions.append({
+            "source_event_id": f"e2e:{media.pk}:episode:{number}",
+            "kind": ReleaseEvent.Kind.EPISODE,
+            "season_number": None,
+            "episode_number": number,
+            "label": "",
+            **(
+                {"precision": ReleaseEvent.Precision.DATETIME, "airs_at": airs, "release_date": None} if timed
+                else date_only_fields(timezone.localdate() + timedelta(days=airs))
+            ),
+        })
+    if definitions:
+        persist_release_definitions(media, "e2e", definitions, timezone.now())
+
+
 def seed_work(user, work: dict) -> None:
     # save() fills the summary columns lists and filters read.
     media, _ = MediaItem.objects.get_or_create(
         media_type=work["media_type"], title=work["title"], primary_provider="",
+        # Stored the way a provider's details are, which is where the summary columns come from.
+        defaults={"metadata": {"normalized": work["metadata"]} if "metadata" in work else {}},
     )
+    # Stored API facts for credits browser tests; no provider is enabled or queried.
+    credits = None
+    if work["title"] == "바이올렛 에버가든":
+        fixture = json.loads((Path(__file__).resolve().parents[3] / "media/catalog_credits.fixture.json").read_text())
+        credits = provider_credits("anilist", "anime", fixture["raw"])
+    elif work["title"] == "체르노빌":
+        credits = provider_credits("tmdb", "tv", {"aggregate_credits": {"cast": [
+            {"id": 1, "name": "Ada Park", "roles": [{"character": "연구원", "credit_id": "ada-a", "episode_count": 5}, {"character": "의사", "credit_id": "ada-b", "episode_count": 2}]},
+            {"id": 2, "name": "Noah Kim", "roles": [{"character": "기자", "credit_id": "noah", "episode_count": 3}]},
+        ]}})
+    if credits is not None:
+        metadata = set_credits(media.metadata or {}, credits)
+        if metadata != media.metadata:
+            media.metadata = metadata
+            media.save(update_fields=["metadata", "updated_at"])
     if TrackingEntry.objects.filter(user=user, media=media).exists():
         return
     seasons = work.get("seasons")
@@ -106,6 +174,8 @@ def seed_work(user, work: dict) -> None:
         sync_entry_total(entry)
         if seasons:
             create_initial_tv_season(entry, payload)
+    if "metadata" in work:
+        seed_schedule(media, work.get("episodes", {}))
 
 
 class Command(BaseCommand):

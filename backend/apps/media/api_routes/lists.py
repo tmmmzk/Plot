@@ -1,16 +1,17 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, F, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.media.contract import catalog_auth
 from apps.media.artwork_service import user_artwork_map
 from apps.media.image_sources import public_image_payload
-from apps.media.library_service import upsert_media_from_add_payload
+from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import normalized_metadata
 from apps.media.serializers import library_summary_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
@@ -66,6 +67,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         )
         .select_related("media")
         .defer("notes", "media__metadata")
+        .annotate(list_subtitle=F("media__metadata__display_subtitle"))
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
@@ -83,12 +85,14 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     )
     payloads = []
     for media in media_items:
+        entry = entry_by_media.get(media.id)
         payload = {
             "media_id": media.id,
             "entry_id": None,
             "slug": media.slug,
             "title": media.title,
-            "subtitle": media.original_title,
+            "subtitle": (entry.list_subtitle or "") if entry else str((media.metadata or {}).get("display_subtitle") or ""),
+            "original_title": media.original_title or None,
             "media_type": media.media_type,
             "library_category": media.library_category,
             "provider_key": media.primary_provider,
@@ -101,7 +105,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "raw": None,
             "metadata": None,
         }
-        entry = entry_by_media.get(media.id)
         if entry is not None:
             summary = library_summary_payload(entry, artwork=artworks.get(media.id))
             payload.update(
@@ -291,12 +294,12 @@ def media_list_memberships(
     return list(memberships.values_list("media_list_id", flat=True))
 
 
-@router.get("/lists/{list_id}", response=MediaListOut, auth=django_auth)
+@router.get("/lists/{list_id}", response=MediaListOut, auth=catalog_auth)
 def media_list_detail(request, list_id: int):
     return _list_payload(get_object_or_404(MediaList, user=request.user, id=list_id))
 
 
-@router.post("/lists/{list_id}/share", response=MediaListOut, auth=django_auth)
+@router.post("/lists/{list_id}/share", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def enable_list_sharing(request, list_id: int):
     require_csrf(request)
@@ -309,7 +312,7 @@ def enable_list_sharing(request, list_id: int):
     return _fresh_payload(request.user, list_id)
 
 
-@router.delete("/lists/{list_id}/share", response=MediaListOut, auth=django_auth)
+@router.delete("/lists/{list_id}/share", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def disable_list_sharing(request, list_id: int):
     require_csrf(request)
@@ -319,7 +322,7 @@ def disable_list_sharing(request, list_id: int):
     return _fresh_payload(request.user, list_id)
 
 
-@router.post("/lists", response=MediaListOut, auth=django_auth)
+@router.post("/lists", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def create_media_list(request, payload: MediaListWriteIn):
     title, description = _validated_metadata(payload)
@@ -334,7 +337,7 @@ def create_media_list(request, payload: MediaListWriteIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.put("/lists/{list_id}", response=MediaListOut, auth=django_auth)
+@router.put("/lists/{list_id}", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
@@ -348,7 +351,7 @@ def update_media_list(request, list_id: int, payload: MediaListWriteIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.patch("/lists/{list_id}/rules", response=MediaListOut, auth=django_auth)
+@router.patch("/lists/{list_id}/rules", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def update_smart_list_rules(request, list_id: int, payload: SmartListRulesIn):
     """Change only the parts of the rules sent (`conditions`, `sort`, `limit`; a null limit removes it).
@@ -364,7 +367,7 @@ def update_smart_list_rules(request, list_id: int, payload: SmartListRulesIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.post("/lists/{list_id}/kind", response=MediaListOut, auth=django_auth)
+@router.post("/lists/{list_id}/kind", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def convert_media_list(request, list_id: int, payload: MediaListKindIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
@@ -377,7 +380,7 @@ def convert_media_list(request, list_id: int, payload: MediaListKindIn):
     return _fresh_payload(request.user, list_id)
 
 
-@router.put("/lists/{list_id}/items", response=MediaListOut, auth=django_auth)
+@router.put("/lists/{list_id}/items", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def save_media_list_items(request, list_id: int, payload: MediaListItemsIn):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
@@ -401,7 +404,7 @@ def save_media_list_items(request, list_id: int, payload: MediaListItemsIn):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.post("/lists/{list_id}/items/{media_id}", response=MediaListOut, auth=django_auth)
+@router.post("/lists/{list_id}/items/{media_id}", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def add_library_media_to_list(request, list_id: int, media_id: int):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
@@ -421,17 +424,21 @@ def add_library_media_to_list(request, list_id: int, media_id: int):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.post("/lists/{list_id}/items", response=MediaListOut, auth=django_auth)
-@transaction.atomic
+@router.post("/lists/{list_id}/items", response=MediaListOut, auth=catalog_auth)
 def add_catalog_media_to_list(request, list_id: int, payload: AddLibraryItemIn):
-    media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+    # Check ownership before making any external request, then resolve facts before taking locks.
+    media_list = get_object_or_404(MediaList, id=list_id, user=request.user)
     _require_manual(media_list)
-    media = upsert_media_from_add_payload(payload)
-    _add_media(media_list, media)
-    return _fresh_payload(request.user, media_list.id)
+    trusted_detail, observed_updated_at = fetch_add_detail(payload)
+    with transaction.atomic():
+        media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
+        _require_manual(media_list)
+        media = upsert_media_from_add_payload(payload, trusted_detail=trusted_detail, observed_updated_at=observed_updated_at)
+        _add_media(media_list, media)
+        return _fresh_payload(request.user, media_list.id)
 
 
-@router.post("/lists/{list_id}/cover", response=MediaListOut, auth=django_auth)
+@router.post("/lists/{list_id}/cover", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
     require_csrf(request)
@@ -465,7 +472,7 @@ def upload_media_list_cover(request, list_id: int, file: File[UploadedFile]):
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.patch("/lists/{list_id}/cover/focus", response=MediaListOut, auth=django_auth)
+@router.patch("/lists/{list_id}/cover/focus", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def update_media_list_cover_focus(request, list_id: int, payload: ArtworkFocusIn):
     require_csrf(request)
@@ -482,7 +489,7 @@ def update_media_list_cover_focus(request, list_id: int, payload: ArtworkFocusIn
     return _fresh_payload(request.user, media_list.id)
 
 
-@router.delete("/lists/{list_id}/cover", response=MediaListOut, auth=django_auth)
+@router.delete("/lists/{list_id}/cover", response=MediaListOut, auth=catalog_auth)
 @transaction.atomic
 def delete_media_list_cover(request, list_id: int):
     require_csrf(request)

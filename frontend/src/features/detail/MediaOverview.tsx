@@ -29,7 +29,7 @@ export function MediaHero({
   artworkPointColor?: string;
   metadata: MediaMetadata;
   onReadMore: () => void;
-  originalTitle: string;
+  originalTitle: string | null;
   posterUrl: string;
   scoreSummary?: ReactNode;
   title: string;

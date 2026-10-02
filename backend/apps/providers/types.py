@@ -28,6 +28,7 @@ class ProviderSearchResult:
     media_type: str
     title: str
     subtitle: str = ""
+    original_title: str | None = None
     year: int | None = None
     poster_url: str = ""
     external_url: str = ""

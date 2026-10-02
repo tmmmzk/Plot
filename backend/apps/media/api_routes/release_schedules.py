@@ -8,8 +8,8 @@ from ninja.security import django_auth
 import apps.media.releases as media_releases
 from apps.media.api_schemas import ReleaseEventFeedOut, ReleaseScheduleRefreshOut
 from apps.media.artwork_service import user_artwork_map
-from apps.media.icalendar_service import events_for_range, release_date, valid_zone, validate_range
-from apps.media.models import ReleaseEvent
+from apps.media.icalendar_service import events_for_range, valid_zone, validate_range
+from apps.media.release_dates import release_day
 from apps.media.releases import ReleaseScheduleError, latest_schedule_entries, release_schedule_freshness
 from apps.media.serializers import release_event_payload
 
@@ -32,7 +32,7 @@ def release_event_feed(user, start: date, end: date, tz: str | None = None):
         "events": [
             {
                 **release_event_payload(event, entries[event.media_id], artworks.get(event.media_id)),
-                "release_date": release_date(event) if event.precision == ReleaseEvent.Precision.DATE else None,
+                "release_date": release_day(event),
             }
             for event in events
         ],

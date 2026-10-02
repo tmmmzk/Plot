@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from .media_summary import MAX_COUNT
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
+from .release_dates import upcoming_release_q
 from .tracking_state import MAX_REPEATS
 
 MAX_SMART_LIST_ITEMS = 500
@@ -25,17 +26,17 @@ CHOICE_FIELDS: dict[str, tuple[str, list[str] | None]] = {
     "season": ("media__season", ["WINTER", "SPRING", "SUMMER", "FALL"]),
     "format": ("media__media_format", None),
     "source": ("media__source", None),
-    "language": ("media__language", None),
 }
 # field: what "yes" means, built when the rules run so time-based answers stay current. Picking both
 # answers matches everything.
 PRESENCE_FIELDS: dict[str, Callable[[], Q]] = {
     "has_score": lambda: Q(score__isnull=False),
     "has_notes": lambda: ~Q(notes=""),
-    # Same test as the next-release line on library cards: any event still ahead of now.
+    # Same test as the next-release line on library cards: any event still ahead, a date-only one
+    # until its day ends.
     "upcoming_release": lambda: Q(Exists(ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id=OuterRef("media_id"),
-        airs_at__gte=timezone.now(),
     ))),
 }
 PRESENCE_VALUES = ["yes", "no"]
@@ -45,6 +46,7 @@ FACET_FIELDS = {
     "creator": MediaFacet.Kind.CREATOR,
     "platform": MediaFacet.Kind.PLATFORM,
     "publisher": MediaFacet.Kind.PUBLISHER,
+    "language": MediaFacet.Kind.LANGUAGE,
 }
 # field: (lookup, value kind, lower bound, upper bound)
 RANGE_FIELDS: dict[str, tuple[str, str, Any, Any]] = {

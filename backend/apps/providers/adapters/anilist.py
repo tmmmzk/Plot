@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from apps.providers.titles import original_title
+
 from apps.providers.types import (
     ProviderSearchError,
     ProviderSearchResult,
@@ -45,6 +47,7 @@ def _anilist_result(provider: ProviderConfig, media_type: str, item: dict[str, A
         media_type=media_type,
         title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
         subtitle=title.get("native") or "",
+        original_title=original_title(provider.provider_key, media_type, item),
         year=(item.get("startDate") or {}).get("year"),
         poster_url=(item.get("coverImage") or {}).get("large") or "",
         external_url=item.get("siteUrl") or "",
@@ -85,19 +88,21 @@ def search_anilist(
           source
           studios(isMain: true) { nodes { name } }
           characters(sort: [ROLE, RELEVANCE], perPage: 6) {
+          pageInfo { hasNextPage }
             edges {
               role
               node {
                 id
                 name { userPreferred full native }
+                siteUrl
                 image { large medium }
               }
               voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
                 id
                 name { userPreferred full native }
+                siteUrl
                 image { large medium }
                 languageV2
-                siteUrl
               }
             }
           }
@@ -277,19 +282,21 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
           }
         }
         characters(sort: [ROLE, RELEVANCE], perPage: 6) {
+          pageInfo { hasNextPage }
           edges {
             role
             node {
               id
               name { userPreferred full native }
+              siteUrl
               image { large medium }
             }
             voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
               id
               name { userPreferred full native }
+              siteUrl
               image { large medium }
               languageV2
-              siteUrl
             }
           }
         }

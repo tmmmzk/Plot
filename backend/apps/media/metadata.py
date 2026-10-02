@@ -8,15 +8,18 @@ import httpx
 from django.db import transaction
 from django.utils import timezone
 
+from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
+from apps.media.titles import ingest_titles, migrate_titles
+from apps.media.publication import ingest_publication, should_keep_selected_edition
+from apps.providers.publication import PUBLICATION_TYPES
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import (
     clean_localized_title,
     first_int,
-    national_library_creators,
     normalize_metadata,
 )
 from apps.providers.types import ProviderSearchError
@@ -55,36 +58,47 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     _lock_media_revision(media.pk, media.updated_at)
     previous_total = provider_total(media)
     previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
-    metadata = media.metadata or {}
+    original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
+    original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
+    metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
+    release_year, metadata = ingest_publication(
+        metadata, media.primary_provider, media.media_type, detail, media.primary_provider_id,
+        release_year=media.release_year,
+    )
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    merged_raw = {**raw, **detail}
+    accepted_detail = dict(detail)
+    if not credits_valid:
+        accepted_detail.pop("characters", None)
+        accepted_detail.pop("aggregate_credits" if media.media_type == "tv" else "credits", None)
+    merged_raw = {**raw, **accepted_detail}
     if media.primary_provider == "open-library":
         previous_edition = raw.get("_edition") if isinstance(raw.get("_edition"), dict) else {}
         next_edition = detail.get("_edition") if isinstance(detail.get("_edition"), dict) else {}
-        if previous_edition.get("key") and previous_edition.get("key") != next_edition.get("key"):
-            # Refreshing a Work must not silently switch an existing record's edition.
+        if should_keep_selected_edition(media.primary_provider, previous_edition.get("key"), next_edition.get("key")):
             merged_raw["_edition"] = previous_edition
     metadata["raw"] = merged_raw
     metadata["detail_refreshed_at"] = timezone.now().isoformat()
-    metadata.pop("detail_refresh_failed_at", None)
-    metadata.pop("detail_refresh_failures", None)
+    if metadata.get("original_title_pending") or metadata.get("publication_pending"):
+        # A partial/malformed title response must not trigger a fetch on every read or worker tick.
+        metadata["detail_refresh_failed_at"] = metadata["detail_refreshed_at"]
+        metadata["detail_refresh_failures"] = (first_int(metadata.get("detail_refresh_failures")) or 0) + 1
+    else:
+        metadata.pop("detail_refresh_failed_at", None)
+        metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
-    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw)
+    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw, include_credits=False, include_publication=False)
     metadata["normalized"] = normalized
 
     poster_url = ""
-    original_title = ""
     title = ""
     if media.primary_provider == "anilist":
         cover = detail.get("coverImage") if isinstance(detail.get("coverImage"), dict) else {}
         poster_url = str(cover.get("extraLarge") or cover.get("large") or "")
         titles = detail.get("title") if isinstance(detail.get("title"), dict) else {}
         title = str(titles.get("english") or titles.get("userPreferred") or titles.get("romaji") or "")
-        original_title = str(titles.get("native") or "")
     elif media.primary_provider == "tmdb":
         poster_path = str(detail.get("poster_path") or "")
         poster_url = f"https://image.tmdb.org/t/p/w780{poster_path}" if poster_path else ""
-        original_title = str(detail.get("original_title") or detail.get("original_name") or "")
         title = clean_localized_title(detail.get("title") or detail.get("name"), original_title)
     elif media.primary_provider == "open-library":
         work = detail.get("_work") if isinstance(detail.get("_work"), dict) else {}
@@ -93,7 +107,6 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         if isinstance(covers, list) and covers:
             poster_url = f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg"
         title = str(edition.get("title") or work.get("title") or "")
-        original_title = str(edition.get("subtitle") or "")
     elif media.primary_provider == "igdb":
         cover = detail.get("cover") if isinstance(detail.get("cover"), dict) else {}
         image_id = str(cover.get("image_id") or "")
@@ -102,17 +115,14 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     elif media.primary_provider == "yes24":
         poster_url = str(detail.get("cover") or "").strip()
         title = str(detail.get("title") or "").strip()
-        original_title = str(detail.get("author") or "").strip()
         metadata["external_url"] = metadata.get("external_url") or str(detail.get("link") or "").strip()
     elif media.primary_provider == "kakao-books":
         title = str(detail.get("title") or "").strip()
         poster_url = str(detail.get("thumbnail") or "").strip()
-        original_title = ", ".join(str(name) for name in detail.get("authors") or [])
     elif media.primary_provider == "national-library-korea":
         title = str(detail.get("TITLE") or "").strip()
         candidate = str(detail.get("TITLE_URL") or "").strip()
         poster_url = candidate if candidate.startswith(("http://", "https://")) else ""
-        original_title = ", ".join(national_library_creators(detail.get("AUTHOR")))
 
     update_fields = ["metadata", "updated_at"]
     if poster_url:
@@ -129,12 +139,13 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     if title:
         media.title = title
         update_fields.append("title")
-    if original_title or (media.primary_provider == "national-library-korea" and "AUTHOR" in detail):
+    if original_title != media.original_title:
         media.original_title = original_title
         update_fields.append("original_title")
-    release_date = str(normalized.get("release_date") or "")
-    release_year = first_int(release_date[:4])
-    if release_year:
+    if media.media_type not in PUBLICATION_TYPES:
+        release_date = str(normalized.get("release_date") or "")
+        release_year = first_int(release_date[:4])
+    if (release_year is not None or media.media_type in PUBLICATION_TYPES) and media.release_year != release_year:
         media.release_year = release_year
         update_fields.append("release_year")
     media.metadata = metadata

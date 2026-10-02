@@ -5,7 +5,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork, user_artwork_map
-from apps.media.image_sources import media_image_url, public_image_payload, season_image_url
+from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
 from apps.media.media_summary import media_summary
 from apps.media.metadata import metadata_from_media
 from apps.media.models import (
@@ -15,10 +15,36 @@ from apps.media.models import (
     TrackingEntry,
     TrackingEvent,
 )
+from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking import activity_value, first_int
 from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
-from apps.providers.normalization import clean_localized_title
+from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata, national_library_creators
+from apps.providers.classification import classify
+from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
+from apps.providers.titles import original_title
+from apps.providers.types import ProviderSearchResult
+
+
+def catalog_result_payload(result: ProviderSearchResult) -> dict:
+    metadata = normalize_metadata(result.provider_key, result.media_type, result.raw)
+    year = result.year
+    if result.media_type in PUBLICATION_TYPES:
+        publication = metadata["catalog"].get("publication")
+        update = publication_year_patch(publication, publication)
+        if update is not MISSING:
+            year = update
+    return {
+        **result.__dict__,
+        **classify(result.provider_key, result.media_type, result.raw),
+        "original_title": original_title(result.provider_key, result.media_type, result.raw),
+        "subtitle": ", ".join(national_library_creators(result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle)) if result.provider_key == "national-library-korea" else result.subtitle,
+        "year": year,
+        "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
+        "poster_url": public_image_url(result.poster_url),
+        "metadata": public_image_payload(metadata),
+    }
+
 
 BROADCAST_SCHEDULE_STATUSES = ACTIVE_STATUSES | UPCOMING_STATUSES | {
     "AIRING",
@@ -38,9 +64,9 @@ def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict
         return None
 
     events = ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id=entry.media_id,
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
     )
     if entry.season_number is not None:
         events = events.filter(season_number=entry.season_number)
@@ -56,6 +82,7 @@ def _next_release_event_payload(event: ReleaseEvent) -> dict[str, Any]:
         "episode_number": event.episode_number,
         "precision": event.precision,
         "airs_at": event.airs_at,
+        "release_date": release_day(event),
     }
 
 
@@ -76,9 +103,9 @@ def next_release_payload_map(
 
     first_by_media: dict[int, ReleaseEvent] = {}
     events = ReleaseEvent.objects.filter(
+        upcoming_release_q(timezone.now()),
         media_id__in={entry.media_id for entry in eligible},
         kind=ReleaseEvent.Kind.EPISODE,
-        airs_at__gte=timezone.now(),
     ).order_by("airs_at", "id")
     for event in events:
         first_by_media.setdefault(event.media_id, event)
@@ -119,7 +146,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict:
             if media.primary_provider == "tmdb"
             else media.title
         ),
-        "original_title": media.original_title,
+        "original_title": media.original_title or None,
         "media_type": media.media_type,
         "status": entry.status,
         "progress": activity_value(entry.progress),

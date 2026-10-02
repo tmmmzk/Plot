@@ -155,6 +155,7 @@ class MediaFacet(models.Model):
         CREATOR = "creator", "Creator"
         PLATFORM = "platform", "Platform"
         PUBLISHER = "publisher", "Publisher"
+        LANGUAGE = "language", "Language"
 
     media = models.ForeignKey(MediaItem, related_name="facets", on_delete=models.CASCADE)
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -285,7 +286,10 @@ class ReleaseEvent(models.Model):
     episode_number = models.PositiveIntegerField(null=True, blank=True)
     label = models.CharField(max_length=160, blank=True)
     precision = models.CharField(max_length=20, choices=Precision.choices, default=Precision.DATETIME)
+    # A timed event's moment. A date-only event keeps 09:00 of its day in the server's time zone here,
+    # only so that all events sort and window together; its day is release_date.
     airs_at = models.DateTimeField()
+    release_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -306,6 +310,13 @@ class ReleaseEvent(models.Model):
                     | models.Q(kind="release", episode_number__isnull=True)
                 ),
                 name="release_event_kind_fields_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(precision="date", release_date__isnull=False)
+                    | models.Q(precision="datetime", release_date__isnull=True)
+                ),
+                name="release_event_date_matches_precision",
             ),
         ]
 

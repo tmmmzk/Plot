@@ -1,9 +1,18 @@
-import { formatDate } from "./format";
+import { calendarDate, formatDate } from "./format";
 import type { NextRelease } from "../types/releaseSchedules";
 import type { UserPreferences } from "../types/preferences";
 
+/**
+ * The day a date-only release is on, as the server gives it, or its air time. A date-only release is
+ * stored as a time on the server, which would fall on another day when read in a browser elsewhere.
+ */
+export function nextReleaseWhen(nextRelease: NextRelease) {
+  return nextRelease.precision === "date" && nextRelease.release_date ? nextRelease.release_date : nextRelease.airs_at;
+}
+
 export function formatNextRelease(nextRelease: NextRelease, preferences: UserPreferences) {
-  const date = new Date(nextRelease.airs_at);
+  const when = nextReleaseWhen(nextRelease);
+  const date = calendarDate(when);
   if (Number.isNaN(date.getTime())) return null;
 
   const now = new Date();
@@ -19,6 +28,6 @@ export function formatNextRelease(nextRelease: NextRelease, preferences: UserPre
 
   return {
     relative: `${dayText}${timeText}`,
-    exact: `${formatDate(nextRelease.airs_at, preferences)}${timeText}`
+    exact: `${formatDate(when, preferences)}${timeText}`
   };
 }

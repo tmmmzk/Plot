@@ -12,7 +12,7 @@ from apps.providers.http_client import client
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
 from ..models import MediaItem, ReleaseEvent
-from ..release_dates import _date_only_datetime
+from ..release_dates import _date_only_datetime, date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import IGDB_SOURCE, ReleaseDefinition, ReleaseScheduleError, ReleaseSyncResult
 
@@ -121,8 +121,7 @@ def sync_igdb_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 "season_number": None,
                 "episode_number": None,
                 "label": label[:160],
-                "precision": ReleaseEvent.Precision.DATE,
-                "airs_at": _date_only_datetime(release_date),
+                **date_only_fields(release_date),
             })
         saved, removed = persist_release_definitions(
             item, IGDB_SOURCE, definitions, refreshed_at,

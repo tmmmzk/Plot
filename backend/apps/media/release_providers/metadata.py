@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.utils import timezone
 
 from ..models import MediaItem, ReleaseEvent
-from ..release_dates import _date_only_datetime, _exact_release_date
+from ..release_dates import _exact_release_date, date_only_fields
 from ..release_store import persist_release_definitions
 from ..release_types import METADATA_SOURCE, ReleaseDefinition, ReleaseSyncResult
 
@@ -40,8 +40,7 @@ def sync_metadata_release_events(media: list[MediaItem]) -> ReleaseSyncResult:
                 "season_number": None,
                 "episode_number": None,
                 "label": label_by_type.get(item.media_type, "공개"),
-                "precision": ReleaseEvent.Precision.DATE,
-                "airs_at": _date_only_datetime(release_date),
+                **date_only_fields(release_date),
             })
         saved, removed = persist_release_definitions(item, source, definitions, refreshed_at)
         event_count += saved

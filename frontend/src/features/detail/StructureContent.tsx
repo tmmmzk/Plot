@@ -3,7 +3,7 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { OverflowText } from "../../components/ui";
-import { formatLooseDate } from "../../lib/format";
+import { formatLooseDate, formatPublicationDate } from "../../lib/format";
 import type { MediaStructure, StructureItem } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 
@@ -40,7 +40,7 @@ export function StructureItemRow({ item, preferences, children, actions }: {
   children?: ReactNode;
   actions?: ReactNode;
 }) {
-  const metadata = [item.subtitle, item.release_date ? formatLooseDate(item.release_date, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ");
+  const metadata = [item.subtitle, item.publication_date ? formatPublicationDate(item.publication_date, preferences) : item.release_date ? formatLooseDate(item.release_date, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ");
   return (
     <article className="structureItem">
       {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}

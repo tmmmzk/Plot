@@ -6,7 +6,7 @@ import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { adjustLibraryProgress } from "../../api/library";
-import { formatNextRelease } from "../../lib/nextRelease";
+import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import {
   getPosterDate,
   getPosterSummaryText,
@@ -184,6 +184,7 @@ export function PosterCard({
   const nextReleaseSchedule = showNextRelease && item.next_release
     ? formatNextRelease(item.next_release, preferences)
     : null;
+  const nextReleaseTime = item.next_release ? nextReleaseWhen(item.next_release) : undefined;
   const nextReleaseText = showNextRelease && item.next_release
     ? `에피소드 ${item.next_release.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
@@ -200,9 +201,9 @@ export function PosterCard({
       >
           {nextReleaseText ? (
             <span className="posterStatusMetadata posterNextRelease">
-              <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? item.next_release?.airs_at}>
+              <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? nextReleaseTime}>
                 {(triggerProps) => (
-                  <time {...triggerProps} dateTime={item.next_release?.airs_at}>{nextReleaseText}</time>
+                  <time {...triggerProps} dateTime={nextReleaseTime}>{nextReleaseText}</time>
                 )}
               </Tooltip>
             </span>
