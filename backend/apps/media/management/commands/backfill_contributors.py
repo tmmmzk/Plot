@@ -26,6 +26,11 @@ class Command(BaseCommand):
         counts = Counter(converted=0, preserved=0, current=0, conflict=0, error=0)
         for probe in MediaItem.objects.order_by("pk").only("id", "updated_at").iterator(chunk_size=batch):
             try:
+                if not options["apply"]:
+                    # A dry-run writes nothing, so it reads without locking rows a refresh may need.
+                    media = MediaItem.objects.only("primary_provider", "media_type", "metadata").get(pk=probe.pk)
+                    counts[migrate_contributors(media.primary_provider, media.media_type, media.metadata or {})[1]] += 1
+                    continue
                 with transaction.atomic():
                     media = MediaItem.objects.select_for_update().get(pk=probe.pk)
                     if media.updated_at != probe.updated_at:
@@ -33,7 +38,7 @@ class Command(BaseCommand):
                         continue
                     metadata, status = migrate_contributors(media.primary_provider, media.media_type, media.metadata or {})
                     counts[status] += 1
-                    if options["apply"] and status != "current":
+                    if status != "current":
                         # save() recomputes summary columns and facets from the converted metadata.
                         media.metadata = metadata
                         media.save(update_fields=["metadata"])

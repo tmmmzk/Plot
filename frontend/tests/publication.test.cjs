@@ -12,7 +12,7 @@ const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
 const models = loadSource('src/features/detail/detailModels.ts', {}, {
   '../../lib/mediaDefinitions': definitions,
   '../../lib/librarySelectors': loadSource('src/lib/librarySelectors.ts', {}, { './format': formatting, './mediaDefinitions': definitions }),
-  './detailMetadata': metadata, './seasonOverview': loadSource('src/features/detail/seasonOverview.ts'),
+  './detailMetadata': metadata, './seasonOverview': loadSource('src/features/detail/seasonOverview.ts', {}, { '../../lib/mediaDefinitions': definitions }),
 });
 const fixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_publication.fixture.json'), 'utf8'));
 const catalog = (publication) => ({ ...definitions.emptyMediaMetadata.catalog, publication });

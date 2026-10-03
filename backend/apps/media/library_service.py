@@ -28,11 +28,9 @@ from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
 MAX_RAW_METADATA_BYTES = 500_000
-# Raw keys contributors are converted from; TMDB movie crew arrives with the credits key above.
-CONTRIBUTOR_RAW_KEYS = (
-    "created_by", "production_companies", "networks", "studios", "involved_companies",
-    "author", "AUTHOR", "authors", "translators", "author_name",
-)
+# Screen and game fields contributors are converted from. TMDB film crew arrives with the credits key,
+# and book details are merged into raw whole by the publication step.
+CONTRIBUTOR_RAW_KEYS = ("created_by", "production_companies", "networks", "studios", "involved_companies")
 
 
 def normalize_optional_image_url(value: str, label: str) -> str:

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
-const { seasonOverview } = loadSource('src/features/detail/seasonOverview.ts');
+const { seasonOverview } = loadSource('src/features/detail/seasonOverview.ts', {}, { '../../lib/mediaDefinitions': loadSource('src/lib/mediaDefinitions.ts') });
 const fixture = JSON.parse(require('node:fs').readFileSync(require.resolve('../../backend/apps/media/catalog_contributors.fixture.json'), 'utf8'));
 
 test('season details clear series-only facts and use the selected season consistently', () => {

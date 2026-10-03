@@ -107,7 +107,8 @@ def _id(value: Any) -> str | None:
     return str(int(text)) if text.isascii() and text.isdigit() and int(text) > 0 and len(text) <= 120 else None
 
 
-def _person(name: str) -> dict:
+def person_entity(name: str) -> dict:
+    """A person known only by name, with no provider reference."""
     return {"ref": None, "name": name, "native_name": None, "image_url": None, "external_url": None}
 
 
@@ -157,7 +158,7 @@ def _crew_roles(entry: dict, path: str) -> tuple[list[str], list[str]]:
 def _book_people(credits: list[tuple[str, list[str], list[str]]]) -> list[dict]:
     items: list[dict] = []
     for name, roles, source_roles in credits:
-        _merge(items, _person_key, {"person": _person(name)}, roles, source_roles)
+        _merge(items, _person_key, {"person": person_entity(name)}, roles, source_roles)
     return items
 
 

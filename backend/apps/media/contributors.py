@@ -5,7 +5,7 @@ import copy
 from apps.media.contract import validate_contract_versions
 from apps.providers.contributors import (
     COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, STUDIO_ROLES, ContributorsParseError, contributors_patch,
-    is_creative, merge_contributors, national_library_people, public_contributors, yes24_people,
+    is_creative, merge_contributors, national_library_people, person_entity, public_contributors, yes24_people,
 )
 from apps.providers.credit_types import StoredContributors
 
@@ -72,8 +72,7 @@ def contributors_payload(provider: str, media_type: str, metadata: dict) -> dict
 
 
 def _person(name: str, roles: list[str], source: str) -> dict:
-    return {"person": {"ref": None, "name": name, "native_name": None, "image_url": None, "external_url": None},
-            "roles": roles, "source_roles": [], "source": source}
+    return {"person": person_entity(name), "roles": roles, "source_roles": [], "source": source}
 
 
 def _legacy_patch(provider: str, media_type: str, normalized: dict) -> dict:
