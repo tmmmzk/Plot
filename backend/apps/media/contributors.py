@@ -47,7 +47,8 @@ def contributors_collected(metadata: dict) -> bool:
     if metadata.get("contract_versions", {}).get("contributors") != CONTRIBUTORS_VERSION:
         return False
     stored = stored_contributors(metadata) or EMPTY
-    received = any(collection and set(collection["sources"]) - {"legacy"} for collection in stored.values())
+    # Unknown coverage only comes from names moved out of old metadata.
+    received = any(collection and set(collection["sources"].values()) - {"unknown"} for collection in stored.values())
     return received or bool(metadata.get("detail_refreshed_at"))
 
 
@@ -67,42 +68,53 @@ def contributors_payload(provider: str, media_type: str, metadata: dict) -> dict
     return public_contributors(provider, media_type, stored_contributors(metadata))
 
 
-def _legacy_value(provider: str, media_type: str, normalized: dict) -> dict:
-    """Move old name lists only where their role is certain from the provider and media type."""
+def _person(name: str, roles: list[str], source: str) -> dict:
+    return {"person": {"ref": None, "name": name, "native_name": None, "image_url": None, "external_url": None},
+            "roles": roles, "source_roles": [], "source": source}
+
+
+def _legacy_patch(provider: str, media_type: str, normalized: dict) -> dict:
+    """Old name lists as the provider fields they were derived from, with unknown coverage.
+
+    Linking each list to its field means a later response replaces it only when it carries that
+    field: a networks update keeps the production companies moved here.
+    """
     def names(key):
         values = normalized.get(key)
-        return [value.strip() for value in values if isinstance(value, str) and value.strip()] if isinstance(values, list) else []
+        return list(dict.fromkeys(value.strip() for value in values if isinstance(value, str) and value.strip())) if isinstance(values, list) else []
 
-    person_role = {("tmdb", "movie"): ["director"], ("tmdb", "tv"): ["creator"]}.get((provider, media_type), [])
-    company_role = {"anilist": "animation_studio", "tmdb": "production", "igdb": "developer"}.get(provider)
-    people = []
-    if (provider, media_type) in PEOPLE_SOURCES and names("creators"):
-        # Old YES24 and NL lists could still hold role words; their parsers recover the roles. The old
-        # normalizer split author lines on commas, so joining with one restores "글,그림".
-        try:
-            parsed = yes24_people(",".join(names("creators"))) if provider == "yes24" else national_library_people(names("creators")) if provider == "national-library-korea" else None
-        except ContributorsParseError:
-            parsed = None
-        people = [{**item, "source": "legacy"} for item in parsed] if parsed is not None else [
-            {"person": {"ref": None, "name": name, "native_name": None, "image_url": None, "external_url": None},
-             "roles": person_role, "source_roles": [], "source": "legacy"}
-            for name in dict.fromkeys(names("creators"))
-        ]
-    companies = []
-    if (provider, media_type) in COMPANY_SOURCES and company_role:
-        companies = [{"name": name, "provider_id": None, "roles": [company_role], "main": None, "source": "legacy"} for name in dict.fromkeys(names("studios"))]
+    patch: dict[str, dict] = {"people": {}, "companies": {}}
+    creators = names("creators")
+    if creators and (provider, media_type) in PEOPLE_SOURCES:
+        source = PEOPLE_SOURCES[(provider, media_type)][0]
+        people = None
+        if provider in {"yes24", "national-library-korea"}:
+            # Old YES24 and NL lists could still hold role words; their parsers recover the roles. The
+            # old normalizer split author lines on commas, so joining with one restores "글,그림".
+            try:
+                people = yes24_people(",".join(creators)) if provider == "yes24" else national_library_people(creators)
+            except ContributorsParseError:
+                people = None
+        if people is None:
+            roles = {("tmdb", "movie"): ["director"], ("tmdb", "tv"): ["creator"]}.get((provider, media_type))
+            roles = roles if roles is not None else [] if provider == "naver-books" else ["author"]
+            people = [_person(name, roles, source) for name in creators]
+        patch["people"][source] = ([{**item, "source": source} for item in people], "unknown")
+    role = {"anilist": "animation_studio", "tmdb": "production", "igdb": "developer"}.get(provider)
+    if role and (provider, media_type) in COMPANY_SOURCES:
+        source = COMPANY_SOURCES[(provider, media_type)][0]
+        companies = [{"name": name, "provider_id": None, "roles": [role], "main": True if provider == "anilist" else None, "source": source} for name in names("studios")]
         if provider == "igdb":
-            for name in dict.fromkeys(names("publishers")):
+            for name in names("publishers"):
                 match = next((item for item in companies if item["name"] == name), None)
                 if match:
                     match["roles"].append("publisher")
                 else:
-                    companies.append({"name": name, "provider_id": None, "roles": ["publisher"], "main": None, "source": "legacy"})
+                    companies.append({"name": name, "provider_id": None, "roles": ["publisher"], "main": None, "source": source})
+        if companies:
+            patch["companies"][source] = (companies, "unknown")
     # The old normalizer wrote [] by default, so an empty list does not prove there were none.
-    return StoredContributors.model_validate({
-        "people": {"items": people, "sources": {"legacy": "unknown"}} if people else None,
-        "companies": {"items": companies, "sources": {"legacy": "unknown"}} if companies else None,
-    }).model_dump()
+    return patch
 
 
 def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
@@ -113,10 +125,9 @@ def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tupl
         return metadata, "current"
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    from_raw = merge_contributors(provider, media_type, None, contributors_patch(provider, media_type, raw))
-    legacy = _legacy_value(provider, media_type, normalized)
-    # Raw fields win; a kind the raw cannot supply falls back to the old names.
-    value = {kind: from_raw[kind] if from_raw[kind] and from_raw[kind]["sources"] else legacy[kind] for kind in ("people", "companies")}
+    # Raw fields win field by field; a field the raw cannot supply keeps the old names.
+    legacy = merge_contributors(provider, media_type, None, _legacy_patch(provider, media_type, normalized))
+    value = merge_contributors(provider, media_type, legacy, contributors_patch(provider, media_type, raw))
     owned = {key: normalized[key] for key in _owned_fields(media_type) if key in normalized} if isinstance(metadata.get("normalized"), dict) else None
     snapshot = {"normalized": owned}
     previous = metadata.get("legacy", {})
@@ -127,7 +138,7 @@ def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tupl
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(media_type):
             result["normalized"].pop(key, None)
-    used_legacy = any(collection and "legacy" in collection["sources"] for collection in value.values())
+    used_legacy = any(collection and "unknown" in collection["sources"].values() for collection in value.values())
     return result, "preserved" if used_legacy else "converted"
 
 

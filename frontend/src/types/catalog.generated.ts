@@ -279,7 +279,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name" | "legacy";
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
         };
         /** CreditEntity */
         CreditEntity: {
@@ -661,7 +661,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name" | "legacy";
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
             /** Source Roles */
             source_roles: string[];
         };

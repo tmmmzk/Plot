@@ -16,6 +16,7 @@
 
 2026-10-04에 사람·회사 역할(`contributors=1`, 공개 요청 표식 `contributors-1`)을 저장·추가·갱신·조회·화면·백업·이행까지 연결했다. 계약은 아래 [5a 계약](#5a-catalogcontributors-도메인-contributors1)과 [구현 전 확정 사항](#구현-전-확정-사항)을 따른다. 구현하며 정한 세부 사항은 다음과 같다.
 
+- YES24·국립중앙도서관 저자 배열에 문자열이 아닌 값이 있으면 그 필드는 갱신에서 제외한다. 빈 목록으로 읽어 저장된 저자를 지우지 않기 위해서다.
 - 공개 응답의 `creators`·`studios`와 게임 `publishers`를 제거했다. 도서 출판사는 `publication.edition.publishers`에서 읽는다. creator·studio·publisher facet은 저장된 contributors와 판본 출판사에서 계산한다.
 - 계약 버전이 없는 작품을 상세 갱신하면 먼저 저장된 raw로 이행한 뒤 응답을 합친다. 새로 추가하는 작품은 클라이언트 raw로 이행하지 않고 미수집으로 둔다.
 - 추가 시 서버 상세 조회 조건은 "contributors를 서버 응답으로 받은 적이 없고 상세 갱신 기록도 없음"이다. 상세 갱신이 contributor 필드를 주지 않았다면 다시 받아도 결과가 같으므로 매번 조회하지 않는다.
@@ -29,7 +30,7 @@
 
 검증 결과는 다음과 같다.
 
-- 격리 PostgreSQL 16 / Python 3.12에서 백엔드 전체 581개 통과(새 테스트 DB 기준). contributors 전용 16개에 변환 fixture, 역할어 전체 매핑, 원본 필드별 부분 갱신, 이행·되돌리기, 백업, 추가 경로를 포함했다.
+- 격리 PostgreSQL 16 / Python 3.12에서 백엔드 전체 583개 통과(새 테스트 DB 기준). contributors 전용 16개에 변환 fixture, 역할어 전체 매핑, 원본 필드별 부분 갱신, 이행·되돌리기, 백업, 추가 경로를 포함했다.
 - 프론트 178개, 타입·lint·프로덕션 빌드·생성 타입 대조, E2E 타입·lint, migration 누락 검사 통과. 격리 스택 브라우저 E2E 29개 통과.
 - 로컬 개발 DB 사본(작품 105개)에 develop으로 0040까지 적용한 뒤 0041을 적용해 facet을 대조했다. 641 → 673개로, 늘어난 32개는 모두 TMDB 영화의 각본·원작자 creator였다(의도한 변경). 도서 creator·studio·publisher·요약 컬럼은 같았다. 되돌리기 후 facet이 원래와 같았고, 다시 적용해도 같았다. 이후 dry-run은 `current=105`. 운영 수치가 아니며 실행 중인 로컬 DB에는 적용하지 않았다.
 
@@ -168,7 +169,7 @@ Collection<T>
   sources: dict[SourceField, complete | partial | unknown]   받은 원본 필드와 그 수집 범위
 
 SourceField = credits.crew | created_by | production_companies | networks | studios
-            | involved_companies | author | AUTHOR | authors | translators | author_name | legacy
+            | involved_companies | author | AUTHOR | authors | translators | author_name
 ```
 
 - 조회 가능 여부는 1번 credits와 같이 응답할 때 계산한다. 제공처가 지원하지 않으면 `unavailable`, `sources`가 비어 있으면 `not_requested`, 하나라도 있으면 `available`이다.
@@ -312,7 +313,7 @@ TimeToBeat
 ## 이행과 백업
 
 - 5a는 `0041_backfill_contributors`, 5b는 `0042_backfill_screen_game`이다. 둘 다 외부 조회 없이 raw를 먼저 변환한다.
-- raw가 없거나 해석되지 않으면 옛 normalized에서 제공처별로 의미가 확실한 것만 옮긴다. 옮긴 항목의 `source`는 `legacy`, 수집 범위는 `sources: {legacy: unknown}`이다. 같은 목록(people 또는 companies)이 이후 정상 갱신에서 원본 필드를 하나라도 받으면 그 목록의 legacy 항목은 삭제한다. legacy 항목은 옛 normalized의 한 필드에서만 오므로 다른 원본 필드와 겹쳐 남기지 않는다.
+- raw가 없거나 해석되지 않으면 옛 normalized에서 제공처별로 의미가 확실한 것만 옮긴다. 옮긴 이름은 그 이름을 만들던 원본 필드(예: TMDB `studios` → `production_companies`, TMDB TV `creators` → `created_by`, YES24 `creators` → `author`)에 연결하고 수집 범위를 `unknown`으로 둔다. raw에 있는 원본 필드는 필드 단위로 raw가 우선한다. 이후 갱신은 그 원본 필드를 받을 때만 옮긴 이름을 교체하므로, 방송사만 온 응답은 옮긴 제작사를 지우지 않는다. `unknown` 수집 범위는 이행한 이름에만 쓰며, 추가 시 서버 상세 조회 여부도 이것으로 판단한다.
   - TMDB 영화 `creators` → director
   - TMDB TV `creators` → creator
   - AniList `studios` → animation_studio

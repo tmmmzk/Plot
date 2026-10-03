@@ -105,7 +105,7 @@ CompanyRole = Literal["animation_studio", "production", "network", "developer", 
 # carries only some of them leaves the others in place.
 SourceField = Literal[
     "credits.crew", "created_by", "production_companies", "networks", "studios", "involved_companies",
-    "author", "AUTHOR", "authors", "translators", "author_name", "legacy",
+    "author", "AUTHOR", "authors", "translators", "author_name",
 ]
 
 
@@ -148,6 +148,7 @@ def _sourced(collection):
 
 class PersonCollection(CreditValue):
     items: list[PersonContribution]
+    # Unknown coverage marks names moved from old metadata until their field is fetched again.
     sources: dict[SourceField, Coverage]
 
     _sourced = model_validator(mode="after")(_sourced)

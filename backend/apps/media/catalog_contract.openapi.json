@@ -840,8 +840,7 @@
                 "AUTHOR",
                 "authors",
                 "translators",
-                "author_name",
-                "legacy"
+                "author_name"
               ]
             },
             "title": "Sources",
@@ -915,8 +914,7 @@
               "AUTHOR",
               "authors",
               "translators",
-              "author_name",
-              "legacy"
+              "author_name"
             ],
             "title": "Source",
             "type": "string"
@@ -2121,8 +2119,7 @@
                 "AUTHOR",
                 "authors",
                 "translators",
-                "author_name",
-                "legacy"
+                "author_name"
               ]
             },
             "title": "Sources",
@@ -2176,8 +2173,7 @@
               "AUTHOR",
               "authors",
               "translators",
-              "author_name",
-              "legacy"
+              "author_name"
             ],
             "title": "Source",
             "type": "string"

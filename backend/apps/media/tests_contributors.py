@@ -113,8 +113,8 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
         movie, status = migrate_contributors("tmdb", "movie", {"normalized": {"creators": ["Old Director"], "studios": ["Old Studio"], "title": "Kept"}})
         self.assertEqual(status, "preserved")
         public = contributors_payload("tmdb", "movie", movie)
-        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in public["people"]["items"]], [("Old Director", ["director"], "legacy")])
-        self.assertEqual(public["companies"]["sources"], {"legacy": "unknown"})
+        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in public["people"]["items"]], [("Old Director", ["director"], "credits.crew")])
+        self.assertEqual(public["companies"]["sources"], {"production_companies": "unknown"})
         self.assertEqual(movie["normalized"], {"title": "Kept"})
         self.assertEqual(movie["legacy"]["contributors"]["normalized"], {"creators": ["Old Director"], "studios": ["Old Studio"]})
         self.assertEqual(migrate_contributors("tmdb", "movie", movie), (movie, "current"))
@@ -124,6 +124,27 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
 
         game, _ = migrate_contributors("igdb", "game", {"normalized": {"studios": ["Dev"], "publishers": ["Dev", "Pub"]}})
         self.assertEqual([(item["name"], item["roles"]) for item in game["catalog"]["contributors"]["companies"]["items"]], [("Dev", ["developer", "publisher"]), ("Pub", ["publisher"])])
+
+    def test_legacy_names_are_replaced_only_by_the_field_they_came_from(self):
+        tv, _ = migrate_contributors("tmdb", "tv", {"normalized": {"studios": ["Old Production"]}})
+        refreshed = ingest_contributors(tv, "tmdb", "tv", {"networks": [{"id": 5, "name": "Network TV"}]})
+        companies = contributors_payload("tmdb", "tv", refreshed)["companies"]
+        self.assertEqual([(item["name"], item["roles"]) for item in companies["items"]], [("Old Production", ["production"]), ("Network TV", ["network"])])
+        self.assertEqual(companies["sources"], {"production_companies": "unknown", "networks": "complete"})
+        # A backfill whose raw has only networks keeps the production companies from old metadata.
+        mixed, status = migrate_contributors("tmdb", "tv", {"raw": {"networks": [{"id": 5, "name": "Network TV"}]}, "normalized": {"studios": ["Old Production"]}})
+        self.assertEqual(status, "preserved")
+        self.assertEqual(names(contributors_payload("tmdb", "tv", mixed)["companies"]), ["Old Production", "Network TV"])
+        replaced = ingest_contributors(mixed, "tmdb", "tv", {"production_companies": [{"id": 6, "name": "New Prod"}]})
+        self.assertEqual(names(contributors_payload("tmdb", "tv", replaced)["companies"]), ["New Prod", "Network TV"])
+
+    def test_malformed_author_arrays_do_not_clear_stored_authors(self):
+        for provider, key in (("yes24", "author"), ("national-library-korea", "AUTHOR")):
+            with self.subTest(provider=provider):
+                stored = merge_contributors(provider, "book", None, contributors_patch(provider, "book", {key: "홍길동 글"}))
+                for bad in ([42], ["홍길동", None], {"name": "홍길동"}, 42):
+                    self.assertEqual(merge_contributors(provider, "book", stored, contributors_patch(provider, "book", {key: bad})), stored)
+                self.assertEqual(names(merge_contributors(provider, "book", stored, contributors_patch(provider, "book", {key: ["김철수 글"]}))["people"]), ["김철수"])
 
     def test_empty_legacy_defaults_stay_not_requested_and_raw_wins(self):
         migrated, status = migrate_contributors("tmdb", "tv", {"normalized": {"creators": [], "studios": []}})

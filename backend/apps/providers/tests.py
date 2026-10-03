@@ -419,8 +419,8 @@ class ProviderNormalizationTests(SimpleTestCase):
             return contributors_payload("yes24", "book", metadata)
 
         people = migrated({})["people"]
-        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "legacy")])
-        self.assertEqual(people["sources"], {"legacy": "unknown"})
+        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "author")])
+        self.assertEqual(people["sources"], {"author": "unknown"})
         # A fresh author line wins, even when it names no creator.
         translator = migrated({"author": "박태준 역"})["people"]["items"]
         self.assertEqual([(item["person"]["name"], item["roles"]) for item in translator], [("박태준", ["translator"])])

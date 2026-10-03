@@ -161,9 +161,15 @@ def _book_people(credits: list[tuple[str, list[str], list[str]]]) -> list[dict]:
     return items
 
 
+def _author_line(value: Any, path: str) -> str | list[str]:
+    """A text line or a list of text; anything else would read as an empty list and clear the authors."""
+    if isinstance(value, str) or (isinstance(value, list) and all(isinstance(item, str) for item in value)):
+        return value
+    raise ContributorsParseError(path)
+
+
 def yes24_people(value: Any) -> list[dict]:
-    if not isinstance(value, (str, list)):
-        raise ContributorsParseError("author")
+    value = _author_line(value, "author")
     credits = []
     for names, words in yes24_credits(value):
         roles = [code for word in words for code in YES24_ROLE_CODES.get(word, ("other",))]
@@ -172,8 +178,7 @@ def yes24_people(value: Any) -> list[dict]:
 
 
 def national_library_people(value: Any) -> list[dict]:
-    if not isinstance(value, (str, list)):
-        raise ContributorsParseError("AUTHOR")
+    value = _author_line(value, "AUTHOR")
     return _book_people([
         (name, list(NATIONAL_LIBRARY_ROLE_CODES.get(word, ("other",))) if word else [], [word] if word else [])
         for name, word, _creator in national_library_credits(value)
@@ -277,7 +282,7 @@ def contributors_patch(provider: str, media_type: str, raw: dict) -> dict[str, d
 
 
 def merge_contributors(provider: str, media_type: str, stored: dict | None, patch: dict) -> dict:
-    """Replace only the provider fields in the patch; legacy items give way to any real field."""
+    """Replace only the provider fields in the patch; every other field keeps its items."""
     result = {}
     for kind, sources in (("people", PEOPLE_SOURCES), ("companies", COMPANY_SOURCES)):
         order = sources.get((provider, media_type), ())
@@ -291,8 +296,7 @@ def merge_contributors(provider: str, media_type: str, stored: dict | None, patc
             continue
         items = list((collection or {}).get("items", []))
         coverage = dict((collection or {}).get("sources", {}))
-        coverage.pop("legacy", None)
-        items = [item for item in items if item["source"] != "legacy" and item["source"] not in incoming]
+        items = [item for item in items if item["source"] not in incoming]
         for source, (new_items, source_coverage) in incoming.items():
             items += new_items
             coverage[source] = source_coverage

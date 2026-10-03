@@ -22,16 +22,15 @@ const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
 };
 const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
-// Like the server, replace only the provider fields the response carries; legacy names give way to any.
+// Like the server, replace only the provider fields the response carries.
 function mergeCollection<T extends { source: string }>(
   previous: { items: T[]; sources: Record<string, string>; availability: string },
   incoming: { items: T[]; sources: Record<string, string>; availability: string }
 ) {
   if (incoming.availability !== "available") return incoming.availability === "not_requested" ? previous : incoming;
   const received = new Set(Object.keys(incoming.sources));
-  const kept = previous.items.filter((item) => item.source !== "legacy" && !received.has(item.source));
-  const sources = Object.fromEntries(Object.entries(previous.sources).filter(([source]) => source !== "legacy"));
-  return { ...incoming, items: [...kept, ...incoming.items], sources: { ...sources, ...incoming.sources } };
+  const kept = previous.items.filter((item) => !received.has(item.source));
+  return { ...incoming, items: [...kept, ...incoming.items], sources: { ...previous.sources, ...incoming.sources } };
 }
 
 function mergeContributors(previous: CatalogContributors, incoming: CatalogContributors | undefined): CatalogContributors {
