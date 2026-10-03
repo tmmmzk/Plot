@@ -80,7 +80,7 @@ function entry(overrides = {}) {
   return {
     id: 1, media_id: 10, title: 'Series', poster_url: '/series.jpg', media_type: 'tv',
     season_number: null, parent_entry_id: null, playthrough: 1, updated_at: '2026-01-01T00:00:00Z',
-    catalog: definitions.emptyMediaMetadata.catalog, studios: [], creators: [], ...overrides
+    catalog: definitions.emptyMediaMetadata.catalog, ...overrides
   };
 }
 
@@ -129,7 +129,7 @@ test('카탈로그 표시 모델은 검색 초기 데이터와 상세 응답을 
   const result = {
     provider_key: 'tmdb', provider_id: '10', provider_name: 'TMDB', media_type: 'tv',
     title: 'Series', subtitle: '', year: 2020, poster_url: '/series.jpg', external_url: '', total: 10,
-    raw: { search: true }, metadata: { description: '검색 설명', catalog: definitions.emptyMediaMetadata.catalog, studios: [], creators: [] }
+    raw: { search: true }, metadata: { description: '검색 설명', catalog: definitions.emptyMediaMetadata.catalog }
   };
   const model = createCatalogDetailModel({
     detail: { raw: { detail: true }, metadata: { average_score: 80 }, artwork_point_color: '' },

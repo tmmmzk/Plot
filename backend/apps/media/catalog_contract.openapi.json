@@ -159,6 +159,23 @@
         "title": "AddLibraryItemIn",
         "type": "object"
       },
+      "CatalogContributorsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "companies": {
+            "$ref": "#/components/schemas/CompanyCollectionOut"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PersonCollectionOut"
+          }
+        },
+        "required": [
+          "people",
+          "companies"
+        ],
+        "title": "CatalogContributorsOut",
+        "type": "object"
+      },
       "CatalogCreditsOut": {
         "additionalProperties": false,
         "properties": {
@@ -246,13 +263,6 @@
             "title": "Classification Basis",
             "type": "string"
           },
-          "creators": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Creators",
-            "type": "array"
-          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -322,13 +332,6 @@
             "title": "Progress Unit",
             "type": "string"
           },
-          "publishers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Publishers",
-            "type": "array"
-          },
           "release_date": {
             "title": "Release Date",
             "type": "string"
@@ -355,13 +358,6 @@
           "source": {
             "title": "Source",
             "type": "string"
-          },
-          "studios": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Studios",
-            "type": "array"
           },
           "time_to_beat_completely_hours": {
             "anyOf": [
@@ -416,15 +412,12 @@
           "media_format",
           "media_status",
           "source",
-          "studios",
           "average_score",
           "duration_minutes",
           "season",
           "season_year",
           "release_date",
           "end_date",
-          "creators",
-          "publishers",
           "platforms",
           "language",
           "episode_count",
@@ -443,6 +436,9 @@
       "CatalogOut": {
         "additionalProperties": false,
         "properties": {
+          "contributors": {
+            "$ref": "#/components/schemas/CatalogContributorsOut"
+          },
           "credits": {
             "$ref": "#/components/schemas/CatalogCreditsOut"
           },
@@ -458,7 +454,8 @@
           }
         },
         "required": [
-          "credits"
+          "credits",
+          "contributors"
         ],
         "title": "CatalogOut",
         "type": "object"
@@ -803,6 +800,137 @@
         "title": "CharacterParticipation",
         "type": "object"
       },
+      "CompanyCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyContribution"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "credits.crew",
+                "created_by",
+                "production_companies",
+                "networks",
+                "studios",
+                "involved_companies",
+                "author",
+                "AUTHOR",
+                "authors",
+                "translators",
+                "author_name",
+                "legacy"
+              ]
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "sources",
+          "availability"
+        ],
+        "title": "CompanyCollectionOut",
+        "type": "object"
+      },
+      "CompanyContribution": {
+        "additionalProperties": false,
+        "properties": {
+          "main": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main"
+          },
+          "name": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "animation_studio",
+                "production",
+                "network",
+                "developer",
+                "publisher",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "credits.crew",
+              "created_by",
+              "production_companies",
+              "networks",
+              "studios",
+              "involved_companies",
+              "author",
+              "AUTHOR",
+              "authors",
+              "translators",
+              "author_name",
+              "legacy"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "roles",
+          "main",
+          "source"
+        ],
+        "title": "CompanyContribution",
+        "type": "object"
+      },
       "CreditEntity": {
         "additionalProperties": false,
         "properties": {
@@ -1003,13 +1131,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "creators": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Creators",
-            "type": "array"
-          },
           "default_backdrop_url": {
             "default": "",
             "title": "Default Backdrop Url",
@@ -1183,13 +1304,6 @@
             "title": "Provider Id",
             "type": "string"
           },
-          "publishers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Publishers",
-            "type": "array"
-          },
           "release_date": {
             "title": "Release Date",
             "type": "string"
@@ -1282,13 +1396,6 @@
           "status": {
             "title": "Status",
             "type": "string"
-          },
-          "studios": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Studios",
-            "type": "array"
           },
           "synced_season_count": {
             "default": 0,
@@ -1407,7 +1514,6 @@
           "media_format",
           "media_status",
           "source",
-          "studios",
           "average_score",
           "duration_minutes",
           "season",
@@ -1415,8 +1521,6 @@
           "catalog",
           "release_date",
           "end_date",
-          "creators",
-          "publishers",
           "platforms",
           "language",
           "episode_count",
@@ -1975,6 +2079,124 @@
           "episode_count"
         ],
         "title": "PerformanceCredit",
+        "type": "object"
+      },
+      "PersonCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonContribution"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "credits.crew",
+                "created_by",
+                "production_companies",
+                "networks",
+                "studios",
+                "involved_companies",
+                "author",
+                "AUTHOR",
+                "authors",
+                "translators",
+                "author_name",
+                "legacy"
+              ]
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "sources",
+          "availability"
+        ],
+        "title": "PersonCollectionOut",
+        "type": "object"
+      },
+      "PersonContribution": {
+        "additionalProperties": false,
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/CreditEntity"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "director",
+                "screenplay",
+                "writer",
+                "original_creator",
+                "creator",
+                "author",
+                "artist",
+                "editor",
+                "creative_other",
+                "translator",
+                "supervisor",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "credits.crew",
+              "created_by",
+              "production_companies",
+              "networks",
+              "studios",
+              "involved_companies",
+              "author",
+              "AUTHOR",
+              "authors",
+              "translators",
+              "author_name",
+              "legacy"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "roles",
+          "source_roles",
+          "source"
+        ],
+        "title": "PersonContribution",
         "type": "object"
       },
       "PersonDetailOut": {
@@ -3006,7 +3228,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-1,tracking-1"
+    "version": "credits-1,titles-1,publication-1,tracking-1,contributors-1"
   },
   "openapi": "3.1.0",
   "paths": {}

@@ -94,6 +94,91 @@ class CatalogCreditsOut(CreditValue):
     performances: PerformanceCollectionOut
 
 
+Coverage = Literal["complete", "partial", "unknown"]
+Availability = Literal["not_requested", "available", "unavailable"]
+PersonRole = Literal[
+    "director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor",
+    "creative_other", "translator", "supervisor", "other",
+]
+CompanyRole = Literal["animation_studio", "production", "network", "developer", "publisher", "other"]
+# The provider field a contribution came from. Each one is replaced on its own, so a response that
+# carries only some of them leaves the others in place.
+SourceField = Literal[
+    "credits.crew", "created_by", "production_companies", "networks", "studios", "involved_companies",
+    "author", "AUTHOR", "authors", "translators", "author_name", "legacy",
+]
+
+
+class PersonContribution(CreditValue):
+    person: CreditEntity
+    # Empty when the provider gave a name without a role.
+    roles: list[PersonRole]
+    source_roles: list[str]
+    source: SourceField
+
+    @model_validator(mode="after")
+    def person_reference(self):
+        if self.person.ref and self.person.ref.entity_type != "person":
+            raise ValueError("Expected a person reference")
+        if len(set(self.roles)) != len(self.roles):
+            raise ValueError("Duplicate contribution role")
+        return self
+
+
+class CompanyContribution(CreditValue):
+    name: str = Field(min_length=1, pattern=r"\S")
+    # Identifies the company within its provider only; never used to match another provider.
+    provider_id: str | None = Field(default=None, max_length=120)
+    roles: list[CompanyRole]
+    main: bool | None
+    source: SourceField
+
+    @model_validator(mode="after")
+    def unique_roles(self):
+        if len(set(self.roles)) != len(self.roles):
+            raise ValueError("Duplicate contribution role")
+        return self
+
+
+def _sourced(collection):
+    if any(item.source not in collection.sources for item in collection.items):
+        raise ValueError("Contribution from an unrecorded source")
+    return collection
+
+
+class PersonCollection(CreditValue):
+    items: list[PersonContribution]
+    sources: dict[SourceField, Coverage]
+
+    _sourced = model_validator(mode="after")(_sourced)
+
+
+class CompanyCollection(CreditValue):
+    items: list[CompanyContribution]
+    sources: dict[SourceField, Coverage]
+
+    _sourced = model_validator(mode="after")(_sourced)
+
+
+class StoredContributors(CreditValue):
+    people: PersonCollection | None
+    companies: CompanyCollection | None
+
+
+class PersonCollectionOut(PersonCollection):
+    availability: Availability
+
+
+class CompanyCollectionOut(CompanyCollection):
+    availability: Availability
+
+
+class CatalogContributorsOut(CreditValue):
+    people: PersonCollectionOut
+    companies: CompanyCollectionOut
+
+
 class CatalogOut(CreditValue):
     credits: CatalogCreditsOut
+    contributors: CatalogContributorsOut
     publication: Publication | None = None

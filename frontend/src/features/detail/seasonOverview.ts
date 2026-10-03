@@ -24,8 +24,8 @@ export function seasonOverview(
       duration_minutes: group?.duration_minutes ?? null,
       media_format: "",
       source: "",
-      studios: [],
-      creators: [],
+      // People and companies describe the series, not one season.
+      catalog: { ...metadata.catalog, contributors: { people: { items: [], sources: {}, availability: "unavailable" }, companies: { items: [], sources: {}, availability: "unavailable" } } },
       language: "",
       season: "",
       season_year: null

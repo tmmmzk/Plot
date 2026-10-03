@@ -7,10 +7,12 @@ from typing import Any
 from django.conf import settings
 from django.utils import timezone
 
+from apps.media.contributors import contributors_payload
 from apps.media.credits import credits_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.contributors import STUDIO_ROLES, is_creative
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
@@ -115,7 +117,11 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     publication = stored_publication(stored)
     if media_type in PUBLICATION_TYPES:
         result.update(publication_projection(publication))
-    result["catalog"] = {"credits": credits_payload(provider_key, media_type, stored), "publication": publication}
+    result["catalog"] = {
+        "credits": credits_payload(provider_key, media_type, stored),
+        "contributors": contributors_payload(provider_key, media_type, stored),
+        "publication": publication,
+    }
     return result
 
 
@@ -168,13 +174,19 @@ def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, An
 
 
 def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]:
+    catalog = metadata.get("catalog", {})
+    contributors = catalog.get("contributors") or {}
+    people = (contributors.get("people") or {}).get("items", [])
+    companies = (contributors.get("companies") or {}).get("items", [])
+    edition = (catalog.get("publication") or {}).get("edition") or {}
     values = {
         "genre": _genres(provider_key, metadata.get("genres")),
-        "studio": _labels(metadata.get("studios")),
-        "creator": _labels(metadata.get("creators")),
+        "studio": [company["name"] for company in companies if STUDIO_ROLES.intersection(company["roles"])],
+        "creator": [person["person"]["name"] for person in people if is_creative(person)],
         "platform": _labels(metadata.get("platforms")),
-        "publisher": _labels(metadata.get("publishers")),
-        "language": _labels(((metadata.get("catalog", {}).get("publication") or {}).get("edition") or {}).get("languages")) or ([metadata["language"]] if metadata.get("language") else []),
+        # Book publishers are edition facts; game publishers are company roles.
+        "publisher": _labels(edition.get("publishers")) + [company["name"] for company in companies if "publisher" in company["roles"]],
+        "language": _labels(edition.get("languages")) or ([metadata["language"]] if metadata.get("language") else []),
     }
     return {
         (kind, label[:MAX_FACET_LENGTH])

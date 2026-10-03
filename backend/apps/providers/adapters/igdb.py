@@ -150,6 +150,8 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
     if not results:
         return {}
     detail = results[0]
+    # IGDB leaves out empty fields; the request asked for companies, so an absent list means none.
+    detail.setdefault("involved_companies", [])
     if isinstance(time_results, list) and time_results and isinstance(time_results[0], dict):
         detail["_time_to_beat"] = time_results[0]
     if detail.get("first_release_date"):
