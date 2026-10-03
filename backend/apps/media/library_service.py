@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 from ninja.errors import HttpError
 
-from apps.media.contributors import contributors_collected, ingest_contributors, set_contributors
+from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
 from apps.media.image_sources import (
     ImageSourceError,
@@ -140,6 +140,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     next_release_year = media.release_year
     existing_metadata = media.metadata or {}
     next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
+    if not created:
+        # Convert a stored work's old names before normalized is rebuilt without them.
+        existing_metadata, _ = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
     existing_normalized = (
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
@@ -166,7 +169,8 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
             if key in trusted_detail:
                 next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
-        if not next_metadata.get("contract_versions", {}).get("contributors"):
+        if created:
+            # The new work's raw is the client's, so contributors wait for server details.
             next_metadata = set_contributors(next_metadata, None)
         next_metadata = ingest_contributors(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
         # Keep the server's contributor fields in raw too, as credits do, so raw stays the fetched source.

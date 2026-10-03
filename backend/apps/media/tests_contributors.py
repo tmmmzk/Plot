@@ -213,6 +213,15 @@ class ContributorsPersistenceTests(TestCase):
         # The client raw stays unread later too: export does not convert it into facts.
         self.assertEqual(migrate_contributors("igdb", "game", offline.metadata)[1], "current")
 
+    def test_adding_a_stored_work_without_the_contract_converts_its_names(self):
+        legacy = MediaItem.objects.create(title="Old", media_type="tv", primary_provider="tmdb", primary_provider_id="300", metadata={"normalized": {"creators": ["Old Creator"], "studios": ["Old Prod"]}})
+        from django.db import transaction
+        with transaction.atomic():
+            media = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="tmdb", provider_id="300", media_type="tv", title="Old"), trusted_detail={}, observed_updated_at=legacy.updated_at)
+        public = contributors_payload("tmdb", "tv", media.metadata)
+        self.assertEqual((names(public["people"]), names(public["companies"])), (["Old Creator"], ["Old Prod"]))
+        self.assertEqual(set(media.facets.filter(kind__in=["creator", "studio"]).values_list("key", flat=True)), {"Old Creator", "Old Prod"})
+
     def test_backup_restores_versions_without_contributors(self):
         backup = export_user_data(self.user)
         self.assertEqual(backup["media"][0]["metadata"]["catalog"]["contributors"], self.media.metadata["catalog"]["contributors"])
