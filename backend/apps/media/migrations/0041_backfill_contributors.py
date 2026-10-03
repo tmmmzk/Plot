@@ -1,7 +1,8 @@
 from django.db import migrations
 
-from apps.media.contributors import migrate_contributors, restore_contributors
-from apps.media.media_summary import SUMMARY_FIELDS, derived_values
+from apps.media.contributors import migrate_contributors, restore_contributors, stored_contributors
+from apps.media.media_summary import MAX_FACET_LENGTH, SUMMARY_FIELDS, derived_values
+from apps.providers.contributors import is_creative
 
 # Normal reads only use metadata.catalog.contributors, and the creator/studio/publisher filters are
 # derived from it, so the summary columns and facets are recomputed with the conversion. Earlier data
@@ -31,16 +32,31 @@ def backfill(apps, schema_editor):
         MediaFacet.objects.bulk_create([MediaFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets])
 
 
+def _previous_creators(media) -> set[str]:
+    """Creator filter values under the previous rules, for media added after this migration.
+
+    Studio and publisher rules did not change. Creators did only for TMDB films, which listed directors.
+    """
+    people = ((stored_contributors(media.metadata or {}) or {}).get("people") or {}).get("items", [])
+    if media.primary_provider == "tmdb" and media.media_type == "movie":
+        people = [person for person in people if "director" in person["roles"]]
+    return {person["person"]["name"][:MAX_FACET_LENGTH] for person in people if is_creative(person)}
+
+
 def restore_legacy(apps, schema_editor):
     MediaItem = apps.get_model("media", "MediaItem")
     MediaFacet = apps.get_model("media", "MediaFacet")
     for media in MediaItem.objects.order_by("pk").iterator(chunk_size=200):
         snapshot = (media.metadata or {}).get("legacy", {}).get("contributors", {})
+        creators = None if "facets" in snapshot else _previous_creators(media)
         metadata = restore_contributors(media.metadata or {})
         MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, **snapshot.get("summary", {}))
         if "facets" in snapshot:
             MediaFacet.objects.filter(media_id=media.pk).delete()
             MediaFacet.objects.bulk_create([MediaFacet(media_id=media.pk, kind=kind, key=key) for kind, key in snapshot["facets"]])
+        else:
+            # Never processed by the backfill: drop creator matches the previous release would not make.
+            MediaFacet.objects.filter(media_id=media.pk, kind="creator").exclude(key__in=creators).delete()
 
 
 class Migration(migrations.Migration):

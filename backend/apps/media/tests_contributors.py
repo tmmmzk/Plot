@@ -275,3 +275,25 @@ class ContributorsDataMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_rollback_drops_new_only_creators_of_media_added_after_the_backfill(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        state = executor.loader.project_state([self.migrate_to]).apps
+        NewMediaItem, NewFacet = state.get_model("media", "MediaItem"), state.get_model("media", "MediaFacet")
+        raw = FIXTURE[0]["raw"]
+        metadata = ingest_contributors({"raw": raw}, "tmdb", "movie", raw)
+        media = NewMediaItem.objects.create(title="Added later", slug="added-later", media_type="movie", primary_provider="tmdb", primary_provider_id="600", metadata=metadata)
+        _, facets = derived_values("tmdb", "movie", metadata)
+        NewFacet.objects.bulk_create([NewFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets])
+        self.assertIn(("creator", "Novelist"), facets)
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_from])
+            state = executor.loader.project_state([self.migrate_from]).apps
+            restored = set(state.get_model("media", "MediaFacet").objects.filter(media_id=media.pk).values_list("kind", "key"))
+            self.assertEqual({pair for pair in restored if pair[0] in {"creator", "studio"}}, {("creator", "Director One"), ("studio", "Studio Films")})
+            self.assertNotIn("contributors", state.get_model("media", "MediaItem").objects.get(pk=media.pk).metadata.get("catalog", {}))
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
