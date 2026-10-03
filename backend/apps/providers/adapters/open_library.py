@@ -62,37 +62,26 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
     ])
 
 
-# A work with more authors than this keeps its stored names rather than a truncated list.
-MAX_AUTHORS = 20
+def _author_names(http, key: str) -> list[str] | None:
+    """The search index's author names for a work or edition, which detail records only hold as keys.
 
-
-def _author_names(http, record: dict[str, Any]) -> list[str] | None:
-    """Names for the record's author keys, which only search results carry as text.
-
-    None when the record lists no authors field or any author cannot be read, so a partial list never
-    replaces the stored one.
+    One search request gives the same names search results show. None when it fails or does not find the
+    record, so a lookup problem never clears the stored names.
     """
-    authors = record.get("authors")
-    if not isinstance(authors, list) or len(authors) > MAX_AUTHORS:
-        return None
-    names: list[str] = []
+    field = "key" if key.startswith("/works/") else "edition_key"
+    value = key if field == "key" else key.rsplit("/", 1)[-1]
     try:
-        for entry in authors:
-            # Works nest the key under "author"; editions list it directly.
-            ref = entry.get("author") if isinstance(entry, dict) and isinstance(entry.get("author"), dict) else entry
-            key = ref.get("key") if isinstance(ref, dict) else None
-            if not isinstance(key, str) or not re.fullmatch(r"/authors/OL\d+A", key):
-                return None
-            response = http.get(f"https://openlibrary.org{key}.json")
-            response.raise_for_status()
-            name = response.json().get("name")
-            if not isinstance(name, str) or not name.strip():
-                return None
-            if name.strip() not in names:
-                names.append(name.strip())
+        response = http.get("https://openlibrary.org/search.json", params={"q": f"{field}:{value}", "fields": "key,author_name", "limit": 1})
+        response.raise_for_status()
+        docs = response.json().get("docs")
     except (httpx.HTTPError, ValueError, AttributeError):
         return None
-    return names
+    if not isinstance(docs, list) or len(docs) != 1 or not isinstance(docs[0], dict):
+        return None
+    if field == "key" and docs[0].get("key") != key:
+        return None
+    names = docs[0].get("author_name", [])
+    return names if isinstance(names, list) and all(isinstance(name, str) for name in names) else None
 
 
 def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
@@ -103,7 +92,7 @@ def fetch_open_library_detail(provider: ProviderConfig, provider_id: str) -> dic
         response = http.get(f"https://openlibrary.org{key}.json")
         response.raise_for_status()
         record = response.json()
-        authors = _author_names(http, record) if isinstance(record, dict) else None
+        authors = _author_names(http, key)
         if key.startswith("/books/"):
             return {"_edition": record, **({"author_name": authors} if authors is not None else {})}
         editions_response = http.get(f"https://openlibrary.org{key}/editions.json", params={"limit": 50})

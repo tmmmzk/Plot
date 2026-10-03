@@ -1346,6 +1346,7 @@ class ProviderAdapterTests(TestCase):
         provider = self.provider("open-library", ["book"])
         stub = StubClient(
             {"title": "Work"},
+            {"docs": []},
             {
                 "entries": [
                     {"title": "No pages", "languages": [{"key": "/languages/eng"}]},
@@ -1356,25 +1357,32 @@ class ProviderAdapterTests(TestCase):
         client.return_value = stub
         detail = fetch_open_library_detail(provider, "/works/OL1W")
         self.assertEqual(detail["_edition"]["number_of_pages"], 240)
-        self.assertTrue(stub.calls[1][1].endswith("/works/OL1W/editions.json"))
+        self.assertTrue(stub.calls[2][1].endswith("/works/OL1W/editions.json"))
 
     @patch("apps.providers.http_client.client")
-    def test_open_library_detail_reads_author_names_for_its_author_keys(self, client):
+    def test_open_library_detail_reads_author_names_from_the_search_index(self, client):
         provider = self.provider("open-library", ["book"])
-        work = {"title": "Work", "authors": [{"author": {"key": "/authors/OL1A"}}, {"author": {"key": "/authors/OL2A"}}]}
-        stub = StubClient(work, {"name": "First Author"}, {"name": "Second Author"}, {"entries": []})
+        work = {"title": "Work", "authors": [{"author": {"key": "/authors/OL1A"}}]}
+        found = {"docs": [{"key": "/works/OL1W", "author_name": ["First Author", "Second Author"]}]}
+        stub = StubClient(work, found, {"entries": []})
         client.return_value = stub
         detail = fetch_open_library_detail(provider, "/works/OL1W")
         self.assertEqual(detail["author_name"], ["First Author", "Second Author"])
-        self.assertTrue(stub.calls[1][1].endswith("/authors/OL1A.json"))
+        self.assertEqual(stub.calls[1][2]["params"]["q"], "key:/works/OL1W")
+        self.assertEqual(len(stub.calls), 3)  # one lookup, however many authors
         self.assertEqual(creator_names(normalize_metadata("open-library", "book", detail)), ["First Author", "Second Author"])
-        # A failed author lookup keeps the stored names instead of a partial list.
-        client.return_value = StubClient(work, {"name": "First Author"}, httpx.ConnectError("down"), {"entries": []})
-        self.assertNotIn("author_name", fetch_open_library_detail(provider, "/works/OL1W"))
-        client.return_value = StubClient({"title": "Edition", "authors": [{"key": "/authors/OL3A"}]}, {"name": "Edition Author"})
+        # A failed or ambiguous lookup keeps the stored names instead of clearing them.
+        for result in (httpx.ConnectError("down"), {"docs": []}, {"docs": [{"key": "/works/OL2W", "author_name": ["Other"]}]}):
+            with self.subTest(result=result):
+                client.return_value = StubClient(work, result, {"entries": []})
+                self.assertNotIn("author_name", fetch_open_library_detail(provider, "/works/OL1W"))
+        stub = StubClient({"title": "Edition"}, {"docs": [{"key": "/works/OL1W", "author_name": ["Edition Author"]}]})
+        client.return_value = stub
         self.assertEqual(fetch_open_library_detail(provider, "/books/OL1M")["author_name"], ["Edition Author"])
-        client.return_value = StubClient({"title": "No author field"}, {"entries": []})
-        self.assertNotIn("author_name", fetch_open_library_detail(provider, "/works/OL1W"))
+        self.assertEqual(stub.calls[1][2]["params"]["q"], "edition_key:OL1M")
+        # A work the index lists without authors has confirmed none.
+        client.return_value = StubClient(work, {"docs": [{"key": "/works/OL1W"}]}, {"entries": []})
+        self.assertEqual(fetch_open_library_detail(provider, "/works/OL1W")["author_name"], [])
 
     @patch("apps.providers.http_client.client")
     def test_igdb_detail_requests_nested_metadata(self, client):
