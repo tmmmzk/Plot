@@ -190,6 +190,8 @@ docker compose start
 
 캐릭터·출연(`credits-1`), 원제(`titles-1`), 출판 정보(`publication-1`)는 투두 1–3번을 함께 첫 배포하며 backend 시작 시 데이터 마이그레이션으로 기존 작품을 이행합니다. 원제는 명시적인 제공처 원제 필드에서만 읽고, 기존 저자·플랫폼·판본 부제 등은 표시 부제와 `legacy.original_title`로 보존합니다. 출판 정보는 작품과 선택 판본을 구분한 `catalog.publication`에서 읽습니다. 판매 상태·물리 사양을 작품 상태·판사항과 섞지 않으며, 검색의 페이지 중앙값은 추정값으로만 표시합니다. 구 worker가 이행 중에 옛 형식을 쓰지 않도록 frontend·worker·backend를 멈추고 DB 스냅샷을 남긴 뒤 같은 태그의 세 서비스를 함께 교체합니다. 이행 결과는 `python manage.py backfill_credits --dry-run`, `python manage.py backfill_titles --dry-run`, `python manage.py backfill_publication --dry-run`이 모두 `current`인지로 확인합니다. 일반 업데이트 명령 전에 [점검·이행·복구 절차](docs/plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 확인하세요.
 
+사용자 기록·분류 계약(`tracking-1`)은 새 데이터 마이그레이션 없이 기존 기록을 사용합니다. 현재 회차는 `playthrough`, 자동·지정·최종 분류는 `classification`, TV 기록의 시즌 범위는 `tracking_scope`로 제공합니다. 옛 `repeats`는 DB·이력·백업에 보존합니다. API 입력·응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체하고, 기존에 열어 둔 화면은 계약 불일치 안내에 따라 새로고침합니다. [기록·분류 구현 계획](docs/plans/tracking-classification-implementation-plan.md)에서 보존 규칙과 검증 결과를 확인할 수 있습니다.
+
 PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 
 ## 캐시 정책

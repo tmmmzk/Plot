@@ -3,6 +3,73 @@ export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddLibraryItemIn */
+        AddLibraryItemIn: {
+            /**
+             * External Url
+             * @default
+             */
+            external_url: string;
+            /** Finished On */
+            finished_on?: string | null;
+            /**
+             * Finished On Unknown
+             * @default false
+             */
+            finished_on_unknown: boolean;
+            /** Library Category Override */
+            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Poster Url
+             * @default
+             */
+            poster_url: string;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /** Provider Id */
+            provider_id: string;
+            /** Provider Key */
+            provider_key: string;
+            /** Raw */
+            raw?: {
+                [key: string]: unknown;
+            } | null;
+            /** Score */
+            score?: number | null;
+            /** Started On */
+            started_on?: string | null;
+            /**
+             * Started On Unknown
+             * @default false
+             */
+            started_on_unknown: boolean;
+            /**
+             * Status
+             * @default planned
+             */
+            status: string;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Total */
+            total?: number | null;
+            /** Year */
+            year?: number | null;
+        };
         /** CatalogCreditsOut */
         CatalogCreditsOut: {
             character_participations: components["schemas"]["CharacterCollectionOut"];
@@ -211,6 +278,307 @@ export interface components {
             /** Provider Id */
             provider_id: string;
         };
+        /** LibraryClassificationOut */
+        LibraryClassificationOut: {
+            /**
+             * Automatic
+             * @enum {string}
+             */
+            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /**
+             * Effective
+             * @enum {string}
+             */
+            effective: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Override */
+            override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+        };
+        /** LibraryItemOut */
+        LibraryItemOut: {
+            /**
+             * Artwork Point Color
+             * @default
+             */
+            artwork_point_color: string;
+            /** Average Score */
+            average_score: number | null;
+            /**
+             * Backdrop Focus X
+             * @default 0.5
+             */
+            backdrop_focus_x: number;
+            /**
+             * Backdrop Focus Y
+             * @default 0.5
+             */
+            backdrop_focus_y: number;
+            /** Backdrop Url */
+            backdrop_url: string;
+            catalog: components["schemas"]["CatalogOut"];
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creators */
+            creators: string[];
+            /**
+             * Default Backdrop Url
+             * @default
+             */
+            default_backdrop_url: string;
+            /**
+             * Default Poster Url
+             * @default
+             */
+            default_poster_url: string;
+            /** Description */
+            description: string;
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /**
+             * Edition Title
+             * @default
+             */
+            edition_title: string;
+            /** End Date */
+            end_date: string;
+            /** Episode Count */
+            episode_count: number | null;
+            /** External Url */
+            external_url: string;
+            /** Finished On */
+            finished_on: string | null;
+            /** Finished On Unknown */
+            finished_on_unknown: boolean;
+            /** Genres */
+            genres: string[];
+            /**
+             * Has Custom Backdrop
+             * @default false
+             */
+            has_custom_backdrop: boolean;
+            /**
+             * Has Custom Poster
+             * @default false
+             */
+            has_custom_poster: boolean;
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Media Format */
+            media_format: string;
+            /** Media Id */
+            media_id: number;
+            /** Media Status */
+            media_status: string;
+            /** Media Type */
+            media_type: string;
+            next_release: components["schemas"]["NextReleaseOut"] | null;
+            /** Notes */
+            notes: string;
+            /** Original Title */
+            original_title: string | null;
+            /** Parent Entry Id */
+            parent_entry_id: number | null;
+            /** Platforms */
+            platforms: string[];
+            /** Playthrough */
+            playthrough: number;
+            /** Poster Url */
+            poster_url: string;
+            /** Progress */
+            progress: number;
+            /** Progress Unit */
+            progress_unit: string;
+            /** Provider */
+            provider: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Publishers */
+            publishers: string[];
+            /** Release Date */
+            release_date: string;
+            /** Release Year */
+            release_year: number | null;
+            /** Score */
+            score: number | null;
+            /**
+             * Score Scale
+             * @default 10
+             */
+            score_scale: number;
+            /** Season */
+            season: string;
+            /** Season Number */
+            season_number: number | null;
+            /** Season Poster Url */
+            season_poster_url: string;
+            /** Season Title */
+            season_title: string;
+            /** Season Year */
+            season_year: number | null;
+            /** Slug */
+            slug: string;
+            /** Source */
+            source: string;
+            /** Started On */
+            started_on: string | null;
+            /** Started On Unknown */
+            started_on_unknown: boolean;
+            /** Status */
+            status: string;
+            /** Studios */
+            studios: string[];
+            /**
+             * Synced Season Count
+             * @default 0
+             */
+            synced_season_count: number;
+            /** Time To Beat Completely Hours */
+            time_to_beat_completely_hours: number | null;
+            /** Time To Beat Count */
+            time_to_beat_count: number | null;
+            /** Time To Beat Hastily Hours */
+            time_to_beat_hastily_hours: number | null;
+            /** Time To Beat Normally Hours */
+            time_to_beat_normally_hours: number | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
+            /** Tracking Scope */
+            tracking_scope: components["schemas"]["WorkTrackingScopeOut"] | components["schemas"]["SeasonTrackingScopeOut"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LibrarySummaryOut */
+        LibrarySummaryOut: {
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /** Finished On */
+            finished_on: string | null;
+            /** Finished On Unknown */
+            finished_on_unknown: boolean;
+            /** Id */
+            id: number;
+            /** Media Id */
+            media_id: number;
+            /** Media Status */
+            media_status: string;
+            /** Media Type */
+            media_type: string;
+            next_release?: components["schemas"]["NextReleaseOut"] | null;
+            /** Parent Entry Id */
+            parent_entry_id: number | null;
+            /** Playthrough */
+            playthrough: number;
+            /** Poster Url */
+            poster_url: string;
+            /** Progress */
+            progress: number;
+            /** Progress Unit */
+            progress_unit: string;
+            /** Provider */
+            provider: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Release Date */
+            release_date: string;
+            /** Release Year */
+            release_year: number | null;
+            /** Score */
+            score: number | null;
+            /** Season Number */
+            season_number: number | null;
+            /** Season Poster Url */
+            season_poster_url: string;
+            /** Season Title */
+            season_title: string;
+            /** Slug */
+            slug: string;
+            /** Started On */
+            started_on: string | null;
+            /** Started On Unknown */
+            started_on_unknown: boolean;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
+            /** Tracking Scope */
+            tracking_scope: components["schemas"]["WorkTrackingScopeOut"] | components["schemas"]["SeasonTrackingScopeOut"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** MediaListItemOut */
+        MediaListItemOut: {
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /** Entry Id */
+            entry_id: number | null;
+            /** External Url */
+            external_url: string;
+            /** Media Id */
+            media_id: number;
+            /** Media Type */
+            media_type: string;
+            metadata: components["schemas"]["CatalogMetadataOut"] | null;
+            /** Original Title */
+            original_title: string | null;
+            /** Poster Url */
+            poster_url: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Provider Key */
+            provider_key: string;
+            /** Provider Name */
+            provider_name: string;
+            /** Raw */
+            raw: {
+                [key: string]: unknown;
+            } | null;
+            /** Slug */
+            slug: string;
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number | null;
+            /** Year */
+            year: number | null;
+        };
+        /** NextReleaseOut */
+        NextReleaseOut: {
+            /**
+             * Airs At
+             * Format: date-time
+             */
+            airs_at: string;
+            /** Episode Number */
+            episode_number: number;
+            /** Precision */
+            precision: string;
+            /** Release Date */
+            release_date?: string | null;
+            /** Season Number */
+            season_number: number | null;
+        };
         /** PerformanceCollectionOut */
         PerformanceCollectionOut: {
             /**
@@ -388,6 +756,20 @@ export interface components {
             /** Year */
             year: number | null;
         };
+        /** SeasonTrackingScopeOut */
+        SeasonTrackingScopeOut: {
+            /** Entry Id */
+            entry_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "season" | "season_summary";
+            /** Playthrough */
+            playthrough: number;
+            /** Season Number */
+            season_number: number;
+        };
         /** StructureItemOut */
         StructureItemOut: {
             /** Description */
@@ -409,6 +791,116 @@ export interface components {
             subtitle: string;
             /** Title */
             title: string;
+        };
+        /** TimelineRecordOut */
+        TimelineRecordOut: {
+            /** Activity Key */
+            activity_key: string;
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /** Entry Id */
+            entry_id: number;
+            /** Episode Number */
+            episode_number: number | null;
+            /** Episode Title */
+            episode_title: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Media Id */
+            media_id: number;
+            /** Media Type */
+            media_type: string;
+            /** Occurred At */
+            occurred_at: string | null;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Playthrough */
+            playthrough: number;
+            /** Poster Url */
+            poster_url: string;
+            /** Progress Unit */
+            progress_unit: string;
+            /** Season Number */
+            season_number: number | null;
+            /** Title */
+            title: string;
+        };
+        /** TrackingEntryCreateIn */
+        TrackingEntryCreateIn: {
+            /** Finished On */
+            finished_on?: string | null;
+            /**
+             * Finished On Unknown
+             * @default false
+             */
+            finished_on_unknown: boolean;
+            /** Library Category Override */
+            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /** Score */
+            score?: number | null;
+            /** Started On */
+            started_on?: string | null;
+            /**
+             * Started On Unknown
+             * @default false
+             */
+            started_on_unknown: boolean;
+            /**
+             * Status
+             * @default planned
+             */
+            status: string;
+            /** Total */
+            total?: number | null;
+        };
+        /** TrackingEntryPatchIn */
+        TrackingEntryPatchIn: {
+            /** Finished On */
+            finished_on?: string | null;
+            /** Finished On Unknown */
+            finished_on_unknown?: boolean | null;
+            /** Library Category Override */
+            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Progress */
+            progress?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Started On */
+            started_on?: string | null;
+            /** Started On Unknown */
+            started_on_unknown?: boolean | null;
+            /** Status */
+            status?: string | null;
+            /** Total */
+            total?: number | null;
+        };
+        /** WorkTrackingScopeOut */
+        WorkTrackingScopeOut: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "work";
         };
     };
     responses: never;

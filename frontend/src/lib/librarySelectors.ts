@@ -5,7 +5,7 @@ import { getStatusLabel, mediaTypes } from "./mediaDefinitions";
 
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
-    counts[type.value] = library.filter((item) => (item.library_category || item.media_type) === type.value).length;
+    counts[type.value] = library.filter((item) => item.classification.effective === type.value).length;
     return counts;
   }, {});
 }
@@ -14,7 +14,7 @@ export function getHomeSectionItems(library: LibrarySummary[], section: HomeSect
   if (["in_progress", "planned", "completed"].includes(section.key)) return byUpdated(library.filter((item) => item.status === section.key));
   if (section.key === "recent") return byUpdated(library);
   if (section.key === "highly_rated") return [...library].filter((item) => item.score !== null).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || dateTime(b.updated_at) - dateTime(a.updated_at));
-  return byUpdated(library.filter((item) => (item.library_category || item.media_type) === section.key));
+  return byUpdated(library.filter((item) => item.classification.effective === section.key));
 }
 export function getLatestEntriesByMedia(entries: LibrarySummary[]) {
   const latestByMedia = new Map<number, LibrarySummary>();
@@ -24,7 +24,7 @@ export function getLatestEntriesByMedia(entries: LibrarySummary[]) {
   }
   return [...latestByMedia.values()];
 }
-export function getTrackingNumbers(entries: LibrarySummary[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, entry.playthrough || entry.repeats || 1)); return numbers; }
+export function getTrackingNumbers(entries: LibrarySummary[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, entry.tracking_scope.kind === "season_summary" ? entry.tracking_scope.playthrough : entry.playthrough)); return numbers; }
 export function getPosterDate(item: LibrarySummary, preferences: UserPreferences) {
   if (item.status === "completed") return item.finished_on_unknown ? "" : formatDate(item.finished_on ?? item.updated_at, preferences);
   if (item.status === "in_progress") return item.started_on_unknown ? "" : formatDate(item.started_on ?? item.updated_at, preferences);
@@ -45,6 +45,7 @@ export function getShortProgress(item: LibrarySummary, { includeStatus = true }:
 }
 export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: number, { includeScore = true, includeStatus = true }: { includeScore?: boolean; includeStatus?: boolean } = {}) {
   const parts: string[] = [];
+  if (item.tracking_scope.kind === "season_summary") parts.push(`시즌 ${item.tracking_scope.season_number}`);
   if (item.media_type !== "game" && item.media_type !== "boardgame" && trackingNumber && trackingNumber > 1) parts.push(`${trackingNumber}회차`);
   const progress = getShortProgress(item, { includeStatus }); if (progress) parts.push(progress);
   if (item.status === "completed" && item.media_type === "game" && item.progress > 0) parts.push(formatHours(item.progress));

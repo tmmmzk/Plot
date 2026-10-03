@@ -29,7 +29,7 @@ export function activityEventText(event: ActivityEvent, item: ActivityItem) {
   if (event.kind === "started_on_changed") return to ? `시작 날짜를 ${to}로 변경했어요` : "시작 날짜를 삭제했어요";
   if (event.kind === "finished_on_changed") return to ? `종료 날짜를 ${to}로 변경했어요` : "종료 날짜를 삭제했어요";
   if (event.kind === "notes_changed") return to ? "노트를 수정했어요" : "노트를 삭제했어요";
-  if (event.kind === "repeats_changed") return `회차 정보를 ${to}로 변경했어요`;
+  if (event.kind === "repeats_changed") return `이전 반복 횟수를 ${to}로 변경했어요`;
   if (event.kind.endsWith("_unknown_changed")) return "날짜의 미상 여부를 변경했어요";
   return "기록 정보를 변경했어요";
 }

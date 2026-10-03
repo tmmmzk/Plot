@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryItem, LibrarySummary, TrackingFields, TrackingPatch } from "../../types/library";
+import type { LibraryClassification, LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
@@ -32,12 +32,13 @@ const statuses: Array<{ value: TrackingStatus; label: string }> = [
 ];
 
 type TrackingDraft = {
-  libraryCategory: string;
+  libraryCategory: LibraryClassification["effective"] | "";
+  automaticCategory: string;
   status: TrackingStatus;
   progress: string;
   total: string;
   score: string;
-  repeats: string;
+  playthrough: string;
   startedOn: string;
   finishedOn: string;
   startedOnUnknown: boolean;
@@ -46,32 +47,36 @@ type TrackingDraft = {
 };
 
 function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
+  const automaticCategory = entry?.classification.automatic || result?.metadata.library_category || result?.media_type || "book";
+  const contextCategory = result?.library_category;
+  const isNew = createNew || !!result;
+  const playthrough = entry?.tracking_scope.kind === "season_summary"
+    ? entry.tracking_scope.playthrough
+    : entry?.playthrough ?? 1;
   return {
-    libraryCategory: entry?.library_category || result?.library_category || result?.metadata.library_category || entry?.media_type || result?.media_type || "book",
-    status: createNew || result ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
-    progress: createNew || result ? "0" : String(entry?.progress ?? 0),
+    libraryCategory: entry?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory as LibraryClassification["effective"] : ""),
+    automaticCategory,
+    status: isNew ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
+    progress: isNew ? "0" : String(entry?.progress ?? 0),
     total: String(result?.total ?? entry?.total ?? ""),
-    score: createNew || result || entry?.score === null ? "" : String(entry?.score ?? ""),
-    repeats: createNew
-      ? String(Math.max((entry?.playthrough ?? entry?.repeats ?? 0) + 1, 1))
-      : String(entry?.playthrough ?? entry?.repeats ?? 1),
-    startedOn: createNew || result ? "" : (entry?.started_on ?? ""),
-    finishedOn: createNew || result ? "" : (entry?.finished_on ?? ""),
-    startedOnUnknown: createNew || result ? false : (entry?.started_on_unknown ?? false),
-    finishedOnUnknown: createNew || result ? false : (entry?.finished_on_unknown ?? false),
-    notes: createNew || result ? "" : (entry?.notes ?? "")
+    score: isNew ? "" : String(entry?.score ?? ""),
+    playthrough: String(createNew ? (entry?.playthrough ?? 0) + 1 : playthrough),
+    startedOn: isNew ? "" : (entry?.started_on ?? ""),
+    finishedOn: isNew ? "" : (entry?.finished_on ?? ""),
+    startedOnUnknown: isNew ? false : (entry?.started_on_unknown ?? false),
+    finishedOnUnknown: isNew ? false : (entry?.finished_on_unknown ?? false),
+    notes: isNew ? "" : (entry?.notes ?? "")
   };
 }
 
 function toPayload(draft: TrackingDraft): TrackingFields {
   const parsedTotal = draft.total === "" ? null : Math.max(Number(draft.total) || 0, 0);
   return {
-    library_category: draft.libraryCategory,
+    library_category_override: draft.libraryCategory || null,
     status: draft.status,
     progress: clamp(Number(draft.progress) || 0, 0, parsedTotal ?? undefined),
     total: parsedTotal,
     score: draft.score === "" ? null : clamp(Number(draft.score), 0, 10),
-    repeats: Math.max(Number(draft.repeats) || 1, 1),
     started_on: draft.startedOn || null,
     finished_on: draft.finishedOn || null,
     started_on_unknown: draft.startedOnUnknown,
@@ -80,24 +85,10 @@ function toPayload(draft: TrackingDraft): TrackingFields {
   };
 }
 
-/**
- * The category goes only when the user changed it from `unchanged`. The field opens on the category the
- * title shows, which may be its automatic one, and the server stores whatever it receives as the user's
- * own choice for every record of the title; sent back untouched, it would stop the title from following
- * a later automatic reclassification. Adding a title sends it always and leaves the comparison to the
- * server, which alone knows the automatic category.
- */
-function savedFields(draft: TrackingDraft, unchanged: string): TrackingFields {
-  const { library_category: _category, ...fields } = toPayload(draft);
-  return draft.libraryCategory === unchanged ? fields : { ...fields, library_category: draft.libraryCategory };
-}
-
-/**
- * Edits leave `repeats` out. The form shows the playthrough number in that read-only field, so sending
- * it back would overwrite the stored value, and log a "회차 정보 변경" event, whenever the two differ.
- */
-function trackingUpdatePayload(draft: TrackingDraft, baseline: TrackingDraft): TrackingPatch {
-  const { repeats: _repeats, ...fields } = savedFields(draft, baseline.libraryCategory);
+/** Omission preserves the saved choice; null explicitly returns to automatic classification. */
+function savedFields(draft: TrackingDraft, unchanged: TrackingDraft["libraryCategory"]): TrackingFields {
+  const fields = toPayload(draft);
+  if (draft.libraryCategory === unchanged) delete fields.library_category_override;
   return fields;
 }
 
@@ -153,6 +144,7 @@ export function TrackingEditDialog({
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const trackedSeason = entry.tracking_scope.kind === "work" ? null : entry.tracking_scope.season_number;
   const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
@@ -161,7 +153,7 @@ export function TrackingEditDialog({
   const initial = initialDraft(entry, createNew);
   if (isTopTVCreation && defaultSeason) {
     initial.total = defaultSeason.total === null ? "" : String(defaultSeason.total);
-    initial.repeats = String(defaultSeason.nextPlaythrough);
+    initial.playthrough = String(defaultSeason.nextPlaythrough);
   }
   const form = useTrackingDraft(initial, preferences);
   const selectSeason = (number: number) => {
@@ -169,15 +161,15 @@ export function TrackingEditDialog({
     setSeasonNumber(number);
     if (!option) return;
     form.update("total", option.total === null ? "" : String(option.total));
-    form.update("repeats", String(option.nextPlaythrough));
+    form.update("playthrough", String(option.nextPlaythrough));
     if (option.total !== null && Number(form.draft.progress) > option.total) {
       form.update("progress", String(option.total));
     }
   };
   const mutation = useMutation({
     mutationFn: () => {
-      if (!createNew) return updateLibraryItem(entry.id, trackingUpdatePayload(form.draft, form.baseline));
       const fields = savedFields(form.draft, form.baseline.libraryCategory);
+      if (!createNew) return updateLibraryItem(entry.id, fields);
       if (isTopTVCreation) {
         if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
         return createTVSeasonTracking(entry.id, seasonNumber, fields);
@@ -248,7 +240,9 @@ export function TrackingEditDialog({
             </select>
           }
           </FormField>
-        ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : undefined}
+        ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : trackedSeason !== null ? (
+          <FormField label="시즌">{(controlId) => <input className="formControl" id={controlId} readOnly value={`시즌 ${trackedSeason}`} />}</FormField>
+        ) : undefined}
         showDelete={!createNew}
         submitDisabled={isTopTVCreation && seasonNumber === null}
         onDelete={() => setConfirmingDelete(true)}
@@ -273,9 +267,7 @@ export function AddTrackingDialog({
   const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
   const mutation = useMutation({
     mutationFn: () => {
-      // The category always goes: whether it differs from the title's automatic one depends on metadata
-      // the server may already hold for the title, so the server decides.
-      const { metadata: _metadata, ...providerResult } = result;
+      const { metadata: _metadata, library_category: _category, classification_basis: _basis, ...providerResult } = result;
       return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
@@ -352,8 +344,8 @@ function TrackingForm({
     <form className="trackingForm" onSubmit={submit}>
         {seasonField}
         <FormField label="카테고리">{(controlId) =>
-          <select className="formControl" id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value)}>
-            {!mediaTypes.some((option) => option.value === draft.libraryCategory) && <option value={draft.libraryCategory}>{getMediaTypeLabel(draft.libraryCategory)}</option>}
+          <select className="formControl" id={controlId} value={draft.libraryCategory} onChange={(event) => update("libraryCategory", event.target.value as TrackingDraft["libraryCategory"])}>
+            <option value="">자동 ({getMediaTypeLabel(draft.automaticCategory)})</option>
             {mediaTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         }</FormField>
@@ -387,7 +379,7 @@ function TrackingForm({
           </FormField>
           {!isGame && (
             <FormField className="trackingRepeatField" label="회차">{(controlId) =>
-              <input aria-readonly="true" className="formControl" id={controlId} min={1} readOnly type="number" value={draft.repeats} />
+              <input aria-readonly="true" className="formControl" id={controlId} min={1} readOnly type="number" value={draft.playthrough} />
             }
             </FormField>
           )}

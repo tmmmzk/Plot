@@ -42,7 +42,7 @@ function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
 }) {
   return <div className="posterGrid" role="list">
     {items.map((item) => {
-      const typeLabel = getMediaTypeLabel(item.library_category || item.media_type);
+      const typeLabel = getMediaTypeLabel(item.classification.effective);
       const summary = [typeLabel, item.year].filter(Boolean).join(" · ");
       return <article className="posterCardSlot" key={item.media_id} role="listitem">
         <PosterButton

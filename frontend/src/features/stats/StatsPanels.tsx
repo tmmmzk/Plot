@@ -54,7 +54,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
     () => scoredItems
-      .filter((item) => mediaType === ALL_MEDIA_TYPES || (item.library_category || item.media_type) === mediaType)
+      .filter((item) => mediaType === ALL_MEDIA_TYPES || item.classification.effective === mediaType)
       .sort((left, right) => {
         const scoreDifference = (right.score ?? 0) - (left.score ?? 0);
         if (scoreDifference) return scoreDifference;
@@ -134,7 +134,7 @@ function Poster({ item }: { item: LibrarySummary }) {
     <img alt="" className="statsPanelsPoster" loading="lazy" src={item.poster_url} />
   ) : (
     <span aria-hidden="true" className="statsPanelsPoster statsPanelsPosterFallback">
-      {getMediaTypeLabel(item.library_category || item.media_type).slice(0, 2)}
+      {getMediaTypeLabel(item.classification.effective).slice(0, 2)}
     </span>
   );
 }
@@ -153,7 +153,7 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
               <OverflowText as="strong" tooltip={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</OverflowText>
               {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
             </div>
-            <span>{getMediaTypeLabel(item.library_category || item.media_type)}</span>
+            <span>{getMediaTypeLabel(item.classification.effective)}</span>
           </div>
           <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
             {item.score?.toFixed(1)}
@@ -182,7 +182,7 @@ function formatTrackingTitle(item: LibrarySummary) {
 
 function collectMediaTypes(items: LibrarySummary[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
-  const available = [...new Set(items.map((item) => item.library_category || item.media_type).filter(Boolean))];
+  const available: string[] = [...new Set(items.map((item) => item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);

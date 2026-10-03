@@ -1,6 +1,6 @@
 # 브라우저 흐름 테스트
 
-실제 백엔드, DB, Redis, nginx를 띄우고 Playwright(Chromium)로 핵심 흐름을 확인한다. 계획과 결정은 [도입 계획](../docs/plans/e2e-playwright-plan.md)에 있다.
+실제 백엔드, DB, Redis, nginx를 띄우고 Playwright(Chromium)로 핵심 흐름을 확인한다. 구현한 흐름과 남은 범위는 [검증 현황과 후속 계획](../docs/plans/e2e-playwright-plan.md)에 있다.
 
 ## 실행
 

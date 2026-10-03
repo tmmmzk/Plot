@@ -1,36 +1,60 @@
 # 문서
 
-할 일은 [todo.md](todo.md)에서 시작한다. 모든 작업이 여기에 모이고, 계획 문서가 있는 작업은 링크로 이어진다.
+갱신일: 2026-10-03
+
+현재 작업과 보류 항목은 [todo.md](todo.md)에서 시작한다. 세부 계약·검증 근거·구현 이력은 아래 문서로 이어진다. 구현 완료와 운영 배포 완료는 구분한다.
 
 | 폴더 | 내용 |
 | --- | --- |
-| `plans/` | 진행 중이거나 예정된 작업의 계획과 결정 기록 |
+| `plans/` | 진행·예정 작업의 계획과 미해결 항목이 있는 조사 근거 |
 | `reference/` | 지금 코드가 따르는 규칙 |
-| `archive/` | 끝난 작업의 기록. 새 작업의 필수 규칙으로 쓰지 않는다 |
+| `archive/` | 재조사에 필요한 실험·실패 기록. 현재 계약은 `reference/`와 코드 참조 |
 
 ## 계획
 
 | 문서 | 상태 |
 | --- | --- |
-| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 구현 전, 출연 관계 → 원제·출판 정보 → 회차·분류의 필드 재설계와 이행·배포. 부분 날짜 표시는 별도 작은 수정 |
+| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0 릴리즈 완료, 4번 구현·코드 검증 완료·미배포. 다음 구현은 5–7번, 출판 외 부분 날짜 표시는 별도 작업 |
+| [사용자 기록·회차·분류](plans/tracking-classification-implementation-plan.md) | 4번 PR #84 병합·코드 검증 완료. 운영 배포 대기 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 기본 기능·채택한 조건 구현, 홈·공유 공개 범위·추천 템플릿 연결 남음 |
-| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반과 주요 흐름 구현, 리스트·UI 검증 등 후속 범위 정리 |
+| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반·주요 기록·캘린더·출연 흐름 구현. 리스트 흐름과 UI 정리 전 모바일·화면 비교 검증 남음 |
 
 ## 참고
 
 | 문서 | 내용 |
 | --- | --- |
 | [공급자 분류와 검색 계약](reference/provider-classification-implementation.md) | 작품 식별, 보관 분류, 공급자별 규칙, 검색 페이지네이션 |
-| [API 필드 의미 전수 조사](plans/api-field-semantics-audit.md) | 최종 구현 계획의 근거. AF01–AF20의 코드 경로와 재현 결과 |
-| [구조 전수 조사](plans/structure-audit.md) | 수정 이력과 남은 UI·규칙 중복·성능 작업 |
-| [기술 부채 조사](plans/technical-debt-audit.md) | 조사 당시 진단과 재현 기록. 현재 진행 상태는 구조 조사와 최종 구현 계획 참조 |
+| [출판 정보 계약](reference/catalog-publication.md) | 작품·선택 판본의 범위, 날짜·수량·언어·ISBN, 추가·갱신·백업·이행 규칙 |
+| [백그라운드 작업](reference/background-tasks.md) | worker 순서·시간 예산, 요약·facet 재계산, 상세 갱신·총량 보호, 일정·알림 재시도 |
+| [다이얼로그 사용 규칙](reference/dialogs.md) | presence 배치·닫기·포커스, 입력 보호·부분 저장, 확인창·단계·크기와 유지한 한계 |
+
+## 조사 근거
+
+조사 당시의 발견과 수치는 보존한다. 각 문서 상단의 현재 상태에서 완료·부분 처리·남은 항목을 구분한다.
+
+| 문서 | 내용 |
+| --- | --- |
+| [API 필드 의미 전수 조사](plans/api-field-semantics-audit.md) | AF01–AF20의 재현 근거와 데이터 계약 1–7번의 처리 범위 |
+| [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태와 남은 UI·규칙 중복·성능 작업 |
+| [기술 부채 조사](plans/technical-debt-audit.md) | D01–D10의 처리 상태, 검색 시간 예산, 라이브러리 성능 기준선과 후속 측정 범위 |
 
 ## 기록
 
 | 문서 | 내용 |
 | --- | --- |
-| [API 필드 조사 목록](archive/api-field-inventory.md) | 2026-09-30 기준 스키마·경로·정규화 필드 스냅샷. 현재 구현 명세는 최종 계획과 코드 참조 |
-| [리팩토링 체크리스트](archive/refactoring-checklist.md) | PR #38~#44 리팩토링 작업 이력 |
-| [백그라운드 작업 정리](archive/background-tasks.md) | worker 작업 목록, 요약 재계산, 상태별 상세 정보 주기 갱신(#50) |
-| [다이얼로그 개편](archive/dialog-overhaul.md) | 닫힘 구조, 저장하지 않은 변경 보호, 확인창, 단계·크기 정리(#51~#53, 4·5차) |
 | [iOS Safari 오버레이](archive/ios-safari-overlays.md) | 하단 바 색, 토스트 그림자, 키보드가 열릴 때 딤이 비는 문제 조사와 보류한 수정 |
+
+## 보존과 삭제
+
+- 미해결 작업·검증 범위는 계획과 할 일에 남긴다. 실기기 재현이나 실패한 접근처럼 재조사에 필요한 고유한 기록은 archive에 둔다.
+- 완료 문서의 현재 규칙·측정값·판단 근거는 담당 문서에 합친다. 옮긴 뒤 고유한 내용이 없는 체크리스트·중복 계획은 참조 링크를 고치고 삭제한다.
+- 코드에서 다시 뽑을 수 있는 필드·경로 목록은 별도로 보존하지 않는다. 조사 기준 커밋·추출 방법·요약 수치를 조사 문서에 남긴다.
+
+## 실행 안내
+
+| 문서 | 내용 |
+| --- | --- |
+| [프로젝트 README](../README.md) | 설치·운영·업데이트·백업·복구 |
+| [프론트엔드 안내](../frontend/README.md) | 개발·단위 및 상태 통합 테스트 |
+| [프론트엔드 API 계약](../frontend/src/api/README.md) | API 모듈 경계, 생성 타입과 계약 표식 |
+| [브라우저 테스트 실행](../e2e/README.md) | 격리 스택 실행·디버깅·테스트 작성 규칙 |

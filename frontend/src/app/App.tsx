@@ -89,7 +89,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }
 
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.library_category || detailEntry?.media_type || screen.mediaType
+    ? detailEntry?.classification.effective || screen.mediaType
     : screen.kind === "catalog"
       ? screen.result.library_category || screen.result.media_type
       : "";

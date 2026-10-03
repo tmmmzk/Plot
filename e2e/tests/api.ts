@@ -11,13 +11,12 @@ export type Entry = {
   progress: number;
   total: number | null;
   score: number | null;
-  repeats: number;
   playthrough: number;
   season_number: number | null;
   parent_entry_id: number | null;
   started_on: string | null;
   finished_on: string | null;
-  library_category: string;
+  classification: { automatic: string; override: string | null; effective: string };
 };
 
 /** A calendar event as the release-events feed returns it; only date-only ones carry `release_date`. */
@@ -30,8 +29,8 @@ export type ReleaseEvent = {
 
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
-/** An empty `library_category` clears the user's choice, so the title follows its automatic category again. */
-type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "repeats" | "finished_on" | "library_category">>;
+/** Null explicitly restores automatic classification; omission preserves the user's choice. */
+type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "finished_on">> & { library_category_override?: string | null };
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();
@@ -65,6 +64,20 @@ export class PlotApi {
 
   async entries(title: string): Promise<Entry[]> {
     return (await this.all()).filter((item) => item.title === title);
+  }
+
+  /** Old repetition counts live in backups, independently of the current record's playthrough. */
+  async legacyRepeats(entry: Entry): Promise<number> {
+    const response = await this.request.get("/api/auth/data/export");
+    expect(response.ok()).toBe(true);
+    const backup = await response.json() as {
+      media: { ref: string; title: string; media_type: string }[];
+      trackings: { media_ref: string; season_number: number | null; playthrough: number; repeats: number }[];
+    };
+    const media = backup.media.find((item) => item.title === entry.title && item.media_type === entry.media_type);
+    const record = backup.trackings.find((item) => item.media_ref === media?.ref && item.season_number === entry.season_number && item.playthrough === entry.playthrough);
+    if (!record) throw new Error(`Record ${entry.id} was missing from the backup`);
+    return record.repeats;
   }
 
   /**

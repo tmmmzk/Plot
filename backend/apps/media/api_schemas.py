@@ -5,6 +5,7 @@ from ninja import Schema
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.publication_types import PublicationDate
+from .tracking_schemas import LibraryCategory
 
 
 class CharacterAppearanceOut(Schema):
@@ -70,10 +71,27 @@ class NextReleaseOut(Schema):
     release_date: date | None = None
 
 
+class LibraryClassificationOut(Schema):
+    automatic: LibraryCategory
+    override: LibraryCategory | None
+    effective: LibraryCategory
+
+
+class WorkTrackingScopeOut(Schema):
+    kind: Literal["work"]
+
+
+class SeasonTrackingScopeOut(Schema):
+    kind: Literal["season", "season_summary"]
+    entry_id: int
+    season_number: int
+    playthrough: int
+
+
 class LibraryItemOut(Schema):
     edition_title: str = ""
-    library_category: str
-    classification_basis: str = "unknown"
+    classification: LibraryClassificationOut
+    tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
     score_scale: int = 10
     id: int
     media_id: int
@@ -85,7 +103,6 @@ class LibraryItemOut(Schema):
     progress: float
     total: int | None
     score: float | None
-    repeats: int
     playthrough: int
     started_on: date | None
     finished_on: date | None
@@ -139,7 +156,8 @@ class LibraryItemOut(Schema):
 
 
 class LibrarySummaryOut(Schema):
-    library_category: str
+    classification: LibraryClassificationOut
+    tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
     id: int
     media_id: int
     slug: str
@@ -149,7 +167,6 @@ class LibrarySummaryOut(Schema):
     progress: float
     total: int | None
     score: float | None
-    repeats: int
     playthrough: int
     started_on: date | None
     finished_on: date | None
@@ -251,7 +268,7 @@ class MediaListItemOut(Schema):
     subtitle: str
     original_title: str | None
     media_type: str
-    library_category: str
+    classification: LibraryClassificationOut
     provider_key: str
     provider_name: str
     provider_id: str
@@ -472,7 +489,7 @@ class TimelineRecordOut(Schema):
     media_id: int
     title: str
     media_type: str
-    library_category: str
+    classification: LibraryClassificationOut
     poster_url: str
     playthrough: int
     season_number: int | None

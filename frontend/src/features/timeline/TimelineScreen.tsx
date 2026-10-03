@@ -161,7 +161,7 @@ function TimelinePoster({ record }: { record: TimelineRecord }) {
   }
   return (
     <span aria-hidden="true" className="timelinePoster timelinePosterFallback">
-      {getMediaTypeLabel(record.library_category).slice(0, 2)}
+      {getMediaTypeLabel(record.classification.effective).slice(0, 2)}
     </span>
   );
 }

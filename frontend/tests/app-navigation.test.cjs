@@ -21,13 +21,13 @@ function entry(overrides) {
     slug: overrides.slug ?? `entry-${overrides.id}`,
     title: overrides.title ?? `Entry ${overrides.id}`,
     media_type: overrides.media_type ?? 'movie',
-    library_category: overrides.library_category ?? '',
+    classification: overrides.classification ?? { automatic: overrides.media_type ?? 'movie', override: null, effective: overrides.media_type ?? 'movie' },
+    tracking_scope: overrides.tracking_scope ?? { kind: 'work' },
     provider: overrides.provider ?? 'tmdb',
     provider_id: overrides.provider_id ?? String(overrides.id),
     season_number: overrides.season_number ?? null,
     parent_entry_id: overrides.parent_entry_id ?? null,
     playthrough: overrides.playthrough ?? 1,
-    repeats: overrides.repeats ?? 0,
     updated_at: overrides.updated_at ?? '2026-01-01T00:00:00Z'
   };
 }
@@ -48,6 +48,20 @@ test('app library model keeps screen-specific entry sets consistent', () => {
   assert.deepEqual(model.statsEntries.map(({ id }) => id), [1, 2, 11, 20]);
   assert.equal(model.counts.movie, 1);
   assert.equal(model.counts.tv, 2);
+});
+
+test('TV를 애니로 지정해도 시즌은 TV 식별을 유지하고 통계에서 부모를 중복 집계하지 않는다', () => {
+  const classification = { automatic: 'tv', override: 'anime', effective: 'anime' };
+  const parent = entry({ id: 10, media_type: 'tv', classification });
+  const season = entry({ id: 11, media_type: 'tv', media_id: 10, season_number: 0, parent_entry_id: 10, classification });
+  const model = buildAppLibraryModel([parent, season]);
+  assert.equal(model.counts.anime, 1);
+  assert.equal(model.counts.tv, 0);
+  assert.deepEqual(model.statsEntries.map(({ id }) => id), [11]);
+  assert.equal(model.statsEntries[0].media_type, 'tv');
+  assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
+    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'entry-10', season: '0'
+  });
 });
 
 test('detail and catalog navigation use the same library identity rules', () => {

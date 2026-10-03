@@ -30,12 +30,6 @@ export function createLibraryDetailModel({
   if (!isSeasonDetail && !related.some((entry) => entry.id === item.id)) related.push(item);
   const sortedRelated = sortTrackingEntries(related);
   const latest = sortedRelated[0] ?? null;
-  const seasonTrackingByParent = new Map<number, LibraryItem>();
-  if (!isSeasonDetail) {
-    for (const entry of trackings) {
-      if (entry.season_number !== null && entry.parent_entry_id !== null) seasonTrackingByParent.set(entry.parent_entry_id, entry);
-    }
-  }
   const seasonOptions = item.media_type !== "tv" || isSeasonDetail || !structure ? [] : structure.groups
     .filter((group): group is typeof group & { number: number } => (group.number ?? 0) > 0)
     .sort((left, right) => left.number - right.number)
@@ -68,7 +62,6 @@ export function createLibraryDetailModel({
     requestedSeasonNumber,
     seasonMetadataLoading: isSeasonDetail && baseStructureLoading && !selectedSeason,
     seasonOptions,
-    seasonTrackingByParent,
     visibleEvents: events.filter((event) => sortedRelated.some((entry) => entry.id === event.entry_id)),
     visibleRecords: isGame ? (latest ? [latest] : []) : sortedRelated
   };

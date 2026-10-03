@@ -248,7 +248,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["progress"], 10_000_000)
 
     def test_tracking_patch_rejects_null_for_nonnullable_fields(self):
-        for field in ("progress", "repeats", "started_on_unknown", "finished_on_unknown", "notes"):
+        for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
             with self.subTest(field=field):
                 response = self.patch_entry({field: None})
                 self.assertEqual(response.status_code, 400)
@@ -1466,7 +1466,8 @@ class MediaApiTests(TestCase):
         )
         self.assertEqual(recreated.status_code, 200)
         self.assertEqual(recreated.json()["media_id"], self.media.id)
-        self.assertEqual(recreated.json()["repeats"], 2)
+        self.assertNotIn("repeats", recreated.json())
+        self.assertEqual(TrackingEntry.objects.get(pk=recreated.json()["id"]).repeats, 1)
 
     def test_playthrough_is_distinct_and_server_assigned(self):
         second = self.post_json(
@@ -1481,8 +1482,9 @@ class MediaApiTests(TestCase):
         self.assertEqual(third.status_code, 200)
         self.assertEqual(second.json()["playthrough"], 2)
         self.assertEqual(third.json()["playthrough"], 3)
-        self.assertEqual(second.json()["repeats"], 2)
-        self.assertEqual(third.json()["repeats"], 2)
+        self.assertNotIn("repeats", second.json())
+        self.assertNotIn("repeats", third.json())
+        self.assertEqual(list(TrackingEntry.objects.filter(pk__in=[second.json()["id"], third.json()["id"]]).values_list("repeats", flat=True)), [1, 1])
 
         response = self.client.get(f"/api/media/items/{self.media.id}/trackings")
         self.assertEqual(response.status_code, 200)

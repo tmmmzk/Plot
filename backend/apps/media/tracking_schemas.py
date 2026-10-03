@@ -1,13 +1,15 @@
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from ninja import Schema
 
 from .models import TrackingEntry
 
+LibraryCategory = Literal["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]
+
 
 class AddLibraryItemIn(Schema):
-    library_category: str = ""
+    library_category_override: LibraryCategory | None = None
     provider_key: str
     provider_id: str
     media_type: str
@@ -21,7 +23,6 @@ class AddLibraryItemIn(Schema):
     status: str = TrackingEntry.Status.PLANNED
     progress: float = 0
     score: float | None = None
-    repeats: int = 1
     started_on: date | None = None
     finished_on: date | None = None
     started_on_unknown: bool = False
@@ -30,12 +31,11 @@ class AddLibraryItemIn(Schema):
 
 
 class TrackingEntryCreateIn(Schema):
-    library_category: str = ""
+    library_category_override: LibraryCategory | None = None
     status: str = TrackingEntry.Status.PLANNED
     progress: float = 0
     total: int | None = None
     score: float | None = None
-    repeats: int = 1
     started_on: date | None = None
     finished_on: date | None = None
     started_on_unknown: bool = False
@@ -44,12 +44,11 @@ class TrackingEntryCreateIn(Schema):
 
 
 class TrackingEntryPatchIn(Schema):
-    library_category: str | None = None
+    library_category_override: LibraryCategory | None = None
     status: str | None = None
     progress: float | None = None
     total: int | None = None
     score: float | None = None
-    repeats: int | None = None
     started_on: date | None = None
     finished_on: date | None = None
     started_on_unknown: bool | None = None
