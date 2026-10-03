@@ -1,6 +1,6 @@
 # 할 일
 
-갱신일: 2026-10-03
+갱신일: 2026-10-04
 
 진행·예정·보류 작업을 모은다. 세부 규칙과 검증 결과는 연결된 문서에 둔다. 구현 완료와 운영 배포 완료는 구분한다.
 
@@ -13,7 +13,7 @@
 | 1 | 캐릭터·출연 관계 | PR #80 병합, v0.12.0 릴리즈 완료 | [계약·검증](plans/catalog-contract-implementation-plan.md#첫-묶음의-구현-상태) |
 | 2 | 제목·원제·표시 부제 | PR #81 병합, v0.12.0 릴리즈 완료 | [계약·검증](plans/catalog-contract-implementation-plan.md#원제-분리의-구현-상태) |
 | 3 | 출판 정보 | PR #82·#83 병합, v0.12.0 릴리즈 완료 | [현재 계약](reference/catalog-publication.md), [검증 기록](plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록) |
-| 4 | 사용자 기록·회차·분류 | PR #84 병합, 구현·코드 검증 완료, 미배포 | [계약·검증·배포](plans/tracking-classification-implementation-plan.md) |
+| 4 | 사용자 기록·회차·분류 | PR #84·#85 병합, v0.13.0 릴리즈 완료 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
 | 5 | 사람·회사 역할과 영상·게임 상세 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 | 7 | 활동·공유 표시와 최종 대조 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
@@ -24,13 +24,7 @@
 - **6번:** 제공처·원래 작품 유형·ID와 slug를 보존하면서 식별자 종류와 fallback의 한계를 명시한다. 관계 코드·표시 문구·추천 이유를 구분하고 실제로 지원되는 조회를 표현한다.
 - **7번:** 활동의 사실과 화면용 문구를 구분하고 공개 범위·기존 이력을 보존한다. AF01–AF20을 다시 대조해 남은 필드의 의미·타입·누락·단위·범위와 저장·API·화면·백업의 일관성을 확인한다.
 
-1–3번의 첫 릴리즈는 v0.12.0으로 완료했다. 전체 정리는 1–7번의 점검·정리를 모두 끝냈을 때 완료한다. 새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않는다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.
-
-### 배포 대기
-
-- **4번:** backend와 frontend를 함께 교체하고 열린 구 화면의 계약 불일치 안내를 확인한다. 새 migration·데이터 backfill은 없다. [완료 기록](plans/tracking-classification-implementation-plan.md#완료-기록)과 [공통 배포·복구 절차](plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 따른다.
-
-배포 전이라는 이유로 다음 구현을 막지 않는다. 이후 배포 묶음과 PR 수는 고정하지 않는다.
+1–3번은 v0.12.0, 4번은 v0.13.0으로 릴리즈했다. 전체 정리는 1–7번의 점검·정리를 모두 끝냈을 때 완료한다. 새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않는다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.
 
 ## 그 밖의 작업
 
