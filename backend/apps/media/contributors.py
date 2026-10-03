@@ -4,19 +4,22 @@ import copy
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.contributors import (
-    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, ContributorsParseError, national_library_people, yes24_people,
-    contributors_patch, merge_contributors, public_contributors,
+    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, STUDIO_ROLES, ContributorsParseError, contributors_patch,
+    is_creative, merge_contributors, national_library_people, public_contributors, yes24_people,
 )
 from apps.providers.credit_types import StoredContributors
-from apps.providers.publication import PUBLICATION_TYPES
 
-# Old normalized fields that only described contributors. Book publishers belong to publication.
-OWNED_FIELDS = ("creators", "studios")
 EMPTY = {"people": None, "companies": None}
 
 
-def _owned_fields(media_type: str) -> tuple[str, ...]:
-    return OWNED_FIELDS if media_type in PUBLICATION_TYPES else (*OWNED_FIELDS, "publishers")
+def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
+    """Old normalized name lists this contract now represents; others stay where they were."""
+    fields = ()
+    if (provider, media_type) in PEOPLE_SOURCES:
+        fields += ("creators",)
+    if (provider, media_type) in COMPANY_SOURCES:
+        fields += ("studios", "publishers") if provider == "igdb" else ("studios",)
+    return fields
 
 
 def stored_contributors(metadata: dict) -> dict | None:
@@ -128,29 +131,41 @@ def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tupl
     # Raw fields win field by field; a field the raw cannot supply keeps the old names.
     legacy = merge_contributors(provider, media_type, None, _legacy_patch(provider, media_type, normalized))
     value = merge_contributors(provider, media_type, legacy, contributors_patch(provider, media_type, raw))
-    owned = {key: normalized[key] for key in _owned_fields(media_type) if key in normalized} if isinstance(metadata.get("normalized"), dict) else None
-    snapshot = {"normalized": owned}
-    previous = metadata.get("legacy", {})
-    if not isinstance(previous, dict) or ("contributors" in previous and previous["contributors"] != snapshot):
-        raise ValueError("Conflicting legacy contributors metadata")
     result = set_contributors(metadata, value)
-    result["legacy"] = {**previous, "contributors": snapshot}
     if isinstance(result.get("normalized"), dict):
-        for key in _owned_fields(media_type):
+        for key in _owned_fields(provider, media_type):
             result["normalized"].pop(key, None)
     used_legacy = any(collection and "unknown" in collection["sources"].values() for collection in value.values())
     return result, "preserved" if used_legacy else "converted"
 
 
-def restore_contributors(metadata: dict) -> dict:
+def previous_names(provider: str, media_type: str, metadata: dict) -> dict[str, list[str]]:
+    """The old creators/studios/publishers lists for the current contributors.
+
+    The previous release derived these from the same provider fields; only its TMDB film creators were
+    directors alone.
+    """
+    stored = stored_contributors(metadata) or EMPTY
+    people = (stored["people"] or {}).get("items", [])
+    companies = (stored["companies"] or {}).get("items", [])
+    if (provider, media_type) == ("tmdb", "movie"):
+        people = [person for person in people if "director" in person["roles"]]
+    names = {
+        "creators": [person["person"]["name"] for person in people if is_creative(person)],
+        "studios": [company["name"] for company in companies if STUDIO_ROLES.intersection(company["roles"])],
+        "publishers": [company["name"] for company in companies if "publisher" in company["roles"]],
+    }
+    return {key: list(dict.fromkeys(names[key])) for key in _owned_fields(provider, media_type)}
+
+
+def restore_contributors(provider: str, media_type: str, metadata: dict) -> dict:
+    """Translate the current contributors back to the old name lists, so later refreshes survive a rollback."""
     result = copy.deepcopy(metadata)
-    legacy = result.get("legacy", {})
-    snapshot = legacy.pop("contributors", None) if isinstance(legacy, dict) else None
-    if snapshot is not None and snapshot.get("normalized") is not None:
-        result["normalized"] = {**result.get("normalized", {}), **snapshot["normalized"]}
+    if result.get("contract_versions", {}).get("contributors") == CONTRIBUTORS_VERSION:
+        result["normalized"] = {**result.get("normalized", {}), **previous_names(provider, media_type, result)}
     result.get("catalog", {}).pop("contributors", None)
     result.get("contract_versions", {}).pop("contributors", None)
-    for key in ("legacy", "catalog", "contract_versions"):
+    for key in ("catalog", "contract_versions"):
         if result.get(key) == {}:
             result.pop(key)
     return result

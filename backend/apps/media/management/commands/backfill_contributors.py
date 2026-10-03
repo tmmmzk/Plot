@@ -7,7 +7,6 @@ from django.db import transaction
 from pydantic import ValidationError
 
 from apps.media.contributors import migrate_contributors
-from apps.media.media_summary import SUMMARY_FIELDS
 from apps.media.models import MediaItem
 
 
@@ -34,10 +33,6 @@ class Command(BaseCommand):
                         continue
                     metadata, status = migrate_contributors(media.primary_provider, media.media_type, media.metadata or {})
                     counts[status] += 1
-                    if status != "current":
-                        snapshot = metadata["legacy"]["contributors"]
-                        snapshot["summary"] = {key: getattr(media, key).isoformat() if hasattr(getattr(media, key), "isoformat") else getattr(media, key) for key in SUMMARY_FIELDS}
-                        snapshot["facets"] = [list(pair) for pair in media.facets.values_list("kind", "key")]
                     if options["apply"] and status != "current":
                         # save() recomputes summary columns and facets from the converted metadata.
                         media.metadata = metadata

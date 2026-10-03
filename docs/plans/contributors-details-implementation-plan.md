@@ -26,13 +26,12 @@
 - 어댑터가 상세에 담는 내용이 바뀌었으므로 상세 캐시 키를 `provider-detail` v4 → v5로 올렸다. 올리지 않으면 배포 전 캐시가 남아 있는 동안 Open Library 저자가 비어 저장된다.
 - IGDB 상세는 회사 관계가 없으면 키를 생략하므로, 요청이 성공했을 때 `involved_companies`가 없으면 빈 목록으로 채운다. 플랫폼·버전명의 같은 보완은 5b에서 한다.
 - 추가 경로는 credits처럼 서버 상세의 contributor 원본 키를 raw에도 남긴다.
-- 0041 이후 추가한 작품은 snapshot이 없으므로, 되돌릴 때 저장된 contributors에서 이전 규칙의 creator facet을 다시 만든다. 이전 규칙과 다른 것은 TMDB 영화 creator(감독만)뿐이고 studio·publisher는 같다.
-- 되돌리기의 한계: 0040과 0041을 한 번에 적용하는 DB에서는 0040이 creator·studio facet을 먼저 비우므로, 0040까지만 되돌리면 비워진 facet이 복원된다. 운영은 v0.12.0에서 0040을 이미 적용했으므로 해당하지 않는다.
+- **되돌리기는 snapshot을 복원하지 않고 현재 상태를 번역한다.** 처음에는 0040처럼 이행 전 normalized·요약 컬럼·facet을 행마다 legacy에 저장했다가 되돌릴 때 복원했다. 그러나 이는 계획의 "행별 rollback journal은 만들지 않는다"와 어긋나고, 이행 뒤 갱신된 작품의 값을 옛 값으로 덮으며, 이행 뒤 추가된 작품에는 snapshot이 없다. 지금은 되돌릴 때 현재 contributors를 옛 `creators`·`studios`·`publishers` 목록으로 바꾸고(이전 규칙과 다른 것은 TMDB 영화 creator가 감독만이라는 점뿐), creator·studio·publisher facet만 그 규칙으로 다시 만든다. 요약 컬럼은 contributors와 무관하므로 건드리지 않는다. 이 계약이 표현하지 않는 제공처(옛 jikan·수동 작품)의 옛 목록은 이행에서 지우지 않는다.
 - **후속:** 상세 행에서 TMDB 인물 상세를 여는 연결은 넣지 않았다. 상세 정보 영역이 텍스트 행만 그리므로 상세 다이얼로그 연결과 함께 별도로 작업한다. ref는 저장·응답에 이미 있다.
 
 검증 결과는 다음과 같다.
 
-- 격리 PostgreSQL 16 / Python 3.12에서 백엔드 전체 584개 통과(새 테스트 DB 기준). contributors 전용 16개에 변환 fixture, 역할어 전체 매핑, 원본 필드별 부분 갱신, 이행·되돌리기, 백업, 추가 경로를 포함했다.
+- 격리 PostgreSQL 16 / Python 3.12에서 백엔드 전체 통과(새 테스트 DB 기준, 수치는 PR 참조). contributors 전용 테스트에 변환 fixture, 역할어 전체 매핑, 원본 필드별 부분 갱신, 이행·되돌리기, 백업, 추가 경로를 포함했다.
 - 프론트 178개, 타입·lint·프로덕션 빌드·생성 타입 대조, E2E 타입·lint, migration 누락 검사 통과. 격리 스택 브라우저 E2E 29개 통과.
 - 로컬 개발 DB 사본(작품 105개)에 develop으로 0040까지 적용한 뒤 0041을 적용해 facet을 대조했다. 641 → 673개로, 늘어난 32개는 모두 TMDB 영화의 각본·원작자 creator였다(의도한 변경). 도서 creator·studio·publisher·요약 컬럼은 같았다. 되돌리기 후 facet이 원래와 같았고, 다시 적용해도 같았다. 이후 dry-run은 `current=105`. 운영 수치가 아니며 실행 중인 로컬 DB에는 적용하지 않았다.
 
@@ -334,7 +333,7 @@ TimeToBeat
 
 - 옛 normalizer는 값이 없을 때도 `[]`·`""`·null을 기본값으로 썼다. 따라서 이 값들은 "확인된 없음"의 근거가 아니며 미수집으로 둔다. 1번 credits 이행과 같은 판단이다.
 - 저장된 시즌 구조 snapshot도 이행한다. 그룹의 `duration_minutes`를 `runtime{scope=episode, basis=average}`로 바꾼다. 3번의 `migrate_publication_structure`와 같은 방식이다.
-- 원래 normalized 필드는 `legacy.contributors`·`legacy.screen_game`에 보존해 역방향 이행이 가능하게 한다.
+- 역방향 이행은 snapshot이 아니라 현재 값을 옛 필드로 번역한다(5a에서 확정). 5b도 같은 방식으로 runtime·원어·플랫폼·버전명·완료 시간을 옛 normalized 필드로 되돌린다.
 - 관리 명령 `backfill_contributors`·`backfill_screen_game`은 기본 dry-run이고 apply·batch를 지원한다. converted·preserved·current·conflict·error를 보고한다.
 - 백업은 최상위 version 2를 유지한다.
   - `validate_contract_versions`에 새 도메인을 등록한다.
@@ -423,7 +422,7 @@ TimeToBeat
 ### 이행의 요약·facet 재계산
 
 - `0041`·`0042`는 `0040`과 같이 변환 뒤 `derived_values`로 요약 컬럼과 facet을 다시 계산한다.
-- 이행 전 summary·facets는 legacy snapshot에 보존하고, 역방향 이행에서 복원한다.
+- 역방향 이행은 현재 상태를 번역하고 영향받는 facet만 다시 계산한다. 이행 전 summary·facets를 snapshot으로 복원하지 않는다(5a 구현 상태 참조).
 - 여러 릴리스를 건너뛴 DB에서는 앞선 데이터 migration이 현재 코드의 `derived_values`로 facet을 비울 수 있다. 마지막 도메인 migration이 다시 계산하므로 최종 상태는 맞는다. 5a·5b는 각각 따로 배포할 수 있다.
 - TV runtime만 먼저 고치는 별도 fix를 낸다면, 요약 컬럼은 저장할 때만 계산되므로 데이터 migration 또는 `sync_media_summary` 실행을 함께 둔다.
 
