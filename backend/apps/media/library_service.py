@@ -221,10 +221,5 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         media.save(update_fields=[*update_fields, "updated_at"])
         if not created and payload.media_type in PUBLICATION_TYPES:
             reconcile_entry_totals(media, previous_total)
-    MediaExternalId.objects.get_or_create(
-        media=media,
-        provider=payload.provider_key,
-        provider_id=values["provider_id"],
-        media_type=payload.media_type,
-    )
+    MediaExternalId.claim_primary(media)
     return media

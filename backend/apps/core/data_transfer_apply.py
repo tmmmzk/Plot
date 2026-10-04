@@ -4,12 +4,12 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList,
-    TrackingEntry, TrackingEvent,
+    TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
 from apps.providers.search_sources import validate_search_sources
@@ -105,8 +105,14 @@ def import_user_data(
                 primary_provider_id=provider_id,
                 media_type=media_type,
             ).first()
-        if media is None and slug:
-            media = MediaItem.objects.filter(media_type=media_type, slug=slug).first()
+        elif slug:
+            # Only a work without a provider ID is known by its address. A provider work that shares the
+            # address is a different work with the same title.
+            media = MediaItem.objects.filter(
+                Q(primary_provider="") | Q(primary_provider_id=""),
+                media_type=media_type,
+                slug=slug,
+            ).first()
         if media is None:
             media = MediaItem(
                 media_type=media_type,
@@ -119,6 +125,8 @@ def import_user_data(
                 primary_provider_id=provider_id,
                 metadata=metadata,
             )
+            if not slug or MediaItem.objects.filter(media_type=media_type, slug=slug).exists():
+                media.slug = next_media_slug(media)
             try:
                 media.full_clean(validate_unique=False, validate_constraints=False)
             except ValidationError as exc:
@@ -130,6 +138,7 @@ def import_user_data(
                 updated_at=_datetime(item.get("updated_at"), "작품 수정 시각"),
             )
 
+        MediaExternalId.claim_primary(media)
         external_ids = _list(item.get("external_ids", []), "외부 ID", maximum=500)
         for raw_external in external_ids:
             external = _mapping(raw_external, "외부 ID")
@@ -138,6 +147,7 @@ def import_user_data(
             external_type = _string(external.get("media_type"), "외부 작품 종류", maximum=20, required=True)
             if external_type not in {value for value, _ in MediaItem.MediaType.choices}:
                 raise HttpError(400, "외부 작품 종류가 올바르지 않습니다")
+            # Another work's own ID stays with it; claim_primary() moves it when that work is restored.
             MediaExternalId.objects.get_or_create(
                 provider=external_provider,
                 provider_id=external_provider_id,

@@ -249,6 +249,18 @@ class MediaExternalId(models.Model):
     def __str__(self) -> str:
         return f"{self.provider}:{self.provider_id}"
 
+    @classmethod
+    def claim_primary(cls, media: MediaItem) -> None:
+        """Point the work's own provider ID at it. Older backup restores could attach the ID to a
+        different work that shared the address, and that row would block adding the real work."""
+        if media.primary_provider and media.primary_provider_id:
+            cls.objects.update_or_create(
+                provider=media.primary_provider,
+                provider_id=media.primary_provider_id,
+                media_type=media.media_type,
+                defaults={"media": media},
+            )
+
 
 class MediaStructureSnapshot(models.Model):
     media = models.ForeignKey(MediaItem, related_name="structure_snapshots", on_delete=models.CASCADE)

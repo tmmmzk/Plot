@@ -24,6 +24,7 @@ from apps.providers.types import (
 from .activity import activity_counts_by_day
 from .models import (
     EpisodeWatch,
+    MediaExternalId,
     MediaItem,
     MediaStructureSnapshot,
     TrackingEntry,
@@ -210,6 +211,25 @@ class MediaApiTests(TestCase):
         self.assertEqual(television.status_code, 200)
         self.assertNotEqual(movie.json()["media_id"], television.json()["media_id"])
         self.assertEqual(MediaItem.objects.filter(primary_provider="tmdb", primary_provider_id="42").count(), 2)
+
+    @patch("apps.media.library_service.fetch_provider_detail", return_value={})
+    def test_add_takes_back_its_provider_id_from_a_work_an_old_restore_attached_it_to(self, _fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"], "capabilities": ["search", "details"]},
+        )
+        theatrical = MediaItem.objects.create(
+            media_type="movie", title="두 개의 결말", primary_provider="tmdb", primary_provider_id="theatrical-cut",
+        )
+        MediaExternalId.objects.create(media=theatrical, provider="tmdb", provider_id="directors-cut", media_type="movie")
+
+        response = self.add_entry({
+            "provider_key": "tmdb", "provider_id": "directors-cut", "media_type": "movie", "title": "두 개의 결말", "raw": {},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        directors_cut = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="directors-cut")
+        self.assertEqual(MediaExternalId.objects.get(provider="tmdb", provider_id="directors-cut").media, directors_cut)
 
     def test_add_rejects_invalid_year_and_url(self):
         base = {
