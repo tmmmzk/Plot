@@ -117,8 +117,8 @@ class DetailsMigrationRulesTests(SimpleTestCase):
     def test_anilist_keeps_its_old_language_and_unconverted_works_read_old_values(self):
         anime, _ = migrate_details("anilist", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
         self.assertEqual(anime["normalized"], {"language": "ja"})
-        self.assertEqual(derived_values("anilist", "anime", anime)[0]["language"], "ja")
-        self.assertEqual(derived_values("tmdb", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
+        self.assertEqual(derived_values("anilist", "sample-id", "anime", anime)[0]["language"], "ja")
+        self.assertEqual(derived_values("tmdb", "sample-id", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
 
     def test_rollback_translates_current_facts_and_unsupported_works_keep_old_fields(self):
         metadata = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "ko"})
@@ -129,7 +129,7 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(restore_details("tmdb", "tv", {**metadata, "normalized": None})["normalized"], {"duration_minutes": 56, "language": "ko"})
         jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
         self.assertEqual(jikan["normalized"], {"duration_minutes": 24, "language": "ja"})
-        self.assertEqual(derived_values("jikan", "anime", jikan)[0]["duration_minutes"], 24)
+        self.assertEqual(derived_values("jikan", "sample-id", "anime", jikan)[0]["duration_minutes"], 24)
         # The detail screen shows those old fields as legacy facts.
         legacy = details_payload("jikan", "anime", jikan)["screen"]
         self.assertEqual((legacy["runtime"], legacy["original_language"]), ({"minutes": 24, "scope": "episode", "basis": "legacy"}, "ja"))
@@ -139,10 +139,10 @@ class DetailsMigrationRulesTests(SimpleTestCase):
 
     def test_summary_columns_and_filters_read_the_facts(self):
         tv = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "en"})
-        values, facets = derived_values("tmdb", "tv", tv)
+        values, facets = derived_values("tmdb", "sample-id", "tv", tv)
         self.assertEqual((values["duration_minutes"], values["language"]), (56, "en"))
         self.assertIn(("language", "en"), facets)
-        _, facets = derived_values("igdb", "game", ingest_details({}, "igdb", "game", GAME))
+        _, facets = derived_values("igdb", "sample-id", "game", ingest_details({}, "igdb", "game", GAME))
         self.assertEqual({key for kind, key in facets if kind == "platform"}, {"PC", "Switch"})
 
 

@@ -36,7 +36,7 @@ def metadata_from_media(media: MediaItem) -> dict[str, Any]:
 def needs_detail_enrichment(media: MediaItem) -> bool:
     if not media.primary_provider_id:
         return False
-    due = detail_refresh_due_at(media.primary_provider, media.media_type, media.metadata)
+    due = detail_refresh_due_at(media.primary_provider, media.primary_provider_id, media.media_type, media.metadata)
     return due is not None and due <= timezone.now()
 
 

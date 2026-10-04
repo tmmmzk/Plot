@@ -537,6 +537,87 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(restored.parent_entry.season_number, None)
         self.assertEqual(restored.season_title, specials.season_title)
 
+    def test_restore_does_not_attach_a_provider_work_to_another_work_with_its_address(self):
+        theatrical = MediaItem.objects.create(
+            media_type="movie", title="두 개의 결말", primary_provider="tmdb", primary_provider_id="theatrical-cut",
+        )
+        self.import_backup(self.user, {
+            "format": "plot-data-export",
+            "version": 2,
+            "media": [{
+                "ref": "media-1",
+                "media_type": "movie",
+                "title": "두 개의 결말",
+                "slug": theatrical.slug,
+                "primary_provider": "tmdb",
+                "primary_provider_id": "directors-cut",
+                "external_ids": [{"provider": "tmdb", "provider_id": "directors-cut", "media_type": "movie"}],
+            }],
+            "trackings": [{"media_ref": "media-1", "status": "completed", "playthrough": 1}],
+        })
+
+        directors_cut = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="directors-cut")
+        self.assertNotEqual(directors_cut.pk, theatrical.pk)
+        self.assertNotEqual(directors_cut.slug, theatrical.slug)
+        self.assertEqual(TrackingEntry.objects.get(user=self.user).media, directors_cut)
+        self.assertFalse(theatrical.external_ids.exists())
+        self.assertEqual(list(directors_cut.external_ids.values_list("provider_id", flat=True)), ["directors-cut"])
+
+    def test_restore_finds_a_work_without_provider_id_by_its_address_only(self):
+        handwritten = MediaItem.objects.create(media_type="book", title="손으로 적은 목록")
+        same_title = MediaItem.objects.create(
+            media_type="book", title="서점의 책", primary_provider="kakao-books", primary_provider_id="9788900000001",
+        )
+        self.import_backup(self.user, {
+            "format": "plot-data-export",
+            "version": 2,
+            "media": [
+                {"ref": "handwritten", "media_type": "book", "title": "손으로 적은 목록", "slug": handwritten.slug},
+                {"ref": "unlisted", "media_type": "book", "title": "서점의 책", "slug": same_title.slug},
+            ],
+            "trackings": [
+                {"media_ref": "handwritten", "status": "planned", "playthrough": 1},
+                {"media_ref": "unlisted", "status": "planned", "playthrough": 1},
+            ],
+        })
+
+        restored = {entry.media_id for entry in TrackingEntry.objects.filter(user=self.user)}
+        self.assertIn(handwritten.pk, restored)
+        self.assertNotIn(same_title.pk, restored)
+        self.assertEqual(MediaItem.objects.filter(media_type="book").count(), 3)
+
+    def test_restore_keeps_handwritten_works_apart_when_a_provider_work_has_their_address(self):
+        provider_work = MediaItem.objects.create(
+            media_type="book", title="같은 제목", primary_provider="kakao-books", primary_provider_id="9788936434595",
+        )
+        self.assertEqual(provider_work.slug, "같은-제목")
+        document = {
+            "format": "plot-data-export",
+            "version": 2,
+            "media": [
+                {"ref": "first", "media_type": "book", "title": "같은 제목", "slug": "같은-제목"},
+                {"ref": "second", "media_type": "book", "title": "같은 제목", "slug": "같은-제목-2"},
+            ],
+            "trackings": [
+                {"media_ref": "first", "status": "planned", "playthrough": 1},
+                {"media_ref": "second", "status": "completed", "playthrough": 1},
+            ],
+        }
+        self.import_backup(self.user, document)
+
+        entries = TrackingEntry.objects.filter(user=self.user).select_related("media")
+        by_status = {entry.status: entry.media for entry in entries}
+        self.assertEqual(len(entries), 2)
+        self.assertNotEqual(by_status["planned"].pk, by_status["completed"].pk)
+        self.assertNotIn(provider_work.pk, {by_status["planned"].pk, by_status["completed"].pk})
+        # The second work keeps its own address; only the one a provider work holds moves.
+        self.assertEqual(by_status["completed"].slug, "같은-제목-2")
+
+        # Restoring the same file again finds the moved work instead of making another.
+        self.import_backup(self.user, document)
+        self.assertEqual(MediaItem.objects.filter(media_type="book").count(), 3)
+        self.assertEqual(TrackingEntry.objects.filter(user=self.user).count(), 2)
+
     def test_backup_apply_rolls_back_preferences_media_and_tracking_after_late_failure(self):
         payload = {
             "format": "plot-data-export",

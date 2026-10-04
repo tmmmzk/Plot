@@ -6,6 +6,7 @@ from ninja import Schema
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Runtime
 from apps.providers.publication_types import PublicationDate
+from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 
 
@@ -118,6 +119,8 @@ class LibraryItemOut(Schema):
     external_url: str
     provider: str
     provider_id: str
+    # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
+    supports_details: bool
     parent_entry_id: int | None
     season_number: int | None
     season_title: str
@@ -372,7 +375,7 @@ class RelatedMediaOut(Schema):
     title: str
     subtitle: str
     original_title: str | None = None
-    relation: str
+    relation: RelationCode
     media_type: str
     poster_url: str
     external_url: str

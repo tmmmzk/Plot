@@ -24,6 +24,7 @@ from apps.providers.types import (
 from .activity import activity_counts_by_day
 from .models import (
     EpisodeWatch,
+    MediaExternalId,
     MediaItem,
     MediaStructureSnapshot,
     TrackingEntry,
@@ -210,6 +211,25 @@ class MediaApiTests(TestCase):
         self.assertEqual(television.status_code, 200)
         self.assertNotEqual(movie.json()["media_id"], television.json()["media_id"])
         self.assertEqual(MediaItem.objects.filter(primary_provider="tmdb", primary_provider_id="42").count(), 2)
+
+    @patch("apps.media.library_service.fetch_provider_detail", return_value={})
+    def test_add_takes_back_its_provider_id_from_a_work_an_old_restore_attached_it_to(self, _fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"], "capabilities": ["search", "details"]},
+        )
+        theatrical = MediaItem.objects.create(
+            media_type="movie", title="두 개의 결말", primary_provider="tmdb", primary_provider_id="theatrical-cut",
+        )
+        MediaExternalId.objects.create(media=theatrical, provider="tmdb", provider_id="directors-cut", media_type="movie")
+
+        response = self.add_entry({
+            "provider_key": "tmdb", "provider_id": "directors-cut", "media_type": "movie", "title": "두 개의 결말", "raw": {},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        directors_cut = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="directors-cut")
+        self.assertEqual(MediaExternalId.objects.get(provider="tmdb", provider_id="directors-cut").media, directors_cut)
 
     def test_add_rejects_invalid_year_and_url(self):
         base = {
@@ -1318,6 +1338,55 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
         self.assertEqual(response.json()["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 275)
 
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
+    def test_catalog_preview_rejects_an_id_that_adding_rejects(self, fetch_detail):
+        too_long = "/works/" + "OL1W" * 30
+        for path in ["/api/media/catalog/detail", "/api/media/catalog/structure"]:
+            with self.subTest(path=path):
+                response = self.client.get(path, {"provider_key": "open-library", "provider_id": too_long, "media_type": "book"})
+                self.assertEqual(response.status_code, 400)
+        added = self.add_entry({"provider_key": "open-library", "provider_id": too_long, "media_type": "book", "title": "긴 주소의 책", "raw": {}})
+        self.assertEqual(added.status_code, 400)
+        fetch_detail.assert_not_called()
+
+    @patch("apps.providers.search.fetch_provider_detail")
+    @patch("apps.media.library_service.fetch_provider_detail")
+    def test_book_without_isbn_is_added_but_never_fetched_or_refreshed(self, add_fetch, fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="kakao-books",
+            defaults={"display_name": "Kakao Books", "enabled": True, "media_types": ["book"], "capabilities": ["search", "metadata", "details"]},
+        )
+        page = "https://search.daum.net/search?w=bookpage&bookId=1000001"
+        response = self.add_entry({
+            "provider_key": "kakao-books", "provider_id": page, "media_type": "book", "title": "절판된 책",
+            "raw": {"title": "절판된 책", "authors": ["보낸 사람이 적은 저자"], "publisher": "보낸 사람이 적은 출판사", "url": page},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["supports_details"])
+        add_fetch.assert_not_called()
+        media = MediaItem.objects.get(primary_provider="kakao-books", primary_provider_id=page)
+        # The client's search result is not evidence, and no lookup will ever confirm it.
+        self.assertIsNone(media.metadata["catalog"]["publication"])
+        self.assertNotIn("publication_pending", media.metadata)
+        self.assertIsNone(media.detail_refresh_due_at)
+
+        entry_id = response.json()["id"]
+        self.assertEqual(self.client.get(f"/api/media/library/{entry_id}").status_code, 200)
+        refresh = self.post_json(f"/api/media/library/{entry_id}/refresh", {})
+        self.assertEqual(refresh.status_code, 400)
+        fetch_detail.assert_not_called()
+
+        fetch_detail.return_value = {}
+        self.assertTrue(self.client.get(f"/api/media/library/{self.entry.id}").json()["supports_details"])
+
+    def test_refresh_says_when_the_provider_is_switched_off(self):
+        self.provider.enabled = False
+        self.provider.save(update_fields=["enabled"])
+        response = self.post_json(f"/api/media/library/{self.entry.id}/refresh", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("제공처가 꺼져", response.json()["detail"])
+
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):
@@ -1435,7 +1504,7 @@ class MediaApiTests(TestCase):
                     "id": "/works/OL3W",
                     "title": "Related Book",
                     "subtitle": "",
-                    "relation": "RELATED",
+                    "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",
                     "external_url": "https://example.com/related",

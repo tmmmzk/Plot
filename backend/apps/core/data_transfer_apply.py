@@ -4,12 +4,12 @@ from typing import Any, Callable
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from ninja.errors import HttpError
 
 from apps.media.models import (
     EpisodeWatch, MediaExternalId, MediaItem, MediaList,
-    TrackingEntry, TrackingEvent,
+    TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
 from apps.providers.search_sources import validate_search_sources
@@ -81,12 +81,16 @@ def import_user_data(
     if preference_updates:
         preferences.save(update_fields=[*preference_updates, "updated_at"])
 
-    media_by_ref: dict[str, MediaItem] = {}
+    # Match every work in the file before creating any, so a new work's address cannot take one that a
+    # later entry is found by.
+    restored = []
+    refs: set[str] = set()
     for raw_media in media_data:
         item = _mapping(raw_media, "작품")
         ref = _string(item.get("ref"), "작품 참조", maximum=80, required=True)
-        if ref in media_by_ref:
+        if ref in refs:
             raise HttpError(400, "작품 참조가 중복되었습니다")
+        refs.add(ref)
         media_type = _string(item.get("media_type"), "작품 종류", maximum=20, required=True)
         if media_type not in {value for value, _ in MediaItem.MediaType.choices}:
             raise HttpError(400, "작품 종류가 올바르지 않습니다")
@@ -105,8 +109,15 @@ def import_user_data(
                 primary_provider_id=provider_id,
                 media_type=media_type,
             ).first()
-        if media is None and slug:
-            media = MediaItem.objects.filter(media_type=media_type, slug=slug).first()
+        elif slug:
+            # Only a work without a provider ID is known by its address, or by the address it had in a
+            # file when a provider work already used it. A provider work that shares the address is a
+            # different work with the same title.
+            media = MediaItem.objects.filter(
+                Q(slug=slug) | Q(metadata__restored_from_slug=slug),
+                Q(primary_provider="") | Q(primary_provider_id=""),
+                media_type=media_type,
+            ).first()
         if media is None:
             media = MediaItem(
                 media_type=media_type,
@@ -119,17 +130,36 @@ def import_user_data(
                 primary_provider_id=provider_id,
                 metadata=metadata,
             )
-            try:
-                media.full_clean(validate_unique=False, validate_constraints=False)
-            except ValidationError as exc:
-                raise HttpError(400, "작품 데이터가 올바르지 않습니다") from exc
-            media.save()
-            _save_original_timestamps(
-                media,
-                created_at=_datetime(item.get("created_at"), "작품 생성 시각"),
-                updated_at=_datetime(item.get("updated_at"), "작품 수정 시각"),
-            )
+        restored.append((ref, item, media))
 
+    new_works = [(item, media) for _, item, media in restored if media.pk is None]
+    in_use = set(MediaItem.objects.filter(
+        media_type__in={media.media_type for _, media in new_works},
+        slug__in={media.slug for _, media in new_works if media.slug},
+    ).values_list("media_type", "slug"))
+    # New works whose address is free keep it before any other new work picks a replacement.
+    new_works.sort(key=lambda pair: not pair[1].slug or (pair[1].media_type, pair[1].slug) in in_use)
+    for item, media in new_works:
+        if media.slug and MediaItem.objects.filter(media_type=media.media_type, slug=media.slug).exists():
+            if not (media.primary_provider and media.primary_provider_id):
+                media.metadata = {**media.metadata, "restored_from_slug": media.slug}
+            media.slug = next_media_slug(media)
+        elif not media.slug:
+            media.slug = next_media_slug(media)
+        try:
+            media.full_clean(validate_unique=False, validate_constraints=False)
+        except ValidationError as exc:
+            raise HttpError(400, "작품 데이터가 올바르지 않습니다") from exc
+        media.save()
+        _save_original_timestamps(
+            media,
+            created_at=_datetime(item.get("created_at"), "작품 생성 시각"),
+            updated_at=_datetime(item.get("updated_at"), "작품 수정 시각"),
+        )
+
+    media_by_ref: dict[str, MediaItem] = {}
+    for ref, item, media in restored:
+        MediaExternalId.claim_primary(media)
         external_ids = _list(item.get("external_ids", []), "외부 ID", maximum=500)
         for raw_external in external_ids:
             external = _mapping(raw_external, "외부 ID")
@@ -138,6 +168,7 @@ def import_user_data(
             external_type = _string(external.get("media_type"), "외부 작품 종류", maximum=20, required=True)
             if external_type not in {value for value, _ in MediaItem.MediaType.choices}:
                 raise HttpError(400, "외부 작품 종류가 올바르지 않습니다")
+            # Another work's own ID stays with it; claim_primary() moves it when that work is restored.
             MediaExternalId.objects.get_or_create(
                 provider=external_provider,
                 provider_id=external_provider_id,

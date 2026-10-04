@@ -22,7 +22,7 @@ def backfill(apps, schema_editor):
             metadata, _status = migrate_contributors(media.primary_provider, media.media_type, media.metadata or {})
         except ValueError as exc:
             raise ValueError(f"media_id={media.pk}: invalid contributors or unsupported domain version") from exc
-        _, facets = derived_values(media.primary_provider, media.media_type, metadata)
+        _, facets = derived_values(media.primary_provider, media.primary_provider_id, media.media_type, metadata)
         # No fact changed, only its stored form, so updated_at stays.
         MediaItem.objects.filter(pk=media.pk).update(metadata=metadata)
         _replace_contributor_facets(MediaFacet, media.pk, facets)
@@ -36,7 +36,7 @@ def restore_legacy(apps, schema_editor):
     for media in MediaItem.objects.order_by("pk").iterator(chunk_size=200):
         metadata = media.metadata or {}
         names = previous_names(media.primary_provider, media.media_type, metadata)
-        _, facets = derived_values(media.primary_provider, media.media_type, metadata)
+        _, facets = derived_values(media.primary_provider, media.primary_provider_id, media.media_type, metadata)
         if "creators" in names:
             # The previous release's creators, which differ only for TMDB films.
             facets = {(kind, key) for kind, key in facets if kind != "creator"} | {("creator", name[:MAX_FACET_LENGTH]) for name in names["creators"]}

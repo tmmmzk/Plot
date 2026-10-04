@@ -5,7 +5,7 @@ from typing import Any
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
 from .. import http_client, parsing, types
-from ..classification import isbn_identifiers, isbn_keys, page_count
+from ..classification import isbn_keys, page_count, single_isbn
 from ..models import ProviderConfig
 from ..normalization import national_library_creators
 
@@ -77,9 +77,8 @@ def _national_library_items(payload: Any) -> list[dict[str, Any]]:
 
 
 def fetch_national_library_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
-    identifiers = isbn_identifiers(provider_id)
-    expected = isbn_keys(provider_id)
-    if not identifiers or len(expected) != 1:
+    isbn = single_isbn(provider_id)
+    if isbn is None:
         return {}
     cert_key = provider.get_credentials().get("cert_key")
     if not cert_key:
@@ -87,7 +86,7 @@ def fetch_national_library_detail(provider: ProviderConfig, provider_id: str) ->
     with http_client.client(provider) as http:
         response = http.get("https://www.nl.go.kr/seoji/SearchApi.do", params={
             "cert_key": cert_key, "result_style": "json", "page_no": 1,
-            "page_size": 10, "isbn": next(iter(expected)),
+            "page_size": 10, "isbn": isbn,
         })
         response.raise_for_status()
-    return next((item for item in _national_library_items(response.json()) if expected == isbn_keys(item.get("EA_ISBN"))), {})
+    return next((item for item in _national_library_items(response.json()) if isbn_keys(item.get("EA_ISBN")) == {isbn}), {})

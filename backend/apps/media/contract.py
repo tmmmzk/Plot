@@ -2,7 +2,7 @@
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1"
+CATALOG_CONTRACT = "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1"
 
 
 def validate_contract_versions(metadata: dict) -> None:

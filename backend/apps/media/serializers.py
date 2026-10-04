@@ -22,6 +22,7 @@ from apps.media.tracking import activity_value, first_int
 from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
 from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata, national_library_creators
 from apps.providers.classification import classify
+from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
 from apps.providers.types import ProviderSearchResult
@@ -171,6 +172,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict
         "external_url": str(metadata.get("external_url") or ""),
         "provider": media.primary_provider,
         "provider_id": media.primary_provider_id,
+        "supports_details": supports_details(media.primary_provider, media.primary_provider_id),
         "parent_entry_id": entry.parent_entry_id,
         "season_number": entry.season_number,
         "season_title": entry.season_title,

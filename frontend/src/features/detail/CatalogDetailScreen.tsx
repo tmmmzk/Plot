@@ -14,7 +14,7 @@ import {
 } from "./MediaOverview";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibrarySummary, MediaStructure } from "../../types/library";
-import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { LinkedMedia, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -42,7 +42,7 @@ export function CatalogDetailScreen({
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog({
+  const openRelated = (related: LinkedMedia, provider: string) => onOpenCatalog({
     ...relatedToSearchResult(related, provider),
     ...(provider === "open-library" && related.id.startsWith("/books/")
       ? { library_category: result.library_category || result.metadata.library_category } : {})
@@ -171,7 +171,7 @@ function CatalogStructureSection({
   error?: string;
   loading: boolean;
   mediaType: string;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   onOpenSeason: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
@@ -207,7 +207,7 @@ function CatalogStructureSection({
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
-                    id: item.id, title: item.title, subtitle: item.subtitle, original_title: null, relation: "판본",
+                    id: item.id, title: item.title, subtitle: item.subtitle, original_title: null,
                     media_type: "book", poster_url: item.image_url, external_url: item.external_url,
                     release_year: null
                   }, structure.provider)}>이 판본으로 기록</ActionButton>

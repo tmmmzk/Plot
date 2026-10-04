@@ -6,7 +6,6 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
-from ninja.security import django_auth
 
 import apps.providers.search as providers_search
 from apps.media.contract import catalog_auth
@@ -36,6 +35,8 @@ from apps.media.structures import fetch_structure, store_structure_snapshot, sto
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.media.tracking_totals import sync_entry_total
+from apps.providers.identity import supports_details
+from apps.providers.models import ProviderConfig
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
@@ -47,7 +48,7 @@ def library(request):
     return library_summary_payloads(request.user)
 
 
-@router.get("/library/structures", response=LibraryStructuresOut, auth=django_auth)
+@router.get("/library/structures", response=LibraryStructuresOut, auth=catalog_auth)
 def library_structures(request, entry_ids: str):
     try:
         requested_ids = list(dict.fromkeys(int(value) for value in entry_ids.split(",") if value.strip()))
@@ -119,7 +120,7 @@ def library_detail(request, entry_id: int):
     return entry_payload(entry, artwork)
 
 
-@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=django_auth)
+@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=catalog_auth)
 def library_structure(request, entry_id: int, group: str = ""):
     entry = get_object_or_404(
         TrackingEntry.objects.select_related("media"),
@@ -139,6 +140,8 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         user=request.user,
     )
     media = entry.media
+    if not supports_details(media.primary_provider, media.primary_provider_id):
+        raise HttpError(400, "이 작품은 제공처에서 정보를 새로 받아올 수 없습니다")
     observed_media_updated_at = media.updated_at
     try:
         detail = providers_search.fetch_provider_detail(
@@ -150,7 +153,10 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
     if not detail:
-        raise HttpError(400, "이 제공자는 작품 정보 새로 고침을 지원하지 않습니다")
+        # A switched-off provider also answers with nothing.
+        if not ProviderConfig.objects.filter(provider_key=media.primary_provider, enabled=True).exists():
+            raise HttpError(400, "제공처가 꺼져 있어 작품 정보를 새로 받아올 수 없습니다")
+        raise HttpError(400, "제공처에서 작품 정보를 찾지 못했습니다")
     try:
         structure = fetch_structure(
             media,

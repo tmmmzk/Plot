@@ -438,6 +438,8 @@ export interface components {
             started_on_unknown: boolean;
             /** Status */
             status: string;
+            /** Supports Details */
+            supports_details: boolean;
             /**
              * Synced Season Count
              * @default 0
@@ -774,8 +776,11 @@ export interface components {
             original_title?: string | null;
             /** Poster Url */
             poster_url: string;
-            /** Relation */
-            relation: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "ADAPTATION" | "ALTERNATIVE" | "CHARACTER" | "COMPILATION" | "CONTAINS" | "OTHER" | "PARENT" | "PREQUEL" | "SEQUEL" | "SIDE_STORY" | "SOURCE" | "SPIN_OFF" | "SUMMARY" | "RECOMMENDATION" | "COLLECTION" | "SERIES" | "FRANCHISE" | "VERSION" | "VERSION_PARENT" | "PARENT_GAME" | "DLC" | "EXPANSION" | "STANDALONE_EXPANSION" | "REMAKE" | "REMASTER" | "PORT" | "BUNDLE";
             /** Release Year */
             release_year: number | null;
             /** Subtitle */

@@ -30,14 +30,14 @@ def sync_media_summary_batch(after_id: int) -> tuple[int, int | None]:
             MediaItem.objects.select_for_update()
             .filter(pk__gt=after_id)
             .order_by("pk")
-            .only("id", "primary_provider", "media_type", "metadata", *SUMMARY_FIELDS)[:BATCH_SIZE]
+            .only("id", "primary_provider", "primary_provider_id", "media_type", "metadata", *SUMMARY_FIELDS)[:BATCH_SIZE]
         )
         if not batch:
             return 0, None
         changed = []
         facets_by_media = {}
         for media in batch:
-            values, facets = derived_values(media.primary_provider, media.media_type, media.metadata)
+            values, facets = derived_values(media.primary_provider, media.primary_provider_id, media.media_type, media.metadata)
             facets_by_media[media.pk] = facets
             if any(getattr(media, field) != values[field] for field in SUMMARY_FIELDS):
                 for field in SUMMARY_FIELDS:

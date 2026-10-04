@@ -8,7 +8,7 @@ from apps.media.titles import migrate_titles
 
 def backfill(apps, schema_editor):
     MediaItem = apps.get_model("media", "MediaItem")
-    for media in MediaItem.objects.order_by("pk").only("id", "primary_provider", "media_type", "original_title", "metadata").iterator(chunk_size=200):
+    for media in MediaItem.objects.order_by("pk").only("id", "primary_provider", "primary_provider_id", "media_type", "original_title", "metadata").iterator(chunk_size=200):
         try:
             original, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
         except ValueError as exc:
@@ -17,13 +17,13 @@ def backfill(apps, schema_editor):
             # Preserve timestamps, identities and tracking records; only an unresolved title affects refresh scheduling.
             values = {"original_title": original, "metadata": metadata}
             if metadata.get("original_title_pending"):
-                values["detail_refresh_due_at"] = detail_refresh_due_at(media.primary_provider, media.media_type, metadata)
+                values["detail_refresh_due_at"] = detail_refresh_due_at(media.primary_provider, media.primary_provider_id, media.media_type, metadata)
             MediaItem.objects.filter(pk=media.pk).update(**values)
 
 
 def restore_legacy(apps, schema_editor):
     MediaItem = apps.get_model("media", "MediaItem")
-    for media in MediaItem.objects.order_by("pk").only("id", "primary_provider", "media_type", "original_title", "metadata").iterator(chunk_size=200):
+    for media in MediaItem.objects.order_by("pk").only("id", "primary_provider", "primary_provider_id", "media_type", "original_title", "metadata").iterator(chunk_size=200):
         metadata = copy.deepcopy(media.metadata) if isinstance(media.metadata, dict) else {}
         pending = metadata.get("original_title_pending")
         legacy = metadata.get("legacy")
@@ -38,7 +38,7 @@ def restore_legacy(apps, schema_editor):
                 metadata.pop(key)
         values = {"original_title": original, "metadata": metadata}
         if pending:
-            values["detail_refresh_due_at"] = detail_refresh_due_at(media.primary_provider, media.media_type, metadata)
+            values["detail_refresh_due_at"] = detail_refresh_due_at(media.primary_provider, media.primary_provider_id, media.media_type, metadata)
         MediaItem.objects.filter(pk=media.pk).update(**values)
 
 

@@ -23,6 +23,7 @@ from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.search import fetch_provider_detail
@@ -61,7 +62,7 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     provider_id = payload.provider_id.strip()
     title = payload.title.strip()
     subtitle = payload.subtitle.strip()
-    if not provider_id or len(provider_id) > 120:
+    if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
         raise HttpError(400, "Invalid provider item ID")
     if not title or len(title) > 255 or len(subtitle) > 255:
         raise HttpError(400, "Invalid media title")
@@ -89,6 +90,9 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
     observed = media.updated_at if media else None
+    if not supports_details(payload.provider_key, payload.provider_id.strip()):
+        # Nothing to fetch. The client's search result stays untrusted, so those facts stay unknown.
+        return {}, observed
     metadata = (media.metadata or {}) if media else {}
     titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
     needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
@@ -221,10 +225,5 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         media.save(update_fields=[*update_fields, "updated_at"])
         if not created and payload.media_type in PUBLICATION_TYPES:
             reconcile_entry_totals(media, previous_total)
-    MediaExternalId.objects.get_or_create(
-        media=media,
-        provider=payload.provider_key,
-        provider_id=values["provider_id"],
-        media_type=payload.media_type,
-    )
+    MediaExternalId.claim_primary(media)
     return media

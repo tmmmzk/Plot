@@ -14,6 +14,7 @@ from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.contributors import COMPANY_SOURCES, PEOPLE_SOURCES, contributor_names
+from apps.providers.identity import supports_details
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
@@ -34,8 +35,6 @@ SUMMARY_FIELDS = (
 MAX_FACET_LENGTH = 160
 # Episode and page counts above this come from bad provider data, not a real work.
 MAX_COUNT = 100_000
-# Providers whose details can be fetched again after the item was saved from a search result.
-DETAIL_PROVIDERS = {"anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"}
 NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
 # Consecutive failures double the retry delay up to this, so a work removed from its provider is not
 # requested every few minutes forever.
@@ -224,8 +223,8 @@ def _timestamp(value: Any) -> datetime | None:
     return timezone.make_aware(parsed) if timezone.is_naive(parsed) else parsed
 
 
-def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: dict[str, Any]) -> datetime | None:
-    if provider_key not in DETAIL_PROVIDERS:
+def _refresh_due_at(provider_key: str, provider_id: str, media_type: str, stored: Any, metadata: dict[str, Any]) -> datetime | None:
+    if not supports_details(provider_key, provider_id):
         return None
     stored = stored if isinstance(stored, dict) else {}
     due = NEVER_REFRESHED
@@ -241,16 +240,16 @@ def _refresh_due_at(provider_key: str, media_type: str, stored: Any, metadata: d
     return due
 
 
-def detail_refresh_due_at(provider_key: str, media_type: str, stored: Any) -> datetime | None:
+def detail_refresh_due_at(provider_key: str, provider_id: str, media_type: str, stored: Any) -> datetime | None:
     """When the provider details should be fetched again; None when they cannot be."""
-    return _refresh_due_at(provider_key, media_type, stored, normalized_metadata(provider_key, media_type, stored))
+    return _refresh_due_at(provider_key, provider_id, media_type, stored, normalized_metadata(provider_key, media_type, stored))
 
 
-def derived_values(provider_key: str, media_type: str, stored: Any) -> tuple[dict[str, Any], set[tuple[str, str]]]:
+def derived_values(provider_key: str, provider_id: str, media_type: str, stored: Any) -> tuple[dict[str, Any], set[tuple[str, str]]]:
     """Summary column values and (kind, key) facets for one media's stored metadata."""
     metadata = normalized_metadata(provider_key, media_type, stored)
     values = _summary_values(provider_key, metadata)
-    values["detail_refresh_due_at"] = _refresh_due_at(provider_key, media_type, stored, metadata)
+    values["detail_refresh_due_at"] = _refresh_due_at(provider_key, provider_id, media_type, stored, metadata)
     return values, _facets(provider_key, media_type, metadata, stored)
 
 

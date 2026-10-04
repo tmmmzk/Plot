@@ -16,7 +16,7 @@ def backfill(apps, schema_editor):
             snapshot = metadata["legacy"]["publication"]
             snapshot["summary"] = {key: getattr(media, key).isoformat() if hasattr(getattr(media, key), "isoformat") else getattr(media, key) for key in SUMMARY_FIELDS}
             snapshot["facets"] = [list(pair) for pair in MediaFacet.objects.filter(media_id=media.pk).values_list("kind", "key")]
-        values, facets = derived_values(media.primary_provider, media.media_type, metadata)
+        values, facets = derived_values(media.primary_provider, media.primary_provider_id, media.media_type, metadata)
         # Migration has no tracking writes or new media revision. Summary fields share the same facts.
         MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, release_year=year, **values)
         MediaFacet.objects.filter(media_id=media.pk).delete()
