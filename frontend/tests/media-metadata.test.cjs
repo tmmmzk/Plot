@@ -95,6 +95,14 @@ test('people and companies are listed under their own roles', () => {
   assert.equal(library['번역'], '강동혁, 박넷');
 });
 
+test('a creator with an extra role is listed once', () => {
+  const person = (name, roles, source_roles) => ({ person: { ref: null, name, native_name: null, image_url: null, external_url: null }, roles, source_roles, source: 'author' });
+  const contributors = { ...definitions.emptyMediaMetadata.catalog.contributors, people: { items: [person('홍길동', ['writer', 'artist', 'other'], ['글', '그림', '채색']), person('이기획', ['other'], ['기획'])], sources: { author: 'complete' }, availability: 'available' } };
+  const rows = Object.fromEntries(getDetailRows({ ...mergeMediaMetadata(), media_type: 'book', provider: 'yes24', catalog: { ...definitions.emptyMediaMetadata.catalog, contributors } }));
+  assert.equal(rows['저자'], '홍길동 (글·그림)');
+  assert.equal(rows['기타 참여'], '이기획 (기획)');
+});
+
 test('a sparse detail keeps contributors it did not fetch and clears ones it confirmed empty', () => {
   const stored = contributorFixture.find((item) => item.provider === 'tmdb' && item.media_type === 'tv').expected;
   const base = { catalog: { ...definitions.emptyMediaMetadata.catalog, contributors: stored } };

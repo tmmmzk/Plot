@@ -60,9 +60,10 @@ function bookCreators(contributors: CatalogContributors) {
     .join(", ");
 }
 
+// People already listed as creators are not repeated here.
 function otherContributors(contributors: CatalogContributors) {
   return contributors.people.items
-    .filter((item) => item.roles.includes("other"))
+    .filter((item) => item.roles.includes("other") && !item.roles.some((role) => creativeRoles.has(role)))
     .map((item) => item.source_roles.length ? `${item.person.name} (${item.source_roles.join("·")})` : item.person.name)
     .join(", ");
 }
