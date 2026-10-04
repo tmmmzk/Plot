@@ -92,7 +92,7 @@ python manage.py backfill_titles --dry-run --batch 200
 | 4 | 기록·회차·분류·TV 부모/시즌 범위 | PR #84·#85 병합·v0.13.0 릴리즈 완료 |
 | 5 | 사람·회사 역할, 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈 완료. [계획](contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 7번과 함께 릴리즈. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | 조사 완료, 구현 전. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
+| 7 | 남은 작품 필드와 종류별 응답 | 7a 구현, 7b 미착수. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
 | 8 | 활동·공유 표시와 최종 대조 | 미착수. 이력·공개 범위 보존과 남은 조사 항목 검증 |
 | 별도 | 출판 외 `formatLooseDate` 오류 | 미착수. 작은 수정 PR의 테스트와 배포 |
 

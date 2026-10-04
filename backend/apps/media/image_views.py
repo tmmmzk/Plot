@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 
-from apps.providers.normalization import normalize_metadata
+from apps.media.media_summary import normalized_metadata
 from .image_sources import (
     CUSTOM_ARTWORK_KINDS, ImageCacheError, ImageFetchError, ImageSourceError, StoredImage,
     _image_signer, auth_poster_revision, source_revision, unwrap_proxy_image_url,
@@ -79,10 +79,7 @@ def _serve_image(
 
 
 def _media_metadata(media: MediaItem) -> dict[str, Any]:
-    metadata = media.metadata or {}
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    return normalize_metadata(media.primary_provider, media.media_type, raw, normalized, include_credits=False, include_publication=False)
+    return normalized_metadata(media.primary_provider, media.media_type, media.metadata)
 
 
 @require_GET

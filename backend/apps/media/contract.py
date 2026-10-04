@@ -5,11 +5,17 @@ from ninja.security import SessionAuth
 CATALOG_CONTRACT = "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1"
 
 
+# Every stored version this release reads; an older one is upgraded when the domain is next written.
+SUPPORTED_VERSIONS = {
+    "credits": {1}, "titles": {1}, "publication": {1, 2}, "contributors": {1},
+    "screen": {1, 2}, "game": {1, 2}, "overview": {1},
+}
+
+
 def validate_contract_versions(metadata: dict) -> None:
     versions = metadata.get("contract_versions", {})
-    supported = {"credits": 1, "titles": 1, "publication": 1, "contributors": 1, "screen": 1, "game": 1}
     if not isinstance(versions, dict) or any(
-        key not in supported or type(value) is not int or value != supported[key]
+        key not in SUPPORTED_VERSIONS or type(value) is not int or value not in SUPPORTED_VERSIONS[key]
         for key, value in versions.items()
     ):
         raise ValueError("Unsupported catalog domain version")

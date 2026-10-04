@@ -9,7 +9,7 @@ from ninja.errors import HttpError
 
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
-from apps.media.details import ingest_details, migrate_details, set_details
+from apps.media.details import ingest_details, migrate_details, set_details, unowned_normalized
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -118,7 +118,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     elif payload.provider_key == "tmdb":
         raw.pop("aggregate_credits", None)
         raw.pop("credits", None)
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False)
+    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
+        payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False,
+    ))
     media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
@@ -152,7 +154,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
     )
     effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False)
+    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
+        payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False,
+    ))
     next_metadata = {
         **existing_metadata,
         "external_url": existing_metadata.get("external_url") or values["external_url"],

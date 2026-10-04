@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
@@ -36,10 +37,16 @@ def _status(value: Any) -> str:
 
 
 def _date(value: Any) -> date | None:
+    """A day, or the last day of a year or month given alone (IGDB dates a year-only release that way)."""
     text = str(value or "").strip()
     if not text:
         return None
     try:
+        if len(text) == 4:
+            return date(int(text), 12, 31)
+        if len(text) == 7:
+            year, month = int(text[:4]), int(text[5:])
+            return date(year, month, calendar.monthrange(year, month)[1])
         return date.fromisoformat(text[:10])
     except ValueError:
         return None
@@ -77,6 +84,9 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
                 return "upcoming" if released > date.today() else "stable"
             except (TypeError, ValueError, OSError):
                 pass
+        # Stored facts carry the date instead of the provider's timestamp.
+        if release_date:
+            return "stable"
     return "active"
 
 

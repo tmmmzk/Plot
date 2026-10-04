@@ -4,15 +4,17 @@ import copy
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.publication import (
-    MISSING, PUBLICATION_FIELDS, PUBLICATION_PROVIDERS, PUBLICATION_TYPES, publication_date,
-    publication_patch, publication_year_patch, quantity, strings,
+    MISSING, PUBLICATION_FIELDS, PUBLICATION_PROVIDERS, PUBLICATION_TYPES, provider_code, publication_date,
+    publication_patch, publication_year_patch, quantity, release_status, strings,
 )
 from apps.providers.publication_types import Publication
 from apps.providers.classification import isbn_identifiers
 from apps.providers.identity import supports_details
 from apps.providers.normalization import language_code
 
-PUBLICATION_VERSION = 1
+PUBLICATION_VERSION = 2
+# Version 2 added the serialization status and work format, which only AniList supplies.
+V2_FIELDS = ("status", "work_format")
 
 
 def stored_publication(metadata: dict) -> dict | None:
@@ -65,6 +67,8 @@ def ingest_publication(
     A migrated year can outlive its original date evidence. Keep it when a response
     omits the date, but let an explicit date replacement or clear supersede it.
     """
+    if metadata.get("contract_versions", {}).get("publication") == 1:
+        metadata = _upgrade_v1(provider, media_type, provider_id, metadata)
     current = stored_publication(metadata)
     previous_edition = (current or {}).get("edition") or {}
     patch = publication_patch(
@@ -163,9 +167,12 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
     validate_contract_versions(metadata)
     if "publication_pending" in metadata and type(metadata["publication_pending"]) is not bool:
         raise ValueError("Invalid publication enrichment state")
-    if metadata.get("contract_versions", {}).get("publication") == PUBLICATION_VERSION:
+    version = metadata.get("contract_versions", {}).get("publication")
+    if version == PUBLICATION_VERSION:
         stored_publication(metadata)
         return release_year, metadata, "current"
+    if version == 1:
+        return release_year, _upgrade_v1(provider, media_type, provider_id, metadata), "converted"
     if media_type not in PUBLICATION_TYPES:
         return release_year, set_publication(metadata, None), "converted"
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
@@ -186,6 +193,40 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
             result["normalized"].pop(key, None)
     year = publication_year_patch(value, patch)
     return release_year if year is MISSING else year, result, "preserved" if snapshot["normalized"] else "converted"
+
+
+def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict) -> dict:
+    """Add the version 2 fields from the stored raw, else from the old normalized status and format."""
+    value = stored_publication(metadata)
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    patch = publication_patch(provider, media_type, raw, provider_id) or {}
+    extra = {key: patch[key] for key in V2_FIELDS if key in patch}
+    if provider == "anilist" and media_type in PUBLICATION_TYPES:
+        legacy = {"status": release_status(normalized.get("media_status")), "work_format": provider_code(normalized.get("media_format"))}
+        extra = {**{key: item for key, item in legacy.items() if item not in (None, MISSING)}, **extra}
+    if extra:
+        value = {**(value or {}), **extra}
+    result = set_publication(metadata, value, pending=bool(metadata.get("publication_pending")))
+    if extra and isinstance(result.get("normalized"), dict):
+        for key in ("media_status", "media_format"):
+            result["normalized"].pop(key, None)
+    return result
+
+
+def downgrade_publication(metadata: dict) -> dict:
+    """Undo 0044: the version 2 fields go back to the old normalized status and format."""
+    if metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION:
+        return metadata
+    result = copy.deepcopy(metadata)
+    value = (result.get("catalog") or {}).get("publication")
+    if isinstance(value, dict):
+        status, work_format = value.pop("status", None), value.pop("work_format", None)
+        restored = {key: item for key, item in (("media_status", (status or {}).get("source_text")), ("media_format", work_format)) if item}
+        if restored:
+            result["normalized"] = {**(result.get("normalized") or {}), **restored}
+    result["contract_versions"]["publication"] = 1
+    return result
 
 
 def restore_publication(metadata: dict, release_year: int | None) -> tuple[int | None, dict]:

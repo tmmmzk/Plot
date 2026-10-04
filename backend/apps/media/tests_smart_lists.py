@@ -494,7 +494,7 @@ class SmartListMediaConditionTests(TestCase):
             ("publisher", "Sony Interactive Entertainment"),
         })
 
-        self.anime.metadata["raw"]["genres"] = ["Romance"]
+        self.anime.metadata = ingest_details(self.anime.metadata, "anilist", "anime", {"genres": ["Romance"]})
         self.anime.save(update_fields=["metadata"])
         self.assertEqual(set(self.anime.facets.filter(kind="genre").values_list("key", flat=True)), {"로맨스"})
 

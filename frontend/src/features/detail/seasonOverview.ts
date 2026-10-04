@@ -29,7 +29,10 @@ export function seasonOverview(
       catalog: {
         ...metadata.catalog,
         contributors: emptyContributors("unavailable"),
-        screen: metadata.catalog.screen ? { received: group?.runtime ? ["runtime"] : [], runtime: group?.runtime ?? null, original_language: null } : metadata.catalog.screen
+        screen: metadata.catalog.screen ? {
+          received: group?.runtime ? ["runtime"] : [], runtime: group?.runtime ?? null, original_language: null, format: null,
+          status: null, broadcast_season: null, episode_count: null, released_at: null, ended_at: null
+        } : metadata.catalog.screen
       },
       season: "",
       season_year: null

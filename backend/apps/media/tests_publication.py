@@ -206,7 +206,7 @@ class PublicationPolicyTests(SimpleTestCase):
             with self.subTest(stored=value), self.assertRaises(ValidationError):
                 metadata_from_media(MediaItem(media_type="book", primary_provider="yes24", metadata={"catalog": {"publication": value}}))
         with self.assertRaises(ValueError):
-            migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 2}})
+            migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 3}})
 
     def test_empty_legacy_defaults_do_not_create_publication_facts(self):
         for provider in ("yes24", "kakao-books", "national-library-korea", "open-library", "anilist"):
@@ -276,7 +276,7 @@ class PublicationPersistenceTests(TestCase):
                 assert_subset(self, saved["catalog"]["publication"], case["expected"])
                 self.assertFalse({"page_count", "isbn", "publication_format", "edition_statement"} & saved.keys())
                 media = MediaItem.objects.get(pk=saved["media_id"])
-                self.assertEqual(media.metadata["contract_versions"]["publication"], 1)
+                self.assertEqual(media.metadata["contract_versions"]["publication"], 2)
                 self.assertEqual(saved["progress_unit"], "chapter" if media_type == "manga" else "page")
         media_list = MediaList.objects.create(user=self.user, title="Publication list")
         self.add("yes24", FIXTURE[2]["raw"], provider_id="list", url=f"/api/media/lists/{media_list.pk}/items")

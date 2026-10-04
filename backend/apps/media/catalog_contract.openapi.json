@@ -159,6 +159,41 @@
         "title": "AddLibraryItemIn",
         "type": "object"
       },
+      "BroadcastSeason": {
+        "additionalProperties": false,
+        "description": "The quarter an anime first aired in (AniList), not a TV season.",
+        "properties": {
+          "quarter": {
+            "enum": [
+              "WINTER",
+              "SPRING",
+              "SUMMER",
+              "FALL"
+            ],
+            "title": "Quarter",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "quarter",
+          "year"
+        ],
+        "title": "BroadcastSeason",
+        "type": "object"
+      },
       "CatalogContributorsOut": {
         "additionalProperties": false,
         "properties": {
@@ -368,6 +403,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/GameDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewDetails"
               },
               {
                 "type": "null"
@@ -959,6 +1004,19 @@
       "GameDetails": {
         "additionalProperties": false,
         "properties": {
+          "game_type": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Type"
+          },
           "platforms": {
             "items": {
               "type": "string"
@@ -971,12 +1029,38 @@
               "enum": [
                 "platforms",
                 "version_title",
-                "time_to_beat"
+                "time_to_beat",
+                "game_type",
+                "status",
+                "released_at"
               ],
               "type": "string"
             },
             "title": "Received",
             "type": "array"
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "time_to_beat": {
             "anyOf": [
@@ -1004,7 +1088,10 @@
           "received",
           "platforms",
           "version_title",
-          "time_to_beat"
+          "time_to_beat",
+          "game_type",
+          "status",
+          "released_at"
         ],
         "title": "GameDetails",
         "type": "object"
@@ -1917,6 +2004,89 @@
         "title": "NextReleaseOut",
         "type": "object"
       },
+      "OverviewDetails": {
+        "additionalProperties": false,
+        "description": "Facts every kind of work can have.",
+        "properties": {
+          "backdrop_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Url"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received": {
+            "items": {
+              "enum": [
+                "description",
+                "genres",
+                "rating",
+                "source_material",
+                "backdrop_url"
+              ],
+              "type": "string"
+            },
+            "title": "Received",
+            "type": "array"
+          },
+          "source_material": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Material"
+          }
+        },
+        "required": [
+          "received",
+          "description",
+          "genres",
+          "rating",
+          "source_material",
+          "backdrop_url"
+        ],
+        "title": "OverviewDetails",
+        "type": "object"
+      },
       "PerformanceCollectionOut": {
         "additionalProperties": false,
         "properties": {
@@ -2357,6 +2527,16 @@
               }
             ]
           },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subjects": {
             "items": {
               "type": "string"
@@ -2373,6 +2553,19 @@
                 "type": "null"
               }
             ]
+          },
+          "work_format": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Format"
           },
           "work_id": {
             "anyOf": [
@@ -2620,6 +2813,30 @@
         "title": "PublicationQuantity",
         "type": "object"
       },
+      "Rating": {
+        "additionalProperties": false,
+        "properties": {
+          "scale": {
+            "enum": [
+              10,
+              100
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "value": {
+            "exclusiveMinimum": 0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "scale"
+        ],
+        "title": "Rating",
+        "type": "object"
+      },
       "RelatedMediaOut": {
         "properties": {
           "external_url": {
@@ -2715,6 +2932,42 @@
         "title": "RelatedMediaOut",
         "type": "object"
       },
+      "ReleaseStatus": {
+        "additionalProperties": false,
+        "description": "Where a work's release stands. The provider's own wording is kept; a wording no code covers has a\nnull code. Shared by screen works and serialized publications.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ongoing",
+                  "finished",
+                  "upcoming",
+                  "cancelled",
+                  "hiatus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "source_text": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Source Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "source_text"
+        ],
+        "title": "ReleaseStatus",
+        "type": "object"
+      },
       "Runtime": {
         "additionalProperties": false,
         "properties": {
@@ -2754,6 +3007,52 @@
       "ScreenDetails": {
         "additionalProperties": false,
         "properties": {
+          "broadcast_season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BroadcastSeason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "episode_count": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Count"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
           "original_language": {
             "anyOf": [
               {
@@ -2769,12 +3068,28 @@
             "items": {
               "enum": [
                 "runtime",
-                "original_language"
+                "original_language",
+                "format",
+                "status",
+                "broadcast_season",
+                "episode_count",
+                "released_at",
+                "ended_at"
               ],
               "type": "string"
             },
             "title": "Received",
             "type": "array"
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "runtime": {
             "anyOf": [
@@ -2785,12 +3100,28 @@
                 "type": "null"
               }
             ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "received",
           "runtime",
-          "original_language"
+          "original_language",
+          "format",
+          "status",
+          "broadcast_season",
+          "episode_count",
+          "released_at",
+          "ended_at"
         ],
         "title": "ScreenDetails",
         "type": "object"

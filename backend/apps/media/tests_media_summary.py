@@ -73,7 +73,7 @@ SUMMARY_SAMPLES = [
         {"genres": [{"name": "Role-playing (RPG)"}], "platforms": [{"name": "PC (Microsoft Windows)"}],
          "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True},
                                 {"company": {"name": "Bandai Namco Entertainment"}, "publisher": True}], "total_rating": 94.5,
-         "release_date_text": "2022-02-25", "game_status": {"status": "Released"}},
+         "release_date_text": "2022-02-25", "first_release_date": 1645747200, "game_status": {"status": "Released"}},
         {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.45,
          "language": "", "episode_count": None, "page_count": None},
@@ -155,7 +155,7 @@ class MediaSummarySampleTests(SimpleTestCase):
             raw = {"status": status}
             if ended:
                 raw["endDate"] = {"year": ended.year, "month": ended.month, "day": ended.day}
-            return detail_refresh_due_at("anilist", "1", "anime", {"raw": raw, "detail_refreshed_at": refreshed.isoformat(), **stored})
+            return detail_refresh_due_at("anilist", "1", "anime", {**ingest_details({"raw": raw}, "anilist", "anime", raw), "detail_refreshed_at": refreshed.isoformat(), **stored})
 
         today = timezone.localdate()
         self.assertEqual(due("RELEASING"), refreshed + timedelta(days=1))
@@ -203,7 +203,7 @@ class MediaSummaryFieldTests(TestCase):
         media.refresh_from_db()
         self.assertEqual(media.media_status, "STALE")
 
-        media.metadata["raw"]["status"] = "FINISHED"
+        media.metadata = ingest_details(media.metadata, "anilist", "anime", {"status": "FINISHED"})
         media.save(update_fields=["metadata"])
         media.refresh_from_db()
         self.assertEqual(media.media_status, "FINISHED")
@@ -297,7 +297,7 @@ class MediaSummarySyncConcurrencyTests(TransactionTestCase):
             try:
                 with transaction.atomic():
                     current = MediaItem.objects.select_for_update(nowait=True).get(pk=media.pk)
-                    current.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+                    current.metadata = ingest_details(current.metadata, "anilist", "anime", {"status": "FINISHED", "genres": ["Romance"]})
                     current.save(update_fields=["metadata"])
                 return None
             except DatabaseError as exc:

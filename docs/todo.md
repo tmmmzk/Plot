@@ -9,7 +9,7 @@
 2026-10-04에 모든 계획·조사 문서를 대조해 정한 순서다. 각 항목의 범위는 아래 표와 연결 문서를 따른다.
 
 1. **데이터 계약 6번** (PR #90 병합, 7번과 함께 릴리즈): 식별자·조회 가능 여부·작품 관계와 백업 복원 식별 버그.
-2. **데이터 계약 7번** (조사 완료, 구현 전): 남은 작품 필드를 저장 계약으로 옮기고 상세·검색·리스트 응답을 작품 종류별로 나눈다. 응답의 제공처 `raw` 제거(AF18)와 빈 metadata 정리(D06)를 포함한다([계획](plans/remaining-fields-implementation-plan.md)).
+2. **데이터 계약 7번** (7a 구현, 7b 미착수): 남은 작품 필드를 저장 계약으로 옮기고 상세·검색·리스트 응답을 작품 종류별로 나눈다. 응답의 제공처 `raw` 제거(AF18)와 빈 metadata 정리(D06)를 포함한다([계획](plans/remaining-fields-implementation-plan.md)).
 3. **데이터 계약 8번**: 활동 payload(AF07)와 남은 분류 의미(AF08)를 정리하고 AF01–AF20을 최종 대조한다.
 4. **작은 수정** (각각 PR 하나): 부분 날짜 표시(`formatLooseDate`), 인물 상세 연결, Dependabot pip 보안 업데이트 그룹 해제.
 5. **측정 후 결정**: 검색 대기 시간(D09), 라이브러리 성능(D10). 기준을 넘을 때만 구조를 바꾼다.
@@ -30,7 +30,7 @@
 | 4 | 사용자 기록·회차·분류 | PR #84·#85 병합, v0.13.0 릴리즈 완료 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
 | 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 7번과 함께 릴리즈 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | 조사 완료, 구현 전 | [계획](plans/remaining-fields-implementation-plan.md) |
+| 7 | 남은 작품 필드와 종류별 응답 | 7a 저장·조회 전환 구현, 7b 미착수 | [계획](plans/remaining-fields-implementation-plan.md) |
 | 8 | 활동·공유 표시와 최종 대조 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 
 ### 다음 구현
