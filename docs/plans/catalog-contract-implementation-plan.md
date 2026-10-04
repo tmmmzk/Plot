@@ -1,6 +1,6 @@
 # 작품 데이터 계약 정리 구현 계획
 
-작성·개정일: 2026-10-05. 조사 시점 기능 코드 기준: `5dffd5a`. 상태: 1–3번은 v0.12.0, [4번 기록·회차·분류](tracking-classification-implementation-plan.md)는 v0.13.0, [5번](contributors-details-implementation-plan.md)은 v0.14.0으로 릴리즈했다. 6번은 PR #90으로 병합했고(릴리즈 전) 다음은 7·8번이다.
+작성·개정일: 2026-10-05. 조사 시점 기능 코드 기준: `5dffd5a`. 상태: 1–3번은 v0.12.0, [4번 기록·회차·분류](tracking-classification-implementation-plan.md)는 v0.13.0, [5번](contributors-details-implementation-plan.md)은 v0.14.0으로 릴리즈했다. 6번은 PR #90으로 병합했고 7번과 함께 릴리즈한다. 다음은 7·8번이다.
 
 [API 필드 의미 조사](api-field-semantics-audit.md)에서 확인한 의미 혼용을 없애도록 필드와 타입을 재설계한다. 번호와 구현 순서는 [투두의 8개 묶음](../todo.md#작품-필드-정리)을 따른다. 각 묶음에서 변환·저장·API·화면·백업·기존 데이터 이행을 완성하고, 새 필드로 옮긴 영역은 옛 필드와 제공처별 우회 해석도 소비 경로에서 제거한다. 모든 제공처와 AF01–AF20을 한 번에 바꾸지 않는다. 구현 완료와 운영 배포 완료를 구분하며, 1–3번의 첫 릴리즈는 v0.12.0으로 완료했다.
 
@@ -91,8 +91,8 @@ python manage.py backfill_titles --dry-run --batch 200
 | 3 | 작품·판본의 출판 정보 | PR #82·#83 병합·v0.12.0 릴리즈 완료 |
 | 4 | 기록·회차·분류·TV 부모/시즌 범위 | PR #84·#85 병합·v0.13.0 릴리즈 완료 |
 | 5 | 사람·회사 역할, 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈 완료. [계획](contributors-details-implementation-plan.md) |
-| 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 릴리즈 전. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | 계획. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
+| 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 7번과 함께 릴리즈. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
+| 7 | 남은 작품 필드와 종류별 응답 | 조사 완료, 구현 전. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
 | 8 | 활동·공유 표시와 최종 대조 | 미착수. 이력·공개 범위 보존과 남은 조사 항목 검증 |
 | 별도 | 출판 외 `formatLooseDate` 오류 | 미착수. 작은 수정 PR의 테스트와 배포 |
 

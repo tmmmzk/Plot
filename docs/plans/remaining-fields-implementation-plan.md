@@ -1,6 +1,6 @@
 # 남은 작품 필드와 종류별 응답 구현 계획
 
-작성일: 2026-10-04. 기준 커밋: develop `911b185`(5번 v0.14.0 릴리즈 후). 상태: 계획. 구현을 시작할 때 제공처별 갱신 규칙표를 먼저 확정한다.
+작성일: 2026-10-04. 기준 커밋: develop `911b185`(5번 v0.14.0 릴리즈 후). 상태: 조사 완료, 구현 전. 6번과 함께 릴리즈한다. 갱신 규칙표 초안은 [조사 결과](#제공처별-갱신-규칙표-초안)에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 7번을 다룬다. 1–5번에서 옮기지 않은 작품 필드를 저장 계약으로 전환하고, 라이브러리 상세·카탈로그 상세·검색·리스트 응답을 작품 종류별로 나눈다. 조사 항목은 [API 필드 의미 조사](api-field-semantics-audit.md)의 AF17(남은 필드의 누락·비움), AF18(공개 metadata 계약과 raw 노출), AF08의 장르 이동과 아래에서 새로 확인한 상태·형식·날짜의 의미 혼용이다. [기술 부채](technical-debt-audit.md)의 D06(빈 metadata·병합 필드 목록)과 D07의 남은 부분(정상 조회의 원본 재해석)도 여기서 끝낸다. 1–5번의 원칙(서버 원본만 신뢰, 도메인별 버전, 오프라인 backfill, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다.
 
@@ -97,8 +97,74 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 
 7a에서 응답 모양을 유지하면 저장 전환의 회귀를 응답 비교만으로 잡을 수 있다. 7b는 저장을 건드리지 않는다.
 
-## 구현 전에 확인할 것
+## 구현 전 조사 결과
 
-- 대표 작품의 실제 제공처 응답에서 상태·형식·날짜 값의 분포를 확인한다(TMDB·IGDB 상태 원문, IGDB 날짜 문자열 형식, AniList 날짜 정밀도).
-- 로컬 DB 사본에서 요약 컬럼·facet 전후 대조 기준을 만든다.
-- raw 제거 전후의 검색·상세 응답 크기를 잰다.
+2026-10-05에 `develop` `28f5a86`(6번 병합 후) 기준으로 조사했다. 로컬 개발 DB의 작품 105개(AniList 30, IGDB 25, TMDB 25, 도서 24, 옛 jikan 1)를 읽기 전용으로 집계했고, IGDB는 저장된 키로 조회만 했다. 운영 DB 분포가 아니다.
+
+### 제공처 값
+
+| 제공처 | 상태·형식 | 날짜 | 그 밖 |
+| --- | --- | --- | --- |
+| AniList | `status`·`format`·`source`·`season`이 모두 열거형 코드다. 관찰: FINISHED·RELEASING·NOT_YET_RELEASED, TV·MOVIE·ONA·MANGA, MANGA·LIGHT_NOVEL·ORIGINAL·VIDEO_GAME·OTHER | `startDate`·`endDate`는 정밀도가 다른 fuzzy date. 끝난 작품 2개는 시작 연도만 있고 종료일이 없다 | 만화도 `source`가 있어 원작 매체는 영상 전용이 아니다. 평점은 `averageScore`(100점)만 요청한다 |
+| TMDB | `status`가 영어 문구다. 관찰: Released·In Production(영화), Returning Series·Ended(TV) | 영화 `release_date`, TV `first_air_date`·`last_air_date`는 일 단위 또는 빈 값 | 방영 중 TV에도 `last_air_date`가 있다(관찰 2개 중 1개는 2025-03-20). `in_production`도 있다 |
+| IGDB | `game_type.type`은 IGDB 자체 이름(Main Game·Remake·Expanded Game·Mod). `game_status`는 출시작은 대개 없고, 예정작은 Alpha 등이 온다 | 어댑터가 `first_release_date` 타임스탬프를 일 단위 문자열로 바꾼다. 연도만 정해진 예정작은 그해 12월 31일 타임스탬프다(The Witcher IV: `release_dates` 표기 "2028", 정밀도 연도) | 평점은 `total_rating` 다음 `rating`(100점) |
+| 도서 | 상태·형식은 3번에서 `publication`으로 옮김 | 3번에서 정밀도 포함 | 설명만 남음: Open Library 작품 설명→첫 문장, Kakao `contents`, YES24 소개·요약. 평점은 YES24 `starScore`(0은 없음) |
+
+### 새로 확인한 문제
+
+- **TMDB 상태가 영어로 보인다.** 화면 문구표가 AniList 코드만 알아서 영화는 "상태: Released", TV는 "방영 상태: Returning Series"로 나온다.
+- **방영 중 TMDB TV에 종료일이 보인다.** 결정 1대로 고친다.
+- **IGDB 연도 출시가 12월 31일로 보인다.** 연도만 정해진 게임이 "출시일 2028-12-31"로 나오고, 출시 예정 판단과 갱신 주기도 이 날짜를 쓴다. `game.released_at`의 정밀도를 정하려면 같은 상세 요청에 `release_dates.date`·`date_format`을 추가해야 한다. 새 정보 수집이 아니라 이미 받는 날짜의 정밀도라 7번에 포함한다. 일·월은 그 정밀도로, 연도는 연도로, 분기는 IGDB 표기(`human`)를 `text`로 둔다. 미정(TBD)은 null이다.
+
+### 남은 필드를 읽는 곳
+
+응답 말고도 같은 평평한 값을 읽는 경로가 있다. 7a에서 모두 저장된 catalog를 읽게 바꾸고, 상태 어휘를 대문자로 바꿔 해석하는 세 곳은 상태 코드를 읽게 한다.
+
+| 영역 | 경로 | 읽는 값 |
+| --- | --- | --- |
+| 요약·필터 | `media_summary.py`의 `_summary_values`·`_facets` | 상태·형식·원작·분기·평점·화수·날짜·장르 |
+| 갱신 주기 | `cache_policy.py`의 `classify_media_state`·`metadata_refresh_ttl` | 상태 문구, 종료·시작일 |
+| 방영 일정 | `serializers.py`의 `_has_broadcast_schedule_status` | 상태 문구 |
+| 진행 총량 | `tracking_totals.py`의 `canonical_total` | 화수 |
+| 상세 갱신 | `metadata.py`의 `update_media_from_detail` | 비도서 출시 연도를 `release_date`에서 다시 계산, 배경 이미지 변경 감지 |
+| 배경 이미지 | `artwork_service.py`, `image_views.py`, `serializers.py`, `api_routes/library.py` | `backdrop_url` |
+| 리스트 | `api_routes/lists.py` | 카탈로그 항목의 평평한 metadata |
+| 프론트 | `detailMetadata.ts`(상세 행·병합), `MediaOverview.tsx`(설명·장르·배경·평점), `searchResultSummary.ts`, `cache.ts`, `seasonOverview.ts`, `smartListRules.ts`(형식·원작·분기 문구), `routing.ts`·`mediaDefinitions.ts`(빈 metadata), `TrackingDialogs.tsx`·`StatsScreen.tsx`(진행 단위) | 같은 평평한 필드 |
+
+### 응답 크기
+
+저장된 원본 크기로 잰 `raw`의 크기다. 카탈로그 상세 응답은 제공처 상세를 거의 그대로 `raw`로 돌려주므로 미리보기마다 이만큼을 보낸다. 대부분 출연진이다.
+
+| 제공처 | raw 평균 / 최대 | 출연진 제외 평균 |
+| --- | --- | --- |
+| TMDB TV | 111KB / 161KB | 4.4KB |
+| TMDB 영화 | 60KB / 155KB | 2.0KB |
+| AniList 애니 | 7.4KB / 12.8KB | 3.3KB |
+| Open Library | 5.3KB / 25KB | 5.3KB |
+| IGDB | 2.6KB / 4.2KB | 2.6KB |
+
+### 대조 기준
+
+로컬 DB를 `pg_dump`로 격리 PostgreSQL에 복사하고, 7a 이전 코드로 요약을 다시 계산한 뒤 작품별 요약 컬럼·facet, 기록별 상세 응답(`entry_payload`), 사용자별 라이브러리 목록을 JSON으로 저장한다. 같은 사본에서 두 번 만든 결과가 바이트 단위로 같아 기준으로 쓸 수 있다(작품 105, 기록 122, 사용자 4). 7a 뒤 같은 절차로 만든 결과와 비교해 결정 1·3과 IGDB 날짜 정밀도로 생긴 차이만 남아야 한다. 개인 데이터라 결과 파일은 저장소에 두지 않는다.
+
+### 제공처별 갱신 규칙표 초안
+
+5번과 같이 필드 단위로 패치한다. 응답에 키가 없으면 패치가 아니고, 키가 있고 값이 null·빈 값이면 미상으로 비운다. 형식이 틀린 값은 그 필드만 건너뛴다. 클라이언트가 보낸 검색 결과는 근거로 쓰지 않는다.
+
+| 필드 | AniList | TMDB | IGDB | 도서 |
+| --- | --- | --- | --- | --- |
+| `overview.description` | `description` | `overview` | `summary`→`storyline` | 위 표의 제공처별 키 |
+| `overview.genres` | `genres` | `genres[].name` | `genres[].name` | 없음(주제어는 `publication`) |
+| `overview.rating` | `averageScore`, 100 | `vote_average`, 10. 0은 미상 | `total_rating`→`rating`, 100 | YES24 `starScore`, 10. 0은 미상 |
+| `overview.source_material` | `source` | 없음 | 없음 | 없음 |
+| `overview.backdrop_url` | `bannerImage` | `backdrop_path` | 첫 artwork→screenshot | 없음 |
+| `screen.format` | `format`(애니) | 없음 | — | — |
+| `screen.status` | `status` → 코드 | `status` → 코드 | — | — |
+| `screen.broadcast_season` | `season`·`seasonYear` | 없음 | — | — |
+| `screen.episode_count` | `episodes` | `number_of_episodes`(TV) | — | — |
+| `screen.released_at` | `startDate` | `release_date`·`first_air_date` | — | — |
+| `screen.ended_at` | `endDate` | 끝난 작품의 `last_air_date` | — | — |
+| `game.*` | — | — | `game_type.type`, `game_status.status`, `first_release_date`와 그 `release_dates.date_format` | — |
+| `publication.status`·`work_format` | 만화 `status`·`format` | — | — | 없음 |
+
+AniList·TMDB·IGDB 외 제공처(옛 jikan·naver, 수동 작품)는 5번과 같이 옛 normalized 값을 `basis=legacy`로 옮긴다. 구현을 시작할 때 이 표를 fixture로 확정한다.
