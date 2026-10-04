@@ -1,6 +1,10 @@
 from django.db import migrations
 
-from apps.providers.relation_types import ANILIST_RELATIONS
+# AniList's relation types when this ran, kept here so later changes to the live codes leave it alone.
+ANILIST_RELATIONS = frozenset({
+    "ADAPTATION", "ALTERNATIVE", "CHARACTER", "COMPILATION", "CONTAINS", "OTHER", "PARENT", "PREQUEL",
+    "SEQUEL", "SIDE_STORY", "SOURCE", "SPIN_OFF", "SUMMARY",
+})
 
 # Stored structures named relations in Korean words, except AniList's own relation types. Rolling back
 # gives each provider's words back. An AniList relation without a type used to read "RELATED"; it becomes
