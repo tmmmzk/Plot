@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.media.contributors import ingest_contributors
-from apps.media.details import ingest_details, released_year, stored_details, unowned_normalized
+from apps.media.details import backdrop_source, ingest_details, released_year, unowned_normalized
 from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
@@ -59,7 +59,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         return
     _lock_media_revision(media.pk, media.updated_at)
     previous_total = provider_total(media)
-    previous_backdrop_url = str(metadata_from_media(media).get("backdrop_url") or "")
+    previous_backdrop_url = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
     original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
     original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
     metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
@@ -136,7 +136,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
             update_fields.extend(["poster_point_color", "poster_point_color_revision"])
         media.poster_url = poster_url
         update_fields.append("poster_url")
-    if str((stored_details(metadata)["overview"] or {}).get("backdrop_url") or "") != previous_backdrop_url:
+    if backdrop_source(media.primary_provider, media.media_type, metadata) != previous_backdrop_url:
         media.backdrop_point_color = ""
         media.backdrop_point_color_revision = ""
         update_fields.extend(["backdrop_point_color", "backdrop_point_color_revision"])

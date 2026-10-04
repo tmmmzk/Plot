@@ -165,11 +165,25 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual(backdrop_source("tmdb", "tv", stored), "https://image.tmdb.org/t/p/w1280/spring.jpg")
 
     def test_manga_status_and_format_are_not_written_back_to_old_fields(self):
-        kept = unowned_normalized("anilist", "manga", {"media_status": "RELEASING", "media_format": "MANGA", "language": "ja"})
-        self.assertEqual(kept, {"language": "ja"})
+        kept = unowned_normalized("anilist", "manga", {"media_status": "RELEASING", "media_format": "MANGA", "progress_unit": "chapter"})
+        self.assertEqual(kept, {"progress_unit": "chapter"})
         stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "FINISHED"}}
         _, upgraded, status = migrate_publication("anilist", "manga", "9", None, stored)
         self.assertEqual((status, upgraded["catalog"]["publication"]["status"]["code"]), ("preserved", "finished"))
+
+    def test_manga_status_survives_the_screen_and_game_conversion_running_first(self):
+        # 0044 and save() convert these facts before the publication, so they must not drop its old fields.
+        stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "HIATUS", "media_format": "MANGA"}}
+        metadata, _ = migrate_details("anilist", "manga", stored)
+        _, upgraded, _ = migrate_publication("anilist", "manga", "9", None, metadata)
+        self.assertEqual(upgraded["catalog"]["publication"]["status"]["code"], "hiatus")
+        self.assertEqual(upgraded["catalog"]["publication"]["work_format"], "MANGA")
+        # Rolling back a publication made only to hold them gives the null back.
+        self.assertIsNone(downgrade_publication(upgraded)["catalog"]["publication"])
+
+    def test_an_out_of_range_igdb_date_is_skipped_not_fatal(self):
+        game = response_details("igdb", "game", {"first_release_date": 10**20, "game_type": {"type": "Main Game"}})["game"]
+        self.assertEqual((game["received"], game["game_type"]), (["game_type"], "Main Game"))
 
     def test_saving_old_metadata_converts_it(self):
         media = MediaItem.objects.create(

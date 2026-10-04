@@ -164,7 +164,10 @@ def _igdb_release(raw: dict):
         return None
     if isinstance(stamp, bool) or not isinstance(stamp, int):
         return MISSING
-    day = datetime.fromtimestamp(stamp, tz=timezone.utc).date().isoformat()
+    try:
+        day = datetime.fromtimestamp(stamp, tz=timezone.utc).date().isoformat()
+    except (OverflowError, ValueError, OSError):
+        return MISSING
     entries = raw.get("release_dates") if isinstance(raw.get("release_dates"), list) else []
     entry = next((item for item in entries if isinstance(item, dict) and item.get("date") == stamp), None)
     kind = IGDB_DATE_FORMATS.get(entry.get("date_format")) if entry else "day"

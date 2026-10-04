@@ -11,7 +11,8 @@ from apps.providers.details import (
     public_details,
 )
 from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, SCORE_SCALES, first_float, first_int, language_code, string_list
-from apps.providers.publication import PUBLICATION_TYPES, publication_date, release_status
+from apps.media.publication import publication_owned_fields
+from apps.providers.publication import publication_date, release_status
 
 DOMAINS = ("screen", "game", "overview")
 SCREEN_MEDIA = {"movie", "tv", "anime"}
@@ -38,15 +39,13 @@ def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
         fields += ("media_format", "media_status", "release_date")
     if supported["overview"]:
         fields += ("description", "backdrop_url", "genres", "average_score", "score_scale", "source")
-    if provider == "anilist" and media_type in PUBLICATION_TYPES:
-        # Publication version 2 holds the serialization status and format.
-        fields += ("media_format", "media_status")
     return tuple(dict.fromkeys(fields))
 
 
 def unowned_normalized(provider: str, media_type: str, normalized: dict) -> dict:
-    """Old normalized fields minus the ones these contracts own, for writers that still keep the rest."""
-    owned = set(_owned_fields(provider, media_type))
+    """Old normalized fields minus the ones these and the publication contracts own, for writers that
+    still keep the rest."""
+    owned = {*_owned_fields(provider, media_type), *publication_owned_fields(provider, media_type)}
     return {key: value for key, value in normalized.items() if key not in owned}
 
 

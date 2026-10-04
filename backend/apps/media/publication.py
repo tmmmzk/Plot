@@ -33,6 +33,14 @@ def _owned_fields(provider: str) -> tuple[str, ...]:
     return fields
 
 
+def publication_owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
+    """Old normalized fields the publication contract represents for this work."""
+    if media_type not in PUBLICATION_TYPES:
+        return ()
+    # Version 2 added AniList's serialization status and work format.
+    return _owned_fields(provider) + (("media_format", "media_status") if provider == "anilist" else ())
+
+
 def set_publication(metadata: dict, value: dict | None, *, pending: bool = False) -> dict:
     validate_contract_versions(metadata)
     result = copy.deepcopy(metadata)
@@ -230,6 +238,9 @@ def downgrade_publication(metadata: dict) -> dict:
         restored = {key: item for key, item in (("media_status", (status or {}).get("source_text")), ("media_format", work_format)) if item}
         if restored:
             result["normalized"] = {**(result.get("normalized") or {}), **restored}
+        if not any(value.values()):
+            # The upgrade made it only to hold those two fields.
+            result["catalog"]["publication"] = None
     result["contract_versions"]["publication"] = 1
     return result
 
