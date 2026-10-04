@@ -168,9 +168,10 @@ def restore_details(provider: str, media_type: str, metadata: dict) -> dict:
     result = copy.deepcopy(metadata)
     if details_current(result):
         result["normalized"] = {**result.get("normalized", {}), **previous_fields(provider, media_type, result)}
-    for domain in DOMAINS:
-        result.get("catalog", {}).pop(domain, None)
-        result.get("contract_versions", {}).pop(domain, None)
+    for key in ("catalog", "contract_versions"):
+        if isinstance(result.get(key), dict):
+            for domain in DOMAINS:
+                result[key].pop(domain, None)
     for key in ("catalog", "contract_versions"):
         if result.get(key) == {}:
             result.pop(key)

@@ -91,6 +91,8 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(tv["normalized"], {"title": "Kept"})
         film, _ = migrate_details("anilist", "anime", {"raw": {"format": "MOVIE"}, "normalized": {"duration_minutes": 100, "language": "ja"}})
         self.assertEqual((film["catalog"]["screen"]["runtime"]["scope"], film["catalog"]["screen"]["original_language"]), ("work", None))
+        unknown, _ = migrate_details("tmdb", "tv", {"raw": {"episode_run_time": [], "last_episode_to_air": {"runtime": None}, "next_episode_to_air": {"runtime": None}}, "normalized": {"duration_minutes": 50}})
+        self.assertEqual(unknown["catalog"]["screen"]["runtime"], {"minutes": 50, "scope": "episode", "basis": "legacy"})
         mixed, _ = migrate_details("tmdb", "tv", {"raw": {"episode_run_time": [], "last_episode_to_air": {"runtime": 30}}, "normalized": {"duration_minutes": 50, "language": "en"}})
         self.assertEqual(mixed["catalog"]["screen"]["runtime"], {"minutes": 30, "scope": "episode", "basis": "sample"})
         self.assertEqual(mixed["catalog"]["screen"]["original_language"], "en")

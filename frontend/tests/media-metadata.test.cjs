@@ -136,6 +136,14 @@ test('game rows read platforms and version from the game facts', () => {
   assert.equal(rows['에디션'], 'Deluxe Edition');
 });
 
+test('the play time section shows only when a time is known', () => {
+  const { hasGameTimeToBeat } = loadSource('src/features/detail/MediaOverview.tsx');
+  const withTimes = (time_to_beat) => ({ catalog: { ...definitions.emptyMediaMetadata.catalog, game: { received: ['time_to_beat'], platforms: [], version_title: null, time_to_beat } } });
+  assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: null, completely_seconds: null, sample_count: 4, basis: 'reported' })), false);
+  assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: 3600, completely_seconds: null, sample_count: 4, basis: 'reported' })), true);
+  assert.equal(hasGameTimeToBeat(withTimes(null)), false);
+});
+
 test('screen and game facts merge only the fields a response confirmed', () => {
   const stored = { received: ['platforms', 'time_to_beat'], platforms: ['PC'], version_title: null, time_to_beat: { hastily_seconds: 3600, normally_seconds: null, completely_seconds: null, sample_count: 2, basis: 'reported' } };
   const base = { catalog: { ...definitions.emptyMediaMetadata.catalog, game: stored } };
