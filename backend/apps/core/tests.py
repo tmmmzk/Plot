@@ -586,6 +586,38 @@ class UserSettingsApiTests(TestCase):
         self.assertNotIn(same_title.pk, restored)
         self.assertEqual(MediaItem.objects.filter(media_type="book").count(), 3)
 
+    def test_restore_keeps_handwritten_works_apart_when_a_provider_work_has_their_address(self):
+        provider_work = MediaItem.objects.create(
+            media_type="book", title="같은 제목", primary_provider="kakao-books", primary_provider_id="9788936434595",
+        )
+        self.assertEqual(provider_work.slug, "같은-제목")
+        document = {
+            "format": "plot-data-export",
+            "version": 2,
+            "media": [
+                {"ref": "first", "media_type": "book", "title": "같은 제목", "slug": "같은-제목"},
+                {"ref": "second", "media_type": "book", "title": "같은 제목", "slug": "같은-제목-2"},
+            ],
+            "trackings": [
+                {"media_ref": "first", "status": "planned", "playthrough": 1},
+                {"media_ref": "second", "status": "completed", "playthrough": 1},
+            ],
+        }
+        self.import_backup(self.user, document)
+
+        entries = TrackingEntry.objects.filter(user=self.user).select_related("media")
+        by_status = {entry.status: entry.media for entry in entries}
+        self.assertEqual(len(entries), 2)
+        self.assertNotEqual(by_status["planned"].pk, by_status["completed"].pk)
+        self.assertNotIn(provider_work.pk, {by_status["planned"].pk, by_status["completed"].pk})
+        # The second work keeps its own address; only the one a provider work holds moves.
+        self.assertEqual(by_status["completed"].slug, "같은-제목-2")
+
+        # Restoring the same file again finds the moved work instead of making another.
+        self.import_backup(self.user, document)
+        self.assertEqual(MediaItem.objects.filter(media_type="book").count(), 3)
+        self.assertEqual(TrackingEntry.objects.filter(user=self.user).count(), 2)
+
     def test_backup_apply_rolls_back_preferences_media_and_tracking_after_late_failure(self):
         payload = {
             "format": "plot-data-export",
