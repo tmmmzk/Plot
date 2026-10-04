@@ -2,7 +2,7 @@
 
 갱신일: 2026-10-03. 상태: PR #82·#83으로 구현·검증하고 v0.12.0으로 릴리즈한 계약.
 
-현재 저장·API·화면·백업의 출판 규칙을 정리한다. [구현·검증 기록](../plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록)은 상위 계획에 합쳤다. 사람·회사 역할과 영상·게임 상세의 후속 작업은 [할 일 5번](../todo.md#다음-구현)을 따른다.
+현재 저장·API·화면·백업의 출판 규칙을 정리한다. [구현·검증 기록](../plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록)은 상위 계획에 합쳤다. 사람·회사 역할과 영상·게임 상세는 [5번 계획](../plans/contributors-details-implementation-plan.md)을 따른다.
 
 ## 계약 범위
 
