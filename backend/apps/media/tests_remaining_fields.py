@@ -4,7 +4,11 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
-from apps.media.details import details_payload, downgrade_details, ingest_details, migrate_details
+from pydantic import ValidationError
+
+from apps.media.details import (
+    backdrop_source, details_payload, downgrade_details, ingest_details, migrate_details, stored_details, unowned_normalized,
+)
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
 from apps.media.publication import downgrade_publication, migrate_publication
@@ -134,6 +138,38 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual(restored["contract_versions"]["publication"], 1)
         self.assertNotIn("status", restored["catalog"]["publication"])
         self.assertEqual(restored["normalized"], {"media_status": "RELEASING", "media_format": "MANGA"})
+
+    def test_an_unreadable_tmdb_status_leaves_the_end_date_alone(self):
+        ended = ingest_details({}, "tmdb", "tv", {"status": "Ended", "last_air_date": "2013-09-29"})
+        unreadable = ingest_details(ended, "tmdb", "tv", {"status": 5, "last_air_date": "2013-09-29"})
+        self.assertEqual(unreadable["catalog"]["screen"]["ended_at"]["value"], "2013-09-29")
+
+    def test_current_facts_missing_a_field_are_rejected(self):
+        stored = ingest_details({}, "tmdb", "tv", {"status": "Ended"})
+        del stored["catalog"]["screen"]["format"]
+        with self.assertRaises(ValidationError):
+            stored_details(stored)
+
+    def test_old_korean_anilist_genres_return_to_anilist_names(self):
+        migrated, _ = migrate_details("anilist", "anime", {"normalized": {"genres": ["드라마", "직접 붙인 장르"]}})
+        self.assertEqual(migrated["catalog"]["overview"]["genres"], ["Drama", "직접 붙인 장르"])
+        self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["드라마", "직접 붙인 장르"])
+
+    def test_contracted_works_read_no_legacy_facts(self):
+        # Not yet converted: the flat field keeps its old value, but no legacy fact is built on each read.
+        old = {"normalized": {"description": "옛 소개", "backdrop_url": "https://images.example.com/old.jpg"}}
+        self.assertEqual(details_payload("tmdb", "tv", old)["overview"]["received"], [])
+        self.assertEqual(normalized_metadata("tmdb", "tv", old)["description"], "옛 소개")
+        self.assertEqual(backdrop_source("tmdb", "tv", old), "https://images.example.com/old.jpg")
+        stored = ingest_details({}, "tmdb", "tv", {"backdrop_path": "/spring.jpg"})
+        self.assertEqual(backdrop_source("tmdb", "tv", stored), "https://image.tmdb.org/t/p/w1280/spring.jpg")
+
+    def test_manga_status_and_format_are_not_written_back_to_old_fields(self):
+        kept = unowned_normalized("anilist", "manga", {"media_status": "RELEASING", "media_format": "MANGA", "language": "ja"})
+        self.assertEqual(kept, {"language": "ja"})
+        stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "FINISHED"}}
+        _, upgraded, status = migrate_publication("anilist", "manga", "9", None, stored)
+        self.assertEqual((status, upgraded["catalog"]["publication"]["status"]["code"]), ("preserved", "finished"))
 
     def test_saving_old_metadata_converts_it(self):
         media = MediaItem.objects.create(

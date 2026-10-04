@@ -7,10 +7,11 @@ import re
 from apps.media.contract import validate_contract_versions
 from apps.providers.detail_types import MAX_RUNTIME_MINUTES
 from apps.providers.details import (
-    DETAILS_VERSIONS, MODELS, QUARTERS, apply_fields, detail_patches, details_supported, merge_details, public_details,
+    DETAILS_VERSIONS, MODELS, QUARTERS, apply_fields, detail_patches, details_supported, empty_fields, merge_details,
+    public_details,
 )
-from apps.providers.normalization import first_float, first_int, language_code, string_list
-from apps.providers.publication import publication_date, release_status
+from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, SCORE_SCALES, first_float, first_int, language_code, string_list
+from apps.providers.publication import PUBLICATION_TYPES, publication_date, release_status
 
 DOMAINS = ("screen", "game", "overview")
 SCREEN_MEDIA = {"movie", "tv", "anime"}
@@ -20,7 +21,8 @@ V1_FIELDS = {
     "screen": ("runtime", "original_language"),
     "game": ("platforms", "version_title", "time_to_beat"),
 }
-SCALES = {"anilist": 100, "igdb": 100}
+# The old normalizer stored AniList genres in Korean; the facts keep AniList's own names.
+ANILIST_GENRES = {label: genre for genre, label in ANILIST_GENRE_LABELS_KO.items()}
 
 
 def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
@@ -36,6 +38,9 @@ def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
         fields += ("media_format", "media_status", "release_date")
     if supported["overview"]:
         fields += ("description", "backdrop_url", "genres", "average_score", "score_scale", "source")
+    if provider == "anilist" and media_type in PUBLICATION_TYPES:
+        # Publication version 2 holds the serialization status and format.
+        fields += ("media_format", "media_status")
     return tuple(dict.fromkeys(fields))
 
 
@@ -53,20 +58,17 @@ def released_year(metadata: dict) -> int | None:
     return int(year[0]) if year else None
 
 
-def _upgraded(domain: str, value: dict) -> dict:
-    """A domain stored at an earlier version, with its newer fields not yet received."""
-    model = MODELS[domain]
-    empty = {field: [] if field in {"platforms", "genres"} else None for field in model.model_fields if field != "received"}
-    return {**empty, **value}
-
-
 def stored_details(metadata: dict) -> dict:
     catalog = metadata.get("catalog") if isinstance(metadata.get("catalog"), dict) else {}
-    return {
-        domain: MODELS[domain].model_validate(_upgraded(domain, catalog[domain])).model_dump()
-        if catalog.get(domain) is not None else None
-        for domain in DOMAINS
-    }
+    versions = metadata.get("contract_versions") if isinstance(metadata.get("contract_versions"), dict) else {}
+    result = {}
+    for domain in DOMAINS:
+        value = catalog.get(domain)
+        if value is not None and versions.get(domain, DETAILS_VERSIONS[domain]) < DETAILS_VERSIONS[domain]:
+            # Stored at an earlier version: the newer fields are not yet received.
+            value = {**empty_fields(MODELS[domain]), **value}
+        result[domain] = MODELS[domain].model_validate(value).model_dump() if value is not None else None
+    return result
 
 
 def details_current(metadata: dict) -> bool:
@@ -101,12 +103,22 @@ def details_payload(provider: str, media_type: str, metadata: dict) -> dict:
     entries) shows its old normalized fields as legacy facts."""
     supported = details_supported(provider, media_type)
     payload = public_details(provider, media_type, stored_details(metadata))
-    if all(supported.values()):
+    if supported["overview"]:
+        # A provider with these contracts; a domain its work type lacks is simply None.
         return payload
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
     return {domain: payload[domain] if supported[domain] else legacy[domain] for domain in DOMAINS}
+
+
+def backdrop_source(provider: str, media_type: str, metadata: dict) -> str:
+    """The provider backdrop the flat field shows, without building the rest of the response."""
+    overview = details_payload(provider, media_type, metadata)["overview"]
+    if overview is not None and "backdrop_url" in overview["received"]:
+        return overview["backdrop_url"] or ""
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    return str(normalized.get("backdrop_url") or "")
 
 
 def _legacy_date(value) -> dict | None:
@@ -174,9 +186,10 @@ def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -
 
     overview = {"received": []}
     received(overview, "description", str(normalized.get("description") or "").strip() or None)
-    received(overview, "genres", string_list(normalized.get("genres")))
+    genres = string_list(normalized.get("genres"))
+    received(overview, "genres", [ANILIST_GENRES.get(genre, genre) for genre in genres] if provider == "anilist" else genres)
     score = first_float(normalized.get("average_score"))
-    scale = 100 if normalized.get("score_scale") == 100 or SCALES.get(provider) == 100 else 10
+    scale = 100 if normalized.get("score_scale") == 100 or SCORE_SCALES.get(provider) == 100 else 10
     if score is not None and math.isfinite(score) and 0 < score <= scale:
         received(overview, "rating", {"value": score, "scale": scale})
     received(overview, "source_material", str(normalized.get("source") or "").strip()[:40] or None)

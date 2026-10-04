@@ -68,7 +68,7 @@ def ingest_publication(
     omits the date, but let an explicit date replacement or clear supersede it.
     """
     if metadata.get("contract_versions", {}).get("publication") == 1:
-        metadata = _upgrade_v1(provider, media_type, provider_id, metadata)
+        metadata, _ = _upgrade_v1(provider, media_type, provider_id, metadata)
     current = stored_publication(metadata)
     previous_edition = (current or {}).get("edition") or {}
     patch = publication_patch(
@@ -172,7 +172,8 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
         stored_publication(metadata)
         return release_year, metadata, "current"
     if version == 1:
-        return release_year, _upgrade_v1(provider, media_type, provider_id, metadata), "converted"
+        result, used_legacy = _upgrade_v1(provider, media_type, provider_id, metadata)
+        return release_year, result, "preserved" if used_legacy else "converted"
     if media_type not in PUBLICATION_TYPES:
         return release_year, set_publication(metadata, None), "converted"
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
@@ -195,23 +196,27 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
     return release_year if year is MISSING else year, result, "preserved" if snapshot["normalized"] else "converted"
 
 
-def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict) -> dict:
-    """Add the version 2 fields from the stored raw, else from the old normalized status and format."""
+def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict) -> tuple[dict, bool]:
+    """Add the version 2 fields from the stored raw, else from the old normalized status and format.
+    Also says whether an old normalized value was used."""
     value = stored_publication(metadata)
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     patch = publication_patch(provider, media_type, raw, provider_id) or {}
     extra = {key: patch[key] for key in V2_FIELDS if key in patch}
+    used_legacy = False
     if provider == "anilist" and media_type in PUBLICATION_TYPES:
         legacy = {"status": release_status(normalized.get("media_status")), "work_format": provider_code(normalized.get("media_format"))}
-        extra = {**{key: item for key, item in legacy.items() if item not in (None, MISSING)}, **extra}
+        legacy = {key: item for key, item in legacy.items() if item not in (None, MISSING) and key not in extra}
+        used_legacy = bool(legacy)
+        extra = {**legacy, **extra}
     if extra:
         value = {**(value or {}), **extra}
     result = set_publication(metadata, value, pending=bool(metadata.get("publication_pending")))
     if extra and isinstance(result.get("normalized"), dict):
         for key in ("media_status", "media_format"):
             result["normalized"].pop(key, None)
-    return result
+    return result, used_legacy
 
 
 def downgrade_publication(metadata: dict) -> dict:

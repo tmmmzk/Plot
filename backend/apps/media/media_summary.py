@@ -16,7 +16,7 @@ from apps.providers.cache_policy import metadata_refresh_ttl
 from apps.providers.classification import classify
 from apps.providers.contributors import COMPANY_SOURCES, PEOPLE_SOURCES, contributor_names
 from apps.providers.identity import supports_details
-from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, PROGRESS_UNITS, first_float, first_int, normalize_metadata
+from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, PROGRESS_UNITS, SCORE_SCALES, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
     "library_category",
@@ -41,8 +41,6 @@ NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
 # requested every few minutes forever.
 MAX_RETRY_DELAY = timedelta(days=1)
 
-# Average scores out of 100; the rest are out of 10.
-SCORE_SCALES = {"anilist": 100, "igdb": 100}
 # Airing and serialization status only means something for series and films. Released games usually
 # carry no status at all, so a game filter would have matched only the odd few that do.
 RELEASE_STATUS_PROVIDERS = {"anilist", "tmdb"}

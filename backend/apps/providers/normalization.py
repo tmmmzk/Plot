@@ -202,6 +202,8 @@ NO_LANGUAGE = {"und", "mis", "zxx"}
 # TMDB's own codes: "cn" is Cantonese and "xx" means no spoken language.
 TMDB_LANGUAGES = {"cn": "yue", "xx": ""}
 PROVIDER_LANGUAGES = {"tmdb": TMDB_LANGUAGES, "open-library": OPEN_LIBRARY_LANGUAGES}
+# Average scores out of 100; the rest are out of 10.
+SCORE_SCALES = {"anilist": 100, "igdb": 100}
 
 
 def language_code(value: Any, provider_codes: dict[str, str] | None = None) -> str:
@@ -351,7 +353,7 @@ def normalize_metadata(
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
     normalized.update(classify(provider_key, media_type, raw))
-    normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
+    normalized["score_scale"] = SCORE_SCALES.get(provider_key, 10)
 
     if provider_key == "anilist":
         normalized.update(

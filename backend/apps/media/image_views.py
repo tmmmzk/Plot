@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any
 from urllib.parse import quote
 
 from django.conf import settings
@@ -11,7 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 
-from apps.media.media_summary import normalized_metadata
+from apps.media.details import backdrop_source
 from .image_sources import (
     CUSTOM_ARTWORK_KINDS, ImageCacheError, ImageFetchError, ImageSourceError, StoredImage,
     _image_signer, auth_poster_revision, source_revision, unwrap_proxy_image_url,
@@ -78,8 +77,6 @@ def _serve_image(
     return response
 
 
-def _media_metadata(media: MediaItem) -> dict[str, Any]:
-    return normalized_metadata(media.primary_provider, media.media_type, media.metadata)
 
 
 @require_GET
@@ -129,7 +126,7 @@ def media_image(request: HttpRequest, media_id: int, kind: str, revision: str) -
     ).distinct().first()
     if media is None or kind not in {"poster", "backdrop"}:
         return _not_found()
-    source = media.poster_url if kind == "poster" else str(_media_metadata(media).get("backdrop_url") or "")
+    source = media.poster_url if kind == "poster" else backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
     try:
         source = unwrap_proxy_image_url(source)
     except ImageSourceError:

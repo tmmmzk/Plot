@@ -8,7 +8,8 @@ from pydantic import ValidationError
 
 from .detail_types import MAX_RUNTIME_MINUTES, GameDetails, OverviewDetails, ScreenDetails
 from .normalization import TMDB_LANGUAGES, clean_text, igdb_image_url, language_code, string_list, tmdb_image_url
-from .publication import provider_code, publication_date, release_status
+# One marker for an unreadable value, shared with the publication converters these patches reuse.
+from .publication import MISSING, provider_code, publication_date, release_status
 
 DETAILS_VERSIONS = {"screen": 2, "game": 2, "overview": 1}
 SCREEN_TYPES = {("tmdb", "movie"), ("tmdb", "tv"), ("anilist", "anime")}
@@ -16,7 +17,6 @@ GAME_TYPES = {("igdb", "game")}
 MODELS = {"screen": ScreenDetails, "game": GameDetails, "overview": OverviewDetails}
 # Providers whose responses the overview facts are read from; any work type they supply.
 OVERVIEW_PROVIDERS = {"anilist", "tmdb", "igdb", "open-library", "yes24", "kakao-books", "national-library-korea"}
-MISSING = object()
 
 QUARTERS = {"WINTER", "SPRING", "SUMMER", "FALL"}
 # IGDB release date formats: day, month, year, the four quarters, to be decided.
@@ -132,9 +132,10 @@ def screen_patch(provider: str, media_type: str, raw: dict) -> dict:
         if media_type == "tv":
             if "number_of_episodes" in raw:
                 _put(patch, "episode_count", _count(raw["number_of_episodes"]))
-            status = patch.get("status")
             # last_air_date is the latest episode aired, so it is an end date only once the run is over.
-            if "status" in raw and status is not MISSING:
+            # A status that cannot be read says nothing about the end either.
+            status = release_status(raw["status"]) if "status" in raw else MISSING
+            if status is not MISSING:
                 if (status or {}).get("code") in {"finished", "cancelled"}:
                     if "last_air_date" in raw:
                         _put(patch, "ended_at", publication_date(raw["last_air_date"]))
@@ -286,11 +287,15 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
     return patch
 
 
+def empty_fields(model) -> dict:
+    """Every field of a domain with no value received."""
+    return {field: [] if field in {"platforms", "genres"} else None for field in model.model_fields if field != "received"}
+
+
 def apply_fields(model, current: dict | None, patch: dict, *, provider: str = "") -> dict:
     """Merge field by field; a field that fails its contract is skipped and keeps the current value."""
     if current is None:
-        empty = {field: [] if field in {"platforms", "genres"} else None for field in model.model_fields if field != "received"}
-        current = model.model_validate({"received": [], **empty}).model_dump()
+        current = model.model_validate({"received": [], **empty_fields(model)}).model_dump()
     for field, value in patch.items():
         # Listed in the model's field order, so the same facts read the same however they arrived.
         received = [name for name in model.model_fields if name in {*current["received"], field}]
