@@ -12,6 +12,9 @@ export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 export type CatalogContributors = components["schemas"]["CatalogContributorsOut"];
 export type PersonContribution = components["schemas"]["PersonContribution"];
 export type CompanyContribution = components["schemas"]["CompanyContribution"];
+export type Runtime = components["schemas"]["Runtime"];
+export type ScreenDetails = components["schemas"]["ScreenDetails"];
+export type GameDetails = components["schemas"]["GameDetails"];
 export type Catalog = components["schemas"]["CatalogOut"];
 export type Publication = components["schemas"]["Publication"];
 export type PublicationDate = components["schemas"]["PublicationDate"];
@@ -23,14 +26,12 @@ export type PersonDetail = components["schemas"]["PersonDetailOut"];
 export type CreditDetail = CharacterDetail | PersonDetail;
 
 export type MediaMetadata = {
-  edition_title?: string; library_category?: string; classification_basis?: string;
+  library_category?: string; classification_basis?: string;
   score_scale?: number; description: string; backdrop_url: string; backdrop_focus_x?: number; backdrop_focus_y?: number;
   genres: string[]; media_format: string; media_status: string; source: string;
-  average_score: number | null; duration_minutes: number | null; season: string; season_year: number | null;
+  average_score: number | null; season: string; season_year: number | null;
   catalog: Catalog; release_date: string; end_date: string;
-  platforms: string[]; language: string; episode_count: number | null; time_to_beat_hastily_hours: number | null;
-  time_to_beat_normally_hours: number | null; time_to_beat_completely_hours: number | null;
-  time_to_beat_count: number | null; progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+  episode_count: number | null; progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
 };
 export type SearchResult = {
   library_category?: string; classification_basis?: string; provider_key: string; provider_name: string;

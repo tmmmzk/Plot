@@ -35,7 +35,8 @@ export function StatsSummaryCards({ library, locale, recordedMinutes }: StatsSum
     <dl aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
       <SummaryCard label="완료한 항목" secondaryValue={`/ ${library.length}`} value={completedCount.toLocaleString(locale)} />
       <SummaryCard label="평균 점수" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
-      <SummaryCard label="활동 시간" unit="분" value={Math.round(recordedMinutes).toLocaleString(locale)} />
+      {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
+      <SummaryCard label="추정 활동 시간" unit="분" value={Math.round(recordedMinutes).toLocaleString(locale)} />
     </dl>
   );
 }

@@ -25,7 +25,7 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-1,titles-1,publication-1,tracking-1,contributors-1');
+  assert.equal(contract.info.version, 'credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1');
 });
 
 test('같은 사람의 모든 배역을 묶고 동명이인은 합치지 않는다', () => {

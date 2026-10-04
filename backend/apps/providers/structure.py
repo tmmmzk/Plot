@@ -45,7 +45,8 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        "v6",
+        # v7: season runtimes carry their scope and basis.
+        "v7",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -132,7 +133,7 @@ def fetch_tmdb_structure(
             "end_date": "",
             "media_status": "",
             "average_score": _float_or_none(item.get("vote_average")),
-            "duration_minutes": None,
+            "runtime": None,
         }
         for item in seasons
         if item.get("season_number") is not None
@@ -198,7 +199,7 @@ def fetch_tmdb_structure(
             )
 
         episode_dates = sorted(str(item.get("release_date")) for item in items if item.get("release_date"))
-        episode_runtimes = [item["duration_minutes"] for item in items if item.get("duration_minutes") is not None]
+        episode_runtimes = [item["duration_minutes"] for item in items if item.get("duration_minutes")]
         expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
         today = date.today().isoformat()
         known_released = [value for value in episode_dates if value <= today]
@@ -220,7 +221,7 @@ def fetch_tmdb_structure(
                 end_date=episode_dates[-1] if episode_dates and season_status == "FINISHED" else "",
                 media_status=season_status,
                 average_score=_float_or_none(season_detail.get("vote_average")) or item["average_score"],
-                duration_minutes=round(sum(episode_runtimes) / len(episode_runtimes)) if episode_runtimes else None,
+                runtime={"minutes": round(sum(episode_runtimes) / len(episode_runtimes)), "scope": "episode", "basis": "average"} if episode_runtimes else None,
             )
             break
 

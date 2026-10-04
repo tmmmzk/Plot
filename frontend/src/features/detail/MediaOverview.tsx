@@ -196,18 +196,19 @@ function MediaGalleryDialog({
 
 
 export function hasGameTimeToBeat(metadata: MediaMetadata) {
-  return [
-    metadata.time_to_beat_hastily_hours,
-    metadata.time_to_beat_normally_hours,
-    metadata.time_to_beat_completely_hours
-  ].some((value) => value !== null);
+  const times = metadata.catalog.game?.time_to_beat;
+  return !!times && [times.hastily_seconds, times.normally_seconds, times.completely_seconds].some((value) => value !== null);
 }
 
+const secondsToHours = (seconds: number | null) => seconds === null ? null : Math.round(seconds / 360) / 10;
+
 export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
+  const times = metadata.catalog.game?.time_to_beat;
+  if (!times) return null;
   const metrics: Array<readonly [string, number | null]> = [
-    ["빠른 클리어", metadata.time_to_beat_hastily_hours],
-    ["일반 플레이", metadata.time_to_beat_normally_hours],
-    ["100% 완료", metadata.time_to_beat_completely_hours]
+    ["빠른 클리어", secondsToHours(times.hastily_seconds)],
+    ["일반 플레이", secondsToHours(times.normally_seconds)],
+    ["100% 완료", secondsToHours(times.completely_seconds)]
   ];
   const availableMetrics = metrics.filter((metric): metric is readonly [string, number] => metric[1] !== null);
   if (!availableMetrics.length) return null;
@@ -217,7 +218,7 @@ export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata })
       <div className="detailSectionHeading">
         <h2>예상 플레이타임</h2>
         <span className="timeToBeatSource">
-          IGDB{metadata.time_to_beat_count !== null ? ` · ${metadata.time_to_beat_count.toLocaleString("ko-KR")}개 기록` : ""}
+          IGDB{times.sample_count !== null ? ` · ${times.sample_count.toLocaleString("ko-KR")}개 기록` : ""}
         </span>
       </div>
       <div className={`timeToBeatGrid metricCount${availableMetrics.length}`}>

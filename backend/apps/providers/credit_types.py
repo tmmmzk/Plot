@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from apps.providers.detail_types import GameDetails, ScreenDetails
 from apps.providers.publication_types import Publication
 
 
@@ -182,3 +183,6 @@ class CatalogOut(CreditValue):
     credits: CatalogCreditsOut
     contributors: CatalogContributorsOut
     publication: Publication | None = None
+    # None when the work's provider and type have no such facts.
+    screen: ScreenDetails | None = None
+    game: GameDetails | None = None

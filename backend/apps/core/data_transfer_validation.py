@@ -11,6 +11,7 @@ from ninja.errors import HttpError
 from pydantic import ValidationError
 
 from apps.media.contributors import migrate_contributors
+from apps.media.details import migrate_details
 from apps.media.credits import migrate_credits
 from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
@@ -234,6 +235,7 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         try:
             metadata, _ = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
             metadata, _ = migrate_contributors(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            metadata, _ = migrate_details(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
             original_title, metadata, _ = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
             release_year, metadata, _ = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
         except (ValueError, ValidationError) as exc:

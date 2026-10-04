@@ -118,6 +118,36 @@ test('a sparse detail keeps contributors it did not fetch and clears ones it con
   assert.equal(partial.catalog.contributors.companies.items.map((item) => item.name).join(), 'Network TV,New Prod');
 });
 
+test('runtime rows name their scope and basis, and screen languages are original languages', () => {
+  const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...mergeMediaMetadata(), media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyMediaMetadata.catalog, screen } }));
+  const film = rows('movie', { received: ['runtime', 'original_language'], runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
+  assert.equal(film['러닝 타임'], '141분');
+  assert.ok(film['원어']);
+  assert.equal(film['언어'], undefined);
+  const series = rows('tv', { received: ['runtime'], runtime: { minutes: 56, scope: 'episode', basis: 'sample' }, original_language: null });
+  assert.equal(series['회당 러닝 타임'], '56분 (일부 회차 기준)');
+  assert.equal(series['원어'], undefined);
+});
+
+test('game rows read platforms and version from the game facts', () => {
+  const game = { received: ['platforms', 'version_title'], platforms: ['PC', 'Switch'], version_title: 'Deluxe Edition', time_to_beat: null };
+  const rows = Object.fromEntries(getDetailRows({ ...mergeMediaMetadata(), media_type: 'game', provider: 'igdb', catalog: { ...definitions.emptyMediaMetadata.catalog, game } }));
+  assert.equal(rows['플랫폼'], 'PC, Switch');
+  assert.equal(rows['에디션'], 'Deluxe Edition');
+});
+
+test('screen and game facts merge only the fields a response confirmed', () => {
+  const stored = { received: ['platforms', 'time_to_beat'], platforms: ['PC'], version_title: null, time_to_beat: { hastily_seconds: 3600, normally_seconds: null, completely_seconds: null, sample_count: 2, basis: 'reported' } };
+  const base = { catalog: { ...definitions.emptyMediaMetadata.catalog, game: stored } };
+  const search = { catalog: { ...definitions.emptyMediaMetadata.catalog, game: { received: ['platforms'], platforms: ['PC', 'Switch'], version_title: null, time_to_beat: null } } };
+  const merged = mergeMediaMetadata(base, search).catalog.game;
+  assert.equal(merged.platforms.join(), 'PC,Switch');
+  assert.equal(merged.time_to_beat.hastily_seconds, 3600);
+  const cleared = mergeMediaMetadata(base, { catalog: { ...definitions.emptyMediaMetadata.catalog, game: { received: ['time_to_beat'], platforms: [], version_title: null, time_to_beat: null } } }).catalog.game;
+  assert.equal(cleared.time_to_beat, null);
+  assert.equal(cleared.platforms.join(), 'PC');
+});
+
 test('unknown numeric facts are not displayed as invented totals', () => {
   for (const media_type of ['book', 'manga', 'game', 'movie', 'tv']) {
     const rows = getDetailRows({ ...mergeMediaMetadata(), media_type, provider: '', total: null });

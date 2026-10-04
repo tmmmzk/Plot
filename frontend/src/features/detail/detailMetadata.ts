@@ -1,4 +1,4 @@
-import type { CatalogContributors, CompanyContribution, MediaMetadata, PersonContribution, Publication, SearchResult } from "../../types/media";
+import type { CatalogContributors, CompanyContribution, GameDetails, MediaMetadata, PersonContribution, Publication, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { emptyMediaMetadata, getMediaTypeLabel, getSeasonLabel, mediaFormatLabels, mediaStatusLabels, sourceLabels } from "../../lib/mediaDefinitions";
@@ -68,20 +68,37 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
+// Only fields the response confirmed replace earlier ones; null means the work has no such facts.
+function mergeReceived<T extends ScreenDetails | GameDetails>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
+  if (incoming === undefined) return previous ?? null;
+  if (!incoming || !previous) return incoming;
+  const merged = { ...previous, received: [...new Set([...previous.received, ...incoming.received])] } as T;
+  for (const field of incoming.received) (merged as Record<string, unknown>)[field] = (incoming as Record<string, unknown>)[field];
+  return merged;
+}
+
+function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
+  const runtime = screen?.runtime;
+  if (!runtime) return ["러닝 타임", ""];
+  const basis = runtime.basis === "sample" ? " (일부 회차 기준)" : runtime.basis === "average" ? " (시즌 평균)" : "";
+  return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
+}
+
 export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>, provider?: string): MediaMetadata {
   const merged = { ...emptyMediaMetadata, ...(base ?? {}) }; if (!detail) return merged;
-  const textKeys: Array<keyof MediaMetadata> = ["description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "language", "progress_unit", "library_category", "classification_basis", "edition_title"];
-  const listKeys: Array<keyof MediaMetadata> = ["genres", "platforms"];
+  const textKeys: Array<keyof MediaMetadata> = ["description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "progress_unit", "library_category", "classification_basis"];
+  const listKeys: Array<keyof MediaMetadata> = ["genres"];
   textKeys.forEach((key) => { if (detail[key]) (merged[key] as MediaMetadata[typeof key]) = detail[key] as MediaMetadata[typeof key]; });
   listKeys.forEach((key) => { const value = detail[key]; if (Array.isArray(value) && value.length) (merged[key] as unknown[]) = value; });
-  const numberKeys: Array<keyof MediaMetadata> = ["average_score", "duration_minutes", "season_year", "episode_count", "time_to_beat_hastily_hours", "time_to_beat_normally_hours", "time_to_beat_completely_hours", "time_to_beat_count", "score_scale"];
+  const numberKeys: Array<keyof MediaMetadata> = ["average_score", "season_year", "episode_count", "score_scale"];
   numberKeys.forEach((key) => { if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number; });
   if (detail.catalog) {
     const credits = detail.catalog.credits;
     merged.catalog = { publication: mergePublication(merged.catalog.publication ?? null, detail.catalog.publication, provider), credits: {
       character_participations: credits.character_participations.availability === "not_requested" ? merged.catalog.credits.character_participations : credits.character_participations,
       performances: credits.performances.availability === "not_requested" ? merged.catalog.credits.performances : credits.performances
-    }, contributors: mergeContributors(merged.catalog.contributors, detail.catalog.contributors) };
+    }, contributors: mergeContributors(merged.catalog.contributors, detail.catalog.contributors),
+    screen: mergeReceived(merged.catalog.screen, detail.catalog.screen), game: mergeReceived(merged.catalog.game, detail.catalog.game) };
   }
   return merged;
 }
@@ -115,16 +132,16 @@ export function getDetailRows(item: MediaMetadata & { classification?: LibraryCl
     );
     return [...common, ...rows].filter(([, value]) => value);
   }
-  if (item.edition_title) common.push(["에디션", item.edition_title]);
+  const { screen, game } = item.catalog;
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["플랫폼", item.platforms.join(", ")], ["개발사", companiesWith(contributors, ["developer"])],
+    ["출시일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
     ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], ["형식", mediaFormatLabels[item.media_format] ?? item.media_format], ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
   ];
   else if (item.media_type === "movie") rows = [
     ["개봉일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["감독", peopleWith(contributors, ["director"])],
     ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", mediaStatusLabels[item.media_status] ?? item.media_status],
-    ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""], ["제작사", companiesWith(contributors, ["production"])], ["언어", formatLanguage(item.language)],
+    runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["원어", formatLanguage(screen?.original_language ?? "")],
     ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
   ];
   else rows = [
@@ -132,9 +149,9 @@ export function getDetailRows(item: MediaMetadata & { classification?: LibraryCl
     ["시즌", item.season_title || (item.season_year ? `${item.season_year} ${getSeasonLabel(item.season)}`.trim() : getSeasonLabel(item.season))],
     ["방영 상태", mediaStatusLabels[item.media_status] ?? item.media_status], ["형식", mediaFormatLabels[item.media_format] ?? item.media_format], ["원작", sourceLabels[item.source] ?? item.source],
     ["에피소드", item.episode_count !== null ? `${item.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
-    ["러닝 타임", item.duration_minutes ? `${item.duration_minutes}분` : ""], ["애니메이션 제작", companiesWith(contributors, ["animation_studio"])],
+    runtimeRow(screen), ["애니메이션 제작", companiesWith(contributors, ["animation_studio"])],
     ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["크리에이터", peopleWith(contributors, ["creator"])],
-    ["언어", formatLanguage(item.language)], ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
+    ["원어", formatLanguage(screen?.original_language ?? "")], ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
   ];
   return [...common, ...rows].filter(([, value]) => value);
 }

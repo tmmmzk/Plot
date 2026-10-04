@@ -78,7 +78,7 @@ python manage.py backfill_titles --dry-run --batch 200
 | 2 | 제목·원제·표시 부제 | PR #81 병합·v0.12.0 릴리즈 완료 |
 | 3 | 작품·판본의 출판 정보 | PR #82·#83 병합·v0.12.0 릴리즈 완료 |
 | 4 | 기록·회차·분류·TV 부모/시즌 범위 | PR #84·#85 병합·v0.13.0 릴리즈 완료 |
-| 5 | 사람·회사 역할, 영상·게임 상세 | 5a 역할 구현·검증 완료, 5b 미착수. [계획](contributors-details-implementation-plan.md) |
+| 5 | 사람·회사 역할, 영상·게임 상세 | 5a PR #86 병합, 5b 구현·검증 완료. [계획](contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | 미착수. 기존 제공처 식별 보존과 의미 명시 |
 | 7 | 활동·공유 표시와 최종 대조 | 미착수. 이력·공개 범위 보존과 남은 조사 항목 검증 |
 | 별도 | 출판 외 `formatLooseDate` 오류 | 미착수. 작은 수정 PR의 테스트와 배포 |

@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.media.contributors import contributors_payload
 from apps.media.credits import credits_payload
+from apps.media.details import details_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
@@ -117,10 +118,18 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     publication = stored_publication(stored)
     if media_type in PUBLICATION_TYPES:
         result.update(publication_projection(publication))
+    details = details_payload(provider_key, media_type, stored)
+    # Summary columns and filters read these keys; works without the contracts keep their old values.
+    if details["screen"] is not None:
+        result["duration_minutes"] = (details["screen"]["runtime"] or {}).get("minutes")
+        result["language"] = details["screen"]["original_language"] or ""
+    if details["game"] is not None:
+        result["platforms"] = details["game"]["platforms"]
     result["catalog"] = {
         "credits": credits_payload(provider_key, media_type, stored),
         "contributors": contributors_payload(provider_key, media_type, stored),
         "publication": publication,
+        **details,
     }
     return result
 
