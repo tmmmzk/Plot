@@ -1,0 +1,506 @@
+[
+  {
+    "provider": "tmdb",
+    "media_type": "movie",
+    "raw": {
+      "credits": {
+        "cast": [],
+        "crew": [
+          {
+            "id": 11,
+            "name": "Director One",
+            "job": "Director",
+            "profile_path": "/d.jpg"
+          },
+          {
+            "id": 11,
+            "name": "Director One",
+            "job": "Screenplay",
+            "profile_path": "/d.jpg"
+          },
+          {
+            "id": 12,
+            "name": "Novelist",
+            "job": "Novel"
+          },
+          {
+            "id": 13,
+            "name": "Animator",
+            "job": "Key Animation"
+          }
+        ]
+      },
+      "production_companies": [
+        {
+          "id": 3,
+          "name": "Studio Films"
+        }
+      ]
+    },
+    "expected": {
+      "people": {
+        "items": [
+          {
+            "person": {
+              "ref": {
+                "provider": "tmdb",
+                "entity_type": "person",
+                "provider_id": "11"
+              },
+              "name": "Director One",
+              "native_name": null,
+              "image_url": "https://image.tmdb.org/t/p/w342/d.jpg",
+              "external_url": "https://www.themoviedb.org/person/11"
+            },
+            "roles": [
+              "director",
+              "screenplay"
+            ],
+            "source_roles": [
+              "Director",
+              "Screenplay"
+            ],
+            "source": "credits.crew"
+          },
+          {
+            "person": {
+              "ref": {
+                "provider": "tmdb",
+                "entity_type": "person",
+                "provider_id": "12"
+              },
+              "name": "Novelist",
+              "native_name": null,
+              "image_url": null,
+              "external_url": "https://www.themoviedb.org/person/12"
+            },
+            "roles": [
+              "original_creator"
+            ],
+            "source_roles": [
+              "Novel"
+            ],
+            "source": "credits.crew"
+          }
+        ],
+        "sources": {
+          "credits.crew": "complete"
+        },
+        "availability": "available"
+      },
+      "companies": {
+        "items": [
+          {
+            "name": "Studio Films",
+            "provider_id": "3",
+            "roles": [
+              "production"
+            ],
+            "source": "production_companies"
+          }
+        ],
+        "sources": {
+          "production_companies": "complete"
+        },
+        "availability": "available"
+      }
+    }
+  },
+  {
+    "provider": "tmdb",
+    "media_type": "tv",
+    "raw": {
+      "created_by": [
+        {
+          "id": 21,
+          "name": "Show Creator"
+        }
+      ],
+      "production_companies": [
+        {
+          "id": 4,
+          "name": "Prod Co"
+        }
+      ],
+      "networks": [
+        {
+          "id": 5,
+          "name": "Network TV"
+        }
+      ]
+    },
+    "expected": {
+      "people": {
+        "items": [
+          {
+            "person": {
+              "ref": {
+                "provider": "tmdb",
+                "entity_type": "person",
+                "provider_id": "21"
+              },
+              "name": "Show Creator",
+              "native_name": null,
+              "image_url": null,
+              "external_url": "https://www.themoviedb.org/person/21"
+            },
+            "roles": [
+              "creator"
+            ],
+            "source_roles": [],
+            "source": "created_by"
+          }
+        ],
+        "sources": {
+          "created_by": "complete"
+        },
+        "availability": "available"
+      },
+      "companies": {
+        "items": [
+          {
+            "name": "Prod Co",
+            "provider_id": "4",
+            "roles": [
+              "production"
+            ],
+            "source": "production_companies"
+          },
+          {
+            "name": "Network TV",
+            "provider_id": "5",
+            "roles": [
+              "network"
+            ],
+            "source": "networks"
+          }
+        ],
+        "sources": {
+          "production_companies": "complete",
+          "networks": "complete"
+        },
+        "availability": "available"
+      }
+    }
+  },
+  {
+    "provider": "anilist",
+    "media_type": "anime",
+    "raw": {
+      "studios": {
+        "nodes": [
+          {
+            "name": "MAPPA"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "people": {
+        "items": [],
+        "sources": {},
+        "availability": "unavailable"
+      },
+      "companies": {
+        "items": [
+          {
+            "name": "MAPPA",
+            "provider_id": null,
+            "roles": [
+              "animation_studio"
+            ],
+            "source": "studios"
+          }
+        ],
+        "sources": {
+          "studios": "partial"
+        },
+        "availability": "available"
+      }
+    }
+  },
+  {
+    "provider": "igdb",
+    "media_type": "game",
+    "raw": {
+      "involved_companies": [
+        {
+          "developer": true,
+          "publisher": true,
+          "company": {
+            "id": 7,
+            "name": "Self Publisher"
+          }
+        },
+        {
+          "developer": false,
+          "publisher": true,
+          "company": {
+            "id": 8,
+            "name": "Publisher Inc"
+          }
+        },
+        {
+          "developer": false,
+          "publisher": false,
+          "company": {
+            "id": 9,
+            "name": "Port House"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "people": {
+        "items": [],
+        "sources": {},
+        "availability": "unavailable"
+      },
+      "companies": {
+        "items": [
+          {
+            "name": "Self Publisher",
+            "provider_id": "7",
+            "roles": [
+              "developer",
+              "publisher"
+            ],
+            "source": "involved_companies"
+          },
+          {
+            "name": "Publisher Inc",
+            "provider_id": "8",
+            "roles": [
+              "publisher"
+            ],
+            "source": "involved_companies"
+          },
+          {
+            "name": "Port House",
+            "provider_id": "9",
+            "roles": [
+              "other"
+            ],
+            "source": "involved_companies"
+          }
+        ],
+        "sources": {
+          "involved_companies": "complete"
+        },
+        "availability": "available"
+      }
+    }
+  },
+  {
+    "provider": "yes24",
+    "media_type": "book",
+    "raw": {
+      "author": "미우라 켄타로 원저/스튜디오 가가 그림/모리 코우지 감수"
+    },
+    "expected": {
+      "people": {
+        "items": [
+          {
+            "person": {
+              "ref": null,
+              "name": "미우라 켄타로",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "original_creator"
+            ],
+            "source_roles": [
+              "원저"
+            ],
+            "source": "author"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "스튜디오 가가",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "artist"
+            ],
+            "source_roles": [
+              "그림"
+            ],
+            "source": "author"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "모리 코우지",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "supervisor"
+            ],
+            "source_roles": [
+              "감수"
+            ],
+            "source": "author"
+          }
+        ],
+        "sources": {
+          "author": "complete"
+        },
+        "availability": "available"
+      },
+      "companies": {
+        "items": [],
+        "sources": {},
+        "availability": "unavailable"
+      }
+    }
+  },
+  {
+    "provider": "national-library-korea",
+    "media_type": "book",
+    "raw": {
+      "AUTHOR": "지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁; 박넷"
+    },
+    "expected": {
+      "people": {
+        "items": [
+          {
+            "person": {
+              "ref": null,
+              "name": "J.K. 롤링",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "author"
+            ],
+            "source_roles": [
+              "지은이"
+            ],
+            "source": "AUTHOR"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "미나리마",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "artist"
+            ],
+            "source_roles": [
+              "그린이"
+            ],
+            "source": "AUTHOR"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "강동혁",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "translator"
+            ],
+            "source_roles": [
+              "옮긴이"
+            ],
+            "source": "AUTHOR"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "박넷",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "translator"
+            ],
+            "source_roles": [
+              "옮긴이"
+            ],
+            "source": "AUTHOR"
+          }
+        ],
+        "sources": {
+          "AUTHOR": "complete"
+        },
+        "availability": "available"
+      },
+      "companies": {
+        "items": [],
+        "sources": {},
+        "availability": "unavailable"
+      }
+    }
+  },
+  {
+    "provider": "kakao-books",
+    "media_type": "book",
+    "raw": {
+      "authors": [
+        "한강"
+      ],
+      "translators": [
+        "Deborah Smith"
+      ]
+    },
+    "expected": {
+      "people": {
+        "items": [
+          {
+            "person": {
+              "ref": null,
+              "name": "한강",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "author"
+            ],
+            "source_roles": [],
+            "source": "authors"
+          },
+          {
+            "person": {
+              "ref": null,
+              "name": "Deborah Smith",
+              "native_name": null,
+              "image_url": null,
+              "external_url": null
+            },
+            "roles": [
+              "translator"
+            ],
+            "source_roles": [],
+            "source": "translators"
+          }
+        ],
+        "sources": {
+          "authors": "complete",
+          "translators": "complete"
+        },
+        "availability": "available"
+      },
+      "companies": {
+        "items": [],
+        "sources": {},
+        "availability": "unavailable"
+      }
+    }
+  }
+]

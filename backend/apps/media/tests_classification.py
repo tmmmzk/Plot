@@ -13,6 +13,12 @@ from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import MediaItem, TrackingEntry
 from .publication import ingest_publication
+from apps.providers.contributors import is_creative
+
+
+def creator_names(metadata):
+    """Creative people in a response, as the creator filter reads them."""
+    return [person["person"]["name"] for person in metadata["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
 
 
 class ClassificationTests(TestCase):
@@ -241,7 +247,7 @@ class ClassificationTests(TestCase):
                 response = self.client.post(f"/api/media/library/{entry.id}/refresh")
                 self.assertEqual(response.status_code, 200, response.content)
                 self.assertIsNone(response.json()["original_title"])
-                self.assertEqual(response.json()["creators"], [expected] if expected else [])
+                self.assertEqual(creator_names(response.json()), [expected] if expected else [])
                 media.refresh_from_db()
                 self.assertEqual(media.original_title, "")
                 self.assertEqual(media.metadata["legacy"]["original_title"], "기존 저자")

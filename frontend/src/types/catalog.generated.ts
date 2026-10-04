@@ -70,6 +70,11 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** CatalogContributorsOut */
+        CatalogContributorsOut: {
+            companies: components["schemas"]["CompanyCollectionOut"];
+            people: components["schemas"]["PersonCollectionOut"];
+        };
         /** CatalogCreditsOut */
         CatalogCreditsOut: {
             character_participations: components["schemas"]["CharacterCollectionOut"];
@@ -101,37 +106,22 @@ export interface components {
             catalog: components["schemas"]["CatalogOut"];
             /** Classification Basis */
             classification_basis: string;
-            /** Creators */
-            creators: string[];
             /** Description */
             description: string;
-            /** Duration Minutes */
-            duration_minutes: number | null;
-            /**
-             * Edition Title
-             * @default
-             */
-            edition_title: string;
             /** End Date */
             end_date: string;
             /** Episode Count */
             episode_count: number | null;
             /** Genres */
             genres: string[];
-            /** Language */
-            language: string;
             /** Library Category */
             library_category: string;
             /** Media Format */
             media_format: string;
             /** Media Status */
             media_status: string;
-            /** Platforms */
-            platforms: string[];
             /** Progress Unit */
             progress_unit: string;
-            /** Publishers */
-            publishers: string[];
             /** Release Date */
             release_date: string;
             /** Score Scale */
@@ -142,21 +132,14 @@ export interface components {
             season_year: number | null;
             /** Source */
             source: string;
-            /** Studios */
-            studios: string[];
-            /** Time To Beat Completely Hours */
-            time_to_beat_completely_hours: number | null;
-            /** Time To Beat Count */
-            time_to_beat_count: number | null;
-            /** Time To Beat Hastily Hours */
-            time_to_beat_hastily_hours: number | null;
-            /** Time To Beat Normally Hours */
-            time_to_beat_normally_hours: number | null;
         };
         /** CatalogOut */
         CatalogOut: {
+            contributors: components["schemas"]["CatalogContributorsOut"];
             credits: components["schemas"]["CatalogCreditsOut"];
+            game?: components["schemas"]["GameDetails"] | null;
             publication?: components["schemas"]["Publication"] | null;
+            screen?: components["schemas"]["ScreenDetails"] | null;
         };
         /** CharacterAlternativeNameOut */
         CharacterAlternativeNameOut: {
@@ -251,6 +234,34 @@ export interface components {
             /** Source Role */
             source_role: string | null;
         };
+        /** CompanyCollectionOut */
+        CompanyCollectionOut: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "not_requested" | "available" | "unavailable";
+            /** Items */
+            items: components["schemas"]["CompanyContribution"][];
+            /** Sources */
+            sources: {
+                [key: string]: "complete" | "partial" | "unknown";
+            };
+        };
+        /** CompanyContribution */
+        CompanyContribution: {
+            /** Name */
+            name: string;
+            /** Provider Id */
+            provider_id?: string | null;
+            /** Roles */
+            roles: ("animation_studio" | "production" | "network" | "developer" | "publisher" | "other")[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
+        };
         /** CreditEntity */
         CreditEntity: {
             /** External Url */
@@ -277,6 +288,16 @@ export interface components {
             provider: "anilist" | "tmdb";
             /** Provider Id */
             provider_id: string;
+        };
+        /** GameDetails */
+        GameDetails: {
+            /** Platforms */
+            platforms: string[];
+            /** Received */
+            received: ("platforms" | "version_title" | "time_to_beat")[];
+            time_to_beat: components["schemas"]["TimeToBeat"] | null;
+            /** Version Title */
+            version_title: string | null;
         };
         /** LibraryClassificationOut */
         LibraryClassificationOut: {
@@ -321,8 +342,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Creators */
-            creators: string[];
             /**
              * Default Backdrop Url
              * @default
@@ -337,11 +356,6 @@ export interface components {
             description: string;
             /** Duration Minutes */
             duration_minutes: number | null;
-            /**
-             * Edition Title
-             * @default
-             */
-            edition_title: string;
             /** End Date */
             end_date: string;
             /** Episode Count */
@@ -366,8 +380,6 @@ export interface components {
             has_custom_poster: boolean;
             /** Id */
             id: number;
-            /** Language */
-            language: string;
             /** Media Format */
             media_format: string;
             /** Media Id */
@@ -383,8 +395,6 @@ export interface components {
             original_title: string | null;
             /** Parent Entry Id */
             parent_entry_id: number | null;
-            /** Platforms */
-            platforms: string[];
             /** Playthrough */
             playthrough: number;
             /** Poster Url */
@@ -397,8 +407,6 @@ export interface components {
             provider: string;
             /** Provider Id */
             provider_id: string;
-            /** Publishers */
-            publishers: string[];
             /** Release Date */
             release_date: string;
             /** Release Year */
@@ -430,21 +438,11 @@ export interface components {
             started_on_unknown: boolean;
             /** Status */
             status: string;
-            /** Studios */
-            studios: string[];
             /**
              * Synced Season Count
              * @default 0
              */
             synced_season_count: number;
-            /** Time To Beat Completely Hours */
-            time_to_beat_completely_hours: number | null;
-            /** Time To Beat Count */
-            time_to_beat_count: number | null;
-            /** Time To Beat Hastily Hours */
-            time_to_beat_hastily_hours: number | null;
-            /** Time To Beat Normally Hours */
-            time_to_beat_normally_hours: number | null;
             /** Title */
             title: string;
             /** Total */
@@ -563,6 +561,21 @@ export interface components {
             /** Year */
             year: number | null;
         };
+        /** MediaStructureOut */
+        MediaStructureOut: {
+            /** Groups */
+            groups: components["schemas"]["StructureGroupOut"][];
+            /** Items */
+            items: components["schemas"]["StructureItemOut"][];
+            /** Kind */
+            kind: string;
+            /** Provider */
+            provider: string;
+            /** Related */
+            related: components["schemas"]["RelatedMediaOut"][];
+            /** Selected Group */
+            selected_group: string;
+        };
         /** NextReleaseOut */
         NextReleaseOut: {
             /**
@@ -613,6 +626,33 @@ export interface components {
             performer: components["schemas"]["CreditEntity"];
             /** Source Credit Id */
             source_credit_id: string | null;
+        };
+        /** PersonCollectionOut */
+        PersonCollectionOut: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "not_requested" | "available" | "unavailable";
+            /** Items */
+            items: components["schemas"]["PersonContribution"][];
+            /** Sources */
+            sources: {
+                [key: string]: "complete" | "partial" | "unknown";
+            };
+        };
+        /** PersonContribution */
+        PersonContribution: {
+            person: components["schemas"]["CreditEntity"];
+            /** Roles */
+            roles: ("director" | "screenplay" | "writer" | "original_creator" | "creator" | "author" | "artist" | "editor" | "creative_other" | "translator" | "supervisor" | "other")[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
+            /** Source Roles */
+            source_roles: string[];
         };
         /** PersonDetailOut */
         PersonDetailOut: {
@@ -722,6 +762,50 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** RelatedMediaOut */
+        RelatedMediaOut: {
+            /** External Url */
+            external_url: string;
+            /** Id */
+            id: string;
+            /** Media Type */
+            media_type: string;
+            /** Original Title */
+            original_title?: string | null;
+            /** Poster Url */
+            poster_url: string;
+            /** Relation */
+            relation: string;
+            /** Release Year */
+            release_year: number | null;
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+        };
+        /** Runtime */
+        Runtime: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "reported" | "sample" | "average" | "legacy";
+            /** Minutes */
+            minutes: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "work" | "episode";
+        };
+        /** ScreenDetails */
+        ScreenDetails: {
+            /** Original Language */
+            original_language: string | null;
+            /** Received */
+            received: ("runtime" | "original_language")[];
+            runtime: components["schemas"]["Runtime"] | null;
+        };
         /** SearchResultOut */
         SearchResultOut: {
             /** Classification Basis */
@@ -770,6 +854,39 @@ export interface components {
             /** Season Number */
             season_number: number;
         };
+        /** StructureGroupOut */
+        StructureGroupOut: {
+            /** Average Score */
+            average_score?: number | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * End Date
+             * @default
+             */
+            end_date: string;
+            /** Id */
+            id: string;
+            /** Item Count */
+            item_count: number | null;
+            /**
+             * Media Status
+             * @default
+             */
+            media_status: string;
+            /** Number */
+            number: number | null;
+            /** Poster Url */
+            poster_url: string;
+            /** Release Date */
+            release_date: string;
+            runtime?: components["schemas"]["Runtime"] | null;
+            /** Title */
+            title: string;
+        };
         /** StructureItemOut */
         StructureItemOut: {
             /** Description */
@@ -791,6 +908,22 @@ export interface components {
             subtitle: string;
             /** Title */
             title: string;
+        };
+        /** TimeToBeat */
+        TimeToBeat: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "reported" | "legacy";
+            /** Completely Seconds */
+            completely_seconds: number | null;
+            /** Hastily Seconds */
+            hastily_seconds: number | null;
+            /** Normally Seconds */
+            normally_seconds: number | null;
+            /** Sample Count */
+            sample_count: number | null;
         };
         /** TimelineRecordOut */
         TimelineRecordOut: {

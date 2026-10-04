@@ -1,3 +1,4 @@
+import { emptyContributors } from "../../lib/mediaDefinitions";
 import type { MediaMetadata } from "../../types/media";
 import type { MediaStructure } from "../../types/library";
 
@@ -21,12 +22,15 @@ export function seasonOverview(
       episode_count: group?.item_count ?? null,
       media_status: group?.media_status || "",
       average_score: group?.average_score ?? null,
-      duration_minutes: group?.duration_minutes ?? null,
       media_format: "",
       source: "",
-      studios: [],
-      creators: [],
-      language: "",
+      // People and companies describe the series, not one season.
+      // A season shows its own average runtime and no series-wide language.
+      catalog: {
+        ...metadata.catalog,
+        contributors: emptyContributors("unavailable"),
+        screen: metadata.catalog.screen ? { received: group?.runtime ? ["runtime"] : [], runtime: group?.runtime ?? null, original_language: null } : metadata.catalog.screen
+      },
       season: "",
       season_year: null
     } satisfies MediaMetadata

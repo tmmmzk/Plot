@@ -5,6 +5,8 @@ from typing import Any
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from apps.media.contributors import migrate_contributors
+from apps.media.details import migrate_details
 from apps.media.credits import migrate_credits
 from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
@@ -70,6 +72,8 @@ def export_user_data(user) -> dict[str, Any]:
     for media_id in sorted(media_items):
         media = media_items[media_id]
         metadata, _ = migrate_credits(media.primary_provider, media.media_type, media.metadata or {})
+        metadata, _ = migrate_contributors(media.primary_provider, media.media_type, metadata)
+        metadata, _ = migrate_details(media.primary_provider, media.media_type, metadata)
         original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, metadata)
         release_year, metadata, _ = migrate_publication(media.primary_provider, media.media_type, media.primary_provider_id, media.release_year, metadata)
         media_payload.append(

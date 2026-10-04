@@ -16,6 +16,7 @@ from apps.providers.adapters.open_library import fetch_open_library_detail
 from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb
 from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
 from apps.providers.cache import invalidate_search_cache, search_cache_namespace
+from apps.providers.contributors import is_creative
 from apps.providers.credentials import missing_required_credentials
 from apps.providers.parsing import normalize_search_query
 from apps.providers.search import popular_tmdb_cached, search_provider_cached
@@ -25,6 +26,15 @@ from apps.providers.types import (
     ProviderSearchResults,
     ProviderUnavailableError,
 )
+
+def creator_names(metadata):
+    """Creative people in a response, as the creator filter reads them."""
+    return [person["person"]["name"] for person in metadata["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
+
+
+def company_names(metadata, role):
+    return [company["name"] for company in metadata["catalog"]["contributors"]["companies"]["items"] if role in company["roles"]]
+
 
 from .adapters.anilist import (
     ANILIST_OUTAGE_MESSAGE,
@@ -51,7 +61,6 @@ from .normalization import (
     canonical_total,
     clean_localized_title,
     national_library_creators,
-    yes24_creators,
     normalize_metadata,
 )
 from .structure import (
@@ -119,7 +128,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 24)
         self.assertEqual(normalized["progress_unit"], "episode")
         self.assertEqual(normalized["release_date"], "2024-01-02")
-        self.assertEqual(normalized["studios"], ["Studio"])
+        self.assertEqual(company_names(normalized, "animation_studio"), ["Studio"])
         self.assertEqual(canonical_total("anime", normalized), 24)
 
     def test_anilist_preserves_each_japanese_voice_actor_for_a_character(self):
@@ -182,8 +191,8 @@ class ProviderNormalizationTests(SimpleTestCase):
             },
         )
         self.assertEqual(normalized["episode_count"], 18)
-        self.assertEqual(normalized["duration_minutes"], 52)
-        self.assertEqual(normalized["creators"], ["Creator"])
+        self.assertEqual(normalized["catalog"]["screen"]["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
+        self.assertEqual(creator_names(normalized), ["Creator"])
         credit = normalized["catalog"]["credits"]["performances"]["items"][0]
         self.assertEqual(credit["character_name"], "Lead")
         self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
@@ -193,7 +202,7 @@ class ProviderNormalizationTests(SimpleTestCase):
 
     def test_languages_share_one_code_across_providers(self):
         def tmdb(code):
-            return normalize_metadata("tmdb", "movie", {"original_language": code})["language"]
+            return normalize_metadata("tmdb", "movie", {"original_language": code})["catalog"]["screen"]["original_language"] or ""
 
         def open_library(code):
             return normalize_metadata("open-library", "book", {"_edition": {"languages": [{"key": f"/languages/{code}"}]}})["language"]
@@ -212,7 +221,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(open_library("bih"), "bih")
         # Old publication fields are converted explicitly by migration, not on normal reads.
         self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "")
-        self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
+        self.assertIsNone(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["catalog"]["screen"]["original_language"])
 
     def test_open_library_ignores_the_publishers_of_every_edition(self):
         search_result = {"author_name": ["Author"], "publisher": ["Penguin", "Gallimard", "Mondadori"]}
@@ -270,8 +279,10 @@ class ProviderNormalizationTests(SimpleTestCase):
         )
         self.assertIsNone(kakao["page_count"])
         self.assertIsNone(naver["page_count"])
-        self.assertEqual(kakao["creators"], ["Writer"])
-        self.assertEqual(naver["creators"], ["Writer", "Editor"])
+        self.assertEqual(creator_names(kakao), ["Writer"])
+        self.assertEqual(creator_names(naver), ["Writer", "Editor"])
+        marked = normalize_metadata("naver-books", "book", {"author": "<b>Writer</b>^Editor &amp; Co"})
+        self.assertEqual(creator_names(marked), ["Writer", "Editor & Co"])
         self.assertEqual(kakao["release_date"], "2024-01-02")
         self.assertEqual(naver["release_date"], "2024-01-03")
 
@@ -287,7 +298,7 @@ class ProviderNormalizationTests(SimpleTestCase):
                 "PAGE": "312",
             },
         )
-        self.assertEqual(normalized["creators"], ["Writer"])
+        self.assertEqual(creator_names(normalized), ["Writer"])
         self.assertEqual(normalized["publishers"], ["Press"])
         self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
@@ -316,20 +327,23 @@ class ProviderNormalizationTests(SimpleTestCase):
             with self.subTest(author=raw):
                 self.assertEqual(national_library_creators(raw), expected)
                 metadata = normalize_metadata("national-library-korea", "book", {"AUTHOR": raw})
-                self.assertEqual(metadata["creators"], expected)
+                self.assertEqual(creator_names(metadata), expected)
 
-    def test_national_library_reparses_saved_metadata_without_changing_raw(self):
+    def test_national_library_migration_reparses_saved_names_without_changing_raw(self):
+        from apps.media.contributors import contributors_payload, migrate_contributors
+
         raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
         saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
         for source in [raw, {}]:
-            self.assertEqual(normalize_metadata("national-library-korea", "book", source, saved)["creators"], ["Tatsuki Fujimoto"])
+            metadata, _ = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
+            self.assertEqual(creator_names({"catalog": {"contributors": contributors_payload("national-library-korea", "book", metadata)}}), ["Tatsuki Fujimoto"])
         self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
         self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
-        self.assertEqual(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 김시내"}, saved)["creators"], [])
+        self.assertEqual(creator_names(normalize_metadata("national-library-korea", "book", {"AUTHOR": "역자: 김시내"}, saved)), [])
 
     def test_national_library_rules_do_not_change_other_provider_names(self):
         raw = {"authors": ["저자: Pen Name", "Fujimoto, Tatsuki"]}
-        self.assertEqual(normalize_metadata("kakao-books", "book", raw)["creators"], raw["authors"])
+        self.assertEqual(creator_names(normalize_metadata("kakao-books", "book", raw)), raw["authors"])
 
     def test_yes24_metadata_uses_extended_book_fields(self):
         normalized = normalize_metadata(
@@ -351,7 +365,7 @@ class ProviderNormalizationTests(SimpleTestCase):
             },
         )
         self.assertEqual(normalized["description"], "Synopsis")
-        self.assertEqual(normalized["creators"], ["Writer", "Translator"])
+        self.assertEqual(creator_names(normalized), ["Writer", "Translator"])
         self.assertEqual(normalized["publishers"], ["Press"])
         self.assertEqual(normalized["isbn"], "9788936434595")
         self.assertEqual(normalized["release_date"], "2024-02-03")
@@ -395,14 +409,21 @@ class ProviderNormalizationTests(SimpleTestCase):
         ]
         for raw, expected in cases:
             with self.subTest(author=raw):
-                self.assertEqual(yes24_creators(raw), expected)
-                self.assertEqual(normalize_metadata("yes24", "book", {"author": raw})["creators"], expected)
+                self.assertEqual(creator_names(normalize_metadata("yes24", "book", {"author": raw})), expected)
 
-    def test_yes24_reparses_saved_creators(self):
-        saved = {"creators": ["후지모토 타츠키 글", "그림"]}
-        self.assertEqual(normalize_metadata("yes24", "book", {}, saved)["creators"], ["후지모토 타츠키"])
+    def test_yes24_migration_reparses_saved_creators(self):
+        from apps.media.contributors import contributors_payload, migrate_contributors
+
+        def migrated(raw):
+            metadata, _ = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
+            return contributors_payload("yes24", "book", metadata)
+
+        people = migrated({})["people"]
+        self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in people["items"]], [("후지모토 타츠키", ["writer", "artist"], "author")])
+        self.assertEqual(people["sources"], {"author": "unknown"})
         # A fresh author line wins, even when it names no creator.
-        self.assertEqual(normalize_metadata("yes24", "book", {"author": "박태준 역"}, saved)["creators"], [])
+        translator = migrated({"author": "박태준 역"})["people"]["items"]
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in translator], [("박태준", ["translator"])])
 
     def test_recently_finished_works_refresh_like_active_ones(self):
         from datetime import date, timedelta
@@ -443,14 +464,11 @@ class ProviderNormalizationTests(SimpleTestCase):
                 ],
             },
         )
-        self.assertEqual(normalized["platforms"], ["PC"])
-        self.assertEqual(normalized["studios"], ["Developer"])
-        self.assertEqual(normalized["publishers"], ["Publisher"])
+        self.assertEqual(normalized["catalog"]["game"]["platforms"], ["PC"])
+        self.assertEqual(company_names(normalized, "developer"), ["Developer"])
+        self.assertEqual(company_names(normalized, "publisher"), ["Publisher"])
         self.assertEqual(normalized["progress_unit"], "hour")
-        self.assertEqual(normalized["time_to_beat_hastily_hours"], 10.0)
-        self.assertEqual(normalized["time_to_beat_normally_hours"], 15.0)
-        self.assertEqual(normalized["time_to_beat_completely_hours"], 20.0)
-        self.assertEqual(normalized["time_to_beat_count"], 120)
+        self.assertEqual(normalized["catalog"]["game"]["time_to_beat"], {"hastily_seconds": 36_000, "normally_seconds": 54_000, "completely_seconds": 72_000, "sample_count": 120, "basis": "reported"})
         self.assertIn("art", normalized["backdrop_url"])
 
 
@@ -1325,6 +1343,7 @@ class ProviderAdapterTests(TestCase):
         provider = self.provider("open-library", ["book"])
         stub = StubClient(
             {"title": "Work"},
+            {"docs": []},
             {
                 "entries": [
                     {"title": "No pages", "languages": [{"key": "/languages/eng"}]},
@@ -1335,7 +1354,32 @@ class ProviderAdapterTests(TestCase):
         client.return_value = stub
         detail = fetch_open_library_detail(provider, "/works/OL1W")
         self.assertEqual(detail["_edition"]["number_of_pages"], 240)
-        self.assertTrue(stub.calls[1][1].endswith("/works/OL1W/editions.json"))
+        self.assertTrue(stub.calls[2][1].endswith("/works/OL1W/editions.json"))
+
+    @patch("apps.providers.http_client.client")
+    def test_open_library_detail_reads_author_names_from_the_search_index(self, client):
+        provider = self.provider("open-library", ["book"])
+        work = {"title": "Work", "authors": [{"author": {"key": "/authors/OL1A"}}]}
+        found = {"docs": [{"key": "/works/OL1W", "author_name": ["First Author", "Second Author"]}]}
+        stub = StubClient(work, found, {"entries": []})
+        client.return_value = stub
+        detail = fetch_open_library_detail(provider, "/works/OL1W")
+        self.assertEqual(detail["author_name"], ["First Author", "Second Author"])
+        self.assertEqual(stub.calls[1][2]["params"]["q"], "key:/works/OL1W")
+        self.assertEqual(len(stub.calls), 3)  # one lookup, however many authors
+        self.assertEqual(creator_names(normalize_metadata("open-library", "book", detail)), ["First Author", "Second Author"])
+        # A failed or ambiguous lookup keeps the stored names instead of clearing them.
+        for result in (httpx.ConnectError("down"), {"docs": []}, {"docs": [{"key": "/works/OL2W", "author_name": ["Other"]}]}):
+            with self.subTest(result=result):
+                client.return_value = StubClient(work, result, {"entries": []})
+                self.assertNotIn("author_name", fetch_open_library_detail(provider, "/works/OL1W"))
+        stub = StubClient({"title": "Edition"}, {"docs": [{"key": "/works/OL1W", "author_name": ["Edition Author"]}]})
+        client.return_value = stub
+        self.assertEqual(fetch_open_library_detail(provider, "/books/OL1M")["author_name"], ["Edition Author"])
+        self.assertEqual(stub.calls[1][2]["params"]["q"], "edition_key:OL1M")
+        # A work the index lists without authors has confirmed none.
+        client.return_value = StubClient(work, {"docs": [{"key": "/works/OL1W"}]}, {"entries": []})
+        self.assertEqual(fetch_open_library_detail(provider, "/works/OL1W")["author_name"], [])
 
     @patch("apps.providers.http_client.client")
     def test_igdb_detail_requests_nested_metadata(self, client):
@@ -1347,6 +1391,8 @@ class ProviderAdapterTests(TestCase):
         client.return_value = stub
         detail = fetch_igdb_detail(provider, "9")
         self.assertEqual(detail["name"], "Game")
+        # IGDB leaves out empty lists, so a game without companies has confirmed none.
+        self.assertEqual(detail["involved_companies"], [])
         self.assertEqual(detail["_time_to_beat"]["normally"], 54_000)
         body = stub.calls[0][2]["content"]
         self.assertIn("genres.name", body)
@@ -1417,7 +1463,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
         self.assertEqual(selected["average_score"], 8.4)
-        self.assertEqual(selected["duration_minutes"], 52)
+        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
         self.assertEqual(selected["media_status"], "RELEASING")
 
     @patch("apps.providers.structure.client")

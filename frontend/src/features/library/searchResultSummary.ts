@@ -10,7 +10,7 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
   if (volumeNumber) { const number = Number(volumeNumber[1]); volume = new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(result.title) ? "" : `${number}권`; }
   const details = [
     /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
-    volume, metadata.edition_title,
+    volume, metadata.catalog?.game?.version_title ?? "",
     result.provider_key === "igdb" && metadata.media_format !== "Main Game" ? mediaFormatLabels[metadata.media_format] : "",
     result.subtitle
   ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));

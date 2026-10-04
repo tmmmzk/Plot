@@ -159,6 +159,23 @@
         "title": "AddLibraryItemIn",
         "type": "object"
       },
+      "CatalogContributorsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "companies": {
+            "$ref": "#/components/schemas/CompanyCollectionOut"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PersonCollectionOut"
+          }
+        },
+        "required": [
+          "people",
+          "companies"
+        ],
+        "title": "CatalogContributorsOut",
+        "type": "object"
+      },
       "CatalogCreditsOut": {
         "additionalProperties": false,
         "properties": {
@@ -246,31 +263,8 @@
             "title": "Classification Basis",
             "type": "string"
           },
-          "creators": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Creators",
-            "type": "array"
-          },
           "description": {
             "title": "Description",
-            "type": "string"
-          },
-          "duration_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration Minutes"
-          },
-          "edition_title": {
-            "default": "",
-            "title": "Edition Title",
             "type": "string"
           },
           "end_date": {
@@ -295,10 +289,6 @@
             "title": "Genres",
             "type": "array"
           },
-          "language": {
-            "title": "Language",
-            "type": "string"
-          },
           "library_category": {
             "title": "Library Category",
             "type": "string"
@@ -311,23 +301,9 @@
             "title": "Media Status",
             "type": "string"
           },
-          "platforms": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Platforms",
-            "type": "array"
-          },
           "progress_unit": {
             "title": "Progress Unit",
             "type": "string"
-          },
-          "publishers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Publishers",
-            "type": "array"
           },
           "release_date": {
             "title": "Release Date",
@@ -355,57 +331,6 @@
           "source": {
             "title": "Source",
             "type": "string"
-          },
-          "studios": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Studios",
-            "type": "array"
-          },
-          "time_to_beat_completely_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Completely Hours"
-          },
-          "time_to_beat_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Count"
-          },
-          "time_to_beat_hastily_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Hastily Hours"
-          },
-          "time_to_beat_normally_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Normally Hours"
           }
         },
         "required": [
@@ -416,22 +341,12 @@
           "media_format",
           "media_status",
           "source",
-          "studios",
           "average_score",
-          "duration_minutes",
           "season",
           "season_year",
           "release_date",
           "end_date",
-          "creators",
-          "publishers",
-          "platforms",
-          "language",
           "episode_count",
-          "time_to_beat_hastily_hours",
-          "time_to_beat_normally_hours",
-          "time_to_beat_completely_hours",
-          "time_to_beat_count",
           "progress_unit",
           "library_category",
           "classification_basis",
@@ -443,8 +358,21 @@
       "CatalogOut": {
         "additionalProperties": false,
         "properties": {
+          "contributors": {
+            "$ref": "#/components/schemas/CatalogContributorsOut"
+          },
           "credits": {
             "$ref": "#/components/schemas/CatalogCreditsOut"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "publication": {
             "anyOf": [
@@ -455,10 +383,21 @@
                 "type": "null"
               }
             ]
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "credits"
+          "credits",
+          "contributors"
         ],
         "title": "CatalogOut",
         "type": "object"
@@ -803,6 +742,123 @@
         "title": "CharacterParticipation",
         "type": "object"
       },
+      "CompanyCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyContribution"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "credits.crew",
+                "created_by",
+                "production_companies",
+                "networks",
+                "studios",
+                "involved_companies",
+                "author",
+                "AUTHOR",
+                "authors",
+                "translators",
+                "author_name"
+              ]
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "sources",
+          "availability"
+        ],
+        "title": "CompanyCollectionOut",
+        "type": "object"
+      },
+      "CompanyContribution": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "animation_studio",
+                "production",
+                "network",
+                "developer",
+                "publisher",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "credits.crew",
+              "created_by",
+              "production_companies",
+              "networks",
+              "studios",
+              "involved_companies",
+              "author",
+              "AUTHOR",
+              "authors",
+              "translators",
+              "author_name"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "roles",
+          "source"
+        ],
+        "title": "CompanyContribution",
+        "type": "object"
+      },
       "CreditEntity": {
         "additionalProperties": false,
         "properties": {
@@ -898,6 +954,59 @@
           "provider_id"
         ],
         "title": "EntityRef",
+        "type": "object"
+      },
+      "GameDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "received": {
+            "items": {
+              "enum": [
+                "platforms",
+                "version_title",
+                "time_to_beat"
+              ],
+              "type": "string"
+            },
+            "title": "Received",
+            "type": "array"
+          },
+          "time_to_beat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeToBeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Title"
+          }
+        },
+        "required": [
+          "received",
+          "platforms",
+          "version_title",
+          "time_to_beat"
+        ],
+        "title": "GameDetails",
         "type": "object"
       },
       "LibraryClassificationOut": {
@@ -1003,13 +1112,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "creators": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Creators",
-            "type": "array"
-          },
           "default_backdrop_url": {
             "default": "",
             "title": "Default Backdrop Url",
@@ -1034,11 +1136,6 @@
               }
             ],
             "title": "Duration Minutes"
-          },
-          "edition_title": {
-            "default": "",
-            "title": "Edition Title",
-            "type": "string"
           },
           "end_date": {
             "title": "End Date",
@@ -1096,10 +1193,6 @@
             "title": "Id",
             "type": "integer"
           },
-          "language": {
-            "title": "Language",
-            "type": "string"
-          },
           "media_format": {
             "title": "Media Format",
             "type": "string"
@@ -1152,13 +1245,6 @@
             ],
             "title": "Parent Entry Id"
           },
-          "platforms": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Platforms",
-            "type": "array"
-          },
           "playthrough": {
             "title": "Playthrough",
             "type": "integer"
@@ -1182,13 +1268,6 @@
           "provider_id": {
             "title": "Provider Id",
             "type": "string"
-          },
-          "publishers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Publishers",
-            "type": "array"
           },
           "release_date": {
             "title": "Release Date",
@@ -1283,61 +1362,10 @@
             "title": "Status",
             "type": "string"
           },
-          "studios": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Studios",
-            "type": "array"
-          },
           "synced_season_count": {
             "default": 0,
             "title": "Synced Season Count",
             "type": "integer"
-          },
-          "time_to_beat_completely_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Completely Hours"
-          },
-          "time_to_beat_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Count"
-          },
-          "time_to_beat_hastily_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Hastily Hours"
-          },
-          "time_to_beat_normally_hours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time To Beat Normally Hours"
           },
           "title": {
             "title": "Title",
@@ -1407,7 +1435,6 @@
           "media_format",
           "media_status",
           "source",
-          "studios",
           "average_score",
           "duration_minutes",
           "season",
@@ -1415,15 +1442,7 @@
           "catalog",
           "release_date",
           "end_date",
-          "creators",
-          "publishers",
-          "platforms",
-          "language",
           "episode_count",
-          "time_to_beat_hastily_hours",
-          "time_to_beat_normally_hours",
-          "time_to_beat_completely_hours",
-          "time_to_beat_count",
           "next_release",
           "progress_unit"
         ],
@@ -1798,6 +1817,53 @@
         "title": "MediaListItemOut",
         "type": "object"
       },
+      "MediaStructureOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/StructureGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StructureItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedMediaOut"
+            },
+            "title": "Related",
+            "type": "array"
+          },
+          "selected_group": {
+            "title": "Selected Group",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "provider",
+          "selected_group",
+          "groups",
+          "items",
+          "related"
+        ],
+        "title": "MediaStructureOut",
+        "type": "object"
+      },
       "NextReleaseOut": {
         "properties": {
           "airs_at": {
@@ -1975,6 +2041,122 @@
           "episode_count"
         ],
         "title": "PerformanceCredit",
+        "type": "object"
+      },
+      "PersonCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonContribution"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "credits.crew",
+                "created_by",
+                "production_companies",
+                "networks",
+                "studios",
+                "involved_companies",
+                "author",
+                "AUTHOR",
+                "authors",
+                "translators",
+                "author_name"
+              ]
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "sources",
+          "availability"
+        ],
+        "title": "PersonCollectionOut",
+        "type": "object"
+      },
+      "PersonContribution": {
+        "additionalProperties": false,
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/CreditEntity"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "director",
+                "screenplay",
+                "writer",
+                "original_creator",
+                "creator",
+                "author",
+                "artist",
+                "editor",
+                "creative_other",
+                "translator",
+                "supervisor",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "credits.crew",
+              "created_by",
+              "production_companies",
+              "networks",
+              "studios",
+              "involved_companies",
+              "author",
+              "AUTHOR",
+              "authors",
+              "translators",
+              "author_name"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "roles",
+          "source_roles",
+          "source"
+        ],
+        "title": "PersonContribution",
         "type": "object"
       },
       "PersonDetailOut": {
@@ -2433,6 +2615,152 @@
         "title": "PublicationQuantity",
         "type": "object"
       },
+      "RelatedMediaOut": {
+        "properties": {
+          "external_url": {
+            "title": "External Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "subtitle",
+          "relation",
+          "media_type",
+          "poster_url",
+          "external_url",
+          "release_year"
+        ],
+        "title": "RelatedMediaOut",
+        "type": "object"
+      },
+      "Runtime": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "reported",
+              "sample",
+              "average",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "work",
+              "episode"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes",
+          "scope",
+          "basis"
+        ],
+        "title": "Runtime",
+        "type": "object"
+      },
+      "ScreenDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "original_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Language"
+          },
+          "received": {
+            "items": {
+              "enum": [
+                "runtime",
+                "original_language"
+              ],
+              "type": "string"
+            },
+            "title": "Received",
+            "type": "array"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Runtime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "received",
+          "runtime",
+          "original_language"
+        ],
+        "title": "ScreenDetails",
+        "type": "object"
+      },
       "SearchResultOut": {
         "properties": {
           "classification_basis": {
@@ -2569,6 +2897,94 @@
         "title": "SeasonTrackingScopeOut",
         "type": "object"
       },
+      "StructureGroupOut": {
+        "properties": {
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "end_date": {
+            "default": "",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Count"
+          },
+          "media_status": {
+            "default": "",
+            "title": "Media Status",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "poster_url": {
+            "title": "Poster Url",
+            "type": "string"
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Runtime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "number",
+          "item_count",
+          "release_date",
+          "poster_url"
+        ],
+        "title": "StructureGroupOut",
+        "type": "object"
+      },
       "StructureItemOut": {
         "properties": {
           "description": {
@@ -2644,6 +3060,76 @@
           "duration_minutes"
         ],
         "title": "StructureItemOut",
+        "type": "object"
+      },
+      "TimeToBeat": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "reported",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "completely_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completely Seconds"
+          },
+          "hastily_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hastily Seconds"
+          },
+          "normally_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normally Seconds"
+          },
+          "sample_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Count"
+          }
+        },
+        "required": [
+          "hastily_seconds",
+          "normally_seconds",
+          "completely_seconds",
+          "sample_count",
+          "basis"
+        ],
+        "title": "TimeToBeat",
         "type": "object"
       },
       "TimelineRecordOut": {
@@ -3006,7 +3492,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-1,tracking-1"
+    "version": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1"
   },
   "openapi": "3.1.0",
   "paths": {}
