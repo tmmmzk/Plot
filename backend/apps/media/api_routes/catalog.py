@@ -151,7 +151,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     }
 
 
-@router.get("/catalog/structure", response=MediaStructureOut, auth=django_auth)
+@router.get("/catalog/structure", response=MediaStructureOut, auth=catalog_auth)
 def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:

@@ -16,7 +16,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL,
-    extraHTTPHeaders: { "X-Plot-Catalog-Contract": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1" },
+    extraHTTPHeaders: { "X-Plot-Catalog-Contract": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1" },
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
     reducedMotion: "reduce",

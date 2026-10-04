@@ -18,6 +18,12 @@ from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import anilist_payload
 from .cache_policy import structure_cache_ttl
 from .models import ProviderConfig
+from .relation_types import ANILIST_RELATIONS, RelationCode
+
+IGDB_RELATION_FIELDS: dict[str, RelationCode] = {
+    "dlcs": "DLC", "expansions": "EXPANSION", "standalone_expansions": "STANDALONE_EXPANSION",
+    "remakes": "REMAKE", "remasters": "REMASTER", "ports": "PORT", "bundles": "BUNDLE",
+}
 
 
 def empty_structure(provider_key: str, kind: str = "none") -> dict[str, Any]:
@@ -46,8 +52,8 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        # v7: season runtimes carry their scope and basis.
-        "v7",
+        # v7: season runtimes carry their scope and basis; v8: related works carry relation codes.
+        "v8",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -111,7 +117,7 @@ def fetch_tmdb_structure(
                 response.raise_for_status()
                 payload = response.json()
                 related.extend(
-                    _tmdb_related(item, "컬렉션")
+                    _tmdb_related(item, "COLLECTION")
                     for item in payload.get("parts", [])
                     if isinstance(item, dict) and str(item.get("id")) != provider_id
                 )
@@ -296,7 +302,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
                 "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
-                "relation": str(edge.get("relationType") or "RELATED"),
+                "relation": edge.get("relationType") if edge.get("relationType") in ANILIST_RELATIONS else "OTHER",
                 "media_type": "anime" if node.get("type") == "ANIME" else "manga",
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
                 "external_url": node.get("siteUrl") or "",
@@ -320,7 +326,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
                 "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
-                "relation": "추천",
+                "relation": "RECOMMENDATION",
                 "media_type": media_key[0],
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
                 "external_url": node.get("siteUrl") or "",
@@ -408,21 +414,18 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
     headers = _igdb_headers(provider)
     collection_ids = _ids_from_expanded(detail.get("collections"))
     franchise_ids = _ids_from_expanded(detail.get("franchises"))
-    relation_by_id: dict[int, str] = {}
-    for field, label in {
-        "dlcs": "DLC", "expansions": "확장팩", "standalone_expansions": "독립 확장팩",
-        "remakes": "리메이크", "remasters": "리마스터", "ports": "이식판", "bundles": "번들",
-    }.items():
+    relation_by_id: dict[int, RelationCode] = {}
+    for field, relation in IGDB_RELATION_FIELDS.items():
         for value in detail.get(field) or []:
             parsed = _int_or_none(value)
             if parsed is not None:
-                relation_by_id[parsed] = label
+                relation_by_id[parsed] = relation
     main_game = _int_or_none(detail.get("parent_game"))
     if main_game is not None:
-        relation_by_id[main_game] = "본편"
+        relation_by_id[main_game] = "PARENT_GAME"
     parent_id = _int_or_none(detail.get("version_parent")) or int(provider_id)
     if parent_id != int(provider_id):
-        relation_by_id[parent_id] = "원본"
+        relation_by_id[parent_id] = "VERSION_PARENT"
 
     with client(provider) as http:
         multi_queries = []
@@ -440,7 +443,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
             )
             response.raise_for_status()
             for query_result in response.json():
-                relation = "시리즈" if query_result.get("name") == "collections" else "프랜차이즈"
+                relation = "SERIES" if query_result.get("name") == "collections" else "FRANCHISE"
                 for group in query_result.get("result", []):
                     for game_id in group.get("games", []):
                         parsed = _int_or_none(game_id)
@@ -457,7 +460,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
             for game_id in version_group.get("games", []):
                 parsed = _int_or_none(game_id)
                 if parsed is not None:
-                    relation_by_id[parsed] = "에디션"
+                    relation_by_id[parsed] = "VERSION"
 
         relation_by_id.pop(int(provider_id), None)
         if not relation_by_id:
@@ -484,7 +487,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
                 "title": game.get("name") or "제목 없음",
                 "subtitle": str(game.get("version_title") or ""),
                 "original_title": None,
-                "relation": relation_by_id.get(game_id, "연관 작품"),
+                "relation": relation_by_id.get(game_id, "OTHER"),
                 "media_type": "game",
                 "poster_url": (
                     f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
@@ -499,7 +502,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
     return result
 
 
-def _tmdb_related(item: dict[str, Any], relation: str) -> dict[str, Any]:
+def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any]:
     release_date = str(item.get("release_date") or item.get("first_air_date") or "")
     media_type = str(item.get("media_type") or "movie")
     item_id = str(item.get("id") or "")
@@ -531,7 +534,7 @@ def _tmdb_recommendations(
     )
     response.raise_for_status()
     return [
-        _tmdb_related({**item, "media_type": media_type}, "추천")
+        _tmdb_related({**item, "media_type": media_type}, "RECOMMENDATION")
         for item in response.json().get("results", [])[:20]
         if isinstance(item, dict) and str(item.get("id")) != provider_id
     ]

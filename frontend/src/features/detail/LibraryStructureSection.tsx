@@ -11,7 +11,7 @@ import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
 import type { EpisodeWatch, LibraryItem, MediaStructure, StructureItem } from "../../types/library";
-import type { RelatedMedia } from "../../types/media";
+import type { LinkedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, episodeWatchTimestamp, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
@@ -35,7 +35,7 @@ export function LibraryStructureSection({
   fetching: boolean;
   item: LibraryItem;
   loading: boolean;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   onOpenSeason: (season: string) => void;
   preferences: UserPreferences;
   seasonDetail: boolean;

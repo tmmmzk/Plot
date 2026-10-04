@@ -8,7 +8,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem } from "../../types/library";
-import type { MediaMetadata, RelatedMedia } from "../../types/media";
+import type { LinkedMedia, MediaMetadata, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
@@ -248,7 +248,7 @@ export function RelatedMediaRail({
   provider,
   related
 }: {
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
   provider: string;
   related: RelatedMedia[];

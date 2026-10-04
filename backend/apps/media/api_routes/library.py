@@ -6,7 +6,6 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
-from ninja.security import django_auth
 
 import apps.providers.search as providers_search
 from apps.media.contract import catalog_auth
@@ -48,7 +47,7 @@ def library(request):
     return library_summary_payloads(request.user)
 
 
-@router.get("/library/structures", response=LibraryStructuresOut, auth=django_auth)
+@router.get("/library/structures", response=LibraryStructuresOut, auth=catalog_auth)
 def library_structures(request, entry_ids: str):
     try:
         requested_ids = list(dict.fromkeys(int(value) for value in entry_ids.split(",") if value.strip()))
@@ -120,7 +119,7 @@ def library_detail(request, entry_id: int):
     return entry_payload(entry, artwork)
 
 
-@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=django_auth)
+@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=catalog_auth)
 def library_structure(request, entry_id: int, group: str = ""):
     entry = get_object_or_404(
         TrackingEntry.objects.select_related("media"),

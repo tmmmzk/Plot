@@ -9,7 +9,7 @@ import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, 
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
 import type { LibraryItem } from "../../types/library";
-import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { LinkedMedia, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -43,7 +43,7 @@ export function DetailScreen({
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
-  const openRelated = (related: RelatedMedia, provider: string) =>
+  const openRelated = (related: LinkedMedia, provider: string) =>
     onOpenCatalog(relatedToSearchResult(related, provider));
   const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
     setEditingFocus(focus);

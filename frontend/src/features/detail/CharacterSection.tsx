@@ -10,7 +10,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, PerformanceCredit, PersonDetail, RelatedMedia } from "../../types/media";
+import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, LinkedMedia, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
@@ -25,7 +25,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
   credits: CatalogCredits;
   mediaProviderId: string;
   mediaType: string;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   const [selected, setSelected] = useState<CreditCard | null>(null);
@@ -59,7 +59,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
 function CharacterDetailDialog({ card, onClose, onOpenRelated, preferences }: {
   card: CreditCard;
   onClose: () => void;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   const ref = card.entity.ref;
@@ -91,7 +91,7 @@ function CharacterDetailContent({
   fallback: CreditEntity;
   performances: PerformanceCredit[];
   participationRole?: string;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   if (detail.entity_type === "person") {
@@ -112,7 +112,7 @@ function CharacterProfileContent({
   fallback: CreditEntity;
   performances: PerformanceCredit[];
   participationRole?: string;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   const characterFacts = [
@@ -188,7 +188,7 @@ function CharacterProfileContent({
                 appearance={appearance}
                 key={`${appearance.media_type}:${appearance.provider_id}`}
                 openExternally={preferences.related_link_behavior === "external"}
-                onOpen={() => onOpenRelated(appearanceToRelatedMedia(appearance), detail.provider_key)}
+                onOpen={() => onOpenRelated(appearanceToLinkedMedia(appearance), detail.provider_key)}
               />
             ))}
           </div>
@@ -215,7 +215,7 @@ function CastDetailContent({
   detail: PersonDetail;
   fallback: CreditEntity;
   performances: PerformanceCredit[];
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
 }) {
   const facts = [
@@ -263,7 +263,7 @@ function CastDetailContent({
                 appearance={appearance}
                 key={`${appearance.media_type}:${appearance.provider_id}`}
                 openExternally={preferences.related_link_behavior === "external"}
-                onOpen={() => onOpenRelated(appearanceToRelatedMedia(appearance), detail.provider_key)}
+                onOpen={() => onOpenRelated(appearanceToLinkedMedia(appearance), detail.provider_key)}
               />
             ))}
           </div>
@@ -311,13 +311,12 @@ function AppearanceCard({
   return <button onClick={onOpen} type="button">{content}</button>;
 }
 
-function appearanceToRelatedMedia(appearance: CharacterAppearance): RelatedMedia {
+function appearanceToLinkedMedia(appearance: CharacterAppearance): LinkedMedia {
   return {
     id: appearance.provider_id,
     title: appearance.title,
     subtitle: appearance.subtitle,
     original_title: appearance.original_title ?? null,
-    relation: appearance.participation_role || appearance.character_name || "",
     media_type: appearance.media_type,
     poster_url: appearance.image_url,
     external_url: appearance.external_url,

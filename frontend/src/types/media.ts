@@ -43,4 +43,7 @@ export type SearchProblem = { provider_key: string; provider_name: string; messa
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: DiscoverMediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
-export type RelatedMedia = { id: string; title: string; subtitle: string; relation: string; media_type: string; poster_url: string; external_url: string; release_year: number | null } & TitleFields;
+export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];
+export type RelatedMedia = { id: string; title: string; subtitle: string; relation: RelationCode; media_type: string; poster_url: string; external_url: string; release_year: number | null } & TitleFields;
+// A work another screen can open; only the related works list says how it relates.
+export type LinkedMedia = Omit<RelatedMedia, "relation">;

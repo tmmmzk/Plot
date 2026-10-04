@@ -1497,7 +1497,7 @@ class MediaApiTests(TestCase):
                     "id": "/works/OL3W",
                     "title": "Related Book",
                     "subtitle": "",
-                    "relation": "RELATED",
+                    "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",
                     "external_url": "https://example.com/related",

@@ -2650,6 +2650,35 @@
             "type": "string"
           },
           "relation": {
+            "enum": [
+              "ADAPTATION",
+              "ALTERNATIVE",
+              "CHARACTER",
+              "COMPILATION",
+              "CONTAINS",
+              "OTHER",
+              "PARENT",
+              "PREQUEL",
+              "SEQUEL",
+              "SIDE_STORY",
+              "SOURCE",
+              "SPIN_OFF",
+              "SUMMARY",
+              "RECOMMENDATION",
+              "COLLECTION",
+              "SERIES",
+              "FRANCHISE",
+              "VERSION",
+              "VERSION_PARENT",
+              "PARENT_GAME",
+              "DLC",
+              "EXPANSION",
+              "STANDALONE_EXPANSION",
+              "REMAKE",
+              "REMASTER",
+              "PORT",
+              "BUNDLE"
+            ],
             "title": "Relation",
             "type": "string"
           },
@@ -3497,7 +3526,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1"
+    "version": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1"
   },
   "openapi": "3.1.0",
   "paths": {}

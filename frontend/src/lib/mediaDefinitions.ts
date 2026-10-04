@@ -1,5 +1,5 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { CatalogContributors, DiscoverMediaType, MediaMetadata, MediaType, RelatedMedia, SearchResult } from "../types/media";
+import type { CatalogContributors, DiscoverMediaType, LinkedMedia, MediaMetadata, MediaType, RelationCode, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -51,11 +51,14 @@ export function getPublicationTotal(mediaType: string, metadata: MediaMetadata):
 export function getStatusLabel(status: string) { return statusLabels[status as TrackingStatus] ?? status; }
 export function getStatusIcon(status: string) { return { planned: faBookmark, in_progress: faPlay, completed: faCheck, paused: faPause, dropped: faXmark }[status] ?? faCircleQuestion; }
 export function getHomeSectionLabel(key: HomeSectionKey) { return homeSectionOptions.find((option) => option.key === key)?.label ?? key; }
-export function getRelationLabel(relation: string) {
-  const labels: Record<string, string> = { ADAPTATION: "각색", ALTERNATIVE: "대체 버전", CHARACTER: "캐릭터", COMPILATION: "합본", CONTAINS: "수록", FRANCHISE: "프랜차이즈", OTHER: "연관 작품", PARENT: "상위 작품", PREQUEL: "이전 작품", SEQUEL: "후속 작품", SIDE_STORY: "외전", SOURCE: "원작", SPIN_OFF: "스핀오프", SUMMARY: "요약판" };
-  return labels[relation] ?? relation.replace(/_/g, " ");
-}
+const relationLabels: Record<RelationCode, string> = {
+  ADAPTATION: "각색", ALTERNATIVE: "대체 버전", CHARACTER: "캐릭터", COMPILATION: "합본", CONTAINS: "수록", OTHER: "연관 작품", PARENT: "상위 작품",
+  PREQUEL: "이전 작품", SEQUEL: "후속 작품", SIDE_STORY: "외전", SOURCE: "원작", SPIN_OFF: "스핀오프", SUMMARY: "요약판", RECOMMENDATION: "추천",
+  COLLECTION: "컬렉션", SERIES: "시리즈", FRANCHISE: "프랜차이즈", VERSION: "에디션", VERSION_PARENT: "원본", PARENT_GAME: "본편", DLC: "DLC",
+  EXPANSION: "확장팩", STANDALONE_EXPANSION: "독립 확장팩", REMAKE: "리메이크", REMASTER: "리마스터", PORT: "이식판", BUNDLE: "번들"
+};
+export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
-export function relatedToSearchResult(related: RelatedMedia, provider: string): SearchResult {
+export function relatedToSearchResult(related: LinkedMedia, provider: string): SearchResult {
   return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, raw: {}, metadata: emptyMediaMetadata };
 }
