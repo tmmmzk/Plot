@@ -48,5 +48,5 @@ def convert_relations(convert):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("media", "0043_unfetchable_books")]
+    dependencies = [("media", "0042_backfill_screen_game")]
     operations = [migrations.RunPython(convert_relations(_to_code), convert_relations(_to_words))]

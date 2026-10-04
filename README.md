@@ -194,7 +194,7 @@ docker compose start
 
 사람·회사 역할(`contributors-1`)과 영상·게임 상세(`screen-1`, `game-1`)는 backend 시작 시 `0041`·`0042` 데이터 마이그레이션으로 기존 작품을 외부 조회 없이 이행합니다. 이 마이그레이션은 해당 도메인이 만드는 요약 컬럼(runtime·language)과 필터 값(creator·studio·publisher·platform·language)만 바꾸고 기록과 작품 수정 시각은 보존합니다. API 입력·응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다. 이행 결과는 `python manage.py backfill_contributors --dry-run`, `python manage.py backfill_screen_game --dry-run`이 모두 `current`인지로 확인합니다. [사람·회사 역할과 영상·게임 상세 계획](docs/plans/contributors-details-implementation-plan.md)에서 규칙과 검증 결과를 확인할 수 있습니다.
 
-연관 작품 관계 코드(`relations-1`)는 backend 시작 시 `0044` 데이터 마이그레이션이 저장된 작품 구성의 관계 문구를 코드로 바꿉니다. 앞선 `0043`은 ISBN 없이 추가된 Kakao·국립중앙도서관 도서의 출판 정보 대기 표시를 지웁니다. 이런 도서는 제공처 상세 조회가 ISBN만 받으므로 더 이상 자동 갱신·새로고침하지 않으며, worker가 시작할 때 다시 계산하는 요약 정보에서 갱신 예정 시각도 사라집니다. API 응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다.
+연관 작품 관계 코드(`relations-1`)는 backend 시작 시 `0043` 데이터 마이그레이션이 저장된 작품 구성의 관계 문구를 코드로 바꿉니다. ISBN 없이 추가된 Kakao·국립중앙도서관 도서는 제공처 상세 조회가 ISBN만 받으므로 더 이상 자동 갱신·새로고침하지 않으며, worker가 시작할 때 다시 계산하는 요약 정보에서 갱신 예정 시각도 사라집니다. API 응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다.
 
 PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 

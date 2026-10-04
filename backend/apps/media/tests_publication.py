@@ -223,9 +223,6 @@ class PublicationPolicyTests(SimpleTestCase):
         # A book the detail lookup cannot take never gets those facts, so it does not wait for them.
         _, metadata, _ = migrate_publication("kakao-books", "book", "절판된 책", None, {"normalized": {"release_date": ""}})
         self.assertNotIn("publication_pending", metadata)
-        # Nor when a backup made before that rule still says it waits.
-        _, restored, status = migrate_publication("kakao-books", "book", "절판된 책", None, {**metadata, "publication_pending": True})
-        self.assertEqual((status, restored), ("current", metadata))
 
     def test_legacy_zero_quantities_and_explicit_source_clears_are_preserved(self):
         normalized = {"page_count": 0, "chapter_count": 0, "volume_count": 0, "release_date": "1999"}
