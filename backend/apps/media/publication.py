@@ -165,6 +165,10 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
         raise ValueError("Invalid publication enrichment state")
     if metadata.get("contract_versions", {}).get("publication") == PUBLICATION_VERSION:
         stored_publication(metadata)
+        if metadata.get("publication_pending") and not _waits_for_details(provider, provider_id, None):
+            # A backup made before 0043 still marks such a book as waiting. The stored works were
+            # cleared by that migration, so the contract stays current.
+            metadata = {key: value for key, value in metadata.items() if key != "publication_pending"}
         return release_year, metadata, "current"
     if media_type not in PUBLICATION_TYPES:
         return release_year, set_publication(metadata, None), "converted"
