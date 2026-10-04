@@ -262,10 +262,11 @@ def fetch_provider_detail(
     if not provider or not provider.enabled or "details" not in provider.capabilities:
         return {}
     # Bump when an adapter changes what its details carry, so cached copies are fetched again
-    # (v5: Open Library author names, IGDB empty company lists; v6: IGDB empty platforms, version and times).
+    # (v5: Open Library author names, IGDB empty company lists; v6: IGDB empty platforms, version and times;
+    # v7: IGDB release date precision and the rest of its empty fields).
     key = cache_key(
         "provider-detail",
-        "v6",
+        "v7",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,

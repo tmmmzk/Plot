@@ -5,8 +5,8 @@ from apps.media.management.backfill import DomainBackfillCommand
 
 
 class Command(DomainBackfillCommand):
-    help = "Convert legacy runtime, language and game fields to screen and game facts. Defaults to dry-run."
-    label = "screen and game facts"
+    help = "Convert legacy overview, screen and game fields to their facts. Defaults to dry-run."
+    label = "overview, screen and game facts"
 
     def migrate(self, provider, media_type, metadata):
         return migrate_details(provider, media_type, metadata)

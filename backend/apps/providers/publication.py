@@ -141,6 +141,39 @@ def _languages(value: Any):
     return codes if codes or not value else MISSING
 
 
+# Provider status wording, upper-cased with spaces as underscores, to the release code.
+RELEASE_CODES = {
+    # AniList
+    "RELEASING": "ongoing", "FINISHED": "finished", "NOT_YET_RELEASED": "upcoming", "CANCELLED": "cancelled", "HIATUS": "hiatus",
+    # TMDB
+    "RETURNING_SERIES": "ongoing", "ENDED": "finished", "RELEASED": "finished", "CANCELED": "cancelled",
+    "IN_PRODUCTION": "upcoming", "POST_PRODUCTION": "upcoming", "PLANNED": "upcoming", "PILOT": "upcoming", "RUMORED": "upcoming",
+    # Jikan, kept by works saved from it
+    "CURRENTLY_AIRING": "ongoing", "AIRING": "ongoing", "FINISHED_AIRING": "finished", "NOT_YET_AIRED": "upcoming",
+}
+
+
+def release_status(value: Any):
+    """The release code and the provider's wording; None for no status, MISSING when not text."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return MISSING
+    text = value.strip()[:80]
+    if not text:
+        return None
+    return {"code": RELEASE_CODES.get(text.upper().replace(" ", "_").replace("-", "_")), "source_text": text}
+
+
+def provider_code(value: Any):
+    """A provider code such as a format; None for none, MISSING when not text."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return MISSING
+    return value.strip()[:40] or None
+
+
 def _put(target: dict, name: str, source: dict, key: str, convert=text):
     if key in source:
         value = convert(source[key])
@@ -282,6 +315,8 @@ def publication_patch(
         _put(patch, "last_published_at", raw, "endDate", publication_date)
         _put(patch, "chapters", raw, "chapters", lambda value: quantity(value, "chapter"))
         _put(patch, "volumes", raw, "volumes", lambda value: quantity(value, "volume"))
+        _put(patch, "status", raw, "status", release_status)
+        _put(patch, "work_format", raw, "format", provider_code)
         if patch and provider_id:
             patch["work_id"] = provider_id
     return patch

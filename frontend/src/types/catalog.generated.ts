@@ -70,6 +70,19 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /**
+         * BroadcastSeason
+         * @description The quarter an anime first aired in (AniList), not a TV season.
+         */
+        BroadcastSeason: {
+            /**
+             * Quarter
+             * @enum {string}
+             */
+            quarter: "WINTER" | "SPRING" | "SUMMER" | "FALL";
+            /** Year */
+            year: number | null;
+        };
         /** CatalogContributorsOut */
         CatalogContributorsOut: {
             companies: components["schemas"]["CompanyCollectionOut"];
@@ -138,6 +151,7 @@ export interface components {
             contributors: components["schemas"]["CatalogContributorsOut"];
             credits: components["schemas"]["CatalogCreditsOut"];
             game?: components["schemas"]["GameDetails"] | null;
+            overview?: components["schemas"]["OverviewDetails"] | null;
             publication?: components["schemas"]["Publication"] | null;
             screen?: components["schemas"]["ScreenDetails"] | null;
         };
@@ -291,10 +305,15 @@ export interface components {
         };
         /** GameDetails */
         GameDetails: {
+            /** Game Type */
+            game_type: string | null;
             /** Platforms */
             platforms: string[];
             /** Received */
-            received: ("platforms" | "version_title" | "time_to_beat")[];
+            received: ("platforms" | "version_title" | "time_to_beat" | "game_type" | "status" | "released_at")[];
+            released_at: components["schemas"]["PublicationDate"] | null;
+            /** Status */
+            status: string | null;
             time_to_beat: components["schemas"]["TimeToBeat"] | null;
             /** Version Title */
             version_title: string | null;
@@ -594,6 +613,23 @@ export interface components {
             /** Season Number */
             season_number: number | null;
         };
+        /**
+         * OverviewDetails
+         * @description Facts every kind of work can have.
+         */
+        OverviewDetails: {
+            /** Backdrop Url */
+            backdrop_url: string | null;
+            /** Description */
+            description: string | null;
+            /** Genres */
+            genres: string[];
+            rating: components["schemas"]["Rating"] | null;
+            /** Received */
+            received: ("description" | "genres" | "rating" | "source_material" | "backdrop_url")[];
+            /** Source Material */
+            source_material: string | null;
+        };
         /** PerformanceCollectionOut */
         PerformanceCollectionOut: {
             /**
@@ -696,9 +732,12 @@ export interface components {
             estimated_pages?: components["schemas"]["PublicationQuantity"] | null;
             first_published_at?: components["schemas"]["PublicationDate"] | null;
             last_published_at?: components["schemas"]["PublicationDate"] | null;
+            status?: components["schemas"]["ReleaseStatus"] | null;
             /** Subjects */
             subjects?: string[];
             volumes?: components["schemas"]["PublicationQuantity"] | null;
+            /** Work Format */
+            work_format?: string | null;
             /** Work Id */
             work_id?: string | null;
         };
@@ -764,6 +803,16 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** Rating */
+        Rating: {
+            /**
+             * Scale
+             * @enum {integer}
+             */
+            scale: 10 | 100;
+            /** Value */
+            value: number;
+        };
         /** RelatedMediaOut */
         RelatedMediaOut: {
             /** External Url */
@@ -788,6 +837,17 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * ReleaseStatus
+         * @description Where a work's release stands. The provider's own wording is kept; a wording no code covers has a
+         *     null code. Shared by screen works and serialized publications.
+         */
+        ReleaseStatus: {
+            /** Code */
+            code: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
+            /** Source Text */
+            source_text: string;
+        };
         /** Runtime */
         Runtime: {
             /**
@@ -805,11 +865,19 @@ export interface components {
         };
         /** ScreenDetails */
         ScreenDetails: {
+            broadcast_season: components["schemas"]["BroadcastSeason"] | null;
+            ended_at: components["schemas"]["PublicationDate"] | null;
+            /** Episode Count */
+            episode_count: number | null;
+            /** Format */
+            format: string | null;
             /** Original Language */
             original_language: string | null;
             /** Received */
-            received: ("runtime" | "original_language")[];
+            received: ("runtime" | "original_language" | "format" | "status" | "broadcast_season" | "episode_count" | "released_at" | "ended_at")[];
+            released_at: components["schemas"]["PublicationDate"] | null;
             runtime: components["schemas"]["Runtime"] | null;
+            status: components["schemas"]["ReleaseStatus"] | null;
         };
         /** SearchResultOut */
         SearchResultOut: {

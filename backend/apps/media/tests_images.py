@@ -679,7 +679,7 @@ class ImageApiPayloadTests(TestCase):
 
         media.refresh_from_db()
         self.assertEqual(media.poster_url, poster_source)
-        self.assertEqual(media.metadata["normalized"]["backdrop_url"], backdrop_source)
+        self.assertEqual(media.metadata["catalog"]["overview"]["backdrop_url"], backdrop_source)
         media.poster_url = "https://images.example.com/refreshed-poster.jpg"
         media.metadata = {"normalized": {"backdrop_url": "https://images.example.com/refreshed-backdrop.jpg"}}
         media.save(update_fields=["poster_url", "metadata", "updated_at"])

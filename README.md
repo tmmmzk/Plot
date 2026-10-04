@@ -196,6 +196,8 @@ docker compose start
 
 연관 작품 관계 코드(`relations-1`)는 backend 시작 시 `0043` 데이터 마이그레이션이 저장된 작품 구성의 관계 문구를 코드로 바꿉니다. ISBN 없이 추가된 Kakao·국립중앙도서관 도서는 제공처 상세 조회가 ISBN만 받으므로 더 이상 자동 갱신·새로고침하지 않으며, worker가 시작할 때 다시 계산하는 요약 정보에서 갱신 예정 시각도 사라집니다. API 응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다.
 
+작품 설명·장르·평점·원작과 영상·게임의 형식·상태·방영 분기·화수·날짜, 만화 연재 상태는 backend 시작 시 `0044` 데이터 마이그레이션이 저장된 원본에서 `catalog.overview`·`screen`·`game`·`publication`으로 옮기고 요약 컬럼·필터 값을 다시 계산합니다. 외부 조회는 하지 않으며 기록과 작품 수정 시각은 보존합니다. 이행 결과는 `python manage.py backfill_screen_game --dry-run`, `python manage.py backfill_publication --dry-run`이 모두 `current`인지로 확인합니다.
+
 PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 
 ## 캐시 정책

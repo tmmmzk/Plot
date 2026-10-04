@@ -104,6 +104,9 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             "summary",
             "storyline",
             "first_release_date",
+            "release_dates.date",
+            "release_dates.date_format",
+            "release_dates.human",
             "cover.image_id",
             "artworks.image_id",
             "screenshots.image_id",
@@ -155,7 +158,11 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
         return {}
     detail = results[0]
     # IGDB leaves out empty fields; these were requested, so an absent one means none.
-    for field, empty in (("involved_companies", []), ("platforms", []), ("version_title", None)):
+    for field, empty in (
+        ("involved_companies", []), ("platforms", []), ("version_title", None), ("summary", None), ("storyline", None),
+        ("genres", []), ("total_rating", None), ("rating", None), ("artworks", []), ("screenshots", []),
+        ("game_type", None), ("game_status", None), ("first_release_date", None), ("release_dates", []),
+    ):
         detail.setdefault(field, empty)
     if isinstance(time_results, list) and time_results and isinstance(time_results[0], dict):
         detail["_time_to_beat"] = time_results[0]

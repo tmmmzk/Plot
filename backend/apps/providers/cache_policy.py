@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
@@ -45,6 +46,20 @@ def _date(value: Any) -> date | None:
         return None
 
 
+def _release_date(value: Any) -> date | None:
+    """A day, or the last day of a year or month given alone (IGDB dates a year-only release that way)."""
+    text = str(value or "").strip()
+    try:
+        if len(text) == 4:
+            return date(int(text), 12, 31)
+        if len(text) == 7:
+            year, month = int(text[:4]), int(text[5:])
+            return date(year, month, calendar.monthrange(year, month)[1])
+    except ValueError:
+        return None
+    return _date(text)
+
+
 def classify_media_state(provider_key: str, media_type: str, payload: dict[str, Any] | None) -> CacheState:
     payload = payload or {}
     status = _status(payload.get("status") or payload.get("media_status"))
@@ -53,7 +68,7 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
     if status in ACTIVE_STATUSES:
         return "active"
     if status in STABLE_STATUSES:
-        ended = _date(payload.get("end_date") or payload.get("last_air_date") or payload.get("release_date") or payload.get("first_air_date"))
+        ended = _release_date(payload.get("end_date") or payload.get("last_air_date") or payload.get("release_date") or payload.get("first_air_date"))
         return "active" if ended and date.today() - ended <= RECENT_END else "stable"
     if media_type in STATIC_MEDIA_TYPES or provider_key in {
         "kakao-books",
@@ -64,7 +79,7 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
         return "static"
 
     release_value = payload.get("release_date") or payload.get("first_air_date")
-    release_date = _date(release_value)
+    release_date = _release_date(release_value)
     if release_date and release_date > date.today():
         return "upcoming"
     if media_type == "movie" and release_date and release_date <= date.today():
@@ -77,6 +92,9 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
                 return "upcoming" if released > date.today() else "stable"
             except (TypeError, ValueError, OSError):
                 pass
+        # Stored facts carry the date instead of the provider's timestamp.
+        if release_date:
+            return "stable"
     return "active"
 
 

@@ -286,7 +286,10 @@ class CreditsPersistenceTests(TestCase):
             self.assertEqual((MediaItem.objects.count(), TrackingEntry.objects.count()), before)
 
     def test_backfill_dry_run_apply_and_resume_preserve_records_and_do_not_generate_events(self):
-        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": tv_raw()})
+        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400")
+        # Saving converts stored metadata, so the old form is written past save() as a row from before.
+        MediaItem._base_manager.filter(pk=legacy.pk).update(metadata={"raw": tv_raw()})
+        legacy.refresh_from_db()
         legacy_entry = TrackingEntry.objects.create(user=self.other, media=legacy, progress=3, total=12, repeats=7, playthrough=2, notes="Keep")
         old_stamp = legacy.updated_at
         out = io.StringIO()

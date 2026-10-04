@@ -21,10 +21,8 @@ from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.locking import lock_tracking_entry
-from apps.media.metadata import (
-    metadata_from_media,
-    update_media_from_detail,
-)
+from apps.media.details import backdrop_source
+from apps.media.metadata import update_media_from_detail
 from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from apps.media.serializers import (
     entry_payload,
@@ -223,9 +221,9 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
         sync_entry_total(entry)
         create_initial_tv_season(entry, payload, initial_tv_groups)
         poster_source = media.poster_url
-        backdrop_source = str(metadata_from_media(media).get("backdrop_url") or "")
+        backdrop = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
         transaction.on_commit(
-            lambda media_id=media.id, poster=poster_source, backdrop=backdrop_source: promote_media_images(
+            lambda media_id=media.id, poster=poster_source, backdrop=backdrop: promote_media_images(
                 media_id,
                 poster,
                 backdrop,
