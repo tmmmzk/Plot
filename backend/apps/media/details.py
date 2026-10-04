@@ -5,7 +5,8 @@ import math
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.detail_types import GameDetails, ScreenDetails
-from apps.providers.details import DETAILS_VERSION, GAME_TYPES, SCREEN_TYPES, merge_details, public_details
+from apps.providers.detail_types import MAX_RUNTIME_MINUTES
+from apps.providers.details import DETAILS_VERSION, GAME_TYPES, SCREEN_TYPES, apply_fields, merge_details, public_details
 from apps.providers.normalization import first_float, first_int, language_code, string_list
 
 DOMAINS = ("screen", "game")
@@ -67,7 +68,7 @@ def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -
     if (provider, media_type) in SCREEN_TYPES:
         screen = {"received": [], "runtime": None, "original_language": None}
         minutes = first_int(normalized.get("duration_minutes"))
-        if minutes and minutes <= 10_000:
+        if minutes and minutes <= MAX_RUNTIME_MINUTES:
             film = media_type == "movie" or (raw.get("format") or normalized.get("media_format")) == "MOVIE"
             screen["runtime"] = {"minutes": minutes, "scope": "work" if film else "episode", "basis": "legacy"}
             screen["received"].append("runtime")
@@ -100,23 +101,11 @@ def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -
 
 def _valid_fields(value: dict) -> dict:
     """Drop an old field that fails its contract (NaN hours, out-of-range minutes) instead of failing the migration."""
-    result = {}
-    for domain, model in (("screen", ScreenDetails), ("game", GameDetails)):
-        current = value[domain]
-        if current is None:
-            result[domain] = None
-            continue
-        empty = {field: [] if field == "platforms" else None for field in model.model_fields if field != "received"}
-        kept = {"received": [], **empty}
-        for field in current["received"]:
-            candidate = {**kept, field: current[field], "received": [*kept["received"], field]}
-            try:
-                model.model_validate(candidate)
-            except ValueError:
-                continue
-            kept = candidate
-        result[domain] = kept
-    return result
+    return {
+        domain: apply_fields(model, None, {field: value[domain][field] for field in value[domain]["received"]})
+        if value[domain] is not None else None
+        for domain, model in (("screen", ScreenDetails), ("game", GameDetails))
+    }
 
 
 def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:

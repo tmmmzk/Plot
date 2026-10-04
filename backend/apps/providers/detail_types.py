@@ -10,8 +10,11 @@ class DetailValue(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+MAX_RUNTIME_MINUTES = 10_000
+
+
 class Runtime(DetailValue):
-    minutes: int = Field(ge=1, le=10_000)
+    minutes: int = Field(ge=1, le=MAX_RUNTIME_MINUTES)
     scope: Literal["work", "episode"]
     # sample: one episode's runtime; average: a season's episodes; legacy: moved from old metadata.
     basis: Literal["reported", "sample", "average", "legacy"]

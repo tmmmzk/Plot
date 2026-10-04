@@ -14,6 +14,7 @@ from apps.providers.http_client import client
 from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
+from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import anilist_payload
 from .cache_policy import structure_cache_ttl
 from .models import ProviderConfig
@@ -199,7 +200,7 @@ def fetch_tmdb_structure(
             )
 
         episode_dates = sorted(str(item.get("release_date")) for item in items if item.get("release_date"))
-        episode_runtimes = [item["duration_minutes"] for item in items if 0 < (item.get("duration_minutes") or 0) <= 10_000]
+        episode_runtimes = [item["duration_minutes"] for item in items if 0 < (item.get("duration_minutes") or 0) <= MAX_RUNTIME_MINUTES]
         expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
         today = date.today().isoformat()
         known_released = [value for value in episode_dates if value <= today]

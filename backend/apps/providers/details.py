@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .detail_types import GameDetails, ScreenDetails
+from .detail_types import MAX_RUNTIME_MINUTES, GameDetails, ScreenDetails
 from .normalization import TMDB_LANGUAGES, language_code, string_list
 
 DETAILS_VERSION = 1
@@ -20,7 +20,7 @@ def _minutes(value: Any):
     """Positive minutes, None for an unknown runtime (providers send 0 or null), MISSING when invalid."""
     if value is None or value == 0:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= 10_000:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_RUNTIME_MINUTES:
         return MISSING
     return value
 
@@ -110,11 +110,18 @@ def game_patch(raw: dict) -> dict:
     return patch
 
 
-def _merge(model, stored: dict | None, patch: dict) -> dict:
-    empty = {field: [] if field == "platforms" else None for field in model.model_fields if field != "received"}
-    current = stored or {"received": [], **empty}
-    received = list(dict.fromkeys([*current["received"], *patch]))
-    return model.model_validate({**current, **patch, "received": received}).model_dump()
+def apply_fields(model, current: dict | None, patch: dict, *, provider: str = "") -> dict:
+    """Merge field by field; a field that fails its contract is skipped and keeps the current value."""
+    if current is None:
+        empty = {field: [] if field == "platforms" else None for field in model.model_fields if field != "received"}
+        current = model.model_validate({"received": [], **empty}).model_dump()
+    for field, value in patch.items():
+        received = list(dict.fromkeys([*current["received"], field]))
+        try:
+            current = model.model_validate({**current, field: value, "received": received}).model_dump()
+        except ValidationError:
+            logger.warning("Details rejected: provider=%s field=%s", provider, field)
+    return current
 
 
 def merge_details(provider: str, media_type: str, stored: dict | None, raw: dict) -> dict:
@@ -125,18 +132,8 @@ def merge_details(provider: str, media_type: str, stored: dict | None, raw: dict
         ("screen", SCREEN_TYPES, ScreenDetails, lambda: screen_patch(provider, media_type, raw)),
         ("game", GAME_TYPES, GameDetails, lambda: game_patch(raw)),
     ):
-        if (provider, media_type) not in types:
-            continue
-        current = stored.get(domain)
-        accepted = {}
-        for field, value in patch().items():
-            try:
-                _merge(model, current, {field: value})
-            except ValidationError:
-                logger.warning("Details rejected: provider=%s field=%s", provider, field)
-                continue
-            accepted[field] = value
-        result[domain] = _merge(model, current, accepted) if accepted or current is None else current
+        if (provider, media_type) in types:
+            result[domain] = apply_fields(model, stored.get(domain), patch(), provider=provider)
     return result
 
 

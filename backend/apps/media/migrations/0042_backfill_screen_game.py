@@ -2,6 +2,7 @@ from django.db import migrations
 
 from apps.media.details import migrate_details, restore_details
 from apps.media.media_summary import derived_values
+from apps.providers.detail_types import MAX_RUNTIME_MINUTES
 
 # Normal reads only use metadata.catalog.screen and catalog.game. Both directions touch only what these
 # facts derive: the runtime and language columns and the platform and language filters. Rolling back
@@ -47,7 +48,7 @@ def _to_runtime(group) -> bool:
     if "runtime" in group or "duration_minutes" not in group:
         return False
     minutes = group.pop("duration_minutes")
-    valid = isinstance(minutes, int) and not isinstance(minutes, bool) and 0 < minutes <= 10_000
+    valid = isinstance(minutes, int) and not isinstance(minutes, bool) and 0 < minutes <= MAX_RUNTIME_MINUTES
     group["runtime"] = {"minutes": minutes, "scope": "episode", "basis": "average"} if valid else None
     return True
 
