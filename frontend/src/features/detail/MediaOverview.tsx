@@ -195,12 +195,14 @@ function MediaGalleryDialog({
 }
 
 
+// Hours to a tenth; a time that rounds to zero is not worth a card.
+const secondsToHours = (seconds: number | null) => seconds === null || seconds < 180 ? null : Math.round(seconds / 360) / 10;
+
 export function hasGameTimeToBeat(metadata: MediaMetadata) {
   const times = metadata.catalog.game?.time_to_beat;
-  return !!times && [times.hastily_seconds, times.normally_seconds, times.completely_seconds].some((value) => value !== null);
+  return !!times && [times.hastily_seconds, times.normally_seconds, times.completely_seconds].some((value) => secondsToHours(value) !== null);
 }
 
-const secondsToHours = (seconds: number | null) => seconds === null ? null : Math.round(seconds / 360) / 10;
 
 export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
   const times = metadata.catalog.game?.time_to_beat;

@@ -126,6 +126,7 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         game = restore_details("igdb", "game", ingest_details({}, "igdb", "game", GAME))
         self.assertEqual(game["normalized"]["time_to_beat_normally_hours"], 15.0)
         self.assertEqual(game["normalized"]["edition_title"], "Deluxe Edition")
+        self.assertEqual(restore_details("tmdb", "tv", {**metadata, "normalized": None})["normalized"], {"duration_minutes": 56, "language": "ko"})
         jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24}})
         self.assertEqual(jikan["normalized"], {"duration_minutes": 24})
         self.assertEqual(derived_values("jikan", "anime", jikan)[0]["duration_minutes"], 24)

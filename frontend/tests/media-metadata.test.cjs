@@ -142,6 +142,7 @@ test('the play time section shows only when a time is known', () => {
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: null, completely_seconds: null, sample_count: 4, basis: 'reported' })), false);
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: 3600, completely_seconds: null, sample_count: 4, basis: 'reported' })), true);
   assert.equal(hasGameTimeToBeat(withTimes(null)), false);
+  assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: 60, normally_seconds: null, completely_seconds: null, sample_count: 1, basis: 'reported' })), false);
 });
 
 test('screen and game facts merge only the fields a response confirmed', () => {
