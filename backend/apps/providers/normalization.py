@@ -91,13 +91,6 @@ def first_float(*values: Any) -> float | None:
     return None
 
 
-def seconds_to_hours(value: Any) -> float | None:
-    seconds = first_float(value)
-    if seconds is None:
-        return None
-    return round(seconds / 3600, 1)
-
-
 def string_list(value: Any, *, limit: int = 30) -> list[str]:
     if isinstance(value, str):
         value = [value]
@@ -355,15 +348,10 @@ def normalize_metadata(
         "chapter_count": first_int(metadata.get("chapter_count")),
         "volume_count": first_int(metadata.get("volume_count")),
         "page_count": first_int(metadata.get("page_count")),
-        "time_to_beat_hastily_hours": first_float(metadata.get("time_to_beat_hastily_hours")),
-        "time_to_beat_normally_hours": first_float(metadata.get("time_to_beat_normally_hours")),
-        "time_to_beat_completely_hours": first_float(metadata.get("time_to_beat_completely_hours")),
-        "time_to_beat_count": first_int(metadata.get("time_to_beat_count")),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
     normalized.update(classify(provider_key, media_type, raw))
     normalized["score_scale"] = 100 if provider_key in {"anilist", "igdb"} else 10
-    normalized["edition_title"] = str(metadata.get("edition_title") or "")
 
     if provider_key == "anilist":
         normalized.update(
@@ -374,7 +362,6 @@ def normalize_metadata(
             media_status=str(raw.get("status") or normalized["media_status"]),
             source=str(raw.get("source") or normalized["source"]),
             average_score=first_float(raw.get("averageScore"), raw.get("meanScore"), normalized["average_score"]),
-            duration_minutes=first_int(raw.get("duration"), normalized["duration_minutes"]),
             season=str(raw.get("season") or normalized["season"]),
             season_year=first_int(raw.get("seasonYear"), normalized["season_year"]),
             episode_count=first_int(raw.get("episodes"), normalized["episode_count"]),
@@ -385,7 +372,6 @@ def normalize_metadata(
                 end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
             )
     elif provider_key == "tmdb":
-        runtime_values = raw.get("episode_run_time") if isinstance(raw.get("episode_run_time"), list) else []
         normalized.update(
             description=clean_text(raw.get("overview")) or normalized["description"],
             backdrop_url=tmdb_image_url(raw.get("backdrop_path")) or normalized["backdrop_url"],
@@ -393,11 +379,9 @@ def normalize_metadata(
             media_format="MOVIE" if media_type == "movie" else "TV",
             media_status=str(raw.get("status") or normalized["media_status"]),
             average_score=first_float(raw.get("vote_average"), normalized["average_score"]),
-            duration_minutes=first_int(raw.get("runtime"), runtime_values[0] if runtime_values else None, normalized["duration_minutes"]),
             release_date=fuzzy_date(raw.get("release_date") or raw.get("first_air_date")) or normalized["release_date"],
             end_date=fuzzy_date(raw.get("last_air_date")) or normalized["end_date"],
             episode_count=first_int(raw.get("number_of_episodes"), normalized["episode_count"]),
-            language=language_code(raw.get("original_language"), TMDB_LANGUAGES) or normalized["language"],
         )
     elif provider_key == "open-library":
         work = raw.get("_work") if isinstance(raw.get("_work"), dict) else raw
@@ -423,7 +407,6 @@ def normalize_metadata(
             description=clean_text(raw.get("description")) or normalized["description"],
         )
     elif provider_key == "igdb":
-        time_to_beat = raw.get("_time_to_beat") if isinstance(raw.get("_time_to_beat"), dict) else {}
         artwork = next(iter(raw.get("artworks") or raw.get("screenshots") or []), {})
         normalized.update(
             description=clean_text(raw.get("summary") or raw.get("storyline")) or normalized["description"],
@@ -433,11 +416,6 @@ def normalize_metadata(
             media_status=str((raw.get("game_status") or {}).get("status") if isinstance(raw.get("game_status"), dict) else raw.get("game_status") or normalized["media_status"]),
             average_score=first_float(raw.get("total_rating"), raw.get("rating"), normalized["average_score"]),
             release_date=fuzzy_date(raw.get("release_date_text")) or normalized["release_date"],
-            platforms=string_list(raw.get("platforms")) or normalized["platforms"],
-            time_to_beat_hastily_hours=seconds_to_hours(time_to_beat.get("hastily")) or normalized["time_to_beat_hastily_hours"],
-            time_to_beat_normally_hours=seconds_to_hours(time_to_beat.get("normally")) or normalized["time_to_beat_normally_hours"],
-            time_to_beat_completely_hours=seconds_to_hours(time_to_beat.get("completely")) or normalized["time_to_beat_completely_hours"],
-            time_to_beat_count=first_int(time_to_beat.get("count"), normalized["time_to_beat_count"]),
         )
     else:
         normalized.update(
@@ -445,14 +423,14 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
         )
 
-    if provider_key == "igdb":
-        normalized["edition_title"] = str(raw.get("version_title") or "")
     if include_credits:
         from apps.providers.contributors import response_contributors
         from apps.providers.credits import response_credits
+        from apps.providers.details import response_details
         normalized["catalog"] = {
             "credits": response_credits(provider_key, media_type, raw),
             "contributors": response_contributors(provider_key, media_type, raw),
+            **response_details(provider_key, media_type, raw),
         }
     from apps.providers.publication import PUBLICATION_FIELDS, PUBLICATION_TYPES, publication_projection, response_publication
     if media_type in PUBLICATION_TYPES:

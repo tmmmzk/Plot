@@ -163,6 +163,7 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
     def test_rollback_translates_the_current_contributors(self):
         metadata = ingest_contributors({}, "tmdb", "movie", FIXTURE[0]["raw"])
         restored = restore_contributors("tmdb", "movie", metadata)
+        self.assertEqual(restore_contributors("tmdb", "movie", {**metadata, "normalized": None}), restored)
         # The previous release listed film directors only.
         self.assertEqual(restored, {"normalized": {"creators": ["Director One"], "studios": ["Studio Films"]}})
         game = restore_contributors("igdb", "game", ingest_contributors({}, "igdb", "game", FIXTURE[3]["raw"]))

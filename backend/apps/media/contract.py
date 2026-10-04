@@ -2,12 +2,12 @@
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-1,titles-1,publication-1,tracking-1,contributors-1"
+CATALOG_CONTRACT = "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1"
 
 
 def validate_contract_versions(metadata: dict) -> None:
     versions = metadata.get("contract_versions", {})
-    supported = {"credits": 1, "titles": 1, "publication": 1, "contributors": 1}
+    supported = {"credits": 1, "titles": 1, "publication": 1, "contributors": 1, "screen": 1, "game": 1}
     if not isinstance(versions, dict) or any(
         key not in supported or type(value) is not int or value != supported[key]
         for key, value in versions.items()

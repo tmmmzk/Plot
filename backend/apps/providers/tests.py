@@ -191,7 +191,7 @@ class ProviderNormalizationTests(SimpleTestCase):
             },
         )
         self.assertEqual(normalized["episode_count"], 18)
-        self.assertEqual(normalized["duration_minutes"], 52)
+        self.assertEqual(normalized["catalog"]["screen"]["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         self.assertEqual(creator_names(normalized), ["Creator"])
         credit = normalized["catalog"]["credits"]["performances"]["items"][0]
         self.assertEqual(credit["character_name"], "Lead")
@@ -202,7 +202,7 @@ class ProviderNormalizationTests(SimpleTestCase):
 
     def test_languages_share_one_code_across_providers(self):
         def tmdb(code):
-            return normalize_metadata("tmdb", "movie", {"original_language": code})["language"]
+            return normalize_metadata("tmdb", "movie", {"original_language": code})["catalog"]["screen"]["original_language"] or ""
 
         def open_library(code):
             return normalize_metadata("open-library", "book", {"_edition": {"languages": [{"key": f"/languages/{code}"}]}})["language"]
@@ -221,7 +221,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(open_library("bih"), "bih")
         # Old publication fields are converted explicitly by migration, not on normal reads.
         self.assertEqual(normalize_metadata("open-library", "book", {}, {"language": "jpn"})["language"], "")
-        self.assertEqual(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["language"], "")
+        self.assertIsNone(normalize_metadata("tmdb", "movie", {}, {"language": "xx"})["catalog"]["screen"]["original_language"])
 
     def test_open_library_ignores_the_publishers_of_every_edition(self):
         search_result = {"author_name": ["Author"], "publisher": ["Penguin", "Gallimard", "Mondadori"]}
@@ -464,14 +464,11 @@ class ProviderNormalizationTests(SimpleTestCase):
                 ],
             },
         )
-        self.assertEqual(normalized["platforms"], ["PC"])
+        self.assertEqual(normalized["catalog"]["game"]["platforms"], ["PC"])
         self.assertEqual(company_names(normalized, "developer"), ["Developer"])
         self.assertEqual(company_names(normalized, "publisher"), ["Publisher"])
         self.assertEqual(normalized["progress_unit"], "hour")
-        self.assertEqual(normalized["time_to_beat_hastily_hours"], 10.0)
-        self.assertEqual(normalized["time_to_beat_normally_hours"], 15.0)
-        self.assertEqual(normalized["time_to_beat_completely_hours"], 20.0)
-        self.assertEqual(normalized["time_to_beat_count"], 120)
+        self.assertEqual(normalized["catalog"]["game"]["time_to_beat"], {"hastily_seconds": 36_000, "normally_seconds": 54_000, "completely_seconds": 72_000, "sample_count": 120, "basis": "reported"})
         self.assertIn("art", normalized["backdrop_url"])
 
 
@@ -1466,7 +1463,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
         self.assertEqual(selected["average_score"], 8.4)
-        self.assertEqual(selected["duration_minutes"], 52)
+        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
         self.assertEqual(selected["media_status"], "RELEASING")
 
     @patch("apps.providers.structure.client")

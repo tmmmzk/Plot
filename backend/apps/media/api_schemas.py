@@ -4,6 +4,7 @@ from typing import Any, Literal
 from ninja import Schema
 
 from apps.providers.credit_types import CatalogOut, EntityRef
+from apps.providers.detail_types import Runtime
 from apps.providers.publication_types import PublicationDate
 from .tracking_schemas import LibraryCategory
 
@@ -89,7 +90,6 @@ class SeasonTrackingScopeOut(Schema):
 
 
 class LibraryItemOut(Schema):
-    edition_title: str = ""
     classification: LibraryClassificationOut
     tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
     score_scale: int = 10
@@ -134,19 +134,14 @@ class LibraryItemOut(Schema):
     media_status: str
     source: str
     average_score: float | None
+    # The summary runtime the library list and stats also read.
     duration_minutes: int | None
     season: str
     season_year: int | None
     catalog: CatalogOut
     release_date: str
     end_date: str
-    platforms: list[str]
-    language: str
     episode_count: int | None
-    time_to_beat_hastily_hours: float | None
-    time_to_beat_normally_hours: float | None
-    time_to_beat_completely_hours: float | None
-    time_to_beat_count: int | None
     next_release: NextReleaseOut | None
     progress_unit: str
     synced_season_count: int = 0
@@ -235,23 +230,15 @@ class CatalogMetadataOut(Schema):
     media_status: str
     source: str
     average_score: float | None
-    duration_minutes: int | None
     season: str
     season_year: int | None
     release_date: str
     end_date: str
-    platforms: list[str]
-    language: str
     episode_count: int | None
-    time_to_beat_hastily_hours: float | None
-    time_to_beat_normally_hours: float | None
-    time_to_beat_completely_hours: float | None
-    time_to_beat_count: int | None
     progress_unit: str
     library_category: str
     classification_basis: str
     score_scale: int
-    edition_title: str = ""
 
 
 class MediaListItemOut(Schema):
@@ -363,7 +350,8 @@ class StructureGroupOut(Schema):
     end_date: str = ""
     media_status: str = ""
     average_score: float | None = None
-    duration_minutes: int | None = None
+    # A season's average episode runtime.
+    runtime: Runtime | None = None
 
 
 class StructureItemOut(Schema):

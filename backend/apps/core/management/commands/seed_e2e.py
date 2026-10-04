@@ -90,7 +90,7 @@ def season_structures(episode_counts: list[int]) -> dict[str, dict]:
         {
             "id": str(number), "title": f"시즌 {number}", "number": number, "item_count": count,
             "release_date": aired, "poster_url": "", "description": "", "end_date": aired,
-            "media_status": "FINISHED", "average_score": None, "duration_minutes": None,
+            "media_status": "FINISHED", "average_score": None, "runtime": None,
         }
         for number, count in enumerate(episode_counts, start=1)
     ]

@@ -15,6 +15,7 @@ from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, de
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 from .contributors import ingest_contributors
+from .details import ingest_details, migrate_details
 from .publication import ingest_publication
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
@@ -27,12 +28,13 @@ def anilist_media(provider_id: str, **raw) -> MediaItem:
         primary_provider="anilist",
         primary_provider_id=provider_id,
         poster_url=f"https://images.example.com/posters/{provider_id}.jpg",
-        metadata={"raw": {
+        # Stored the way a fetched work is, with its runtime already in the screen facts.
+        metadata=migrate_details("anilist", "anime", {"raw": {
             "status": "RELEASING",
             "duration": 24,
             "startDate": {"year": 2024, "month": 4, "day": 5},
             **raw,
-        }},
+        }})[0],
     )
 
 
@@ -143,6 +145,7 @@ class MediaSummarySampleTests(SimpleTestCase):
                 expected = {**values, "detail_refresh_due_at": due}
                 _, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, release_year=None)
                 metadata = ingest_contributors(metadata, provider, media_type, raw)
+                metadata = ingest_details(metadata, provider, media_type, raw)
                 self.assertEqual(derived_values(provider, media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):
@@ -404,9 +407,10 @@ class MediaSummaryMigrationTests(TransactionTestCase):
             primary_provider_id="1429",
             metadata={"raw": {"genres": [{"id": 16, "name": "Sci-Fi & Fantasy"}], "status": "Ended", "episode_run_time": [24]}},
         ).id
+        # Later data migrations move runtimes into screen facts; existing rows have them after startup.
         executor = MigrationExecutor(connection)
-        executor.migrate([self.migrate_to])
-        self.apps = executor.loader.project_state([self.migrate_to]).apps
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        self.apps = executor.loader.project_state(executor.loader.graph.leaf_nodes()).apps
 
     def tearDown(self):
         executor = MigrationExecutor(connection)

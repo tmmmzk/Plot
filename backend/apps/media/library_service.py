@@ -9,6 +9,7 @@ from ninja.errors import HttpError
 
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
+from apps.media.details import ingest_details, migrate_details, set_details
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -139,8 +140,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     existing_metadata = media.metadata or {}
     next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     if not created:
-        # Convert a stored work's old names before normalized is rebuilt without them.
+        # Convert a stored work's old fields before normalized is rebuilt without them.
         existing_metadata, _ = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
+        existing_metadata, _ = migrate_details(payload.provider_key, payload.media_type, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
     existing_normalized = (
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
@@ -168,9 +170,11 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             if key in trusted_detail:
                 next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
         if created:
-            # The new work's raw is the client's, so contributors wait for server details.
+            # The new work's raw is the client's, so these facts wait for server details.
             next_metadata = set_contributors(next_metadata, None)
+            next_metadata = set_details(next_metadata, {})
         next_metadata = ingest_contributors(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
+        next_metadata = ingest_details(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
         # Keep the server's contributor fields in raw too, as credits do, so raw stays the fetched source.
         accepted = {key: trusted_detail[key] for key in CONTRIBUTOR_RAW_KEYS if key in (trusted_detail or {})}
         if accepted:
@@ -193,8 +197,6 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         )
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
-    if not next_metadata.get("contract_versions", {}).get("contributors"):
-        next_metadata = set_contributors(next_metadata, None)
     update_fields: list[str] = []
     if media.metadata != next_metadata:
         media.metadata = next_metadata

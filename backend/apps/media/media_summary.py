@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.media.contributors import contributors_payload
 from apps.media.credits import credits_payload
+from apps.media.details import details_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
@@ -117,10 +118,22 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     publication = stored_publication(stored)
     if media_type in PUBLICATION_TYPES:
         result.update(publication_projection(publication))
+    details = details_payload(provider_key, media_type, stored)
+    # Summary columns and filters read these keys from fetched facts. A field never fetched falls back to
+    # the old normalized value, which is empty once conversion moved the field, so only unconverted works
+    # get a value from it.
+    screen, game = details["screen"], details["game"]
+    if screen is not None and "runtime" in screen["received"]:
+        result["duration_minutes"] = (screen["runtime"] or {}).get("minutes")
+    if screen is not None and "original_language" in screen["received"]:
+        result["language"] = screen["original_language"] or ""
+    if game is not None and "platforms" in game["received"]:
+        result["platforms"] = game["platforms"]
     result["catalog"] = {
         "credits": credits_payload(provider_key, media_type, stored),
         "contributors": contributors_payload(provider_key, media_type, stored),
         "publication": publication,
+        **details,
     }
     return result
 

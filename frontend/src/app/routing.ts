@@ -36,19 +36,12 @@ const emptyMetadata: MediaMetadata = {
   media_status: "",
   source: "",
   average_score: null,
-  duration_minutes: null,
   season: "",
   season_year: null,
   catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } }, contributors: { people: { items: [], sources: {}, availability: "not_requested" }, companies: { items: [], sources: {}, availability: "not_requested" } } },
   release_date: "",
   end_date: "",
-  platforms: [],
-  language: "",
   episode_count: null,
-  time_to_beat_hastily_hours: null,
-  time_to_beat_normally_hours: null,
-  time_to_beat_completely_hours: null,
-  time_to_beat_count: null,
   progress_unit: "item"
 };
 

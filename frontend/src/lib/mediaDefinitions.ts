@@ -39,9 +39,8 @@ export function emptyContributors(availability: CatalogContributors["people"]["a
 }
 export const emptyMediaMetadata: MediaMetadata = {
   description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", average_score: null,
-  duration_minutes: null, season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } }, contributors: emptyContributors("not_requested") }, release_date: "", end_date: "",
-  platforms: [], language: "", episode_count: null,
-  time_to_beat_hastily_hours: null, time_to_beat_normally_hours: null, time_to_beat_completely_hours: null, time_to_beat_count: null, progress_unit: "item"
+  season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } }, contributors: emptyContributors("not_requested") }, release_date: "", end_date: "",
+  episode_count: null, progress_unit: "item"
 };
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
 export function getPublicationTotal(mediaType: string, metadata: MediaMetadata): number | null {

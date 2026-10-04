@@ -16,6 +16,7 @@ from apps.core.data_transfer_validation import validate_backup_document
 
 from .models import MediaItem, MediaList, ReleaseEvent, TrackingEntry
 from .contributors import ingest_contributors
+from .details import ingest_details
 from .publication import ingest_publication
 from .release_dates import date_only_fields
 from .smart_lists import (
@@ -462,6 +463,7 @@ class SmartListMediaConditionTests(TestCase):
     def add(self, provider, provider_id, media_type, raw):
         year, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, provider_id, release_year=None)
         metadata = ingest_contributors(metadata, provider, media_type, raw)
+        metadata = ingest_details(metadata, provider, media_type, raw)
         media = MediaItem.objects.create(
             media_type=media_type,
             title=f"{provider} title",

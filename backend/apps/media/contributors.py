@@ -157,7 +157,8 @@ def restore_contributors(provider: str, media_type: str, metadata: dict) -> dict
     """Translate the current contributors back to the old name lists, so later refreshes survive a rollback."""
     result = copy.deepcopy(metadata)
     if result.get("contract_versions", {}).get("contributors") == CONTRIBUTORS_VERSION:
-        result["normalized"] = {**result.get("normalized", {}), **previous_names(provider, media_type, result)}
+        normalized = result.get("normalized") if isinstance(result.get("normalized"), dict) else {}
+        result["normalized"] = {**normalized, **previous_names(provider, media_type, result)}
     result.get("catalog", {}).pop("contributors", None)
     result.get("contract_versions", {}).pop("contributors", None)
     for key in ("catalog", "contract_versions"):

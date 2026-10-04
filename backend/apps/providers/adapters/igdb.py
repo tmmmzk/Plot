@@ -83,6 +83,9 @@ def search_igdb(provider: ProviderConfig, query: str, *, page: int = 1) -> types
 
     results: list[ProviderSearchResult] = []
     for item in response.json():
+        # IGDB leaves out empty fields; these were requested, so an absent one means none.
+        item.setdefault("platforms", [])
+        item.setdefault("version_title", None)
         results.append(_igdb_result(provider, item))
     # IGDB search can return fewer than limit while later offsets still have hits.
     # Only an empty page establishes the end; the UI deduplicates overlapping IDs.
@@ -145,15 +148,19 @@ def fetch_igdb_detail(provider: ProviderConfig, provider_id: str) -> dict[str, A
             time_response.raise_for_status()
             time_results = time_response.json()
         except (httpx.HTTPError, ValueError):
-            time_results = []
+            # Unknown, unlike a successful empty answer: the stored times stay.
+            time_results = None
     results = response.json()
     if not results:
         return {}
     detail = results[0]
-    # IGDB leaves out empty fields; the request asked for companies, so an absent list means none.
-    detail.setdefault("involved_companies", [])
+    # IGDB leaves out empty fields; these were requested, so an absent one means none.
+    for field, empty in (("involved_companies", []), ("platforms", []), ("version_title", None)):
+        detail.setdefault(field, empty)
     if isinstance(time_results, list) and time_results and isinstance(time_results[0], dict):
         detail["_time_to_beat"] = time_results[0]
+    elif time_results == []:
+        detail["_time_to_beat"] = None
     if detail.get("first_release_date"):
         detail["release_date_text"] = (
             datetime.fromtimestamp(detail["first_release_date"], tz=timezone.utc).date().isoformat()
@@ -238,6 +245,7 @@ def discover_igdb_section(
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not _is_discoverable_game(item):
             continue
+        item.setdefault("platforms", [])  # requested, so an absent list means none
         result = _igdb_result(provider, item)
         if result.provider_id in seen_ids:
             continue

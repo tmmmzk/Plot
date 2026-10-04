@@ -1,6 +1,6 @@
 # 사람·회사 역할과 영상·게임 상세 구현 계획
 
-작성일: 2026-10-04. 기준 커밋: develop `51a9631`(4번 PR #84 병합 후). 상태: 5a 구현·검증 완료([구현 상태](#5a-구현-상태)), 5b 미착수. 검토 기록은 [검토 반영 기록](#검토-반영-기록)에 둔다.
+작성일: 2026-10-04. 기준 커밋: develop `51a9631`(4번 PR #84 병합 후). 상태: 5a PR #86 병합, 5b 구현·검증 완료([5b 구현 상태](#5b-구현-상태)). 검토 기록은 [검토 반영 기록](#검토-반영-기록)에 둔다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 5번을 다룬다. 조사 항목은 [API 필드 의미 조사](api-field-semantics-audit.md)의 AF10(사람 역할), AF11(회사 역할), AF13의 영상 원어, AF14(runtime 범위)와 게임 상세다. 1–4번에서 정한 원칙(서버 원본만 신뢰, 도메인별 버전, 오프라인 backfill, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 이 문서는 그 원칙을 다시 설명하지 않는다.
 
@@ -37,7 +37,24 @@
 - 프론트 178개, 타입·lint·프로덕션 빌드·생성 타입 대조, E2E 타입·lint, migration 누락 검사 통과. 격리 스택 브라우저 E2E 29개 통과.
 - 로컬 개발 DB 사본(작품 105개)에 develop으로 0040까지 적용한 뒤 0041을 적용해 facet을 대조했다. 641 → 673개로, 늘어난 32개는 모두 TMDB 영화의 각본·원작자 creator였다(의도한 변경). 도서 creator·studio·publisher·요약 컬럼은 같았다. 되돌리기 후 facet이 원래와 같았고, 다시 적용해도 같았다. 이후 dry-run은 `current=105`. 운영 수치가 아니며 실행 중인 로컬 DB에는 적용하지 않았다.
 
-## 조사 근거
+## 5b 구현 상태
+
+2026-10-04에 영상(`screen=1`)·게임(`game=1`) 상세를 구현했다. 공개 요청 표식에 `screen-1,game-1`을 추가했다. 계약은 [5b 계약](#5b-catalogscreen-도메인-screen1-movietvanime)과 [구현 전 확정 사항](#구현-전-확정-사항)을 따르고, 5a에서 정한 원칙(이 도메인이 바꾸는 값만 바꾸기, 되돌리기는 현재 상태 번역, 계약 없는 제공처는 기존 경로)을 처음부터 적용했다.
+
+- TMDB TV는 `episode_run_time`이 비면 `last_episode_to_air`, `next_episode_to_air`의 runtime을 `sample`로 쓴다. 로컬 DB 사본에서 runtime이 비어 있던 TMDB TV 4개가 모두 채워졌다.
+- 공개 metadata에서 `language`·`platforms`·`edition_title`·`time_to_beat_*`를 제거하고 `catalog.screen`·`catalog.game`에서 읽는다. `duration_minutes`는 카탈로그 응답에서는 빼고, 라이브러리 응답에는 요약 컬럼 값으로 남겼다. 기록 변경 응답이 목록 캐시를 갱신하므로 빠지면 통계 활동 시간이 다시 불러올 때까지 0이 되기 때문이다.
+- 화면: 영화는 "러닝 타임", TV·애니는 "회당 러닝 타임"으로 표시하고, `sample`은 "(일부 회차 기준)", 시즌 평균은 "(시즌 평균)"을 붙인다. 영상 언어 행은 "원어"로 바꿨다. 게임 플랫폼·에디션·완료 시간은 `catalog.game`에서 읽고 완료 시간은 초를 시간으로 바꿔 표시한다. 통계 카드는 "추정 활동 시간"으로 표시한다.
+- IGDB 어댑터는 요청한 `platforms`·`version_title`이 응답에서 빠지면 빈 값으로 채우고, 완료 시간 요청이 성공했는데 결과가 없으면 `_time_to_beat=None`, 실패하면 키를 넣지 않는다. 상세 캐시는 `provider-detail` v6, 구조 캐시는 `provider-structure` v7로 올렸다.
+- 요약 컬럼과 필터는 서버가 확인한 필드(`received`)만 새 값을 쓰고, 그 밖에는 옛 normalized 값을 쓴다. 이행된 작품은 옮긴 필드가 normalized에서 지워져 있으므로 이 대체 경로는 이행 전 작품에만 쓰인다. AniList의 옛 language는 이 계약으로 옮기지 않고 남긴다. 옛 값이 계약 검증을 통과하지 못하면(NaN·inf 시간, 범위 밖 runtime) 그 필드만 버리고 이행을 멈추지 않는다.
+- 시즌 구조의 평균 runtime은 `runtime{scope=episode, basis=average}`로 바꿨다. 평균이 없는 시즌은 부모 runtime으로 채우지 않는다.
+- 0042는 runtime·language 요약 컬럼과 platform·language facet만 바꾸고, 저장된 시즌 구조 snapshot을 같은 형식으로 바꾼다. 되돌릴 때는 현재 값을 옛 normalized 필드로 번역하며, 이전 release가 같은 값에서 같은 컬럼·facet을 계산하므로 컬럼·facet은 건드리지 않는다. 계약이 없는 제공처(옛 jikan·수동 작품)는 옛 필드를 그대로 쓰고, 응답에서는 그 필드를 `basis=legacy`인 screen·game 값으로 보여 준다.
+
+검증 결과는 다음과 같다.
+
+- 격리 PostgreSQL 16 / Python 3.12 백엔드 601개 통과(새 테스트 DB 기준). 5b 전용 15개에 제공처별 변환, 부분 응답, 이행·되돌리기, 요약 컬럼·facet, 0042 migration, 추가 경로, 백업, IGDB 어댑터를 포함했다.
+- 프론트 182개, 타입·lint·프로덕션 빌드·생성 타입 대조, migration 누락 검사, 격리 스택 브라우저 E2E 29개 통과.
+- 로컬 개발 DB 사본(작품 105개)에 develop으로 0041까지 적용한 뒤 0042를 적용했다. 바뀐 것은 TMDB TV 4개의 runtime 컬럼뿐이고 facet 차이는 없었다. 되돌린 뒤 facet이 같았고 다시 적용해도 같았으며, 이후 dry-run은 `current=105`. 운영 수치가 아니다.
+
 
 코드는 기준 커밋에서 읽었다. 표본은 실행 중이던 로컬 개발 DB(작품 105개)를 읽기 전용으로 조회한 값이다. 운영 DB 수치가 아니고 외부 API도 새로 호출하지 않았다.
 
@@ -261,11 +278,11 @@ TimeToBeat
 | Open Library `author_name` | people | author |
 | Naver(옛) | people | backfill·백업에서만. 역할 미상 |
 | TMDB 영화 `runtime` | runtime | >0이면 work/reported, 0·null이면 null |
-| TMDB TV `episode_run_time` | runtime | 첫 값 >0이면 episode/reported. 비면 `last_episode_to_air.runtime`, 그다음 `next_episode_to_air.runtime`을 episode/sample로 사용. 세 키가 모두 없으면 유지 |
+| TMDB TV `episode_run_time` | runtime | 첫 값 >0이면 episode/reported. 비면 `last_episode_to_air.runtime`, 그다음 `next_episode_to_air.runtime`을 episode/sample로 사용. 어디서도 값을 못 찾으면 유지(TMDB는 runtime 없음을 확정하지 않고, 방영 전 회차의 runtime은 흔히 비어 있음) |
 | AniList `duration` | runtime | MOVIE면 work, 나머지는 episode. reported |
 | TMDB `original_language` | original_language | `TMDB_LANGUAGES` 매핑 포함. `xx`는 null |
 | IGDB `platforms`·`version_title` | game | 키가 있으면 교체 |
-| IGDB `_time_to_beat` | time_to_beat | 어댑터 변경: 요청 성공·빈 결과 → `None`(없음 확정), 실패 → 키 없음(유지). 0은 유효한 값 |
+| IGDB `_time_to_beat` | time_to_beat | 어댑터 변경: 요청 성공·빈 결과 → `None`(없음 확정), 실패 → 키 없음(유지). IGDB가 데이터 없음을 0으로 보내므로 0은 값 없음 |
 
 ## 저장·요약·facet
 
