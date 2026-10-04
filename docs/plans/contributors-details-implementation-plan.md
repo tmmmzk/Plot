@@ -47,7 +47,7 @@
 - IGDB 어댑터는 요청한 `platforms`·`version_title`이 응답에서 빠지면 빈 값으로 채우고, 완료 시간 요청이 성공했는데 결과가 없으면 `_time_to_beat=None`, 실패하면 키를 넣지 않는다. 상세 캐시는 `provider-detail` v6, 구조 캐시는 `provider-structure` v7로 올렸다.
 - 요약 컬럼과 필터는 서버가 확인한 필드(`received`)만 새 값을 쓰고, 그 밖에는 옛 normalized 값을 쓴다. 이행된 작품은 옮긴 필드가 normalized에서 지워져 있으므로 이 대체 경로는 이행 전 작품에만 쓰인다. AniList의 옛 language는 이 계약으로 옮기지 않고 남긴다. 옛 값이 계약 검증을 통과하지 못하면(NaN·inf 시간, 범위 밖 runtime) 그 필드만 버리고 이행을 멈추지 않는다.
 - 시즌 구조의 평균 runtime은 `runtime{scope=episode, basis=average}`로 바꿨다. 평균이 없는 시즌은 부모 runtime으로 채우지 않는다.
-- 0042는 runtime·language 요약 컬럼과 platform·language facet만 바꾸고, 저장된 시즌 구조 snapshot을 같은 형식으로 바꾼다. 되돌릴 때는 현재 값을 옛 normalized 필드로 번역하며, 이전 release가 같은 값에서 같은 컬럼·facet을 계산하므로 컬럼·facet은 건드리지 않는다. 계약이 없는 제공처(옛 jikan·수동 작품)는 옛 필드를 그대로 쓴다.
+- 0042는 runtime·language 요약 컬럼과 platform·language facet만 바꾸고, 저장된 시즌 구조 snapshot을 같은 형식으로 바꾼다. 되돌릴 때는 현재 값을 옛 normalized 필드로 번역하며, 이전 release가 같은 값에서 같은 컬럼·facet을 계산하므로 컬럼·facet은 건드리지 않는다. 계약이 없는 제공처(옛 jikan·수동 작품)는 옛 필드를 그대로 쓰고, 응답에서는 그 필드를 `basis=legacy`인 screen·game 값으로 보여 준다.
 
 검증 결과는 다음과 같다.
 

@@ -10,6 +10,7 @@ from apps.providers.details import DETAILS_VERSION, GAME_TYPES, SCREEN_TYPES, ap
 from apps.providers.normalization import first_float, first_int, language_code, string_list
 
 DOMAINS = ("screen", "game")
+SCREEN_MEDIA = {"movie", "tv", "anime"}
 TIME_TO_BEAT_FIELDS = ("hastily", "normally", "completely")
 
 
@@ -59,25 +60,33 @@ def ingest_details(metadata: dict, provider: str, media_type: str, detail: dict)
 
 
 def details_payload(provider: str, media_type: str, metadata: dict) -> dict:
-    return public_details(provider, media_type, stored_details(metadata))
+    payload = public_details(provider, media_type, stored_details(metadata))
+    if (provider, media_type) in SCREEN_TYPES or (provider, media_type) in GAME_TYPES:
+        return payload
+    # A work without these contracts (legacy jikan, manual entries) shows its old fields as legacy facts.
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
+    return _valid_fields(_legacy_value(provider, media_type, raw, normalized))
 
 
 def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -> dict:
     """Old normalized values as received fields. The old normalizer wrote null or [] by default, so
     those are not evidence and stay unfetched."""
-    if (provider, media_type) in SCREEN_TYPES:
+    contracted = (provider, media_type) in SCREEN_TYPES or (provider, media_type) in GAME_TYPES
+    if (provider, media_type) in SCREEN_TYPES or (not contracted and media_type in SCREEN_MEDIA):
         screen = {"received": [], "runtime": None, "original_language": None}
         minutes = first_int(normalized.get("duration_minutes"))
         if minutes and minutes <= MAX_RUNTIME_MINUTES:
             film = media_type == "movie" or (raw.get("format") or normalized.get("media_format")) == "MOVIE"
             screen["runtime"] = {"minutes": minutes, "scope": "work" if film else "episode", "basis": "legacy"}
             screen["received"].append("runtime")
-        code = language_code(normalized.get("language")) if provider == "tmdb" else ""
+        # Of the contracted providers only TMDB had an original language; others keep their old field.
+        code = language_code(normalized.get("language")) if provider == "tmdb" or not contracted else ""
         if code:
             screen["original_language"] = code
             screen["received"].append("original_language")
         return {"screen": screen, "game": None}
-    if (provider, media_type) in GAME_TYPES:
+    if (provider, media_type) in GAME_TYPES or (not contracted and media_type == "game"):
         game = {"received": [], "platforms": [], "version_title": None, "time_to_beat": None}
         platforms = string_list(normalized.get("platforms"), limit=100)
         if platforms:

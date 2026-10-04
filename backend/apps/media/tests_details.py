@@ -127,9 +127,15 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(game["normalized"]["time_to_beat_normally_hours"], 15.0)
         self.assertEqual(game["normalized"]["edition_title"], "Deluxe Edition")
         self.assertEqual(restore_details("tmdb", "tv", {**metadata, "normalized": None})["normalized"], {"duration_minutes": 56, "language": "ko"})
-        jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24}})
-        self.assertEqual(jikan["normalized"], {"duration_minutes": 24})
+        jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
+        self.assertEqual(jikan["normalized"], {"duration_minutes": 24, "language": "ja"})
         self.assertEqual(derived_values("jikan", "anime", jikan)[0]["duration_minutes"], 24)
+        # The detail screen shows those old fields as legacy facts.
+        legacy = details_payload("jikan", "anime", jikan)["screen"]
+        self.assertEqual((legacy["runtime"], legacy["original_language"]), ({"minutes": 24, "scope": "episode", "basis": "legacy"}, "ja"))
+        manual = details_payload("", "game", {"normalized": {"platforms": ["PC"], "edition_title": "GOTY"}})["game"]
+        self.assertEqual((manual["platforms"], manual["version_title"]), (["PC"], "GOTY"))
+        self.assertEqual(details_payload("", "book", {"normalized": {"platforms": ["PC"]}}), {"screen": None, "game": None})
 
     def test_summary_columns_and_filters_read_the_facts(self):
         tv = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "en"})
