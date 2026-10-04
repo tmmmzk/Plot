@@ -1,6 +1,6 @@
 # 문서
 
-갱신일: 2026-10-04
+갱신일: 2026-10-05
 
 현재 작업과 보류 항목은 [todo.md](todo.md)에서 시작한다. 세부 계약·검증 근거·구현 이력은 아래 문서로 이어진다. 구현 완료와 운영 배포 완료는 구분한다.
 
@@ -14,7 +14,7 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0, 5번 v0.14.0 릴리즈 완료. 6번 구현 완료(PR 전), 다음은 7·8번, 출판 외 부분 날짜 표시는 별도 작업 |
+| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0, 5번 v0.14.0 릴리즈 완료. 6번 PR #90 병합(릴리즈 전), 다음은 7·8번, 출판 외 부분 날짜 표시는 별도 작업 |
 | [사용자 기록·회차·분류](plans/tracking-classification-implementation-plan.md) | 4번 PR #84·#85 병합, v0.13.0 릴리즈 완료 |
 | [사람·회사 역할과 영상·게임 상세](plans/contributors-details-implementation-plan.md) | 5번 PR #86·#87 병합, v0.14.0 릴리즈 완료 |
 | [남은 작품 필드와 종류별 응답](plans/remaining-fields-implementation-plan.md) | 7번 계획. 저장·조회 전환(7a)과 응답·화면 전환(7b) |
