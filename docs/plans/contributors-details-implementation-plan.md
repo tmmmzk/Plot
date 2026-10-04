@@ -161,7 +161,6 @@ CompanyContribution
   name:        str
   provider_id: str | null       TMDB company id 등. 링크용이며 다른 제공처와 매칭하지 않음
   roles:       list[CompanyRole]
-  main:        bool | null      AniList isMain
   source:      SourceField
 
 CompanyRole = animation_studio | production | network | developer | publisher | other
@@ -252,7 +251,7 @@ TimeToBeat
 | TMDB TV `created_by` | people | creator. aggregate crew는 사용하지 않음 |
 | TMDB 검색 | people·companies | 응답에 없음. 저장값 영향 없음 |
 | TMDB `production_companies` | companies | production. `networks`(TV)는 network |
-| AniList `studios(isMain)` | companies | animation_studio, main=true. coverage partial(메인만 요청) |
+| AniList `studios(isMain)` | companies | animation_studio. coverage partial(메인만 요청) |
 | AniList | people | unavailable(요청하지 않음) |
 | IGDB `involved_companies` | companies | developer·publisher 플래그를 역할로 변환. 둘 다 false면 other |
 | YES24 `author` | people | 기존 파서를 역할을 반환하도록 확장. 역할어→코드, 원문은 source_roles |

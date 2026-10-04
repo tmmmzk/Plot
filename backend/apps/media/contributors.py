@@ -4,8 +4,8 @@ import copy
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.contributors import (
-    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, STUDIO_ROLES, ContributorsParseError, contributors_patch,
-    is_creative, merge_contributors, national_library_people, person_entity, public_contributors, yes24_people,
+    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, ContributorsParseError, contributor_names, contributors_patch,
+    merge_contributors, national_library_people, person_entity, public_contributors, yes24_people,
 )
 from apps.providers.credit_types import StoredContributors
 
@@ -105,14 +105,14 @@ def _legacy_patch(provider: str, media_type: str, normalized: dict) -> dict:
     role = {"anilist": "animation_studio", "tmdb": "production", "igdb": "developer"}.get(provider)
     if role and (provider, media_type) in COMPANY_SOURCES:
         source = COMPANY_SOURCES[(provider, media_type)][0]
-        companies = [{"name": name, "provider_id": None, "roles": [role], "main": True if provider == "anilist" else None, "source": source} for name in names("studios")]
+        companies = [{"name": name, "provider_id": None, "roles": [role], "source": source} for name in names("studios")]
         if provider == "igdb":
             for name in names("publishers"):
                 match = next((item for item in companies if item["name"] == name), None)
                 if match:
                     match["roles"].append("publisher")
                 else:
-                    companies.append({"name": name, "provider_id": None, "roles": ["publisher"], "main": None, "source": source})
+                    companies.append({"name": name, "provider_id": None, "roles": ["publisher"], "source": source})
         if companies:
             patch["companies"][source] = (companies, "unknown")
     # The old normalizer wrote [] by default, so an empty list does not prove there were none.
@@ -149,12 +149,8 @@ def previous_names(provider: str, media_type: str, metadata: dict) -> dict[str, 
     companies = (stored["companies"] or {}).get("items", [])
     if (provider, media_type) == ("tmdb", "movie"):
         people = [person for person in people if "director" in person["roles"]]
-    names = {
-        "creators": [person["person"]["name"] for person in people if is_creative(person)],
-        "studios": [company["name"] for company in companies if STUDIO_ROLES.intersection(company["roles"])],
-        "publishers": [company["name"] for company in companies if "publisher" in company["roles"]],
-    }
-    return {key: list(dict.fromkeys(names[key])) for key in _owned_fields(provider, media_type)}
+    names = contributor_names(people, companies)
+    return {key: names[key] for key in _owned_fields(provider, media_type)}
 
 
 def restore_contributors(provider: str, media_type: str, metadata: dict) -> dict:

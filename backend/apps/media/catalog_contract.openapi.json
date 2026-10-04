@@ -858,17 +858,6 @@
       "CompanyContribution": {
         "additionalProperties": false,
         "properties": {
-          "main": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Main"
-          },
           "name": {
             "minLength": 1,
             "pattern": "\\S",
@@ -923,7 +912,6 @@
         "required": [
           "name",
           "roles",
-          "main",
           "source"
         ],
         "title": "CompanyContribution",

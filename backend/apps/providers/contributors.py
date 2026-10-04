@@ -80,6 +80,15 @@ def is_creative(person: dict) -> bool:
     return not person["roles"] or bool(CREATIVE_ROLES.intersection(person["roles"]))
 
 
+def contributor_names(people: list[dict], companies: list[dict]) -> dict[str, list[str]]:
+    """Creator, studio and publisher names, as the filters and the old name lists read them."""
+    return {
+        "creators": list(dict.fromkeys(person["person"]["name"] for person in people if is_creative(person))),
+        "studios": list(dict.fromkeys(company["name"] for company in companies if STUDIO_ROLES.intersection(company["roles"]))),
+        "publishers": list(dict.fromkeys(company["name"] for company in companies if "publisher" in company["roles"])),
+    }
+
+
 def _text(value: Any, path: str) -> str | None:
     if value is None:
         return None
@@ -198,30 +207,22 @@ def _named_people(value: Any, path: str, roles: list[str], *, split: bool = Fals
     return _book_people([(name, roles, []) for name in names])
 
 
-def _companies(values: list, path: str, role: str, *, main: bool | None = None) -> list[dict]:
+def _companies(values: list, path: str, read) -> list[dict]:
+    """Companies of one provider field; `read` gives each entry's company mapping and roles."""
     items: list[dict] = []
     for index, value in enumerate(values):
-        entry = _mapping(value, f"{path}[{index}]")
-        name = _text(entry.get("name"), f"{path}[{index}].name")
+        item_path = f"{path}[{index}]"
+        company, roles = read(_mapping(value, item_path), item_path)
+        name = _text(company.get("name"), f"{item_path}.name")
         if not name:
-            raise ContributorsParseError(f"{path}[{index}].name")
-        company = {"name": name, "provider_id": _id(entry.get("id")), "main": main}
-        _merge(items, lambda item: item["provider_id"] or item["name"], company, [role], [])
+            raise ContributorsParseError(f"{item_path}.name")
+        _merge(items, lambda item: item["provider_id"] or item["name"], {"name": name, "provider_id": _id(company.get("id"))}, roles, [])
     return items
 
 
-def _igdb_companies(values: list) -> list[dict]:
-    items: list[dict] = []
-    for index, value in enumerate(values):
-        relation = _mapping(value, f"involved_companies[{index}]")
-        company = _mapping(relation.get("company"), f"involved_companies[{index}].company")
-        name = _text(company.get("name"), f"involved_companies[{index}].company.name")
-        if not name:
-            raise ContributorsParseError(f"involved_companies[{index}].company.name")
-        roles = [role for role in ("developer", "publisher") if relation.get(role) is True] or ["other"]
-        entry = {"name": name, "provider_id": _id(company.get("id")), "main": None}
-        _merge(items, lambda item: item["provider_id"] or item["name"], entry, roles, [])
-    return items
+def _igdb_company(relation: dict, path: str) -> tuple[dict, list[str]]:
+    roles = [role for role in ("developer", "publisher") if relation.get(role) is True] or ["other"]
+    return _mapping(relation.get("company"), f"{path}.company"), roles
 
 
 def _people_source(provider: str, source: str, raw: dict) -> tuple[list[dict], str] | None:
@@ -252,10 +253,11 @@ def _company_source(source: str, raw: dict) -> tuple[list[dict], str] | None:
         if "nodes" not in studios:
             return None
         # Only the main studios are requested.
-        return _companies(_list(studios["nodes"], "studios.nodes"), "studios.nodes", "animation_studio", main=True), "partial"
+        return _companies(_list(studios["nodes"], "studios.nodes"), "studios.nodes", lambda entry, _path: (entry, ["animation_studio"])), "partial"
     if source == "involved_companies":
-        return _igdb_companies(_list(raw[source], source)), "complete"
-    return _companies(_list(raw[source], source), source, "production" if source == "production_companies" else "network"), "complete"
+        return _companies(_list(raw[source], source), source, _igdb_company), "complete"
+    role = "production" if source == "production_companies" else "network"
+    return _companies(_list(raw[source], source), source, lambda entry, _path: (entry, [role])), "complete"
 
 
 def contributors_patch(provider: str, media_type: str, raw: dict) -> dict[str, dict[str, tuple[list[dict], str]]]:

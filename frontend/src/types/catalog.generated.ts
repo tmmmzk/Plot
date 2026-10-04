@@ -267,8 +267,6 @@ export interface components {
         };
         /** CompanyContribution */
         CompanyContribution: {
-            /** Main */
-            main: boolean | null;
             /** Name */
             name: string;
             /** Provider Id */

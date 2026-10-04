@@ -12,7 +12,7 @@ from apps.media.credits import credits_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
-from apps.providers.contributors import STUDIO_ROLES, is_creative
+from apps.providers.contributors import contributor_names
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
@@ -179,13 +179,14 @@ def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]
     people = (contributors.get("people") or {}).get("items", [])
     companies = (contributors.get("companies") or {}).get("items", [])
     edition = (catalog.get("publication") or {}).get("edition") or {}
+    names = contributor_names(people, companies)
     values = {
         "genre": _genres(provider_key, metadata.get("genres")),
-        "studio": [company["name"] for company in companies if STUDIO_ROLES.intersection(company["roles"])],
-        "creator": [person["person"]["name"] for person in people if is_creative(person)],
+        "studio": names["studios"],
+        "creator": names["creators"],
         "platform": _labels(metadata.get("platforms")),
         # Book publishers are edition facts; game publishers are company roles.
-        "publisher": _labels(edition.get("publishers")) + [company["name"] for company in companies if "publisher" in company["roles"]],
+        "publisher": _labels(edition.get("publishers")) + names["publishers"],
         "language": _labels(edition.get("languages")) or ([metadata["language"]] if metadata.get("language") else []),
     }
     return {

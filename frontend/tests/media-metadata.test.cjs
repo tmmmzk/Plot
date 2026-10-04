@@ -113,7 +113,7 @@ test('a sparse detail keeps contributors it did not fetch and clears ones it con
   assert.equal(merged.catalog.contributors.people.items.length, 0);
   assert.equal(merged.catalog.contributors.companies.items.length, 2);
   // A response that carries only production companies keeps the networks it did not include.
-  const productionOnly = { ...stored, companies: { items: [{ name: 'New Prod', provider_id: '6', roles: ['production'], main: null, source: 'production_companies' }], sources: { production_companies: 'complete' }, availability: 'available' } };
+  const productionOnly = { ...stored, companies: { items: [{ name: 'New Prod', provider_id: '6', roles: ['production'], source: 'production_companies' }], sources: { production_companies: 'complete' }, availability: 'available' } };
   const partial = mergeMediaMetadata(base, { catalog: { ...definitions.emptyMediaMetadata.catalog, contributors: productionOnly } });
   assert.equal(partial.catalog.contributors.companies.items.map((item) => item.name).join(), 'Network TV,New Prod');
 });

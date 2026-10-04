@@ -130,7 +130,6 @@ class CompanyContribution(CreditValue):
     # Identifies the company within its provider only; never used to match another provider.
     provider_id: str | None = Field(default=None, max_length=120)
     roles: list[CompanyRole]
-    main: bool | None
     source: SourceField
 
     @model_validator(mode="after")
