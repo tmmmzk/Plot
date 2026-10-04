@@ -1362,6 +1362,10 @@
             "title": "Status",
             "type": "string"
           },
+          "supports_details": {
+            "title": "Supports Details",
+            "type": "boolean"
+          },
           "synced_season_count": {
             "default": 0,
             "title": "Synced Season Count",
@@ -1425,6 +1429,7 @@
           "external_url",
           "provider",
           "provider_id",
+          "supports_details",
           "parent_entry_id",
           "season_number",
           "season_title",

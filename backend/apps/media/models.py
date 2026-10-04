@@ -128,7 +128,7 @@ class MediaItem(models.Model):
         return self.title
 
     # Summary columns and facets are derived from these fields.
-    DERIVED_FROM = frozenset({"metadata", "primary_provider", "media_type"})
+    DERIVED_FROM = frozenset({"metadata", "primary_provider", "primary_provider_id", "media_type"})
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -136,7 +136,7 @@ class MediaItem(models.Model):
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
             return super().save(*args, **kwargs)
-        values, facets = derived_values(self.primary_provider, self.media_type, self.metadata)
+        values, facets = derived_values(self.primary_provider, self.primary_provider_id, self.media_type, self.metadata)
         for field, value in values.items():
             setattr(self, field, value)
         if update_fields is not None:

@@ -62,22 +62,22 @@ class ContributorsContractTests(SimpleTestCase):
         }
         for line, expected in lines.items():
             with self.subTest(line=line):
-                _, facets = derived_values("yes24", "book", ingest_contributors({}, "yes24", "book", {"author": line}))
+                _, facets = derived_values("yes24", "sample-id", "book", ingest_contributors({}, "yes24", "book", {"author": line}))
                 self.assertEqual(sorted(key for kind, key in facets if kind == "creator"), sorted(expected))
         for statement in ["지은이: J.K. 롤링 ;그린이: 미나리마 ;옮긴이: 강동혁; 박넷", "옮긴이: 강동혁;지은이: J.K. 롤링", "배창환", "김시내 옮김"]:
             with self.subTest(statement=statement):
-                _, facets = derived_values("national-library-korea", "book", ingest_contributors({}, "national-library-korea", "book", {"AUTHOR": statement}))
+                _, facets = derived_values("national-library-korea", "sample-id", "book", ingest_contributors({}, "national-library-korea", "book", {"AUTHOR": statement}))
                 self.assertEqual(sorted(key for kind, key in facets if kind == "creator"), sorted(national_library_creators(statement)))
 
     def test_screen_and_game_filters_follow_roles(self):
         movie, tv, game = (FIXTURE[0], FIXTURE[1], FIXTURE[3])
-        _, facets = derived_values("tmdb", "movie", ingest_contributors({}, "tmdb", "movie", movie["raw"]))
+        _, facets = derived_values("tmdb", "sample-id", "movie", ingest_contributors({}, "tmdb", "movie", movie["raw"]))
         # The writer of the source novel now counts as a creator too; the animator does not.
         self.assertEqual({key for kind, key in facets if kind == "creator"}, {"Director One", "Novelist"})
         self.assertEqual({key for kind, key in facets if kind == "studio"}, {"Studio Films"})
-        _, facets = derived_values("tmdb", "tv", ingest_contributors({}, "tmdb", "tv", tv["raw"]))
+        _, facets = derived_values("tmdb", "sample-id", "tv", ingest_contributors({}, "tmdb", "tv", tv["raw"]))
         self.assertEqual({key for kind, key in facets if kind == "studio"}, {"Prod Co"})  # networks are not studios
-        _, facets = derived_values("igdb", "game", ingest_contributors({}, "igdb", "game", game["raw"]))
+        _, facets = derived_values("igdb", "sample-id", "game", ingest_contributors({}, "igdb", "game", game["raw"]))
         self.assertEqual({key for kind, key in facets if kind == "studio"}, {"Self Publisher"})
         self.assertEqual({key for kind, key in facets if kind == "publisher"}, {"Self Publisher", "Publisher Inc"})
 
@@ -156,7 +156,7 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
     def test_unsupported_providers_keep_their_old_lists_and_filters(self):
         migrated, _ = migrate_contributors("jikan", "anime", {"normalized": {"creators": ["Someone"], "studios": ["Studio"]}})
         self.assertEqual(migrated["normalized"], {"creators": ["Someone"], "studios": ["Studio"]})
-        _, facets = derived_values("jikan", "anime", migrated)
+        _, facets = derived_values("jikan", "sample-id", "anime", migrated)
         self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, {("creator", "Someone"), ("studio", "Studio")})
         self.assertEqual(restore_contributors("jikan", "anime", migrated)["normalized"], migrated["normalized"])
 
@@ -320,7 +320,7 @@ class ContributorsDataMigrationTests(TransactionTestCase):
         raw = FIXTURE[0]["raw"]
         metadata = ingest_contributors({"raw": raw}, "tmdb", "movie", raw)
         media = NewMediaItem.objects.create(title="Added later", slug="added-later", media_type="movie", primary_provider="tmdb", primary_provider_id="600", metadata=metadata)
-        _, facets = derived_values("tmdb", "movie", metadata)
+        _, facets = derived_values("tmdb", "sample-id", "movie", metadata)
         NewFacet.objects.bulk_create([NewFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets])
         self.assertIn(("creator", "Novelist"), facets)
         try:

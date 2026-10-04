@@ -1338,6 +1338,48 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.json()["metadata"]["description"], "Preview description")
         self.assertEqual(response.json()["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 275)
 
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
+    def test_catalog_preview_rejects_an_id_that_adding_rejects(self, fetch_detail):
+        too_long = "/works/" + "OL1W" * 30
+        for path in ["/api/media/catalog/detail", "/api/media/catalog/structure"]:
+            with self.subTest(path=path):
+                response = self.client.get(path, {"provider_key": "open-library", "provider_id": too_long, "media_type": "book"})
+                self.assertEqual(response.status_code, 400)
+        added = self.add_entry({"provider_key": "open-library", "provider_id": too_long, "media_type": "book", "title": "긴 주소의 책", "raw": {}})
+        self.assertEqual(added.status_code, 400)
+        fetch_detail.assert_not_called()
+
+    @patch("apps.providers.search.fetch_provider_detail")
+    @patch("apps.media.library_service.fetch_provider_detail")
+    def test_book_without_isbn_is_added_but_never_fetched_or_refreshed(self, add_fetch, fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="kakao-books",
+            defaults={"display_name": "Kakao Books", "enabled": True, "media_types": ["book"], "capabilities": ["search", "metadata", "details"]},
+        )
+        page = "https://search.daum.net/search?w=bookpage&bookId=1000001"
+        response = self.add_entry({
+            "provider_key": "kakao-books", "provider_id": page, "media_type": "book", "title": "절판된 책",
+            "raw": {"title": "절판된 책", "authors": ["보낸 사람이 적은 저자"], "publisher": "보낸 사람이 적은 출판사", "url": page},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["supports_details"])
+        add_fetch.assert_not_called()
+        media = MediaItem.objects.get(primary_provider="kakao-books", primary_provider_id=page)
+        # The client's search result is not evidence, and no lookup will ever confirm it.
+        self.assertIsNone(media.metadata["catalog"]["publication"])
+        self.assertNotIn("publication_pending", media.metadata)
+        self.assertIsNone(media.detail_refresh_due_at)
+
+        entry_id = response.json()["id"]
+        self.assertEqual(self.client.get(f"/api/media/library/{entry_id}").status_code, 200)
+        refresh = self.post_json(f"/api/media/library/{entry_id}/refresh", {})
+        self.assertEqual(refresh.status_code, 400)
+        fetch_detail.assert_not_called()
+
+        fetch_detail.return_value = {}
+        self.assertTrue(self.client.get(f"/api/media/library/{self.entry.id}").json()["supports_details"])
+
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):

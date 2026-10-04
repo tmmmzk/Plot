@@ -36,6 +36,7 @@ from apps.media.structures import fetch_structure, store_structure_snapshot, sto
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.media.tracking_totals import sync_entry_total
+from apps.providers.identity import supports_details
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
@@ -139,6 +140,8 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
         user=request.user,
     )
     media = entry.media
+    if not supports_details(media.primary_provider, media.primary_provider_id):
+        raise HttpError(400, "이 작품은 제공처에서 정보를 새로 받아올 수 없습니다")
     observed_media_updated_at = media.updated_at
     try:
         detail = providers_search.fetch_provider_detail(
@@ -150,7 +153,7 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
     if not detail:
-        raise HttpError(400, "이 제공자는 작품 정보 새로 고침을 지원하지 않습니다")
+        raise HttpError(400, "제공처에서 작품 정보를 찾지 못했습니다")
     try:
         structure = fetch_structure(
             media,

@@ -9,6 +9,7 @@ from apps.providers.publication import (
 )
 from apps.providers.publication_types import Publication
 from apps.providers.classification import isbn_identifiers
+from apps.providers.identity import supports_details
 from apps.providers.normalization import language_code
 
 PUBLICATION_VERSION = 1
@@ -87,8 +88,12 @@ def ingest_publication(
     if isinstance(edition_patch, dict):
         value["edition"] = {**previous_edition, **edition_patch}
     year = publication_year_patch(value, patch)
-    pending = value is None and provider in PUBLICATION_PROVIDERS
-    return release_year if year is MISSING else year, set_publication(metadata, value, pending=pending)
+    return release_year if year is MISSING else year, set_publication(metadata, value, pending=_waits_for_details(provider, provider_id, value))
+
+
+def _waits_for_details(provider: str, provider_id: str, value: dict | None) -> bool:
+    # A work whose ID the detail lookup cannot take will never get the facts, so it is not waiting.
+    return value is None and provider in PUBLICATION_PROVIDERS and supports_details(provider, provider_id)
 
 
 def migrate_publication_structure(payload: dict) -> dict:
@@ -174,7 +179,7 @@ def migrate_publication(provider: str, media_type: str, provider_id: str, releas
     legacy = metadata.get("legacy", {})
     if not isinstance(legacy, dict) or ("publication" in legacy and legacy["publication"] != snapshot):
         raise ValueError("Conflicting legacy publication metadata")
-    result = set_publication(metadata, value, pending=value is None and provider in PUBLICATION_PROVIDERS)
+    result = set_publication(metadata, value, pending=_waits_for_details(provider, provider_id, value))
     result["legacy"] = {**legacy, "publication": snapshot}
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider):

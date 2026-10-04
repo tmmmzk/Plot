@@ -438,6 +438,8 @@ export interface components {
             started_on_unknown: boolean;
             /** Status */
             status: string;
+            /** Supports Details */
+            supports_details: boolean;
             /**
              * Synced Season Count
              * @default 0

@@ -118,6 +118,8 @@ class LibraryItemOut(Schema):
     external_url: str
     provider: str
     provider_id: str
+    # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
+    supports_details: bool
     parent_entry_id: int | None
     season_number: int | None
     season_title: str

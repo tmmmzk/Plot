@@ -25,6 +25,7 @@ from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
 from apps.providers.characters import CharacterDetailNotFound
+from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
@@ -100,22 +101,31 @@ def character_detail(request, provider_key: str, entity_type: str, entity_id: st
     return public_image_payload(detail)
 
 
-@router.get("/catalog/detail", response=CatalogDetailOut, auth=catalog_auth, exclude_unset=True)
-def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
+def _catalog_provider_id(provider_key: str, provider_id: str, media_type: str) -> str:
+    """Check a preview's work the way adding it does, so a previewed ID is the one it is saved under."""
     if media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
     if not provider or media_type not in provider.media_types:
         raise HttpError(404, "Provider item not found")
+    provider_id = provider_id.strip()
+    if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
+        raise HttpError(400, "Invalid provider item ID")
+    return provider_id
+
+
+@router.get("/catalog/detail", response=CatalogDetailOut, auth=catalog_auth, exclude_unset=True)
+def catalog_detail(request, provider_key: str, provider_id: str, media_type: str, poster_url: str = ""):
+    provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
-        raw = providers_search.fetch_provider_detail(provider_key, provider_id[:120], media_type)
+        raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 상세 정보를 불러오지 못했습니다") from exc
     saved = None
     if media_type in PUBLICATION_TYPES:
         saved = MediaItem.objects.filter(
             primary_provider=provider_key,
-            primary_provider_id=provider_id[:120],
+            primary_provider_id=provider_id,
             media_type=media_type,
         ).only("metadata", "release_year").first()
     metadata = normalize_metadata(provider_key, media_type, raw, include_publication=saved is None)
@@ -123,7 +133,7 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     if saved is not None:
         # Ingestion validates the merged value; do not parse a discarded preview first.
         year, updated = ingest_publication(
-            saved.metadata or {}, provider_key, media_type, raw, provider_id[:120],
+            saved.metadata or {}, provider_key, media_type, raw, provider_id,
             release_year=saved.release_year,
         )
         publication = updated["catalog"]["publication"]
@@ -143,15 +153,11 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
 
 @router.get("/catalog/structure", response=MediaStructureOut, auth=django_auth)
 def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):
-    if media_type not in MediaItem.MediaType.values:
-        raise HttpError(400, "Invalid media type")
-    provider = ProviderConfig.objects.filter(provider_key=provider_key, enabled=True).first()
-    if not provider or media_type not in provider.media_types:
-        raise HttpError(404, "Provider item not found")
+    provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
         structure = providers_structure.fetch_provider_structure(
             provider_key,
-            provider_id[:120],
+            provider_id,
             media_type,
             group=group[:40],
         )

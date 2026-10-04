@@ -51,7 +51,6 @@ export function getPublicationTotal(mediaType: string, metadata: MediaMetadata):
 export function getStatusLabel(status: string) { return statusLabels[status as TrackingStatus] ?? status; }
 export function getStatusIcon(status: string) { return { planned: faBookmark, in_progress: faPlay, completed: faCheck, paused: faPause, dropped: faXmark }[status] ?? faCircleQuestion; }
 export function getHomeSectionLabel(key: HomeSectionKey) { return homeSectionOptions.find((option) => option.key === key)?.label ?? key; }
-export function isRefreshableProvider(provider: string) { return ["anilist", "tmdb", "open-library", "igdb", "yes24", "kakao-books", "national-library-korea"].includes(provider); }
 export function getRelationLabel(relation: string) {
   const labels: Record<string, string> = { ADAPTATION: "각색", ALTERNATIVE: "대체 버전", CHARACTER: "캐릭터", COMPILATION: "합본", CONTAINS: "수록", FRANCHISE: "프랜차이즈", OTHER: "연관 작품", PARENT: "상위 작품", PREQUEL: "이전 작품", SEQUEL: "후속 작품", SIDE_STORY: "외전", SOURCE: "원작", SPIN_OFF: "스핀오프", SUMMARY: "요약판" };
   return labels[relation] ?? relation.replace(/_/g, " ");

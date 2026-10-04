@@ -4,7 +4,7 @@ import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from
 import { useEffect, useState } from "react";
 
 import { getRecordSectionLabel, sortTrackingEntries } from "../../lib/librarySelectors";
-import { getStatusLabel, isRefreshableProvider, relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
@@ -181,7 +181,7 @@ export function DetailScreen({
                 <FontAwesomeIcon icon={faImages} />
               </IconButton>
             )}
-            {isRefreshableProvider(item.provider) && (
+            {item.supports_details && (
               <IconButton
                 className="metadataRefreshButton"
                 label="작품 정보 새로 고침"

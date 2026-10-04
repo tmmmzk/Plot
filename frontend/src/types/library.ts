@@ -15,6 +15,7 @@ export type LibraryItem = {
   season_number: number | null; parent_entry_id: number | null; season_title: string; season_poster_url: string;
   has_custom_poster: boolean; has_custom_backdrop: boolean; default_backdrop_url: string;
   next_release: NextRelease | null; synced_season_count?: number; duration_minutes: number | null;
+  supports_details: components["schemas"]["LibraryItemOut"]["supports_details"];
 } & Omit<MediaMetadata, "library_category" | "classification_basis"> & TitleFields;
 export type LibrarySummary = Pick<LibraryItem,
   "id" | "media_id" | "slug" | "title" | "media_type" | "classification" | "tracking_scope" | "status" | "progress" |
