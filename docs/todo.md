@@ -14,22 +14,28 @@
 | 2 | 제목·원제·표시 부제 | PR #81 병합, v0.12.0 릴리즈 완료 | [계약·검증](plans/catalog-contract-implementation-plan.md#원제-분리의-구현-상태) |
 | 3 | 출판 정보 | PR #82·#83 병합, v0.12.0 릴리즈 완료 | [현재 계약](reference/catalog-publication.md), [검증 기록](plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록) |
 | 4 | 사용자 기록·회차·분류 | PR #84·#85 병합, v0.13.0 릴리즈 완료 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
-| 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, 미배포 | [계약·검증](plans/contributors-details-implementation-plan.md) |
-| 6 | 식별자·작품 관계·조회 가능 여부 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
+| 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
+| 6 | 식별자·작품 관계·조회 가능 여부 | 조사 완료, 구현 중 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 | 7 | 활동·공유 표시와 최종 대조 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 
 ### 다음 구현
 
-- **5번:** 병합 완료, 배포 대기. 상세 행의 TMDB 인물 상세 연결은 5번 후속으로 남긴다. [계획](plans/contributors-details-implementation-plan.md)
-- **6번:** 제공처·원래 작품 유형·ID와 slug를 보존하면서 식별자 종류와 fallback의 한계를 명시한다. ISBN이 없어 URL·제어번호·제목으로 추가한 Kakao·국립중앙도서관 책은 상세 조회가 불가능해 5a 이후 새로 추가하면 저자가 비고, 출판 정보도 이미 같은 이유로 비어 있다. 검증할 수 없는 ID에서 클라이언트 검색 결과를 믿을지, 추가를 막을지 여기서 정한다. 관계 코드·표시 문구·추천 이유를 구분하고 실제로 지원되는 조회를 표현한다.
+- **6번:** 제공처·원래 작품 유형·ID와 slug를 보존하면서 아래를 한 PR로 구현한다. 새 저장 도메인·DB 컬럼은 만들지 않는다.
+  - **백업 복원 식별:** 제공처 ID로 찾지 못하면 slug(제목)로 찾아 다른 작품에 기록을 붙이고, 이후 원래 작품을 추가하면 외부 ID 충돌로 500이 나는 버그를 고친다. slug 대체 검색은 제공처 ID가 없는 작품에만 쓴다.
+  - **조회 가능 여부:** ID 종류로 상세 조회 가능 여부를 계산해 응답에 담고, 백엔드 `DETAIL_PROVIDERS`·프론트 `isRefreshableProvider` 목록을 대체한다([D07](plans/technical-debt-audit.md#d07-제공자-응답-해석이-저장-계층까지-새어-나온다)). 조회할 수 없는 작품은 worker 재시도와 새로고침 버튼을 멈춘다.
+  - **ISBN 없는 도서:** Kakao URL·국립중앙도서관 제어번호·제목 ID는 상세를 검증할 수 없다. 추가는 허용하되 클라이언트 검색 결과는 믿지 않고 상세 미지원으로 둔다. Kakao 긴 URL ID는 미리보기와 추가에서 같게 처리한다.
+  - **작품 관계:** `relation`을 코드로 통일하고(추천·컬렉션·IGDB 관계 포함) 표시 문구는 프론트가 붙인다. 저장된 구조 snapshot을 이행한다.
+  - **함께 정리:** 프론트 빈 metadata 두 벌([D06](plans/technical-debt-audit.md)).
+  - `MediaExternalId`는 지금 읽는 곳이 없지만 다른 제공처 ID 연결(보류한 AniList 동기화 등)에 쓸 자리라 유지한다.
 - **7번:** 활동의 사실과 화면용 문구를 구분하고 공개 범위·기존 이력을 보존한다. AF01–AF20을 다시 대조해 남은 필드의 의미·타입·누락·단위·범위와 저장·API·화면·백업의 일관성을 확인한다.
 
-1–3번은 v0.12.0, 4번은 v0.13.0으로 릴리즈했다. 전체 정리는 1–7번의 점검·정리를 모두 끝냈을 때 완료한다. 새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않는다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.
+1–3번은 v0.12.0, 4번은 v0.13.0, 5번은 v0.14.0으로 릴리즈했다. 전체 정리는 1–7번의 점검·정리를 모두 끝냈을 때 완료한다. 새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않는다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.
 
 ## 그 밖의 작업
 
 | 작업 | 남은 범위 |
 | --- | --- |
+| [인물 상세 연결](plans/contributors-details-implementation-plan.md#5a-구현-상태) | 상세 정보 행의 감독·크리에이터 등 TMDB 인물에서 기존 인물 상세 열기. 인물 ID는 이미 응답에 있음 |
 | [부분 날짜 표시](plans/catalog-contract-implementation-plan.md#별도-부분-날짜-표시) | 출판 외 `formatLooseDate`의 연도·연월 표시 오류. 출판 날짜 정밀도와 종일 일정은 완료 |
 | [검색 대기 시간](plans/technical-debt-audit.md#d09-검색의-개별-timeout과-전체-대기-시간이-맞지-않는다) | 제공처별 소요 시간과 전체 예산을 정하고 지연·실패 중에도 부분 결과를 제때 반환 |
 | [UI 정리](plans/structure-audit.md#통합-실행-순서) | 대표 화면·모바일 검증 → CSS 소유권 → 공용 부품 → 실제로 어긋난 스타일 값 |
