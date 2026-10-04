@@ -45,6 +45,7 @@
 - 공개 metadata에서 `language`·`platforms`·`edition_title`·`time_to_beat_*`를 제거하고 `catalog.screen`·`catalog.game`에서 읽는다. `duration_minutes`는 카탈로그 응답에서는 빼고, 라이브러리 응답에는 요약 컬럼 값으로 남겼다. 기록 변경 응답이 목록 캐시를 갱신하므로 빠지면 통계 활동 시간이 다시 불러올 때까지 0이 되기 때문이다.
 - 화면: 영화는 "러닝 타임", TV·애니는 "회당 러닝 타임"으로 표시하고, `sample`은 "(일부 회차 기준)", 시즌 평균은 "(시즌 평균)"을 붙인다. 영상 언어 행은 "원어"로 바꿨다. 게임 플랫폼·에디션·완료 시간은 `catalog.game`에서 읽고 완료 시간은 초를 시간으로 바꿔 표시한다. 통계 카드는 "추정 활동 시간"으로 표시한다.
 - IGDB 어댑터는 요청한 `platforms`·`version_title`이 응답에서 빠지면 빈 값으로 채우고, 완료 시간 요청이 성공했는데 결과가 없으면 `_time_to_beat=None`, 실패하면 키를 넣지 않는다. 상세 캐시는 `provider-detail` v6, 구조 캐시는 `provider-structure` v7로 올렸다.
+- 요약 컬럼과 필터는 서버가 확인한 필드(`received`)만 새 값을 쓰고, 그 밖에는 옛 normalized 값을 쓴다. 이행된 작품은 옮긴 필드가 normalized에서 지워져 있으므로 이 대체 경로는 이행 전 작품에만 쓰인다. AniList의 옛 language는 이 계약으로 옮기지 않고 남긴다. 옛 값이 계약 검증을 통과하지 못하면(NaN·inf 시간, 범위 밖 runtime) 그 필드만 버리고 이행을 멈추지 않는다.
 - 시즌 구조의 평균 runtime은 `runtime{scope=episode, basis=average}`로 바꿨다. 평균이 없는 시즌은 부모 runtime으로 채우지 않는다.
 - 0042는 runtime·language 요약 컬럼과 platform·language facet만 바꾸고, 저장된 시즌 구조 snapshot을 같은 형식으로 바꾼다. 되돌릴 때는 현재 값을 옛 normalized 필드로 번역하며, 이전 release가 같은 값에서 같은 컬럼·facet을 계산하므로 컬럼·facet은 건드리지 않는다. 계약이 없는 제공처(옛 jikan·수동 작품)는 옛 필드를 그대로 쓴다.
 
@@ -277,11 +278,11 @@ TimeToBeat
 | Open Library `author_name` | people | author |
 | Naver(옛) | people | backfill·백업에서만. 역할 미상 |
 | TMDB 영화 `runtime` | runtime | >0이면 work/reported, 0·null이면 null |
-| TMDB TV `episode_run_time` | runtime | 첫 값 >0이면 episode/reported. 비면 `last_episode_to_air.runtime`, 그다음 `next_episode_to_air.runtime`을 episode/sample로 사용. 세 키가 모두 없으면 유지 |
+| TMDB TV `episode_run_time` | runtime | 첫 값 >0이면 episode/reported. 비면 `last_episode_to_air.runtime`, 그다음 `next_episode_to_air.runtime`을 episode/sample로 사용. 어디서도 값을 못 찾으면 유지(TMDB는 runtime 없음을 확정하지 않고, 방영 전 회차의 runtime은 흔히 비어 있음) |
 | AniList `duration` | runtime | MOVIE면 work, 나머지는 episode. reported |
 | TMDB `original_language` | original_language | `TMDB_LANGUAGES` 매핑 포함. `xx`는 null |
 | IGDB `platforms`·`version_title` | game | 키가 있으면 교체 |
-| IGDB `_time_to_beat` | time_to_beat | 어댑터 변경: 요청 성공·빈 결과 → `None`(없음 확정), 실패 → 키 없음(유지). 0은 유효한 값 |
+| IGDB `_time_to_beat` | time_to_beat | 어댑터 변경: 요청 성공·빈 결과 → `None`(없음 확정), 실패 → 키 없음(유지). IGDB가 데이터 없음을 0으로 보내므로 0은 값 없음 |
 
 ## 저장·요약·facet
 

@@ -9,7 +9,7 @@ from ninja.errors import HttpError
 
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
-from apps.media.details import details_current, ingest_details, migrate_details, set_details
+from apps.media.details import ingest_details, migrate_details, set_details
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -197,10 +197,6 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         )
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
-    if not next_metadata.get("contract_versions", {}).get("contributors"):
-        next_metadata = set_contributors(next_metadata, None)
-    if not details_current(next_metadata):
-        next_metadata = set_details(next_metadata, {})
     update_fields: list[str] = []
     if media.metadata != next_metadata:
         media.metadata = next_metadata

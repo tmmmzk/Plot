@@ -1,6 +1,7 @@
 """Store, migrate and restore screen and game facts without touching user tracking data."""
 
 import copy
+import math
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.detail_types import GameDetails, ScreenDetails
@@ -14,7 +15,8 @@ TIME_TO_BEAT_FIELDS = ("hastily", "normally", "completely")
 def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
     """Old normalized fields these contracts now represent; others stay where they were."""
     if (provider, media_type) in SCREEN_TYPES:
-        return ("duration_minutes", "language")
+        # Only TMDB supplies an original language; another provider's old language stays where it was.
+        return ("duration_minutes", "language") if provider == "tmdb" else ("duration_minutes",)
     if (provider, media_type) in GAME_TYPES:
         return ("platforms", "edition_title", *(f"time_to_beat_{key}_hours" for key in TIME_TO_BEAT_FIELDS), "time_to_beat_count")
     return ()
@@ -30,7 +32,8 @@ def stored_details(metadata: dict) -> dict:
 
 def details_current(metadata: dict) -> bool:
     versions = metadata.get("contract_versions", {})
-    return all(versions.get(domain) == DETAILS_VERSION for domain in DOMAINS)
+    # A malformed value is not current; conversion then reports it through validate_contract_versions.
+    return isinstance(versions, dict) and all(versions.get(domain) == DETAILS_VERSION for domain in DOMAINS)
 
 
 def set_details(metadata: dict, value: dict) -> dict:
@@ -82,16 +85,38 @@ def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -
             game["version_title"] = normalized["edition_title"].strip()
             game["received"].append("version_title")
         hours = {key: first_float(normalized.get(f"time_to_beat_{key}_hours")) for key in TIME_TO_BEAT_FIELDS}
+        hours = {key: value if value is not None and math.isfinite(value) and value > 0 else None for key, value in hours.items()}
         count = first_int(normalized.get("time_to_beat_count"))
-        if any(value is not None and value >= 0 for value in hours.values()) or count is not None:
+        if any(value is not None for value in hours.values()) or count is not None:
             # Hours were rounded to a tenth; the seconds keep that value and say so.
             game["time_to_beat"] = {
-                **{f"{key}_seconds": round(value * 3600) if value is not None and value >= 0 else None for key, value in hours.items()},
+                **{f"{key}_seconds": round(value * 3600) if value is not None else None for key, value in hours.items()},
                 "sample_count": count, "basis": "legacy",
             }
             game["received"].append("time_to_beat")
         return {"screen": None, "game": game}
     return {"screen": None, "game": None}
+
+
+def _valid_fields(value: dict) -> dict:
+    """Drop an old field that fails its contract (NaN hours, out-of-range minutes) instead of failing the migration."""
+    result = {}
+    for domain, model in (("screen", ScreenDetails), ("game", GameDetails)):
+        current = value[domain]
+        if current is None:
+            result[domain] = None
+            continue
+        empty = {field: [] if field == "platforms" else None for field in model.model_fields if field != "received"}
+        kept = {"received": [], **empty}
+        for field in current["received"]:
+            candidate = {**kept, field: current[field], "received": [*kept["received"], field]}
+            try:
+                model.model_validate(candidate)
+            except ValueError:
+                continue
+            kept = candidate
+        result[domain] = kept
+    return result
 
 
 def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
@@ -102,7 +127,7 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
         return metadata, "current"
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    legacy = _legacy_value(provider, media_type, raw, normalized)
+    legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
     # Raw fields win field by field; a field the raw cannot supply keeps the old value.
     value = merge_details(provider, media_type, legacy, raw)
     result = set_details(metadata, value)

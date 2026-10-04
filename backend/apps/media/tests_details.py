@@ -38,10 +38,12 @@ class DetailsConversionTests(SimpleTestCase):
         sample = {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "next_episode_to_air": {"runtime": 60}}
         self.assertEqual(screen("tmdb", "tv", sample)["runtime"], {"minutes": 56, "scope": "episode", "basis": "sample"})
         self.assertEqual(screen("tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": None, "next_episode_to_air": {"runtime": 24}})["runtime"]["minutes"], 24)
-        # Keys present without a runtime confirm there is none; no key at all is no answer.
-        empty = screen("tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": None})
-        self.assertEqual((empty["runtime"], empty["received"]), (None, ["runtime"]))
+        # TMDB never states there is no runtime, so finding none keeps what is stored.
+        self.assertEqual(screen("tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": None}, "next_episode_to_air": None})["received"], [])
         self.assertEqual(screen("tmdb", "tv", {"name": "Show"})["received"], [])
+        stored = ingest_details({}, "tmdb", "tv", {"episode_run_time": [45]})
+        kept = ingest_details(stored, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": None}})
+        self.assertEqual(kept["catalog"]["screen"]["runtime"]["minutes"], 45)
 
     def test_film_runtime_scope_and_unknown_values(self):
         self.assertEqual(screen("tmdb", "movie", {"runtime": 141})["runtime"], {"minutes": 141, "scope": "work", "basis": "reported"})
@@ -60,7 +62,8 @@ class DetailsConversionTests(SimpleTestCase):
         self.assertEqual(game["platforms"], ["PC", "Switch"])
         self.assertEqual(game["version_title"], "Deluxe Edition")
         self.assertEqual(game["time_to_beat"], {"hastily_seconds": 36_000, "normally_seconds": 54_123, "completely_seconds": None, "sample_count": 12, "basis": "reported"})
-        self.assertEqual(response_details("igdb", "game", {"_time_to_beat": {"hastily": 0}})["game"]["time_to_beat"]["hastily_seconds"], 0)
+        # IGDB reports 0 for a time it has no data for.
+        self.assertIsNone(response_details("igdb", "game", {"_time_to_beat": {"hastily": 0}})["game"]["time_to_beat"]["hastily_seconds"])
 
     def test_unsupported_works_have_no_domain(self):
         self.assertEqual(response_details("yes24", "book", {}), {"screen": None, "game": None})
@@ -99,6 +102,21 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         empty, status = migrate_details("igdb", "game", {"normalized": {"platforms": [], "edition_title": "", "time_to_beat_normally_hours": None}})
         self.assertEqual((empty["catalog"]["game"]["received"], status), ([], "converted"))
         self.assertEqual(migrate_details("igdb", "game", game), (game, "current"))
+
+    def test_invalid_old_values_are_dropped_instead_of_failing(self):
+        for hours in ("nan", "inf", float("inf"), -1):
+            game, _ = migrate_details("igdb", "game", {"normalized": {"time_to_beat_normally_hours": hours, "platforms": ["PC"]}})
+            self.assertEqual((game["catalog"]["game"]["received"], game["catalog"]["game"]["time_to_beat"]), (["platforms"], None))
+        with self.assertRaises(ValueError):
+            migrate_details("tmdb", "tv", {"contract_versions": ["bad"]})
+        film, _ = migrate_details("tmdb", "movie", {"normalized": {"duration_minutes": 99_999, "language": "en"}})
+        self.assertEqual(film["catalog"]["screen"]["received"], ["original_language"])
+
+    def test_anilist_keeps_its_old_language_and_unconverted_works_read_old_values(self):
+        anime, _ = migrate_details("anilist", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
+        self.assertEqual(anime["normalized"], {"language": "ja"})
+        self.assertEqual(derived_values("anilist", "anime", anime)[0]["language"], "ja")
+        self.assertEqual(derived_values("tmdb", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
 
     def test_rollback_translates_current_facts_and_unsupported_works_keep_old_fields(self):
         metadata = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "ko"})

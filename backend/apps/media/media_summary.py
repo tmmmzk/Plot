@@ -119,12 +119,15 @@ def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict
     if media_type in PUBLICATION_TYPES:
         result.update(publication_projection(publication))
     details = details_payload(provider_key, media_type, stored)
-    # Summary columns and filters read these keys; works without the contracts keep their old values.
-    if details["screen"] is not None:
-        result["duration_minutes"] = (details["screen"]["runtime"] or {}).get("minutes")
-        result["language"] = details["screen"]["original_language"] or ""
-    if details["game"] is not None:
-        result["platforms"] = details["game"]["platforms"]
+    # Summary columns and filters read these keys from fetched facts. A field never fetched keeps the old
+    # normalized value, which conversion removed once the field moved, so only unconverted works use it.
+    screen, game = details["screen"], details["game"]
+    if screen is not None and "runtime" in screen["received"]:
+        result["duration_minutes"] = (screen["runtime"] or {}).get("minutes")
+    if screen is not None and "original_language" in screen["received"]:
+        result["language"] = screen["original_language"] or ""
+    if game is not None and "platforms" in game["received"]:
+        result["platforms"] = game["platforms"]
     result["catalog"] = {
         "credits": credits_payload(provider_key, media_type, stored),
         "contributors": contributors_payload(provider_key, media_type, stored),

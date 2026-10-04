@@ -199,7 +199,7 @@ def fetch_tmdb_structure(
             )
 
         episode_dates = sorted(str(item.get("release_date")) for item in items if item.get("release_date"))
-        episode_runtimes = [item["duration_minutes"] for item in items if item.get("duration_minutes")]
+        episode_runtimes = [item["duration_minutes"] for item in items if 0 < (item.get("duration_minutes") or 0) <= 10_000]
         expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
         today = date.today().isoformat()
         known_released = [value for value in episode_dates if value <= today]

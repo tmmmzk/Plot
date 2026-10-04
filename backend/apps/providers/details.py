@@ -33,7 +33,11 @@ def _episode_minutes(raw: dict, key: str):
 
 
 def _tmdb_tv_runtime(raw: dict):
-    """TMDB rarely fills episode_run_time any more; one episode's runtime is the next best fact."""
+    """TMDB rarely fills episode_run_time any more; one episode's runtime is the next best fact.
+
+    TMDB never states that a series has no runtime (an episode's runtime is often null before it
+    airs), so finding none is no answer and keeps the stored runtime.
+    """
     keys = ("episode_run_time", "last_episode_to_air", "next_episode_to_air")
     if not any(key in raw for key in keys):
         return MISSING
@@ -49,7 +53,7 @@ def _tmdb_tv_runtime(raw: dict):
             return MISSING
         if minutes:
             return {"minutes": minutes, "scope": "episode", "basis": "sample"}
-    return None
+    return MISSING
 
 
 def screen_patch(provider: str, media_type: str, raw: dict) -> dict:
@@ -76,9 +80,10 @@ def screen_patch(provider: str, media_type: str, raw: dict) -> dict:
 
 
 def _seconds(value: Any):
-    if value is None:
+    # IGDB reports 0 for a time it has no data for.
+    if value is None or value == 0:
         return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 10**9:
         return MISSING
     return round(value)
 
