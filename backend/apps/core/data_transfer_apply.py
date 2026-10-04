@@ -132,11 +132,15 @@ def import_user_data(
             )
         restored.append((ref, item, media))
 
-    # New works whose address is free keep it before any other new work picks a replacement.
     new_works = [(item, media) for _, item, media in restored if media.pk is None]
-    taken = lambda media: MediaItem.objects.filter(media_type=media.media_type, slug=media.slug).exists()
-    for item, media in sorted(new_works, key=lambda pair: bool(not pair[1].slug or taken(pair[1]))):
-        if media.slug and taken(media):
+    in_use = set(MediaItem.objects.filter(
+        media_type__in={media.media_type for _, media in new_works},
+        slug__in={media.slug for _, media in new_works if media.slug},
+    ).values_list("media_type", "slug"))
+    # New works whose address is free keep it before any other new work picks a replacement.
+    new_works.sort(key=lambda pair: not pair[1].slug or (pair[1].media_type, pair[1].slug) in in_use)
+    for item, media in new_works:
+        if media.slug and MediaItem.objects.filter(media_type=media.media_type, slug=media.slug).exists():
             if not (media.primary_provider and media.primary_provider_id):
                 media.metadata = {**media.metadata, "restored_from_slug": media.slug}
             media.slug = next_media_slug(media)
