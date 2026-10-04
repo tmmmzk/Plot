@@ -14,13 +14,13 @@
 | 2 | 제목·원제·표시 부제 | PR #81 병합, v0.12.0 릴리즈 완료 | [계약·검증](plans/catalog-contract-implementation-plan.md#원제-분리의-구현-상태) |
 | 3 | 출판 정보 | PR #82·#83 병합, v0.12.0 릴리즈 완료 | [현재 계약](reference/catalog-publication.md), [검증 기록](plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록) |
 | 4 | 사용자 기록·회차·분류 | PR #84·#85 병합, v0.13.0 릴리즈 완료 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
-| 5 | 사람·회사 역할과 영상·게임 상세 | 5a PR #86 병합, 5b 구현·검증 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
+| 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, 미배포 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 | 7 | 활동·공유 표시와 최종 대조 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 
 ### 다음 구현
 
-- **5번:** 5b PR 병합 후 배포 대기. 상세 행의 TMDB 인물 상세 연결은 5번 후속으로 남긴다. [계획](plans/contributors-details-implementation-plan.md)
+- **5번:** 병합 완료, 배포 대기. 상세 행의 TMDB 인물 상세 연결은 5번 후속으로 남긴다. [계획](plans/contributors-details-implementation-plan.md)
 - **6번:** 제공처·원래 작품 유형·ID와 slug를 보존하면서 식별자 종류와 fallback의 한계를 명시한다. ISBN이 없어 URL·제어번호·제목으로 추가한 Kakao·국립중앙도서관 책은 상세 조회가 불가능해 5a 이후 새로 추가하면 저자가 비고, 출판 정보도 이미 같은 이유로 비어 있다. 검증할 수 없는 ID에서 클라이언트 검색 결과를 믿을지, 추가를 막을지 여기서 정한다. 관계 코드·표시 문구·추천 이유를 구분하고 실제로 지원되는 조회를 표현한다.
 - **7번:** 활동의 사실과 화면용 문구를 구분하고 공개 범위·기존 이력을 보존한다. AF01–AF20을 다시 대조해 남은 필드의 의미·타입·누락·단위·범위와 저장·API·화면·백업의 일관성을 확인한다.
 
