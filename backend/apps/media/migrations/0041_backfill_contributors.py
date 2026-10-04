@@ -4,9 +4,14 @@ from apps.media.contributors import migrate_contributors, previous_names, restor
 from apps.media.media_summary import MAX_FACET_LENGTH, derived_values
 
 # Normal reads only use metadata.catalog.contributors, and the creator/studio/publisher filters are
-# derived from it, so the summary columns and facets are recomputed with the conversion. Earlier data
-# migrations call the same derived_values; this last one leaves the final state right.
+# derived from it. Both directions touch only those facets: summary columns never depended on
+# contributors, and other facets belong to other domains.
 CONTRIBUTOR_FACETS = ("creator", "studio", "publisher")
+
+
+def _replace_contributor_facets(MediaFacet, media_id: int, facets: set[tuple[str, str]]) -> None:
+    MediaFacet.objects.filter(media_id=media_id, kind__in=CONTRIBUTOR_FACETS).delete()
+    MediaFacet.objects.bulk_create([MediaFacet(media_id=media_id, kind=kind, key=key) for kind, key in facets if kind in CONTRIBUTOR_FACETS])
 
 
 def backfill(apps, schema_editor):
@@ -17,11 +22,10 @@ def backfill(apps, schema_editor):
             metadata, _status = migrate_contributors(media.primary_provider, media.media_type, media.metadata or {})
         except ValueError as exc:
             raise ValueError(f"media_id={media.pk}: invalid contributors or unsupported domain version") from exc
-        values, facets = derived_values(media.primary_provider, media.media_type, metadata)
+        _, facets = derived_values(media.primary_provider, media.media_type, metadata)
         # No fact changed, only its stored form, so updated_at stays.
-        MediaItem.objects.filter(pk=media.pk).update(metadata=metadata, **values)
-        MediaFacet.objects.filter(media_id=media.pk).delete()
-        MediaFacet.objects.bulk_create([MediaFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets])
+        MediaItem.objects.filter(pk=media.pk).update(metadata=metadata)
+        _replace_contributor_facets(MediaFacet, media.pk, facets)
 
 
 def restore_legacy(apps, schema_editor):
@@ -33,12 +37,11 @@ def restore_legacy(apps, schema_editor):
         metadata = media.metadata or {}
         names = previous_names(media.primary_provider, media.media_type, metadata)
         _, facets = derived_values(media.primary_provider, media.media_type, metadata)
-        facets = {(kind, key) for kind, key in facets if kind != "creator"}
         if "creators" in names:
-            facets |= {("creator", name[:MAX_FACET_LENGTH]) for name in names["creators"]}
+            # The previous release's creators, which differ only for TMDB films.
+            facets = {(kind, key) for kind, key in facets if kind != "creator"} | {("creator", name[:MAX_FACET_LENGTH]) for name in names["creators"]}
         MediaItem.objects.filter(pk=media.pk).update(metadata=restore_contributors(media.primary_provider, media.media_type, metadata))
-        MediaFacet.objects.filter(media_id=media.pk, kind__in=CONTRIBUTOR_FACETS).delete()
-        MediaFacet.objects.bulk_create([MediaFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets if kind in CONTRIBUTOR_FACETS])
+        _replace_contributor_facets(MediaFacet, media.pk, facets)
 
 
 class Migration(migrations.Migration):

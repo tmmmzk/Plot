@@ -26,7 +26,8 @@
 - 어댑터가 상세에 담는 내용이 바뀌었으므로 상세 캐시 키를 `provider-detail` v4 → v5로 올렸다. 올리지 않으면 배포 전 캐시가 남아 있는 동안 Open Library 저자가 비어 저장된다.
 - IGDB 상세는 회사 관계가 없으면 키를 생략하므로, 요청이 성공했을 때 `involved_companies`가 없으면 빈 목록으로 채운다. 플랫폼·버전명의 같은 보완은 5b에서 한다.
 - 추가 경로는 credits처럼 서버 상세의 contributor 원본 키를 raw에도 남긴다.
-- **되돌리기는 snapshot을 복원하지 않고 현재 상태를 번역한다.** 처음에는 0040처럼 이행 전 normalized·요약 컬럼·facet을 행마다 legacy에 저장했다가 되돌릴 때 복원했다. 그러나 이는 계획의 "행별 rollback journal은 만들지 않는다"와 어긋나고, 이행 뒤 갱신된 작품의 값을 옛 값으로 덮으며, 이행 뒤 추가된 작품에는 snapshot이 없다. 지금은 되돌릴 때 현재 contributors를 옛 `creators`·`studios`·`publishers` 목록으로 바꾸고(이전 규칙과 다른 것은 TMDB 영화 creator가 감독만이라는 점뿐), creator·studio·publisher facet만 그 규칙으로 다시 만든다. 요약 컬럼은 contributors와 무관하므로 건드리지 않는다. 이 계약이 표현하지 않는 제공처(옛 jikan·수동 작품)의 옛 목록은 이행에서 지우지 않는다.
+- **되돌리기는 snapshot을 복원하지 않고 현재 상태를 번역한다.** 처음에는 0040처럼 이행 전 normalized·요약 컬럼·facet을 행마다 legacy에 저장했다가 되돌릴 때 복원했다. 그러나 이는 계획의 "행별 rollback journal은 만들지 않는다"와 어긋나고, 이행 뒤 갱신된 작품의 값을 옛 값으로 덮으며, 이행 뒤 추가된 작품에는 snapshot이 없다. 지금은 되돌릴 때 현재 contributors를 옛 `creators`·`studios`·`publishers` 목록으로 바꾸고(이전 규칙과 다른 것은 TMDB 영화 creator가 감독만이라는 점뿐), creator·studio·publisher facet만 그 규칙으로 다시 만든다. 요약 컬럼은 contributors와 무관하므로 건드리지 않는다. 이 계약이 표현하지 않는 제공처(옛 jikan·수동 작품)는 옛 목록을 그대로 두고, facet도 그 목록에서 계산한다.
+- **0041은 양방향 모두 creator·studio·publisher facet만 바꾼다.** 처음에는 정방향에서 요약 컬럼과 모든 facet을 현재 코드로 다시 계산했는데, 이 도메인과 무관한 값까지 함께 바뀌는 원인이 됐다. 요약 컬럼은 contributors와 무관하므로 이행이 건드리지 않는다.
 - **후속:** ISBN 없는 Kakao·국립중앙도서관 책은 상세 조회가 빈 응답이라, 새로 추가하면 저자가 비는 회귀가 있다(기존 작품은 0041이 raw로 이행). 출판 정보도 같은 이유로 이미 비어 있으며, 검증할 수 없는 ID의 처리는 투두 6번에서 정한다.
 - **후속:** 상세 행에서 TMDB 인물 상세를 여는 연결은 넣지 않았다. 상세 정보 영역이 텍스트 행만 그리므로 상세 다이얼로그 연결과 함께 별도로 작업한다. ref는 저장·응답에 이미 있다.
 

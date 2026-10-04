@@ -153,9 +153,12 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
         migrated, _ = migrate_contributors("tmdb", "tv", {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Stale"]}})
         self.assertEqual(names(contributors_payload("tmdb", "tv", migrated)["people"]), ["Show Creator"])
 
-    def test_unsupported_providers_keep_their_old_lists(self):
+    def test_unsupported_providers_keep_their_old_lists_and_filters(self):
         migrated, _ = migrate_contributors("jikan", "anime", {"normalized": {"creators": ["Someone"], "studios": ["Studio"]}})
         self.assertEqual(migrated["normalized"], {"creators": ["Someone"], "studios": ["Studio"]})
+        _, facets = derived_values("jikan", "anime", migrated)
+        self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, {("creator", "Someone"), ("studio", "Studio")})
+        self.assertEqual(restore_contributors("jikan", "anime", migrated)["normalized"], migrated["normalized"])
 
     def test_rollback_translates_the_current_contributors(self):
         metadata = ingest_contributors({}, "tmdb", "movie", FIXTURE[0]["raw"])
@@ -272,6 +275,10 @@ class ContributorsDataMigrationTests(TransactionTestCase):
         before = {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Show Creator"], "studios": ["Prod Co"], "title": "Kept"}}
         media = OldMediaItem.objects.create(title="Legacy", slug="legacy-contributors", media_type="tv", primary_provider="tmdb", primary_provider_id="500", metadata=before)
         OldFacet.objects.create(media_id=media.pk, kind="studio", key="Prod Co")
+        OldFacet.objects.create(media_id=media.pk, kind="genre", key="Kept genre")
+        jikan = OldMediaItem.objects.create(title="Jikan", slug="jikan-contributors", media_type="anime", primary_provider="jikan", primary_provider_id="9", metadata={"normalized": {"studios": ["Old Studio"]}})
+        OldFacet.objects.create(media_id=jikan.pk, kind="studio", key="Old Studio")
+        jikan_facets = lambda state: set(state.get_model("media", "MediaFacet").objects.filter(media_id=jikan.pk).values_list("kind", "key"))
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([self.migrate_to])
@@ -281,7 +288,9 @@ class ContributorsDataMigrationTests(TransactionTestCase):
             self.assertEqual(migrated.metadata["contract_versions"]["contributors"], 1)
             self.assertEqual(migrated.updated_at, media.updated_at)
             facets = set(NewFacet.objects.filter(media_id=media.pk).values_list("kind", "key"))
-            self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, {("creator", "Show Creator"), ("studio", "Prod Co")})
+            # Only contributor facets are rebuilt; other facets stay as they were.
+            self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "Prod Co"), ("genre", "Kept genre")})
+            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
 
             # A refresh after the backfill: new production company and a changed summary column.
             refreshed = ingest_contributors(migrated.metadata, "tmdb", "tv", {"production_companies": [{"id": 6, "name": "New Prod"}]})
@@ -296,7 +305,8 @@ class ContributorsDataMigrationTests(TransactionTestCase):
             self.assertNotIn("contributors", restored.metadata.get("catalog", {}))
             self.assertEqual(restored.media_status, "Ended")
             facets = set(state.get_model("media", "MediaFacet").objects.filter(media_id=media.pk).values_list("kind", "key"))
-            self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "New Prod")})
+            self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "New Prod"), ("genre", "Kept genre")})
+            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

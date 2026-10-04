@@ -12,7 +12,7 @@ from apps.media.credits import credits_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl
-from apps.providers.contributors import contributor_names
+from apps.providers.contributors import COMPANY_SOURCES, PEOPLE_SOURCES, contributor_names
 from apps.providers.normalization import PROGRESS_UNITS, first_float, first_int, normalize_metadata
 
 SUMMARY_FIELDS = (
@@ -173,13 +173,17 @@ def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, An
     }
 
 
-def _facets(provider_key: str, metadata: dict[str, Any]) -> set[tuple[str, str]]:
+def _facets(provider_key: str, media_type: str, metadata: dict[str, Any], stored: Any) -> set[tuple[str, str]]:
     catalog = metadata.get("catalog", {})
     contributors = catalog.get("contributors") or {}
     people = (contributors.get("people") or {}).get("items", [])
     companies = (contributors.get("companies") or {}).get("items", [])
     edition = (catalog.get("publication") or {}).get("edition") or {}
     names = contributor_names(people, companies)
+    if (provider_key, media_type) not in PEOPLE_SOURCES and (provider_key, media_type) not in COMPANY_SOURCES:
+        # No contributor contract (legacy jikan, manual entries): their old name lists stay the source.
+        normalized = stored.get("normalized") if isinstance(stored, dict) and isinstance(stored.get("normalized"), dict) else {}
+        names = {key: _labels(normalized.get(key)) for key in names}
     values = {
         "genre": _genres(provider_key, metadata.get("genres")),
         "studio": names["studios"],
@@ -234,7 +238,7 @@ def derived_values(provider_key: str, media_type: str, stored: Any) -> tuple[dic
     metadata = normalized_metadata(provider_key, media_type, stored)
     values = _summary_values(provider_key, metadata)
     values["detail_refresh_due_at"] = _refresh_due_at(provider_key, media_type, stored, metadata)
-    return values, _facets(provider_key, metadata)
+    return values, _facets(provider_key, media_type, metadata, stored)
 
 
 def media_summary(media) -> dict[str, Any]:
