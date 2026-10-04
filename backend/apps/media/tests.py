@@ -1380,6 +1380,13 @@ class MediaApiTests(TestCase):
         fetch_detail.return_value = {}
         self.assertTrue(self.client.get(f"/api/media/library/{self.entry.id}").json()["supports_details"])
 
+    def test_refresh_says_when_the_provider_is_switched_off(self):
+        self.provider.enabled = False
+        self.provider.save(update_fields=["enabled"])
+        response = self.post_json(f"/api/media/library/{self.entry.id}/refresh", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("제공처가 꺼져", response.json()["detail"])
+
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
     def test_catalog_detail_returns_server_artwork_point_color(self, fetch_detail, point_color):

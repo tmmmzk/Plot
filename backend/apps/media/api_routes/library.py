@@ -36,6 +36,7 @@ from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.media.tracking_totals import sync_entry_total
 from apps.providers.identity import supports_details
+from apps.providers.models import ProviderConfig
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
@@ -152,6 +153,9 @@ def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
     if not detail:
+        # A switched-off provider also answers with nothing.
+        if not ProviderConfig.objects.filter(provider_key=media.primary_provider, enabled=True).exists():
+            raise HttpError(400, "제공처가 꺼져 있어 작품 정보를 새로 받아올 수 없습니다")
         raise HttpError(400, "제공처에서 작품 정보를 찾지 못했습니다")
     try:
         structure = fetch_structure(
