@@ -217,6 +217,15 @@ def game_patch(raw: dict) -> dict:
     return patch
 
 
+def _genres(value: Any):
+    """Genre names; None for none, MISSING when not a list of names."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, (str, dict)) for item in value):
+        return MISSING
+    return string_list(value)
+
+
 def _description(value: Any):
     if value is not None and not isinstance(value, (str, dict)):
         return MISSING
@@ -238,7 +247,7 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
         if "description" in raw:
             _put(patch, "description", _description(raw["description"]))
         if "genres" in raw:
-            patch["genres"] = string_list(raw["genres"])
+            _put(patch, "genres", _genres(raw["genres"]))
         if "averageScore" in raw:
             _put(patch, "rating", _rating(raw["averageScore"], 100))
         if "source" in raw:
@@ -249,7 +258,7 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
         if "overview" in raw:
             _put(patch, "description", _description(raw["overview"]))
         if "genres" in raw:
-            patch["genres"] = string_list(raw["genres"])
+            _put(patch, "genres", _genres(raw["genres"]))
         if "vote_average" in raw:
             _put(patch, "rating", _rating(raw["vote_average"], 10))
         if "backdrop_path" in raw:
@@ -259,7 +268,7 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
         if "summary" in raw or "storyline" in raw:
             _put(patch, "description", _description(raw.get("summary") or raw.get("storyline")))
         if "genres" in raw:
-            patch["genres"] = string_list(raw["genres"])
+            _put(patch, "genres", _genres(raw["genres"]))
         if "total_rating" in raw or "rating" in raw:
             score = raw.get("total_rating") if raw.get("total_rating") is not None else raw.get("rating")
             _put(patch, "rating", _rating(score, 100))
@@ -267,17 +276,17 @@ def overview_patch(provider: str, media_type: str, raw: dict) -> dict:
             images = [*(raw.get("artworks") or []), *(raw.get("screenshots") or [])]
             patch["backdrop_url"] = next((igdb_image_url(item) for item in images if igdb_image_url(item)), None)
     elif provider == "open-library":
-        work = raw.get("_work") if isinstance(raw.get("_work"), dict) else None
-        if work is not None:
-            _put(patch, "description", _description(work.get("description") or work.get("first_sentence") or raw.get("first_sentence")))
-        elif "description" in raw or "first_sentence" in raw:
-            _put(patch, "description", _description(raw.get("description") or raw.get("first_sentence")))
+        work = raw.get("_work") if isinstance(raw.get("_work"), dict) else {}
+        sources = [(work, "description"), (work, "first_sentence"), (raw, "description"), (raw, "first_sentence")]
+        present = [source[key] for source, key in sources if key in source]
+        if present:
+            _put(patch, "description", _description(next((item for item in present if item), None)))
     elif provider == "kakao-books":
         if "contents" in raw:
             _put(patch, "description", _description(raw["contents"]))
     elif provider == "yes24":
-        if isinstance(raw.get("contentDetail"), dict):
-            detail = raw["contentDetail"]
+        detail = raw.get("contentDetail") if isinstance(raw.get("contentDetail"), dict) else {}
+        if "bookSummary" in detail or "bookIntroduction" in detail:
             _put(patch, "description", _description(detail.get("bookSummary") or detail.get("bookIntroduction")))
         if "starScore" in raw:
             score = raw["starScore"]

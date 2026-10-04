@@ -185,6 +185,32 @@ class RemainingFieldStorageTests(TestCase):
         game = response_details("igdb", "game", {"first_release_date": 10**20, "game_type": {"type": "Main Game"}})["game"]
         self.assertEqual((game["received"], game["game_type"]), (["game_type"], "Main Game"))
 
+    def test_version_one_fields_are_not_rewritten_from_an_older_search_raw(self):
+        # Added from a search result: raw kept the search's platforms while the server's details set the facts.
+        stored = {
+            "contract_versions": {"screen": 1, "game": 1},
+            "catalog": {"screen": None, "game": {"received": ["platforms", "version_title"], "platforms": ["PC", "PlayStation 5"], "version_title": "Definitive", "time_to_beat": None}},
+            "raw": {"platforms": [{"name": "PC"}], "version_title": None, "game_type": {"type": "Main Game"}},
+        }
+        game = migrate_details("igdb", "game", stored)[0]["catalog"]["game"]
+        self.assertEqual((game["platforms"], game["version_title"], game["game_type"]), (["PC", "PlayStation 5"], "Definitive", "Main Game"))
+        # A field the earlier version had not received stays so, even when raw has it.
+        emptied = {**stored, "catalog": {"screen": None, "game": {"received": ["platforms"], "platforms": [], "version_title": None, "time_to_beat": None}}}
+        game = migrate_details("igdb", "game", {**emptied, "raw": {"platforms": [{"name": "PC"}], "version_title": "Old"}})[0]["catalog"]["game"]
+        self.assertEqual((game["platforms"], game["version_title"], game["received"]), ([], None, ["platforms"]))
+
+    def test_a_response_without_a_description_or_with_bad_genres_keeps_them(self):
+        stored = ingest_details({}, "open-library", "book", {"_work": {"description": "작품 설명"}})
+        kept = ingest_details(stored, "open-library", "book", {"_work": {"key": "/works/OL1W", "title": "책"}})
+        self.assertEqual(kept["catalog"]["overview"]["description"], "작품 설명")
+        cleared = ingest_details(stored, "open-library", "book", {"_work": {"description": ""}})
+        self.assertIsNone(cleared["catalog"]["overview"]["description"])
+        yes24 = ingest_details({}, "yes24", "book", {"contentDetail": {"bookSummary": "서점 소개"}})
+        self.assertEqual(ingest_details(yes24, "yes24", "book", {"contentDetail": {}})["catalog"]["overview"]["description"], "서점 소개")
+        genres = ingest_details({}, "tmdb", "movie", {"genres": [{"name": "드라마"}]})
+        self.assertEqual(ingest_details(genres, "tmdb", "movie", {"genres": 123})["catalog"]["overview"]["genres"], ["드라마"])
+        self.assertEqual(ingest_details(genres, "tmdb", "movie", {"genres": None})["catalog"]["overview"]["genres"], [])
+
     def test_saving_old_metadata_converts_it(self):
         media = MediaItem.objects.create(
             title="봄의 이야기", media_type="anime", primary_provider="anilist", primary_provider_id="77", metadata={"raw": ANIME},

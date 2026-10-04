@@ -101,7 +101,7 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 
 2026-10-05에 `refactor/catalog-remaining-fields`에서 저장·조회 전환을 구현했다. 계약은 위 초안을 따르고, 구현하며 정한 것은 다음과 같다.
 
-- **도메인 버전:** `screen=2`, `game=2`, `overview=1`, `publication=2`. 계약 버전 검사는 이전 버전(`screen=1` 등)도 읽고, 다음에 그 도메인을 쓸 때 올린다. v1에서 받은 필드는 그대로 두고, 새 필드는 옛 normalized 값을 근거로 하되 저장된 raw가 필드 단위로 우선한다.
+- **도메인 버전:** `screen=2`, `game=2`, `overview=1`, `publication=2`. 계약 버전 검사는 이전 버전(`screen=1` 등)도 읽고, 다음에 그 도메인을 쓸 때 올린다. v1이 가진 필드는 받았는지 여부까지 그대로 둔다. 서버가 확인한 값이고, 추가만 한 작품의 raw는 검색 결과일 수 있기 때문이다. 새 필드만 저장된 raw, 없으면 옛 normalized 값에서 채운다. 처음 이행하는 영역은 raw가 필드 단위로 우선한다.
 - **저장할 때 이행:** `MediaItem.save()`가 이행되지 않은 메타데이터를 이 계약으로 바꾼다. 시드·관리자 수정·옛 경로로 저장해도 모든 작품이 현재 버전이므로, 조회는 raw를 다시 해석하지 않는다. 예외는 분류(`library_category`)로, TMDB 장르 16처럼 raw를 읽는 기존 규칙을 유지한다.
 - **평평한 필드 투영:** 7b까지 응답 모양을 유지하려고 `normalized_metadata`가 저장된 사실에서 기존 필드를 만든다. 받은 필드만 덮어쓰고, 받지 않은 필드는 옛 normalized 값을 쓴다. 이행이 끝난 작품은 그 값이 비어 있어 결과가 같다. TMDB `media_format`은 작품 유형(`MOVIE`/`TV`)으로 둔다.
 - **쓰는 쪽:** 상세 갱신과 작품 추가는 이 계약과 출판 계약이 맡은 필드를 normalized에 다시 쓰지 않는다. AniList 만화의 상태·형식은 출판 계약이 맡으므로, 이행할 때는 출판 이행이 먼저 읽도록 `screen`·`game` 이행이 지우지 않는다. 비도서 출시 연도와 배경 이미지(이미지 프록시·상세 갱신·artwork·추가 경로가 같은 함수) 판단도 저장된 사실에서 읽는다.
@@ -113,7 +113,7 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 - **이행:** `0044_remaining_fields`가 기존 작품을 바꾸고 요약 컬럼·facet을 다시 계산한다. 되돌리면 `screen`·`game`·`publication`은 v1 필드만 남기고 `overview`를 지우며, 나머지 필드를 옛 normalized로 돌린다. 연재 상태·형식만 담으려고 새로 만든 출판 정보는 null로 돌아간다. 현재 버전으로 저장된 값에 필드가 빠져 있으면 검증에서 거부한다. `backfill_screen_game`과 `backfill_publication`이 이 계약까지 확인한다.
 
 검증:
-- 격리 PostgreSQL에서 백엔드 전체 632개, 프론트 183개, 격리 스택 브라우저 E2E 29개가 통과했다. 리뷰 두 차례(PR #91 리뷰 세션과의 대조)의 지적을 수정 커밋으로 반영했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
+- 격리 PostgreSQL에서 백엔드 전체 634개, 프론트 183개, 격리 스택 브라우저 E2E 29개가 통과했다. 리뷰 세 차례(PR #91 리뷰 세션, 외부 리뷰)의 지적을 수정 커밋으로 반영했다. 응답에 설명·장르 키가 없으면 유지하고, 형식이 틀린 장르는 그 필드만 건너뛴다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
 - 로컬 DB 사본에 `0044`를 적용해 대조 기준과 비교했다. 요약 컬럼·facet·라이브러리 목록은 같았다. 상세 응답의 기존 필드는 방영 중 TMDB TV의 종료일(12건)과 평가 없는 TMDB 영화 평점 0(1건)만 바뀌었다. 나머지 차이는 `catalog`에 추가된 필드다.
 - 되돌렸다가 다시 적용한 결과는 바이트 단위로 같았고, 이후 백필 dry-run은 모두 `current`다.
 

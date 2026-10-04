@@ -209,8 +209,10 @@ def _valid_fields(value: dict) -> dict:
 def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
     """The only reader of the old normalized fields these domains own; used by backfill and backups.
 
-    A domain stored at an earlier version keeps every field it already holds; fields it lacks come from
-    the old normalized values, and the stored raw wins field by field over both.
+    A domain stored at an earlier version keeps every field it already had exactly as stored, received or
+    not: the server confirmed those, and raw may still be the search result a work was added from. Only
+    the fields added since come from raw, else from old normalized values. A domain converted for the
+    first time takes raw over old normalized values field by field.
     """
     validate_contract_versions(metadata)
     if details_current(metadata):
@@ -220,32 +222,27 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
     stored = stored_details(metadata)
-    supported = details_supported(provider, media_type)
-    base = {}
+    catalog = metadata.get("catalog") if isinstance(metadata.get("catalog"), dict) else {}
+    patches = detail_patches(provider, media_type, raw)
+    value = {}
+    used_legacy = False
     for domain in DOMAINS:
-        if not supported[domain]:
-            base[domain] = None
+        patch = patches[domain]
+        if patch is None:
+            value[domain] = None
             continue
         kept = stored[domain]
-        if kept is None:
-            base[domain] = legacy[domain]
-            continue
-        # Fields the stored domain received win over legacy values for the same field.
-        fresh = {field: kept[field] for field in kept["received"]}
-        base[domain] = apply_fields(MODELS[domain], legacy[domain], fresh) if legacy[domain] else kept
-    # Raw fields win field by field; a field the raw cannot supply keeps the value above.
-    value = merge_details(provider, media_type, base, raw)
+        held = set(catalog[domain]) - {"received"} if kept is not None else set()
+        old = {field: legacy[domain][field] for field in legacy[domain]["received"] if field not in held}
+        patch = {field: item for field, item in patch.items() if field not in held}
+        used_legacy = used_legacy or any(field not in patch for field in old)
+        base = apply_fields(MODELS[domain], kept, old, provider=provider)
+        value[domain] = apply_fields(MODELS[domain], base, patch, provider=provider)
     result = set_details(metadata, value)
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider, media_type):
             result["normalized"].pop(key, None)
     # Preserved: some fact still comes from an old normalized value, not from raw or the stored facts.
-    patches = detail_patches(provider, media_type, raw)
-    used_legacy = any(
-        field not in (patches[domain] or {}) and field not in ((stored[domain] or {}).get("received") or [])
-        for domain in DOMAINS if legacy[domain] and value[domain]
-        for field in legacy[domain]["received"]
-    )
     return result, "preserved" if used_legacy else "converted"
 
 
