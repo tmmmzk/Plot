@@ -1,5 +1,5 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { DiscoverMediaType, MediaMetadata, MediaType, RelatedMedia, SearchResult } from "../types/media";
+import type { CatalogContributors, DiscoverMediaType, MediaMetadata, MediaType, RelatedMedia, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -34,9 +34,12 @@ export const mediaFormatLabels: Record<string, string> = {
 export const mediaStatusLabels: Record<string, string> = { FINISHED: "완결", RELEASING: "방영 중", NOT_YET_RELEASED: "방영 예정", CANCELLED: "취소됨", HIATUS: "휴재" };
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
+export function emptyContributors(availability: CatalogContributors["people"]["availability"]): CatalogContributors {
+  return { people: { items: [], sources: {}, availability }, companies: { items: [], sources: {}, availability } };
+}
 export const emptyMediaMetadata: MediaMetadata = {
-  description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", studios: [], average_score: null,
-  duration_minutes: null, season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } } }, release_date: "", end_date: "", creators: [], publishers: [],
+  description: "", backdrop_url: "", genres: [], media_format: "", media_status: "", source: "", average_score: null,
+  duration_minutes: null, season: "", season_year: null, catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } }, contributors: emptyContributors("not_requested") }, release_date: "", end_date: "",
   platforms: [], language: "", episode_count: null,
   time_to_beat_hastily_hours: null, time_to_beat_normally_hours: null, time_to_beat_completely_hours: null, time_to_beat_count: null, progress_unit: "item"
 };

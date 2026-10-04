@@ -8,6 +8,7 @@ import httpx
 from django.db import transaction
 from django.utils import timezone
 
+from apps.media.contributors import ingest_contributors
 from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
@@ -61,6 +62,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
     original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
     metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
+    metadata = ingest_contributors(metadata, media.primary_provider, media.media_type, detail)
     release_year, metadata = ingest_publication(
         metadata, media.primary_provider, media.media_type, detail, media.primary_provider_id,
         release_year=media.release_year,

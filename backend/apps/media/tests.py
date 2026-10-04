@@ -32,6 +32,12 @@ from .models import (
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .publication import ingest_publication
+from apps.providers.contributors import is_creative
+
+
+def creator_names(metadata):
+    """Creative people in a response, as the creator filter reads them."""
+    return [person["person"]["name"] for person in metadata["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -105,8 +111,8 @@ class MediaApiTests(TestCase):
         self.assertEqual(payload["catalog"]["publication"]["edition"]["pages"]["value"], 321)
         self.assertEqual(payload["total"], 321)
         self.assertEqual(payload["progress_unit"], "page")
-        self.assertEqual(payload["creators"], ["Writer"])
-        self.assertEqual(payload["publishers"], ["Publisher"])
+        self.assertEqual(creator_names(payload), ["Writer"])
+        self.assertEqual(payload["catalog"]["publication"]["edition"]["publishers"], ["Publisher"])
 
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.total, 321)
@@ -1206,7 +1212,7 @@ class MediaApiTests(TestCase):
             response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
         self.assertEqual(response.status_code, 200)
         metadata = response.json()["results"][0]["metadata"]
-        self.assertEqual(metadata["creators"], ["Writer"])
+        self.assertEqual(creator_names(metadata), ["Writer"])
         self.assertEqual(metadata["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
         self.assertIsNone(response.json()["results"][0]["total"])
 
@@ -1224,7 +1230,7 @@ class MediaApiTests(TestCase):
                 item = response.json()["results"][0]
                 self.assertEqual(item["subtitle"], "Tatsuki Fujimoto")
                 if raw:
-                    self.assertEqual(item["metadata"]["creators"], ["Tatsuki Fujimoto"])
+                    self.assertEqual(creator_names(item["metadata"]), ["Tatsuki Fujimoto"])
                 self.assertEqual(item["raw"], raw)
                 self.assertEqual(result.subtitle, author)
 

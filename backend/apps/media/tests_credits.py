@@ -50,7 +50,7 @@ class CreditsContractTests(SimpleTestCase):
         self.assertEqual(public["performances"]["items"][0]["language"], "ja")
         self.assertEqual(public["character_participations"]["coverage"], "partial")
         self.assertEqual(len(public["character_participations"]["items"]), 2)
-        CatalogOut.model_validate({"credits": public})
+        CatalogOut.model_validate({"credits": public, "contributors": {kind: {"items": [], "sources": {}, "availability": "unavailable"} for kind in ("people", "companies")}})
 
     def test_tmdb_all_received_people_and_roles_have_person_ids_and_unknown_performance_type(self):
         value = provider_credits("tmdb", "tv", tv_raw())

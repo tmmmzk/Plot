@@ -14,6 +14,7 @@ from django.utils import timezone
 from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
+from .contributors import ingest_contributors
 from .publication import ingest_publication
 
 METADATA_COLUMN = '"media_mediaitem"."metadata"'
@@ -141,6 +142,7 @@ class MediaSummarySampleTests(SimpleTestCase):
                 due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
                 expected = {**values, "detail_refresh_due_at": due}
                 _, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, release_year=None)
+                metadata = ingest_contributors(metadata, provider, media_type, raw)
                 self.assertEqual(derived_values(provider, media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):

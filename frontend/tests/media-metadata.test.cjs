@@ -7,6 +7,7 @@ const { mergeProviderRaw, mergeMediaMetadata, getDetailRows } = loadSource('src/
   '../../lib/format': formatting,
   '../../lib/mediaDefinitions': definitions,
 });
+const contributorFixture = JSON.parse(require('node:fs').readFileSync(require.resolve('../../backend/apps/media/catalog_contributors.fixture.json'), 'utf8'));
 const { getSearchResultSummary } = loadSource('src/features/library/searchResultSummary.ts', {}, {
   '../../lib/mediaDefinitions': definitions,
 });
@@ -65,6 +66,56 @@ test('book details distinguish sales, binding and edition facts from the work cl
   assert.ok(rows.some(([label, value]) => label === '제본' && value === '양장본'));
   assert.ok(rows.some(([label, value]) => label === '판매 상태' && value === '품절'));
   assert.ok(!rows.some(([label]) => ['형식', '보관 분류'].includes(label)));
+});
+
+test('people and companies are listed under their own roles', () => {
+  const rowsFor = (provider, mediaType) => {
+    const contributors = contributorFixture.find((item) => item.provider === provider && item.media_type === mediaType).expected;
+    return Object.fromEntries(getDetailRows({ ...mergeMediaMetadata(), media_type: mediaType, provider, catalog: { ...definitions.emptyMediaMetadata.catalog, contributors } }));
+  };
+  const movie = rowsFor('tmdb', 'movie');
+  assert.equal(movie['감독'], 'Director One');
+  assert.equal(movie['각본'], 'Director One');
+  assert.equal(movie['원작'], 'Novelist');
+  assert.equal(movie['제작사'], 'Studio Films');
+  const tv = rowsFor('tmdb', 'tv');
+  assert.equal(tv['크리에이터'], 'Show Creator');
+  assert.equal(tv['제작사'], 'Prod Co');
+  assert.equal(tv['방송사'], 'Network TV');
+  assert.equal(rowsFor('anilist', 'anime')['애니메이션 제작'], 'MAPPA');
+  const game = rowsFor('igdb', 'game');
+  assert.equal(game['개발사'], 'Self Publisher');
+  assert.equal(game['배급사'], 'Self Publisher, Publisher Inc');
+  assert.equal(game['기타 참여사'], 'Port House');
+  const book = rowsFor('yes24', 'book');
+  assert.equal(book['저자'], '미우라 켄타로 (원작), 스튜디오 가가 (그림)');
+  assert.equal(book['감수'], '모리 코우지');
+  const library = rowsFor('national-library-korea', 'book');
+  assert.equal(library['저자'], 'J.K. 롤링, 미나리마 (그림)');
+  assert.equal(library['번역'], '강동혁, 박넷');
+});
+
+test('a creator with an extra role is listed once', () => {
+  const person = (name, roles, source_roles) => ({ person: { ref: null, name, native_name: null, image_url: null, external_url: null }, roles, source_roles, source: 'author' });
+  const contributors = { ...definitions.emptyMediaMetadata.catalog.contributors, people: { items: [person('홍길동', ['writer', 'artist', 'other'], ['글', '그림', '채색']), person('이기획', ['other'], ['기획'])], sources: { author: 'complete' }, availability: 'available' } };
+  const rows = Object.fromEntries(getDetailRows({ ...mergeMediaMetadata(), media_type: 'book', provider: 'yes24', catalog: { ...definitions.emptyMediaMetadata.catalog, contributors } }));
+  assert.equal(rows['저자'], '홍길동 (글·그림)');
+  assert.equal(rows['기타 참여'], '이기획 (기획)');
+});
+
+test('a sparse detail keeps contributors it did not fetch and clears ones it confirmed empty', () => {
+  const stored = contributorFixture.find((item) => item.provider === 'tmdb' && item.media_type === 'tv').expected;
+  const base = { catalog: { ...definitions.emptyMediaMetadata.catalog, contributors: stored } };
+  const unrequested = { catalog: { ...definitions.emptyMediaMetadata.catalog } };
+  assert.equal(JSON.stringify(mergeMediaMetadata(base, unrequested).catalog.contributors), JSON.stringify(stored));
+  const emptied = { ...stored, people: { items: [], sources: { created_by: 'complete' }, availability: 'available' } };
+  const merged = mergeMediaMetadata(base, { catalog: { ...definitions.emptyMediaMetadata.catalog, contributors: emptied } });
+  assert.equal(merged.catalog.contributors.people.items.length, 0);
+  assert.equal(merged.catalog.contributors.companies.items.length, 2);
+  // A response that carries only production companies keeps the networks it did not include.
+  const productionOnly = { ...stored, companies: { items: [{ name: 'New Prod', provider_id: '6', roles: ['production'], source: 'production_companies' }], sources: { production_companies: 'complete' }, availability: 'available' } };
+  const partial = mergeMediaMetadata(base, { catalog: { ...definitions.emptyMediaMetadata.catalog, contributors: productionOnly } });
+  assert.equal(partial.catalog.contributors.companies.items.map((item) => item.name).join(), 'Network TV,New Prod');
 });
 
 test('unknown numeric facts are not displayed as invented totals', () => {

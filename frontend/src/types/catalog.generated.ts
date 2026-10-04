@@ -70,6 +70,11 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** CatalogContributorsOut */
+        CatalogContributorsOut: {
+            companies: components["schemas"]["CompanyCollectionOut"];
+            people: components["schemas"]["PersonCollectionOut"];
+        };
         /** CatalogCreditsOut */
         CatalogCreditsOut: {
             character_participations: components["schemas"]["CharacterCollectionOut"];
@@ -101,8 +106,6 @@ export interface components {
             catalog: components["schemas"]["CatalogOut"];
             /** Classification Basis */
             classification_basis: string;
-            /** Creators */
-            creators: string[];
             /** Description */
             description: string;
             /** Duration Minutes */
@@ -130,8 +133,6 @@ export interface components {
             platforms: string[];
             /** Progress Unit */
             progress_unit: string;
-            /** Publishers */
-            publishers: string[];
             /** Release Date */
             release_date: string;
             /** Score Scale */
@@ -142,8 +143,6 @@ export interface components {
             season_year: number | null;
             /** Source */
             source: string;
-            /** Studios */
-            studios: string[];
             /** Time To Beat Completely Hours */
             time_to_beat_completely_hours: number | null;
             /** Time To Beat Count */
@@ -155,6 +154,7 @@ export interface components {
         };
         /** CatalogOut */
         CatalogOut: {
+            contributors: components["schemas"]["CatalogContributorsOut"];
             credits: components["schemas"]["CatalogCreditsOut"];
             publication?: components["schemas"]["Publication"] | null;
         };
@@ -251,6 +251,34 @@ export interface components {
             /** Source Role */
             source_role: string | null;
         };
+        /** CompanyCollectionOut */
+        CompanyCollectionOut: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "not_requested" | "available" | "unavailable";
+            /** Items */
+            items: components["schemas"]["CompanyContribution"][];
+            /** Sources */
+            sources: {
+                [key: string]: "complete" | "partial" | "unknown";
+            };
+        };
+        /** CompanyContribution */
+        CompanyContribution: {
+            /** Name */
+            name: string;
+            /** Provider Id */
+            provider_id?: string | null;
+            /** Roles */
+            roles: ("animation_studio" | "production" | "network" | "developer" | "publisher" | "other")[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
+        };
         /** CreditEntity */
         CreditEntity: {
             /** External Url */
@@ -321,8 +349,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Creators */
-            creators: string[];
             /**
              * Default Backdrop Url
              * @default
@@ -397,8 +423,6 @@ export interface components {
             provider: string;
             /** Provider Id */
             provider_id: string;
-            /** Publishers */
-            publishers: string[];
             /** Release Date */
             release_date: string;
             /** Release Year */
@@ -430,8 +454,6 @@ export interface components {
             started_on_unknown: boolean;
             /** Status */
             status: string;
-            /** Studios */
-            studios: string[];
             /**
              * Synced Season Count
              * @default 0
@@ -613,6 +635,33 @@ export interface components {
             performer: components["schemas"]["CreditEntity"];
             /** Source Credit Id */
             source_credit_id: string | null;
+        };
+        /** PersonCollectionOut */
+        PersonCollectionOut: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "not_requested" | "available" | "unavailable";
+            /** Items */
+            items: components["schemas"]["PersonContribution"][];
+            /** Sources */
+            sources: {
+                [key: string]: "complete" | "partial" | "unknown";
+            };
+        };
+        /** PersonContribution */
+        PersonContribution: {
+            person: components["schemas"]["CreditEntity"];
+            /** Roles */
+            roles: ("director" | "screenplay" | "writer" | "original_creator" | "creator" | "author" | "artist" | "editor" | "creative_other" | "translator" | "supervisor" | "other")[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "credits.crew" | "created_by" | "production_companies" | "networks" | "studios" | "involved_companies" | "author" | "AUTHOR" | "authors" | "translators" | "author_name";
+            /** Source Roles */
+            source_roles: string[];
         };
         /** PersonDetailOut */
         PersonDetailOut: {

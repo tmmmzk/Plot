@@ -228,30 +228,44 @@ def _split_people(value: Any) -> list[str]:
     return [item.strip() for item in re.split(r"[|^,]", value) if item.strip()]
 
 
-def national_library_creators(value: Any) -> list[str]:
-    """Extract creators from NL responsibility statements; keep other credits in raw."""
+def national_library_credits(value: Any) -> list[tuple[str, str | None, bool]]:
+    """(name, role word, is creator) from NL responsibility statements, in order.
+
+    A name with no role word of its own takes the role of the name before it, so the names after
+    "옮긴이:" stay translators.
+    """
     if isinstance(value, list):
         value = ";".join(string_list(value))
     if not isinstance(value, str):
         return []
-    names: list[str] = []
+    credits: list[tuple[str, str | None, bool]] = []
+    role: str | None = None
     is_creator = True
     for part in re.split(r"[;；|^\n]", clean_text(value)):
         part = part.strip()
         prefix = re.match(r"^(저자|지은이|글쓴이|글|그린이|그림|원작|편저자|편자|엮은이|역자|옮긴이|번역자|번역|감수자|감수)\s*[:：]\s*", part)
         if prefix:
-            is_creator = prefix[1] not in {"역자", "옮긴이", "번역자", "번역", "감수자", "감수"}
+            role = prefix[1]
+            is_creator = role not in {"역자", "옮긴이", "번역자", "번역", "감수자", "감수"}
             part = part[prefix.end():]
         suffix = re.search(r"\s+(지음|저|글|그림|원작|엮음|편저|편|옮김|번역|역|감수)$", part)
         if suffix:
-            is_creator = suffix[1] not in {"옮김", "번역", "역", "감수"}
+            role = suffix[1]
+            is_creator = role not in {"옮김", "번역", "역", "감수"}
             part = part[:suffix.start()].strip()
-        if not is_creator:
-            continue
         if part.startswith("[") and part.endswith("]"):
             part = part[1:-1].strip()
-        if part and part not in names:
-            names.append(part)
+        if part:
+            credits.append((part, role, is_creator))
+    return credits
+
+
+def national_library_creators(value: Any) -> list[str]:
+    """Extract creators from NL responsibility statements; keep other credits in raw."""
+    names: list[str] = []
+    for name, _role, is_creator in national_library_credits(value):
+        if is_creator and name not in names:
+            names.append(name)
     return names
 
 
@@ -279,40 +293,37 @@ _YES24_OTHERS = re.compile(r"\s+외(?:\s*\d+\s*[명인])?$")
 _TRAILING_AFFILIATION = re.compile(r"\s*\([^()]*\)$")
 
 
-def yes24_creators(value: Any) -> list[str]:
-    """Creator names from a YES24 author line, without role words, other contributors or affiliations."""
+def yes24_credits(value: Any) -> list[tuple[list[str], list[str]]]:
+    """(names, role words) per credit of a YES24 author line, in order, without affiliations."""
     if isinstance(value, list):
         value = "/".join(string_list(value))
     if not isinstance(value, str):
         return []
-    credits: list[tuple[list[str], set[str]]] = []
+    credits: list[tuple[list[str], list[str]]] = []
     for group in re.split(r"[/|]", clean_text(value)):
         pending: list[str] = []
         closed = False
         for part in group.split(","):
             part = _YES24_OTHERS.sub("", part.strip())
             if part in _YES24_ROLES and closed:
-                credits[-1][1].add(part)  # the "그림" of "글,그림"
+                if part not in credits[-1][1]:
+                    credits[-1][1].append(part)  # the "그림" of "글,그림"
                 continue
             match = _YES24_CREDIT.match(part) or _YES24_JOINED_CREDIT.match(part) or _YES24_LEADING_ROLES.match(part)
             if match:
-                credits.append(([*pending, match["name"]], set(match["role"].split())))
+                credits.append(([*pending, match["name"]], list(dict.fromkeys(match["role"].split()))))
                 pending, closed = [], True
             elif part and part not in _YES24_ROLES:
                 pending.append(part)
                 closed = False
         if pending:
-            credits.append((pending, set()))
-    names: list[str] = []
+            credits.append((pending, []))
+    result: list[tuple[list[str], list[str]]] = []
     for credit_names, roles in credits:
-        if roles and not roles & YES24_CREATOR_ROLES:
-            continue
-        for name in credit_names:
-            # "장성락(REDICE STUDIO)" and "세이노(SayNo)" are the same people as their plain names.
-            name = _TRAILING_AFFILIATION.sub("", _YES24_OTHERS.sub("", name)).strip()
-            if name and name not in names:
-                names.append(name)
-    return names
+        # "장성락(REDICE STUDIO)" and "세이노(SayNo)" are the same people as their plain names.
+        names = [_TRAILING_AFFILIATION.sub("", _YES24_OTHERS.sub("", name)).strip() for name in credit_names]
+        result.append(([name for name in names if name], roles))
+    return result
 
 
 def normalize_metadata(
@@ -331,15 +342,12 @@ def normalize_metadata(
         "media_format": str(metadata.get("media_format") or metadata.get("format") or ""),
         "media_status": str(metadata.get("media_status") or metadata.get("status") or ""),
         "source": str(metadata.get("source") or ""),
-        "studios": string_list(metadata.get("studios")),
         "average_score": first_float(metadata.get("average_score")),
         "duration_minutes": first_int(metadata.get("duration_minutes")),
         "season": str(metadata.get("season") or ""),
         "season_year": first_int(metadata.get("season_year")),
         "release_date": str(metadata.get("release_date") or ""),
         "end_date": str(metadata.get("end_date") or ""),
-        "creators": string_list(metadata.get("creators")),
-        "publishers": string_list(metadata.get("publishers")),
         "platforms": string_list(metadata.get("platforms")),
         "language": language_code(metadata.get("language"), PROVIDER_LANGUAGES.get(provider_key)),
         "isbn": str(metadata.get("isbn") or ""),
@@ -358,7 +366,6 @@ def normalize_metadata(
     normalized["edition_title"] = str(metadata.get("edition_title") or "")
 
     if provider_key == "anilist":
-        studios = raw.get("studios") if isinstance(raw.get("studios"), dict) else {}
         normalized.update(
             description=clean_text(raw.get("description")) or normalized["description"],
             backdrop_url=str(raw.get("bannerImage") or normalized["backdrop_url"]),
@@ -366,7 +373,6 @@ def normalize_metadata(
             media_format=str(raw.get("format") or normalized["media_format"]),
             media_status=str(raw.get("status") or normalized["media_status"]),
             source=str(raw.get("source") or normalized["source"]),
-            studios=string_list(studios.get("nodes")) or normalized["studios"],
             average_score=first_float(raw.get("averageScore"), raw.get("meanScore"), normalized["average_score"]),
             duration_minutes=first_int(raw.get("duration"), normalized["duration_minutes"]),
             season=str(raw.get("season") or normalized["season"]),
@@ -379,12 +385,6 @@ def normalize_metadata(
                 end_date=fuzzy_date(raw.get("endDate")) or normalized["end_date"],
             )
     elif provider_key == "tmdb":
-        production_companies = raw.get("production_companies")
-        creators = string_list(raw.get("created_by"))
-        if media_type == "movie":
-            credits = raw.get("credits") if isinstance(raw.get("credits"), dict) else {}
-            crew = credits.get("crew") if isinstance(credits.get("crew"), list) else []
-            creators = [str(person.get("name")) for person in crew if isinstance(person, dict) and person.get("job") == "Director" and person.get("name")]
         runtime_values = raw.get("episode_run_time") if isinstance(raw.get("episode_run_time"), list) else []
         normalized.update(
             description=clean_text(raw.get("overview")) or normalized["description"],
@@ -392,12 +392,10 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
             media_format="MOVIE" if media_type == "movie" else "TV",
             media_status=str(raw.get("status") or normalized["media_status"]),
-            studios=string_list(production_companies) or normalized["studios"],
             average_score=first_float(raw.get("vote_average"), normalized["average_score"]),
             duration_minutes=first_int(raw.get("runtime"), runtime_values[0] if runtime_values else None, normalized["duration_minutes"]),
             release_date=fuzzy_date(raw.get("release_date") or raw.get("first_air_date")) or normalized["release_date"],
             end_date=fuzzy_date(raw.get("last_air_date")) or normalized["end_date"],
-            creators=creators or normalized["creators"],
             episode_count=first_int(raw.get("number_of_episodes"), normalized["episode_count"]),
             language=language_code(raw.get("original_language"), TMDB_LANGUAGES) or normalized["language"],
         )
@@ -407,12 +405,10 @@ def normalize_metadata(
         description = work.get("description") or raw.get("description") or first_sentence
         normalized.update(
             description=clean_text(description) or normalized["description"],
-            creators=string_list(raw.get("author_name")) or normalized["creators"],
         )
     elif provider_key == "kakao-books":
         normalized.update(
             description=clean_text(raw.get("contents")) or normalized["description"],
-            creators=_split_people(raw.get("authors")) or normalized["creators"],
         )
     elif provider_key == "yes24":
         content_detail = raw.get("contentDetail") if isinstance(raw.get("contentDetail"), dict) else {}
@@ -420,32 +416,14 @@ def normalize_metadata(
         normalized.update(
             description=clean_text(content_detail.get("bookSummary") or content_detail.get("bookIntroduction"))
             or normalized["description"],
-            creators=yes24_creators(raw.get("author") or normalized["creators"]),
             average_score=yes24_score if yes24_score is not None and yes24_score > 0 else normalized["average_score"],
         )
     elif provider_key == "naver-books":
         normalized.update(
             description=clean_text(raw.get("description")) or normalized["description"],
-            creators=_split_people(clean_text(raw.get("author"))) or normalized["creators"],
-        )
-    elif provider_key == "national-library-korea":
-        normalized.update(
-            creators=national_library_creators(raw.get("AUTHOR") or raw.get("author") or normalized["creators"]),
         )
     elif provider_key == "igdb":
-        companies = raw.get("involved_companies") if isinstance(raw.get("involved_companies"), list) else []
         time_to_beat = raw.get("_time_to_beat") if isinstance(raw.get("_time_to_beat"), dict) else {}
-        developers: list[str] = []
-        publishers: list[str] = []
-        for relation in companies:
-            if not isinstance(relation, dict):
-                continue
-            company = relation.get("company") if isinstance(relation.get("company"), dict) else {}
-            name = str(company.get("name") or "").strip()
-            if name and relation.get("developer"):
-                developers.append(name)
-            if name and relation.get("publisher"):
-                publishers.append(name)
         artwork = next(iter(raw.get("artworks") or raw.get("screenshots") or []), {})
         normalized.update(
             description=clean_text(raw.get("summary") or raw.get("storyline")) or normalized["description"],
@@ -453,8 +431,6 @@ def normalize_metadata(
             genres=string_list(raw.get("genres")) or normalized["genres"],
             media_format=str((raw.get("game_type") or {}).get("type") if isinstance(raw.get("game_type"), dict) else raw.get("game_type") or normalized["media_format"]),
             media_status=str((raw.get("game_status") or {}).get("status") if isinstance(raw.get("game_status"), dict) else raw.get("game_status") or normalized["media_status"]),
-            studios=developers or normalized["studios"],
-            publishers=publishers or normalized["publishers"],
             average_score=first_float(raw.get("total_rating"), raw.get("rating"), normalized["average_score"]),
             release_date=fuzzy_date(raw.get("release_date_text")) or normalized["release_date"],
             platforms=string_list(raw.get("platforms")) or normalized["platforms"],
@@ -472,8 +448,12 @@ def normalize_metadata(
     if provider_key == "igdb":
         normalized["edition_title"] = str(raw.get("version_title") or "")
     if include_credits:
+        from apps.providers.contributors import response_contributors
         from apps.providers.credits import response_credits
-        normalized["catalog"] = {"credits": response_credits(provider_key, media_type, raw)}
+        normalized["catalog"] = {
+            "credits": response_credits(provider_key, media_type, raw),
+            "contributors": response_contributors(provider_key, media_type, raw),
+        }
     from apps.providers.publication import PUBLICATION_FIELDS, PUBLICATION_TYPES, publication_projection, response_publication
     if media_type in PUBLICATION_TYPES:
         if provider_key in {"open-library", "yes24", "kakao-books", "national-library-korea", "naver-books"}:

@@ -1,3 +1,4 @@
+import { emptyContributors } from "../../lib/mediaDefinitions";
 import type { MediaMetadata } from "../../types/media";
 import type { MediaStructure } from "../../types/library";
 
@@ -24,8 +25,8 @@ export function seasonOverview(
       duration_minutes: group?.duration_minutes ?? null,
       media_format: "",
       source: "",
-      studios: [],
-      creators: [],
+      // People and companies describe the series, not one season.
+      catalog: { ...metadata.catalog, contributors: emptyContributors("unavailable") },
       language: "",
       season: "",
       season_year: null

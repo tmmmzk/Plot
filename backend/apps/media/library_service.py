@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from ninja.errors import HttpError
 
+from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
 from apps.media.image_sources import (
     ImageSourceError,
@@ -27,6 +28,9 @@ from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
 MAX_RAW_METADATA_BYTES = 500_000
+# Screen and game fields contributors are converted from. TMDB film crew arrives with the credits key,
+# and book details are merged into raw whole by the publication step.
+CONTRIBUTOR_RAW_KEYS = ("created_by", "production_companies", "networks", "studios", "involved_companies")
 
 
 def normalize_optional_image_url(value: str, label: str) -> str:
@@ -90,7 +94,9 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     # Use the same cached provider detail as the catalog preview, even for an existing work.
     # Otherwise the preview's automatic total becomes a user override of stale stored facts.
     needs_publication = payload.media_type in PUBLICATION_TYPES and payload.provider_key in PUBLICATION_PROVIDERS
-    if not needs_screen and not needs_publication:
+    # Client search results never supply contributor facts, so a new game needs its server details too.
+    needs_contributors = payload.provider_key in {"anilist", "tmdb", "igdb"} and not contributors_collected(metadata)
+    if not needs_screen and not needs_publication and not needs_contributors:
         return {}, observed
     try:
         return fetch_provider_detail(payload.provider_key, payload.provider_id.strip(), payload.media_type), observed
@@ -132,6 +138,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
     next_release_year = media.release_year
     existing_metadata = media.metadata or {}
     next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
+    if not created:
+        # Convert a stored work's old names before normalized is rebuilt without them.
+        existing_metadata, _ = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
     existing_normalized = (
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
@@ -158,6 +167,14 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             key = "characters" if payload.provider_key == "anilist" else "aggregate_credits" if payload.media_type == "tv" else "credits"
             if key in trusted_detail:
                 next_metadata["raw"] = {**next_metadata["raw"], key: trusted_detail[key]}
+        if created:
+            # The new work's raw is the client's, so contributors wait for server details.
+            next_metadata = set_contributors(next_metadata, None)
+        next_metadata = ingest_contributors(next_metadata, payload.provider_key, payload.media_type, trusted_detail or {})
+        # Keep the server's contributor fields in raw too, as credits do, so raw stays the fetched source.
+        accepted = {key: trusted_detail[key] for key in CONTRIBUTOR_RAW_KEYS if key in (trusted_detail or {})}
+        if accepted:
+            next_metadata["raw"] = {**next_metadata["raw"], **accepted}
         next_release_year, next_metadata = ingest_publication(
             next_metadata, payload.provider_key, payload.media_type, trusted_detail or {}, values["provider_id"],
             release_year=next_release_year,
@@ -176,6 +193,8 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         )
     if not next_metadata.get("contract_versions", {}).get("credits"):
         next_metadata = set_credits(next_metadata, None)
+    if not next_metadata.get("contract_versions", {}).get("contributors"):
+        next_metadata = set_contributors(next_metadata, None)
     update_fields: list[str] = []
     if media.metadata != next_metadata:
         media.metadata = next_metadata

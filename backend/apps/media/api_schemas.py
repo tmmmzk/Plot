@@ -133,7 +133,6 @@ class LibraryItemOut(Schema):
     media_format: str
     media_status: str
     source: str
-    studios: list[str]
     average_score: float | None
     duration_minutes: int | None
     season: str
@@ -141,8 +140,6 @@ class LibraryItemOut(Schema):
     catalog: CatalogOut
     release_date: str
     end_date: str
-    creators: list[str]
-    publishers: list[str]
     platforms: list[str]
     language: str
     episode_count: int | None
@@ -237,15 +234,12 @@ class CatalogMetadataOut(Schema):
     media_format: str
     media_status: str
     source: str
-    studios: list[str]
     average_score: float | None
     duration_minutes: int | None
     season: str
     season_year: int | None
     release_date: str
     end_date: str
-    creators: list[str]
-    publishers: list[str]
     platforms: list[str]
     language: str
     episode_count: int | None
