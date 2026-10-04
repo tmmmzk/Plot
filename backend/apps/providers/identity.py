@@ -5,7 +5,7 @@ Kakao and National Library detail lookups only accept a single ISBN, so a work s
 IDs keeps the facts it was added with and is never fetched again.
 """
 
-from .classification import isbn_keys
+from .classification import single_isbn
 from .registry import provider_definition
 
 # Matches MediaItem.primary_provider_id, so a search result's ID is the one the work is saved under.
@@ -18,5 +18,5 @@ def supports_details(provider_key: str, provider_id: str) -> bool:
     if definition is None or "details" not in definition.capabilities or not provider_id:
         return False
     if provider_key in ISBN_DETAIL_PROVIDERS:
-        return len(isbn_keys(provider_id)) == 1
+        return single_isbn(provider_id) is not None
     return True

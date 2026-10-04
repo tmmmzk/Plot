@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from apps.providers.types import ProviderSearchError, ProviderSearchResult
 
 from .. import http_client, parsing, types
-from ..classification import isbn_identifiers, isbn_keys
+from ..classification import isbn_keys, single_isbn
 from ..identity import MAX_PROVIDER_ID_LENGTH
 from ..models import ProviderConfig
 
@@ -14,8 +14,9 @@ from ..models import ProviderConfig
 def kakao_provider_id(item: dict[str, Any]) -> str:
     """The book's ISBNs, else its Daum book page, else its title.
 
-    The page URL repeats the search text in `q` and can outgrow a stored ID. Such a URL drops `q`, since
-    `bookId` alone names the page. Shorter URLs keep the form works were already saved under.
+    The page URL carries the book's title in `q` (not the search text, so a book keeps its URL across
+    searches), which can outgrow a stored ID. Such a URL drops `q`, since `bookId` alone names the page.
+    Shorter URLs keep the form works were already saved under.
     """
     isbn = str(item.get("isbn") or "").strip()
     if isbn:
@@ -69,9 +70,8 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
 
 
 def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, Any]:
-    identifiers = isbn_identifiers(provider_id)
-    expected = isbn_keys(provider_id)
-    if not identifiers or len(expected) != 1:
+    isbn = single_isbn(provider_id)
+    if isbn is None:
         return {}
     credentials = provider.get_credentials()
     api_key = credentials.get("api_key") or credentials.get("rest_api_key")
@@ -80,7 +80,7 @@ def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, 
     with http_client.client(provider) as http:
         response = http.get(
             "https://dapi.kakao.com/v3/search/book",
-            params={"query": next(iter(expected)), "target": "isbn", "size": 10},
+            params={"query": isbn, "target": "isbn", "size": 10},
             headers={"Authorization": f"KakaoAK {api_key}"},
         )
         response.raise_for_status()
@@ -88,4 +88,4 @@ def fetch_kakao_detail(provider: ProviderConfig, provider_id: str) -> dict[str, 
     if not isinstance(payload, dict) or not isinstance(payload.get("documents"), list):
         raise ProviderSearchError("Kakao book response is missing a documents list")
     items = payload["documents"]
-    return next((item for item in items if isinstance(item, dict) and expected == isbn_keys(item.get("isbn"))), {})
+    return next((item for item in items if isinstance(item, dict) and isbn_keys(item.get("isbn")) == {isbn}), {})

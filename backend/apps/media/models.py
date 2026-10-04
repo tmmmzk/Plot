@@ -254,12 +254,14 @@ class MediaExternalId(models.Model):
         """Point the work's own provider ID at it. Older backup restores could attach the ID to a
         different work that shared the address, and that row would block adding the real work."""
         if media.primary_provider and media.primary_provider_id:
-            cls.objects.update_or_create(
+            external, created = cls.objects.get_or_create(
                 provider=media.primary_provider,
                 provider_id=media.primary_provider_id,
                 media_type=media.media_type,
                 defaults={"media": media},
             )
+            if not created and external.media_id != media.pk:
+                cls.objects.filter(pk=external.pk).update(media=media)
 
 
 class MediaStructureSnapshot(models.Model):
