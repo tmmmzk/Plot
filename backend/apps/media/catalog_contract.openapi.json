@@ -73,18 +73,6 @@
             "title": "Provider Key",
             "type": "string"
           },
-          "raw": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Raw"
-          },
           "score": {
             "anyOf": [
               {
@@ -235,8 +223,20 @@
             "title": "Artwork Point Color",
             "type": "string"
           },
-          "metadata": {
-            "$ref": "#/components/schemas/CatalogMetadataOut"
+          "backdrop_url": {
+            "title": "Backdrop Url",
+            "type": "string"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogOut"
+          },
+          "classification_basis": {
+            "title": "Classification Basis",
+            "type": "string"
+          },
+          "library_category": {
+            "title": "Library Category",
+            "type": "string"
           },
           "original_title": {
             "anyOf": [
@@ -249,10 +249,9 @@
             ],
             "title": "Original Title"
           },
-          "raw": {
-            "additionalProperties": true,
-            "title": "Raw",
-            "type": "object"
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
           },
           "year": {
             "anyOf": [
@@ -268,126 +267,13 @@
         },
         "required": [
           "original_title",
-          "raw",
-          "metadata"
-        ],
-        "title": "CatalogDetailOut",
-        "type": "object"
-      },
-      "CatalogMetadataOut": {
-        "properties": {
-          "average_score": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Average Score"
-          },
-          "backdrop_url": {
-            "title": "Backdrop Url",
-            "type": "string"
-          },
-          "catalog": {
-            "$ref": "#/components/schemas/CatalogOut"
-          },
-          "classification_basis": {
-            "title": "Classification Basis",
-            "type": "string"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "end_date": {
-            "title": "End Date",
-            "type": "string"
-          },
-          "episode_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Episode Count"
-          },
-          "genres": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Genres",
-            "type": "array"
-          },
-          "library_category": {
-            "title": "Library Category",
-            "type": "string"
-          },
-          "media_format": {
-            "title": "Media Format",
-            "type": "string"
-          },
-          "media_status": {
-            "title": "Media Status",
-            "type": "string"
-          },
-          "progress_unit": {
-            "title": "Progress Unit",
-            "type": "string"
-          },
-          "release_date": {
-            "title": "Release Date",
-            "type": "string"
-          },
-          "score_scale": {
-            "title": "Score Scale",
-            "type": "integer"
-          },
-          "season": {
-            "title": "Season",
-            "type": "string"
-          },
-          "season_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season Year"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "catalog",
-          "description",
-          "backdrop_url",
-          "genres",
-          "media_format",
-          "media_status",
-          "source",
-          "average_score",
-          "season",
-          "season_year",
-          "release_date",
-          "end_date",
-          "episode_count",
-          "progress_unit",
           "library_category",
           "classification_basis",
-          "score_scale"
+          "catalog",
+          "backdrop_url",
+          "progress_unit"
         ],
-        "title": "CatalogMetadataOut",
+        "title": "CatalogDetailOut",
         "type": "object"
       },
       "CatalogOut": {
@@ -1163,17 +1049,6 @@
             "title": "Artwork Point Color",
             "type": "string"
           },
-          "average_score": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Average Score"
-          },
           "backdrop_focus_x": {
             "default": 0.5,
             "title": "Backdrop Focus X",
@@ -1209,10 +1084,6 @@
             "title": "Default Poster Url",
             "type": "string"
           },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
           "duration_minutes": {
             "anyOf": [
               {
@@ -1223,21 +1094,6 @@
               }
             ],
             "title": "Duration Minutes"
-          },
-          "end_date": {
-            "title": "End Date",
-            "type": "string"
-          },
-          "episode_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Episode Count"
           },
           "external_url": {
             "title": "External Url",
@@ -1259,13 +1115,6 @@
             "title": "Finished On Unknown",
             "type": "boolean"
           },
-          "genres": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Genres",
-            "type": "array"
-          },
           "has_custom_backdrop": {
             "default": false,
             "title": "Has Custom Backdrop",
@@ -1280,17 +1129,9 @@
             "title": "Id",
             "type": "integer"
           },
-          "media_format": {
-            "title": "Media Format",
-            "type": "string"
-          },
           "media_id": {
             "title": "Media Id",
             "type": "integer"
-          },
-          "media_status": {
-            "title": "Media Status",
-            "type": "string"
           },
           "media_type": {
             "title": "Media Type",
@@ -1356,9 +1197,23 @@
             "title": "Provider Id",
             "type": "string"
           },
-          "release_date": {
-            "title": "Release Date",
-            "type": "string"
+          "release_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ongoing",
+                  "finished",
+                  "upcoming",
+                  "cancelled",
+                  "hiatus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Status"
           },
           "release_year": {
             "anyOf": [
@@ -1382,15 +1237,6 @@
             ],
             "title": "Score"
           },
-          "score_scale": {
-            "default": 10,
-            "title": "Score Scale",
-            "type": "integer"
-          },
-          "season": {
-            "title": "Season",
-            "type": "string"
-          },
           "season_number": {
             "anyOf": [
               {
@@ -1410,23 +1256,8 @@
             "title": "Season Title",
             "type": "string"
           },
-          "season_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season Year"
-          },
           "slug": {
             "title": "Slug",
-            "type": "string"
-          },
-          "source": {
-            "title": "Source",
             "type": "string"
           },
           "started_on": {
@@ -1521,20 +1352,10 @@
           "season_number",
           "season_title",
           "season_poster_url",
-          "description",
           "backdrop_url",
-          "genres",
-          "media_format",
-          "media_status",
-          "source",
-          "average_score",
           "duration_minutes",
-          "season",
-          "season_year",
+          "release_status",
           "catalog",
-          "release_date",
-          "end_date",
-          "episode_count",
           "next_release",
           "progress_unit"
         ],
@@ -1586,10 +1407,6 @@
             "title": "Media Id",
             "type": "integer"
           },
-          "media_status": {
-            "title": "Media Status",
-            "type": "string"
-          },
           "media_type": {
             "title": "Media Type",
             "type": "string"
@@ -1639,9 +1456,23 @@
             "title": "Provider Id",
             "type": "string"
           },
-          "release_date": {
-            "title": "Release Date",
-            "type": "string"
+          "release_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ongoing",
+                  "finished",
+                  "upcoming",
+                  "cancelled",
+                  "hiatus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Status"
           },
           "release_year": {
             "anyOf": [
@@ -1768,8 +1599,7 @@
           "season_title",
           "season_poster_url",
           "duration_minutes",
-          "media_status",
-          "release_date",
+          "release_status",
           "progress_unit"
         ],
         "title": "LibrarySummaryOut",
@@ -1777,6 +1607,20 @@
       },
       "MediaListItemOut": {
         "properties": {
+          "backdrop_url": {
+            "title": "Backdrop Url",
+            "type": "string"
+          },
+          "catalog": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "classification": {
             "$ref": "#/components/schemas/LibraryClassificationOut"
           },
@@ -1803,16 +1647,6 @@
             "title": "Media Type",
             "type": "string"
           },
-          "metadata": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CatalogMetadataOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "original_title": {
             "anyOf": [
               {
@@ -1828,6 +1662,10 @@
             "title": "Poster Url",
             "type": "string"
           },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
           "provider_id": {
             "title": "Provider Id",
             "type": "string"
@@ -1839,18 +1677,6 @@
           "provider_name": {
             "title": "Provider Name",
             "type": "string"
-          },
-          "raw": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Raw"
           },
           "slug": {
             "title": "Slug",
@@ -1903,8 +1729,9 @@
           "poster_url",
           "external_url",
           "total",
-          "raw",
-          "metadata"
+          "catalog",
+          "backdrop_url",
+          "progress_unit"
         ],
         "title": "MediaListItemOut",
         "type": "object"
@@ -3128,6 +2955,13 @@
       },
       "SearchResultOut": {
         "properties": {
+          "backdrop_url": {
+            "title": "Backdrop Url",
+            "type": "string"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogOut"
+          },
           "classification_basis": {
             "title": "Classification Basis",
             "type": "string"
@@ -3144,9 +2978,6 @@
             "title": "Media Type",
             "type": "string"
           },
-          "metadata": {
-            "$ref": "#/components/schemas/CatalogMetadataOut"
-          },
           "original_title": {
             "anyOf": [
               {
@@ -3162,6 +2993,10 @@
             "title": "Poster Url",
             "type": "string"
           },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
           "provider_id": {
             "title": "Provider Id",
             "type": "string"
@@ -3173,11 +3008,6 @@
           "provider_name": {
             "title": "Provider Name",
             "type": "string"
-          },
-          "raw": {
-            "additionalProperties": true,
-            "title": "Raw",
-            "type": "object"
           },
           "subtitle": {
             "title": "Subtitle",
@@ -3224,8 +3054,9 @@
           "poster_url",
           "external_url",
           "total",
-          "raw",
-          "metadata"
+          "catalog",
+          "backdrop_url",
+          "progress_unit"
         ],
         "title": "SearchResultOut",
         "type": "object"
@@ -3857,7 +3688,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1"
+    "version": "credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1"
   },
   "openapi": "3.1.0",
   "paths": {}

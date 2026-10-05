@@ -4,7 +4,7 @@ import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from
 import { useEffect, useState } from "react";
 
 import { getRecordSectionLabel, sortTrackingEntries } from "../../lib/librarySelectors";
-import { getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getGenreLabels, getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
@@ -134,7 +134,7 @@ export function DetailScreen({
     visibleEvents,
     visibleRecords
   } = model;
-  const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item);
+  const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item.catalog.game);
   const handleDeleted = (deletedIds: number[]) => {
     if (!deletedIds.includes(entryId)) return;
     const remaining = sortTrackingEntries(
@@ -196,7 +196,9 @@ export function DetailScreen({
           </>
         }
         artworkPointColor={isSeasonDetail ? undefined : item.artwork_point_color}
-        metadata={seasonMetadata}
+        backdrop={{ url: seasonMetadata.backdrop_url, focusX: seasonMetadata.backdrop_focus_x, focusY: seasonMetadata.backdrop_focus_y }}
+        description={seasonMetadata.catalog.overview?.description ?? ""}
+        genres={getGenreLabels(item.provider, seasonMetadata.catalog.overview?.genres)}
         originalTitle={item.original_title}
         posterUrl={seasonMetadata.poster_url}
         scoreSummary={
@@ -226,7 +228,7 @@ export function DetailScreen({
             onOpenActivity={() => setActivityOpen(true)}
           />
 
-          {hasTimeToBeat && <GameTimeToBeatSection metadata={item} />}
+          {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
           {!!(credits.character_participations.items.length || credits.performances.items.length) && (
             <CharacterSection
               credits={credits}
@@ -261,7 +263,7 @@ export function DetailScreen({
       />
       <DialogPresence>{synopsisOpen && (
         <SynopsisDialog
-          description={seasonMetadata.description}
+          description={seasonMetadata.catalog.overview?.description ?? ""}
           title={seasonMetadata.title}
           onClose={() => setSynopsisOpen(false)}
         />

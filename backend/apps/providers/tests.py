@@ -489,7 +489,7 @@ class ProviderCachePolicyTests(SimpleTestCase):
         self.assertEqual(classify_media_state("open-library", "book", {}), "static")
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Returning Series"}), 21_600)
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
-        self.assertEqual(metadata_refresh_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
+        self.assertEqual(metadata_refresh_ttl("stable"), 15_552_000)
 
     @override_settings(
         PLOT_CACHE_ACTIVE_SECONDS=21_600,

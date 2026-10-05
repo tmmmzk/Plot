@@ -16,9 +16,9 @@ from .publication import ingest_publication
 from apps.providers.contributors import is_creative
 
 
-def creator_names(metadata):
+def creator_names(payload):
     """Creative people in a response, as the creator filter reads them."""
-    return [person["person"]["name"] for person in metadata["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
+    return [person["person"]["name"] for person in payload["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
 
 
 class ClassificationTests(TestCase):
@@ -31,9 +31,8 @@ class ClassificationTests(TestCase):
         })
 
     def test_yes24_manga_keeps_book_identity_pages_and_user_category(self):
-        payload = {"provider_key": "yes24", "provider_id": "64408", "media_type": "book",
-                   "title": "원피스 1", "raw": {"goodsType": "만화", "pages": 207}}
-        with patch("apps.media.library_service.fetch_provider_detail", return_value=payload["raw"]):
+        payload = {"provider_key": "yes24", "provider_id": "64408", "media_type": "book", "title": "원피스 1"}
+        with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 207}):
             response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         item = response.json()
@@ -50,9 +49,10 @@ class ClassificationTests(TestCase):
         self.assertEqual(self.client.get("/api/media/library").json()[0]["classification"]["effective"], "manga")
 
     def test_a_title_saved_without_a_category_keeps_following_its_automatic_one(self):
-        payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book",
-                   "title": "재분류될 책", "raw": {"goodsType": "만화", "pages": 180}}
-        added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book", "title": "재분류될 책"}
+        # The category comes from the server's details, not from the client.
+        with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 180}):
+            added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
         self.assertEqual(added["classification"]["effective"], "manga")
         self.assertIsNone(added["classification"]["override"])
         # A save that leaves the category out, as the record form does when it was not changed.
@@ -68,8 +68,9 @@ class ClassificationTests(TestCase):
     def test_adding_can_explicitly_follow_automatic_or_pin_the_same_category(self):
         def add(provider_id, raw, category):
             payload = {"provider_key": "yes24", "provider_id": provider_id, "media_type": "book", "title": "추가할 책",
-                       "raw": raw, "library_category_override": category}
-            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+                       "library_category_override": category}
+            with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
+                response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
             item = response.json()
             return item, TrackingEntry.objects.get(pk=item["id"]).library_category
@@ -88,7 +89,7 @@ class ClassificationTests(TestCase):
         earlier = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
         # Explicit auto clears the user's title-wide choice, including earlier playthroughs.
         payload = {"provider_key": "yes24", "provider_id": "70301", "media_type": "book", "title": "다시 담는 책",
-                   "raw": {"goodsType": "도서"}, "library_category_override": None}
+                   "library_category_override": None}
         response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["classification"]["effective"], "book")
@@ -103,9 +104,9 @@ class ClassificationTests(TestCase):
                                          metadata={"raw": {"goodsType": "도서"}})
         TrackingEntry.objects.create(user=self.other, media=media)
         self.assertEqual(MediaItem.objects.get(pk=media.pk).library_category or media.media_type, "book")
-        # The new search result says manga, so the dialog showed manga; the server keeps the stored metadata.
+        # The new search result said manga, so the dialog showed manga; the server keeps the stored metadata.
         payload = {"provider_key": "yes24", "provider_id": "70201", "media_type": "book", "title": "이미 있는 책",
-                   "raw": {"goodsType": "만화"}, "library_category_override": "manga"}
+                   "library_category_override": "manga"}
         item = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
         self.assertEqual(item["classification"]["effective"], "manga")
         self.assertEqual(TrackingEntry.objects.get(pk=item["id"]).library_category, "manga")
@@ -151,7 +152,7 @@ class ClassificationTests(TestCase):
             response = self.client.get("/api/media/search", {"query": "원피스", "media_type": "manga"})
         item = response.json()["results"][0]
         self.assertEqual((item["media_type"], item["library_category"]), ("book", "manga"))
-        self.assertEqual(item["metadata"]["progress_unit"], "page")
+        self.assertEqual(item["progress_unit"], "page")
 
     def test_light_novel_and_ebook_paths_are_not_substring_classified(self):
         for raw, expected in [

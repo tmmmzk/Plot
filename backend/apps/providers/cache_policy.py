@@ -28,6 +28,7 @@ STABLE_STATUSES = {
     "RELEASED",
 }
 STATIC_MEDIA_TYPES = {"book", "manga", "comic"}
+BOOK_PROVIDERS = {"kakao-books", "national-library-korea", "open-library", "yes24"}
 # Details of a work that just ended or came out still change (final counts, corrections).
 RECENT_END = timedelta(days=30)
 
@@ -68,18 +69,13 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
     if status in ACTIVE_STATUSES:
         return "active"
     if status in STABLE_STATUSES:
-        ended = _release_date(payload.get("end_date") or payload.get("last_air_date") or payload.get("release_date") or payload.get("first_air_date"))
+        ended = _date(payload.get("end_date") or payload.get("last_air_date") or payload.get("release_date") or payload.get("first_air_date"))
         return "active" if ended and date.today() - ended <= RECENT_END else "stable"
-    if media_type in STATIC_MEDIA_TYPES or provider_key in {
-        "kakao-books",
-        "national-library-korea",
-        "open-library",
-        "yes24",
-    }:
+    if media_type in STATIC_MEDIA_TYPES or provider_key in BOOK_PROVIDERS:
         return "static"
 
     release_value = payload.get("release_date") or payload.get("first_air_date")
-    release_date = _release_date(release_value)
+    release_date = _date(release_value)
     if release_date and release_date > date.today():
         return "upcoming"
     if media_type == "movie" and release_date and release_date <= date.today():
@@ -92,9 +88,25 @@ def classify_media_state(provider_key: str, media_type: str, payload: dict[str, 
                 return "upcoming" if released > date.today() else "stable"
             except (TypeError, ValueError, OSError):
                 pass
-        # Stored facts carry the date instead of the provider's timestamp.
-        if release_date:
-            return "stable"
+    return "active"
+
+
+def release_state(provider_key: str, media_type: str, *, code: str, released: str, ended: str) -> CacheState:
+    """The same states for stored facts, from the release code and the release and end dates."""
+    if code == "upcoming":
+        return "upcoming"
+    if code == "ongoing":
+        return "active"
+    if code in {"finished", "cancelled"}:
+        end = _release_date(ended or released)
+        return "active" if end and date.today() - end <= RECENT_END else "stable"
+    if media_type in STATIC_MEDIA_TYPES or provider_key in BOOK_PROVIDERS:
+        return "static"
+    release = _release_date(released)
+    if release and release > date.today():
+        return "upcoming"
+    if release and media_type in {"movie", "game", "boardgame"}:
+        return "stable"
     return "active"
 
 
@@ -139,8 +151,7 @@ def structure_cache_ttl(
     return cache_ttl(state, structure=True)
 
 
-def metadata_refresh_ttl(provider_key: str, media_type: str, payload: dict[str, Any]) -> int:
-    state = classify_media_state(provider_key, media_type, payload)
+def metadata_refresh_ttl(state: CacheState) -> int:
     setting = {
         "upcoming": "PLOT_METADATA_UPCOMING_REFRESH_SECONDS",
         "active": "PLOT_METADATA_ACTIVE_REFRESH_SECONDS",

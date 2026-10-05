@@ -1,7 +1,7 @@
-import type { CatalogContributors, CompanyContribution, GameDetails, MediaMetadata, PersonContribution, Publication, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, GameDetails, Overview, PersonContribution, Publication, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
-import { emptyMediaMetadata, getMediaTypeLabel, getSeasonLabel, mediaFormatLabels, mediaStatusLabels, sourceLabels } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
 function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
   if (incoming == null) return previous;
@@ -69,7 +69,7 @@ function otherContributors(contributors: CatalogContributors) {
 }
 
 // Only fields the response confirmed replace earlier ones; null means the work has no such facts.
-function mergeReceived<T extends ScreenDetails | GameDetails>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
+function mergeReceived<T extends Overview | ScreenDetails | GameDetails>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
   if (incoming === undefined) return previous ?? null;
   if (!incoming || !previous) return incoming;
   const merged = { ...previous, received: [...new Set([...previous.received, ...incoming.received])] } as T;
@@ -84,32 +84,50 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
 }
 
-export function mergeMediaMetadata(base?: Partial<MediaMetadata>, detail?: Partial<MediaMetadata>, provider?: string): MediaMetadata {
-  const merged = { ...emptyMediaMetadata, ...(base ?? {}) }; if (!detail) return merged;
-  const textKeys: Array<keyof MediaMetadata> = ["description", "backdrop_url", "media_format", "media_status", "source", "season", "release_date", "end_date", "progress_unit", "library_category", "classification_basis"];
-  const listKeys: Array<keyof MediaMetadata> = ["genres"];
-  textKeys.forEach((key) => { if (detail[key]) (merged[key] as MediaMetadata[typeof key]) = detail[key] as MediaMetadata[typeof key]; });
-  listKeys.forEach((key) => { const value = detail[key]; if (Array.isArray(value) && value.length) (merged[key] as unknown[]) = value; });
-  const numberKeys: Array<keyof MediaMetadata> = ["average_score", "season_year", "episode_count", "score_scale"];
-  numberKeys.forEach((key) => { if (detail[key] !== null && detail[key] !== undefined) (merged[key] as number | null) = detail[key] as number; });
-  if (detail.catalog) {
-    const credits = detail.catalog.credits;
-    merged.catalog = { publication: mergePublication(merged.catalog.publication ?? null, detail.catalog.publication, provider), credits: {
-      character_participations: credits.character_participations.availability === "not_requested" ? merged.catalog.credits.character_participations : credits.character_participations,
-      performances: credits.performances.availability === "not_requested" ? merged.catalog.credits.performances : credits.performances
-    }, contributors: mergeContributors(merged.catalog.contributors, detail.catalog.contributors),
-    screen: mergeReceived(merged.catalog.screen, detail.catalog.screen), game: mergeReceived(merged.catalog.game, detail.catalog.game) };
-  }
-  return merged;
+// A search result's facts updated by its catalog detail.
+export function mergeCatalog(base: Catalog, detail: Catalog | undefined, provider?: string): Catalog {
+  if (!detail) return base;
+  const credits = detail.credits;
+  return {
+    publication: mergePublication(base.publication ?? null, detail.publication, provider),
+    credits: {
+      character_participations: credits.character_participations.availability === "not_requested" ? base.credits.character_participations : credits.character_participations,
+      performances: credits.performances.availability === "not_requested" ? base.credits.performances : credits.performances
+    },
+    contributors: mergeContributors(base.contributors, detail.contributors),
+    overview: mergeReceived(base.overview, detail.overview),
+    screen: mergeReceived(base.screen, detail.screen),
+    game: mergeReceived(base.game, detail.game)
+  };
 }
-export function mergeProviderRaw(searchRaw: Record<string, unknown>, detailRaw?: Record<string, unknown>) { return { ...searchRaw, ...(detailRaw ?? {}) }; }
-export function getCatalogDetailRows(result: SearchResult, metadata: MediaMetadata) { return getDetailRows({ ...metadata, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total }); }
 
-export function getDetailRows(item: MediaMetadata & { classification?: LibraryClassification; title?: string; provider: string; media_type: string; release_year: number | null; total: number | null; progress?: number; season_number?: number | null; season_title?: string }, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
+export function getCatalogDetailRows(result: SearchResult) {
+  return getDetailRows({ catalog: result.catalog, library_category: result.library_category, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
+}
+
+function releaseDate(date: PublicationDate | null | undefined, year: number | null) {
+  return formatPublicationDate(date) || (year ? `${year}` : "");
+}
+
+function ratingRow(overview: Overview | null | undefined, include: boolean): [string, string] {
+  const rating = include ? overview?.rating : null;
+  return ["평균 점수", rating ? formatAverageScore(rating.value, rating.scale) : ""];
+}
+
+function formatRow(value: string | null | undefined): [string, string] {
+  return ["형식", value ? mediaFormatLabels[value] ?? value : ""];
+}
+
+type DetailRowsSource = {
+  catalog: Catalog; provider: string; media_type: string; release_year: number | null; total: number | null;
+  classification?: LibraryClassification; library_category?: string; title?: string; season_title?: string;
+};
+
+export function getDetailRows(item: DetailRowsSource, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
   const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
-  const contributors = item.catalog.contributors;
+  const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga", "comic"].includes(item.media_type)) {
-    const publication = item.catalog.publication; const edition = publication?.edition;
+    const edition = publication?.edition;
     const rows: Array<[string, string]> = [
       ["저자", bookCreators(contributors)], ["번역", peopleWith(contributors, ["translator"])], ["감수", peopleWith(contributors, ["supervisor"])],
       ["기타 참여", otherContributors(contributors)],
@@ -126,32 +144,33 @@ export function getDetailRows(item: MediaMetadata & { classification?: LibraryCl
       ["판매 상태", edition?.availability ?? ""], ["주제어", publication?.subjects?.join(", ") ?? ""]
     ];
     if (item.media_type === "manga" || item.media_type === "comic") rows.push(
-      ["연재 상태", item.media_status === "RELEASING" ? "연재 중" : item.media_status === "NOT_YET_RELEASED" ? "출간 예정" : mediaStatusLabels[item.media_status] ?? item.media_status],
-      ["형식", mediaFormatLabels[item.media_format] ?? item.media_format],
-      ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
+      ["연재 상태", getReleaseStatusLabel(publication?.status, "serial")], formatRow(publication?.work_format), ratingRow(overview, includeAverageScore)
     );
     return [...common, ...rows].filter(([, value]) => value);
   }
-  const { screen, game } = item.catalog;
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
-    ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], ["형식", mediaFormatLabels[item.media_format] ?? item.media_format], ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
+    ["출시일", releaseDate(game?.released_at, item.release_year)], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
+    ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [
-    ["개봉일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["감독", peopleWith(contributors, ["director"])],
-    ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", mediaStatusLabels[item.media_status] ?? item.media_status],
+    ["개봉일", releaseDate(screen?.released_at, item.release_year)], ["감독", peopleWith(contributors, ["director"])],
+    ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(screen?.status, "movie")],
     runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["원어", formatLanguage(screen?.original_language ?? "")],
-    ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
+    ratingRow(overview, includeAverageScore)
   ];
-  else rows = [
-    ["방영 시작일", item.release_date || (item.release_year ? `${item.release_year}` : "")], ["방영 종료일", item.end_date],
-    ["시즌", item.season_title || (item.season_year ? `${item.season_year} ${getSeasonLabel(item.season)}`.trim() : getSeasonLabel(item.season))],
-    ["방영 상태", mediaStatusLabels[item.media_status] ?? item.media_status], ["형식", mediaFormatLabels[item.media_format] ?? item.media_format], ["원작", sourceLabels[item.source] ?? item.source],
-    ["에피소드", item.episode_count !== null ? `${item.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
-    runtimeRow(screen), ["애니메이션 제작", companiesWith(contributors, ["animation_studio"])],
-    ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["크리에이터", peopleWith(contributors, ["creator"])],
-    ["원어", formatLanguage(screen?.original_language ?? "")], ["평균 점수", includeAverageScore ? formatAverageScore(item.average_score, item.score_scale) : ""]
-  ];
+  else {
+    const season = screen?.broadcast_season;
+    const source = overview?.source_material;
+    rows = [
+      ["방영 시작일", releaseDate(screen?.released_at, item.release_year)], ["방영 종료일", formatPublicationDate(screen?.ended_at)],
+      ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
+      ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
+      ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
+      runtimeRow(screen), ["애니메이션 제작", companiesWith(contributors, ["animation_studio"])],
+      ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["크리에이터", peopleWith(contributors, ["creator"])],
+      ["원어", formatLanguage(screen?.original_language ?? "")], ratingRow(overview, includeAverageScore)
+    ];
+  }
   return [...common, ...rows].filter(([, value]) => value);
 }

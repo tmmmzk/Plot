@@ -34,7 +34,7 @@ function harness(items = []) {
   const { NotFoundScreen } = loadSource('src/features/errors/NotFoundScreen.tsx', {}, {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx },
     '@tanstack/react-query': { useQuery: (options) => { query = options; return { data: { items } }; } },
-    '../../lib/mediaDefinitions': { emptyMediaMetadata: {} },
+    '../../lib/mediaDefinitions': loadSource('src/lib/mediaDefinitions.ts'),
     '../../lib/queryKeys': { queryKeys },
     '../../api/admin': { getAuthPosterManifest() {} },
     '../../components/ui': { ActionButton: 'ActionButton' },
@@ -77,6 +77,7 @@ test('404 fills rated, then library, then catalog posters and preserves click id
   assert.equal(app.catalogs[0].provider_key, 'tmdb');
   assert.equal(app.catalogs[0].provider_id, '90');
   assert.equal(app.catalogs[0].media_type, 'movie');
+  assert.equal(app.catalogs[0].progress_unit, 'item');
 });
 
 test('404 deduplicates works across different image URLs without merging movies and TV', () => {

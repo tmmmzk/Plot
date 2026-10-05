@@ -11,7 +11,7 @@ export function useLibraryDetailStructure(entryId: number, item: LibraryItem | u
     queryKey: queryKeys.library.structureBase(item?.media_id),
     queryFn: ({ signal }) => getLibraryStructure(entryId, "", signal),
     enabled: !!item,
-    staleTime: mediaClientCacheTtl(item),
+    staleTime: mediaClientCacheTtl(item?.release_status),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const selectedGroup = requestedGroup ?? baseQuery.data?.selected_group ?? "";
@@ -19,7 +19,7 @@ export function useLibraryDetailStructure(entryId: number, item: LibraryItem | u
     queryKey: queryKeys.library.structureGroup(item?.media_id, selectedGroup),
     queryFn: ({ signal }) => getLibraryStructure(entryId, selectedGroup, signal),
     enabled: !!item && !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
-    staleTime: mediaClientCacheTtl(item),
+    staleTime: mediaClientCacheTtl(item?.release_status),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const structure = useMemo<MediaStructure | undefined>(() => {

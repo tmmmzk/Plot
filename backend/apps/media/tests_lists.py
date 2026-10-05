@@ -122,7 +122,6 @@ class MediaListApiTests(TestCase):
                 "year": 2026,
                 "poster_url": "https://image.tmdb.org/t/p/w780/list-only.jpg",
                 "external_url": "https://www.themoviedb.org/movie/999",
-                "raw": {},
             }),
             content_type="application/json",
         )

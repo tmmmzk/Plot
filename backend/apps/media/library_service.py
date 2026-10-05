@@ -1,6 +1,5 @@
 """Validate library additions and persist their provider search metadata."""
 
-import json
 from datetime import datetime
 from typing import Any
 
@@ -29,7 +28,6 @@ from apps.providers.normalization import normalize_metadata
 from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
-MAX_RAW_METADATA_BYTES = 500_000
 # Screen and game fields contributors are converted from. TMDB film crew arrives with the credits key,
 # and book details are merged into raw whole by the publication step.
 CONTRIBUTOR_RAW_KEYS = ("created_by", "production_companies", "networks", "studios", "involved_companies")
@@ -70,12 +68,6 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
         raise HttpError(400, "Invalid release year")
     poster_url = normalize_optional_image_url(payload.poster_url, "Poster URL")
     external_url = normalize_optional_url(payload.external_url, "External URL")
-    try:
-        raw_size = len(json.dumps(payload.raw or {}, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError) as exc:
-        raise HttpError(400, "Invalid provider metadata") from exc
-    if raw_size > MAX_RAW_METADATA_BYTES:
-        raise HttpError(400, "Provider metadata is too large")
     return provider, {
         "provider_id": provider_id,
         "title": title,
@@ -112,12 +104,8 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
 def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
     """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
-    raw = dict(payload.raw or {})
-    if payload.provider_key == "anilist":
-        raw.pop("characters", None)
-    elif payload.provider_key == "tmdb":
-        raw.pop("aggregate_credits", None)
-        raw.pop("credits", None)
+    # A new work's raw is the server's details, as a refresh keeps it; the client sends only seeds.
+    raw = dict(trusted_detail or {})
     normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
         payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False,
     ))

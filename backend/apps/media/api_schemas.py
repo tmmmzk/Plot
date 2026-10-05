@@ -5,7 +5,7 @@ from ninja import Schema
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Runtime
-from apps.providers.publication_types import PublicationDate
+from apps.providers.publication_types import PublicationDate, ReleaseCode
 from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 
@@ -93,7 +93,6 @@ class SeasonTrackingScopeOut(Schema):
 class LibraryItemOut(Schema):
     classification: LibraryClassificationOut
     tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
-    score_scale: int = 10
     id: int
     media_id: int
     slug: str
@@ -129,22 +128,13 @@ class LibraryItemOut(Schema):
     has_custom_backdrop: bool = False
     backdrop_focus_x: float = 0.5
     backdrop_focus_y: float = 0.5
-    description: str
+    # The user's backdrop, else the provider's through the image proxy; "" for none.
     backdrop_url: str
     default_backdrop_url: str = ""
-    genres: list[str]
-    media_format: str
-    media_status: str
-    source: str
-    average_score: float | None
-    # The summary runtime the library list and stats also read.
+    # Summary values the library list also reads, so a detail can stand in for its summary; the facts are in catalog.
     duration_minutes: int | None
-    season: str
-    season_year: int | None
+    release_status: ReleaseCode | None
     catalog: CatalogOut
-    release_date: str
-    end_date: str
-    episode_count: int | None
     next_release: NextReleaseOut | None
     progress_unit: str
     synced_season_count: int = 0
@@ -178,8 +168,7 @@ class LibrarySummaryOut(Schema):
     season_title: str
     season_poster_url: str
     duration_minutes: int | None
-    media_status: str
-    release_date: str
+    release_status: ReleaseCode | None
     next_release: NextReleaseOut | None = None
     progress_unit: str
 
@@ -224,26 +213,6 @@ class MediaListItemsIn(Schema):
     media_ids: list[int]
 
 
-class CatalogMetadataOut(Schema):
-    catalog: CatalogOut
-    description: str
-    backdrop_url: str
-    genres: list[str]
-    media_format: str
-    media_status: str
-    source: str
-    average_score: float | None
-    season: str
-    season_year: int | None
-    release_date: str
-    end_date: str
-    episode_count: int | None
-    progress_unit: str
-    library_category: str
-    classification_basis: str
-    score_scale: int
-
-
 class MediaListItemOut(Schema):
     media_id: int
     entry_id: int | None
@@ -260,9 +229,10 @@ class MediaListItemOut(Schema):
     poster_url: str
     external_url: str
     total: int | None
-    # Only catalog-only items carry provider payloads; library items open their detail screen.
-    raw: dict[str, Any] | None
-    metadata: CatalogMetadataOut | None
+    # Only catalog-only items carry their facts; library items open their detail screen.
+    catalog: CatalogOut | None
+    backdrop_url: str
+    progress_unit: str
 
 
 class MediaListSummaryOut(Schema):
@@ -299,8 +269,10 @@ class SearchResultOut(Schema):
     poster_url: str
     external_url: str
     total: int | None
-    raw: dict[str, Any]
-    metadata: CatalogMetadataOut
+    catalog: CatalogOut
+    # The provider's backdrop through the image proxy; "" for none.
+    backdrop_url: str
+    progress_unit: str
 
 
 class SearchProblemOut(Schema):
@@ -337,8 +309,11 @@ class CatalogDetailOut(Schema):
     # Omitted means no year evidence; null explicitly replaces/clears a fallback.
     year: int | None = None
     original_title: str | None
-    raw: dict[str, Any]
-    metadata: CatalogMetadataOut
+    library_category: str
+    classification_basis: str
+    catalog: CatalogOut
+    backdrop_url: str
+    progress_unit: str
     artwork_point_color: str = ""
 
 

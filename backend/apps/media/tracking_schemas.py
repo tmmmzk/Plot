@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any, Literal
+from typing import Literal
 
 from ninja import Schema
 
@@ -19,7 +19,6 @@ class AddLibraryItemIn(Schema):
     poster_url: str = ""
     external_url: str = ""
     total: int | None = None
-    raw: dict[str, Any] | None = None
     status: str = TrackingEntry.Status.PLANNED
     progress: float = 0
     score: float | None = None

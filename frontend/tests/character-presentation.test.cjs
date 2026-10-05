@@ -9,7 +9,7 @@ const contract = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/
 const presentation = loadSource('src/features/detail/characterPresentation.ts');
 const { creditCards, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
-const { mergeMediaMetadata } = loadSource('src/features/detail/detailMetadata.ts', {}, {
+const { mergeCatalog } = loadSource('src/features/detail/detailMetadata.ts', {}, {
   '../../lib/format': loadSource('src/lib/format.ts'), '../../lib/mediaDefinitions': definitions
 });
 const catalog = loadSource('src/api/catalog.ts', { URLSearchParams }, { './client': { apiFetch() {} } });
@@ -25,7 +25,7 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-1,titles-1,publication-1,tracking-1,contributors-1,screen-1,game-1,relations-1');
+  assert.equal(contract.info.version, 'credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1');
 });
 
 test('같은 사람의 모든 배역을 묶고 동명이인은 합치지 않는다', () => {
@@ -48,14 +48,14 @@ test('식별자 없는 개체를 이름으로 연결하거나 병합하지 않�
 });
 
 test('정상 빈 목록은 비우며, 조회하지 않은 응답과 실패만 이전 목록을 유지한다', () => {
-  const base = { catalog: fixture.catalog };
-  const cleared = { catalog: { credits: cast([]) } };
-  assert.equal(mergeMediaMetadata(base, cleared).catalog.credits.performances.items.length, 0);
+  const base = fixture.catalog;
+  const cleared = { credits: cast([]) };
+  assert.equal(mergeCatalog(base, cleared).credits.performances.items.length, 0);
   const unrequested = structuredClone(cleared);
-  unrequested.catalog.credits.character_participations.availability = 'not_requested';
-  unrequested.catalog.credits.performances.availability = 'not_requested';
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeMediaMetadata(base, unrequested).catalog.credits)), fixture.catalog.credits);
-  assert.deepEqual(mergeMediaMetadata(base).catalog, fixture.catalog);
+  unrequested.credits.character_participations.availability = 'not_requested';
+  unrequested.credits.performances.availability = 'not_requested';
+  assert.deepEqual(JSON.parse(JSON.stringify(mergeCatalog(base, unrequested).credits)), fixture.catalog.credits);
+  assert.deepEqual(mergeCatalog(base), fixture.catalog);
 });
 
 function component(detail) {

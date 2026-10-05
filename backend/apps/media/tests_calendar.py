@@ -184,7 +184,7 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        for status in ("NOT_YET_RELEASED", "Planned", "In Production", "UPCOMING", "PILOT"):
+        for status in ("NOT_YET_RELEASED", "Planned", "In Production", "Post Production", "PILOT"):
             with self.subTest(status=status):
                 self.media.metadata = {"raw": {"status": status}}
                 self.media.save(update_fields=["metadata"])
