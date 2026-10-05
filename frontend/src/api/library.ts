@@ -1,5 +1,6 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, EpisodeWatch, LibraryItem, LibraryStructuresResponse, LibrarySummary, MediaStructure, TrackingEvent, TrackingPatch } from "../types/library";
+import type { AddLibraryPayload, AddLibrarySeed, EpisodeWatch, LibraryItem, LibraryStructuresResponse, LibrarySummary, MediaStructure, TrackingEvent, TrackingPatch } from "../types/library";
+import type { SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 const libraryStructuresBatchSize = 100;
@@ -38,7 +39,7 @@ export function uploadLibraryArtwork(entryId: number, kind: "poster" | "backdrop
 }
 export function updateLibraryBackdropFocus(entryId: number, focus: ArtworkFocus): Promise<LibraryItem> { return apiFetch(`/api/media/library/${entryId}/artwork/backdrop/focus`, { method: "PATCH", body: JSON.stringify(focus) }); }
 export function deleteLibraryArtwork(entryId: number, kind: "poster" | "backdrop"): Promise<LibraryItem> { return apiFetch(`/api/media/library/${entryId}/artwork/${kind}`, { method: "DELETE" }); }
-export function addToLibrary(result: AddLibraryPayload): Promise<LibraryItem> { return apiFetch("/api/media/library", { method: "POST", body: JSON.stringify({ ...result, raw: additionRaw(result.provider_key, result.raw) }) }); }
+export function addToLibrary(payload: AddLibraryPayload): Promise<LibraryItem> { return apiFetch("/api/media/library", { method: "POST", body: JSON.stringify(payload) }); }
 export function createLibraryTracking(entryId: number, patch: TrackingPatch): Promise<LibraryItem> { return apiFetch(`/api/media/library/${entryId}/trackings`, { method: "POST", body: JSON.stringify(patch) }); }
 export function createTVSeasonTracking(entryId: number, seasonNumber: number, patch: TrackingPatch): Promise<LibraryItem> { return apiFetch(`/api/media/library/${entryId}/seasons/${seasonNumber}/trackings`, { method: "POST", body: JSON.stringify(patch) }); }
 export function createMediaTracking(mediaId: number, patch: TrackingPatch): Promise<LibraryItem> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { method: "POST", body: JSON.stringify(patch) }); }
@@ -46,10 +47,8 @@ export function updateLibraryItem(entryId: number, patch: TrackingPatch): Promis
 export function deleteLibraryItem(entryId: number): Promise<{ ok: boolean; deleted_entry_ids: number[] }> { return apiFetch(`/api/media/library/${entryId}`, { method: "DELETE" }); }
 export function adjustLibraryProgress(entryId: number, delta: -1 | 1): Promise<LibraryItem> { return apiFetch(`/api/media/library/${entryId}/progress`, { method: "POST", body: JSON.stringify({ delta }) }); }
 
-// Credits are fetched by ID from the server cache. Do not echo large cast/crew payloads back.
-export function additionRaw(provider: string, raw: Record<string, unknown>) {
-  const result = { ...raw };
-  if (provider === "anilist") delete result.characters;
-  if (provider === "tmdb") { delete result.credits; delete result.aggregate_credits; }
-  return result;
+// The server fetches a new work's facts by its ID; the search result only seeds the title and images.
+export function additionSeed(result: SearchResult): AddLibrarySeed {
+  const { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url, total } = result;
+  return { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url, total };
 }

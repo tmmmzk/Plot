@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils.text import slugify
 
+from apps.media.details import details_current, migrate_details
 from apps.media.media_summary import SUMMARY_FIELDS, derived_values
 
 
@@ -128,7 +129,7 @@ class MediaItem(models.Model):
         return self.title
 
     # Summary columns and facets are derived from these fields.
-    DERIVED_FROM = frozenset({"metadata", "primary_provider", "media_type"})
+    DERIVED_FROM = frozenset({"metadata", "primary_provider", "primary_provider_id", "media_type"})
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -136,7 +137,14 @@ class MediaItem(models.Model):
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
             return super().save(*args, **kwargs)
-        values, facets = derived_values(self.primary_provider, self.media_type, self.metadata)
+        if not details_current(self.metadata or {}):
+            # Every write leaves the overview, screen and game facts at their current version, so reads
+            # never interpret raw again (seeded or older stored metadata included).
+            self.metadata, _ = migrate_details(self.primary_provider, self.media_type, self.metadata or {})
+            if update_fields is not None:
+                kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "metadata"]))
+                update_fields = kwargs["update_fields"]
+        values, facets = derived_values(self.primary_provider, self.primary_provider_id, self.media_type, self.metadata)
         for field, value in values.items():
             setattr(self, field, value)
         if update_fields is not None:
@@ -248,6 +256,20 @@ class MediaExternalId(models.Model):
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.provider_id}"
+
+    @classmethod
+    def claim_primary(cls, media: MediaItem) -> None:
+        """Point the work's own provider ID at it. Older backup restores could attach the ID to a
+        different work that shared the address, and that row would block adding the real work."""
+        if media.primary_provider and media.primary_provider_id:
+            external, created = cls.objects.get_or_create(
+                provider=media.primary_provider,
+                provider_id=media.primary_provider_id,
+                media_type=media.media_type,
+                defaults={"media": media},
+            )
+            if not created and external.media_id != media.pk:
+                cls.objects.filter(pk=external.pk).update(media=media)
 
 
 class MediaStructureSnapshot(models.Model):

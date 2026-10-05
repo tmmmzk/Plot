@@ -10,7 +10,7 @@ from apps.media.image_sources import (
     unwrap_proxy_image_url,
 )
 from apps.media.image_storage import ensure_custom_artwork_point_color, ensure_media_point_color
-from apps.media.metadata import metadata_from_media
+from apps.media.details import backdrop_source
 from apps.media.models import MediaItem, TrackingEntry, UserMediaArtwork
 
 _ARTWORK_UNSET = object()
@@ -82,9 +82,9 @@ def ensure_entry_artwork_point_color(entry: TrackingEntry, artwork=_ARTWORK_UNSE
     elif entry.media.poster_url:
         ensure_media_point_color(entry.media, "poster", entry.media.poster_url)
     else:
-        backdrop_source = str(metadata_from_media(entry.media).get("backdrop_url") or "")
+        backdrop = backdrop_source(entry.media.primary_provider, entry.media.media_type, entry.media.metadata or {})
         if artwork is not None and artwork.backdrop_revision:
             ensure_custom_artwork_point_color(artwork, "backdrop")
-        elif backdrop_source:
-            ensure_media_point_color(entry.media, "backdrop", backdrop_source)
+        elif backdrop:
+            ensure_media_point_color(entry.media, "backdrop", backdrop)
     return artwork

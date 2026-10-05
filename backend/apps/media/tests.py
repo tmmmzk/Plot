@@ -24,6 +24,7 @@ from apps.providers.types import (
 from .activity import activity_counts_by_day
 from .models import (
     EpisodeWatch,
+    MediaExternalId,
     MediaItem,
     MediaStructureSnapshot,
     TrackingEntry,
@@ -35,9 +36,9 @@ from .publication import ingest_publication
 from apps.providers.contributors import is_creative
 
 
-def creator_names(metadata):
+def creator_names(payload):
     """Creative people in a response, as the creator filter reads them."""
-    return [person["person"]["name"] for person in metadata["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
+    return [person["person"]["name"] for person in payload["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
 
 
 @override_settings(PLOT_IMAGE_ALLOWED_HOSTS=["example.com"])
@@ -179,7 +180,6 @@ class MediaApiTests(TestCase):
                 "media_type": "book",
                 "title": "Tampered title",
                 "poster_url": "https://example.com/tampered.jpg",
-                "raw": {"author_name": ["Someone else"], "number_of_pages_median": 1},
             }
         )
         self.assertEqual(response.status_code, 200)
@@ -202,7 +202,6 @@ class MediaApiTests(TestCase):
             "provider_key": "tmdb",
             "provider_id": "42",
             "poster_url": "https://example.com/poster.jpg",
-            "raw": {},
         }
         movie = self.add_entry({**base, "media_type": "movie", "title": "A Movie"})
         television = self.add_entry({**base, "media_type": "tv", "title": "A Series"})
@@ -211,13 +210,31 @@ class MediaApiTests(TestCase):
         self.assertNotEqual(movie.json()["media_id"], television.json()["media_id"])
         self.assertEqual(MediaItem.objects.filter(primary_provider="tmdb", primary_provider_id="42").count(), 2)
 
+    @patch("apps.media.library_service.fetch_provider_detail", return_value={})
+    def test_add_takes_back_its_provider_id_from_a_work_an_old_restore_attached_it_to(self, _fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="tmdb",
+            defaults={"display_name": "TMDB", "enabled": True, "media_types": ["movie", "tv"], "capabilities": ["search", "details"]},
+        )
+        theatrical = MediaItem.objects.create(
+            media_type="movie", title="두 개의 결말", primary_provider="tmdb", primary_provider_id="theatrical-cut",
+        )
+        MediaExternalId.objects.create(media=theatrical, provider="tmdb", provider_id="directors-cut", media_type="movie")
+
+        response = self.add_entry({
+            "provider_key": "tmdb", "provider_id": "directors-cut", "media_type": "movie", "title": "두 개의 결말",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        directors_cut = MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="directors-cut")
+        self.assertEqual(MediaExternalId.objects.get(provider="tmdb", provider_id="directors-cut").media, directors_cut)
+
     def test_add_rejects_invalid_year_and_url(self):
         base = {
             "provider_key": "open-library",
             "provider_id": "/works/OL2W",
             "media_type": "book",
             "title": "Another Book",
-            "raw": {},
         }
         self.assertEqual(self.add_entry({**base, "year": -1}).status_code, 400)
         self.assertEqual(self.add_entry({**base, "poster_url": "javascript:alert(1)"}).status_code, 400)
@@ -1054,7 +1071,7 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 321)
-        self.assertEqual(response.json()["description"], "Updated synopsis")
+        self.assertEqual(response.json()["catalog"]["overview"]["description"], "Updated synopsis")
         fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=False)
         self.media.refresh_from_db()
         self.assertEqual(self.media.title, "Updated Book")
@@ -1079,7 +1096,7 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["title"], "Refreshed Book")
-        self.assertEqual(response.json()["description"], "Refreshed synopsis")
+        self.assertEqual(response.json()["catalog"]["overview"]["description"], "Refreshed synopsis")
         self.assertEqual(response.json()["total"], 360)
         self.assertEqual(response.json()["progress"], 12)
         fetch_detail.assert_called_once_with("yes24", "12345678", "book", force=True)
@@ -1192,7 +1209,7 @@ class MediaApiTests(TestCase):
         payload = response.json()
         self.assertEqual(payload["media_type"], "book")
         self.assertEqual(payload["sections"][0]["key"], "realtime")
-        self.assertEqual(payload["sections"][0]["items"][0]["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 320)
+        self.assertEqual(payload["sections"][0]["items"][0]["catalog"]["publication"]["edition"]["pages"]["value"], 320)
         discover.assert_called_once_with("book", limit=20)
 
     def test_discover_requires_authentication(self):
@@ -1211,9 +1228,9 @@ class MediaApiTests(TestCase):
         with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
         self.assertEqual(response.status_code, 200)
-        metadata = response.json()["results"][0]["metadata"]
-        self.assertEqual(creator_names(metadata), ["Writer"])
-        self.assertEqual(metadata["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
+        item = response.json()["results"][0]
+        self.assertEqual(creator_names(item), ["Writer"])
+        self.assertEqual(item["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
         self.assertIsNone(response.json()["results"][0]["total"])
 
     def test_search_cleans_legacy_national_library_cached_subtitles(self):
@@ -1230,8 +1247,8 @@ class MediaApiTests(TestCase):
                 item = response.json()["results"][0]
                 self.assertEqual(item["subtitle"], "Tatsuki Fujimoto")
                 if raw:
-                    self.assertEqual(creator_names(item["metadata"]), ["Tatsuki Fujimoto"])
-                self.assertEqual(item["raw"], raw)
+                    self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                self.assertNotIn("raw", item)
                 self.assertEqual(result.subtitle, author)
 
     def test_search_normalizes_query_before_provider_calls(self):
@@ -1315,8 +1332,56 @@ class MediaApiTests(TestCase):
             {"provider_key": "open-library", "provider_id": "/works/OL2W", "media_type": "book"},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["metadata"]["description"], "Preview description")
-        self.assertEqual(response.json()["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 275)
+        self.assertEqual(response.json()["catalog"]["overview"]["description"], "Preview description")
+        self.assertEqual(response.json()["catalog"]["publication"]["edition"]["pages"]["value"], 275)
+
+    @patch("apps.providers.search.fetch_provider_detail", return_value={})
+    def test_catalog_preview_rejects_an_id_that_adding_rejects(self, fetch_detail):
+        too_long = "/works/" + "OL1W" * 30
+        for path in ["/api/media/catalog/detail", "/api/media/catalog/structure"]:
+            with self.subTest(path=path):
+                response = self.client.get(path, {"provider_key": "open-library", "provider_id": too_long, "media_type": "book"})
+                self.assertEqual(response.status_code, 400)
+        added = self.add_entry({"provider_key": "open-library", "provider_id": too_long, "media_type": "book", "title": "긴 주소의 책"})
+        self.assertEqual(added.status_code, 400)
+        fetch_detail.assert_not_called()
+
+    @patch("apps.providers.search.fetch_provider_detail")
+    @patch("apps.media.library_service.fetch_provider_detail")
+    def test_book_without_isbn_is_added_but_never_fetched_or_refreshed(self, add_fetch, fetch_detail):
+        ProviderConfig.objects.update_or_create(
+            provider_key="kakao-books",
+            defaults={"display_name": "Kakao Books", "enabled": True, "media_types": ["book"], "capabilities": ["search", "metadata", "details"]},
+        )
+        page = "https://search.daum.net/search?w=bookpage&bookId=1000001"
+        response = self.add_entry({
+            "provider_key": "kakao-books", "provider_id": page, "media_type": "book", "title": "절판된 책",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["supports_details"])
+        add_fetch.assert_not_called()
+        media = MediaItem.objects.get(primary_provider="kakao-books", primary_provider_id=page)
+        # No lookup gives it facts, now or later.
+        self.assertIsNone(media.metadata["catalog"]["publication"])
+        self.assertNotIn("publication_pending", media.metadata)
+        self.assertIsNone(media.detail_refresh_due_at)
+
+        entry_id = response.json()["id"]
+        self.assertEqual(self.client.get(f"/api/media/library/{entry_id}").status_code, 200)
+        refresh = self.post_json(f"/api/media/library/{entry_id}/refresh", {})
+        self.assertEqual(refresh.status_code, 400)
+        fetch_detail.assert_not_called()
+
+        fetch_detail.return_value = {}
+        self.assertTrue(self.client.get(f"/api/media/library/{self.entry.id}").json()["supports_details"])
+
+    def test_refresh_says_when_the_provider_is_switched_off(self):
+        self.provider.enabled = False
+        self.provider.save(update_fields=["enabled"])
+        response = self.post_json(f"/api/media/library/{self.entry.id}/refresh", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("제공처가 꺼져", response.json()["detail"])
 
     @patch("apps.media.api_routes.catalog.remote_artwork_point_color", return_value="#336699")
     @patch("apps.providers.search.fetch_provider_detail", return_value={})
@@ -1435,7 +1500,7 @@ class MediaApiTests(TestCase):
                     "id": "/works/OL3W",
                     "title": "Related Book",
                     "subtitle": "",
-                    "relation": "RELATED",
+                    "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",
                     "external_url": "https://example.com/related",

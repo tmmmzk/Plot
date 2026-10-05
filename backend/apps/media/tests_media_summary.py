@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, skipUnles
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from .media_summary import DETAIL_PROVIDERS, NEVER_REFRESHED, derived_values, detail_refresh_due_at
+from .media_summary import NEVER_REFRESHED, derived_values, detail_refresh_due_at
 from .metadata import update_media_from_detail
 from .models import MediaFacet, MediaItem, MediaList, MediaListItem, TrackingEntry
 from .contributors import ingest_contributors
@@ -73,7 +73,7 @@ SUMMARY_SAMPLES = [
         {"genres": [{"name": "Role-playing (RPG)"}], "platforms": [{"name": "PC (Microsoft Windows)"}],
          "involved_companies": [{"company": {"name": "FromSoftware"}, "developer": True},
                                 {"company": {"name": "Bandai Namco Entertainment"}, "publisher": True}], "total_rating": 94.5,
-         "release_date_text": "2022-02-25", "game_status": {"status": "Released"}},
+         "release_date_text": "2022-02-25", "first_release_date": 1645747200, "game_status": {"status": "Released"}},
         {"library_category": "game", "media_status": "Released", "release_date": "2022-02-25", "duration_minutes": None,
          "media_format": "", "release_status": "", "source": "", "season": "", "average_score": 9.45,
          "language": "", "episode_count": None, "page_count": None},
@@ -141,12 +141,12 @@ class MediaSummarySampleTests(SimpleTestCase):
         for provider, media_type, raw, values, facets in SUMMARY_SAMPLES:
             with self.subTest(provider=provider, media_type=media_type):
                 # Never refreshed, so details are due right away unless the provider has none to fetch.
-                due = NEVER_REFRESHED if provider in DETAIL_PROVIDERS else None
+                due = None if provider == "naver-books" else NEVER_REFRESHED
                 expected = {**values, "detail_refresh_due_at": due}
                 _, metadata = ingest_publication({"raw": raw}, provider, media_type, raw, release_year=None)
                 metadata = ingest_contributors(metadata, provider, media_type, raw)
                 metadata = ingest_details(metadata, provider, media_type, raw)
-                self.assertEqual(derived_values(provider, media_type, metadata), (expected, facets))
+                self.assertEqual(derived_values(provider, "9788936434120", media_type, metadata), (expected, facets))
 
     def test_detail_refresh_due_time_follows_the_work_state(self):
         refreshed = timezone.now().replace(microsecond=0)
@@ -155,7 +155,7 @@ class MediaSummarySampleTests(SimpleTestCase):
             raw = {"status": status}
             if ended:
                 raw["endDate"] = {"year": ended.year, "month": ended.month, "day": ended.day}
-            return detail_refresh_due_at("anilist", "anime", {"raw": raw, "detail_refreshed_at": refreshed.isoformat(), **stored})
+            return detail_refresh_due_at("anilist", "1", "anime", {**ingest_details({"raw": raw}, "anilist", "anime", raw), "detail_refreshed_at": refreshed.isoformat(), **stored})
 
         today = timezone.localdate()
         self.assertEqual(due("RELEASING"), refreshed + timedelta(days=1))
@@ -167,8 +167,21 @@ class MediaSummarySampleTests(SimpleTestCase):
         # Repeated failures back off: 5, 10, 20 minutes ... up to a day.
         self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=3), failed + timedelta(minutes=20))
         self.assertEqual(due("RELEASING", detail_refresh_failed_at=failed.isoformat(), detail_refresh_failures=40), failed + timedelta(days=1))
-        self.assertEqual(detail_refresh_due_at("anilist", "anime", {"raw": {}}), NEVER_REFRESHED)
-        self.assertIsNone(detail_refresh_due_at("", "movie", {"raw": {}}))
+        self.assertEqual(detail_refresh_due_at("anilist", "1", "anime", {"raw": {}}), NEVER_REFRESHED)
+        self.assertIsNone(detail_refresh_due_at("", "", "movie", {"raw": {}}))
+
+    def test_book_ids_the_detail_lookup_cannot_take_are_never_due(self):
+        for provider, provider_id in [
+            ("kakao-books", "https://search.daum.net/search?w=bookpage&bookId=1000001"),
+            ("kakao-books", "절판된 책의 제목"),
+            ("national-library-korea", "CNTS-00099999999"),
+            # Two different books' ISBNs cannot pick one result either.
+            ("national-library-korea", "9788936434120 9788932917245"),
+        ]:
+            with self.subTest(provider=provider, provider_id=provider_id):
+                self.assertIsNone(detail_refresh_due_at(provider, provider_id, "book", {"raw": {}}))
+        # The ISBN10 and ISBN13 of the same book are one lookup.
+        self.assertEqual(detail_refresh_due_at("kakao-books", "8936434128 9788936434120", "book", {"raw": {}}), NEVER_REFRESHED)
 
 
 class MediaSummaryFieldTests(TestCase):
@@ -190,7 +203,7 @@ class MediaSummaryFieldTests(TestCase):
         media.refresh_from_db()
         self.assertEqual(media.media_status, "STALE")
 
-        media.metadata["raw"]["status"] = "FINISHED"
+        media.metadata = ingest_details(media.metadata, "anilist", "anime", {"status": "FINISHED"})
         media.save(update_fields=["metadata"])
         media.refresh_from_db()
         self.assertEqual(media.media_status, "FINISHED")
@@ -284,7 +297,7 @@ class MediaSummarySyncConcurrencyTests(TransactionTestCase):
             try:
                 with transaction.atomic():
                     current = MediaItem.objects.select_for_update(nowait=True).get(pk=media.pk)
-                    current.metadata["raw"].update(status="FINISHED", genres=["Romance"])
+                    current.metadata = ingest_details(current.metadata, "anilist", "anime", {"status": "FINISHED", "genres": ["Romance"]})
                     current.save(update_fields=["metadata"])
                 return None
             except DatabaseError as exc:
@@ -344,8 +357,8 @@ class MediaSummaryQueryTests(TestCase):
         self.assertEqual(len(many), len(single))
         item = response.json()[0]
         self.assertEqual(
-            (item["classification"]["effective"], item["media_status"], item["release_date"], item["duration_minutes"], item["progress_unit"]),
-            ("anime", "RELEASING", "2024-04-05", 24, "episode"),
+            (item["classification"]["effective"], item["release_status"], item["duration_minutes"], item["progress_unit"]),
+            ("anime", "ongoing", 24, "episode"),
         )
 
     def test_timeline_skips_metadata(self):

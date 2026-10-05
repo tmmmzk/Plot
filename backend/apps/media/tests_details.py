@@ -66,7 +66,9 @@ class DetailsConversionTests(SimpleTestCase):
         self.assertIsNone(response_details("igdb", "game", {"_time_to_beat": {"hastily": 0}})["game"]["time_to_beat"]["hastily_seconds"])
 
     def test_unsupported_works_have_no_domain(self):
-        self.assertEqual(response_details("yes24", "book", {}), {"screen": None, "game": None})
+        book = response_details("yes24", "book", {})
+        self.assertEqual((book["screen"], book["game"], book["overview"]["received"]), (None, None, []))
+        self.assertEqual(response_details("jikan", "anime", {})["overview"], None)
         self.assertIsNone(response_details("igdb", "game", {})["screen"])
 
     def test_partial_responses_change_only_the_fields_they_carry(self):
@@ -87,7 +89,8 @@ class DetailsMigrationRulesTests(SimpleTestCase):
     def test_old_fields_move_with_their_scope_and_raw_wins_field_by_field(self):
         tv, status = migrate_details("tmdb", "tv", {"normalized": {"duration_minutes": 50, "language": "en", "title": "Kept"}})
         self.assertEqual(status, "preserved")
-        self.assertEqual(tv["catalog"]["screen"], {"received": ["runtime", "original_language"], "runtime": {"minutes": 50, "scope": "episode", "basis": "legacy"}, "original_language": "en"})
+        screen = tv["catalog"]["screen"]
+        self.assertEqual((screen["received"], screen["runtime"], screen["original_language"]), (["runtime", "original_language"], {"minutes": 50, "scope": "episode", "basis": "legacy"}, "en"))
         self.assertEqual(tv["normalized"], {"title": "Kept"})
         film, _ = migrate_details("anilist", "anime", {"raw": {"format": "MOVIE"}, "normalized": {"duration_minutes": 100, "language": "ja"}})
         self.assertEqual((film["catalog"]["screen"]["runtime"]["scope"], film["catalog"]["screen"]["original_language"]), ("work", None))
@@ -117,8 +120,8 @@ class DetailsMigrationRulesTests(SimpleTestCase):
     def test_anilist_keeps_its_old_language_and_unconverted_works_read_old_values(self):
         anime, _ = migrate_details("anilist", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
         self.assertEqual(anime["normalized"], {"language": "ja"})
-        self.assertEqual(derived_values("anilist", "anime", anime)[0]["language"], "ja")
-        self.assertEqual(derived_values("tmdb", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
+        self.assertEqual(derived_values("anilist", "sample-id", "anime", anime)[0]["language"], "ja")
+        self.assertEqual(derived_values("tmdb", "sample-id", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
 
     def test_rollback_translates_current_facts_and_unsupported_works_keep_old_fields(self):
         metadata = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "ko"})
@@ -129,20 +132,21 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         self.assertEqual(restore_details("tmdb", "tv", {**metadata, "normalized": None})["normalized"], {"duration_minutes": 56, "language": "ko"})
         jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
         self.assertEqual(jikan["normalized"], {"duration_minutes": 24, "language": "ja"})
-        self.assertEqual(derived_values("jikan", "anime", jikan)[0]["duration_minutes"], 24)
+        self.assertEqual(derived_values("jikan", "sample-id", "anime", jikan)[0]["duration_minutes"], 24)
         # The detail screen shows those old fields as legacy facts.
         legacy = details_payload("jikan", "anime", jikan)["screen"]
         self.assertEqual((legacy["runtime"], legacy["original_language"]), ({"minutes": 24, "scope": "episode", "basis": "legacy"}, "ja"))
         manual = details_payload("", "game", {"normalized": {"platforms": ["PC"], "edition_title": "GOTY"}})["game"]
         self.assertEqual((manual["platforms"], manual["version_title"]), (["PC"], "GOTY"))
-        self.assertEqual(details_payload("", "book", {"normalized": {"platforms": ["PC"]}}), {"screen": None, "game": None})
+        book = details_payload("", "book", {"normalized": {"platforms": ["PC"]}})
+        self.assertEqual((book["screen"], book["game"], book["overview"]["received"]), (None, None, []))
 
     def test_summary_columns_and_filters_read_the_facts(self):
         tv = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "en"})
-        values, facets = derived_values("tmdb", "tv", tv)
+        values, facets = derived_values("tmdb", "sample-id", "tv", tv)
         self.assertEqual((values["duration_minutes"], values["language"]), (56, "en"))
         self.assertIn(("language", "en"), facets)
-        _, facets = derived_values("igdb", "game", ingest_details({}, "igdb", "game", GAME))
+        _, facets = derived_values("igdb", "sample-id", "game", ingest_details({}, "igdb", "game", GAME))
         self.assertEqual({key for kind, key in facets if kind == "platform"}, {"PC", "Switch"})
 
 
@@ -182,7 +186,9 @@ class DetailsPersistenceTests(TestCase):
         self.assertEqual(restored.duration_minutes, 30)
 
     def test_backfill_dry_run_apply_and_repeat(self):
-        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}}})
+        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400")
+        # Saving converts stored metadata, so the old form is written past save() as a row from before.
+        MediaItem._base_manager.filter(pk=legacy.pk).update(metadata={"raw": {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}}})
         call_command("backfill_screen_game", stdout=io.StringIO())
         legacy.refresh_from_db()
         self.assertNotIn("screen", legacy.metadata.get("contract_versions", {}))

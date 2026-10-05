@@ -60,6 +60,13 @@ def isbn_identifiers(value):
     return sorted(result, key=len, reverse=True)
 
 
+def single_isbn(value) -> str | None:
+    """The ISBN13 key of the one book a value names. The ISBN10 and ISBN13 of a book count once; no
+    ISBN or several books give None, since a lookup by ISBN could not pick one result."""
+    keys = isbn_keys(value)
+    return next(iter(keys)) if len(keys) == 1 else None
+
+
 def isbn_keys(value):
     """Comparable ISBN13 keys, including the equivalent of valid ISBN10 values."""
     keys = set()

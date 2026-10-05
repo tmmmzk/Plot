@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
+import { additionSeed, addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import type { LibraryClassification, LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
@@ -47,8 +47,8 @@ type TrackingDraft = {
 };
 
 function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
-  const automaticCategory = entry?.classification.automatic || result?.metadata.library_category || result?.media_type || "book";
-  const contextCategory = result?.library_category;
+  const automaticCategory = entry?.classification.automatic || result?.library_category || result?.media_type || "book";
+  const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
   const playthrough = entry?.tracking_scope.kind === "season_summary"
     ? entry.tracking_scope.playthrough
@@ -267,8 +267,7 @@ export function AddTrackingDialog({
   const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
   const mutation = useMutation({
     mutationFn: () => {
-      const { metadata: _metadata, library_category: _category, classification_basis: _basis, ...providerResult } = result;
-      return addToLibrary({ ...providerResult, ...toPayload(form.draft) });
+      return addToLibrary({ ...additionSeed(result), ...toPayload(form.draft) });
     },
     onSuccess: (entry) => {
       queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => [...(current ?? []), entry]);
@@ -296,7 +295,7 @@ export function AddTrackingDialog({
         error={mutation.error?.message}
         form={form}
         mediaType={result.media_type}
-        progressUnit={result.metadata.progress_unit}
+        progressUnit={result.progress_unit}
         pending={mutation.isPending}
         preferences={preferences}
         onSubmit={() => mutation.mutate()}

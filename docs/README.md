@@ -1,6 +1,6 @@
 # 문서
 
-갱신일: 2026-10-04
+갱신일: 2026-10-05
 
 현재 작업과 보류 항목은 [todo.md](todo.md)에서 시작한다. 세부 계약·검증 근거·구현 이력은 아래 문서로 이어진다. 구현 완료와 운영 배포 완료는 구분한다.
 
@@ -14,9 +14,11 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0 릴리즈 완료. 5번 병합·배포 대기, 다음 구현은 6·7번, 출판 외 부분 날짜 표시는 별도 작업 |
+| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0, 5번 v0.14.0 릴리즈 완료. 6번 PR #90, 7번 PR #91·#95 병합(함께 릴리즈), 다음은 8번, 출판 외 부분 날짜 표시는 별도 작업 |
 | [사용자 기록·회차·분류](plans/tracking-classification-implementation-plan.md) | 4번 PR #84·#85 병합, v0.13.0 릴리즈 완료 |
-| [사람·회사 역할과 영상·게임 상세](plans/contributors-details-implementation-plan.md) | 5번 PR #86·#87 병합, 배포 대기 |
+| [사람·회사 역할과 영상·게임 상세](plans/contributors-details-implementation-plan.md) | 5번 PR #86·#87 병합, v0.14.0 릴리즈 완료 |
+| [남은 작품 필드와 종류별 응답](plans/remaining-fields-implementation-plan.md) | 7번 PR #91·#95 병합, 6번과 함께 릴리즈 |
+| [작품·기록 응답 분리](plans/item-record-split-implementation-plan.md) | 8번 계획, 사전 조사 전 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 기본 기능·채택한 조건 구현, 홈·공유 공개 범위·추천 템플릿 연결 남음 |
 | [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반·주요 기록·캘린더·출연 흐름 구현. 리스트 흐름과 UI 정리 전 모바일·화면 비교 검증 남음 |
 
@@ -35,7 +37,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [API 필드 의미 전수 조사](plans/api-field-semantics-audit.md) | AF01–AF20의 재현 근거와 데이터 계약 1–7번의 처리 범위 |
+| [API 필드 의미 전수 조사](plans/api-field-semantics-audit.md) | AF01–AF20의 재현 근거와 데이터 계약 1–8번의 처리 범위 |
 | [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태와 남은 UI·규칙 중복·성능 작업 |
 | [기술 부채 조사](plans/technical-debt-audit.md) | D01–D10의 처리 상태, 검색 시간 예산, 라이브러리 성능 기준선과 후속 측정 범위 |
 

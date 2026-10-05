@@ -206,7 +206,7 @@ class PublicationPolicyTests(SimpleTestCase):
             with self.subTest(stored=value), self.assertRaises(ValidationError):
                 metadata_from_media(MediaItem(media_type="book", primary_provider="yes24", metadata={"catalog": {"publication": value}}))
         with self.assertRaises(ValueError):
-            migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 2}})
+            migrate_publication("yes24", "book", "1", None, {"contract_versions": {"publication": 3}})
 
     def test_empty_legacy_defaults_do_not_create_publication_facts(self):
         for provider in ("yes24", "kakao-books", "national-library-korea", "open-library", "anilist"):
@@ -215,10 +215,14 @@ class PublicationPolicyTests(SimpleTestCase):
                 {"page_count": None, "chapter_count": None, "volume_count": None},
             ):
                 with self.subTest(provider=provider, normalized=normalized):
-                    _, metadata, _ = migrate_publication(provider, "book", "1", None, {"normalized": normalized})
+                    provider_id = "9788936434595" if provider in {"kakao-books", "national-library-korea"} else "1"
+                    _, metadata, _ = migrate_publication(provider, "book", provider_id, None, {"normalized": normalized})
                     self.assertIsNone(stored_publication(metadata))
                     self.assertTrue(metadata["publication_pending"])
                     self.assertEqual(metadata["legacy"]["publication"]["normalized"], normalized)
+        # A book the detail lookup cannot take never gets those facts, so it does not wait for them.
+        _, metadata, _ = migrate_publication("kakao-books", "book", "절판된 책", None, {"normalized": {"release_date": ""}})
+        self.assertNotIn("publication_pending", metadata)
 
     def test_legacy_zero_quantities_and_explicit_source_clears_are_preserved(self):
         normalized = {"page_count": 0, "chapter_count": 0, "volume_count": 0, "release_date": "1999"}
@@ -245,7 +249,7 @@ class PublicationPersistenceTests(TestCase):
                 ProviderConfig.objects.update_or_create(provider_key=case["provider"], defaults={"display_name": case["provider"], "enabled": True, "media_types": [case["media_type"]]})
 
     def add(self, provider, raw, *, media_type="book", provider_id="1", url="/api/media/library"):
-        payload = {"provider_key": provider, "provider_id": provider_id, "media_type": media_type, "title": "Seed", "raw": {"pages": 9999, "isbn13": "9788936434595", "itemStatus": "Forged", "_edition": {"number_of_pages": 9999}}}
+        payload = {"provider_key": provider, "provider_id": provider_id, "media_type": media_type, "title": "Seed"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
             response = self.client.post(url, json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
@@ -255,27 +259,29 @@ class PublicationPersistenceTests(TestCase):
         for index, case in enumerate(FIXTURE[:-1], 1):
             with self.subTest(provider=case["provider"], index=index):
                 provider, media_type, raw = case["provider"], case["media_type"], case["raw"]
-                result = ProviderSearchResult(provider, provider, str(index), media_type, "Title", total=9999, raw=raw)
+                # Kakao and the National Library look details up by ISBN, so their works are known by one.
+                provider_id = {"kakao-books": raw.get("isbn"), "national-library-korea": raw.get("EA_ISBN")}.get(provider) or str(index)
+                result = ProviderSearchResult(provider, provider, provider_id, media_type, "Title", total=9999, raw=raw)
                 with patch("apps.media.api_routes.catalog.providers_search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     search = self.client.get("/api/media/search", {"query": "Title", "media_type": media_type})
                 self.assertEqual(search.status_code, 200, search.content)
-                assert_subset(self, search.json()["results"][0]["metadata"]["catalog"]["publication"], case["expected"])
+                assert_subset(self, search.json()["results"][0]["catalog"]["publication"], case["expected"])
                 if index == 2:
                     self.assertIsNone(search.json()["results"][0]["total"])
                 with patch("apps.providers.search.fetch_provider_detail", return_value=raw):
-                    detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": str(index), "media_type": media_type})
+                    detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": provider_id, "media_type": media_type})
                 self.assertEqual(detail.status_code, 200, detail.content)
-                assert_subset(self, detail.json()["metadata"]["catalog"]["publication"], case["expected"])
-                saved = self.add(provider, raw, media_type=media_type, provider_id=str(index))
+                assert_subset(self, detail.json()["catalog"]["publication"], case["expected"])
+                saved = self.add(provider, raw, media_type=media_type, provider_id=provider_id)
                 assert_subset(self, saved["catalog"]["publication"], case["expected"])
                 self.assertFalse({"page_count", "isbn", "publication_format", "edition_statement"} & saved.keys())
                 media = MediaItem.objects.get(pk=saved["media_id"])
-                self.assertEqual(media.metadata["contract_versions"]["publication"], 1)
+                self.assertEqual(media.metadata["contract_versions"]["publication"], 2)
                 self.assertEqual(saved["progress_unit"], "chapter" if media_type == "manga" else "page")
         media_list = MediaList.objects.create(user=self.user, title="Publication list")
         self.add("yes24", FIXTURE[2]["raw"], provider_id="list", url=f"/api/media/lists/{media_list.pk}/items")
         item = self.client.get(f"/api/media/lists/{media_list.pk}").json()["items"][0]
-        self.assertEqual(item["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 207)
+        self.assertEqual(item["catalog"]["publication"]["edition"]["pages"]["value"], 207)
 
     def test_failed_source_keeps_seed_pending_and_does_not_trust_request_raw(self):
         saved = self.add("yes24", {})
@@ -298,7 +304,7 @@ class PublicationPersistenceTests(TestCase):
         with patch("apps.providers.search.fetch_provider_detail", return_value=fresh):
             preview = self.client.get("/api/media/catalog/detail", {"provider_key": "yes24", "provider_id": "1", "media_type": "book"})
         self.assertEqual(preview.status_code, 200, preview.content)
-        preview_publication = preview.json()["metadata"]["catalog"]["publication"]
+        preview_publication = preview.json()["catalog"]["publication"]
         payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed", "total": preview_publication["edition"]["pages"]["value"]}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=fresh):
             response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
@@ -419,18 +425,18 @@ class PublicationPersistenceTests(TestCase):
             if case["provider"] not in {"yes24", "kakao-books", "national-library-korea"}:
                 continue
             with self.subTest(provider=case["provider"]):
-                media = MediaItem.objects.create(title="Legacy", media_type="book", primary_provider=case["provider"], primary_provider_id="empty-legacy", metadata={
+                media = MediaItem.objects.create(title="Legacy", media_type="book", primary_provider=case["provider"], primary_provider_id="9788936434595", metadata={
                     "raw": {}, "normalized": {"release_date": "", "end_date": "", "page_count": None, "chapter_count": None, "volume_count": None, "language": "", "isbn": "", "publishers": []},
                 })
                 call_command("backfill_publication", apply=True, stdout=io.StringIO())
                 media.refresh_from_db()
                 self.assertIsNone(stored_publication(media.metadata))
                 self.assertTrue(media.metadata["publication_pending"])
-                payload = {"provider_key": case["provider"], "provider_id": "empty-legacy", "media_type": "book", "title": "Legacy"}
+                payload = {"provider_key": case["provider"], "provider_id": "9788936434595", "media_type": "book", "title": "Legacy"}
                 with patch("apps.media.library_service.fetch_provider_detail", return_value=case["raw"]) as fetch:
                     response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
                 self.assertEqual(response.status_code, 200, response.content)
-                fetch.assert_called_once_with(case["provider"], "empty-legacy", "book")
+                fetch.assert_called_once_with(case["provider"], "9788936434595", "book")
                 assert_subset(self, response.json()["catalog"]["publication"], case["expected"])
                 media.refresh_from_db()
                 self.assertNotIn("publication_pending", media.metadata)
@@ -471,7 +477,7 @@ class PublicationPersistenceTests(TestCase):
             with self.subTest(detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
                 response = self.client.get("/api/media/catalog/detail", {"provider_key": "open-library", "provider_id": "/works/OL1W", "media_type": "book"})
                 self.assertEqual(response.status_code, 200, response.content)
-                publication = response.json()["metadata"]["catalog"]["publication"]
+                publication = response.json()["catalog"]["publication"]
                 edition = publication["edition"]
                 self.assertEqual((edition["id"], edition["pages"]["value"]), ("/books/OL1M", 320))
                 self.assertEqual(edition["isbns"], expected_isbns)

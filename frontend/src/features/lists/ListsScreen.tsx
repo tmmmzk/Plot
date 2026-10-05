@@ -270,7 +270,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        onOpenCatalog={({ metadata, raw, classification, ...item }) => metadata && raw && onOpenCatalog({ ...item, metadata, raw, library_category: classification.automatic })}
+        onOpenCatalog={({ catalog, classification, ...item }) => catalog && onOpenCatalog({ ...item, catalog, library_category: classification.automatic })}
         onOpenDetail={onOpenDetail}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}

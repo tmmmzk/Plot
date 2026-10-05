@@ -331,8 +331,8 @@ class ImageApiPayloadTests(TestCase):
         payload = response.json()["results"][0]
         self.assertEqual(response.status_code, 200)
         self.assertTrue(payload["poster_url"].startswith("/images/proxy/"))
-        self.assertTrue(payload["metadata"]["backdrop_url"].startswith("/images/proxy/"))
-        credits = payload["metadata"]["catalog"]["credits"]
+        self.assertTrue(payload["backdrop_url"].startswith("/images/proxy/"))
+        credits = payload["catalog"]["credits"]
         self.assertTrue(credits["character_participations"]["items"][0]["character"]["image_url"].startswith("/images/proxy/"))
         self.assertTrue(credits["performances"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
 
@@ -362,7 +362,6 @@ class ImageApiPayloadTests(TestCase):
                 "media_type": search_result["media_type"],
                 "title": search_result["title"],
                 "poster_url": search_result["poster_url"],
-                "raw": search_result["raw"],
             },
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
@@ -391,7 +390,7 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         search_result = response.json()["results"][0]
         self.assertEqual(search_result["poster_url"], "")
-        self.assertEqual(search_result["metadata"]["backdrop_url"], "")
+        self.assertEqual(search_result["backdrop_url"], "")
 
     def test_add_to_library_unwraps_signed_poster_and_returns_persistent_url(self):
         source = "https://images.example.com/books/one.jpg"
@@ -403,7 +402,6 @@ class ImageApiPayloadTests(TestCase):
                 "media_type": "book",
                 "title": "Stored Book",
                 "poster_url": public_image_url(source),
-                "raw": {},
             },
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
@@ -422,7 +420,6 @@ class ImageApiPayloadTests(TestCase):
             "media_type": "book",
             "title": "Rejected Book",
             "poster_url": f"https://plot.example{signed_path}tampered",
-            "raw": {},
         }
 
         tampered = self.client.post(
@@ -679,7 +676,7 @@ class ImageApiPayloadTests(TestCase):
 
         media.refresh_from_db()
         self.assertEqual(media.poster_url, poster_source)
-        self.assertEqual(media.metadata["normalized"]["backdrop_url"], backdrop_source)
+        self.assertEqual(media.metadata["catalog"]["overview"]["backdrop_url"], backdrop_source)
         media.poster_url = "https://images.example.com/refreshed-poster.jpg"
         media.metadata = {"normalized": {"backdrop_url": "https://images.example.com/refreshed-backdrop.jpg"}}
         media.save(update_fields=["poster_url", "metadata", "updated_at"])

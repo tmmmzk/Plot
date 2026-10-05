@@ -5,12 +5,13 @@ import httpx
 from django.test import TestCase
 
 from apps.providers.adapters.igdb import fetch_igdb_detail
-from apps.providers.adapters.kakao_books import fetch_kakao_detail
+from apps.providers.adapters.kakao_books import fetch_kakao_detail, kakao_provider_id
 from apps.providers.adapters.national_library import fetch_national_library_detail
 from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
 from .classification import isbn_keys
+from .identity import MAX_PROVIDER_ID_LENGTH
 from .models import ProviderConfig
 from .normalization import normalize_metadata
 
@@ -39,6 +40,17 @@ class BookDetailTests(TestCase):
         self.assertEqual(detail["title"], "선택 판본")
         self.assertEqual(http.get.call_args.kwargs["params"], {"query": "9788936434595", "target": "isbn", "size": 10})
         self.assertEqual(isbn_keys("8936434594"), {"9788936434595"})
+
+    def test_kakao_ids_without_isbn_fit_the_stored_id_length(self):
+        page = "https://search.daum.net/search?w=bookpage&bookId=1000001"
+        long_page = f"{page}&q={'%EC%A0%88%ED%8C%90' * 12}"
+        self.assertGreater(len(long_page), MAX_PROVIDER_ID_LENGTH)
+        self.assertEqual(kakao_provider_id({"isbn": "", "url": long_page, "title": "절판된 책"}), page)
+        # A URL that already fit stays as works were saved under it.
+        short_page = f"{page}&q=%EC%A0%88%ED%8C%90"
+        self.assertEqual(kakao_provider_id({"isbn": "", "url": short_page, "title": "절판된 책"}), short_page)
+        self.assertEqual(kakao_provider_id({"isbn": " 9788936434595", "url": page}), "9788936434595")
+        self.assertEqual(kakao_provider_id({"isbn": "", "url": "", "title": "절판된 책"}), "절판된 책")
 
     @patch("apps.providers.http_client.client")
     def test_no_match_and_invalid_ids_do_not_select_unrelated_books(self, client):

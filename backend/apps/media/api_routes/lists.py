@@ -10,13 +10,13 @@ from ninja.security import django_auth
 
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import _resolved_artwork, user_artwork_map
-from apps.media.image_sources import public_image_payload
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
+from apps.media.serializers import catalog_facts
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.media.tracking_contract import classification_payload
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import canonical_total, clean_localized_title
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title
 
 from ..api_schemas import (
     DeleteResponseOut,
@@ -102,8 +102,9 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "poster_url": media_image_url(media.id, "poster", media.poster_url),
             "external_url": "",
             "total": None,
-            "raw": None,
-            "metadata": None,
+            "catalog": None,
+            "backdrop_url": "",
+            "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
         }
         if entry is not None:
             payload.update(
@@ -122,8 +123,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             payload.update(
                 external_url=str(stored.get("external_url") or ""),
                 total=canonical_total(media.media_type, metadata),
-                raw=stored.get("raw") if isinstance(stored.get("raw"), dict) else {},
-                metadata=public_image_payload(metadata),
+                **catalog_facts(metadata["catalog"], media.media_type),
             )
         payloads.append(payload)
     return payloads

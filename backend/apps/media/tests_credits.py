@@ -213,8 +213,8 @@ class CreditsPersistenceTests(TestCase):
                 self.assertEqual(response.status_code, 400)
             fetch.assert_not_called()
 
-    def test_normal_add_uses_server_facts_and_ignores_forged_client_credits(self):
-        payload = {"provider_key": "anilist", "provider_id": "300", "media_type": "anime", "title": "Added anime", "raw": {"characters": {"edges": []}}}
+    def test_normal_add_uses_server_facts(self):
+        payload = {"provider_key": "anilist", "provider_id": "300", "media_type": "anime", "title": "Added anime"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
             response = self.client.post("/api/media/library", data=json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
@@ -223,9 +223,9 @@ class CreditsPersistenceTests(TestCase):
         media = MediaItem.objects.get(pk=response.json()["media_id"])
         self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
 
-    def test_add_with_failed_detail_is_allowed_and_has_no_client_derived_credits(self):
+    def test_add_with_failed_detail_is_allowed_and_has_no_credits(self):
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("provider failure")):
-            response = self.client.post("/api/media/library", data=json.dumps({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime", "raw": FIXTURE["raw"]}), content_type="application/json")
+            response = self.client.post("/api/media/library", data=json.dumps({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["catalog"]["credits"]["performances"]["availability"], "not_requested")
         self.assertEqual(response.json()["catalog"]["credits"]["performances"]["items"], [])
@@ -286,7 +286,10 @@ class CreditsPersistenceTests(TestCase):
             self.assertEqual((MediaItem.objects.count(), TrackingEntry.objects.count()), before)
 
     def test_backfill_dry_run_apply_and_resume_preserve_records_and_do_not_generate_events(self):
-        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": tv_raw()})
+        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400")
+        # Saving converts stored metadata, so the old form is written past save() as a row from before.
+        MediaItem._base_manager.filter(pk=legacy.pk).update(metadata={"raw": tv_raw()})
+        legacy.refresh_from_db()
         legacy_entry = TrackingEntry.objects.create(user=self.other, media=legacy, progress=3, total=12, repeats=7, playthrough=2, notes="Keep")
         old_stamp = legacy.updated_at
         out = io.StringIO()

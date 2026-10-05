@@ -2,9 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 
-const routing = require('../src/app/routing.ts');
 const format = loadSource('src/lib/format.ts');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const routing = loadSource('src/app/routing.ts', {}, { react: require('react'), '../lib/mediaDefinitions': definitions });
 const selectors = loadSource('src/lib/librarySelectors.ts', {}, { './format': format, './mediaDefinitions': definitions });
 const { buildAppLibraryModel } = loadSource('src/app/libraryModel.ts', {}, {
   '../lib/librarySelectors': selectors

@@ -8,7 +8,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { LibraryItem } from "../../types/library";
-import type { MediaMetadata, RelatedMedia } from "../../types/media";
+import type { GameDetails, LinkedMedia, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
@@ -18,7 +18,9 @@ type GenreStyle = CSSProperties & { "--genre-point-color": string };
 export function MediaHero({
   actions,
   artworkPointColor,
-  metadata,
+  backdrop,
+  description,
+  genres,
   onReadMore,
   originalTitle,
   posterUrl,
@@ -27,7 +29,9 @@ export function MediaHero({
 }: {
   actions?: ReactNode;
   artworkPointColor?: string;
-  metadata: MediaMetadata;
+  backdrop: { url: string; focusX?: number; focusY?: number };
+  description: string;
+  genres: string[];
   onReadMore: () => void;
   originalTitle: string | null;
   posterUrl: string;
@@ -39,18 +43,18 @@ export function MediaHero({
   const genreStyle: GenreStyle | undefined = /^#[0-9a-f]{6}$/i.test(pointColor)
     ? { "--genre-point-color": pointColor }
     : undefined;
-  const hasBackdrop = Boolean(metadata.backdrop_url);
+  const hasBackdrop = Boolean(backdrop.url);
   const backdropPosition = [
-    `${artworkFocusCoordinate(metadata.backdrop_focus_x) * 100}%`,
-    `${artworkFocusCoordinate(metadata.backdrop_focus_y) * 100}%`
+    `${artworkFocusCoordinate(backdrop.focusX) * 100}%`,
+    `${artworkFocusCoordinate(backdrop.focusY) * 100}%`
   ].join(" ");
-  const visibleGenres = metadata.genres.slice(0, 5);
-  const hiddenGenreCount = metadata.genres.length - visibleGenres.length;
+  const visibleGenres = genres.slice(0, 5);
+  const hiddenGenreCount = genres.length - visibleGenres.length;
   return (
     <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
       {hasBackdrop && (
         <div className="heroMedia" aria-hidden="true">
-          <img alt="" src={metadata.backdrop_url} style={{ objectPosition: backdropPosition }} />
+          <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} />
         </div>
       )}
       <div className="heroContent">
@@ -70,15 +74,15 @@ export function MediaHero({
             <h1>{title}</h1>
             {originalTitle && <p className="originalTitle">{originalTitle}</p>}
           </div>
-          {!!metadata.genres.length && (
+          {!!genres.length && (
             <div className={`genreList${genreStyle ? " hasPointColor" : ""}`} style={genreStyle}>
               {visibleGenres.map((genre) => <span className="genreBadge" key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (
-                <Tooltip announce={false} content={metadata.genres.slice(5).join(", ")} toggleOnTouch>
+                <Tooltip announce={false} content={genres.slice(5).join(", ")} toggleOnTouch>
                   {(triggerProps) => (
                     <button
                       {...triggerProps}
-                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${metadata.genres.slice(5).join(", ")}`}
+                      aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genres.slice(5).join(", ")}`}
                       className="genreBadge genreOverflow"
                       type="button"
                     >+{hiddenGenreCount}</button>
@@ -87,10 +91,10 @@ export function MediaHero({
               )}
             </div>
           )}
-          {metadata.description && (
+          {description && (
             <>
-              <p className="synopsisPreview">{metadata.description}</p>
-              {metadata.description.length > 120 && <button className="readMoreButton" onClick={onReadMore} type="button">더보기</button>}
+              <p className="synopsisPreview">{description}</p>
+              {description.length > 120 && <button className="readMoreButton" onClick={onReadMore} type="button">더보기</button>}
             </>
           )}
           {(scoreSummary || actions) && (
@@ -103,7 +107,7 @@ export function MediaHero({
       </div>
       <DialogPresence>{galleryOpen && (
         <MediaGalleryDialog
-          backdropUrl={metadata.backdrop_url}
+          backdropUrl={backdrop.url}
           posterUrl={posterUrl}
           title={title}
           onClose={() => setGalleryOpen(false)}
@@ -198,14 +202,14 @@ function MediaGalleryDialog({
 // Hours to a tenth; a time that rounds to zero is not worth a card.
 const secondsToHours = (seconds: number | null) => seconds === null || seconds < 180 ? null : Math.round(seconds / 360) / 10;
 
-export function hasGameTimeToBeat(metadata: MediaMetadata) {
-  const times = metadata.catalog.game?.time_to_beat;
+export function hasGameTimeToBeat(game: GameDetails | null | undefined) {
+  const times = game?.time_to_beat;
   return !!times && [times.hastily_seconds, times.normally_seconds, times.completely_seconds].some((value) => secondsToHours(value) !== null);
 }
 
 
-export function GameTimeToBeatSection({ metadata }: { metadata: MediaMetadata }) {
-  const times = metadata.catalog.game?.time_to_beat;
+export function GameTimeToBeatSection({ game }: { game: GameDetails | null | undefined }) {
+  const times = game?.time_to_beat;
   if (!times) return null;
   const metrics: Array<readonly [string, number | null]> = [
     ["빠른 클리어", secondsToHours(times.hastily_seconds)],
@@ -248,7 +252,7 @@ export function RelatedMediaRail({
   provider,
   related
 }: {
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   preferences: UserPreferences;
   provider: string;
   related: RelatedMedia[];
@@ -283,7 +287,8 @@ export function HeroScoreSummary({
   onPersonalScoreClick?: () => void;
   personalScore: number | null;
 }) {
-  const communityScore = normalizeCommunityScore(item.average_score, item.score_scale);
+  const rating = item.catalog.overview?.rating;
+  const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
   const source = providerNames[item.provider] ?? item.provider;
   return (
     <div aria-label="점수 및 기록" className="heroScores">

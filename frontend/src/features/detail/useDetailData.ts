@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
 import { getLibraryItem, listMediaEvents, listMediaTrackings, refreshLibraryItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
+import { STABLE_MEDIA_CACHE_TTL_MS, catalogCacheTtl } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { SearchResult } from "../../types/media";
@@ -42,13 +42,13 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
   const detailQuery = useQuery({
     queryKey: queryKeys.providers.catalogDetail(result.provider_key, result.provider_id, result.media_type, result.poster_url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
-    staleTime: mediaClientCacheTtl(result.metadata),
+    staleTime: catalogCacheTtl(result.catalog),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const structureQuery = useQuery({
     queryKey: queryKeys.providers.catalogStructureDetail(result.provider_key, result.provider_id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
-    staleTime: mediaClientCacheTtl(result.metadata),
+    staleTime: catalogCacheTtl(result.catalog),
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   return { detailQuery, structureQuery };

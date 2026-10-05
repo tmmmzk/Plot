@@ -45,7 +45,7 @@ export function TVSeriesScreen({
     queryKey: queryKeys.library.structures(seriesEntryIds),
     queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
     enabled: seriesEntryIds.length > 0,
-    staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item))) : 0,
+    staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item.release_status))) : 0,
     gcTime: STABLE_MEDIA_CACHE_TTL_MS
   });
   const structureByEntryId = useMemo(() => new Map(

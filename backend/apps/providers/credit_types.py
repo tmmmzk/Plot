@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from apps.providers.detail_types import GameDetails, ScreenDetails
+from apps.providers.detail_types import GameDetails, OverviewDetails, ScreenDetails
 from apps.providers.publication_types import Publication
 
 
@@ -186,3 +186,4 @@ class CatalogOut(CreditValue):
     # None when the work's provider and type have no such facts.
     screen: ScreenDetails | None = None
     game: GameDetails | None = None
+    overview: OverviewDetails | None = None

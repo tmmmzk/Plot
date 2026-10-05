@@ -24,7 +24,7 @@ const { createCatalogDetailModel, createLibraryDetailModel } = loadSource('src/f
 const titleFixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_titles.fixture.json'), 'utf8'));
 
 test('상세 카테고리는 사용자 최종 분류를 표시하고 자동 분류가 없는 카탈로그는 원래 유형을 표시한다', () => {
-  const item = { ...definitions.emptyMediaMetadata, provider: 'yes24', media_type: 'book', release_year: null, total: null, library_category: '' };
+  const item = { catalog: definitions.emptyCatalog, provider: 'yes24', media_type: 'book', release_year: null, total: null, library_category: '' };
   assert.deepEqual(Array.from(metadata.getDetailRows(item)[0]), ['카테고리', '도서']);
   assert.deepEqual(Array.from(metadata.getDetailRows({ ...item, classification: { automatic: 'book', override: 'manga', effective: 'manga' } })[0]), ['카테고리', '만화']);
 });
@@ -33,8 +33,8 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
   for (const example of titleFixture) {
     const result = {
       provider_key: example.provider, media_type: example.media_type, title: 'Title',
-      subtitle: example.subtitle, original_title: example.original_title, raw: example.raw,
-      metadata: definitions.emptyMediaMetadata
+      subtitle: example.subtitle, original_title: example.original_title,
+      ...definitions.unloadedCatalogFacts(example.media_type)
     };
     const model = createCatalogDetailModel({ result, library: [] });
     assert.equal(model.enrichedResult.original_title, example.original_title);
@@ -46,7 +46,7 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
     assert.equal(related.original_title, example.original_title);
     assert.equal(related.subtitle, example.subtitle);
   }
-  const result = { provider_key: 'tmdb', media_type: 'movie', title: 'Title', subtitle: 'Display', original_title: 'Verified original', raw: {}, metadata: definitions.emptyMediaMetadata };
+  const result = { provider_key: 'tmdb', media_type: 'movie', title: 'Title', subtitle: 'Display', original_title: 'Verified original', ...definitions.unloadedCatalogFacts('movie') };
   const updated = createCatalogDetailModel({ result, library: [], detail: { original_title: 'New original' } });
   assert.equal(updated.enrichedResult.original_title, 'New original');
   const unknown = createCatalogDetailModel({ result, library: [], detail: { original_title: null } });
@@ -65,12 +65,12 @@ test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 �
     './useDetailData': { useCatalogDetailData: () => ({ detailQuery: { data: detail }, structureQuery: {} }) },
     './MediaOverview': { MediaHero: ({ originalTitle }) => React.createElement('header', null, originalTitle) }
   });
-  const result = { provider_key: 'yes24', media_type: 'book', title: 'Book', subtitle: 'Writer', original_title: null, raw: {}, metadata: definitions.emptyMediaMetadata };
+  const result = { provider_key: 'yes24', media_type: 'book', title: 'Book', subtitle: 'Writer', original_title: null, ...definitions.unloadedCatalogFacts('book') };
   const props = { result, library: [], preferences: definitions.defaultPreferences };
   let renderer;
   act(() => { renderer = create(React.createElement(CatalogDetailScreen, props)); });
   assert.equal(renderer.root.findByType('header').children.length, 0);
-  detail = { original_title: 'Confirmed original', metadata: definitions.emptyMediaMetadata };
+  detail = { original_title: 'Confirmed original', ...definitions.unloadedCatalogFacts('book') };
   act(() => { renderer.update(React.createElement(CatalogDetailScreen, props)); });
   assert.deepEqual(renderer.root.findByType('header').children, ['Confirmed original']);
   act(() => { renderer.unmount(); });
@@ -80,7 +80,7 @@ function entry(overrides = {}) {
   return {
     id: 1, media_id: 10, title: 'Series', poster_url: '/series.jpg', media_type: 'tv',
     season_number: null, parent_entry_id: null, playthrough: 1, updated_at: '2026-01-01T00:00:00Z',
-    catalog: definitions.emptyMediaMetadata.catalog, ...overrides
+    catalog: definitions.emptyCatalog, ...overrides
   };
 }
 
@@ -129,18 +129,23 @@ test('카탈로그 표시 모델은 검색 초기 데이터와 상세 응답을 
   const result = {
     provider_key: 'tmdb', provider_id: '10', provider_name: 'TMDB', media_type: 'tv',
     title: 'Series', subtitle: '', year: 2020, poster_url: '/series.jpg', external_url: '', total: 10,
-    raw: { search: true }, metadata: { description: '검색 설명', catalog: definitions.emptyMediaMetadata.catalog }
+    library_category: 'tv', classification_basis: 'provider_type', backdrop_url: '/search-backdrop.jpg', progress_unit: 'episode',
+    catalog: { ...definitions.emptyCatalog, overview: { received: ['description'], description: '검색 설명', genres: [], rating: null, source_material: null, backdrop_url: null } }
   };
   const model = createCatalogDetailModel({
-    detail: { raw: { detail: true }, metadata: { average_score: 80 }, artwork_point_color: '' },
+    detail: {
+      library_category: 'anime', classification_basis: 'genres', backdrop_url: '', progress_unit: 'episode', artwork_point_color: '',
+      catalog: { ...definitions.emptyCatalog, overview: { received: ['rating'], description: null, genres: [], rating: { value: 8, scale: 10 }, source_material: null, backdrop_url: null } }
+    },
     initialSeason: undefined,
     library: [],
     result
   });
-  assert.equal(model.displayMetadata.description, '검색 설명');
-  assert.equal(model.displayMetadata.average_score, 80);
-  assert.equal(model.enrichedResult.raw.search, true);
-  assert.equal(model.enrichedResult.raw.detail, true);
+  assert.equal(model.displayCatalog.overview.description, '검색 설명');
+  assert.equal(model.displayCatalog.overview.rating.value, 8);
+  // The details classify from more of the work; an image the details lack keeps the search one.
+  assert.equal(model.enrichedResult.library_category, 'anime');
+  assert.equal(model.enrichedResult.backdrop_url, '/search-backdrop.jpg');
 });
 
 test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {

@@ -489,7 +489,7 @@ class ProviderCachePolicyTests(SimpleTestCase):
         self.assertEqual(classify_media_state("open-library", "book", {}), "static")
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Returning Series"}), 21_600)
         self.assertEqual(detail_cache_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
-        self.assertEqual(metadata_refresh_ttl("tmdb", "tv", {"status": "Ended"}), 15_552_000)
+        self.assertEqual(metadata_refresh_ttl("stable"), 15_552_000)
 
     @override_settings(
         PLOT_CACHE_ACTIVE_SECONDS=21_600,
@@ -1526,7 +1526,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(structure["items"], [])
         self.assertEqual(structure["related"][0]["relation"], "SEQUEL")
         self.assertEqual(structure["related"][0]["title"], "Next in English")
-        self.assertEqual(structure["related"][1]["relation"], "추천")
+        self.assertEqual(structure["related"][1]["relation"], "RECOMMENDATION")
 
     @patch("apps.providers.structure.client")
     def test_open_library_structure_returns_editions(self, client):
@@ -1565,7 +1565,7 @@ class ProviderAdapterTests(TestCase):
         )
         structure = fetch_igdb_structure(provider, "9")
         relations = {item["id"]: item["relation"] for item in structure["related"]}
-        self.assertEqual(relations, {"10": "시리즈", "11": "에디션"})
+        self.assertEqual(relations, {"10": "SERIES", "11": "VERSION"})
 
 
 class ProviderApiSecurityTests(TestCase):

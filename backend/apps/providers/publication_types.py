@@ -26,6 +26,16 @@ class PublicationDate(PublicationValue):
         return self
 
 
+ReleaseCode = Literal["ongoing", "finished", "upcoming", "cancelled", "hiatus"]
+
+
+class ReleaseStatus(PublicationValue):
+    """Where a work's release stands. The provider's own wording is kept; a wording no code covers has a
+    null code. Shared by screen works and serialized publications."""
+    code: ReleaseCode | None
+    source_text: str = Field(min_length=1, max_length=80)
+
+
 class PublicationQuantity(PublicationValue):
     value: int = Field(ge=0, le=1_000_000)
     unit: Literal["page", "chapter", "volume"]
@@ -71,6 +81,9 @@ class Publication(PublicationValue):
     estimated_pages: PublicationQuantity | None = None
     subjects: list[str] = Field(default_factory=list)
     edition: PublicationEdition | None = None
+    # Serialization of the work (AniList manga and novels).
+    status: ReleaseStatus | None = None
+    work_format: str | None = Field(default=None, min_length=1, max_length=40)
 
     @model_validator(mode="after")
     def work_quantity_units(self):

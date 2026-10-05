@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getGenreLabels, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import {
   GameTimeToBeatSection,
   MediaHero,
@@ -14,7 +14,7 @@ import {
 } from "./MediaOverview";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibrarySummary, MediaStructure } from "../../types/library";
-import type { RelatedMedia, SearchResult } from "../../types/media";
+import type { LinkedMedia, MediaType, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -42,24 +42,26 @@ export function CatalogDetailScreen({
   const [adding, setAdding] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
-  const openRelated = (related: RelatedMedia, provider: string) => onOpenCatalog({
-    ...relatedToSearchResult(related, provider),
-    ...(provider === "open-library" && related.id.startsWith("/books/")
-      ? { library_category: result.library_category || result.metadata.library_category } : {})
-  });
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   useEffect(() => setSynopsisOpen(false), [season]);
   const { detailQuery, structureQuery } = useCatalogDetailData(result, season);
-  const { displayMetadata, displayTitle, enrichedResult, existing, metadata, rows, selectedSeason } = createCatalogDetailModel({
+  const { displayCatalog, displayTitle, enrichedResult, existing, rows, selectedSeason } = createCatalogDetailModel({
     detail: detailQuery.data,
     initialSeason,
     library,
     result,
     structure: structureQuery.data
   });
-  const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(metadata);
-  const hasOverviewContent = hasTimeToBeat || (metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) > 0;
+  const { credits, game } = enrichedResult.catalog;
+  // An Open Library edition is the same work, so it opens in the category this one shows.
+  const openRelated = (related: LinkedMedia, provider: string) => onOpenCatalog({
+    ...relatedToSearchResult(related, provider),
+    ...(provider === "open-library" && related.id.startsWith("/books/")
+      ? { context_category: result.context_category || enrichedResult.library_category as MediaType | undefined } : {})
+  });
+  const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(game);
+  const hasOverviewContent = hasTimeToBeat || (credits.character_participations.items.length || credits.performances.items.length) > 0;
 
   if (detailQuery.isLoading) {
     return <DetailSkeleton variant="catalog" />;
@@ -88,7 +90,9 @@ export function CatalogDetailScreen({
           </>
         )}
         artworkPointColor={isSeasonDetail ? undefined : detailQuery.data?.artwork_point_color}
-        metadata={displayMetadata}
+        backdrop={{ url: enrichedResult.backdrop_url }}
+        description={displayCatalog.overview?.description ?? ""}
+        genres={getGenreLabels(result.provider_key, displayCatalog.overview?.genres)}
         originalTitle={enrichedResult.original_title}
         posterUrl={selectedSeason?.poster_url || result.poster_url}
         title={displayTitle}
@@ -102,10 +106,10 @@ export function CatalogDetailScreen({
       <div className={`detailBody catalogDetailBody${hasOverviewContent ? " hasOverviewContent" : ""}`} data-testid="detail-layout">
         {hasOverviewContent && (
           <div className="detailPrimary catalogDetailPrimary">
-            {hasTimeToBeat && <GameTimeToBeatSection metadata={metadata} />}
-            {!!(metadata.catalog.credits.character_participations.items.length || metadata.catalog.credits.performances.items.length) && (
+            {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
+            {!!(credits.character_participations.items.length || credits.performances.items.length) && (
               <CharacterSection
-                credits={metadata.catalog.credits}
+                credits={credits}
                 mediaProviderId={result.provider_id}
                 mediaType={result.media_type}
                 onOpenRelated={openRelated}
@@ -138,7 +142,7 @@ export function CatalogDetailScreen({
         onOpenSeason={onSeasonChanged}
         onOpenRelated={openRelated}
       />
-      <DialogPresence>{synopsisOpen && <SynopsisDialog description={displayMetadata.description} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}</DialogPresence>
+      <DialogPresence>{synopsisOpen && <SynopsisDialog description={displayCatalog.overview?.description ?? ""} title={displayTitle} onClose={() => setSynopsisOpen(false)} />}</DialogPresence>
       <DialogPresence>{adding && (
         <AddTrackingDialog
           preferences={preferences}
@@ -171,7 +175,7 @@ function CatalogStructureSection({
   error?: string;
   loading: boolean;
   mediaType: string;
-  onOpenRelated: (related: RelatedMedia, provider: string) => void;
+  onOpenRelated: (related: LinkedMedia, provider: string) => void;
   onOpenSeason: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
@@ -207,7 +211,7 @@ function CatalogStructureSection({
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
-                    id: item.id, title: item.title, subtitle: item.subtitle, original_title: null, relation: "판본",
+                    id: item.id, title: item.title, subtitle: item.subtitle, original_title: null,
                     media_type: "book", poster_url: item.image_url, external_url: item.external_url,
                     release_year: null
                   }, structure.provider)}>이 판본으로 기록</ActionButton>

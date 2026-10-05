@@ -1,0 +1,111 @@
+# 작품·기록 응답 분리 계획
+
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 계획, 사전 조사 전.
+
+[작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
+
+## 배경
+
+7b 뒤 로컬 개발 스택에서 라이브러리 상세 화면(기록 199, Violet Evergarden, 기록 4건)이 부르는 세 API를 받아 봤다. 비교 문서는 임시 파일로만 만들었다.
+
+| API | 크기 | 내용 |
+| --- | --- | --- |
+| `GET /api/media/library/199` | 9.8KB | 작품 사실·사용자 이미지·분류와 기록 한 건이 최상위 44개 필드로 섞임 |
+| `GET /api/media/items/6/trackings` | 39.3KB | 기록 4건마다 위 상세 전체. 4건의 `catalog`가 모두 같음 |
+| `GET /api/media/library/199/structure` | 7.0KB | 연관 작품. 기록 ID로 부르지만 내용은 작품 단위 |
+
+확인한 문제:
+
+- **응답 단위:** `LibraryItemOut` 하나에 작품 사실, 사용자가 작품에 둔 설정(이미지·분류), 기록 한 건이 섞여 있다. 이 모양을 13개 API가 돌려준다(상세·슬러그 조회, 기록 목록, 기록 수정·추가·시즌 추가·진행 +/-, 이미지 3개, 새로고침, 작품 추가). TV 출연진이 많으면 진행 +1 한 번의 응답이 50KB다.
+- **요청 순서:** 상세가 와야 `media_id`를 알아 기록·구조를 부른다. 상세 화면은 왕복 두 번이다.
+- **저장 후 갱신:** 기록을 저장하면 [trackingCache.ts](../../frontend/src/lib/trackingCache.ts)의 `invalidateTrackingQueries`가 라이브러리 목록 전체, 기록 목록, 활동, 회차 시청, 통계, 타임라인, 일정, 리스트를 무효화해 다시 받는다.
+- **필드 모양:** 이미지 9개, 제공처 4개, 시즌 4개 필드가 흩어져 있고, 날짜는 `started_on`과 `started_on_unknown` 두 필드로 세 상태를 나타낸다. 공개 응답에 `received`와 제공처 배경 원본 주소가 나온다.
+- **남은 모양 불일치:** 게임 상태만 IGDB 문자열이다. 분류가 라이브러리(`classification` 객체)와 검색·카탈로그(`library_category` 평문)에서 다르다. 구조 응답의 시즌은 `media_status`·날짜 문자열·`average_score`를 쓴다. 검색·카탈로그의 최상위 `backdrop_url`이 `catalog.overview.backdrop_url`과 겹친다.
+
+## 계약 초안
+
+경로와 이름은 사전 조사 뒤 확정한다.
+
+### 작품 `GET /api/media/items/{media_id}`
+
+상세 화면이 한 번만 받는다. 작품 사실과 사용자가 작품에 둔 설정만 둔다.
+
+```text
+id, slug, media_type, title, original_title, release_year
+source          {provider, id, url, supports_refresh}
+classification  {automatic, override, effective, basis}
+images          {poster: {url, default_url, custom},
+                 backdrop: {url, default_url, custom, focus: {x, y}}, point_color}
+progress_unit
+next_release
+catalog         overview·screen·game·publication·credits·contributors
+                received와 overview.backdrop_url은 응답에서 뺀다
+```
+
+검색·카탈로그 상세는 같은 모양에서 사용자 부분(`override`, `custom`, `focus`)만 빠진다. 검색 결과에서 상세, 상세에서 라이브러리로 넘어가도 읽는 경로가 같다. 기존 `/items/{media_id}/trackings`·`/events`와 이름을 맞춘다. `works`·`titles`는 쓰지 않는다.
+
+### 기록 `GET /api/media/items/{media_id}/trackings`
+
+경로는 그대로 두고 기록만 담는다. 저장 요청도 같은 모양으로 보낸다.
+
+```text
+id, status, score, notes, created_at, updated_at
+scope     {kind, playthrough, season_number, parent_id, 시즌 기록이면 season: {title, poster_url}}
+progress  {value, total, unit}
+dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: true}
+```
+
+기록 저장(`PATCH /api/media/trackings/{id}`, 진행 +/-, 회차·시즌 추가)은 바뀐 기록만 `{changed: [...]}`로 돌려준다. TV 시즌 기록이 바뀌면 부모 요약 기록도 함께 온다. 지정 분류는 작품 단위 선택이라 작품 응답에 둔다.
+
+### 구조 `GET /api/media/items/{media_id}/structure`
+
+작품 ID로 부른다. `groups`·`items`·`selected_group`은 `seasons`·`episodes`·`selected_season`으로 바꾼다. 시즌은 상태를 `{code, source_text}`, 날짜를 날짜 객체, 평점을 `{value, scale}`로 준다. 연관 작품의 `id`·`external_url`은 `source`로 묶는다.
+
+### 그대로 두는 것
+
+- 라이브러리 목록 요약(`GET /api/media/library`)은 목록·홈·통계가 읽는 모양을 유지한다.
+- 백업 파일 형식과 저장된 `metadata`는 바꾸지 않는다. 서버 저장의 `received` 규칙도 유지한다.
+
+## 요청 흐름
+
+```text
+지금      GET /library/199 → GET /items/6/trackings + GET /library/199/structure
+바꾼 뒤   GET /items/6 + GET /items/6/trackings + GET /items/6/structure (동시에)
+```
+
+화면은 라이브러리 목록 요약의 `media_id`·`slug`로 작품 ID를 안다. 목록을 받기 전에 슬러그 주소로 들어오면 `/items/by-slug/{media_type}/{slug}`가 작품 응답을 준다. 옛 `/library/entry/{id}` 주소는 목록에서 `media_id`를 찾아 같은 화면으로 보낸다. 회차를 바꿔도 작품·기록을 다시 받지 않는다.
+
+| 동작 | 응답 | 화면이 고치는 캐시 |
+| --- | --- | --- |
+| 기록 저장·진행 +/-·회차 추가 | 바뀐 기록 | 기록 목록, 라이브러리 목록의 해당 항목. 활동·통계·타임라인·일정·리스트는 영향받는 것만 |
+| 이미지 변경·삭제·초점 | 작품 | 작품, 라이브러리 목록 포스터 |
+| 새로고침 | 작품 | 작품, 구조 |
+| 작품 추가 | 작품과 첫 기록 | 작품, 기록 목록, 라이브러리 목록 |
+
+## PR 구성
+
+| PR | 범위 | 확인 방법 |
+| --- | --- | --- |
+| 8a 작품·기록 분리 | 작품·기록·구조 API와 저장 응답, 기록 필드 묶기, 프론트 데이터 흐름과 캐시 갱신, 계약 표식 | 상세 화면 요청이 한 번에 나가는지, 응답 크기, 저장 뒤 다시 받는 요청 수. 기록·시즌·회차·이미지·새로고침·추가 경로의 E2E와 브라우저 확인 |
+| 8b 남은 모양 통일 | 게임 상태 코드, 분류 모양, 구조 응답의 시즌, 장르 표시, `received`와 배경 이미지 중복 제거, 평점 반올림 | OpenAPI·생성 타입 대조, 제공처별 상세 화면 확인 |
+| 8c 활동과 최종 대조 | 활동 payload(AF07)의 사실과 화면 문구 분리, AF01–AF20 최종 대조 | 활동 이력·공유 화면, 감사 문서 상태표 |
+
+8a가 가장 크다. 프론트 캐시 구조가 바뀌므로 8b·8c와 섞지 않는다. 8b의 시즌 응답은 8a에서 구조 경로를 옮길 때 함께 바꿀 수 있으면 합친다.
+
+## 사전 조사
+
+8a 구현 전에 확인한다.
+
+- **API별 소비처:** `LibraryItemOut`을 돌려주는 13개 API를 화면 어디서 부르고 어떤 필드를 읽는지. `LibraryItem` 타입을 쓰는 파일은 18개다.
+- **캐시 갱신:** `setQueryData`·`invalidateTrackingQueries`를 쓰는 곳이 저장 응답의 어떤 필드에 기대는지, 무효화마다 실제로 다시 받는 요청과 크기.
+- **목록 요약 갱신:** 저장 응답이 바뀐 기록만 줄 때 프론트가 목록 항목을 고칠지, 서버가 바뀐 요약까지 줄지.
+- **상세 병합:** `received`를 응답에서 빼면 카탈로그 상세는 상세가 오면 통째로 바꾸고 실패·빈 영역만 검색 결과를 쓴다. 상세 응답이 검색 결과보다 빈약한 제공처가 있는지 실제 응답으로 확인한다.
+- **슬러그 진입:** 새로고침 직후 슬러그 주소로 들어오는 경우의 두 단계 요청을 남길지, 슬러그 조회가 기록·구조까지 주게 할지.
+- **기록 입력 모양:** 편집 창·빠른 진행·시즌 기록 추가가 보내는 값과 `dates` 세 상태의 변환. 4번 기록 계약(생략/null 구분)과의 관계.
+- **공개 공유:** 공유 리스트 등 비로그인 응답이 이 모양을 쓰는지.
+
+## 순서와 릴리즈
+
+1. 6·7번을 먼저 릴리즈·배포한다. 둘 다 검증을 마쳤고 `0043`·`0044` 데이터 이행을 포함한다. 데이터 이행과 프론트 데이터 흐름 변경을 한 배포에 섞지 않아야 문제가 생겼을 때 원인을 나눌 수 있다.
+2. 위 사전 조사 결과로 이 문서의 계약을 확정한다.
+3. 8a → 8b → 8c 순서로 구현한다. 8번 전체를 끝낸 뒤 한 번에 릴리즈한다. 계약 표식은 PR마다 올리고 열린 구 화면은 409로 새로고침을 안내한다.

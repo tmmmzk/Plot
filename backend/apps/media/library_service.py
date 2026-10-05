@@ -1,6 +1,5 @@
 """Validate library additions and persist their provider search metadata."""
 
-import json
 from datetime import datetime
 from typing import Any
 
@@ -9,7 +8,7 @@ from ninja.errors import HttpError
 
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
-from apps.media.details import ingest_details, migrate_details, set_details
+from apps.media.details import ingest_details, migrate_details, set_details, unowned_normalized
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -23,12 +22,12 @@ from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
-MAX_RAW_METADATA_BYTES = 500_000
 # Screen and game fields contributors are converted from. TMDB film crew arrives with the credits key,
 # and book details are merged into raw whole by the publication step.
 CONTRIBUTOR_RAW_KEYS = ("created_by", "production_companies", "networks", "studios", "involved_companies")
@@ -61,7 +60,7 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     provider_id = payload.provider_id.strip()
     title = payload.title.strip()
     subtitle = payload.subtitle.strip()
-    if not provider_id or len(provider_id) > 120:
+    if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
         raise HttpError(400, "Invalid provider item ID")
     if not title or len(title) > 255 or len(subtitle) > 255:
         raise HttpError(400, "Invalid media title")
@@ -69,12 +68,6 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
         raise HttpError(400, "Invalid release year")
     poster_url = normalize_optional_image_url(payload.poster_url, "Poster URL")
     external_url = normalize_optional_url(payload.external_url, "External URL")
-    try:
-        raw_size = len(json.dumps(payload.raw or {}, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError) as exc:
-        raise HttpError(400, "Invalid provider metadata") from exc
-    if raw_size > MAX_RAW_METADATA_BYTES:
-        raise HttpError(400, "Provider metadata is too large")
     return provider, {
         "provider_id": provider_id,
         "title": title,
@@ -89,6 +82,9 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
     observed = media.updated_at if media else None
+    if not supports_details(payload.provider_key, payload.provider_id.strip()):
+        # Nothing to fetch. The client's search result stays untrusted, so those facts stay unknown.
+        return {}, observed
     metadata = (media.metadata or {}) if media else {}
     titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
     needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
@@ -108,13 +104,11 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
 def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
     """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
-    raw = dict(payload.raw or {})
-    if payload.provider_key == "anilist":
-        raw.pop("characters", None)
-    elif payload.provider_key == "tmdb":
-        raw.pop("aggregate_credits", None)
-        raw.pop("credits", None)
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False)
+    # A new work's raw is the server's details, as a refresh keeps it; the client sends only seeds.
+    raw = dict(trusted_detail or {})
+    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
+        payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False,
+    ))
     media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
@@ -148,7 +142,9 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
     )
     effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = normalize_metadata(payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False)
+    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
+        payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False,
+    ))
     next_metadata = {
         **existing_metadata,
         "external_url": existing_metadata.get("external_url") or values["external_url"],
@@ -221,10 +217,5 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         media.save(update_fields=[*update_fields, "updated_at"])
         if not created and payload.media_type in PUBLICATION_TYPES:
             reconcile_entry_totals(media, previous_total)
-    MediaExternalId.objects.get_or_create(
-        media=media,
-        provider=payload.provider_key,
-        provider_id=values["provider_id"],
-        media_type=payload.media_type,
-    )
+    MediaExternalId.claim_primary(media)
     return media
