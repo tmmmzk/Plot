@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 구현·검증 완료(PR 전), 8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -197,7 +197,7 @@ dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: tru
 
 ## 8b 구현 상태
 
-2026-10-06에 `refactor/catalog-shape-cleanup`에서 구현했다. 계약 표식은 `screen-3`, `game-3`, `overview-2`로 올리고 `structure-1`, `classification-1`을 더했다. 위 조사 결과를 따르고, 구현하며 정한 것은 다음과 같다.
+2026-10-06에 `refactor/catalog-shape-cleanup`에서 구현하고 PR #98로 develop에 병합했다. 계약 표식은 `screen-3`, `game-3`, `overview-2`로 올리고 `structure-1`, `classification-1`을 더했다. 위 조사 결과를 따르고, 구현하며 정한 것은 다음과 같다.
 
 - **공개 모양과 저장 모양:** 저장 모델(`*Details`)은 `received`를 그대로 두고, 응답 모델(`*Facts`)은 사실만 둔다. 작품·검색·카탈로그·리스트 응답이 한 함수(`public_catalog`)로 `received`와 `overview.backdrop_url`을 빼고 장르 이름을 붙인다.
 - **장르:** 서버의 장르 필터 이름 함수(`genre_names`)를 응답에도 쓴다. AniList·IGDB는 한국어로, TMDB의 묶음 장르(`Sci-Fi & Fantasy`, `액션 & 어드벤처`)는 나눠 준다. 화면의 AniList 번역 표는 없앴다.
