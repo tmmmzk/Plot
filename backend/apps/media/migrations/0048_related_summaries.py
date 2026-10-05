@@ -2,8 +2,20 @@ from django.db import migrations
 
 # Related works in stored structures take the work summary's shape: the source names its provider, which
 # is the structure's own, and the poster moves into images. The provider cache is keyed by shape version,
-# so only these stored snapshots need converting. Rolling back returns the flat poster and the provider-less
-# source.
+# so only these stored snapshots need converting. Their revisions gain the shape suffix the code now reads,
+# so a snapshot an older process writes during the rollout is fetched again instead of read. Rolling back
+# returns the flat poster, the provider-less source and the plain revision.
+
+# structures.STRUCTURE_SHAPE as of this migration.
+SHAPE = "|related-2"
+
+
+def shaped_revision(revision):
+    return revision if revision.endswith(SHAPE) else revision[:64 - len(SHAPE)] + SHAPE
+
+
+def plain_revision(revision):
+    return revision.removesuffix(SHAPE)
 
 
 def _related(item, provider):
@@ -47,17 +59,17 @@ def restore(payload):
 def forward(apps, schema_editor):
     Snapshot = apps.get_model("media", "MediaStructureSnapshot")
     for snapshot in Snapshot.objects.order_by("pk").iterator(chunk_size=200):
-        converted = convert(snapshot.payload)
-        if converted != snapshot.payload:
-            Snapshot.objects.filter(pk=snapshot.pk).update(payload=converted)
+        converted, revision = convert(snapshot.payload), shaped_revision(snapshot.revision)
+        if converted != snapshot.payload or revision != snapshot.revision:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=converted, revision=revision)
 
 
 def backward(apps, schema_editor):
     Snapshot = apps.get_model("media", "MediaStructureSnapshot")
     for snapshot in Snapshot.objects.order_by("pk").iterator(chunk_size=200):
-        restored = restore(snapshot.payload)
-        if restored != snapshot.payload:
-            Snapshot.objects.filter(pk=snapshot.pk).update(payload=restored)
+        restored, revision = restore(snapshot.payload), plain_revision(snapshot.revision)
+        if restored != snapshot.payload or revision != snapshot.revision:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=restored, revision=revision)
 
 
 class Migration(migrations.Migration):

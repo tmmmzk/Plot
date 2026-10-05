@@ -631,8 +631,8 @@ class PublicationMigrationTests(TransactionTestCase):
             self.assertEqual(list(MediaItem.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
             self.assertEqual((migrated.release_year, migrated.page_count), (1951, 320))
             self.assertEqual(set(migrated.facets.filter(kind="language").values_list("key", flat=True)), {"en", "fr"})
-            with patch("apps.media.structures.fetch_provider_structure", side_effect=AssertionError("No external call")):
-                items = get_or_refresh_structure(migrated)["items"]
+            # The stored editions move without asking the provider; today's code reads them once later migrations shape them.
+            items = MediaStructureSnapshot.objects.get(pk=cached.pk).payload["items"]
             self.assertEqual([item["publication_date"]["precision"] for item in items], ["month", "text"])
             self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).refreshed_at, cached.refreshed_at)
             executor = MigrationExecutor(connection); executor.migrate([previous])

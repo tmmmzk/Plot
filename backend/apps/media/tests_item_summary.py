@@ -1,6 +1,7 @@
 """Responses that point at a work name it the way the work response does."""
 
 from importlib import import_module
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -8,9 +9,10 @@ from plot.test_client import CatalogClient as Client
 
 from apps.media.image_sources import IMAGE_PROXY_PREFIX, public_image_payload
 from apps.media.serializers import catalog_result_payload
+from apps.media.structures import STRUCTURE_SHAPE, get_or_refresh_structure, structure_revision
 from apps.providers.types import ProviderSearchResult
 
-from .models import MediaItem, MediaList, MediaListItem, TrackingEntry
+from .models import MediaItem, MediaList, MediaListItem, MediaStructureSnapshot, TrackingEntry
 
 SUMMARY_KEYS = {"title", "original_title", "media_type", "release_year", "source", "images"}
 FLAT_KEYS = {"provider_key", "provider_name", "provider_id", "external_url", "poster_url", "backdrop_url", "year", "media_id"}
@@ -57,6 +59,17 @@ class ItemSummaryShapeTests(SimpleTestCase):
         empty = {**old, "related": []}
         self.assertIs(migration.convert(empty), empty)
 
+    def test_stored_structure_revisions_gain_the_shape_the_code_reads(self):
+        migration = import_module("apps.media.migrations.0048_related_summaries")
+        self.assertEqual(migration.SHAPE, STRUCTURE_SHAPE)
+        refreshed = "2026-10-01T00:00:00+00:00"
+        media = MediaItem(metadata={"detail_refreshed_at": refreshed})
+        self.assertEqual(migration.shaped_revision(refreshed), structure_revision(media))
+        # A work never refreshed has an empty revision, which must match too or every such snapshot is fetched again.
+        self.assertEqual(migration.shaped_revision(""), structure_revision(MediaItem(metadata={})))
+        self.assertLessEqual(len(migration.shaped_revision("x" * 64)), 64)
+        self.assertEqual(migration.plain_revision(migration.shaped_revision(refreshed)), refreshed)
+
 
 class ListItemSummaryTests(TestCase):
     def setUp(self):
@@ -89,3 +102,23 @@ class ListItemSummaryTests(TestCase):
         self.assertEqual((items[0]["entry_id"], items[0]["catalog"]), (entry.id, None))
         self.assertIsNone(items[1]["entry_id"])
         self.assertIsNotNone(items[1]["catalog"])
+
+
+class StructureShapeTests(TestCase):
+    def test_a_snapshot_saved_in_another_shape_is_fetched_again(self):
+        media = MediaItem.objects.create(
+            media_type="anime", title="연관 작품이 있는 애니", slug="shaped", primary_provider="anilist", primary_provider_id="5",
+            metadata={"detail_refreshed_at": "2026-10-01T00:00:00+00:00"},
+        )
+        # An older process saved this while the release rolled out: its revision has no shape.
+        old = {"kind": "series", "provider": "anilist", "selected_group": "", "groups": [], "items": [], "related": [
+            {"source": {"id": "6", "url": ""}, "title": "옛 모양", "relation": "SEQUEL", "media_type": "anime", "poster_url": "", "release_year": None}]}
+        MediaStructureSnapshot.objects.create(media=media, payload=old, revision="2026-10-01T00:00:00+00:00")
+        fresh = {**old, "related": [{
+            "source": {"provider": "anilist", "id": "6", "url": ""}, "title": "새 모양", "original_title": None, "relation": "SEQUEL",
+            "media_type": "anime", "images": {"poster": {"url": ""}}, "release_year": None}]}
+        with patch("apps.media.structures.fetch_provider_structure", return_value=fresh) as fetch:
+            self.assertEqual(get_or_refresh_structure(media)["related"], fresh["related"])
+            # Saved again in this shape, it is read as stored.
+            self.assertEqual(get_or_refresh_structure(media)["related"], fresh["related"])
+        fetch.assert_called_once()

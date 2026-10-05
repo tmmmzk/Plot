@@ -33,6 +33,7 @@ from .models import (
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .publication import ingest_publication
+from .structures import structure_revision
 from apps.providers.contributors import is_creative
 
 
@@ -579,9 +580,9 @@ class MediaApiTests(TestCase):
         media.save()
         latest = {"groups": [{"id": "1", "number": 1, "item_count": 15}]}
         MediaStructureSnapshot.objects.update_or_create(
-            media=media, group_key="", defaults={"payload": latest, "revision": "new-revision"},
+            media=media, group_key="", defaults={"payload": latest, "revision": structure_revision(media)},
         )
-        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision="new-revision")
+        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision=structure_revision(media))
         response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
         self.assertEqual(response.status_code, 200)
         fetch_structure.assert_not_called()
@@ -597,7 +598,7 @@ class MediaApiTests(TestCase):
         media.save()
         count = TrackingEntry.objects.filter(media=media).count()
         def collect(*args, **kwargs):
-            self.assertEqual(kwargs["cache_revision"], "before")
+            self.assertEqual(kwargs["cache_revision"], structure_revision(media))
             concurrent = MediaItem.objects.get(pk=media.pk)
             concurrent.metadata = {**media.metadata, "detail_refreshed_at": "after"}
             concurrent.save(update_fields=["metadata"])
