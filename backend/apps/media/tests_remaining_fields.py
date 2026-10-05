@@ -12,7 +12,7 @@ from apps.media.details import (
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
 from apps.media.publication import downgrade_publication, migrate_publication
-from apps.providers.cache_policy import classify_media_state
+from apps.providers.cache_policy import release_state
 from apps.providers.details import response_details
 
 
@@ -85,9 +85,13 @@ class RemainingFieldConversionTests(SimpleTestCase):
     def test_stored_dates_decide_how_often_details_are_fetched_again(self):
         # A year-only release is dated to the year's last day, as IGDB itself does.
         upcoming = str(date.today().year + 2)
-        self.assertEqual(classify_media_state("igdb", "game", {"release_date": upcoming}), "upcoming")
-        self.assertEqual(classify_media_state("igdb", "game", {"release_date": "2022-02-25"}), "stable")
-        self.assertEqual(classify_media_state("igdb", "game", {"release_date": "Q4 2027"}), "active")
+        state = lambda **facts: release_state("igdb", "game", **{"code": "", "released": "", "ended": "", **facts})
+        self.assertEqual(state(released=upcoming), "upcoming")
+        self.assertEqual(state(released="2022-02-25"), "stable")
+        self.assertEqual(state(released="Q4 2027"), "active")
+        # Codes, not provider wording, decide the rest.
+        self.assertEqual(release_state("tmdb", "movie", code="upcoming", released="", ended=""), "upcoming")
+        self.assertEqual(release_state("anilist", "anime", code="hiatus", released="2020-01-01", ended=""), "active")
 
 
 class RemainingFieldStorageTests(TestCase):

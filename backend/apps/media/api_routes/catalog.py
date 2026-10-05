@@ -7,7 +7,7 @@ import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
 from apps.media.contract import catalog_auth
-from apps.media.serializers import catalog_result_payload
+from apps.media.serializers import catalog_facts, catalog_result_payload
 from apps.core.models import get_user_preferences
 from apps.media.api_schemas import (
     CatalogDetailOut,
@@ -29,7 +29,7 @@ from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
 from apps.providers.parsing import normalize_search_query
-from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_projection, publication_year_patch
+from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
@@ -136,17 +136,16 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
             saved.metadata or {}, provider_key, media_type, raw, provider_id,
             release_year=saved.release_year,
         )
-        publication = updated["catalog"]["publication"]
-        metadata["catalog"]["publication"] = publication
-        metadata.update(publication_projection(publication))
+        metadata["catalog"]["publication"] = updated["catalog"]["publication"]
     elif media_type in PUBLICATION_TYPES:
         publication = metadata["catalog"].get("publication")
         year = publication_year_patch(publication, publication)
     return {
         **({"year": year} if year is not MISSING else {}),
-        "raw": raw,
         "original_title": original_title(provider_key, media_type, raw),
-        "metadata": public_image_payload(metadata),
+        "library_category": metadata["library_category"],
+        "classification_basis": metadata["classification_basis"],
+        **catalog_facts(metadata["catalog"], media_type),
         "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }
 

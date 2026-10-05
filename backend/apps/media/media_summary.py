@@ -12,7 +12,7 @@ from apps.media.credits import credits_payload
 from apps.media.details import details_payload
 from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
-from apps.providers.cache_policy import metadata_refresh_ttl
+from apps.providers.cache_policy import metadata_refresh_ttl, release_state
 from apps.providers.classification import classify
 from apps.providers.contributors import COMPANY_SOURCES, PEOPLE_SOURCES, contributor_names
 from apps.providers.identity import supports_details
@@ -41,9 +41,6 @@ NEVER_REFRESHED = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
 # requested every few minutes forever.
 MAX_RETRY_DELAY = timedelta(days=1)
 
-# Airing and serialization status only means something for series and films. Released games usually
-# carry no status at all, so a game filter would have matched only the odd few that do.
-RELEASE_STATUS_PROVIDERS = {"anilist", "tmdb"}
 # Book formats are free text (Open Library) or page dimensions (YES24), which make no usable filter.
 FORMAT_PROVIDERS = {"anilist", "tmdb", "igdb"}
 
@@ -174,7 +171,15 @@ def _fact_fields(provider_key: str, media_type: str, details: dict, publication:
     return fields
 
 
+def _game_release_code(metadata: dict[str, Any]) -> str:
+    """IGDB's own release status as a code, for how often a game's details change."""
+    status = str(((metadata.get("catalog") or {}).get("game") or {}).get("status") or "").lower()
+    return {"released": "finished", "cancelled": "cancelled"}.get(status, "")
+
+
 def _release_status(metadata: dict[str, Any]) -> str:
+    """The airing or serialization code of series, films and serialized publications. A game's status is
+    IGDB's own and usually absent for released games, so games have none."""
     catalog = metadata.get("catalog") or {}
     status = (catalog.get("screen") or {}).get("status") or (catalog.get("publication") or {}).get("status") or {}
     return status.get("code") or ""
@@ -213,7 +218,7 @@ def _summary_values(provider_key: str, metadata: dict[str, Any]) -> dict[str, An
         "release_date": str(metadata.get("release_date") or "")[:80],
         "duration_minutes": duration if duration and duration > 0 else None,
         "media_format": str(metadata.get("media_format") or "").strip()[:80] if provider_key in FORMAT_PROVIDERS else "",
-        "release_status": _release_status(metadata) if provider_key in RELEASE_STATUS_PROVIDERS else "",
+        "release_status": _release_status(metadata),
         "source": str(metadata.get("source") or "").strip()[:40] if provider_key == "anilist" else "",
         "season": str(metadata.get("season") or "").strip().upper()[:10],
         "average_score": average if average is not None and 0 < average <= 10 else None,
@@ -268,7 +273,11 @@ def _refresh_due_at(provider_key: str, provider_id: str, media_type: str, stored
     due = NEVER_REFRESHED
     refreshed = _timestamp(stored.get("detail_refreshed_at"))
     if refreshed and not (stored.get("original_title_pending") or stored.get("publication_pending")):
-        due = refreshed + timedelta(seconds=metadata_refresh_ttl(provider_key, media_type, metadata))
+        state = release_state(
+            provider_key, media_type, code=_release_status(metadata) or _game_release_code(metadata),
+            released=str(metadata.get("release_date") or ""), ended=str(metadata.get("end_date") or ""),
+        )
+        due = refreshed + timedelta(seconds=metadata_refresh_ttl(state))
     failed = _timestamp(stored.get("detail_refresh_failed_at"))
     if failed:
         failures = max(first_int(stored.get("detail_refresh_failures")) or 1, 1)
@@ -294,8 +303,7 @@ def media_summary(media) -> dict[str, Any]:
     """Read list metadata from summary columns so callers can defer the JSON payload."""
     return {
         "library_category": media.library_category or media.media_type,
-        "media_status": media.media_status,
-        "release_date": media.release_date,
+        "release_status": media.release_status,
         "duration_minutes": media.duration_minutes,
         "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
     }

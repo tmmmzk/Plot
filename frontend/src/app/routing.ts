@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { DiscoverMediaType, MediaMetadata, MediaType, SearchResult } from "../types/media";
+import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
+import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
 import type { LibraryItem } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
@@ -27,23 +28,6 @@ export type Screen =
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
 const discoverMediaTypes = new Set<DiscoverMediaType>(["movie", "tv", "anime", "manga", "game", "book"]);
 const settingsTabs = new Set<SettingsTab>(["account", "general", "notifications", "users", "providers", "advanced", "info"]);
-
-const emptyMetadata: MediaMetadata = {
-  description: "",
-  backdrop_url: "",
-  genres: [],
-  media_format: "",
-  media_status: "",
-  source: "",
-  average_score: null,
-  season: "",
-  season_year: null,
-  catalog: { publication: null, credits: { character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }, performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" } }, contributors: { people: { items: [], sources: {}, availability: "not_requested" }, companies: { items: [], sources: {}, availability: "not_requested" } } },
-  release_date: "",
-  end_date: "",
-  episode_count: null,
-  progress_unit: "item"
-};
 
 function mediaType(value: string | undefined): MediaType | "" {
   return value && mediaTypes.has(value as MediaType) ? value as MediaType : "";
@@ -172,7 +156,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
       };
       const preview = {
         provider_name: url.searchParams.get("providerName") || providerKey,
-        library_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
+        context_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
         subtitle: url.searchParams.get("subtitle") || "",
         original_title: null,
@@ -188,8 +172,7 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         result: {
           ...identity,
           ...preview,
-          raw: {},
-          metadata: emptyMetadata
+          ...unloadedCatalogFacts(type)
         }
       };
     }
@@ -250,7 +233,8 @@ export function screenPath(screen: Screen) {
   const { result } = screen;
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
-  if (mediaType(result.library_category)) params.set("category", result.library_category!);
+  const category = mediaType(result.context_category || result.library_category);
+  if (category) params.set("category", category);
   if (result.subtitle) params.set("subtitle", result.subtitle);
   if (result.provider_name) params.set("providerName", result.provider_name);
   if (result.poster_url) params.set("poster", result.poster_url);

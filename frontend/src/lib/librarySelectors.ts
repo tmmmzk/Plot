@@ -1,7 +1,8 @@
 import type { LibraryItem, LibrarySummary } from "../types/library";
 import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
-import { getStatusLabel, mediaTypes } from "./mediaDefinitions";
+import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
+import type { MediaType } from "../types/media";
 
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
@@ -32,9 +33,8 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
   return formatDate(item.started_on ?? item.created_at, preferences);
 }
 export function getProgressUnit(item: Pick<LibrarySummary, "media_type" | "progress_unit">) {
-  const fallbackUnits: Record<string, LibraryItem["progress_unit"]> = { movie: "item", tv: "episode", anime: "episode", manga: "chapter", game: "hour", book: "page", comic: "issue", boardgame: "play" };
   const labels: Record<LibraryItem["progress_unit"], string> = { item: "회", episode: "에피소드", chapter: "챕터", issue: "권", hour: "시간", page: "페이지", play: "회" };
-  return labels[item.progress_unit || fallbackUnits[item.media_type] || "item"];
+  return labels[item.progress_unit || progressUnits[item.media_type as MediaType] || "item"];
 }
 export function getProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); if (item.media_type === "game" && item.total === null) return formatHours(item.progress); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }
 export function getRecordProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }

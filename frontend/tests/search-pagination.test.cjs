@@ -5,7 +5,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const { loadSource } = require('./load-source.cjs');
 const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 const result = (id) => ({ provider_key: 'yes24', provider_name: 'YES24', provider_id: id,
-  media_type: 'book', library_category: 'manga', title: '책 ' + id, metadata: {} });
+  media_type: 'book', library_category: 'manga', title: '책 ' + id, catalog: {} });
 
 function render(state, props = {}) {
   let options;
@@ -144,7 +144,7 @@ test('request error retains retry and previous-page escape', () => {
 
 test('single-provider search hides the provider and ebook flag from the summary', () => {
   const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
-    metadata: { catalog: { publication: { edition: { format: '전자책', statement: '기타' } } } } };
+    catalog: { publication: { edition: { format: '전자책', statement: '기타' } } } };
   const { html } = render(data(1, 1, false, [item]));
   const summaries = [...html.matchAll(/<span class="searchResultSummary" data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);

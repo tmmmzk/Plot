@@ -19,8 +19,7 @@ from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
-from apps.providers.cache_policy import ACTIVE_STATUSES, UPCOMING_STATUSES
-from apps.providers.normalization import canonical_total, clean_localized_title, normalize_metadata, national_library_creators
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata, national_library_creators
 from apps.providers.classification import classify
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
@@ -36,33 +35,29 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
         update = publication_year_patch(publication, publication)
         if update is not MISSING:
             year = update
+    # The provider's raw response stays on the server; adding a work fetches its details again.
+    fields = {key: value for key, value in result.__dict__.items() if key != "raw"}
     return {
-        **result.__dict__,
+        **fields,
         **classify(result.provider_key, result.media_type, result.raw),
         "original_title": original_title(result.provider_key, result.media_type, result.raw),
         "subtitle": ", ".join(national_library_creators(result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle)) if result.provider_key == "national-library-korea" else result.subtitle,
         "year": year,
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
         "poster_url": public_image_url(result.poster_url),
-        "metadata": public_image_payload(metadata),
+        **catalog_facts(metadata["catalog"], result.media_type),
     }
 
 
-BROADCAST_SCHEDULE_STATUSES = ACTIVE_STATUSES | UPCOMING_STATUSES | {
-    "AIRING",
-    "CURRENTLY_AIRING",
-}
+def _broadcasting(release_status: str) -> bool:
+    """A series that is airing or still to air has episodes to show; one that ended or paused does not."""
+    return release_status in {"ongoing", "upcoming"}
 
 
-def _has_broadcast_schedule_status(metadata: dict[str, Any]) -> bool:
-    status = str(metadata.get("media_status") or "").strip().upper().replace(" ", "_").replace("-", "_")
-    return status in BROADCAST_SCHEDULE_STATUSES
-
-
-def next_release_payload(entry: TrackingEntry, metadata: dict[str, Any]) -> dict[str, Any] | None:
+def next_release_payload(entry: TrackingEntry, release_status: str) -> dict[str, Any] | None:
     if entry.media.media_type not in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}:
         return None
-    if not _has_broadcast_schedule_status(metadata):
+    if not _broadcasting(release_status):
         return None
 
     events = ReleaseEvent.objects.filter(
@@ -98,7 +93,7 @@ def next_release_payload_map(
         if entry.status in {TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PLANNED}
         and entry.season_number is None
         and entry.media.media_type in {MediaItem.MediaType.TV, MediaItem.MediaType.ANIME}
-        and _has_broadcast_schedule_status(metadata_by_media.get(entry.media_id, {}))
+        and _broadcasting(metadata_by_media.get(entry.media_id, {}).get("release_status", ""))
     ]
     if not eligible:
         return {}
@@ -119,13 +114,20 @@ def next_release_payload_map(
     }
 
 
+def catalog_facts(catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
+    """The work's facts for a response: images go through the proxy, and the backdrop is also on top."""
+    overview = catalog.get("overview") or {}
+    return {
+        "catalog": public_image_payload(catalog),
+        "backdrop_url": public_image_url(overview.get("backdrop_url") or ""),
+        "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
+    }
+
+
 def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict[int, dict] | None = None) -> dict:
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
-    media_metadata = public_image_payload(source_metadata)
-    media_metadata.pop("library_category", None)
-    media_metadata.pop("classification_basis", None)
     artwork = _entry_artwork(entry, artwork)
     poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
         entry,
@@ -139,8 +141,7 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict
         if default_backdrop_source
         else ""
     )
-    next_release = next_release_payload(entry, source_metadata)
-    media_metadata["backdrop_url"] = backdrop_url
+    next_release = next_release_payload(entry, media.release_status)
     return {
         "id": entry.id,
         "media_id": entry.media_id,
@@ -183,7 +184,11 @@ def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict
         "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
         "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
         "next_release": next_release,
-        **media_metadata,
+        "backdrop_url": backdrop_url,
+        "duration_minutes": first_int(source_metadata.get("duration_minutes")),
+        "release_status": media.release_status or None,
+        "catalog": public_image_payload(source_metadata["catalog"]),
+        "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
         "classification": classification_payload(media, entry.library_category),
     }
 
@@ -231,8 +236,7 @@ def library_summary_payload(
         "season_title": entry.season_title,
         "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
         "duration_minutes": first_int(metadata.get("duration_minutes")),
-        "media_status": str(metadata.get("media_status") or ""),
-        "release_date": str(metadata.get("release_date") or ""),
+        "release_status": metadata.get("release_status") or None,
         "next_release": next_release,
         "progress_unit": str(metadata.get("progress_unit") or "item"),
         "classification": classification_payload(media, entry.library_category),

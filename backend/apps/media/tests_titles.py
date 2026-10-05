@@ -105,7 +105,7 @@ class TitlePersistenceTests(TestCase):
                 self.assertEqual(media.metadata["contract_versions"]["titles"], 1)
 
     def test_failed_add_keeps_the_seed_and_retries_trusted_title_enrichment(self):
-        payload = {"provider_key": "anilist", "provider_id": "20", "media_type": "anime", "title": "Seed", "subtitle": "Display", "raw": {"title": {"native": "Forged"}}}
+        payload = {"provider_key": "anilist", "provider_id": "20", "media_type": "anime", "title": "Seed", "subtitle": "Display"}
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("offline")):
             response = self.add(payload)
         self.assertEqual(response.status_code, 200, response.content)

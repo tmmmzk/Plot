@@ -30,13 +30,13 @@
 | 4 | 사용자 기록·회차·분류 | PR #84·#85 병합, v0.13.0 릴리즈 완료 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
 | 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 7번과 함께 릴리즈 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | 7a 저장·조회 전환 구현, 7b 미착수 | [계획](plans/remaining-fields-implementation-plan.md) |
+| 7 | 남은 작품 필드와 종류별 응답 | 7a PR #91 병합, 7b 구현(PR 전) | [계획](plans/remaining-fields-implementation-plan.md) |
 | 8 | 활동·공유 표시와 최종 대조 | 미착수 | [범위](plans/catalog-contract-implementation-plan.md#조사-항목별-범위와-후속) |
 
 ### 다음 구현
 
 - **6번:** 백업 복원 식별 버그, ID 종류에 따른 상세 조회 가능 여부, ISBN 없는 도서, 작품 관계 코드를 구현했다. 결정과 검증은 [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태)에 둔다. PR #90으로 병합했다. 7번까지 끝낸 뒤 함께 릴리즈·배포한다.
-- **7번:** 정상 조회가 아직 저장된 raw를 매번 다시 정규화해, 모든 종류가 같은 평평한 응답(라이브러리 상세 최상위 54개 필드)을 쓴다. 게임에도 방영 분기·원작·화수가, 도서에도 형식·방영 상태가 빈 값으로 온다. 남은 필드를 `catalog.overview`(공통)와 `screen`·`game`·`publication`의 저장 계약으로 옮기고, 네 응답이 같은 `catalog`를 쓰게 한다. 상태·형식·날짜의 의미 혼용과 함께, 조사에서 확인한 TMDB 상태 영어 표시, 방영 중 TMDB TV의 "방영 종료일", IGDB 연도 출시의 12월 31일 표시도 고친다. 계약·결정·PR 구성은 [계획](plans/remaining-fields-implementation-plan.md)을 따른다.
+- **7번:** 남은 필드를 `catalog.overview`(공통)와 `screen`·`game`·`publication`의 저장 계약으로 옮겼다(7a, PR #91). 7b에서 네 응답이 같은 `catalog`를 쓰고, raw를 응답과 추가 요청에서 뺐다. 화면은 상태 코드에 종류별 문구를 붙여 TMDB 상태 영어 표시와 방영 중 TMDB TV의 "방영 종료일"을 고쳤다. 결정과 검증은 [계획](plans/remaining-fields-implementation-plan.md#7b-구현-상태)에 둔다. 6번과 함께 릴리즈·배포한다.
 - **8번:** 활동의 사실과 화면용 문구를 구분하고 공개 범위·기존 이력을 보존한다. AF01–AF20을 다시 대조해 남은 필드의 의미·타입·누락·단위·범위와 저장·API·화면·백업의 일관성을 확인한다.
 
 1–3번은 v0.12.0, 4번은 v0.13.0, 5번은 v0.14.0으로 릴리즈했다. 전체 정리는 1–8번의 점검·정리를 모두 끝냈을 때 완료한다. 새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않는다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.

@@ -1,3 +1,5 @@
+import type { Catalog, ReleaseCode } from "../types/media";
+
 export const CLIENT_CACHE_TTL_HOURS = 24;
 export const CLIENT_CACHE_TTL_MS = CLIENT_CACHE_TTL_HOURS * 60 * 60 * 1000;
 export const AUTH_POSTER_MANIFEST_CACHE_TTL_MS = 60 * 1000;
@@ -5,17 +7,14 @@ export const AUTH_POSTER_RANKING_CACHE_TTL_MS = 60 * 60 * 1000;
 export const ACTIVE_MEDIA_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const STABLE_MEDIA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-type CacheableMetadata = { media_status?: string; release_date?: string };
-
-export function mediaClientCacheTtl(metadata?: CacheableMetadata): number {
-  const status = (metadata?.media_status ?? "").toUpperCase();
-  if (["FINISHED", "ENDED", "CANCELED", "CANCELLED", "RELEASED"].includes(status)) {
-    return STABLE_MEDIA_CACHE_TTL_MS;
-  }
-  if (["NOT_YET_RELEASED", "PLANNED", "UPCOMING"].includes(status)) {
-    return 60 * 60 * 1000;
-  }
+export function mediaClientCacheTtl(releaseStatus?: ReleaseCode | null): number {
+  if (releaseStatus === "finished" || releaseStatus === "cancelled") return STABLE_MEDIA_CACHE_TTL_MS;
+  if (releaseStatus === "upcoming") return 60 * 60 * 1000;
   return ACTIVE_MEDIA_CACHE_TTL_MS;
+}
+
+export function catalogCacheTtl(catalog?: Catalog): number {
+  return mediaClientCacheTtl(catalog?.screen?.status?.code ?? catalog?.publication?.status?.code);
 }
 
 const imageCacheMarkers = ["-images-", "-image-meta-"];

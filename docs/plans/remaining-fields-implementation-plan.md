@@ -1,6 +1,6 @@
 # 남은 작품 필드와 종류별 응답 구현 계획
 
-작성일: 2026-10-04. 기준 커밋: develop `911b185`(5번 v0.14.0 릴리즈 후). 상태: 7a 구현·검증 완료(PR 전), 7b 미착수. 6번과 함께 릴리즈한다. 갱신 규칙표 초안은 [조사 결과](#제공처별-갱신-규칙표-초안)에 있다.
+작성일: 2026-10-04. 기준 커밋: develop `911b185`(5번 v0.14.0 릴리즈 후). 상태: 7a PR #91 병합, 7b 구현·검증 완료(PR 전). 6번과 함께 릴리즈한다. 갱신 규칙표 초안은 [조사 결과](#제공처별-갱신-규칙표-초안)에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 7번을 다룬다. 1–5번에서 옮기지 않은 작품 필드를 저장 계약으로 전환하고, 라이브러리 상세·카탈로그 상세·검색·리스트 응답을 작품 종류별로 나눈다. 조사 항목은 [API 필드 의미 조사](api-field-semantics-audit.md)의 AF17(남은 필드의 누락·비움), AF18(공개 metadata 계약과 raw 노출), AF08의 장르 이동과 아래에서 새로 확인한 상태·형식·날짜의 의미 혼용이다. [기술 부채](technical-debt-audit.md)의 D06(빈 metadata·병합 필드 목록)과 D07의 남은 부분(정상 조회의 원본 재해석)도 여기서 끝낸다. 1–5번의 원칙(서버 원본만 신뢰, 도메인별 버전, 오프라인 backfill, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다.
 
@@ -66,7 +66,7 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 | --- | --- |
 | 라이브러리 상세 | 최상위의 `description`, `genres`, `media_format`, `media_status`, `source`, `average_score`, `score_scale`, `season`, `season_year`, `release_date`, `end_date`, `episode_count`를 제거한다. 남는 최상위는 기록, 작품 식별·이미지, `duration_minutes`(목록·통계용 요약), `next_release`, `progress_unit`, `classification`, `tracking_scope`, `catalog`다 |
 | 검색·카탈로그 상세·리스트 항목 | `metadata`와 `raw`를 제거하고 `catalog`, `backdrop_url`, `progress_unit`, 분류를 둔다. 같은 사실을 어느 응답에서든 같은 경로로 읽는다 |
-| 라이브러리 목록 요약 | `media_status`를 `release_status` 코드로, `release_date`를 Date로 바꾼다 |
+| 라이브러리 목록 요약 | `media_status`를 `release_status` 코드로 바꾼다. `release_date`는 화면이 읽지 않아 뺀다(7b에서 변경) |
 | 작품 추가 요청 | raw를 보내지 않는다. 서버가 작품 ID로 상세·캐시를 조회해 채운다. 1·2번 credits·원제 추가 경로를 모든 필드로 넓히는 것이다. 조회가 실패하면 제목·식별 seed로 저장하고 보강 대기로 둔다 |
 
 종류에 해당하지 않는 도메인은 null이다. 화면은 도메인이 있는지로 행을 고르고 `media_type`이나 제공처로 같은 필드의 뜻을 바꿔 읽지 않는다. TMDB의 "형식" 행은 작품 유형과 같은 정보라 표시하지 않는다. 날짜는 정밀도대로 표시한다.
@@ -74,7 +74,7 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 ## 결정한 사항
 
 1. **TMDB `last_air_date`:** 상태 코드가 `finished`·`cancelled`일 때만 `ended_at`으로 저장한다. 방영 중이면 null이다. 다음 일정은 `next_release`가 맡고, 마지막으로 방영된 회차의 날짜를 쓰는 화면은 없다.
-2. **목록 요약:** 상세와 같은 상태 코드와 Date 타입을 쓴다. 요약 컬럼 `release_status`·`release_date`가 이미 있으므로 새 컬럼 없이 응답 타입만 맞춘다. 캐시 만료(`cache.ts`)와 방영 일정 판단(`serializers.py`)은 코드로 읽는다.
+2. **목록 요약:** 상세와 같은 상태 코드를 쓴다. 요약 컬럼 `release_status`가 이미 있으므로 새 컬럼 없이 응답 타입만 맞춘다. 화면이 읽지 않는 `release_date`는 응답에서 뺀다. 캐시 만료(`cache.ts`)와 방영 일정 판단(`serializers.py`)은 코드로 읽는다.
 3. **스마트 리스트:** 조건 이름과 저장된 값을 바꾸지 않는다. 요약 컬럼과 facet은 저장된 catalog에서 다시 계산하며 이전 값과 같아야 한다. TMDB의 `media_format` 컬럼은 사라진 상수 대신 작품 유형(movie → `MOVIE`, tv → `TV`)에서 계산한다. 그래야 "애니 + 극장판" 같은 기존 규칙이 TMDB 애니 영화를 계속 포함한다. IGDB는 값을 그대로 쓰므로 규칙 이행이 필요 없다.
 
 ## 범위
@@ -116,6 +116,24 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 - 격리 PostgreSQL에서 백엔드 전체 634개, 프론트 183개, 격리 스택 브라우저 E2E 29개가 통과했다. 리뷰 세 차례(PR #91 리뷰 세션, 외부 리뷰)의 지적을 수정 커밋으로 반영했다. 응답에 설명·장르 키가 없으면 유지하고, 형식이 틀린 장르는 그 필드만 건너뛴다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
 - 로컬 DB 사본에 `0044`를 적용해 대조 기준과 비교했다. 요약 컬럼·facet·라이브러리 목록은 같았다. 상세 응답의 기존 필드는 방영 중 TMDB TV의 종료일(12건)과 평가 없는 TMDB 영화 평점 0(1건)만 바뀌었다. 나머지 차이는 `catalog`에 추가된 필드다.
 - 되돌렸다가 다시 적용한 결과는 바이트 단위로 같았고, 이후 백필 dry-run은 모두 `current`다.
+
+## 7b 구현 상태
+
+2026-10-05에 `refactor/catalog-kind-responses`에서 응답·화면 전환을 구현했다. 위 응답 표를 따르고, 구현하며 정한 것은 다음과 같다.
+
+- **응답:** 검색·카탈로그 상세·리스트 항목은 `metadata`·`raw` 대신 `catalog`, `backdrop_url`, `progress_unit`과 분류를 둔다. 라이브러리 상세는 평평한 작품 필드 12개를 없앴다. 최상위 `backdrop_url`은 화면에 보일 이미지(라이브러리는 사용자 이미지가 우선)이고, 제공처 사실은 `catalog.overview.backdrop_url`에 있다.
+- **상태 코드를 읽는 요약:** 목록 요약과 라이브러리 상세가 같은 `release_status`를 둔다. 추가·기록 변경의 상세 응답이 목록 캐시에 요약 대신 들어가기 때문이다(`duration_minutes`와 같은 이유).
+- **추가 요청:** `raw`를 받지 않는다. 클라이언트는 식별자와 제목·이미지 seed만 보내고(`additionSeed`), 새 작품의 원본은 서버가 조회한 상세다. 큰 출연 원본을 덜어 내던 프론트 처리와 서버의 raw 크기 검사도 없앴다.
+- **분류 문맥:** 검색 탭·URL·Open Library 판본 이동이 정한 카테고리는 프론트 전용 `context_category`에 둔다. 서버의 자동 분류 `library_category`와 섞지 않는다. 추가 창은 두 값이 다를 때 문맥 카테고리를 사용자 지정으로 보낸다. 지금까지는 `metadata.library_category`가 자동 분류를 따로 들고 있었다.
+- **갱신 주기·방영 일정·캐시:** 서버의 상세 갱신 주기와 방영 일정 판단, 프론트 캐시 기간이 상태 코드를 읽는다. TMDB의 `In Production`·`Post Production`·`Rumored`는 코드가 `upcoming`이다. 그래서 방영 예정과 같은 주기·일정 판단을 받는다. 이전에는 `In Production`이 진행 중으로 분류됐다. 게임은 IGDB의 출시·취소 상태만 갱신 주기에 쓴다.
+- **화면:** 상태는 코드에 종류별 문구(방영·개봉·연재)를 붙이고, 코드가 없으면 제공처 원문을 보인다. TMDB 상태의 영어 표시가 이렇게 고쳐진다. 형식·원작·방영 분기·평점은 각 도메인에서 읽는다. TMDB는 형식 행이 없다. 날짜는 정밀도대로 보인다. AniList 장르의 한국어 표시는 프론트가 붙이고, 필터 값은 서버 facet이 그대로 맡는다.
+- **D06:** `MediaMetadata` 타입, 빈 metadata 두 벌, `mergeMediaMetadata`의 필드 목록을 없앴다. 빈 사실은 `emptyCatalog` 하나다. 상세 병합(`mergeCatalog`)은 도메인별 `received` 규칙을 따른다. 시즌 상세는 구조 응답의 시즌 값으로 catalog 모양의 개요를 만든다. 구조 응답의 상태·날짜 문자열 자체는 8번에서 대조한다.
+- **계약 표식:** `credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1`. 응답이 바뀐 경로는 모두 표식을 검사한다.
+
+검증:
+- 격리 PostgreSQL에서 백엔드 전체 634개, 프론트 185개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
+- `0044`를 적용한 로컬 DB 사본에 이 브랜치를 띄워 브라우저로 확인했다. AniList 애니 검색→카탈로그 상세→추가→라이브러리 상세, TMDB TV(방영 중)와 시즌 상세, TMDB 영화(개봉 예정), IGDB 게임(리메이크·플레이타임), YES24 도서, AniList 만화(연재 중), 리스트의 카탈로그 작품 추가와 열기를 봤다. 화면 오류는 없었다.
+- 격리 스택 E2E는 Docker 빌드가 디스크 메타데이터 부족으로 멈춰 이번에 돌리지 못했다.
 
 ## 구현 전 조사 결과
 

@@ -249,7 +249,7 @@ class PublicationPersistenceTests(TestCase):
                 ProviderConfig.objects.update_or_create(provider_key=case["provider"], defaults={"display_name": case["provider"], "enabled": True, "media_types": [case["media_type"]]})
 
     def add(self, provider, raw, *, media_type="book", provider_id="1", url="/api/media/library"):
-        payload = {"provider_key": provider, "provider_id": provider_id, "media_type": media_type, "title": "Seed", "raw": {"pages": 9999, "isbn13": "9788936434595", "itemStatus": "Forged", "_edition": {"number_of_pages": 9999}}}
+        payload = {"provider_key": provider, "provider_id": provider_id, "media_type": media_type, "title": "Seed"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
             response = self.client.post(url, json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
@@ -265,13 +265,13 @@ class PublicationPersistenceTests(TestCase):
                 with patch("apps.media.api_routes.catalog.providers_search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     search = self.client.get("/api/media/search", {"query": "Title", "media_type": media_type})
                 self.assertEqual(search.status_code, 200, search.content)
-                assert_subset(self, search.json()["results"][0]["metadata"]["catalog"]["publication"], case["expected"])
+                assert_subset(self, search.json()["results"][0]["catalog"]["publication"], case["expected"])
                 if index == 2:
                     self.assertIsNone(search.json()["results"][0]["total"])
                 with patch("apps.providers.search.fetch_provider_detail", return_value=raw):
                     detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": provider_id, "media_type": media_type})
                 self.assertEqual(detail.status_code, 200, detail.content)
-                assert_subset(self, detail.json()["metadata"]["catalog"]["publication"], case["expected"])
+                assert_subset(self, detail.json()["catalog"]["publication"], case["expected"])
                 saved = self.add(provider, raw, media_type=media_type, provider_id=provider_id)
                 assert_subset(self, saved["catalog"]["publication"], case["expected"])
                 self.assertFalse({"page_count", "isbn", "publication_format", "edition_statement"} & saved.keys())
@@ -281,7 +281,7 @@ class PublicationPersistenceTests(TestCase):
         media_list = MediaList.objects.create(user=self.user, title="Publication list")
         self.add("yes24", FIXTURE[2]["raw"], provider_id="list", url=f"/api/media/lists/{media_list.pk}/items")
         item = self.client.get(f"/api/media/lists/{media_list.pk}").json()["items"][0]
-        self.assertEqual(item["metadata"]["catalog"]["publication"]["edition"]["pages"]["value"], 207)
+        self.assertEqual(item["catalog"]["publication"]["edition"]["pages"]["value"], 207)
 
     def test_failed_source_keeps_seed_pending_and_does_not_trust_request_raw(self):
         saved = self.add("yes24", {})
@@ -304,7 +304,7 @@ class PublicationPersistenceTests(TestCase):
         with patch("apps.providers.search.fetch_provider_detail", return_value=fresh):
             preview = self.client.get("/api/media/catalog/detail", {"provider_key": "yes24", "provider_id": "1", "media_type": "book"})
         self.assertEqual(preview.status_code, 200, preview.content)
-        preview_publication = preview.json()["metadata"]["catalog"]["publication"]
+        preview_publication = preview.json()["catalog"]["publication"]
         payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed", "total": preview_publication["edition"]["pages"]["value"]}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=fresh):
             response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
@@ -477,7 +477,7 @@ class PublicationPersistenceTests(TestCase):
             with self.subTest(detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
                 response = self.client.get("/api/media/catalog/detail", {"provider_key": "open-library", "provider_id": "/works/OL1W", "media_type": "book"})
                 self.assertEqual(response.status_code, 200, response.content)
-                publication = response.json()["metadata"]["catalog"]["publication"]
+                publication = response.json()["catalog"]["publication"]
                 edition = publication["edition"]
                 self.assertEqual((edition["id"], edition["pages"]["value"]), ("/books/OL1M", 320))
                 self.assertEqual(edition["isbns"], expected_isbns)

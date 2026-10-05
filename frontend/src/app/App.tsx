@@ -91,7 +91,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   const detailMediaType = screen.kind === "detail"
     ? detailEntry?.classification.effective || screen.mediaType
     : screen.kind === "catalog"
-      ? screen.result.library_category || screen.result.media_type
+      ? screen.result.context_category || screen.result.library_category || screen.result.media_type
       : "";
   const activeSearchMediaType = screen.kind === "category"
     ? screen.mediaType

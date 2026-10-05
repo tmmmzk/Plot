@@ -357,8 +357,8 @@ class MediaSummaryQueryTests(TestCase):
         self.assertEqual(len(many), len(single))
         item = response.json()[0]
         self.assertEqual(
-            (item["classification"]["effective"], item["media_status"], item["release_date"], item["duration_minutes"], item["progress_unit"]),
-            ("anime", "RELEASING", "2024-04-05", 24, "episode"),
+            (item["classification"]["effective"], item["release_status"], item["duration_minutes"], item["progress_unit"]),
+            ("anime", "ongoing", 24, "episode"),
         )
 
     def test_timeline_skips_metadata(self):

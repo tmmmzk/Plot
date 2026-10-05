@@ -1,15 +1,14 @@
-const { test, afterEach } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const routing = require('../src/app/routing.ts');
-const originalWindow = globalThis.window;
-afterEach(() => {
-  if (originalWindow === undefined) delete globalThis.window;
-  else globalThis.window = originalWindow;
-});
+const React = require('react');
+const { loadSource } = require('./load-source.cjs');
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const plain = value => JSON.parse(JSON.stringify(value));
+// Routing reads the window it runs in, so each test loads it with its own.
 function routingWithWindow(window) {
-  globalThis.window = window;
-  return routing;
+  return loadSource('src/app/routing.ts', { window }, { react: React, '../lib/mediaDefinitions': definitions });
 }
+const routing = routingWithWindow(undefined);
 
 test('search page survives refresh without a cursor; invalid page returns to first', () => {
   const window = { location: new URL('http://localhost'), history: { state: null } };
@@ -76,15 +75,18 @@ test('catalog direct links preserve category independently of native identity', 
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
     const restored = screenFromLocation();
-    assert.equal(restored.result.library_category, category);
+    // The link's category is the one the screen showed; the server classifies the work again.
+    assert.equal(restored.result.context_category, category);
+    assert.equal(restored.result.library_category, undefined);
+    assert.equal(restored.result.progress_unit, definitions.progressUnits[native]);
     assert.equal(restored.result.media_type, native);
     assert.equal(restored.result.provider_id, '123');
     for (const value of ['', 'invalid']) {
       window.location.searchParams.set('category', value);
-      assert.equal(screenFromLocation().result.library_category, undefined);
+      assert.equal(screenFromLocation().result.context_category, undefined);
     }
     window.location.searchParams.delete('category');
-    assert.equal(screenFromLocation().result.library_category, undefined);
+    assert.equal(screenFromLocation().result.context_category, undefined);
   }
 });
 
@@ -156,14 +158,14 @@ test('unknown and malformed paths render the not-found screen instead of home', 
 test('URL parsing is independent from browser state and rejects malformed path encoding', () => {
   const { publicRouteFromPath, screenFromUrl } = routing;
 
-  assert.deepEqual(screenFromUrl(new URL('http://localhost/search?query=%20test%20&type=invalid&page=abc')), {
+  assert.deepEqual(plain(screenFromUrl(new URL('http://localhost/search?query=%20test%20&type=invalid&page=abc'))), {
     kind: 'search', query: 'test', mediaType: '', page: 1
   });
   assert.equal(screenFromUrl(new URL('http://localhost/movie/%E0%A4%A')).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/catalog/movie/tmdb/42/%E0%A4%A')).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/library/entry/1e2')).kind, 'not-found');
   assert.equal(publicRouteFromPath('/shared/lists/%E0%A4%A'), null);
-  assert.deepEqual(publicRouteFromPath('/shared/lists/list%20token/'), { kind: 'shared-list', token: 'list token' });
+  assert.deepEqual(plain(publicRouteFromPath('/shared/lists/list%20token/')), { kind: 'shared-list', token: 'list token' });
 });
 
 test('auth paths and legacy catalog history state have explicit boundaries', () => {
@@ -182,7 +184,6 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
 });
 
 test('screen navigation restores the URL-derived screen on popstate', () => {
-  const React = require('react');
   const { act, create } = require('react-test-renderer');
   const listeners = new Map();
   let url = new URL('http://localhost/');
@@ -198,10 +199,10 @@ test('screen navigation restores the URL-derived screen on popstate', () => {
     removeEventListener(type) { listeners.delete(type); },
     scrollTo() {}
   };
-  globalThis.window = window;
+  const { useScreenNavigation } = routingWithWindow(window);
   let navigation;
   function Harness() {
-    navigation = routing.useScreenNavigation();
+    navigation = useScreenNavigation();
     return null;
   }
 
