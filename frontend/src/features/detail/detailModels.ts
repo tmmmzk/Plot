@@ -1,8 +1,8 @@
-import { sortTrackingEntries } from "../../lib/librarySelectors";
+import { sortRecords } from "../../lib/librarySelectors";
 import { getPublicationTotal } from "../../lib/mediaDefinitions";
-import { getCatalogDetailRows, mergeCatalog } from "./detailMetadata";
+import { getCatalogDetailRows, mergeCatalog, type DetailRowsSource } from "./detailMetadata";
 import type { CatalogDetail, SearchResult } from "../../types/media";
-import type { LibraryItem, LibrarySummary, MediaStructure, TrackingEvent } from "../../types/library";
+import type { LibrarySummary, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import { seasonOverview } from "./seasonOverview";
 
 export function createLibraryDetailModel({
@@ -11,25 +11,25 @@ export function createLibraryDetailModel({
   events,
   initialSeason,
   item,
-  structure,
-  trackings
+  records,
+  structure
 }: {
   baseStructureLoading: boolean;
   effectiveGroup: string;
   events: TrackingEvent[];
   initialSeason?: string;
-  item: LibraryItem;
+  item: MediaItem;
+  records: TrackingRecord[];
   structure?: MediaStructure;
-  trackings: LibraryItem[];
 }) {
   const requestedSeasonNumber = initialSeason !== undefined && /^\d+$/.test(initialSeason) ? Number(initialSeason) : null;
   const isSeasonDetail = item.media_type === "tv" && requestedSeasonNumber !== null;
-  const related = trackings.filter((entry) =>
-    entry.media_id === item.media_id && entry.season_number === (isSeasonDetail ? requestedSeasonNumber : null)
-  );
-  if (!isSeasonDetail && !related.some((entry) => entry.id === item.id)) related.push(item);
-  const sortedRelated = sortTrackingEntries(related);
+  const sortedRelated = sortRecords(records.filter((record) =>
+    record.scope.season_number === (isSeasonDetail ? requestedSeasonNumber : null)
+  ));
   const latest = sortedRelated[0] ?? null;
+  // TV seasons are recorded under the latest series playthrough.
+  const seriesRecord = sortRecords(records.filter((record) => record.scope.season_number === null))[0] ?? null;
   const seasonOptions = item.media_type !== "tv" || isSeasonDetail || !structure ? [] : structure.groups
     .filter((group): group is typeof group & { number: number } => (group.number ?? 0) > 0)
     .sort((left, right) => left.number - right.number)
@@ -37,32 +37,42 @@ export function createLibraryDetailModel({
       number: group.number,
       title: group.title || `시즌 ${group.number}`,
       total: group.item_count,
-      nextPlaythrough: Math.max(0, ...trackings.filter((entry) => entry.season_number === group.number).map((entry) => entry.playthrough)) + 1
+      nextPlaythrough: Math.max(0, ...records.filter((record) => record.scope.season_number === group.number).map((record) => record.scope.playthrough)) + 1
     }));
   const selectedSeason = isSeasonDetail ? structure?.groups.find((group) => group.id === effectiveGroup) : undefined;
-  const selectedOverview = isSeasonDetail ? seasonOverview(item.title, item.poster_url, item.catalog, requestedSeasonNumber, selectedSeason) : undefined;
-  const displayItem: LibraryItem = selectedOverview ? {
+  const selectedOverview = isSeasonDetail
+    ? seasonOverview(item.title, item.images.poster.url, item.catalog, requestedSeasonNumber, selectedSeason)
+    : undefined;
+  const displayItem: MediaItem = selectedOverview ? {
     ...item,
     catalog: selectedOverview.catalog,
     title: selectedOverview.title,
-    poster_url: selectedOverview.posterUrl,
     release_year: selectedOverview.year,
-    total: selectedOverview.total,
-    season_number: requestedSeasonNumber,
-    season_title: selectedSeason?.title || `시즌 ${requestedSeasonNumber}`,
-    season_poster_url: selectedSeason?.poster_url || ""
+    images: { ...item.images, poster: { ...item.images.poster, url: selectedOverview.posterUrl } }
   } : item;
+  const facts: DetailRowsSource = {
+    catalog: displayItem.catalog,
+    classification: item.classification,
+    media_type: item.media_type,
+    provider: item.source.provider,
+    release_year: displayItem.release_year,
+    season_title: selectedOverview ? selectedSeason?.title || `시즌 ${requestedSeasonNumber}` : undefined,
+    title: displayItem.title,
+    total: selectedOverview ? selectedOverview.total : latest?.progress.total ?? null
+  };
   const isGame = item.media_type === "game" || item.media_type === "boardgame";
   return {
     credits: item.catalog.credits,
     displayItem,
+    facts,
     isGame,
     isSeasonDetail,
     latest,
     requestedSeasonNumber,
     seasonMetadataLoading: isSeasonDetail && baseStructureLoading && !selectedSeason,
     seasonOptions,
-    visibleEvents: events.filter((event) => sortedRelated.some((entry) => entry.id === event.entry_id)),
+    seriesRecord,
+    visibleEvents: events.filter((event) => sortedRelated.some((record) => record.id === event.entry_id)),
     visibleRecords: isGame ? (latest ? [latest] : []) : sortedRelated
   };
 }

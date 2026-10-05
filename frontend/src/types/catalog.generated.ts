@@ -3,20 +3,17 @@ export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AddLibraryItemIn */
+        /**
+         * AddLibraryItemIn
+         * @description A work for the library and its first record.
+         */
         AddLibraryItemIn: {
+            dates?: components["schemas"]["RecordDatesIn"] | null;
             /**
              * External Url
              * @default
              */
             external_url: string;
-            /** Finished On */
-            finished_on?: string | null;
-            /**
-             * Finished On Unknown
-             * @default false
-             */
-            finished_on_unknown: boolean;
             /** Library Category Override */
             library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
             /** Media Type */
@@ -31,24 +28,13 @@ export interface components {
              * @default
              */
             poster_url: string;
-            /**
-             * Progress
-             * @default 0
-             */
-            progress: number;
+            progress?: components["schemas"]["RecordProgressIn"] | null;
             /** Provider Id */
             provider_id: string;
             /** Provider Key */
             provider_key: string;
             /** Score */
             score?: number | null;
-            /** Started On */
-            started_on?: string | null;
-            /**
-             * Started On Unknown
-             * @default false
-             */
-            started_on_unknown: boolean;
             /**
              * Status
              * @default planned
@@ -61,10 +47,35 @@ export interface components {
             subtitle: string;
             /** Title */
             title: string;
-            /** Total */
-            total?: number | null;
             /** Year */
             year?: number | null;
+        };
+        /** AddLibraryOut */
+        AddLibraryOut: {
+            /** Entry Id */
+            entry_id: number | null;
+            item: components["schemas"]["MediaItemOut"];
+            /** Library */
+            library: components["schemas"]["LibrarySummaryOut"][];
+            /** Media Id */
+            media_id: number;
+            /**
+             * Synced Season Count
+             * @default 0
+             */
+            synced_season_count: number;
+            /** Trackings */
+            trackings: components["schemas"]["TrackingRecordOut"][];
+        };
+        /** BackdropImageOut */
+        BackdropImageOut: {
+            /** Custom */
+            custom: boolean;
+            /** Default Url */
+            default_url: string;
+            focus: components["schemas"]["ImageFocusOut"];
+            /** Url */
+            url: string;
         };
         /**
          * BroadcastSeason
@@ -282,6 +293,45 @@ export interface components {
             /** Version Title */
             version_title: string | null;
         };
+        /** ImageFocusOut */
+        ImageFocusOut: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * ItemChangeOut
+         * @description After the user changes a work (images, category, refresh): the work and its library summaries.
+         */
+        ItemChangeOut: {
+            item: components["schemas"]["MediaItemOut"];
+            /** Library */
+            library: components["schemas"]["LibrarySummaryOut"][];
+        };
+        /** ItemImagesOut */
+        ItemImagesOut: {
+            backdrop: components["schemas"]["BackdropImageOut"];
+            /** Point Color */
+            point_color: string;
+            poster: components["schemas"]["PosterImageOut"];
+        };
+        /** ItemPatchIn */
+        ItemPatchIn: {
+            /** Library Category Override */
+            library_category_override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+        };
+        /** ItemSourceOut */
+        ItemSourceOut: {
+            /** Id */
+            id: string;
+            /** Provider */
+            provider: string;
+            /** Supports Refresh */
+            supports_refresh: boolean;
+            /** Url */
+            url: string;
+        };
         /** LibraryClassificationOut */
         LibraryClassificationOut: {
             /**
@@ -296,124 +346,6 @@ export interface components {
             effective: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
             /** Override */
             override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
-        };
-        /** LibraryItemOut */
-        LibraryItemOut: {
-            /**
-             * Artwork Point Color
-             * @default
-             */
-            artwork_point_color: string;
-            /**
-             * Backdrop Focus X
-             * @default 0.5
-             */
-            backdrop_focus_x: number;
-            /**
-             * Backdrop Focus Y
-             * @default 0.5
-             */
-            backdrop_focus_y: number;
-            /** Backdrop Url */
-            backdrop_url: string;
-            catalog: components["schemas"]["CatalogOut"];
-            classification: components["schemas"]["LibraryClassificationOut"];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Default Backdrop Url
-             * @default
-             */
-            default_backdrop_url: string;
-            /**
-             * Default Poster Url
-             * @default
-             */
-            default_poster_url: string;
-            /** Duration Minutes */
-            duration_minutes: number | null;
-            /** External Url */
-            external_url: string;
-            /** Finished On */
-            finished_on: string | null;
-            /** Finished On Unknown */
-            finished_on_unknown: boolean;
-            /**
-             * Has Custom Backdrop
-             * @default false
-             */
-            has_custom_backdrop: boolean;
-            /**
-             * Has Custom Poster
-             * @default false
-             */
-            has_custom_poster: boolean;
-            /** Id */
-            id: number;
-            /** Media Id */
-            media_id: number;
-            /** Media Type */
-            media_type: string;
-            next_release: components["schemas"]["NextReleaseOut"] | null;
-            /** Notes */
-            notes: string;
-            /** Original Title */
-            original_title: string | null;
-            /** Parent Entry Id */
-            parent_entry_id: number | null;
-            /** Playthrough */
-            playthrough: number;
-            /** Poster Url */
-            poster_url: string;
-            /** Progress */
-            progress: number;
-            /** Progress Unit */
-            progress_unit: string;
-            /** Provider */
-            provider: string;
-            /** Provider Id */
-            provider_id: string;
-            /** Release Status */
-            release_status: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
-            /** Release Year */
-            release_year: number | null;
-            /** Score */
-            score: number | null;
-            /** Season Number */
-            season_number: number | null;
-            /** Season Poster Url */
-            season_poster_url: string;
-            /** Season Title */
-            season_title: string;
-            /** Slug */
-            slug: string;
-            /** Started On */
-            started_on: string | null;
-            /** Started On Unknown */
-            started_on_unknown: boolean;
-            /** Status */
-            status: string;
-            /** Supports Details */
-            supports_details: boolean;
-            /**
-             * Synced Season Count
-             * @default 0
-             */
-            synced_season_count: number;
-            /** Title */
-            title: string;
-            /** Total */
-            total: number | null;
-            /** Tracking Scope */
-            tracking_scope: components["schemas"]["WorkTrackingScopeOut"] | components["schemas"]["SeasonTrackingScopeOut"];
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
         };
         /** LibrarySummaryOut */
         LibrarySummaryOut: {
@@ -482,6 +414,36 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * MediaItemOut
+         * @description A work in the user's library: its facts and what the user set for it, but no records.
+         */
+        MediaItemOut: {
+            catalog: components["schemas"]["CatalogOut"];
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /** Id */
+            id: number;
+            images: components["schemas"]["ItemImagesOut"];
+            /** Media Type */
+            media_type: string;
+            next_release: components["schemas"]["NextReleaseOut"] | null;
+            /** Original Title */
+            original_title: string | null;
+            /** Progress Unit */
+            progress_unit: string;
+            /**
+             * Refreshed
+             * @default false
+             */
+            refreshed: boolean;
+            /** Release Year */
+            release_year: number | null;
+            /** Slug */
+            slug: string;
+            source: components["schemas"]["ItemSourceOut"];
+            /** Title */
+            title: string;
+        };
         /** MediaListItemOut */
         MediaListItemOut: {
             /** Backdrop Url */
@@ -518,6 +480,37 @@ export interface components {
             total: number | null;
             /** Year */
             year: number | null;
+        };
+        /**
+         * MediaSeedIn
+         * @description A work's identity and its search result as a seed; the server fetches the facts.
+         */
+        MediaSeedIn: {
+            /**
+             * External Url
+             * @default
+             */
+            external_url: string;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Poster Url
+             * @default
+             */
+            poster_url: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Provider Key */
+            provider_key: string;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year?: number | null;
         };
         /** MediaStructureOut */
         MediaStructureOut: {
@@ -662,6 +655,15 @@ export interface components {
             provider_key: string;
             ref: components["schemas"]["EntityRef"];
         };
+        /** PosterImageOut */
+        PosterImageOut: {
+            /** Custom */
+            custom: boolean;
+            /** Default Url */
+            default_url: string;
+            /** Url */
+            url: string;
+        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
@@ -749,6 +751,61 @@ export interface components {
             scale: 10 | 100;
             /** Value */
             value: number;
+        };
+        /** RecordDateIn */
+        RecordDateIn: {
+            /** Date */
+            date?: string | null;
+            /**
+             * Unknown
+             * @default false
+             */
+            unknown: boolean;
+        };
+        /** RecordDateOut */
+        RecordDateOut: {
+            /** Date */
+            date?: string | null;
+            /**
+             * Unknown
+             * @default false
+             */
+            unknown: boolean;
+        };
+        /** RecordDatesIn */
+        RecordDatesIn: {
+            finished?: components["schemas"]["RecordDateIn"] | null;
+            started?: components["schemas"]["RecordDateIn"] | null;
+        };
+        /** RecordDatesOut */
+        RecordDatesOut: {
+            finished: components["schemas"]["RecordDateOut"] | null;
+            started: components["schemas"]["RecordDateOut"] | null;
+        };
+        /** RecordProgressIn */
+        RecordProgressIn: {
+            /** Total */
+            total?: number | null;
+            /** Value */
+            value?: number | null;
+        };
+        /** RecordProgressOut */
+        RecordProgressOut: {
+            /** Total */
+            total: number | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** RecordSummaryOut */
+        RecordSummaryOut: {
+            /** Entry Id */
+            entry_id: number;
+            /** Playthrough */
+            playthrough: number;
+            /** Season Number */
+            season_number: number;
         };
         /** RelatedMediaOut */
         RelatedMediaOut: {
@@ -849,6 +906,13 @@ export interface components {
             total: number | null;
             /** Year */
             year: number | null;
+        };
+        /** SeasonInfoOut */
+        SeasonInfoOut: {
+            /** Poster Url */
+            poster_url: string;
+            /** Title */
+            title: string;
         };
         /** SeasonTrackingScopeOut */
         SeasonTrackingScopeOut: {
@@ -976,66 +1040,96 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** TrackingEntryCreateIn */
-        TrackingEntryCreateIn: {
-            /** Finished On */
-            finished_on?: string | null;
+        /**
+         * TrackingChangeOut
+         * @description After a record changes: every record of that work and their library summaries, so the caller
+         *     replaces both without fetching the library again. TV seasons move their series and siblings.
+         */
+        TrackingChangeOut: {
+            /** Entry Id */
+            entry_id: number | null;
+            /** Library */
+            library: components["schemas"]["LibrarySummaryOut"][];
+            /** Media Id */
+            media_id: number;
             /**
-             * Finished On Unknown
-             * @default false
+             * Synced Season Count
+             * @default 0
              */
-            finished_on_unknown: boolean;
-            /** Library Category Override */
-            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            synced_season_count: number;
+            /** Trackings */
+            trackings: components["schemas"]["TrackingRecordOut"][];
+        };
+        /** TrackingCreateIn */
+        TrackingCreateIn: {
+            dates?: components["schemas"]["RecordDatesIn"] | null;
             /**
              * Notes
              * @default
              */
             notes: string;
-            /**
-             * Progress
-             * @default 0
-             */
-            progress: number;
+            progress?: components["schemas"]["RecordProgressIn"] | null;
             /** Score */
             score?: number | null;
-            /** Started On */
-            started_on?: string | null;
-            /**
-             * Started On Unknown
-             * @default false
-             */
-            started_on_unknown: boolean;
             /**
              * Status
              * @default planned
              */
             status: string;
-            /** Total */
-            total?: number | null;
         };
-        /** TrackingEntryPatchIn */
-        TrackingEntryPatchIn: {
-            /** Finished On */
-            finished_on?: string | null;
-            /** Finished On Unknown */
-            finished_on_unknown?: boolean | null;
-            /** Library Category Override */
-            library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+        /**
+         * TrackingPatchIn
+         * @description Only the fields sent change; inside progress and dates, likewise.
+         */
+        TrackingPatchIn: {
+            dates?: components["schemas"]["RecordDatesIn"] | null;
             /** Notes */
             notes?: string | null;
-            /** Progress */
-            progress?: number | null;
+            progress?: components["schemas"]["RecordProgressIn"] | null;
             /** Score */
             score?: number | null;
-            /** Started On */
-            started_on?: string | null;
-            /** Started On Unknown */
-            started_on_unknown?: boolean | null;
             /** Status */
             status?: string | null;
-            /** Total */
-            total?: number | null;
+        };
+        /** TrackingRecordOut */
+        TrackingRecordOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            dates: components["schemas"]["RecordDatesOut"];
+            /** Id */
+            id: number;
+            /** Notes */
+            notes: string;
+            progress: components["schemas"]["RecordProgressOut"];
+            scope: components["schemas"]["TrackingScopeOut"];
+            /** Score */
+            score: number | null;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TrackingScopeOut */
+        TrackingScopeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work" | "season" | "season_summary";
+            /** Parent Id */
+            parent_id: number | null;
+            /** Playthrough */
+            playthrough: number;
+            season: components["schemas"]["SeasonInfoOut"] | null;
+            /** Season Number */
+            season_number: number | null;
+            summary: components["schemas"]["RecordSummaryOut"] | null;
         };
         /** WorkTrackingScopeOut */
         WorkTrackingScopeOut: {

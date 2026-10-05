@@ -2,39 +2,21 @@ from typing import Any
 
 import httpx
 from django.db import transaction
-from django.http import Http404
-from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from ninja.errors import HttpError
 
-import apps.providers.search as providers_search
 from apps.media.contract import catalog_auth
-from apps.media import metadata
-from apps.media.api_schemas import (
-    LibraryItemOut,
-    LibraryStructuresOut,
-    LibrarySummaryOut,
-    MediaStructureOut,
-)
+from apps.media.api_schemas import AddLibraryOut, LibraryStructuresOut, LibrarySummaryOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
-from apps.media.locking import lock_tracking_entry
 from apps.media.details import backdrop_source
-from apps.media.metadata import update_media_from_detail
 from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
-from apps.media.serializers import (
-    entry_payload,
-    library_summary_payloads,
-    structure_payload,
-)
+from apps.media.serializers import item_payload, library_summary_payloads, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
-from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.tracking_schemas import AddLibraryItemIn, create_input
 from apps.media.tracking_totals import sync_entry_total
-from apps.providers.identity import supports_details
-from apps.providers.models import ProviderConfig
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
@@ -80,107 +62,6 @@ def library_structures(request, entry_ids: str):
     return {"results": results}
 
 
-@router.get("/library/by-slug/{media_type}/{slug}", response=LibraryItemOut, auth=catalog_auth)
-def library_detail_by_slug(request, media_type: str, slug: str):
-    if media_type not in MediaItem.MediaType.values:
-        raise HttpError(404, "Library item not found")
-    entry = (
-        TrackingEntry.objects.select_related("media")
-        .filter(
-            media__media_type=media_type,
-            media__slug=slug[:280],
-            user=request.user,
-            season_number__isnull=True,
-        )
-        .order_by("-playthrough", "-id")
-        .first()
-    )
-    if entry is None:
-        raise Http404("Library item not found")
-    if metadata.enrich_media_for_detail(entry.media):
-        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
-    sync_entry_total(entry)
-    artwork = ensure_entry_artwork_point_color(entry)
-    return entry_payload(entry, artwork)
-
-
-@router.get("/library/{entry_id}", response=LibraryItemOut, auth=catalog_auth)
-def library_detail(request, entry_id: int):
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
-    if metadata.enrich_media_for_detail(entry.media):
-        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
-    sync_entry_total(entry)
-    artwork = ensure_entry_artwork_point_color(entry)
-    return entry_payload(entry, artwork)
-
-
-@router.get("/library/{entry_id}/structure", response=MediaStructureOut, auth=catalog_auth)
-def library_structure(request, entry_id: int, group: str = ""):
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
-    try:
-        return structure_payload(entry, group)
-    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
-
-
-def _refresh_library_item(request, entry_id: int) -> TrackingEntry:
-    entry = get_object_or_404(
-        TrackingEntry.objects.select_related("media"),
-        id=entry_id,
-        user=request.user,
-    )
-    media = entry.media
-    if not supports_details(media.primary_provider, media.primary_provider_id):
-        raise HttpError(400, "이 작품은 제공처에서 정보를 새로 받아올 수 없습니다")
-    observed_media_updated_at = media.updated_at
-    try:
-        detail = providers_search.fetch_provider_detail(
-            media.primary_provider,
-            media.primary_provider_id,
-            media.media_type,
-            force=True,
-        )
-    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "작품 정보를 새로 받아오지 못했습니다") from exc
-    if not detail:
-        # A switched-off provider also answers with nothing.
-        if not ProviderConfig.objects.filter(provider_key=media.primary_provider, enabled=True).exists():
-            raise HttpError(400, "제공처가 꺼져 있어 작품 정보를 새로 받아올 수 없습니다")
-        raise HttpError(400, "제공처에서 작품 정보를 찾지 못했습니다")
-    try:
-        structure = fetch_structure(
-            media,
-            cache_revision=f"refresh:{timezone.now().isoformat()}",
-        )
-    except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HttpError(502, "작품 구조 정보를 새로 받아오지 못했습니다") from exc
-
-    with transaction.atomic():
-        entry = lock_tracking_entry(request.user, entry_id)
-        media = entry.media
-        if media.updated_at != observed_media_updated_at:
-            raise HttpError(409, "작품 정보가 이미 변경되었습니다. 다시 새로고침해 주세요")
-        update_media_from_detail(media, detail)
-        store_structure_snapshot(media, structure, clear_group_snapshots=True)
-        entry.refresh_from_db(fields=["total", "progress", "updated_at"])
-    return entry
-
-
-@router.post("/library/{entry_id}/refresh", response=LibraryItemOut, auth=catalog_auth)
-def refresh_library_item(request, entry_id: int):
-    entry = _refresh_library_item(request, entry_id)
-    artwork = ensure_entry_artwork_point_color(entry)
-    return entry_payload(entry, artwork)
-
-
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     trusted_detail, observed_media_updated_at = fetch_add_detail(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
@@ -217,9 +98,10 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             if structure_revision(media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
-        entry = create_tracking_entry(request.user, media, payload)
+        record = create_input(payload)
+        entry = create_tracking_entry(request.user, media, record)
         sync_entry_total(entry)
-        create_initial_tv_season(entry, payload, initial_tv_groups)
+        create_initial_tv_season(entry, record, initial_tv_groups)
         poster_source = media.poster_url
         backdrop = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
         transaction.on_commit(
@@ -232,8 +114,8 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     return entry
 
 
-@router.post("/library", response=LibraryItemOut, auth=catalog_auth)
+@router.post("/library", response=AddLibraryOut, auth=catalog_auth)
 def add_to_library(request, payload: AddLibraryItemIn):
     entry = _add_to_library(request, payload)
     artwork = ensure_entry_artwork_point_color(entry)
-    return entry_payload(entry, artwork)
+    return {**tracking_change_payload(request.user, entry.media_id, entry_id=entry.id), "item": item_payload(entry, artwork)}

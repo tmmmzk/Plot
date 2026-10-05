@@ -3,44 +3,55 @@ const assert = require('node:assert/strict');
 const { QueryClient, QueryObserver, MutationObserver } = require('@tanstack/react-query');
 const { loadSource } = require('./load-source.cjs');
 const queryKeysModule = loadSource('src/lib/queryKeys.ts');
-const { invalidateTrackingQueries, removeTrackingEntries } = loadSource(
+const { applyItemChange, applyTrackingChange, invalidateTrackingQueries } = loadSource(
   'src/lib/trackingCache.ts',
   {},
   { './queryKeys': queryKeysModule },
 );
 
-test('tracking updates invalidate episode and derived data without invalidating other media', async () => {
+test('changes without records invalidate the work, the library and derived data but no other media', async () => {
   const client = new QueryClient();
-  const keys = [['library'], ['library', 1], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats-activity'], ['release-events']];
-  for (const key of [...keys, ['episode-watches', 20, 1]]) client.setQueryData(key, []);
+  const keys = [['library'], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats-activity'], ['release-events']];
+  for (const key of [...keys, ['episode-watches', 20, 1], ['media-item', 10]]) client.setQueryData(key, []);
   await invalidateTrackingQueries(client, 10);
   for (const key of keys) assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));
   assert.equal(client.getQueryState(['episode-watches', 20, 1]).isInvalidated, false);
+  // The open work is not under the library's key, so refreshing the list leaves it alone.
+  assert.equal(client.getQueryState(['media-item', 10]).isInvalidated, false);
   client.clear();
 });
 
-test('cascaded deletion removes parent and season from list, detail and tracking caches', () => {
+test('a record change swaps in the records and library rows of its work in place, including deletions', async () => {
   const client = new QueryClient();
-  const entries = [{ id: 1 }, { id: 2 }, { id: 3 }];
-  client.setQueryData(['library'], entries);
-  client.setQueryData(['media-trackings', 10], entries);
-  for (const entry of entries) client.setQueryData(['library', entry.id], entry);
-  removeTrackingEntries(client, 10, [1, 2]);
-  assert.deepEqual(client.getQueryData(['library']), [{ id: 3 }]);
+  const rows = [{ id: 1, media_id: 9 }, { id: 2, media_id: 10 }, { id: 3, media_id: 10 }, { id: 4, media_id: 11 }];
+  client.setQueryData(['library'], rows);
+  client.setQueryData(['media-trackings', 10], [{ id: 2 }, { id: 3 }]);
+  await applyTrackingChange(client, { media_id: 10, entry_id: null, trackings: [{ id: 3 }], library: [{ id: 3, media_id: 10, progress: 4 }], synced_season_count: 0 });
+  assert.deepEqual(client.getQueryData(['library']), [{ id: 1, media_id: 9 }, { id: 3, media_id: 10, progress: 4 }, { id: 4, media_id: 11 }]);
   assert.deepEqual(client.getQueryData(['media-trackings', 10]), [{ id: 3 }]);
-  assert.equal(client.getQueryData(['library', 1]), undefined);
-  assert.equal(client.getQueryData(['library', 2]), undefined);
-  assert.deepEqual(client.getQueryData(['library', 3]), { id: 3 });
+  assert.equal(client.getQueryState(['library']).isInvalidated, false);
+  // A new work's rows join the end.
+  await applyTrackingChange(client, { media_id: 12, entry_id: 5, trackings: [{ id: 5 }], library: [{ id: 5, media_id: 12 }], synced_season_count: 0 });
+  assert.deepEqual(client.getQueryData(['library']).map((row) => row.id), [1, 3, 4, 5]);
   client.clear();
 });
 
-test('a saved tracking refreshes active list, detail and statistics from the server', async (t) => {
+test('a work change replaces the work and its library rows', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['library'], [{ id: 1, media_id: 10, poster_url: 'old' }]);
+  await applyItemChange(client, { item: { id: 10, title: 'Work' }, library: [{ id: 1, media_id: 10, poster_url: 'new' }] });
+  assert.deepEqual(client.getQueryData(['media-item', 10]), { id: 10, title: 'Work' });
+  assert.deepEqual(client.getQueryData(['library']), [{ id: 1, media_id: 10, poster_url: 'new' }]);
+  client.clear();
+});
+
+test('a change without records refreshes the active list, records and statistics from the server', async (t) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   t.after(() => client.clear());
   let serverProgress = 1;
   const projections = [
     { key: ['library'], read: () => [{ id: 1, progress: serverProgress }] },
-    { key: ['library', 1], read: () => ({ id: 1, progress: serverProgress }) },
+    { key: ['media-trackings', 10], read: () => [{ id: 1, progress: serverProgress }] },
     { key: ['stats-activity'], read: () => ({ total: serverProgress }) },
     { key: ['timeline'], read: () => [{ progress: serverProgress }] },
     { key: ['mediaList', 5], read: () => ({ items: [{ progress: serverProgress }] }) },

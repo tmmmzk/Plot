@@ -3,6 +3,9 @@ from typing import Any, Literal
 
 from ninja import Schema
 
+# A field named `date` would shadow the type inside its schema.
+CalendarDate = date
+
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Runtime
 from apps.providers.publication_types import PublicationDate, ReleaseCode
@@ -90,54 +93,107 @@ class SeasonTrackingScopeOut(Schema):
     playthrough: int
 
 
-class LibraryItemOut(Schema):
-    classification: LibraryClassificationOut
-    tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
+class ItemSourceOut(Schema):
+    provider: str
+    id: str
+    url: str
+    # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
+    supports_refresh: bool
+
+
+class PosterImageOut(Schema):
+    url: str
+    default_url: str
+    custom: bool
+
+
+class ImageFocusOut(Schema):
+    x: float
+    y: float
+
+
+class BackdropImageOut(Schema):
+    url: str
+    default_url: str
+    custom: bool
+    focus: ImageFocusOut
+
+
+class ItemImagesOut(Schema):
+    # The user's image when there is one, else the provider's; "" for none.
+    poster: PosterImageOut
+    backdrop: BackdropImageOut
+    point_color: str
+
+
+class MediaItemOut(Schema):
+    """A work in the user's library: its facts and what the user set for it, but no records."""
     id: int
-    media_id: int
     slug: str
+    media_type: str
     title: str
     original_title: str | None
-    media_type: str
-    status: str
-    progress: float
-    total: int | None
-    score: float | None
+    release_year: int | None
+    source: ItemSourceOut
+    classification: LibraryClassificationOut
+    images: ItemImagesOut
+    progress_unit: str
+    next_release: NextReleaseOut | None
+    catalog: CatalogOut
+    # True when this request fetched the provider's details again, so records and structure fetched
+    # alongside may predate them.
+    refreshed: bool = False
+
+
+class SeasonInfoOut(Schema):
+    title: str
+    poster_url: str
+
+
+class RecordSummaryOut(Schema):
+    # The season record a TV series record shows.
+    entry_id: int
+    season_number: int
     playthrough: int
-    started_on: date | None
-    finished_on: date | None
-    started_on_unknown: bool
-    finished_on_unknown: bool
+
+
+class TrackingScopeOut(Schema):
+    kind: Literal["work", "season", "season_summary"]
+    playthrough: int
+    season_number: int | None
+    parent_id: int | None
+    season: SeasonInfoOut | None
+    summary: RecordSummaryOut | None
+
+
+class RecordProgressOut(Schema):
+    value: float
+    total: int | None
+    unit: str
+
+
+class RecordDateOut(Schema):
+    # Either a date, or unknown: true for one the user knows happened but not when.
+    date: CalendarDate | None = None
+    unknown: bool = False
+
+
+class RecordDatesOut(Schema):
+    # null when the user has not recorded the date.
+    started: RecordDateOut | None
+    finished: RecordDateOut | None
+
+
+class TrackingRecordOut(Schema):
+    id: int
+    scope: TrackingScopeOut
+    status: str
+    progress: RecordProgressOut
+    score: float | None
+    dates: RecordDatesOut
     notes: str
     created_at: datetime
     updated_at: datetime
-    release_year: int | None
-    poster_url: str
-    default_poster_url: str = ""
-    artwork_point_color: str = ""
-    external_url: str
-    provider: str
-    provider_id: str
-    # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
-    supports_details: bool
-    parent_entry_id: int | None
-    season_number: int | None
-    season_title: str
-    season_poster_url: str
-    has_custom_poster: bool = False
-    has_custom_backdrop: bool = False
-    backdrop_focus_x: float = 0.5
-    backdrop_focus_y: float = 0.5
-    # The user's backdrop, else the provider's through the image proxy; "" for none.
-    backdrop_url: str
-    default_backdrop_url: str = ""
-    # Summary values the library list also reads, so a detail can stand in for its summary; the facts are in catalog.
-    duration_minutes: int | None
-    release_status: ReleaseCode | None
-    catalog: CatalogOut
-    next_release: NextReleaseOut | None
-    progress_unit: str
-    synced_season_count: int = 0
 
 
 class LibrarySummaryOut(Schema):
@@ -380,8 +436,25 @@ class DeleteResponseOut(Schema):
     ok: bool
 
 
-class LibraryDeleteOut(DeleteResponseOut):
-    deleted_entry_ids: list[int]
+class TrackingChangeOut(Schema):
+    """After a record changes: every record of that work and their library summaries, so the caller
+    replaces both without fetching the library again. TV seasons move their series and siblings."""
+    media_id: int
+    # The record the request created or changed; null after a deletion.
+    entry_id: int | None
+    trackings: list[TrackingRecordOut]
+    library: list[LibrarySummaryOut]
+    synced_season_count: int = 0
+
+
+class ItemChangeOut(Schema):
+    """After the user changes a work (images, category, refresh): the work and its library summaries."""
+    item: MediaItemOut
+    library: list[LibrarySummaryOut]
+
+
+class AddLibraryOut(TrackingChangeOut):
+    item: MediaItemOut
 
 
 class ReleaseEventOut(Schema):

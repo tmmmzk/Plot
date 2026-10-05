@@ -3,7 +3,7 @@ import { works } from "./data";
 
 test("watching an episode updates the TV series and home screens that were already loaded", async ({ page, api }) => {
   await api.keepPlaythroughs(works.seasons, 1);
-  const season = await api.resetEntry(await api.entry(works.seasons, { season: 1 }), { status: "in_progress", progress: 3 });
+  const season = await api.resetEntry(await api.entry(works.seasons, { season: 1 }), { status: "in_progress", progress: { value: 3 } });
   expect(season.progress).toBe(3);
 
   // Load the home and TV series screens first so their data is cached when the episode is recorded.

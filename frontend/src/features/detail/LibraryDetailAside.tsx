@@ -3,9 +3,9 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { FactsSkeleton, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { providerNames } from "../../lib/mediaDefinitions";
-import { getDetailRows } from "./detailMetadata";
+import { getDetailRows, type DetailRowsSource } from "./detailMetadata";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
-import type { LibraryItem } from "../../types/library";
+import type { MediaItem } from "../../types/library";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
 
@@ -33,17 +33,18 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
 }
 
 export function LibraryDetailAside({
+  facts,
   item,
   loading,
-  metadata,
   preferences
 }: {
-  item: LibraryItem;
+  facts: DetailRowsSource;
+  item: MediaItem;
   loading: boolean;
-  metadata: LibraryItem;
   preferences: UserPreferences;
 }) {
-  const detailRows = getDetailRows(metadata, { includeAverageScore: false });
+  const detailRows = getDetailRows(facts, { includeAverageScore: false });
+  const provider = item.source.provider;
 
   return (
     <div className="detailAside">
@@ -63,13 +64,13 @@ export function LibraryDetailAside({
             <div>
               <dt>공급자</dt>
               <dd>
-                {item.external_url ? (
-                  <a href={item.external_url} rel="noreferrer" target="_blank">
-                    {providerNames[item.provider] ?? item.provider}
+                {item.source.url ? (
+                  <a href={item.source.url} rel="noreferrer" target="_blank">
+                    {providerNames[provider] ?? provider}
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                   </a>
                 ) : (
-                  (providerNames[item.provider] ?? item.provider)
+                  (providerNames[provider] ?? provider)
                 )}
               </dd>
             </div>

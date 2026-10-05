@@ -16,9 +16,9 @@ class TrackingDeletionTests(TestCase):
                 season = TrackingEntry.objects.create(user=user, media=media, parent_entry=parent, season_number=1)
                 watch = EpisodeWatch.objects.create(entry=season, episode_number=1, watched_at_unknown=True)
                 ids = {parent.id, season.id}
-                response = self.client.delete(f"/api/media/library/{season.id if delete_season else parent.id}")
+                response = self.client.delete(f"/api/media/trackings/{season.id if delete_season else parent.id}")
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(set(response.json()["deleted_entry_ids"]), ids)
+                self.assertEqual([record["id"] for record in response.json()["trackings"]], [other.id])
                 self.assertFalse(TrackingEntry.objects.filter(id__in=ids).exists())
                 self.assertFalse(EpisodeWatch.objects.filter(id=watch.id).exists())
                 self.assertTrue(TrackingEntry.objects.filter(id=other.id).exists())

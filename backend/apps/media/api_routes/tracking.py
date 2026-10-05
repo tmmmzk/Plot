@@ -11,20 +11,19 @@ from apps.media.api_schemas import (
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
     EpisodeWatchPatchIn,
-    LibraryDeleteOut,
-    LibraryItemOut,
+    TrackingChangeOut,
     TrackingEventOut,
+    TrackingRecordOut,
 )
-from apps.media.artwork_service import user_artwork_map
 from apps.media.locking import lock_episode_watch, lock_tracking_entry
 from apps.media.models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import (
-    entry_payload,
     episode_watch_payload,
+    tracking_change_payload,
     tracking_event_payload,
+    tracking_records_payload,
 )
 from apps.media.tracking import (
-    create_tracking_entry,
     ensure_episode_season_entry,
     load_tv_season_groups,
     normalize_watched_at,
@@ -32,47 +31,45 @@ from apps.media.tracking import (
 )
 from apps.media.tracking_schemas import (
     ProgressAdjustmentIn,
-    TrackingEntryCreateIn,
-    TrackingEntryPatchIn,
+    TrackingCreateIn,
+    TrackingPatchIn,
+    create_input,
+    patch_input,
 )
-from apps.media.tracking_totals import sync_entry_total
+from apps.media.tracking_totals import sync_entry_total, sync_item_totals
 
 from . import router
-from apps.media.tracking_contract import season_scope_map
 
 
-@router.post("/library/{entry_id}/trackings", response=LibraryItemOut, auth=catalog_auth)
-def create_library_tracking(request, entry_id: int, payload: TrackingEntryCreateIn):
-    entry = tracking.create_library_tracking(request.user, entry_id, payload)
+@router.post("/trackings/{entry_id}/playthroughs", response=TrackingChangeOut, auth=catalog_auth)
+def create_playthrough(request, entry_id: int, payload: TrackingCreateIn):
+    """Another playthrough after this record; a TV season record starts a new series playthrough."""
+    entry = tracking.create_library_tracking(request.user, entry_id, create_input(payload))
     sync_entry_total(entry)
-    return entry_payload(entry)
+    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
-@router.post("/library/{entry_id}/seasons/{season_number}/trackings", response=LibraryItemOut, auth=catalog_auth)
-def create_tv_season_tracking(request, entry_id: int, season_number: int, payload: TrackingEntryCreateIn):
-    entry = tracking.create_tv_season_tracking(request.user, entry_id, season_number, payload)
-    return entry_payload(entry)
+@router.post("/trackings/{entry_id}/seasons/{season_number}", response=TrackingChangeOut, auth=catalog_auth)
+def create_season_tracking(request, entry_id: int, season_number: int, payload: TrackingCreateIn):
+    """A season record under this TV series record."""
+    entry = tracking.create_tv_season_tracking(request.user, entry_id, season_number, create_input(payload))
+    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
 @router.get(
-    "/library/{entry_id}/seasons/{season_number}/episode-watches",
+    "/items/{media_id}/seasons/{season_number}/episode-watches",
     response=list[EpisodeWatchOut],
     auth=django_auth,
 )
-def episode_watches(request, entry_id: int, season_number: int):
-    parent = get_object_or_404(
-        TrackingEntry,
-        id=entry_id,
-        user=request.user,
-        season_number__isnull=True,
-        media__media_type=MediaItem.MediaType.TV,
-    )
+def episode_watches(request, media_id: int, season_number: int):
+    """Every playthrough's watches of one season; they belong to the work, not to one series record."""
+    get_object_or_404(MediaItem, id=media_id, media_type=MediaItem.MediaType.TV)
     if season_number < 1:
         raise HttpError(400, "Invalid season number")
     watches = (
         EpisodeWatch.objects.filter(
             entry__user=request.user,
-            entry__media=parent.media,
+            entry__media_id=media_id,
             entry__season_number=season_number,
         )
         .select_related("entry")
@@ -154,37 +151,12 @@ def delete_episode_watch(request, watch_id: int):
     return {"ok": True}
 
 
-@router.post("/items/{media_id}/trackings", response=LibraryItemOut, auth=catalog_auth)
-@transaction.atomic
-def create_media_tracking(request, media_id: int, payload: TrackingEntryCreateIn):
-    media = get_object_or_404(MediaItem.objects.select_for_update(), id=media_id)
-    if media.media_type == MediaItem.MediaType.TV:
-        raise HttpError(400, "TV 시청 기록은 시즌을 선택해서 추가해 주세요")
-    entry = create_tracking_entry(request.user, media, payload)
-    sync_entry_total(entry)
-    return entry_payload(entry)
-
-
-@router.get("/items/{media_id}/trackings", response=list[LibraryItemOut], auth=catalog_auth)
+@router.get("/items/{media_id}/trackings", response=list[TrackingRecordOut], auth=catalog_auth)
 def media_trackings(request, media_id: int):
     get_object_or_404(MediaItem, id=media_id)
-    entries = list(
-        TrackingEntry.objects.filter(user=request.user, media_id=media_id)
-        .select_related("media")
-        .order_by("playthrough", "id")
-    )
-    artwork = user_artwork_map(request.user.id, [media_id]).get(media_id)
-    seasons = season_scope_map(entries)
-    return [entry_payload(entry, artwork, seasons=seasons) for entry in entries]
-
-
-@router.get("/library/{entry_id}/events", response=list[TrackingEventOut], auth=django_auth)
-def library_events(request, entry_id: int, limit: int = 100):
-    entry = get_object_or_404(TrackingEntry, id=entry_id, user=request.user)
-    if limit < 1 or limit > 200:
-        raise HttpError(400, "Limit must be between 1 and 200")
-    events = TrackingEvent.objects.filter(entry=entry).select_related("entry")[:limit]
-    return [tracking_event_payload(event) for event in events]
+    # The work is fetched alongside, so either request may be the first to fill a total.
+    sync_item_totals(request.user, media_id)
+    return tracking_records_payload(request.user, media_id)
 
 
 @router.get("/items/{media_id}/events", response=list[TrackingEventOut], auth=django_auth)
@@ -210,18 +182,20 @@ def delete_tracking_event(request, event_id: int):
     return {"ok": True}
 
 
-@router.post("/library/{entry_id}/progress", response=LibraryItemOut, auth=catalog_auth)
-def adjust_library_progress(request, entry_id: int, payload: ProgressAdjustmentIn):
+@router.post("/trackings/{entry_id}/progress", response=TrackingChangeOut, auth=catalog_auth)
+def adjust_tracking_progress(request, entry_id: int, payload: ProgressAdjustmentIn):
     entry = tracking.adjust_library_progress(request.user, entry_id, payload)
-    return entry_payload(entry)
+    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
-@router.patch("/library/{entry_id}", response=LibraryItemOut, auth=catalog_auth)
-def update_library_item(request, entry_id: int, payload: TrackingEntryPatchIn):
-    entry, synced_count = tracking.update_library_item(request.user, entry_id, payload)
-    return {**entry_payload(entry), "synced_season_count": synced_count}
+@router.patch("/trackings/{entry_id}", response=TrackingChangeOut, auth=catalog_auth)
+def update_tracking(request, entry_id: int, payload: TrackingPatchIn):
+    entry, synced_count = tracking.update_library_item(request.user, entry_id, patch_input(payload))
+    return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id, synced_season_count=synced_count)
 
 
-@router.delete("/library/{entry_id}", response=LibraryDeleteOut, auth=django_auth)
-def delete_library_item(request, entry_id: int):
-    return {"ok": True, "deleted_entry_ids": tracking.delete_library_item(request.user, entry_id)}
+@router.delete("/trackings/{entry_id}", response=TrackingChangeOut, auth=catalog_auth)
+def delete_tracking(request, entry_id: int):
+    media_id = get_object_or_404(TrackingEntry, id=entry_id, user=request.user).media_id
+    tracking.delete_library_item(request.user, entry_id)
+    return tracking_change_payload(request.user, media_id)

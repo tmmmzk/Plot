@@ -24,7 +24,6 @@ from .locking import lock_tracking_entry
 from .models import EpisodeWatch, MediaItem, TrackingEntry, TrackingEvent
 from .structures import get_or_refresh_structure, stored_structure_snapshot
 from .tracking_schemas import (
-    AddLibraryItemIn,
     ProgressAdjustmentIn,
     TrackingEntryCreateIn,
     TrackingEntryPatchIn,
@@ -261,7 +260,7 @@ def reconcile_episode_watches_with_progress(
 def create_tracking_entry(
     user,
     media: MediaItem,
-    payload: TrackingEntryCreateIn | AddLibraryItemIn,
+    payload: TrackingEntryCreateIn,
     *,
     parent_entry: TrackingEntry | None = None,
     season_number: int | None = None,
@@ -631,7 +630,7 @@ def apply_parent_tv_completion(
 
 def create_initial_tv_season(
     parent: TrackingEntry,
-    payload: AddLibraryItemIn,
+    payload: TrackingEntryCreateIn,
     groups: list[dict[str, Any]] | None = None,
 ) -> None:
     if parent.media.media_type != MediaItem.MediaType.TV:
@@ -862,12 +861,6 @@ def _update_library_item(
             entry = attached_season
     before = tracking_snapshot(entry)
     payload_data = payload.dict(exclude_unset=True)
-    if "library_category_override" in payload_data:
-        category = payload_data["library_category_override"] or ""
-        # Category belongs to this user's title, including all seasons/playthroughs.
-        TrackingEntry.objects.filter(user=user, media=entry.media).update(library_category=category)
-        entry.library_category = category
-        requested_entry.library_category = category
     for field in ("progress", "started_on_unknown", "finished_on_unknown", "notes"):
         if field in payload_data and payload_data[field] is None:
             raise HttpError(400, f"{field} cannot be null")

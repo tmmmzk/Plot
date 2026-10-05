@@ -129,15 +129,13 @@ export function AppScreens({
       )}
       {screen.kind === "detail" && detailEntry && (
         <DetailScreen
-          key={detailEntry.id}
-          entryId={detailEntry.id}
+          key={detailEntry.media_id}
+          mediaId={detailEntry.media_id}
           initialSeason={screen.season}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
           onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(detailEntry), season }, false, { preserveScroll })}
-          onEntryChanged={(nextEntry) => nextEntry === null
-            ? navigate({ kind: "home" }, true)
-            : navigate(detailScreenForItem(nextEntry), true)}
+          onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
       {screen.kind === "detail" && !detailEntry && libraryLoading && <DetailSkeleton />}
@@ -153,14 +151,12 @@ export function AppScreens({
       )}
       {screen.kind === "catalog" && catalogEntry && (
         <DetailScreen
-          entryId={catalogEntry.id}
+          mediaId={catalogEntry.media_id}
           initialSeason={screen.season}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
           onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(catalogEntry), season }, false, { preserveScroll })}
-          onEntryChanged={(nextEntry) => nextEntry === null
-            ? navigate({ kind: "home" }, true)
-            : navigate(detailScreenForItem(nextEntry), true)}
+          onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
       {screen.kind === "calendar" && (

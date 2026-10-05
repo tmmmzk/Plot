@@ -5,6 +5,7 @@ from .api_routes import (  # noqa: F401 -- register endpoint decorators
     calendar,
     catalog,
     discover,
+    items,
     library,
     lists,
     release_schedules,

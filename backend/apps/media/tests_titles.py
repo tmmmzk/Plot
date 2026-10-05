@@ -98,7 +98,7 @@ class TitlePersistenceTests(TestCase):
                 with patch("apps.media.library_service.fetch_provider_detail", return_value=raw), patch("apps.media.api_routes.library.fetch_structure", return_value={"groups": []}):
                     response = self.add(payload)
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(response.json()["original_title"], case["original_title"])
+                self.assertEqual(response.json()["item"]["original_title"], case["original_title"])
                 media = MediaItem.objects.get(pk=response.json()["media_id"])
                 self.assertEqual(media.original_title, case["original_title"] or "")
                 self.assertEqual(media.metadata["display_subtitle"], case["subtitle"])
@@ -109,7 +109,7 @@ class TitlePersistenceTests(TestCase):
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("offline")):
             response = self.add(payload)
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertIsNone(response.json()["original_title"])
+        self.assertIsNone(response.json()["item"]["original_title"])
         media = MediaItem.objects.get(pk=response.json()["media_id"])
         self.assertTrue(media.metadata["original_title_pending"])
         self.assertEqual((media.title, media.primary_provider_id), ("Seed", "20"))

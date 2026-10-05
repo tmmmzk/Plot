@@ -21,6 +21,10 @@ def creator_names(payload):
     return [person["person"]["name"] for person in payload["catalog"]["contributors"]["people"]["items"] if is_creative(person)]
 
 
+def changed_record(data: dict) -> dict:
+    return next(record for record in data["trackings"] if record["id"] == data["entry_id"])
+
+
 class ClassificationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="classification")
@@ -35,15 +39,15 @@ class ClassificationTests(TestCase):
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 207}):
             response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        item = response.json()
-        self.assertEqual((item["media_type"], item["classification"]["effective"], item["progress_unit"], item["total"]),
+        item = response.json()["item"]
+        self.assertEqual((item["media_type"], item["classification"]["effective"], item["progress_unit"], changed_record(response.json())["progress"]["total"]),
                          ("book", "manga", "page", 207))
-        media = MediaItem.objects.get(pk=item["media_id"])
+        media = MediaItem.objects.get(pk=item["id"])
         TrackingEntry.objects.create(user=self.other, media=media)
-        response = self.client.patch(f'/api/media/library/{item["id"]}', json.dumps({"library_category_override": "book"}), content_type="application/json")
+        response = self.client.patch(f'/api/media/items/{item["id"]}', json.dumps({"library_category_override": "book"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["classification"]["effective"], "book")
-        self.assertEqual(response.json()["total"], 207)
+        self.assertEqual(response.json()["item"]["classification"]["effective"], "book")
+        self.assertEqual([(summary["classification"]["effective"], summary["total"]) for summary in response.json()["library"]], [("book", 207)])
         self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
         self.client.force_login(self.other)
         self.assertEqual(self.client.get("/api/media/library").json()[0]["classification"]["effective"], "manga")
@@ -53,17 +57,17 @@ class ClassificationTests(TestCase):
         # The category comes from the server's details, not from the client.
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 180}):
             added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
-        self.assertEqual(added["classification"]["effective"], "manga")
-        self.assertIsNone(added["classification"]["override"])
-        # A save that leaves the category out, as the record form does when it was not changed.
-        response = self.client.patch(f'/api/media/library/{added["id"]}', json.dumps({"score": 8}), content_type="application/json")
+        self.assertEqual(added["item"]["classification"]["effective"], "manga")
+        self.assertIsNone(added["item"]["classification"]["override"])
+        # Saving a record leaves the category alone; it is the work's, not the record's.
+        response = self.client.patch(f'/api/media/trackings/{added["entry_id"]}', json.dumps({"score": 8, "library_category_override": "book"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(TrackingEntry.objects.get(pk=added["id"]).library_category, "")
+        self.assertEqual(TrackingEntry.objects.get(pk=added["entry_id"]).library_category, "")
 
-        media = MediaItem.objects.get(pk=added["media_id"])
+        media = MediaItem.objects.get(pk=added["item"]["id"])
         media.metadata = {**media.metadata, "raw": {"pages": 180}}
         media.save()
-        self.assertEqual(self.client.get(f'/api/media/library/{added["id"]}').json()["classification"]["effective"], "book")
+        self.assertEqual(self.client.get(f'/api/media/items/{media.id}').json()["classification"]["effective"], "book")
 
     def test_adding_can_explicitly_follow_automatic_or_pin_the_same_category(self):
         def add(provider_id, raw, category):
@@ -72,8 +76,7 @@ class ClassificationTests(TestCase):
             with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
                 response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
-            item = response.json()
-            return item, TrackingEntry.objects.get(pk=item["id"]).library_category
+            return response.json()["item"], TrackingEntry.objects.get(pk=response.json()["entry_id"]).library_category
 
         item, stored = add("70101", {"goodsType": "만화"}, None)
         self.assertEqual((item["classification"]["effective"], stored), ("manga", ""))
@@ -92,7 +95,7 @@ class ClassificationTests(TestCase):
                    "library_category_override": None}
         response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["classification"]["effective"], "book")
+        self.assertEqual(response.json()["item"]["classification"]["effective"], "book")
         self.assertEqual(
             list(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), ["", ""],
         )
@@ -107,9 +110,9 @@ class ClassificationTests(TestCase):
         # The new search result said manga, so the dialog showed manga; the server keeps the stored metadata.
         payload = {"provider_key": "yes24", "provider_id": "70201", "media_type": "book", "title": "이미 있는 책",
                    "library_category_override": "manga"}
-        item = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
-        self.assertEqual(item["classification"]["effective"], "manga")
-        self.assertEqual(TrackingEntry.objects.get(pk=item["id"]).library_category, "manga")
+        added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        self.assertEqual(added["item"]["classification"]["effective"], "manga")
+        self.assertEqual(TrackingEntry.objects.get(pk=added["entry_id"]).library_category, "manga")
 
     def test_tmdb_animation_still_uses_tv_and_episode_progress(self):
         media = MediaItem.objects.create(media_type="tv", title="애니", primary_provider="tmdb", primary_provider_id="1429",
@@ -123,10 +126,10 @@ class ClassificationTests(TestCase):
                                          metadata={"raw": {"goodsType": "만화", "pages": 207}})
         entry = TrackingEntry.objects.create(user=self.user, media=media, total=207, progress=35)
         for category in ["manga", "book", "manga", "book", "manga"]:
-            response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps({"library_category_override": category}), content_type="application/json")
+            response = self.client.patch(f"/api/media/items/{media.id}", json.dumps({"library_category_override": category}), content_type="application/json")
             self.assertEqual(response.status_code, 200)
-            item = response.json()
-            self.assertEqual((item["classification"]["effective"], item["provider_id"], item["progress_unit"], item["total"]),
+            item, summary = response.json()["item"], response.json()["library"][0]
+            self.assertEqual((item["classification"]["effective"], item["source"]["id"], item["progress_unit"], summary["total"]),
                              (category, "64408", "page", 207))
             entry.refresh_from_db()
             self.assertEqual(entry.progress, 35)
@@ -139,7 +142,7 @@ class ClassificationTests(TestCase):
         entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
         for error in [httpx.ReadTimeout("timeout"), ValueError("invalid JSON")]:
             fetch_detail.side_effect = error
-            response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+            response = self.client.post(f"/api/media/items/{media.id}/refresh")
             self.assertEqual(response.status_code, 502)
             media.refresh_from_db()
             entry.refresh_from_db()
@@ -182,7 +185,7 @@ class ClassificationTests(TestCase):
     def test_invalid_category_and_export_roundtrip_field(self):
         media = MediaItem.objects.create(media_type="book", title="책")
         entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga")
-        response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps({"library_category_override": "invalid"}), content_type="application/json")
+        response = self.client.patch(f"/api/media/items/{media.id}", json.dumps({"library_category_override": "invalid"}), content_type="application/json")
         self.assertEqual(response.status_code, 422)
         exported = self.client.get("/api/auth/data/export").json()
         self.assertIn('"library_category": "manga"', json.dumps(exported))
@@ -192,7 +195,7 @@ class ClassificationTests(TestCase):
         parent = TrackingEntry.objects.create(user=self.user, media=media)
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=1)
         other = TrackingEntry.objects.create(user=self.other, media=media)
-        response = self.client.patch(f"/api/media/library/{parent.id}", json.dumps({"library_category_override": "anime"}), content_type="application/json")
+        response = self.client.patch(f"/api/media/items/{media.id}", json.dumps({"library_category_override": "anime"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         parent.refresh_from_db()
         season.refresh_from_db()
@@ -211,7 +214,7 @@ class ClassificationTests(TestCase):
         self.assertEqual(media.metadata["raw"]["_edition"]["key"], "/books/OL1M")
         self.assertIsNone(normalize_metadata("yes24", "book", {"pages": 0})["page_count"])
 
-    @patch("apps.media.api_routes.library.fetch_structure", return_value={})
+    @patch("apps.media.api_routes.items.fetch_structure", return_value={})
     @patch("apps.providers.search.fetch_provider_detail")
     def test_isbn_refresh_preserves_identity_category_and_custom_total(self, fetch_detail, refresh_structure):
         for provider, identifier, detail in [
@@ -222,16 +225,16 @@ class ClassificationTests(TestCase):
                 media = MediaItem.objects.create(media_type="book", title="책", primary_provider=provider, primary_provider_id=identifier)
                 entry = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", total=300, progress=12)
                 fetch_detail.return_value = detail
-                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                response = self.client.post(f"/api/media/items/{media.id}/refresh")
                 self.assertEqual(response.status_code, 200, response.content)
-                item = response.json()
-                self.assertEqual((item["provider_id"], item["classification"]["effective"], item["total"], item["progress_unit"]),
+                item = response.json()["item"]
+                self.assertEqual((item["source"]["id"], item["classification"]["effective"], response.json()["library"][0]["total"], item["progress_unit"]),
                                  (identifier, "manga", 300, "page"))
                 self.assertEqual(item["catalog"]["publication"]["edition"]["isbns"], ["9788936434595"])
                 entry.refresh_from_db()
                 self.assertEqual(entry.progress, 12)
 
-    @patch("apps.media.api_routes.library.fetch_structure", return_value={})
+    @patch("apps.media.api_routes.items.fetch_structure", return_value={})
     @patch("apps.providers.search.fetch_provider_detail")
     def test_national_library_refresh_cleans_author_credits(self, fetch_detail, refresh_structure):
         media = MediaItem.objects.create(media_type="book", title="책", primary_provider="national-library-korea",
@@ -245,10 +248,10 @@ class ClassificationTests(TestCase):
         ]:
             with self.subTest(detail=detail):
                 fetch_detail.return_value = detail
-                response = self.client.post(f"/api/media/library/{entry.id}/refresh")
+                response = self.client.post(f"/api/media/items/{media.id}/refresh")
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertIsNone(response.json()["original_title"])
-                self.assertEqual(creator_names(response.json()), [expected] if expected else [])
+                self.assertIsNone(response.json()["item"]["original_title"])
+                self.assertEqual(creator_names(response.json()["item"]), [expected] if expected else [])
                 media.refresh_from_db()
                 self.assertEqual(media.original_title, "")
                 self.assertEqual(media.metadata["legacy"]["original_title"], "기존 저자")

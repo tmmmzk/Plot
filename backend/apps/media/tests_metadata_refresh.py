@@ -4,7 +4,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Event
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -15,7 +14,7 @@ from django.utils import timezone
 from apps.providers.models import ProviderConfig
 
 from . import metadata
-from .api_routes.library import _refresh_library_item
+from .api_routes.items import refresh_item
 from .models import MediaItem, TrackingEntry
 from .tracking import adjust_library_progress
 from .tracking_schemas import ProgressAdjustmentIn
@@ -42,10 +41,10 @@ class MetadataRefreshTests(TestCase):
         title_source = {"original_name": None} if entry.media.media_type == "tv" else {"title": {"native": None}}
         detail = {**title_source, **detail}
         with patch("apps.providers.search.fetch_provider_detail", return_value=detail), patch(
-            "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
+            "apps.media.api_routes.items.fetch_structure", return_value={"groups": []},
         ):
             if mode == "manual":
-                return _refresh_library_item(SimpleNamespace(user=self.user), entry.pk)
+                return refresh_item(self.user, entry.media_id)
             if mode == "worker":
                 metadata.refresh_due_media_details(limit=20)
             else:
@@ -138,9 +137,9 @@ class MetadataRefreshTests(TestCase):
             return {"episodes": 24, "title": {"native": None}}
 
         with patch("apps.providers.search.fetch_provider_detail", side_effect=fail_meanwhile), patch(
-            "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
+            "apps.media.api_routes.items.fetch_structure", return_value={"groups": []},
         ):
-            refreshed = _refresh_library_item(SimpleNamespace(user=self.user), entry.pk)
+            refreshed = refresh_item(self.user, entry.media_id)
         self.assertEqual(refreshed.total, 24)
         media.refresh_from_db()
         self.assertNotIn("detail_refresh_failed_at", media.metadata)

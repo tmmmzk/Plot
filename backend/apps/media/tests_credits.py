@@ -21,7 +21,7 @@ from apps.media.credits import credits_payload, migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
-from apps.media.serializers import entry_payload
+from apps.media.serializers import item_payload
 from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
@@ -133,7 +133,7 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(result["availability"], "available")
         self.assertEqual(result["coverage"], "complete")
         self.assertEqual(result["items"], [])
-        self.assertEqual(entry_payload(self.entry)["catalog"]["credits"]["performances"]["items"], [])
+        self.assertEqual(item_payload(self.entry)["catalog"]["credits"]["performances"]["items"], [])
 
     def test_refresh_replaces_partial_anilist_lists_as_a_pair(self):
         media = MediaItem.objects.create(title="Anime", primary_provider="anilist", primary_provider_id="200", media_type="anime", metadata=set_credits({"raw": FIXTURE["raw"]}, provider_credits("anilist", "anime", FIXTURE["raw"])))
@@ -163,29 +163,29 @@ class CreditsPersistenceTests(TestCase):
 
     def test_serialization_reads_stored_contract_without_reinterpreting_raw(self):
         with patch("apps.providers.credits.provider_credits", side_effect=AssertionError("No raw parser on reads")):
-            payload = entry_payload(self.entry)
+            payload = item_payload(self.entry)
         self.assertNotIn("characters", payload)
         self.assertEqual(len(payload["catalog"]["credits"]["performances"]["items"]), 28)
 
-    def test_detail_and_mutation_apis_return_the_same_complete_credits(self):
+    def test_the_work_carries_complete_credits_and_a_record_change_does_not_send_them_again(self):
         with patch("apps.media.artwork_service.ensure_entry_artwork_point_color", return_value=None):
-            detail = self.client.get(f"/api/media/library/{self.entry.pk}")
+            detail = self.client.get(f"/api/media/items/{self.media.pk}")
         self.assertEqual(detail.status_code, 200, detail.content)
-        changed = self.client.patch(f"/api/media/library/{self.entry.pk}", data=json.dumps({"score": 7}), content_type="application/json")
+        self.assertEqual(len(detail.json()["catalog"]["credits"]["performances"]["items"]), 28)
+        changed = self.client.patch(f"/api/media/trackings/{self.entry.pk}", data=json.dumps({"score": 7}), content_type="application/json")
         self.assertEqual(changed.status_code, 200, changed.content)
-        self.assertEqual(changed.json()["catalog"], detail.json()["catalog"])
-        self.assertEqual(len(changed.json()["catalog"]["credits"]["performances"]["items"]), 28)
+        self.assertNotIn("catalog", json.dumps(changed.json()))
 
     def test_old_open_tab_gets_refresh_notice_before_any_write_or_fetch(self):
         bare = BareClient()
         bare.force_login(self.user)
         with patch("apps.providers.search.fetch_provider_detail") as fetch:
             for version in ("", "old"):
-                for method in ("get", "patch"):
+                for method, path in (("get", f"/api/media/items/{self.media.pk}"), ("patch", f"/api/media/trackings/{self.entry.pk}")):
                     options = {"HTTP_X_PLOT_CATALOG_CONTRACT": version}
                     if method == "patch":
                         options.update(data=json.dumps({"score": 10}), content_type="application/json")
-                    response = getattr(bare, method)(f"/api/media/library/{self.entry.pk}", **options)
+                    response = getattr(bare, method)(path, **options)
                     self.assertEqual(response.status_code, 409)
                     self.assertEqual(response.json()["code"], "contract_mismatch")
             fetch.assert_not_called()
@@ -203,7 +203,7 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(response.json()["code"], "contract_mismatch")
 
     def test_cross_origin_clients_may_send_the_contract_header(self):
-        response = BareClient().options("/api/media/library/1", HTTP_ORIGIN="http://localhost:5173", HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-plot-catalog-contract")
+        response = BareClient().options("/api/media/items/1", HTTP_ORIGIN="http://localhost:5173", HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-plot-catalog-contract")
         self.assertIn("x-plot-catalog-contract", response.headers["Access-Control-Allow-Headers"])
 
     def test_character_detail_rejects_unsupported_entity_kind_or_id_without_a_name_lookup(self):
@@ -219,7 +219,7 @@ class CreditsPersistenceTests(TestCase):
             response = self.client.post("/api/media/library", data=json.dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         fetch.assert_called_once_with("anilist", "300", "anime")
-        self.assertEqual(response.json()["catalog"]["credits"], FIXTURE["catalog"]["credits"])
+        self.assertEqual(response.json()["item"]["catalog"]["credits"], FIXTURE["catalog"]["credits"])
         media = MediaItem.objects.get(pk=response.json()["media_id"])
         self.assertEqual(media.metadata["raw"]["characters"], FIXTURE["raw"]["characters"])
 
@@ -227,8 +227,8 @@ class CreditsPersistenceTests(TestCase):
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("provider failure")):
             response = self.client.post("/api/media/library", data=json.dumps({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["catalog"]["credits"]["performances"]["availability"], "not_requested")
-        self.assertEqual(response.json()["catalog"]["credits"]["performances"]["items"], [])
+        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["availability"], "not_requested")
+        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["items"], [])
 
     def test_add_fetches_again_when_only_the_failed_fetch_placeholder_is_stored(self):
         MediaItem.objects.create(title="Placeholder", media_type="anime", primary_provider="anilist", primary_provider_id="302", metadata=set_credits({}, None))

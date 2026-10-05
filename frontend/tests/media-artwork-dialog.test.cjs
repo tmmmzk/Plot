@@ -43,18 +43,19 @@ test('작품 이미지 단계는 뒤로가기와 파일 교체 취소 때 적용
       artworkSelectionError: () => '',
       defaultArtworkFocus: { x: 0.5, y: 0.5 }
     },
-    '../../lib/trackingCache': { invalidateTrackingQueries: async () => {} },
+    '../../lib/trackingCache': { applyItemChange: async () => {} },
     '../../lib/orderedSave': ordered,
-    '../../lib/queryKeys': { queryKeys: { library: { detail: id => ['detail', id] } } }
+    '../../lib/queryKeys': { queryKeys: { library: { item: id => ['media-item', id] } } }
   });
   const original = { name: 'original.png' };
   const cropped = { name: 'cropped.webp' };
   const replacement = { name: 'replacement.png' };
   const item = {
-    id: 1, media_id: 2, poster_url: '/poster', backdrop_url: '/backdrop',
-    default_poster_url: '/default-poster', default_backdrop_url: '/default-backdrop',
-    has_custom_poster: false, has_custom_backdrop: false,
-    backdrop_focus_x: 0.5, backdrop_focus_y: 0.5
+    id: 2, images: {
+      poster: { url: '/poster', default_url: '/default-poster', custom: false },
+      backdrop: { url: '/backdrop', default_url: '/default-backdrop', custom: false, focus: { x: 0.5, y: 0.5 } },
+      point_color: ''
+    }
   };
   let renderer;
   await act(async () => { renderer = create(React.createElement(MediaArtworkDialog, { item, onClose() {} })); });
@@ -98,15 +99,16 @@ test('작품 이미지는 적용 전에 고른 파일과 옮긴 배경 위치도
     '../../components/feedback/Toast': { useToast: () => ({ showToast() {} }) },
     '../../components/ui': { ActionButton: 'button', Notice: 'notice' },
     '../../lib/artwork': loadSource('src/lib/artwork.ts'),
-    '../../lib/trackingCache': { invalidateTrackingQueries: async () => {} },
+    '../../lib/trackingCache': { applyItemChange: async () => {} },
     '../../lib/orderedSave': loadSource('src/lib/orderedSave.ts'),
-    '../../lib/queryKeys': { queryKeys: { library: { detail: id => ['detail', id] } } }
+    '../../lib/queryKeys': { queryKeys: { library: { item: id => ['media-item', id] } } }
   });
   const item = {
-    id: 1, media_id: 2, poster_url: '/poster', backdrop_url: '/backdrop',
-    default_poster_url: '/default-poster', default_backdrop_url: '/default-backdrop',
-    has_custom_poster: false, has_custom_backdrop: true,
-    backdrop_focus_x: 0.5, backdrop_focus_y: 0.5
+    id: 2, images: {
+      poster: { url: '/poster', default_url: '/default-poster', custom: false },
+      backdrop: { url: '/backdrop', default_url: '/default-backdrop', custom: true, focus: { x: 0.5, y: 0.5 } },
+      point_color: ''
+    }
   };
   let renderer;
   await act(async () => { renderer = create(React.createElement(MediaArtworkDialog, { item, onClose() {} })); });
