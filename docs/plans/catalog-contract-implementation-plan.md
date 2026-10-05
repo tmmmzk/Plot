@@ -1,6 +1,6 @@
 # 작품 데이터 계약 정리 구현 계획
 
-작성·개정일: 2026-10-05. 조사 시점 기능 코드 기준: `5dffd5a`. 상태: 1–3번은 v0.12.0, [4번 기록·회차·분류](tracking-classification-implementation-plan.md)는 v0.13.0, [5번](contributors-details-implementation-plan.md)은 v0.14.0으로 릴리즈했다. 6번은 PR #90으로 병합했고 7번과 함께 릴리즈한다. 다음은 7·8번이다.
+작성·개정일: 2026-10-05. 조사 시점 기능 코드 기준: `5dffd5a`. 상태: 1–3번은 v0.12.0, [4번 기록·회차·분류](tracking-classification-implementation-plan.md)는 v0.13.0, [5번](contributors-details-implementation-plan.md)은 v0.14.0, 6·7번은 v0.15.0으로 릴리즈·배포했다. 다음은 [8번](item-record-split-implementation-plan.md)이다.
 
 [API 필드 의미 조사](api-field-semantics-audit.md)에서 확인한 의미 혼용을 없애도록 필드와 타입을 재설계한다. 번호와 구현 순서는 [투두의 8개 묶음](../todo.md#작품-필드-정리)을 따른다. 각 묶음에서 변환·저장·API·화면·백업·기존 데이터 이행을 완성하고, 새 필드로 옮긴 영역은 옛 필드와 제공처별 우회 해석도 소비 경로에서 제거한다. 모든 제공처와 AF01–AF20을 한 번에 바꾸지 않는다. 구현 완료와 운영 배포 완료를 구분하며, 1–3번의 첫 릴리즈는 v0.12.0으로 완료했다.
 
@@ -72,7 +72,7 @@ python manage.py backfill_titles --dry-run --batch 200
 
 ## 식별자·관계·조회 가능 여부의 구현 상태
 
-2026-10-04에 투두 6번을 구현해 PR #90으로 병합했다. 릴리즈·배포는 아직이다. 새 저장 도메인·DB 컬럼은 만들지 않았고 제공처·원래 작품 유형·ID와 slug를 보존한다. 규칙은 [작품 식별 계약](../reference/provider-classification-implementation.md#작품-식별과-보관-분류)에 둔다.
+2026-10-04에 투두 6번을 구현해 PR #90으로 병합했고, 7번과 함께 v0.15.0으로 릴리즈·배포했다. 새 저장 도메인·DB 컬럼은 만들지 않았고 제공처·원래 작품 유형·ID와 slug를 보존한다. 규칙은 [작품 식별 계약](../reference/provider-classification-implementation.md#작품-식별과-보관-분류)에 둔다.
 
 - **백업 복원:** 제공처 ID가 있는 작품은 그 ID로만 찾고, slug로는 제공처 ID가 없는 작품끼리만 찾는다. 파일의 모든 작품을 먼저 기존 작품과 맞춘 뒤 새 작품을 만들고, 주소가 비어 있는 작품부터 원래 주소로 만든다. 주소가 이미 쓰여 새 주소를 받은 제공처 ID 없는 작품은 원래 주소를 `metadata.restored_from_slug`에 남겨 다시 복원할 때 같은 작품을 찾는다. 이전 복원이 다른 작품에 붙인 `MediaExternalId`는 원래 작품을 추가하거나 복원할 때 그 작품으로 되돌려 500을 막고, 이미 맞게 연결돼 있으면 쓰지 않는다. 이미 다른 작품에 붙은 기록은 어느 백업에서 왔는지 알 수 없어 옮기지 않는다.
 - **조회 가능 여부:** [identity.py](../../backend/apps/providers/identity.py)가 제공처와 ID 종류로 계산하고 저장하지 않는다. 백엔드 `DETAIL_PROVIDERS`와 프론트 `isRefreshableProvider`를 없앴다. 라이브러리 상세의 `supports_details`가 새로고침 버튼을 정하고, 조회할 수 없는 작품은 갱신 예정 시각이 없어 worker가 고르지 않으며 새로고침은 400이다. 제공처가 꺼져 있으면 새로고침 오류가 그 사유를 알린다. "ISBN이 책 한 권을 가리키는가" 판정은 Kakao·국립중앙도서관 어댑터와 같은 함수(`single_isbn`)를 쓴다. 요약 계산이 ID를 읽으므로 `primary_provider_id`도 요약 컬럼의 근거 필드다.
@@ -91,8 +91,8 @@ python manage.py backfill_titles --dry-run --batch 200
 | 3 | 작품·판본의 출판 정보 | PR #82·#83 병합·v0.12.0 릴리즈 완료 |
 | 4 | 기록·회차·분류·TV 부모/시즌 범위 | PR #84·#85 병합·v0.13.0 릴리즈 완료 |
 | 5 | 사람·회사 역할, 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈 완료. [계획](contributors-details-implementation-plan.md) |
-| 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, 7번과 함께 릴리즈. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, 6번과 함께 릴리즈. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
+| 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, v0.15.0 릴리즈·배포 완료. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
+| 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, v0.15.0 릴리즈·배포 완료. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
 | 8 | 작품·기록 응답 분리, 남은 모양 통일, 활동과 최종 대조 | 계획, 사전 조사 전. 8a·8b·8c로 나눔. [계획](item-record-split-implementation-plan.md) |
 | 별도 | 출판 외 `formatLooseDate` 오류 | 미착수. 작은 수정 PR의 테스트와 배포 |
 
