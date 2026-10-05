@@ -119,7 +119,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       <AppScreens
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
-        libraryLoading={libraryQuery.isLoading}
+        // A list fetched again after failing has no rows yet either, so it is still loading rather than missing the work.
+        libraryLoading={libraryQuery.data === undefined && libraryQuery.isFetching}
         model={libraryModel}
         navigate={navigate}
         onOpenCatalog={openCatalog}

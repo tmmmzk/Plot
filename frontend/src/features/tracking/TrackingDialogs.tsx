@@ -91,9 +91,14 @@ function toPayload(draft: TrackingDraft): TrackingInput {
   };
 }
 
+/** Whether the record the draft would save differs from the one the form opened with. */
+function recordDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
+  return JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
+}
+
 /** Whether saving the draft would store something other than the form it opened with. */
 export function trackingDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
-  return baseline.libraryCategory !== draft.libraryCategory || JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
+  return baseline.libraryCategory !== draft.libraryCategory || recordDraftChanged(baseline, draft);
 }
 
 function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
@@ -188,9 +193,8 @@ export function TrackingEditDialog({
   };
   const mutation = useMutation({
     mutationFn: async () => {
-      const input = toPayload(form.draft);
       // A category-only edit leaves the record, and when it was last updated, as it was.
-      const change = createNew || JSON.stringify(input) !== JSON.stringify(toPayload(form.baseline)) ? await saveRecord(input) : null;
+      const change = createNew || recordDraftChanged(form.baseline, form.draft) ? await saveRecord(toPayload(form.draft)) : null;
       if (change) void applyTrackingChange(queryClient, change);
       // The category belongs to the work and is saved on its own, after the record the server may still refuse.
       if (form.draft.libraryCategory !== form.baseline.libraryCategory) {
