@@ -8,7 +8,7 @@
 
 2026-10-04에 모든 계획·조사 문서를 대조해 정한 순서다. 각 항목의 범위는 아래 표와 연결 문서를 따른다.
 
-1. **데이터 계약 8번** (8a 구현, PR 전): 작품·기록 응답 분리(8a), 남은 모양 통일(8b), 활동 payload(AF07)와 AF01–AF20 최종 대조(8c)([계획](plans/item-record-split-implementation-plan.md)).
+1. **데이터 계약 8번** (8a 완료, PR #97): 작품·기록 응답 분리(8a), 남은 모양 통일(8b), 활동 payload(AF07)와 AF01–AF20 최종 대조(8c)([계획](plans/item-record-split-implementation-plan.md)).
 2. **작은 수정** (각각 PR 하나): 부분 날짜 표시(`formatLooseDate`), 인물 상세 연결, Dependabot pip 보안 업데이트 그룹 해제.
 3. **측정 후 결정**: 검색 대기 시간(D09), 라이브러리 성능(D10). 기준을 넘을 때만 구조를 바꾼다.
 4. **기능**: 스마트 리스트 연결(홈 섹션·공유 공개 범위·추천 템플릿)과 리스트 브라우저 검증. 공유 공개 범위 전에 점수·날짜 기본 공개 여부를 정한다.
@@ -29,7 +29,7 @@
 | 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, v0.15.0 릴리즈·배포 완료 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
 | 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, v0.15.0 릴리즈·배포 완료 | [계획](plans/remaining-fields-implementation-plan.md) |
-| 8 | 작품·기록 응답 분리와 최종 대조 | 8a 구현(PR 전), 8b·8c 미착수 | [계획](plans/item-record-split-implementation-plan.md) |
+| 8 | 작품·기록 응답 분리와 최종 대조 | 8a 완료(PR #97), 8b·8c 미착수 | [계획](plans/item-record-split-implementation-plan.md) |
 
 ### 다음 구현
 

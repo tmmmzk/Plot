@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 구현·검증 완료(PR 전), 8b·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -152,7 +152,7 @@ dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: tru
 
 ## 8a 구현 상태
 
-2026-10-05에 `refactor/item-record-split`에서 구현했다. 계약 표식에 `items-1`을 더했다. 위 초안과 조사 결과를 따르고, 구현하며 정한 것은 다음과 같다.
+2026-10-05에 `refactor/item-record-split`에서 구현하고, 2026-10-06에 PR #97로 develop에 병합했다. 계약 표식에 `items-1`을 더했다. 위 초안과 조사 결과를 따르고, 구현하며 정한 것은 다음과 같다.
 
 - **경로:** 작품은 `GET`·`PATCH /items/{id}`, `POST /items/{id}/refresh`, `/items/{id}/artwork/...`, `GET /items/{id}/structure`다. 기록은 `GET /items/{id}/trackings`, `PATCH`·`DELETE /trackings/{id}`, `POST /trackings/{id}/progress`·`/playthroughs`·`/seasons/{n}`이다. 새 회차와 시즌 기록은 기존처럼 기준 기록에서 만든다. 옛 `/library/{id}`·`/library/by-slug`·`/library/{id}/...` 경로와 쓰이지 않던 `POST /items/{id}/trackings`, 기록별 활동 목록은 없앴다. 라이브러리 목록, 구조 일괄 조회, 작품 추가(`POST /library`)는 그대로다.
 - **작품 응답:** 작품은 사용자의 가장 최근 상위 회차를 통해 읽는다. 사용자 이미지·지정 분류가 그 기록에 있기 때문이다. 기록이 없는 작품은 404다. 상세를 다시 받은 요청이면 `refreshed: true`를 주고, 화면은 함께 받은 기록·구조·목록을 다시 받는다. 비어 있는 기록 총량은 작품과 기록 조회 모두 채운다(동시에 오므로 먼저 도착한 쪽이 채운다).
