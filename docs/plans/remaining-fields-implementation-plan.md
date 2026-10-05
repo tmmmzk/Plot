@@ -131,9 +131,8 @@ Date = {value, precision: year|month|day|text, basis}   출판 날짜 타입을 
 - **계약 표식:** `credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1`. 응답이 바뀐 경로는 모두 표식을 검사한다.
 
 검증:
-- 격리 PostgreSQL에서 백엔드 전체 634개, 프론트 185개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
+- 격리 PostgreSQL에서 백엔드 전체 634개, 프론트 185개, 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사·프로덕션 빌드도 통과했다.
 - `0044`를 적용한 로컬 DB 사본에 이 브랜치를 띄워 브라우저로 확인했다. AniList 애니 검색→카탈로그 상세→추가→라이브러리 상세, TMDB TV(방영 중)와 시즌 상세, TMDB 영화(개봉 예정), IGDB 게임(리메이크·플레이타임), YES24 도서, AniList 만화(연재 중), 리스트의 카탈로그 작품 추가와 열기를 봤다. 화면 오류는 없었다.
-- 격리 스택 E2E는 Docker 빌드가 디스크 메타데이터 부족으로 멈춰 이번에 돌리지 못했다.
 
 ## 구현 전 조사 결과
 
