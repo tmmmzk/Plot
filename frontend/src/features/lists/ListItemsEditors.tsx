@@ -100,7 +100,7 @@ export function AddListItemsDialog({
                 return <MediaPickerItem
                   added={currentProviderKeys.has(key)}
                   key={key}
-                  meta={[getMediaTypeLabel(result.library_category || result.media_type), result.year, result.provider_name].filter(Boolean).join(" · ")}
+                  meta={[getMediaTypeLabel(result.classification?.automatic || result.media_type), result.year, result.provider_name].filter(Boolean).join(" · ")}
                   pending={pendingKey === `catalog:${key}`}
                   disabled={!!pendingKey}
                   posterUrl={result.poster_url}

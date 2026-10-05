@@ -1,5 +1,6 @@
-"""Overview, screen and game facts. `received` lists the fields a server response has confirmed, so a
-field that was never fetched (absent) differs from one the provider cleared (listed, with an empty value)."""
+"""Overview, screen and game facts. Stored, `received` lists the fields a server response has confirmed, so
+a field that was never fetched (absent) differs from one the provider cleared (listed, with an empty value).
+Responses carry the facts alone (the *Facts models); the screen merges a whole domain at a time."""
 
 from typing import Literal
 
@@ -33,8 +34,7 @@ ScreenField = Literal[
 ]
 
 
-class ScreenDetails(DetailValue):
-    received: list[ScreenField]
+class ScreenFacts(DetailValue):
     runtime: Runtime | None
     original_language: str | None
     # The provider's format code (AniList TV, MOVIE, OVA ...). TMDB has none; movie or TV is the work's type.
@@ -54,6 +54,10 @@ class ScreenDetails(DetailValue):
         return self
 
 
+class ScreenDetails(ScreenFacts):
+    received: list[ScreenField]
+
+
 class TimeToBeat(DetailValue):
     hastily_seconds: int | None = Field(ge=0)
     normally_seconds: int | None = Field(ge=0)
@@ -66,15 +70,19 @@ class TimeToBeat(DetailValue):
 GameField = Literal["platforms", "version_title", "time_to_beat", "game_type", "status", "released_at"]
 
 
-class GameDetails(DetailValue):
-    received: list[GameField]
+class GameFacts(DetailValue):
     platforms: list[str]
     version_title: str | None
     time_to_beat: TimeToBeat | None
-    # IGDB's own names (Main Game, Remake; Alpha, Released), not translations.
+    # IGDB's own name (Main Game, Remake), not a translation.
     game_type: str | None = Field(min_length=1, max_length=60)
-    status: str | None = Field(min_length=1, max_length=60)
+    # Version 3; earlier versions stored IGDB's status name (Alpha, Released) as text.
+    status: ReleaseStatus | None
     released_at: PublicationDate | None
+
+
+class GameDetails(GameFacts):
+    received: list[GameField]
 
 
 class Rating(DetailValue):
@@ -91,13 +99,17 @@ class Rating(DetailValue):
 OverviewField = Literal["description", "genres", "rating", "source_material", "backdrop_url"]
 
 
-class OverviewDetails(DetailValue):
+class OverviewFacts(DetailValue):
     """Facts every kind of work can have."""
-    received: list[OverviewField]
     description: str | None = Field(min_length=1)
+    # In responses, the names the library's genre filter uses (stored: the provider's own names).
     genres: list[str]
     rating: Rating | None
     # What the work adapts, as AniList's source code (MANGA, LIGHT_NOVEL, ORIGINAL ...).
     source_material: str | None = Field(min_length=1, max_length=40)
-    # Never stored empty; a response may show "" where the image proxy drops a malformed address.
+
+
+class OverviewDetails(OverviewFacts):
+    received: list[OverviewField]
+    # The provider's backdrop, which responses give as the work's image instead.
     backdrop_url: str | None

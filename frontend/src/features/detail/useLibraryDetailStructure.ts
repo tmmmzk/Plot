@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getItemStructure } from "../../api/library";
-import { STABLE_MEDIA_CACHE_TTL_MS, catalogCacheTtl } from "../../lib/cache";
+import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import type { MediaItem, MediaStructure } from "../../types/library";
 import { queryKeys } from "../../lib/queryKeys";
 
@@ -12,7 +12,7 @@ export function useLibraryDetailStructure(mediaId: number, item: MediaItem | und
     queryKey: queryKeys.library.structureBase(mediaId),
     queryFn: ({ signal }) => getItemStructure(mediaId, "", signal),
     staleTime: catalogCacheTtl(item?.catalog),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const selectedGroup = requestedGroup ?? baseQuery.data?.selected_group ?? "";
   const groupQuery = useQuery({
@@ -20,7 +20,7 @@ export function useLibraryDetailStructure(mediaId: number, item: MediaItem | und
     queryFn: ({ signal }) => getItemStructure(mediaId, selectedGroup, signal),
     enabled: !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
     staleTime: catalogCacheTtl(item?.catalog),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const structure = useMemo<MediaStructure | undefined>(() => {
     const base = baseQuery.data;

@@ -261,6 +261,14 @@ class MediaApiTests(TestCase):
             with self.subTest(date=invalid):
                 self.assertEqual(self.patch_entry({"dates": {"started": invalid}}).status_code, 400)
 
+    def test_the_library_list_can_be_read_for_one_work(self):
+        other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")
+        TrackingEntry.objects.create(user=self.user, media=other)
+        TrackingEntry.objects.create(user=self.user, media=self.media, playthrough=2)
+        rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
+        self.assertEqual({(row["media_id"], row["playthrough"]) for row in rows}, {(self.media.id, 1), (self.media.id, 2)})
+        self.assertEqual(len(self.client.get("/api/media/library").json()), 3)
+
     @patch("apps.media.api_routes.library.fetch_add_detail")
     def test_a_malformed_record_is_rejected_before_the_provider_is_asked(self, fetch_add_detail):
         response = self.add_entry({
@@ -1524,13 +1532,12 @@ class MediaApiTests(TestCase):
             "items": [],
             "related": [
                 {
-                    "id": "/works/OL3W",
+                    "source": {"id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
                     "subtitle": "",
                     "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",
-                    "external_url": "https://example.com/related",
                     "release_year": 2024,
                 }
             ],

@@ -40,7 +40,7 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
     assert.equal(model.enrichedResult.original_title, example.original_title);
     assert.equal(model.enrichedResult.subtitle, example.subtitle);
     const related = definitions.relatedToSearchResult({
-      id: '1', title: 'Title', subtitle: example.subtitle, original_title: example.original_title,
+      source: { id: '1', url: '' }, title: 'Title', subtitle: example.subtitle, original_title: example.original_title,
       media_type: example.media_type, release_year: null
     }, example.provider);
     assert.equal(related.original_title, example.original_title);
@@ -102,7 +102,7 @@ test('라이브러리 상세 표시 모델은 선택 시즌의 메타데이터�
     initialSeason: '2',
     item: work(),
     records: [parent, seasonRecord],
-    structure: { groups: [{ id: '2', number: 2, title: '두 번째 시즌', poster_url: '/s2.jpg', release_date: '2026-01-01', item_count: 8 }], items: [], related: [] }
+    structure: { groups: [{ id: '2', number: 2, title: '두 번째 시즌', poster_url: '/s2.jpg', released_at: { value: '2026-01-01', precision: 'day', basis: 'reported' }, item_count: 8 }], items: [], related: [] }
   });
   assert.equal(model.isSeasonDetail, true);
   assert.equal(model.displayItem.title, 'Series · 두 번째 시즌');
@@ -142,27 +142,25 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
   act(() => { renderer.unmount(); });
 });
 
-test('카탈로그 표시 모델은 검색 초기 데이터와 상세 응답을 보존해 합친다', () => {
+test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류를 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
   const result = {
     provider_key: 'tmdb', provider_id: '10', provider_name: 'TMDB', media_type: 'tv',
     title: 'Series', subtitle: '', year: 2020, poster_url: '/series.jpg', external_url: '', total: 10,
-    library_category: 'tv', classification_basis: 'provider_type', backdrop_url: '/search-backdrop.jpg', progress_unit: 'episode',
-    catalog: { ...definitions.emptyCatalog, overview: { received: ['description'], description: '검색 설명', genres: [], rating: null, source_material: null, backdrop_url: null } }
+    classification: { automatic: 'tv', basis: 'provider_type' }, backdrop_url: '/search-backdrop.jpg', progress_unit: 'episode',
+    catalog: { ...definitions.emptyCatalog, overview: { description: '검색 설명', genres: [], rating: null, source_material: null } }
   };
-  const model = createCatalogDetailModel({
-    detail: {
-      library_category: 'anime', classification_basis: 'genres', backdrop_url: '', progress_unit: 'episode', artwork_point_color: '',
-      catalog: { ...definitions.emptyCatalog, overview: { received: ['rating'], description: null, genres: [], rating: { value: 8, scale: 10 }, source_material: null, backdrop_url: null } }
-    },
-    initialSeason: undefined,
-    library: [],
-    result
-  });
-  assert.equal(model.displayCatalog.overview.description, '검색 설명');
+  const detail = {
+    classification: { automatic: 'anime', basis: 'genres' }, backdrop_url: '', progress_unit: 'episode', artwork_point_color: '',
+    catalog: { ...definitions.emptyCatalog, overview: { description: '상세 설명', genres: ['애니메이션'], rating: { value: 8, scale: 10 }, source_material: null } }
+  };
+  const model = createCatalogDetailModel({ detail, initialSeason: undefined, library: [], result });
+  assert.equal(model.displayCatalog.overview.description, '상세 설명');
   assert.equal(model.displayCatalog.overview.rating.value, 8);
-  // The details classify from more of the work; an image the details lack keeps the search one.
-  assert.equal(model.enrichedResult.library_category, 'anime');
+  // The details see more of the work than a search result, so adding files it under their category.
+  assert.equal(model.enrichedResult.classification.automatic, 'anime');
   assert.equal(model.enrichedResult.backdrop_url, '/search-backdrop.jpg');
+  // Until the details come, the search facts show.
+  assert.equal(createCatalogDetailModel({ library: [], result }).displayCatalog.overview.description, '검색 설명');
 });
 
 test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {

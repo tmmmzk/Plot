@@ -1,5 +1,5 @@
 import type { NextRelease } from "./releaseSchedules";
-import type { Catalog, ProgressUnit, PublicationDate, RelatedMedia, ReleaseCode, Runtime, SearchResult, TitleFields } from "./media";
+import type { Catalog, ProgressUnit, RelatedMedia, ReleaseCode, SearchResult, TitleFields } from "./media";
 import type { components } from "./catalog.generated";
 
 type Schemas = components["schemas"];
@@ -32,8 +32,8 @@ export type TrackingChange = Omit<Schemas["TrackingChangeOut"], "trackings" | "l
 };
 export type ItemChange = { item: MediaItem; library: LibrarySummary[] };
 export type AddLibraryResult = TrackingChange & { item: MediaItem };
-export type StructureGroup = { id: string; title: string; number: number | null; item_count: number | null; release_date: string; poster_url: string; description: string; end_date: string; media_status: string; average_score: number | null; runtime: Runtime | null };
-export type StructureItem = { id: string; number: number | null; title: string; subtitle: string; description: string; release_date: string; publication_date?: PublicationDate | null; image_url: string; external_url: string; duration_minutes: number | null };
+export type StructureGroup = Schemas["StructureGroupOut"];
+export type StructureItem = Schemas["StructureItemOut"];
 export type EpisodeWatch = { id: number; entry_id: number; playthrough: number; season_number: number; episode_number: number; provider_episode_id: string; watched_at: string | null; watched_at_unknown: boolean; created_at: string };
 export type MediaStructure = { kind: "none" | "episodes" | "editions" | "series"; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
 export type LibraryStructuresResponse = { results: Array<{ entry_id: number; structure?: MediaStructure | null; error: string }> };

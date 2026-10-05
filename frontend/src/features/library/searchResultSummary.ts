@@ -2,7 +2,7 @@ import type { MediaType, SearchResult } from "../../types/media";
 import { getMediaTypeLabel, mediaFormatLabels } from "../../lib/mediaDefinitions";
 
 export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
-  const { catalog } = result; const category = result.context_category || result.library_category || result.media_type;
+  const { catalog } = result; const category = result.context_category || result.classification?.automatic || result.media_type;
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase(); const title = compact(result.title);
   const selectedEdition = catalog.publication?.edition; const gameType = catalog.game?.game_type;
   const edition = selectedEdition?.statement?.trim() || ""; let volume = selectedEdition?.volume_label?.trim() || "";

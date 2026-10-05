@@ -499,8 +499,8 @@ class ProviderCachePolicyTests(SimpleTestCase):
         structure = {
             "groups": [{"id": "1", "item_count": 2}],
             "items": [
-                {"release_date": "2020-01-01"},
-                {"release_date": "2020-01-08"},
+                {"released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"released_at": {"value": "2020-01-08", "precision": "day", "basis": "reported"}},
             ],
         }
         ttl = structure_cache_ttl(
@@ -1462,9 +1462,11 @@ class ProviderAdapterTests(TestCase):
         selected = next(group for group in structure["groups"] if group["id"] == "1")
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
-        self.assertEqual(selected["average_score"], 8.4)
+        self.assertEqual(selected["rating"], {"value": 8.4, "scale": 10})
         self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
-        self.assertEqual(selected["media_status"], "RELEASING")
+        # One of two episodes has aired.
+        self.assertEqual((selected["status"], selected["ended_at"]), ("ongoing", None))
+        self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})
 
     @patch("apps.providers.structure.client")
     def test_anilist_structure_returns_relations_without_synthetic_episodes(self, client):
@@ -1564,7 +1566,7 @@ class ProviderAdapterTests(TestCase):
             ],
         )
         structure = fetch_igdb_structure(provider, "9")
-        relations = {item["id"]: item["relation"] for item in structure["related"]}
+        relations = {item["source"]["id"]: item["relation"] for item in structure["related"]}
         self.assertEqual(relations, {"10": "SERIES", "11": "VERSION"})
 
 

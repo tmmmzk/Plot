@@ -11,7 +11,7 @@ from .normalization import TMDB_LANGUAGES, clean_text, igdb_image_url, language_
 # One marker for an unreadable value, shared with the publication converters these patches reuse.
 from .publication import MISSING, provider_code, publication_date, release_status
 
-DETAILS_VERSIONS = {"screen": 2, "game": 2, "overview": 1}
+DETAILS_VERSIONS = {"screen": 2, "game": 3, "overview": 1}
 SCREEN_TYPES = {("tmdb", "movie"), ("tmdb", "tv"), ("anilist", "anime")}
 GAME_TYPES = {("igdb", "game")}
 MODELS = {"screen": ScreenDetails, "game": GameDetails, "overview": OverviewDetails}
@@ -181,6 +181,20 @@ def _igdb_release(raw: dict):
     return {"value": day, "precision": "day", "basis": "reported"}
 
 
+# IGDB's release states as release codes; one no code covers (Offline, Delisted) keeps only its wording.
+IGDB_STATUS_CODES = {
+    "RELEASED": "finished", "EARLY_ACCESS": "ongoing", "ALPHA": "upcoming", "BETA": "upcoming",
+    "RUMORED": "upcoming", "CANCELLED": "cancelled",
+}
+
+
+def game_status(text: str | None) -> dict | None:
+    """IGDB's status name as a release status, as screen and serial works have."""
+    if text is None:
+        return None
+    return {"code": IGDB_STATUS_CODES.get(text.upper().replace(" ", "_").replace("-", "_")), "source_text": text}
+
+
 def _igdb_name(value: Any, key: str):
     if value is None:
         return None
@@ -211,7 +225,8 @@ def game_patch(raw: dict) -> dict:
     if "game_type" in raw:
         _put(patch, "game_type", _igdb_name(raw["game_type"], "type"))
     if "game_status" in raw:
-        _put(patch, "status", _igdb_name(raw["game_status"], "status"))
+        name = _igdb_name(raw["game_status"], "status")
+        _put(patch, "status", name if name is MISSING else game_status(name))
     if "first_release_date" in raw:
         _put(patch, "released_at", _igdb_release(raw))
     return patch

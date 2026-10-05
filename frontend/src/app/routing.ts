@@ -233,7 +233,7 @@ export function screenPath(screen: Screen) {
   const { result } = screen;
   const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
-  const category = mediaType(result.context_category || result.library_category);
+  const category = mediaType(result.context_category || result.classification?.automatic);
   if (category) params.set("category", category);
   if (result.subtitle) params.set("subtitle", result.subtitle);
   if (result.provider_name) params.set("providerName", result.provider_name);

@@ -7,8 +7,8 @@ import re
 from apps.media.contract import validate_contract_versions
 from apps.providers.detail_types import MAX_RUNTIME_MINUTES
 from apps.providers.details import (
-    DETAILS_VERSIONS, MODELS, QUARTERS, apply_fields, detail_patches, details_supported, empty_fields, merge_details,
-    public_details,
+    DETAILS_VERSIONS, MODELS, QUARTERS, apply_fields, detail_patches, details_supported, empty_fields, game_status,
+    merge_details, public_details,
 )
 from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, SCORE_SCALES, first_float, first_int, language_code, string_list
 from apps.media.publication import publication_owned_fields
@@ -63,9 +63,13 @@ def stored_details(metadata: dict) -> dict:
     result = {}
     for domain in DOMAINS:
         value = catalog.get(domain)
-        if value is not None and versions.get(domain, DETAILS_VERSIONS[domain]) < DETAILS_VERSIONS[domain]:
+        version = versions.get(domain, DETAILS_VERSIONS[domain])
+        if value is not None and version < DETAILS_VERSIONS[domain]:
             # Stored at an earlier version: the newer fields are not yet received.
             value = {**empty_fields(MODELS[domain]), **value}
+            if domain == "game" and isinstance(value.get("status"), str):
+                # Version 2 kept IGDB's status name as text.
+                value["status"] = game_status(value["status"])
         result[domain] = MODELS[domain].model_validate(value).model_dump() if value is not None else None
     return result
 
@@ -179,7 +183,7 @@ def _legacy_value(provider: str, media_type: str, raw: dict, normalized: dict) -
                 "sample_count": count, "basis": "legacy",
             })
         received(game, "game_type", str(normalized.get("media_format") or "").strip()[:60] or None)
-        received(game, "status", str(normalized.get("media_status") or "").strip()[:60] or None)
+        received(game, "status", game_status(str(normalized.get("media_status") or "").strip()[:60] or None))
         received(game, "released_at", _legacy_date(normalized.get("release_date")))
         result["game"] = game
 
@@ -293,7 +297,7 @@ def previous_fields(provider: str, media_type: str, metadata: dict, *, version: 
         if "game_type" in received:
             fields["media_format"] = game["game_type"] or ""
         if "status" in received:
-            fields["media_status"] = game["status"] or ""
+            fields["media_status"] = (game["status"] or {}).get("source_text", "")
         if "released_at" in received:
             fields["release_date"] = (game["released_at"] or {}).get("value", "")
     if overview is not None:
@@ -348,3 +352,16 @@ def downgrade_details(provider: str, media_type: str, metadata: dict) -> dict:
     result["contract_versions"].update(screen=1, game=1)
     return result
 
+
+
+def downgrade_game_status(metadata: dict) -> dict:
+    """Undo 0045: a game's status goes back to IGDB's status name."""
+    versions = metadata.get("contract_versions") if isinstance(metadata.get("contract_versions"), dict) else {}
+    if versions.get("game") != 3:
+        return metadata
+    result = copy.deepcopy(metadata)
+    game = result["catalog"].get("game")
+    if game is not None:
+        game["status"] = (game.get("status") or {}).get("source_text")
+    result["contract_versions"]["game"] = 2
+    return result

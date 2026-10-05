@@ -31,6 +31,11 @@ function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryS
   });
 }
 
+/** One work's library rows as the server now has them. */
+export function applyLibraryRows(client: QueryClient, mediaId: number, rows: LibrarySummary[]) {
+  replaceLibraryRows(client, mediaId, rows);
+}
+
 export function applyTrackingChange(client: QueryClient, change: TrackingChange) {
   client.setQueryData(queryKeys.library.trackings(change.media_id), change.trackings);
   replaceLibraryRows(client, change.media_id, change.library);

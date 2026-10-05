@@ -49,7 +49,7 @@ type TrackingDraft = {
 function initialDraft({ createNew = false, item, record, result }: {
   createNew?: boolean; item?: MediaItem; record?: TrackingRecord | null; result?: SearchResult;
 }): TrackingDraft {
-  const automaticCategory = item?.classification.automatic || result?.library_category || result?.media_type || "book";
+  const automaticCategory = item?.classification.automatic || result?.classification?.automatic || result?.media_type || "book";
   const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
   const playthrough = record?.scope.summary?.playthrough ?? record?.scope.playthrough ?? 1;

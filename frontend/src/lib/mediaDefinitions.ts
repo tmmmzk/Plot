@@ -37,20 +37,13 @@ export const mediaFormatLabels: Record<string, string> = {
 const releaseStatusLabels = {
   broadcast: { ongoing: "방영 중", finished: "완결", upcoming: "방영 예정", cancelled: "취소됨", hiatus: "휴재" },
   movie: { ongoing: "상영 중", finished: "개봉", upcoming: "개봉 예정", cancelled: "취소됨", hiatus: "중단" },
-  serial: { ongoing: "연재 중", finished: "완결", upcoming: "출간 예정", cancelled: "취소됨", hiatus: "휴재" }
+  serial: { ongoing: "연재 중", finished: "완결", upcoming: "출간 예정", cancelled: "취소됨", hiatus: "휴재" },
+  // IGDB's early access is ongoing; alpha, beta and rumored games are upcoming.
+  game: { ongoing: "앞서 해보기", finished: "출시", upcoming: "출시 예정", cancelled: "출시 취소", hiatus: "중단" }
 } satisfies Record<string, Record<ReleaseCode, string>>;
 export function getReleaseStatusLabel(status: ReleaseStatus | null | undefined, kind: keyof typeof releaseStatusLabels) {
   if (!status) return "";
   return status.code ? releaseStatusLabels[kind][status.code] : status.source_text;
-}
-// AniList genres are stored under AniList's names; TMDB already answers in Korean.
-const anilistGenreLabels: Record<string, string> = {
-  Action: "액션", Adventure: "모험", Comedy: "코미디", Drama: "드라마", Ecchi: "에치", Fantasy: "판타지", Hentai: "성인", Horror: "공포",
-  "Mahou Shoujo": "마법소녀", Mecha: "메카", Music: "음악", Mystery: "미스터리", Psychological: "심리", Romance: "로맨스", "Sci-Fi": "SF",
-  "Slice of Life": "일상", Sports: "스포츠", Supernatural: "초자연", Thriller: "스릴러"
-};
-export function getGenreLabels(provider: string, genres: string[] | undefined) {
-  return (genres ?? []).map((genre) => provider === "anilist" ? anilistGenreLabels[genre] ?? genre : genre);
 }
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
@@ -85,5 +78,5 @@ const relationLabels: Record<RelationCode, string> = {
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 export function relatedToSearchResult(related: LinkedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
+  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.source.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title ?? null, year: related.release_year, poster_url: related.poster_url, external_url: related.source.url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
 }

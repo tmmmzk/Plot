@@ -161,7 +161,7 @@ def _fact_fields(provider_key: str, media_type: str, details: dict, publication:
         projected = {
             "platforms": {"platforms": game["platforms"]},
             "game_type": {"media_format": game["game_type"] or ""},
-            "status": {"media_status": game["status"] or ""},
+            "status": {"media_status": (game["status"] or {}).get("source_text", "")},
             "released_at": {"release_date": _date_value(game["released_at"])},
         }
         for field in received:
@@ -172,29 +172,38 @@ def _fact_fields(provider_key: str, media_type: str, details: dict, publication:
 
 
 def _game_release_code(metadata: dict[str, Any]) -> str:
-    """IGDB's own release status as a code, for how often a game's details change."""
-    status = str(((metadata.get("catalog") or {}).get("game") or {}).get("status") or "").lower()
-    return {"released": "finished", "cancelled": "cancelled"}.get(status, "")
+    """A released or cancelled game's code, for how often its details change."""
+    status = ((metadata.get("catalog") or {}).get("game") or {}).get("status")
+    code = status.get("code") if isinstance(status, dict) else None
+    return code if code in {"finished", "cancelled"} else ""
 
 
 def _release_status(metadata: dict[str, Any]) -> str:
-    """The airing or serialization code of series, films and serialized publications. A game's status is
-    IGDB's own and usually absent for released games, so games have none."""
+    """The airing or serialization code of series, films and serialized publications. IGDB usually gives
+    released games no status, so games have none."""
     catalog = metadata.get("catalog") or {}
     status = (catalog.get("screen") or {}).get("status") or (catalog.get("publication") or {}).get("status") or {}
     return status.get("code") or ""
 
 
-def _genres(provider_key: str, genres: Any) -> list[str]:
-    if provider_key not in GENRE_PROVIDERS or not isinstance(genres, list):
-        return []
+def genre_names(provider_key: str, genres: list) -> list[str]:
+    """The names the library shows and filters genres by: AniList's and IGDB's in Korean, TMDB's
+    combined genres apart."""
     labels: list[str] = []
     for genre in genres:
         name = str(genre).strip()
-        if provider_key == "igdb":
+        if provider_key == "anilist":
+            name = ANILIST_GENRE_LABELS_KO.get(name, name)
+        elif provider_key == "igdb":
             name = IGDB_GENRE_LABELS_KO.get(name, name)
         labels.extend(GENRE_ALIASES.get(name, (name,)))
-    return labels
+    return list(dict.fromkeys(labels))
+
+
+def _genres(provider_key: str, genres: Any) -> list[str]:
+    if provider_key not in GENRE_PROVIDERS or not isinstance(genres, list):
+        return []
+    return genre_names(provider_key, genres)
 
 
 def _labels(values: Any) -> list[str]:

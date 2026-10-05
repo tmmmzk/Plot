@@ -122,7 +122,7 @@ test('판본 행도 부분 날짜를 사용하며 출간 예정일은 실제 출
     '../../lib/format': formatting,
   });
   const html = renderToStaticMarkup(React.createElement(StructureItemRow, {
-    item: { id: 'edition', title: 'Edition', subtitle: '', release_date: '1991-11', publication_date: { value: '1991-11', precision: 'month', basis: 'reported' } },
+    item: { id: 'edition', title: 'Edition', subtitle: '', released_at: { value: '1991-11', precision: 'month', basis: 'reported' } },
     preferences: definitions.defaultPreferences,
   }));
   assert.match(html, /1991-11/);

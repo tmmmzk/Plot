@@ -8,6 +8,7 @@ import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
 from apps.media.contract import catalog_auth
 from apps.media.serializers import catalog_facts, catalog_result_payload
+from apps.providers.classification import classification_out
 from apps.core.models import get_user_preferences
 from apps.media.api_schemas import (
     CatalogDetailOut,
@@ -143,9 +144,8 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     return {
         **({"year": year} if year is not MISSING else {}),
         "original_title": original_title(provider_key, media_type, raw),
-        "library_category": metadata["library_category"],
-        "classification_basis": metadata["classification_basis"],
-        **catalog_facts(metadata["catalog"], media_type),
+        "classification": classification_out(metadata),
+        **catalog_facts(provider_key, metadata["catalog"], media_type),
         "artwork_point_color": remote_artwork_point_color(poster_url) if poster_url else "",
     }
 

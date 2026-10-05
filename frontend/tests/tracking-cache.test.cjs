@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { QueryClient, QueryObserver, MutationObserver } = require('@tanstack/react-query');
 const { loadSource } = require('./load-source.cjs');
 const queryKeysModule = loadSource('src/lib/queryKeys.ts');
-const { applyItemChange, applyTrackingChange, invalidateTrackingQueries } = loadSource(
+const { applyItemChange, applyLibraryRows, applyTrackingChange, invalidateTrackingQueries } = loadSource(
   'src/lib/trackingCache.ts',
   {},
   { './queryKeys': queryKeysModule },
@@ -45,6 +45,15 @@ test('a change before the library list has loaded fetches the list instead of dr
   assert.equal(client.getQueryState(['library']).isInvalidated, true);
   assert.equal(client.getQueryData(['library']), undefined);
   assert.equal(client.getQueryState(['library-structures']).isInvalidated, false);
+  client.clear();
+});
+
+test('rows fetched again for one work replace only that work\'s rows', () => {
+  const client = new QueryClient();
+  client.setQueryData(['library'], [{ id: 1, media_id: 9 }, { id: 2, media_id: 10, title: 'old' }, { id: 3, media_id: 11 }]);
+  applyLibraryRows(client, 10, [{ id: 2, media_id: 10, title: 'new' }]);
+  assert.deepEqual(client.getQueryData(['library']), [{ id: 1, media_id: 9 }, { id: 2, media_id: 10, title: 'new' }, { id: 3, media_id: 11 }]);
+  assert.equal(client.getQueryState(['library']).isInvalidated, false);
   client.clear();
 });
 

@@ -156,7 +156,7 @@ test('자동 분류된 작품을 추가할 때는 지정 값 null을 보내 자�
   const result = {
     provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류된 책', subtitle: '', year: 2026,
     poster_url: '', external_url: '', total: null, catalog: {}, backdrop_url: '', progress_unit: 'page',
-    library_category: 'manga', classification_basis: 'goodsType',
+    classification: { automatic: 'manga', basis: 'goodsType' },
   };
   const calls = [];
   const added = [];
@@ -170,7 +170,7 @@ test('자동 분류된 작품을 추가할 때는 지정 값 null을 보내 자�
   await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded: (entry) => added.push(entry), onClose() {}, preferences, result }));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].library_category_override, null);
-  assert.equal('library_category' in calls[0], false);
+  assert.equal('classification' in calls[0], false);
   assert.equal('catalog' in calls[0], false);
   assert.equal('repeats' in calls[0], false);
   assert.equal('playthrough' in calls[0], false);
@@ -199,7 +199,7 @@ test('분류 미상 검색 결과의 선택 탭은 사용자 지정으로 보내
   const calls = [];
   const { AddTrackingDialog } = loadDialog({ addToLibrary: async (payload) => { calls.push(payload); return { ...change, item: work(), library: [] }; } });
   const result = { provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류 미상', catalog: {}, backdrop_url: '', progress_unit: 'page',
-    library_category: 'book', classification_basis: 'unknown', context_category: 'manga' };
+    classification: { automatic: 'book', basis: 'unknown' }, context_category: 'manga' };
   await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
   assert.equal(calls[0].library_category_override, 'manga');
 });

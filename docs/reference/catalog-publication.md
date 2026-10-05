@@ -77,7 +77,7 @@
 
 `0040_backfill_publication` 데이터 마이그레이션과 `backfill_publication` 명령을 사용한다. 기본은 dry-run, apply/batch를 지원하며 converted/preserved/current/conflict/error/pending/structures를 보고한다. 외부 조회·tracking 이벤트·작품 timestamp 갱신은 하지 않는다. 옛 정규화 필드와 연도 중 변환에 영향을 받는 값은 legacy에 보존하며, 빈 값도 복원한다. 서로 충돌하는 기존 legacy와 미지의 도메인 버전은 거부한다.
 
-기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 명령은 목록 캐시를 별도로 검사한다.
+기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 명령은 목록 캐시를 별도로 검사한다. `0046_structure_values`부터 저장 구조는 판본·회차 날짜를 날짜 객체 `released_at` 하나로 둔다.
 
 이행 시 canonical publication에서 요약·언어 facet을 재계산한다. 저장된 판본과 slug/ID·사용자 기록·메모·날짜·이력은 보존한다. 반복 이행은 저장값이 바뀌지 않아야 한다. 역방향 마이그레이션에서는 옛 필드·연도·요약을 복원한다.
 

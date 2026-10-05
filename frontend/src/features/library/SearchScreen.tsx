@@ -44,7 +44,7 @@ export function SearchScreen({
   const searchQuery = useQuery({
     queryKey: queryKeys.search.numbered(query, mediaType, preferences.search_sources, page),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, mediaType, signal, page).then((data) => ({
-      ...data, results: data.results.map((result) => result.classification_basis === "unknown" && mediaType
+      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && mediaType
         ? { ...result, context_category: mediaType } : result)
     })),
     enabled: !!query,

@@ -5,7 +5,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const { loadSource } = require('./load-source.cjs');
 const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 const result = (id) => ({ provider_key: 'yes24', provider_name: 'YES24', provider_id: id,
-  media_type: 'book', library_category: 'manga', title: '책 ' + id, catalog: {} });
+  media_type: 'book', classification: { automatic: 'manga', basis: 'goodsType' }, title: '책 ' + id, catalog: {} });
 
 function render(state, props = {}) {
   let options;

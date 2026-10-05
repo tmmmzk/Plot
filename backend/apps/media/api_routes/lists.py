@@ -123,7 +123,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             payload.update(
                 external_url=str(stored.get("external_url") or ""),
                 total=canonical_total(media.media_type, metadata),
-                **catalog_facts(metadata["catalog"], media.media_type),
+                **catalog_facts(media.primary_provider, metadata["catalog"], media.media_type),
             )
         payloads.append(payload)
     return payloads

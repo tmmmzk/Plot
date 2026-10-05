@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from importlib import import_module
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -7,11 +8,13 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from pydantic import ValidationError
 
 from apps.media.details import (
-    backdrop_source, details_payload, downgrade_details, ingest_details, migrate_details, stored_details, unowned_normalized,
+    backdrop_source, details_payload, downgrade_details, downgrade_game_status, ingest_details, migrate_details, stored_details,
+    unowned_normalized,
 )
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
 from apps.media.publication import downgrade_publication, migrate_publication
+from apps.media.serializers import public_catalog
 from apps.providers.cache_policy import release_state
 from apps.providers.details import response_details
 
@@ -76,6 +79,57 @@ class RemainingFieldConversionTests(SimpleTestCase):
         self.assertEqual((game["game_type"], game["status"], game["released_at"]), ("Remake", None, None))
         self.assertEqual(game["received"], ["game_type", "status", "released_at"])
 
+    def test_igdb_status_is_a_release_code_with_igdb_wording(self):
+        def status(name):
+            return response_details("igdb", "game", {"game_status": {"status": name}})["game"]["status"]
+
+        self.assertEqual(status("Early Access"), {"code": "ongoing", "source_text": "Early Access"})
+        self.assertEqual(status("Delisted"), {"code": None, "source_text": "Delisted"})
+        # Version 2 kept the wording alone: it reads as the same code, and a rollback returns the wording.
+        game = {"received": ["status"], "platforms": [], "version_title": None, "time_to_beat": None, "game_type": None, "status": "Released", "released_at": None}
+        stored = {"contract_versions": {"screen": 2, "game": 2, "overview": 1}, "catalog": {"screen": None, "game": game, "overview": None}}
+        upgraded, _ = migrate_details("igdb", "game", stored)
+        self.assertEqual(upgraded["contract_versions"]["game"], 3)
+        self.assertEqual(upgraded["catalog"]["game"]["status"], {"code": "finished", "source_text": "Released"})
+        restored = downgrade_game_status(upgraded)
+        self.assertEqual((restored["contract_versions"]["game"], restored["catalog"]["game"]["status"]), (2, "Released"))
+
+    def test_responses_give_the_facts_without_what_the_server_keeps_for_itself(self):
+        tmdb = response_details("tmdb", "tv", {"genres": [{"name": "Action & Adventure"}, {"name": "드라마"}], "backdrop_path": "/b.jpg", "status": "Ended"})
+        catalog = public_catalog("tmdb", tmdb)
+        self.assertNotIn("received", catalog["screen"])
+        self.assertNotIn("received", catalog["overview"])
+        # The backdrop is the work's image, not a fact.
+        self.assertNotIn("backdrop_url", catalog["overview"])
+        # Genres read as the library's genre filter names them.
+        self.assertEqual(catalog["overview"]["genres"], ["액션", "모험", "드라마"])
+        igdb = public_catalog("igdb", response_details("igdb", "game", {"genres": [{"name": "Role-playing (RPG)"}, {"name": "Indie"}]}))
+        self.assertEqual((igdb["overview"]["genres"], "received" in igdb["game"]), (["RPG", "인디"], False))
+        anilist = public_catalog("anilist", response_details("anilist", "anime", {"genres": ["Slice of Life"]}))
+        self.assertEqual(anilist["overview"]["genres"], ["일상"])
+
+    def test_stored_structures_move_to_the_response_shape_and_back(self):
+        migration = import_module("apps.media.migrations.0046_structure_values")
+        old = {
+            "kind": "episodes", "provider": "tmdb", "selected_group": "1",
+            "groups": [{"id": "1", "title": "시즌 1", "number": 1, "item_count": 2, "release_date": "2022-02-17", "poster_url": "",
+                        "description": "", "end_date": "2022-02-24", "media_status": "FINISHED", "average_score": 8.4, "runtime": None}],
+            "items": [{"id": "9", "number": 1, "title": "첫 화", "subtitle": "S01E01", "description": "", "release_date": "2022-02-17",
+                       "image_url": "", "external_url": "", "duration_minutes": 55, "publication_date": None}],
+            "related": [{"id": "77", "title": "다른 작품", "subtitle": "", "original_title": None, "relation": "RECOMMENDATION",
+                         "media_type": "tv", "poster_url": "", "external_url": "https://www.themoviedb.org/tv/77", "release_year": 2020}],
+        }
+        new = migration.convert(old)
+        day = {"value": "2022-02-17", "precision": "day", "basis": "reported"}
+        self.assertEqual({key: new["groups"][0][key] for key in ("status", "released_at", "rating")}, {"status": "finished", "released_at": day, "rating": {"value": 8.4, "scale": 10}})
+        self.assertEqual(new["groups"][0]["ended_at"]["value"], "2022-02-24")
+        self.assertEqual((new["items"][0]["released_at"], "release_date" in new["items"][0]), (day, False))
+        self.assertEqual(new["related"][0]["source"], {"id": "77", "url": "https://www.themoviedb.org/tv/77"})
+        self.assertEqual(migration.convert(new), new)
+        self.assertEqual(migration.restore(new), old)
+        # A season without a score said 0; it has no rating.
+        self.assertIsNone(migration.convert({**old, "groups": [{**old["groups"][0], "average_score": 0.0}]})["groups"][0]["rating"])
+
     def test_books_have_a_description_and_no_screen_facts(self):
         kakao = response_details("kakao-books", "book", {"contents": "서점이 적은 소개"})
         self.assertEqual((kakao["screen"], kakao["overview"]["description"]), (None, "서점이 적은 소개"))
@@ -119,7 +173,7 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual(status, "preserved")
         self.assertEqual((screen["runtime"]["minutes"], screen["episode_count"], screen["status"]["code"]), (24, 13, "finished"))
         self.assertEqual((screen["broadcast_season"], overview["description"]), ({"quarter": "FALL", "year": 2019}, "옛 소개"))
-        self.assertEqual(upgraded["contract_versions"], {"screen": 2, "game": 2, "overview": 1})
+        self.assertEqual(upgraded["contract_versions"], {"screen": 2, "game": 3, "overview": 1})
         self.assertNotIn("description", upgraded["normalized"])
         self.assertEqual(migrate_details("anilist", "anime", upgraded), (upgraded, "current"))
         rolled_back = downgrade_details("anilist", "anime", upgraded)

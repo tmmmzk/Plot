@@ -141,7 +141,7 @@ def structure_cache_ttl(
         selected = next((item for item in structure.get("groups", []) if str(item.get("id")) == group), None)
         items = structure.get("items", [])
         expected = selected.get("item_count") if isinstance(selected, dict) else None
-        release_dates = [_date(item.get("release_date")) for item in items if isinstance(item, dict)]
+        release_dates = [_date((item.get("released_at") or {}).get("value")) for item in items if isinstance(item, dict)]
         known_dates = [value for value in release_dates if value is not None]
         if any(value > date.today() for value in known_dates):
             return cache_ttl("upcoming", structure=True)

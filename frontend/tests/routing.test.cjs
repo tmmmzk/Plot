@@ -70,14 +70,14 @@ test('catalog direct links preserve category independently of native identity', 
   const { screenPath, screenFromLocation } = routingWithWindow(window);
   for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
     const screen = { kind: 'catalog', result: {
-      provider_key: provider, provider_id: '123', media_type: native, library_category: category,
+      provider_key: provider, provider_id: '123', media_type: native, classification: { automatic: category, basis: 'genres' },
       title: '작품', year: null, total: null
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
     const restored = screenFromLocation();
     // The link's category is the one the screen showed; the server classifies the work again.
     assert.equal(restored.result.context_category, category);
-    assert.equal(restored.result.library_category, undefined);
+    assert.equal(restored.result.classification, undefined);
     assert.equal(restored.result.progress_unit, definitions.progressUnits[native]);
     assert.equal(restored.result.media_type, native);
     assert.equal(restored.result.provider_id, '123');
