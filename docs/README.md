@@ -14,10 +14,11 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0, 5번 v0.14.0 릴리즈 완료. 6번 PR #90 병합(7번과 함께 릴리즈), 7a 구현, 다음은 7b·8번, 출판 외 부분 날짜 표시는 별도 작업 |
+| [작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md) | 1–3번 v0.12.0, 4번 v0.13.0, 5번 v0.14.0 릴리즈 완료. 6번 PR #90, 7번 PR #91·#95 병합(함께 릴리즈), 다음은 8번, 출판 외 부분 날짜 표시는 별도 작업 |
 | [사용자 기록·회차·분류](plans/tracking-classification-implementation-plan.md) | 4번 PR #84·#85 병합, v0.13.0 릴리즈 완료 |
 | [사람·회사 역할과 영상·게임 상세](plans/contributors-details-implementation-plan.md) | 5번 PR #86·#87 병합, v0.14.0 릴리즈 완료 |
-| [남은 작품 필드와 종류별 응답](plans/remaining-fields-implementation-plan.md) | 7a 저장·조회 전환 구현, 7b 응답·화면 전환 미착수 |
+| [남은 작품 필드와 종류별 응답](plans/remaining-fields-implementation-plan.md) | 7번 PR #91·#95 병합, 6번과 함께 릴리즈 |
+| [작품·기록 응답 분리](plans/item-record-split-implementation-plan.md) | 8번 계획, 사전 조사 전 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 기본 기능·채택한 조건 구현, 홈·공유 공개 범위·추천 템플릿 연결 남음 |
 | [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반·주요 기록·캘린더·출연 흐름 구현. 리스트 흐름과 UI 정리 전 모바일·화면 비교 검증 남음 |
 
