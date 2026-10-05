@@ -130,18 +130,32 @@ class RemainingFieldConversionTests(SimpleTestCase):
         # A season without a score said 0; it has no rating.
         self.assertIsNone(migration.convert({**old, "groups": [{**old["groups"][0], "average_score": 0.0}]})["groups"][0]["rating"])
 
-    def test_related_works_stored_before_original_titles_get_them_from_their_subtitle(self):
-        fill = import_module("apps.media.migrations.0047_related_original_titles").fill
-        item = {"source": {"id": "1", "url": ""}, "title": "Violet Evergarden: Special", "relation": "SIDE_STORY", "media_type": "anime", "poster_url": "", "release_year": 2018}
-        stored = {"kind": "series", "provider": "anilist", "groups": [], "items": [], "related": [
-            {**item, "subtitle": "ヴァイオレット・エヴァーガーデン 外伝"}, {**item, "subtitle": ""}, {**item, "subtitle": "다른 값", "original_title": "확인된 원제"}]}
-        self.assertEqual([related["original_title"] for related in fill(stored)["related"]], ["ヴァイオレット・エヴァーガーデン 外伝", None, "확인된 원제"])
-        # IGDB's subtitle is an edition name, not a title.
-        igdb = fill({**stored, "provider": "igdb", "related": [{**item, "subtitle": "Gold Edition"}]})
-        self.assertIsNone(igdb["related"][0]["original_title"])
-        # Once filled, a structure is left as it is.
-        filled = fill(stored)
-        self.assertIs(fill(filled), filled)
+    def test_stored_structures_lose_their_display_subtitles_to_the_fields_they_repeated(self):
+        migration = import_module("apps.media.migrations.0047_drop_subtitles")
+        work = {"title": "Violet Evergarden: Special", "relation": "SIDE_STORY", "media_type": "anime", "poster_url": "", "release_year": 2018}
+        anilist = {"kind": "series", "provider": "anilist", "selected_group": "", "groups": [], "items": [], "related": [
+            {**work, "source": {"id": "1", "url": ""}, "subtitle": "ヴァイオレット・エヴァーガーデン 外伝"},
+            {**work, "source": {"id": "2", "url": ""}, "subtitle": ""},
+            {**work, "source": {"id": "3", "url": ""}, "subtitle": "확인된 원제", "original_title": "확인된 원제"}]}
+        converted = migration.convert(anilist)
+        # Stored before original titles, a related work's subtitle came from the field the original title comes from.
+        self.assertEqual([item["original_title"] for item in converted["related"]], ["ヴァイオレット・エヴァーガーデン 外伝", None, "확인된 원제"])
+        self.assertFalse(any("subtitle" in item for item in converted["related"]))
+        self.assertEqual(migration.convert(converted), converted)
+        self.assertEqual(migration.restore(converted)["related"][0]["subtitle"], "ヴァイオレット・エヴァーガーデン 外伝")
+        # IGDB's was the edition's name.
+        igdb = migration.convert({**anilist, "provider": "igdb", "related": [{**work, "source": {"id": "4", "url": ""}, "subtitle": "Gold Edition", "original_title": None}]})
+        self.assertEqual((igdb["related"][0]["version_title"], igdb["related"][0]["original_title"]), ("Gold Edition", None))
+        # An episode's line was its season and number; an edition's its publishers and pages.
+        episode = {"id": "9", "number": 2, "title": "둘째 화", "subtitle": "S01E02", "description": "", "released_at": None, "image_url": "", "external_url": "", "duration_minutes": 55}
+        tv = migration.convert({"kind": "episodes", "provider": "tmdb", "selected_group": "1", "groups": [], "items": [episode], "related": []})
+        self.assertEqual((tv["items"][0]["season_number"], "subtitle" in tv["items"][0]), (1, False))
+        edition = {**episode, "id": "/books/OL2M", "number": 1, "subtitle": "Press · Other Press · 240페이지"}
+        books = {"kind": "editions", "provider": "open-library", "selected_group": "", "groups": [], "items": [edition, {**edition, "subtitle": "Press"}], "related": []}
+        converted = migration.convert(books)
+        self.assertEqual([(item["publishers"], item["pages"]) for item in converted["items"]], [(["Press", "Other Press"], 240), (["Press"], None)])
+        self.assertEqual(migration.restore(converted)["items"], books["items"])
+        self.assertEqual(migration.restore(tv)["items"][0]["subtitle"], "S01E02")
 
     def test_books_have_a_description_and_no_screen_facts(self):
         kakao = response_details("kakao-books", "book", {"contents": "서점이 적은 소개"})

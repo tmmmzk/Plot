@@ -34,13 +34,21 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
   );
 }
 
+// An episode's season and number ("S01E02"), or an edition's publishers and page count.
+function structureItemLabel(item: StructureItem) {
+  if (item.season_number != null && item.number != null) {
+    return `S${String(item.season_number).padStart(2, "0")}E${String(item.number).padStart(2, "0")}`;
+  }
+  return [...(item.publishers ?? []).slice(0, 2), item.pages ? `${item.pages}페이지` : ""].filter(Boolean).join(" · ");
+}
+
 export function StructureItemRow({ item, preferences, children, actions }: {
   item: StructureItem;
   preferences: UserPreferences;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
-  const metadata = [item.subtitle, item.released_at ? formatPublicationDate(item.released_at, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ");
+  const metadata = [structureItemLabel(item), item.released_at ? formatPublicationDate(item.released_at, preferences) : "", item.duration_minutes ? `${item.duration_minutes}분` : ""].filter(Boolean).join(" · ");
   return (
     <article className="structureItem">
       {item.image_url && <img alt="" loading="lazy" src={item.image_url} />}

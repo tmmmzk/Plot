@@ -106,7 +106,8 @@ def _fetch_discover_section(
 def _discover_cache_key(provider: ProviderConfig, media_type: str, section_key: str, limit: int, *, stale: bool) -> str:
     return cache_key(
         "provider-discover-stale" if stale else "provider-discover",
-        "v4",
+        # v5: results carry no display subtitle, so older entries no longer build a result.
+        "v5",
         provider.provider_key,
         provider.updated_at.isoformat(),
         media_type,

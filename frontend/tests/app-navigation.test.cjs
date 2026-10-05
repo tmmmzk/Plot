@@ -104,7 +104,7 @@ test('legacy detail and catalog URLs normalize without changing canonical links'
   const catalog = {
     kind: 'catalog', season: '2', result: {
       provider_key: 'tmdb', provider_id: '7', provider_name: 'TMDB', media_type: 'tv',
-      title: 'Series', subtitle: '', year: 2026, poster_url: '', external_url: '', total: 12
+      title: 'Series', year: 2026, poster_url: '', external_url: '', total: 12
     }
   };
   const tv = entry({ id: 8, media_type: 'tv', slug: 'series', provider_id: '7' });

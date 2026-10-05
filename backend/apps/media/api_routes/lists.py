@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, F, OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
@@ -67,7 +67,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         )
         .select_related("media")
         .defer("notes", "media__metadata")
-        .annotate(list_subtitle=F("media__metadata__display_subtitle"))
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
@@ -91,7 +90,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "entry_id": None,
             "slug": media.slug,
             "title": media.title,
-            "subtitle": (entry.list_subtitle or "") if entry else str((media.metadata or {}).get("display_subtitle") or ""),
             "original_title": media.original_title or None,
             "media_type": media.media_type,
             "classification": classification_payload(media, entry.library_category if entry else ""),

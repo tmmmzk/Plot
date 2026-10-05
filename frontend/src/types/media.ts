@@ -36,7 +36,7 @@ export type CatalogClassification = components["schemas"]["CatalogClassification
 export type SearchResult = {
   // A work opened from a list is already filed, so it has no basis.
   classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>; provider_key: string; provider_name: string;
-  provider_id: string; media_type: MediaType; title: string; subtitle: string; year: number | null;
+  provider_id: string; media_type: MediaType; title: string; year: number | null;
   poster_url: string; external_url: string; total: number | null;
   // The category the screen it was opened from shows; the server's own is classification.automatic.
   context_category?: MediaType;

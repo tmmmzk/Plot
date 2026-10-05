@@ -1228,7 +1228,6 @@ class MediaApiTests(TestCase):
             provider_id="123",
             media_type="book",
             title="New Book",
-            subtitle="Writer",
             year=2026,
             poster_url="https://example.com/book.jpg",
             raw={"author": "Writer", "pages": 320},
@@ -1269,23 +1268,22 @@ class MediaApiTests(TestCase):
         self.assertEqual(item["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
         self.assertIsNone(response.json()["results"][0]["total"])
 
-    def test_search_cleans_legacy_national_library_cached_subtitles(self):
+    def test_search_gives_national_library_authors_without_their_role_words(self):
         author = "저자: Tatsuki Fujimoto ;역자: 김시내"
-        for raw in [{"AUTHOR": author}, {"author": author}, {}]:
+        for raw in [{"AUTHOR": author}, {"author": author}]:
             with self.subTest(raw=raw):
                 result = ProviderSearchResult(
                     provider_key="national-library-korea", provider_name="국립중앙도서관",
-                    provider_id="1", media_type="book", title="체인소 맨", subtitle=author, raw=raw,
+                    provider_id="1", media_type="book", title="체인소 맨", raw=raw,
                 )
                 with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
                 self.assertEqual(response.status_code, 200)
                 item = response.json()["results"][0]
-                self.assertEqual(item["subtitle"], "Tatsuki Fujimoto")
-                if raw:
-                    self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                # The screen reads authors from the contributors; no display line repeats them.
+                self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                self.assertNotIn("subtitle", item)
                 self.assertNotIn("raw", item)
-                self.assertEqual(result.subtitle, author)
 
     def test_search_normalizes_query_before_provider_calls(self):
         with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)) as search:
@@ -1534,7 +1532,6 @@ class MediaApiTests(TestCase):
                 {
                     "source": {"id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
-                    "subtitle": "",
                     "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",

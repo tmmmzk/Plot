@@ -7,7 +7,6 @@ from apps.providers.types import ProviderSearchError, ProviderSearchResult
 from .. import http_client, parsing, types
 from ..classification import isbn_keys, page_count, single_isbn
 from ..models import ProviderConfig
-from ..normalization import national_library_creators
 
 
 def search_national_library_korea(provider: ProviderConfig, query: str, *, page: int = 1) -> types.ProviderSearchResults:
@@ -45,7 +44,6 @@ def search_national_library_korea(provider: ProviderConfig, query: str, *, page:
                 provider_id=isbn or control_no or title,
                 media_type="book",
                 title=title,
-                subtitle=", ".join(national_library_creators(item.get("AUTHOR") or item.get("author"))),
                 year=parsing.year_from_compact_date(publish_date.replace("-", "")),
                 poster_url=cover if cover.startswith(("http://", "https://")) else "",
                 external_url="https://www.nl.go.kr/seoji/",

@@ -177,7 +177,8 @@ def search_provider(
 
 def _search_cache_key(provider, query, media_types, cache_namespace, page):
     return cache_key(
-        "provider-search", "pagination-v5", page, cache_namespace,
+        # v6: results carry no display subtitle, so older entries no longer build a result.
+        "provider-search", "pagination-v6", page, cache_namespace,
         provider.provider_key, provider.updated_at.isoformat(),
         normalize_search_query(query).casefold(), sorted(set(media_types)),
         str(provider.settings.get("locale", "")).strip(),
@@ -217,7 +218,7 @@ def popular_tmdb_cached(
 ) -> list[ProviderSearchResult]:
     normalized_types = sorted(set(media_types))
     key = cache_key(
-        "tmdb-popular", "titles-v1",
+        "tmdb-popular", "titles-v2",
         provider.provider_key,
         provider.updated_at.isoformat(),
         normalized_types,
@@ -225,7 +226,7 @@ def popular_tmdb_cached(
         limit,
     )
     stale_key = cache_key(
-        "tmdb-popular-stale", "titles-v1",
+        "tmdb-popular-stale", "titles-v2",
         provider.provider_key,
         provider.updated_at.isoformat(),
         normalized_types,

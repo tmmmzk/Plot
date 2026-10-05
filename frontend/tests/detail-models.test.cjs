@@ -33,20 +33,18 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
   for (const example of titleFixture) {
     const result = {
       provider_key: example.provider, media_type: example.media_type, title: 'Title',
-      subtitle: example.subtitle, original_title: example.original_title,
+      original_title: example.original_title,
       ...definitions.unloadedCatalogFacts(example.media_type)
     };
     const model = createCatalogDetailModel({ result, library: [] });
     assert.equal(model.enrichedResult.original_title, example.original_title);
-    assert.equal(model.enrichedResult.subtitle, example.subtitle);
     const related = definitions.relatedToSearchResult({
-      source: { id: '1', url: '' }, title: 'Title', subtitle: example.subtitle, original_title: example.original_title,
+      source: { id: '1', url: '' }, title: 'Title', original_title: example.original_title,
       media_type: example.media_type, release_year: null
     }, example.provider);
     assert.equal(related.original_title, example.original_title);
-    assert.equal(related.subtitle, example.subtitle);
   }
-  const result = { provider_key: 'tmdb', media_type: 'movie', title: 'Title', subtitle: 'Display', original_title: 'Verified original', ...definitions.unloadedCatalogFacts('movie') };
+  const result = { provider_key: 'tmdb', media_type: 'movie', title: 'Title', original_title: 'Verified original', ...definitions.unloadedCatalogFacts('movie') };
   const updated = createCatalogDetailModel({ result, library: [], detail: { original_title: 'New original' } });
   assert.equal(updated.enrichedResult.original_title, 'New original');
   const unknown = createCatalogDetailModel({ result, library: [], detail: { original_title: null } });
@@ -65,7 +63,7 @@ test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 �
     './useDetailData': { useCatalogDetailData: () => ({ detailQuery: { data: detail }, structureQuery: {} }) },
     './MediaOverview': { MediaHero: ({ originalTitle }) => React.createElement('header', null, originalTitle) }
   });
-  const result = { provider_key: 'yes24', media_type: 'book', title: 'Book', subtitle: 'Writer', original_title: null, ...definitions.unloadedCatalogFacts('book') };
+  const result = { provider_key: 'yes24', media_type: 'book', title: 'Book', original_title: null, ...definitions.unloadedCatalogFacts('book') };
   const props = { result, library: [], preferences: definitions.defaultPreferences };
   let renderer;
   act(() => { renderer = create(React.createElement(CatalogDetailScreen, props)); });
@@ -145,7 +143,7 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
 test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류를 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
   const result = {
     provider_key: 'tmdb', provider_id: '10', provider_name: 'TMDB', media_type: 'tv',
-    title: 'Series', subtitle: '', year: 2020, poster_url: '/series.jpg', external_url: '', total: 10,
+    title: 'Series', year: 2020, poster_url: '/series.jpg', external_url: '', total: 10,
     classification: { automatic: 'tv', basis: 'provider_type' }, backdrop_url: '/search-backdrop.jpg', progress_unit: 'episode',
     catalog: { ...definitions.emptyCatalog, overview: { description: '검색 설명', genres: [], rating: null, source_material: null } }
   };

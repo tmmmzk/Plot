@@ -88,11 +88,6 @@
             "title": "Status",
             "type": "string"
           },
-          "subtitle": {
-            "default": "",
-            "title": "Subtitle",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -484,10 +479,6 @@
             ],
             "title": "Release Year"
           },
-          "subtitle": {
-            "title": "Subtitle",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -496,7 +487,6 @@
         "required": [
           "provider_id",
           "title",
-          "subtitle",
           "media_type",
           "participation_role",
           "character_name",
@@ -1622,10 +1612,6 @@
             "title": "Slug",
             "type": "string"
           },
-          "subtitle": {
-            "title": "Subtitle",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1658,7 +1644,6 @@
           "entry_id",
           "slug",
           "title",
-          "subtitle",
           "original_title",
           "media_type",
           "classification",
@@ -1699,11 +1684,6 @@
           },
           "provider_key": {
             "title": "Provider Key",
-            "type": "string"
-          },
-          "subtitle": {
-            "default": "",
-            "title": "Subtitle",
             "type": "string"
           },
           "title": {
@@ -2906,19 +2886,25 @@
           "source": {
             "$ref": "#/components/schemas/RelatedSourceOut"
           },
-          "subtitle": {
-            "title": "Subtitle",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "version_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Title"
           }
         },
         "required": [
           "source",
           "title",
-          "subtitle",
           "relation",
           "media_type",
           "poster_url",
@@ -3173,10 +3159,6 @@
             "title": "Provider Name",
             "type": "string"
           },
-          "subtitle": {
-            "title": "Subtitle",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -3211,7 +3193,6 @@
           "provider_id",
           "media_type",
           "title",
-          "subtitle",
           "original_title",
           "year",
           "poster_url",
@@ -3426,6 +3407,25 @@
             ],
             "title": "Number"
           },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "publishers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Publishers",
+            "type": "array"
+          },
           "released_at": {
             "anyOf": [
               {
@@ -3436,9 +3436,16 @@
               }
             ]
           },
-          "subtitle": {
-            "title": "Subtitle",
-            "type": "string"
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
           },
           "title": {
             "title": "Title",
@@ -3449,7 +3456,6 @@
           "id",
           "number",
           "title",
-          "subtitle",
           "description",
           "image_url",
           "external_url",
@@ -3944,7 +3950,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1"
   },
   "openapi": "3.1.0",
   "paths": {}

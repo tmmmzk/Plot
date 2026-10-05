@@ -16,7 +16,7 @@ from apps.media.image_sources import (
     unwrap_proxy_image_url,
 )
 from apps.media.models import MediaExternalId, MediaItem
-from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
+from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles, titles_resolved
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
@@ -59,10 +59,9 @@ def validate_add_payload(payload: MediaSeedIn) -> tuple[ProviderConfig, dict[str
         raise HttpError(400, "Provider does not support this media type")
     provider_id = payload.provider_id.strip()
     title = payload.title.strip()
-    subtitle = payload.subtitle.strip()
     if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
         raise HttpError(400, "Invalid provider item ID")
-    if not title or len(title) > 255 or len(subtitle) > 255:
+    if not title or len(title) > 255:
         raise HttpError(400, "Invalid media title")
     if payload.year is not None and not 1 <= payload.year <= 9999:
         raise HttpError(400, "Invalid release year")
@@ -71,7 +70,6 @@ def validate_add_payload(payload: MediaSeedIn) -> tuple[ProviderConfig, dict[str
     return provider, {
         "provider_id": provider_id,
         "title": title,
-        "subtitle": subtitle,
         "poster_url": poster_url,
         "external_url": external_url,
     }
@@ -86,7 +84,7 @@ def fetch_add_detail(payload: MediaSeedIn) -> tuple[dict, datetime | None]:
         # Nothing to fetch. The client's search result stays untrusted, so those facts stay unknown.
         return {}, observed
     metadata = (media.metadata or {}) if media else {}
-    titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
+    titles_ready = titles_resolved(metadata)
     needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
     # Use the same cached provider detail as the catalog preview, even for an existing work.
     # Otherwise the preview's automatic total becomes a user override of stale stored facts.
@@ -119,7 +117,6 @@ def upsert_media_from_add_payload(payload: MediaSeedIn, *, trusted_detail: dict 
             "poster_url": values["poster_url"],
             "metadata": {
                 "contract_versions": {"titles": TITLES_VERSION},
-                "display_subtitle": values["subtitle"],
                 "original_title_pending": payload.provider_key in {"anilist", "tmdb"},
                 "external_url": values["external_url"],
                 "raw": raw,
@@ -151,8 +148,6 @@ def upsert_media_from_add_payload(payload: MediaSeedIn, *, trusted_detail: dict 
         "raw": effective_raw,
         "normalized": normalized,
     }
-    if not next_metadata.get("display_subtitle"):
-        next_metadata["display_subtitle"] = values["subtitle"]
     if created or media.updated_at == observed_updated_at:
         next_original_title, next_metadata = ingest_titles(payload.provider_key, payload.media_type, next_original_title, next_metadata, trusted_detail or {})
         # Keep trusted title evidence in raw too; client-supplied lookalikes never set a title fact.

@@ -315,7 +315,6 @@ function appearanceToLinkedMedia(appearance: CharacterAppearance): LinkedMedia {
   return {
     source: { id: appearance.provider_id, url: appearance.external_url },
     title: appearance.title,
-    subtitle: appearance.subtitle,
     original_title: appearance.original_title ?? null,
     media_type: appearance.media_type,
     poster_url: appearance.image_url,

@@ -211,7 +211,7 @@ function CatalogStructureSection({
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
-                    source: { id: item.id, url: item.external_url }, title: item.title, subtitle: item.subtitle, original_title: null,
+                    source: { id: item.id, url: item.external_url }, title: item.title, original_title: null,
                     media_type: "book", poster_url: item.image_url, release_year: null
                   }, structure.provider)}>이 판본으로 기록</ActionButton>
                 )}

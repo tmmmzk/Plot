@@ -3,9 +3,11 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { loadSource } = require('./load-source.cjs');
+// A book result's authors come with its contributors.
+const authors = (name) => ({ people: { items: [{ person: { name }, roles: ['author'] }] } });
 const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 const result = (id) => ({ provider_key: 'yes24', provider_name: 'YES24', provider_id: id,
-  media_type: 'book', classification: { automatic: 'manga', basis: 'goodsType' }, title: '책 ' + id, catalog: {} });
+  media_type: 'book', classification: { automatic: 'manga', basis: 'goodsType' }, title: '책 ' + id, catalog: { contributors: { people: { items: [] } } } });
 
 function render(state, props = {}) {
   let options;
@@ -21,6 +23,7 @@ function render(state, props = {}) {
   const runtime = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
   const mediaDefinitions = loadSource('src/lib/mediaDefinitions.ts');
   const searchSummary = loadSource('src/features/library/searchResultSummary.ts', {}, {
+    '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
     '../../lib/mediaDefinitions': mediaDefinitions,
   });
   const searchResultCard = loadSource('src/components/search/SearchResultCard.tsx', {}, {
@@ -143,8 +146,8 @@ test('request error retains retry and previous-page escape', () => {
 });
 
 test('single-provider search hides the provider and ebook flag from the summary', () => {
-  const item = { ...result('1'), subtitle: 'Tatsuki Fujimoto', year: 2026,
-    catalog: { publication: { edition: { format: '전자책', statement: '기타' } } } };
+  const item = { ...result('1'), year: 2026,
+    catalog: { contributors: authors('Tatsuki Fujimoto'), publication: { edition: { format: '전자책', statement: '기타' } } } };
   const { html } = render(data(1, 1, false, [item]));
   const summaries = [...html.matchAll(/<span class="searchResultSummary" data-lines="2" data-tooltip="([^"]*)">([^<]*)<\/span>/g)];
   assert.equal(summaries.length, 1);
@@ -156,7 +159,7 @@ test('single-provider search hides the provider and ebook flag from the summary'
 
 test('mixed-provider search always includes each provider in the summary', () => {
   const items = [
-    { ...result('1'), subtitle: '저자', provider_name: 'YES24' },
+    { ...result('1'), catalog: { contributors: authors('저자') }, provider_name: 'YES24' },
     { ...result('2'), provider_key: 'kakao-books', provider_name: 'Kakao Books' },
   ];
   const { html } = render(data(1, 1, false, items));

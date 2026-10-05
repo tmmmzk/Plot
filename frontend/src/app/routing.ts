@@ -158,7 +158,6 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
         provider_name: url.searchParams.get("providerName") || providerKey,
         context_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
-        subtitle: url.searchParams.get("subtitle") || "",
         original_title: null,
         year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
         poster_url: url.searchParams.get("poster") || "",
@@ -235,7 +234,6 @@ export function screenPath(screen: Screen) {
   const params = new URLSearchParams({ title: result.title });
   const category = mediaType(result.context_category || result.classification?.automatic);
   if (category) params.set("category", category);
-  if (result.subtitle) params.set("subtitle", result.subtitle);
   if (result.provider_name) params.set("providerName", result.provider_name);
   if (result.poster_url) params.set("poster", result.poster_url);
   if (result.external_url) params.set("external", result.external_url);

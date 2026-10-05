@@ -52,7 +52,6 @@ class MediaSeedIn(Schema):
     provider_id: str
     media_type: str
     title: str
-    subtitle: str = ""
     year: int | None = None
     poster_url: str = ""
     external_url: str = ""

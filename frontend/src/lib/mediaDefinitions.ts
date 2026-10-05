@@ -78,5 +78,5 @@ const relationLabels: Record<RelationCode, string> = {
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
 export function relatedToSearchResult(related: LinkedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.source.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title ?? null, year: related.release_year, poster_url: related.poster_url, external_url: related.source.url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
+  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.source.id, media_type: related.media_type as MediaType, title: related.title, original_title: related.original_title ?? null, year: related.release_year, poster_url: related.poster_url, external_url: related.source.url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
 }

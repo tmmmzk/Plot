@@ -19,7 +19,7 @@ from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
-from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata, national_library_creators
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
 from apps.providers.classification import classification_out, classify
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
@@ -41,7 +41,6 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
         **fields,
         "classification": classification_out(classify(result.provider_key, result.media_type, result.raw)),
         "original_title": original_title(result.provider_key, result.media_type, result.raw),
-        "subtitle": ", ".join(national_library_creators(result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle)) if result.provider_key == "national-library-korea" else result.subtitle,
         "year": year,
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
         "poster_url": public_image_url(result.poster_url),

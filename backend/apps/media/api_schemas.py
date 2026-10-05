@@ -16,7 +16,6 @@ from .tracking_schemas import LibraryCategory
 class CharacterAppearanceOut(Schema):
     provider_id: str
     title: str
-    subtitle: str
     original_title: str | None = None
     media_type: str
     participation_role: str | None
@@ -274,7 +273,6 @@ class MediaListItemOut(Schema):
     entry_id: int | None
     slug: str
     title: str
-    subtitle: str
     original_title: str | None
     media_type: str
     classification: LibraryClassificationOut
@@ -325,7 +323,6 @@ class SearchResultOut(Schema):
     provider_id: str
     media_type: str
     title: str
-    subtitle: str
     original_title: str | None
     year: int | None
     poster_url: str
@@ -401,7 +398,11 @@ class StructureItemOut(Schema):
     id: str
     number: int | None
     title: str
-    subtitle: str
+    # An episode's season.
+    season_number: int | None = None
+    # An edition's publishers and page count.
+    publishers: list[str] = []
+    pages: int | None = None
     description: str
     released_at: PublicationDate | None = None
     image_url: str
@@ -418,8 +419,9 @@ class RelatedSourceOut(Schema):
 class RelatedMediaOut(Schema):
     source: RelatedSourceOut
     title: str
-    subtitle: str
     original_title: str | None = None
+    # An IGDB edition's name (Gold Edition), which its title also carries.
+    version_title: str | None = None
     relation: RelationCode
     media_type: str
     poster_url: str

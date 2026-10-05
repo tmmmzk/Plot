@@ -8,7 +8,9 @@ const { mergeCatalog, getDetailRows } = loadSource('src/features/detail/detailMe
   '../../lib/mediaDefinitions': definitions,
 });
 const contributorFixture = JSON.parse(require('node:fs').readFileSync(require.resolve('../../backend/apps/media/catalog_contributors.fixture.json'), 'utf8'));
+const byline = loadSource('src/lib/mediaByline.ts');
 const { getSearchResultSummary } = loadSource('src/features/library/searchResultSummary.ts', {}, {
+  '../../lib/mediaByline': byline,
   '../../lib/mediaDefinitions': definitions,
 });
 
@@ -189,10 +191,12 @@ test('unknown numeric facts are not displayed as invented totals', () => {
   }
 });
 
-const searchResult = (overrides = {}) => ({
+const authors = (names) => ({ people: { items: names.map((name) => ({ person: { name }, roles: ['author'] })) } });
+// A book result whose authors come with its contributors, as every book provider's search sends them.
+const searchResult = ({ catalog = {}, authors: names = ['Tatsuki Fujimoto'], ...overrides } = {}) => ({
   provider_key: 'national-library-korea', provider_name: '국립중앙도서관', media_type: 'book',
-  classification: { automatic: 'manga', basis: 'goodsType' }, title: '체인소 맨 15', subtitle: 'Tatsuki Fujimoto', year: 2026,
-  catalog: {}, ...overrides,
+  classification: { automatic: 'manga', basis: 'goodsType' }, title: '체인소 맨 15', original_title: null, year: 2026,
+  catalog: { contributors: authors(names), ...catalog }, ...overrides,
 });
 
 test('search summaries hide the selected category, provider and routine publication data', () => {
@@ -222,11 +226,11 @@ test('search summaries show the provider when results mix providers', () => {
   assert.equal(getSearchResultSummary(item, 'manga', true), 'Tatsuki Fujimoto · 2026 · 국립중앙도서관');
 });
 
-test('title, edition and subtitle repetitions are removed ignoring spacing and case', () => {
-  const item = searchResult({ title: 'THE HOBBIT (Revised Edition)', subtitle: 'The Hobbit',
+test('title, edition and byline repetitions are removed ignoring spacing and case', () => {
+  const item = searchResult({ title: 'THE HOBBIT (Revised Edition)', original_title: 'The Hobbit', authors: [],
     catalog: { publication: { edition: { statement: 'Revised  Edition' } } } });
   assert.equal(getSearchResultSummary(item, 'manga'), '2026');
-  assert.equal(getSearchResultSummary(searchResult({ subtitle: '합본', catalog: { publication: { edition: { statement: '합본' } } } }), 'manga'), '합본 · 2026');
+  assert.equal(getSearchResultSummary(searchResult({ authors: ['합본'], catalog: { publication: { edition: { statement: '합본' } } } }), 'manga'), '합본 · 2026');
 });
 
 test('volume numbers remain meaningful without duplicating title numbers or matching partial digits', () => {
@@ -243,8 +247,8 @@ test('volume numbers remain meaningful without duplicating title numbers or matc
 
 test('game expansions keep type and platforms but not a repeated edition title or raw type code', () => {
   const item = searchResult({ provider_key: 'igdb', classification: { automatic: 'game', basis: 'provider_type' }, media_type: 'game',
-    title: 'Cyberpunk 2077: Ultimate Edition', subtitle: 'PC (Microsoft Windows), PlayStation 5',
-    catalog: { game: { game_type: 'Bundle', version_title: 'Ultimate Edition' } } });
+    title: 'Cyberpunk 2077: Ultimate Edition', authors: [],
+    catalog: { game: { game_type: 'Bundle', version_title: 'Ultimate Edition', platforms: ['PC (Microsoft Windows)', 'PlayStation 5'] } } });
   assert.equal(getSearchResultSummary(item, 'game'), '번들 · PC (Microsoft Windows), PlayStation 5 · 2026');
   for (const game_type of ['Main Game', '3', '', null]) {
     item.catalog.game.game_type = game_type;
@@ -256,15 +260,23 @@ test('game expansions keep type and platforms but not a repeated edition title o
 
 test('video results hide a repeated original title but retain a different native title', () => {
   const item = searchResult({ provider_key: 'tmdb', media_type: 'movie', classification: { automatic: 'movie', basis: 'provider_type' },
-    title: '기생충', subtitle: '기생충', year: 2019 });
+    title: '기생충', original_title: '기생충', authors: [], year: 2019 });
   assert.equal(getSearchResultSummary(item, 'movie'), '2019');
-  item.subtitle = 'Parasite';
+  item.original_title = 'Parasite';
   assert.equal(getSearchResultSummary(item, 'movie'), 'Parasite · 2019');
 });
 
+test('the byline is the original title, else a game\'s platforms, else the creators but not translators', () => {
+  const people = { people: { items: [
+    { person: { name: '저자' }, roles: ['author'] }, { person: { name: '옮긴이' }, roles: ['translator'] }, { person: { name: '그림' }, roles: ['artist'] }] } };
+  assert.equal(byline.getMediaByline({ title: '책', catalog: { contributors: people } }), '저자, 그림');
+  assert.equal(byline.getMediaByline({ title: 'Game', catalog: { game: { platforms: ['PC', 'Switch', 'PS5', 'Xbox'] }, contributors: people } }), 'PC, Switch, PS5');
+  assert.equal(byline.getMediaByline({ title: '장송의 프리렌', original_title: '葬送のフリーレン', catalog: { contributors: people } }), '葬送のフリーレン');
+  assert.equal(byline.getMediaByline({ title: 'Dune', original_title: 'Dune' }), '');
+});
+
 test('empty metadata never adds placeholders and long text remains available to the tooltip', () => {
-  const item = searchResult({ subtitle: '', year: null });
-  assert.equal(getSearchResultSummary(item, 'manga'), '');
-  item.subtitle = 'A long author name '.repeat(15).trim();
-  assert.equal(getSearchResultSummary(item, 'manga'), item.subtitle);
+  assert.equal(getSearchResultSummary(searchResult({ authors: [], year: null }), 'manga'), '');
+  const long = 'A long author name '.repeat(15).trim();
+  assert.equal(getSearchResultSummary(searchResult({ authors: [long], year: null }), 'manga'), long);
 });

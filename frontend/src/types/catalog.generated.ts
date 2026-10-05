@@ -40,11 +40,6 @@ export interface components {
              * @default planned
              */
             status: string;
-            /**
-             * Subtitle
-             * @default
-             */
-            subtitle: string;
             /** Title */
             title: string;
             /** Year */
@@ -165,8 +160,6 @@ export interface components {
             provider_id: string;
             /** Release Year */
             release_year: number | null;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
         };
@@ -479,8 +472,6 @@ export interface components {
             provider_name: string;
             /** Slug */
             slug: string;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
             /** Total */
@@ -509,11 +500,6 @@ export interface components {
             provider_id: string;
             /** Provider Key */
             provider_key: string;
-            /**
-             * Subtitle
-             * @default
-             */
-            subtitle: string;
             /** Title */
             title: string;
             /** Year */
@@ -826,10 +812,10 @@ export interface components {
             /** Release Year */
             release_year: number | null;
             source: components["schemas"]["RelatedSourceOut"];
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
+            /** Version Title */
+            version_title?: string | null;
         };
         /**
          * RelatedSourceOut
@@ -903,8 +889,6 @@ export interface components {
             provider_key: string;
             /** Provider Name */
             provider_name: string;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
             /** Total */
@@ -977,9 +961,16 @@ export interface components {
             image_url: string;
             /** Number */
             number: number | null;
+            /** Pages */
+            pages?: number | null;
+            /**
+             * Publishers
+             * @default []
+             */
+            publishers: string[];
             released_at?: components["schemas"]["PublicationDate"] | null;
-            /** Subtitle */
-            subtitle: string;
+            /** Season Number */
+            season_number?: number | null;
             /** Title */
             title: string;
         };

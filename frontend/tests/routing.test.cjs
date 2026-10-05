@@ -53,7 +53,7 @@ for (const mediaType of ['movie', 'tv', 'book']) {
     const { screenPath, screenFromLocation } = routingWithWindow(window);
     const screen = { kind: 'catalog', season: mediaType === 'tv' ? '0' : undefined, result: {
       provider_key: 'open-library', provider_id: '/works/OL123W', media_type: mediaType,
-      title: 'A: 작품 - 원제!', subtitle: 'Original Title', provider_name: 'Open Library',
+      title: 'A: 작품 - 원제!', provider_name: 'Open Library',
       year: 2026, total: 12, poster_url: '/poster?size=2', external_url: 'https://example.com/work'
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
@@ -172,7 +172,7 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   const { authModeFromPath, screenFromUrl } = routing;
   const catalog = { kind: 'catalog', result: {
     provider_key: 'tmdb', provider_id: '42', media_type: 'movie', title: '작품',
-    provider_name: 'TMDB', subtitle: '', year: null, poster_url: '', external_url: '', total: null
+    provider_name: 'TMDB', year: null, poster_url: '', external_url: '', total: null
   } };
 
   assert.equal(authModeFromPath('/register'), 'register');

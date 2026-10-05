@@ -101,7 +101,7 @@ def season_structures(episode_counts: list[int]) -> dict[str, dict]:
             "items": [
                 {
                     "id": f"{selected}:{episode}", "number": episode, "title": f"에피소드 {episode}",
-                    "subtitle": f"S{selected:02d}E{episode:02d}", "description": "", "released_at": aired,
+                    "season_number": selected, "description": "", "released_at": aired,
                     "image_url": "", "external_url": "", "duration_minutes": None,
                 }
                 for episode in range(1, episode_counts[selected - 1] + 1)

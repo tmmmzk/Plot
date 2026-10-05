@@ -15,7 +15,7 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1`. Changed
 catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes.
 Other 409 responses keep their own error messages.
@@ -44,3 +44,8 @@ Structure seasons give `status` (a release code worked out from the episodes), `
 `ended_at` and `rating` as objects; episodes and editions give `released_at`; related works carry
 their provider ID and page as `source`. `GET /library?media_id=` returns one work's rows, for a screen
 that saw the work's details change.
+
+No response carries a display subtitle. The line under a title comes from the fields it used to repeat
+(`getMediaByline`): a film or series' `original_title`, a game's `catalog.game.platforms`, a book's
+creators in `catalog.contributors`. Related works give an IGDB edition's name as `version_title`;
+structure items give an episode's `season_number` and an edition's `publishers` and `pages`.

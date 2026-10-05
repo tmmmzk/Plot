@@ -52,8 +52,8 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        # v8: related works carry relation codes; v9: dates, statuses, ratings and sources are objects.
-        "v9",
+        # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles.
+        "v10",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -183,16 +183,12 @@ def fetch_tmdb_structure(
             if not isinstance(episode, dict):
                 continue
             episode_number = _int_or_none(episode.get("episode_number"))
-            season_number = _int_or_none(episode.get("season_number"))
-            number_label = ""
-            if season_number is not None and episode_number is not None:
-                number_label = f"S{season_number:02d}E{episode_number:02d}"
             items.append(
                 {
                     "id": str(episode.get("id") or f"{selected}:{episode_number}"),
                     "number": episode_number,
                     "title": episode.get("name") or (f"에피소드 {episode_number}" if episode_number is not None else "에피소드"),
-                    "subtitle": number_label,
+                    "season_number": _int_or_none(episode.get("season_number")),
                     "description": str(episode.get("overview") or ""),
                     "released_at": _date(episode.get("air_date")),
                     "image_url": _tmdb_image(episode.get("still_path"), "w500"),
@@ -301,7 +297,6 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
             {
                 "source": {"id": str(node.get("id") or ""), "url": node.get("siteUrl") or ""},
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": edge.get("relationType") if edge.get("relationType") in ANILIST_RELATIONS else "OTHER",
                 "media_type": "anime" if node.get("type") == "ANIME" else "manga",
@@ -324,7 +319,6 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
             {
                 "source": {"id": media_key[1], "url": node.get("siteUrl") or ""},
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": "RECOMMENDATION",
                 "media_type": media_key[0],
@@ -380,17 +374,14 @@ def fetch_open_library_structure(provider: ProviderConfig, provider_id: str) -> 
         edition_key = str(edition.get("key") or "")
         covers = edition.get("covers") if isinstance(edition.get("covers"), list) else []
         publishers = edition.get("publishers") if isinstance(edition.get("publishers"), list) else []
-        pages = _int_or_none(edition.get("number_of_pages"))
-        details = [str(value) for value in publishers[:2] if value]
         published = publication_date(edition.get("publish_date"))
-        if pages:
-            details.append(f"{pages}페이지")
         items.append(
             {
                 "id": edition_key or f"edition-{index}",
                 "number": index,
                 "title": edition.get("title") or edition.get("full_title") or "제목 없음",
-                "subtitle": " · ".join(details),
+                "publishers": [str(value) for value in publishers if value],
+                "pages": _int_or_none(edition.get("number_of_pages")) or None,
                 "description": _text_value(edition.get("notes")),
                 "released_at": None if published is MISSING else published,
                 "image_url": f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg" if covers else "",
@@ -483,7 +474,7 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
             {
                 "source": {"id": str(game_id), "url": str(game.get("url") or "")},
                 "title": game.get("name") or "제목 없음",
-                "subtitle": str(game.get("version_title") or ""),
+                "version_title": str(game.get("version_title") or "").strip() or None,
                 "original_title": None,
                 "relation": relation_by_id.get(game_id, "OTHER"),
                 "media_type": "game",
@@ -506,7 +497,6 @@ def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any
     return {
         "source": {"id": item_id, "url": f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else ""},
         "title": item.get("title") or item.get("name") or "제목 없음",
-        "subtitle": item.get("original_title") or item.get("original_name") or "",
         "original_title": original_title("tmdb", media_type, item),
         "relation": relation,
         "media_type": media_type,

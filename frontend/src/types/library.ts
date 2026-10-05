@@ -44,7 +44,7 @@ export type TrackingInput = {
   dates?: { started?: RecordDateInput; finished?: RecordDateInput }; notes?: string;
 };
 // Adding sends the work's identity and the search result as a seed; the server fetches the facts.
-export type AddLibrarySeed = Pick<SearchResult, "provider_key" | "provider_id" | "media_type" | "title" | "subtitle" | "year" | "poster_url" | "external_url">;
+export type AddLibrarySeed = Pick<SearchResult, "provider_key" | "provider_id" | "media_type" | "title" | "year" | "poster_url" | "external_url">;
 export type AddLibraryPayload = AddLibrarySeed & TrackingInput & { library_category_override?: LibraryClassification["override"] };
 export type TrackingEvent = {
   id: number; entry_id: number; media_id: number; playthrough: number; kind: string;

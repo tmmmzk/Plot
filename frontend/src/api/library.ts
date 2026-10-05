@@ -51,6 +51,6 @@ export function adjustTrackingProgress(entryId: number, delta: -1 | 1): Promise<
 
 // The server fetches a new work's facts by its ID; the search result only seeds the title and images.
 export function additionSeed(result: SearchResult): AddLibrarySeed {
-  const { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url } = result;
-  return { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url };
+  const { provider_key, provider_id, media_type, title, year, poster_url, external_url } = result;
+  return { provider_key, provider_id, media_type, title, year, poster_url, external_url };
 }
