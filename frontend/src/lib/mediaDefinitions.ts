@@ -1,5 +1,5 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, DiscoverMediaType, LinkedMedia, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, DiscoverMediaType, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -47,6 +47,9 @@ export function getReleaseStatusLabel(status: ReleaseStatus | null | undefined, 
 }
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
+export function getProviderName(provider: string) { return providerNames[provider] ?? provider; }
+// One work at its provider, for list keys and for finding it among other results.
+export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
 export function emptyContributors(availability: CatalogContributors["people"]["availability"]): CatalogContributors {
   return { people: { items: [], sources: {}, availability }, companies: { items: [], sources: {}, availability } };
 }
@@ -59,7 +62,7 @@ export const emptyCatalog: Catalog = {
   },
   contributors: emptyContributors("not_requested")
 };
-export function unloadedCatalogFacts(mediaType: MediaType) { return { catalog: emptyCatalog, backdrop_url: "", progress_unit: progressUnits[mediaType] ?? "item" }; }
+export function unloadedCatalogFacts(mediaType: MediaType) { return { catalog: emptyCatalog, progress_unit: progressUnits[mediaType] ?? "item" }; }
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;
@@ -77,6 +80,11 @@ const relationLabels: Record<RelationCode, string> = {
 };
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
-export function relatedToSearchResult(related: LinkedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.source.id, media_type: related.media_type as MediaType, title: related.title, original_title: related.original_title ?? null, year: related.release_year, poster_url: related.poster_url, external_url: related.source.url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
+// A work another screen points at, opened on the catalog screen; the screen fetches its facts.
+export function summaryToSearchResult(work: ItemSummary): SearchResult {
+  const mediaType = work.media_type as MediaType;
+  return {
+    title: work.title, original_title: work.original_title, media_type: mediaType, release_year: work.release_year, source: work.source,
+    images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)
+  };
 }

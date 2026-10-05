@@ -14,6 +14,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
+import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
@@ -209,7 +210,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       pendingKey={addLibraryMutation.isPending
         ? `media:${addLibraryMutation.variables?.mediaId}`
         : addCatalogMutation.isPending && addCatalogMutation.variables
-          ? `catalog:${addCatalogMutation.variables.result.provider_key}:${addCatalogMutation.variables.result.media_type}:${addCatalogMutation.variables.result.provider_id}`
+          ? `catalog:${workKey(addCatalogMutation.variables.result)}`
           : ""}
       error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
       onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}

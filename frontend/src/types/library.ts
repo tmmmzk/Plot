@@ -1,5 +1,5 @@
 import type { NextRelease } from "./releaseSchedules";
-import type { Catalog, ProgressUnit, RelatedMedia, ReleaseCode, SearchResult, TitleFields } from "./media";
+import type { Catalog, ItemSummary, ProgressUnit, RelatedMedia, ReleaseCode } from "./media";
 import type { components } from "./catalog.generated";
 
 type Schemas = components["schemas"];
@@ -10,7 +10,7 @@ export type TrackingScope = Schemas["LibrarySummaryOut"]["tracking_scope"];
 // A work in the user's library: its facts and what the user set for it, but no records.
 export type MediaItem = Omit<Schemas["MediaItemOut"], "catalog" | "progress_unit" | "next_release"> & {
   catalog: Catalog; progress_unit: ProgressUnit; next_release: NextRelease | null;
-} & TitleFields;
+};
 export type RecordDate = Schemas["RecordDateOut"];
 export type RecordScope = Schemas["TrackingScopeOut"];
 export type TrackingRecord = Omit<Schemas["TrackingRecordOut"], "progress"> & {
@@ -43,9 +43,9 @@ export type TrackingInput = {
   status?: string; progress?: { value?: number; total?: number | null }; score?: number | null;
   dates?: { started?: RecordDateInput; finished?: RecordDateInput }; notes?: string;
 };
-// Adding sends the work's identity and the search result as a seed; the server fetches the facts.
-export type AddLibrarySeed = Pick<SearchResult, "provider_key" | "provider_id" | "media_type" | "title" | "year" | "poster_url" | "external_url">;
-export type AddLibraryPayload = AddLibrarySeed & TrackingInput & { library_category_override?: LibraryClassification["override"] };
+// Adding sends the work's summary from the search result as a seed; the server fetches the facts.
+export type AddLibrarySeed = Pick<ItemSummary, "source" | "media_type" | "title" | "release_year" | "images">;
+export type AddLibraryPayload = { item: AddLibrarySeed } & TrackingInput & { library_category_override?: LibraryClassification["override"] };
 export type TrackingEvent = {
   id: number; entry_id: number; media_id: number; playthrough: number; kind: string;
   payload: { field?: string; from?: unknown; to?: unknown; source?: string; requested_delta?: number; applied_delta?: number };

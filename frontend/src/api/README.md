@@ -15,7 +15,7 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1`. Changed
 catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes.
 Other 409 responses keep their own error messages.
@@ -39,11 +39,19 @@ automatic category and what decided it, as `classification: {automatic, basis}`.
 `catalog` holds facts only. The server's record of which fields a provider answered (`received`) stays
 in storage, so a catalog detail replaces a search result's `overview`, `screen` and `game` whole. Genres
 come in the names the library's genre filter uses. The provider backdrop is the work's image
-(`backdrop_url` on search and catalog responses, `images.backdrop` on a work), not an overview fact.
-Structure seasons give `status` (a release code worked out from the episodes), `released_at`,
-`ended_at` and `rating` as objects; episodes and editions give `released_at`; related works carry
-their provider ID and page as `source`. `GET /library?media_id=` returns one work's rows, for a screen
-that saw the work's details change.
+(`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
+from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give
+`released_at`. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
+details change.
+
+Every response that points at a work names it the same way (`ItemSummaryOut`): `title`,
+`original_title`, `media_type`, `release_year`, `source: {provider, id, url}` and
+`images: {poster: {url}}`. Search and discover results, list items, related works and a person's or
+character's appearances carry it, and the work response holds the same fields, so a screen reads
+`source.id` or `images.poster.url` wherever the work came from. Search results, catalog details and
+list items add the provider backdrop as `images.backdrop`; catalog details add the poster's
+`images.point_color`. Provider display names come from the screen's `providerNames`. Additions send
+the summary as the seed (`POST /library` as `item`, list additions as the body).
 
 No response carries a display subtitle. The line under a title comes from the fields it used to repeat
 (`getMediaByline`): a film or series' `original_title`, a game's `catalog.game.platforms`, a book's

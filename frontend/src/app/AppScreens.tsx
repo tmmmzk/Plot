@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 
-import { mediaTypes } from "../lib/mediaDefinitions";
+import { mediaTypes, workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, type Navigate, type Screen } from "./routing";
 import type { LibrarySummary } from "../types/library";
@@ -115,7 +115,7 @@ export function AppScreens({
       )}
       {screen.kind === "catalog" && !catalogEntry && (
         <CatalogDetailScreen
-          key={`${screen.result.provider_key}:${screen.result.media_type}:${screen.result.provider_id}`}
+          key={workKey(screen.result)}
           initialSeason={screen.season}
           library={model.library}
           preferences={preferences}

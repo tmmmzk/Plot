@@ -31,6 +31,8 @@ IMAGE_URL_FIELDS = {
     "season_poster_url",
     "voice_actor_image_url",
 }
+# Image objects in work summaries ({"poster": {"url": ...}}); their url is an image like the fields above.
+IMAGE_OBJECT_FIELDS = {"poster", "backdrop"}
 CONTENT_TYPES = {
     "image/jpeg": (".jpg", {"JPEG"}),
     "image/png": (".png", {"PNG"}),
@@ -118,6 +120,8 @@ def public_image_payload(value: Any) -> Any:
     for key, item in value.items():
         if key in IMAGE_URL_FIELDS and isinstance(item, str):
             result[key] = public_image_url(item)
+        elif key in IMAGE_OBJECT_FIELDS and isinstance(item, dict) and isinstance(item.get("url"), str):
+            result[key] = {**public_image_payload(item), "url": public_image_url(item["url"])}
         else:
             result[key] = public_image_payload(item)
     return result

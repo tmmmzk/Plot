@@ -3,12 +3,12 @@ import { faChevronLeft, faChevronRight, faMagnifyingGlass, faStar } from "@forta
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatHourValue, normalizeCommunityScore } from "../../lib/format";
-import { getMediaTypeLabel, getRelationLabel, providerNames } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getProviderName, getRelationLabel } from "../../lib/mediaDefinitions";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import type { MediaItem } from "../../types/library";
-import type { GameDetails, LinkedMedia, RelatedMedia } from "../../types/media";
+import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
@@ -249,12 +249,10 @@ export function SynopsisDialog({ title, description, onClose }: { title: string;
 export function RelatedMediaRail({
   onOpenRelated,
   preferences,
-  provider,
   related
 }: {
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
-  provider: string;
   related: RelatedMedia[];
 }) {
   return (
@@ -262,13 +260,13 @@ export function RelatedMediaRail({
       <DragScrollRail className="relatedMediaRail" heading={<h2>추천 및 연관 작품</h2>} headingClassName="structureHeading" itemCount={related.length} label="추천 및 연관 작품">
         {related.map((item) => preferences.related_link_behavior === "external" ? (
           <a className="relatedMediaCard" href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
-            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </a>
         ) : (
-          <button className="relatedMediaCard" key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item, provider)} type="button">
-            <span>{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+          <button className="relatedMediaCard" key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
+            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </button>
@@ -289,7 +287,7 @@ export function HeroScoreSummary({
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
-  const source = providerNames[item.source.provider] ?? item.source.provider;
+  const source = getProviderName(item.source.provider);
   return (
     <div aria-label="점수 및 기록" className="heroScores">
       {communityScore !== null && (

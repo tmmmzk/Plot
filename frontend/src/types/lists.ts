@@ -33,7 +33,7 @@ export type SmartListOptions = Record<SmartListOptionField, Array<{ value: strin
 /** Library items open their detail screen, so only catalog-only items carry the work's facts. */
 export type MediaListItem = Omit<SearchResult, "catalog" | "classification" | "context_category"> & {
   classification: LibraryClassification;
-  media_id: number;
+  id: number;
   entry_id: number | null;
   slug: string;
   catalog: SearchResult["catalog"] | null;

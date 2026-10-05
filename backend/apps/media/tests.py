@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
-from plot.test_client import CatalogClient as Client
+from plot.test_client import CatalogClient as Client, addition_request
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -81,7 +81,7 @@ class MediaApiTests(TestCase):
     def add_entry(self, payload: dict):
         return self.client.post(
             "/api/media/library",
-            data=json.dumps(payload),
+            data=json.dumps(addition_request(payload)),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
@@ -1430,7 +1430,7 @@ class MediaApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["artwork_point_color"], "#336699")
+        self.assertEqual(response.json()["images"]["point_color"], "#336699")
         point_color.assert_called_once_with("/images/proxy/signed-poster")
 
     def test_saved_anilist_detail_preserves_multiple_voice_actors(self):
@@ -1530,11 +1530,12 @@ class MediaApiTests(TestCase):
             "items": [],
             "related": [
                 {
-                    "source": {"id": "/works/OL3W", "url": "https://example.com/related"},
+                    "source": {"provider": "open-library", "id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
+                    "original_title": None,
                     "relation": "OTHER",
                     "media_type": "book",
-                    "poster_url": "https://example.com/related.jpg",
+                    "images": {"poster": {"url": "https://example.com/related.jpg"}},
                     "release_year": 2024,
                 }
             ],
@@ -1547,6 +1548,7 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["related"][0]["title"], "Related Book")
+        self.assertTrue(response.json()["related"][0]["images"]["poster"]["url"].startswith("/images/proxy/"))
         fetch_structure.assert_called_once_with(
             "open-library",
             "/works/OL2W",

@@ -17,6 +17,12 @@ const models = loadSource('src/features/detail/detailModels.ts', {}, {
 });
 const fixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_publication.fixture.json'), 'utf8'));
 const catalog = (publication) => ({ ...definitions.emptyCatalog, publication });
+// A search result as the catalog screen gets it, and a provider's details for it.
+const searchResult = ({ provider, id, ...fields }) => ({
+  original_title: null, release_year: null, source: { provider, id, url: '' },
+  images: { poster: { url: '' }, backdrop: { url: '' } }, progress_unit: 'page', ...fields,
+});
+const details = (fields) => ({ images: { backdrop: { url: '' }, point_color: '' }, ...fields });
 
 test('제공처별 계약은 작품 날짜와 판본 날짜, 쪽수와 권차를 구분해 표시한다', () => {
   for (const example of fixture) {
@@ -46,10 +52,10 @@ test('추정 페이지와 권수는 자동 기록 분량이 되지 않고 확정
     ['manga', { chapters: { value: 12, unit: 'chapter', basis: 'reported' }, volumes: { value: 7, unit: 'volume', basis: 'reported' } }, 12],
     ['book', { edition: { pages: { value: 0, unit: 'page', basis: 'reported' } } }, null],
   ]) {
-    const model = models.createCatalogDetailModel({ library: [], result: {
-      provider_key: 'source', provider_id: '1', title: 'Title', media_type: type,
+    const model = models.createCatalogDetailModel({ library: [], result: searchResult({
+      provider: 'source', id: '1', title: 'Title', media_type: type,
       total: 9999, catalog: catalog(publication),
-    } });
+    }) });
     assert.equal(model.enrichedResult.total, expected);
   }
   const rows = metadata.getDetailRows({ catalog: definitions.emptyCatalog, provider: '', media_type: 'book', total: 9999, release_year: null });
@@ -75,23 +81,23 @@ test('부분 상세는 기존 판본을 보존하고 명시적 null과 빈 목�
 test('저장된 판본과 다른 상세 응답은 ISBN과 페이지를 섞거나 기록 총량을 바꾸지 않는다', () => {
   const previous = fixture[0].expected;
   const before = JSON.stringify(previous);
-  const result = { provider_key: 'open-library', provider_id: '/works/OL1W', media_type: 'book',
-    title: 'Saved work', total: 320, catalog: catalog(previous) };
+  const result = searchResult({ provider: 'open-library', id: '/works/OL1W', media_type: 'book',
+    title: 'Saved work', total: 320, catalog: catalog(previous) });
   for (const edition of [
     { id: '/books/OL2M', pages: { value: 800, unit: 'page', basis: 'reported' } },
     { pages: { value: 800, unit: 'page', basis: 'reported' } },
     null, undefined,
   ]) {
-    const model = models.createCatalogDetailModel({ library: [], result, detail: {
+    const model = models.createCatalogDetailModel({ library: [], result, detail: details({
       catalog: catalog({ subjects: ['Updated subject'], ...(edition === undefined ? {} : { edition }) }),
-    } });
+    }) });
     assert.equal(model.enrichedResult.total, 320);
     assert.deepEqual(model.enrichedResult.catalog.publication.edition, previous.edition);
     assert.deepEqual(model.enrichedResult.catalog.publication.subjects, ['Updated subject']);
   }
-  const sameEdition = models.createCatalogDetailModel({ library: [], result, detail: {
+  const sameEdition = models.createCatalogDetailModel({ library: [], result, detail: details({
     catalog: catalog({ edition: { id: '/books/OL1M', languages: [], pages: { value: 400, unit: 'page', basis: 'reported' } } }),
-  } });
+  }) });
   assert.equal(sameEdition.enrichedResult.total, 400);
   assert.deepEqual(sameEdition.enrichedResult.catalog.publication.edition.languages, []);
   assert.deepEqual(sameEdition.enrichedResult.catalog.publication.edition.isbns, previous.edition.isbns);
@@ -135,23 +141,23 @@ test('판본 행도 부분 날짜를 사용하며 출간 예정일은 실제 출
 });
 
 test('출간 연도만 있는 검색 결과는 날짜로 승격하지 않고 상세의 명시적 연도 변경을 따른다', () => {
-  const result = { provider_key: 'yes24', provider_id: 'year-seed', media_type: 'book',
-    title: 'Year only', year: 1999, total: null, ...definitions.unloadedCatalogFacts('book') };
+  const result = searchResult({ provider: 'yes24', id: 'year-seed', media_type: 'book',
+    title: 'Year only', release_year: 1999, total: null, ...definitions.unloadedCatalogFacts('book') });
   for (const [detailYear, expected] of [[undefined, 1999], [2005, 2005], [null, null]]) {
-    const model = models.createCatalogDetailModel({ library: [], result, detail: {
-      ...(detailYear === undefined ? {} : { year: detailYear }),
+    const model = models.createCatalogDetailModel({ library: [], result, detail: details({
+      ...(detailYear === undefined ? {} : { release_year: detailYear }),
       catalog: catalog(null),
-    } });
-    assert.equal(model.enrichedResult.year, expected);
+    }) });
+    assert.equal(model.enrichedResult.release_year, expected);
     const rows = Object.fromEntries(model.rows);
     assert.equal(rows['출간 연도'], expected === null ? undefined : String(expected));
     assert.equal(rows['최초 출간'], undefined);
     assert.equal(rows['출간일'], undefined);
   }
   const publication = { edition: { published_at: { value: '2005-06', precision: 'month', basis: 'reported' } } };
-  const model = models.createCatalogDetailModel({ library: [], result, detail: {
-    year: 2005, catalog: catalog(publication),
-  } });
+  const model = models.createCatalogDetailModel({ library: [], result, detail: details({
+    release_year: 2005, catalog: catalog(publication),
+  }) });
   const rows = Object.fromEntries(model.rows);
   assert.equal(rows['출간일'], '2005-06');
   assert.equal(rows['출간 연도'], undefined);

@@ -12,6 +12,7 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
 from pydantic import ValidationError
+from plot.test_client import addition_request, seed_request, media_seed
 
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
@@ -23,7 +24,6 @@ from apps.media.publication import ingest_publication, migrate_publication, stor
 from apps.media.serializers import catalog_result_payload
 from apps.media.smart_lists import smart_list_media_ids, smart_list_options
 from apps.media.structures import get_or_refresh_structure, structure_revision
-from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import canonical_total, normalize_metadata
 from apps.providers.publication import MISSING, publication_date, response_publication
@@ -194,7 +194,7 @@ class PublicationPolicyTests(SimpleTestCase):
             ):
                 with self.subTest(provider=provider, raw=raw):
                     result = ProviderSearchResult(provider, provider, "1", kind, "Title", year=1999, raw=raw)
-                    self.assertEqual(catalog_result_payload(result)["year"], expected)
+                    self.assertEqual(catalog_result_payload(result)["release_year"], expected)
                     migrated, _, _ = migrate_publication(provider, kind, "1", 1999, {"raw": raw})
                     ingested, _ = ingest_publication({}, provider, kind, raw, "1", release_year=1999)
                     self.assertEqual((migrated, ingested), (expected, expected))
@@ -256,7 +256,8 @@ class PublicationPersistenceTests(TestCase):
     def add(self, provider, raw, *, media_type="book", provider_id="1", url="/api/media/library"):
         payload = {"provider_key": provider, "provider_id": provider_id, "media_type": media_type, "title": "Seed"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
-            response = self.client.post(url, json.dumps(payload), content_type="application/json")
+            body = seed_request(payload) if url.endswith("/items") else addition_request(payload)
+            response = self.client.post(url, json.dumps(body), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
@@ -312,7 +313,7 @@ class PublicationPersistenceTests(TestCase):
         preview_publication = preview.json()["catalog"]["publication"]
         payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed", "progress": {"total": preview_publication["edition"]["pages"]["value"]}}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=fresh):
-            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         added = response.json()
         self.assertEqual(added["item"]["catalog"]["publication"], preview_publication)
@@ -338,7 +339,7 @@ class PublicationPersistenceTests(TestCase):
         saved = self.add("yes24", FIXTURE[2]["raw"])
         payload = {"provider_key": "yes24", "provider_id": "1", "media_type": "book", "title": "Seed"}
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
-            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["catalog"]["publication"], saved["item"]["catalog"]["publication"])
         self.assertEqual(self.total(response.json()), self.total(saved))
@@ -373,7 +374,7 @@ class PublicationPersistenceTests(TestCase):
     def test_search_year_survives_outage_and_cannot_resurrect_after_a_date_clear(self):
         payload = {"provider_key": "yes24", "provider_id": "year-seed", "media_type": "book", "title": "Seed", "year": 1999}
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
-            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         saved = response.json()
         self.assertEqual(saved["item"]["release_year"], 1999)
@@ -383,7 +384,7 @@ class PublicationPersistenceTests(TestCase):
 
         # Seeding a new item must not become permission to overwrite an existing year.
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"pages": 200}):
-            repeated = self.client.post("/api/media/library", json.dumps({**payload, "year": 2010}), content_type="application/json")
+            repeated = self.client.post("/api/media/library", json.dumps(addition_request({**payload, "year": 2010})), content_type="application/json")
         self.assertEqual(repeated.status_code, 200, repeated.content)
         self.assertEqual(repeated.json()["item"]["release_year"], 1999)
         media.refresh_from_db()
@@ -398,7 +399,7 @@ class PublicationPersistenceTests(TestCase):
         media.refresh_from_db()
         self.assertIsNone(media.release_year)
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("Unavailable")):
-            cleared = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            cleared = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(cleared.status_code, 200, cleared.content)
         self.assertIsNone(cleared.json()["item"]["release_year"])
         backup = validate_backup_document(export_user_data(self.user))
@@ -411,9 +412,9 @@ class PublicationPersistenceTests(TestCase):
                 response = self.client.get("/api/media/catalog/detail", query)
                 self.assertEqual(response.status_code, 200, response.content)
                 if expected is MISSING:
-                    self.assertNotIn("year", response.json())
+                    self.assertNotIn("release_year", response.json())
                 else:
-                    self.assertEqual(response.json()["year"], expected)
+                    self.assertEqual(response.json()["release_year"], expected)
 
         year, metadata, _ = migrate_publication("yes24", "book", "preview-year", 1999, {})
         media = MediaItem.objects.create(title="Legacy", primary_provider="yes24", primary_provider_id="preview-year", media_type="book", release_year=year, metadata=metadata)
@@ -421,7 +422,7 @@ class PublicationPersistenceTests(TestCase):
             with self.subTest(saved_detail=detail), patch("apps.providers.search.fetch_provider_detail", return_value=detail):
                 response = self.client.get("/api/media/catalog/detail", query)
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(response.json()["year"], expected)
+                self.assertEqual(response.json()["release_year"], expected)
         media.refresh_from_db()
         self.assertEqual(media.release_year, 1999)
 
@@ -439,7 +440,7 @@ class PublicationPersistenceTests(TestCase):
                 self.assertTrue(media.metadata["publication_pending"])
                 payload = {"provider_key": case["provider"], "provider_id": "9788936434595", "media_type": "book", "title": "Legacy"}
                 with patch("apps.media.library_service.fetch_provider_detail", return_value=case["raw"]) as fetch:
-                    response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+                    response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
                 self.assertEqual(response.status_code, 200, response.content)
                 fetch.assert_called_once_with(case["provider"], "9788936434595", "book")
                 assert_subset(self, response.json()["item"]["catalog"]["publication"], case["expected"])
@@ -457,7 +458,7 @@ class PublicationPersistenceTests(TestCase):
                 detail = {"_edition": incoming}
                 update_media_from_detail(media, detail)
                 media.refresh_from_db()
-                payload = AddLibraryItemIn(provider_key="open-library", provider_id="/works/OL1W", media_type="book", title="Seed")
+                payload = media_seed(provider_key="open-library", provider_id="/works/OL1W", media_type="book", title="Seed")
                 with transaction.atomic():
                     upsert_media_from_add_payload(payload, trusted_detail=detail, observed_updated_at=media.updated_at)
                 media.refresh_from_db()
@@ -507,7 +508,7 @@ class PublicationPersistenceTests(TestCase):
         update_media_from_detail(media, {"pages": 500})
         with self.assertRaises(MediaDetailConflict):
             update_media_from_detail(stale, {"pages": 100})
-        payload = AddLibraryItemIn(provider_key="yes24", provider_id="1", media_type="book", title="Seed")
+        payload = media_seed(provider_key="yes24", provider_id="1", media_type="book", title="Seed")
         with transaction.atomic():
             upsert_media_from_add_payload(payload, trusted_detail={"pages": 100}, observed_updated_at=stale.updated_at)
         media.refresh_from_db()

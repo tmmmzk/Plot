@@ -11,7 +11,7 @@ import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortRecords } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
 import type { EpisodeWatch, MediaItem, MediaStructure, StructureItem, TrackingRecord } from "../../types/library";
-import type { LinkedMedia } from "../../types/media";
+import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, episodeWatchTimestamp, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
@@ -36,7 +36,7 @@ export function LibraryStructureSection({
   fetching: boolean;
   item: MediaItem;
   loading: boolean;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   onOpenSeason: (season: string) => void;
   preferences: UserPreferences;
   seasonDetail: boolean;
@@ -110,7 +110,6 @@ export function LibraryStructureSection({
           <RelatedMediaRail
             preferences={preferences}
             related={structure.related}
-            provider={structure.provider}
             onOpenRelated={onOpenRelated}
           />
         )}
@@ -228,7 +227,6 @@ export function LibraryStructureSection({
           <RelatedMediaRail
             preferences={preferences}
             related={structure.related}
-            provider={structure.provider}
             onOpenRelated={onOpenRelated}
           />
         )}

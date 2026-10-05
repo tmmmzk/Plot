@@ -4,12 +4,12 @@ import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from
 import { useEffect, useState } from "react";
 
 import { getRecordSectionLabel } from "../../lib/librarySelectors";
-import { getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getStatusLabel, summaryToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
 import type { TrackingChange, TrackingRecord } from "../../types/library";
-import type { LinkedMedia, SearchResult } from "../../types/media";
+import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -44,8 +44,7 @@ export function DetailScreen({
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
-  const openRelated = (related: LinkedMedia, provider: string) =>
-    onOpenCatalog(relatedToSearchResult(related, provider));
+  const openRelated = (work: ItemSummary) => onOpenCatalog(summaryToSearchResult(work));
   const openTrackingEditor = (entry: TrackingRecord, focus: "score" | null = null) => {
     setEditingFocus(focus);
     setEditingEntry(entry);

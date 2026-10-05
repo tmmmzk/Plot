@@ -59,13 +59,13 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
 
 export function useCatalogDetailData(result: SearchResult, season?: string) {
   const detailQuery = useQuery({
-    queryKey: queryKeys.providers.catalogDetail(result.provider_key, result.provider_id, result.media_type, result.poster_url),
+    queryKey: queryKeys.providers.catalogDetail(result.source.provider, result.source.id, result.media_type, result.images.poster.url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
     staleTime: catalogCacheTtl(result.catalog),
     gcTime: MEDIA_GC_TIME_MS
   });
   const structureQuery = useQuery({
-    queryKey: queryKeys.providers.catalogStructureDetail(result.provider_key, result.provider_id, result.media_type, season ?? ""),
+    queryKey: queryKeys.providers.catalogStructureDetail(result.source.provider, result.source.id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
     staleTime: catalogCacheTtl(result.catalog),
     gcTime: MEDIA_GC_TIME_MS

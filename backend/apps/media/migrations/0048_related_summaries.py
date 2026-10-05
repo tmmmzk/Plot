@@ -1,0 +1,65 @@
+from django.db import migrations
+
+# Related works in stored structures take the work summary's shape: the source names its provider, which
+# is the structure's own, and the poster moves into images. The provider cache is keyed by shape version,
+# so only these stored snapshots need converting. Rolling back returns the flat poster and the provider-less
+# source.
+
+
+def _related(item, provider):
+    if not isinstance(item, dict) or "images" in item:
+        return item
+    kept = {key: value for key, value in item.items() if key != "poster_url"}
+    source = item.get("source") or {}
+    return {
+        **kept,
+        "original_title": item.get("original_title"),
+        "source": {"provider": provider, "id": str(source.get("id") or ""), "url": str(source.get("url") or "")},
+        "images": {"poster": {"url": str(item.get("poster_url") or "")}},
+    }
+
+
+def convert(payload):
+    if not isinstance(payload, dict) or not payload.get("related"):
+        return payload
+    provider = str(payload.get("provider") or "")
+    return {**payload, "related": [_related(item, provider) for item in payload["related"]]}
+
+
+def restore(payload):
+    if not isinstance(payload, dict) or not payload.get("related"):
+        return payload
+    related = []
+    for item in payload["related"]:
+        if not isinstance(item, dict) or "images" not in item:
+            related.append(item)
+            continue
+        kept = {key: value for key, value in item.items() if key != "images"}
+        source = item.get("source") or {}
+        related.append({
+            **kept,
+            "source": {"id": source.get("id", ""), "url": source.get("url", "")},
+            "poster_url": ((item.get("images") or {}).get("poster") or {}).get("url", ""),
+        })
+    return {**payload, "related": related}
+
+
+def forward(apps, schema_editor):
+    Snapshot = apps.get_model("media", "MediaStructureSnapshot")
+    for snapshot in Snapshot.objects.order_by("pk").iterator(chunk_size=200):
+        converted = convert(snapshot.payload)
+        if converted != snapshot.payload:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=converted)
+
+
+def backward(apps, schema_editor):
+    Snapshot = apps.get_model("media", "MediaStructureSnapshot")
+    for snapshot in Snapshot.objects.order_by("pk").iterator(chunk_size=200):
+        restored = restore(snapshot.payload)
+        if restored != snapshot.payload:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=restored)
+
+
+class Migration(migrations.Migration):
+    dependencies = [("media", "0047_drop_subtitles")]
+    operations = [migrations.RunPython(forward, backward)]

@@ -1,6 +1,6 @@
 import type { MediaType, SearchResult } from "../../types/media";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, mediaFormatLabels } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getProviderName, mediaFormatLabels } from "../../lib/mediaDefinitions";
 
 export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
   const { catalog } = result; const category = result.context_category || result.classification?.automatic || result.media_type;
@@ -15,7 +15,7 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
     gameType && gameType !== "Main Game" ? mediaFormatLabels[gameType] : "",
     getMediaByline(result)
   ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));
-  const parts = [category !== searchCategory ? getMediaTypeLabel(category) : "", ...details, result.year ? String(result.year) : "", showProvider ? result.provider_name || result.provider_key : ""];
+  const parts = [category !== searchCategory ? getMediaTypeLabel(category) : "", ...details, result.release_year ? String(result.release_year) : "", showProvider ? getProviderName(result.source.provider) : ""];
   const seen = new Set<string>();
   return parts.filter((value) => { const key = compact(value); if (!key || seen.has(key)) return false; seen.add(key); return true; }).map((value) => value.trim()).join(" · ");
 }

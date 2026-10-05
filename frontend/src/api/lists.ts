@@ -5,11 +5,13 @@ import { apiFetch } from "./client";
 
 export function setListSharing(id: number, enabled: boolean): Promise<MediaList> { return apiFetch(`/api/media/lists/${id}/share`, { method: enabled ? "POST" : "DELETE" }); }
 export function listMediaLists(signal?: AbortSignal): Promise<MediaListSummary[]> { return apiFetch("/api/media/lists", { signal }); }
-export function listMediaListMemberships({ mediaId, mediaType, providerId, providerKey }: { mediaId?: number; mediaType?: string; providerId?: string; providerKey?: string }, signal?: AbortSignal): Promise<number[]> {
+export function listMediaListMemberships({ mediaId, mediaType, source }: { mediaId?: number; mediaType?: string; source?: Pick<SearchResult["source"], "provider" | "id"> }, signal?: AbortSignal): Promise<number[]> {
   const params = new URLSearchParams();
   if (mediaId !== undefined) params.set("media_id", String(mediaId));
-  if (providerKey) params.set("provider_key", providerKey);
-  if (providerId) params.set("provider_id", providerId);
+  if (source) {
+    params.set("provider_key", source.provider);
+    params.set("provider_id", source.id);
+  }
   if (mediaType) params.set("media_type", mediaType);
   return apiFetch(`/api/media/lists/memberships?${params.toString()}`, { signal });
 }

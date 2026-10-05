@@ -2,8 +2,16 @@ import type { LibrarySummary, TrackingRecord } from "../types/library";
 import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
-import type { MediaType, ProgressUnit } from "../types/media";
+import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
 
+// The library row of a work another screen points at, matched by its provider identity.
+export function findCatalogEntry(work: Pick<ItemSummary, "source" | "media_type">, library: LibrarySummary[]) {
+  return library.find(
+    (item) => item.provider === work.source.provider
+      && item.provider_id === work.source.id
+      && item.media_type === work.media_type
+  );
+}
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
     counts[type.value] = library.filter((item) => item.classification.effective === type.value).length;

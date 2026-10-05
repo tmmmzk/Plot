@@ -194,9 +194,9 @@ test('unknown numeric facts are not displayed as invented totals', () => {
 
 const authors = (names) => ({ people: { items: names.map((name) => ({ person: { name }, roles: ['author'] })) } });
 // A book result whose authors come with its contributors, as every book provider's search sends them.
-const searchResult = ({ catalog = {}, authors: names = ['Tatsuki Fujimoto'], ...overrides } = {}) => ({
-  provider_key: 'national-library-korea', provider_name: '국립중앙도서관', media_type: 'book',
-  classification: { automatic: 'manga', basis: 'goodsType' }, title: '체인소 맨 15', original_title: null, year: 2026,
+const searchResult = ({ catalog = {}, authors: names = ['Tatsuki Fujimoto'], provider = 'national-library-korea', ...overrides } = {}) => ({
+  source: { provider, id: '1', url: '' }, media_type: 'book',
+  classification: { automatic: 'manga', basis: 'goodsType' }, title: '체인소 맨 15', original_title: null, release_year: 2026,
   catalog: { contributors: authors(names), ...catalog }, ...overrides,
 });
 
@@ -247,7 +247,7 @@ test('volume numbers remain meaningful without duplicating title numbers or matc
 });
 
 test('game expansions keep type and platforms but not a repeated edition title or raw type code', () => {
-  const item = searchResult({ provider_key: 'igdb', classification: { automatic: 'game', basis: 'provider_type' }, media_type: 'game',
+  const item = searchResult({ provider: 'igdb', classification: { automatic: 'game', basis: 'provider_type' }, media_type: 'game',
     title: 'Cyberpunk 2077: Ultimate Edition', authors: [],
     catalog: { game: { game_type: 'Bundle', version_title: 'Ultimate Edition', platforms: ['PC (Microsoft Windows)', 'PlayStation 5'] } } });
   assert.equal(getSearchResultSummary(item, 'game'), '번들 · PC (Microsoft Windows), PlayStation 5 · 2026');
@@ -260,8 +260,8 @@ test('game expansions keep type and platforms but not a repeated edition title o
 });
 
 test('video results hide a repeated original title but retain a different native title', () => {
-  const item = searchResult({ provider_key: 'tmdb', media_type: 'movie', classification: { automatic: 'movie', basis: 'provider_type' },
-    title: '기생충', original_title: '기생충', authors: [], year: 2019 });
+  const item = searchResult({ provider: 'tmdb', media_type: 'movie', classification: { automatic: 'movie', basis: 'provider_type' },
+    title: '기생충', original_title: '기생충', authors: [], release_year: 2019 });
   assert.equal(getSearchResultSummary(item, 'movie'), '2019');
   item.original_title = 'Parasite';
   assert.equal(getSearchResultSummary(item, 'movie'), 'Parasite · 2019');
@@ -277,7 +277,7 @@ test('the byline is the original title, else a game\'s platforms, else the creat
 });
 
 test('empty metadata never adds placeholders and long text remains available to the tooltip', () => {
-  assert.equal(getSearchResultSummary(searchResult({ authors: [], year: null }), 'manga'), '');
+  assert.equal(getSearchResultSummary(searchResult({ authors: [], release_year: null }), 'manga'), '');
   const long = 'A long author name '.repeat(15).trim();
-  assert.equal(getSearchResultSummary(searchResult({ authors: [long], year: null }), 'manga'), long);
+  assert.equal(getSearchResultSummary(searchResult({ authors: [long], release_year: null }), 'manga'), long);
 });

@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from plot.test_client import media_seed
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -19,7 +20,6 @@ from apps.media.library_service import fetch_add_detail, upsert_media_from_add_p
 from apps.media.media_summary import derived_values
 from apps.media.metadata import update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
-from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.contributors import (
     CREATIVE_ROLES, NATIONAL_LIBRARY_ROLE_CODES, YES24_ROLE_CODES, contributors_patch, merge_contributors, response_contributors,
 )
@@ -199,7 +199,7 @@ class ContributorsPersistenceTests(TestCase):
 
     def test_new_game_uses_server_details_and_never_client_companies(self):
         forged = {"involved_companies": [{"developer": True, "company": {"name": "Forged"}}]}
-        payload = AddLibraryItemIn(provider_key="igdb", provider_id="77", media_type="game", title="Game", raw=forged)
+        payload = media_seed(provider_key="igdb", provider_id="77", media_type="game", title="Game", raw=forged)
         with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE[3]["raw"]) as fetch:
             detail, observed = fetch_add_detail(payload)
         fetch.assert_called_once_with("igdb", "77", "game")
@@ -209,9 +209,9 @@ class ContributorsPersistenceTests(TestCase):
         self.assertEqual(names(contributors_payload("igdb", "game", media.metadata)["companies"]), ["Self Publisher", "Publisher Inc", "Port House"])
         self.assertEqual(media.metadata["raw"]["involved_companies"], FIXTURE[3]["raw"]["involved_companies"])
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("down")):
-            failed, observed = fetch_add_detail(AddLibraryItemIn(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged))
+            failed, observed = fetch_add_detail(media_seed(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged))
         with transaction.atomic():
-            offline = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged), trusted_detail=failed, observed_updated_at=observed)
+            offline = upsert_media_from_add_payload(media_seed(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged), trusted_detail=failed, observed_updated_at=observed)
         self.assertEqual(contributors_payload("igdb", "game", offline.metadata)["companies"]["availability"], "not_requested")
         self.assertFalse(offline.facets.filter(kind="studio").exists())
         # The client raw stays unread later too: export does not convert it into facts.
@@ -221,7 +221,7 @@ class ContributorsPersistenceTests(TestCase):
         legacy = MediaItem.objects.create(title="Old", media_type="tv", primary_provider="tmdb", primary_provider_id="300", metadata={"normalized": {"creators": ["Old Creator"], "studios": ["Old Prod"]}})
         from django.db import transaction
         with transaction.atomic():
-            media = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="tmdb", provider_id="300", media_type="tv", title="Old"), trusted_detail={}, observed_updated_at=legacy.updated_at)
+            media = upsert_media_from_add_payload(media_seed(provider_key="tmdb", provider_id="300", media_type="tv", title="Old"), trusted_detail={}, observed_updated_at=legacy.updated_at)
         public = contributors_payload("tmdb", "tv", media.metadata)
         self.assertEqual((names(public["people"]), names(public["companies"])), (["Old Creator"], ["Old Prod"]))
         self.assertEqual(set(media.facets.filter(kind__in=["creator", "studio"]).values_list("key", flat=True)), {"Old Creator", "Old Prod"})

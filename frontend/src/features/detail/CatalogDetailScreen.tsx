@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getProviderName, summaryToSearchResult } from "../../lib/mediaDefinitions";
 import {
   GameTimeToBeatSection,
   MediaHero,
@@ -14,7 +14,7 @@ import {
 } from "./MediaOverview";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibrarySummary, MediaStructure } from "../../types/library";
-import type { LinkedMedia, SearchResult } from "../../types/media";
+import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -55,9 +55,9 @@ export function CatalogDetailScreen({
   });
   const { credits, game } = enrichedResult.catalog;
   // An Open Library edition is the same work, so it opens in the category this one shows.
-  const openRelated = (related: LinkedMedia, provider: string) => onOpenCatalog({
-    ...relatedToSearchResult(related, provider),
-    ...(provider === "open-library" && related.source.id.startsWith("/books/")
+  const openRelated = (work: ItemSummary) => onOpenCatalog({
+    ...summaryToSearchResult(work),
+    ...(work.source.provider === "open-library" && work.source.id.startsWith("/books/")
       ? { context_category: result.context_category || enrichedResult.classification?.automatic } : {})
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(game);
@@ -89,12 +89,12 @@ export function CatalogDetailScreen({
             </ActionButton>
           </>
         )}
-        artworkPointColor={isSeasonDetail ? undefined : detailQuery.data?.artwork_point_color}
-        backdrop={{ url: enrichedResult.backdrop_url }}
+        artworkPointColor={isSeasonDetail ? undefined : detailQuery.data?.images.point_color}
+        backdrop={{ url: enrichedResult.images.backdrop.url }}
         description={displayCatalog.overview?.description ?? ""}
         genres={displayCatalog.overview?.genres ?? []}
         originalTitle={enrichedResult.original_title}
-        posterUrl={selectedSeason?.poster_url || result.poster_url}
+        posterUrl={selectedSeason?.poster_url || result.images.poster.url}
         title={displayTitle}
         onReadMore={() => setSynopsisOpen(true)}
       />
@@ -110,7 +110,7 @@ export function CatalogDetailScreen({
             {!!(credits.character_participations.items.length || credits.performances.items.length) && (
               <CharacterSection
                 credits={credits}
-                mediaProviderId={result.provider_id}
+                mediaProviderId={result.source.id}
                 mediaType={result.media_type}
                 onOpenRelated={openRelated}
                 preferences={preferences}
@@ -125,7 +125,7 @@ export function CatalogDetailScreen({
               {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
               <div>
                 <dt>공급자</dt>
-                <dd>{result.external_url ? <a href={result.external_url} rel="noreferrer" target="_blank">{result.provider_name}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : result.provider_name}</dd>
+                <dd>{result.source.url ? <a href={result.source.url} rel="noreferrer" target="_blank">{getProviderName(result.source.provider)}<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : getProviderName(result.source.provider)}</dd>
               </div>
             </dl>
           </section>
@@ -135,7 +135,7 @@ export function CatalogDetailScreen({
         error={structureQuery.error?.message}
         loading={structureQuery.isLoading}
         mediaType={result.media_type}
-        posterUrl={result.poster_url}
+        posterUrl={result.images.poster.url}
         preferences={preferences}
         season={season}
         structure={structureQuery.data}
@@ -175,7 +175,7 @@ function CatalogStructureSection({
   error?: string;
   loading: boolean;
   mediaType: string;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   onOpenSeason: (season: string) => void;
   posterUrl: string;
   preferences: UserPreferences;
@@ -211,9 +211,9 @@ function CatalogStructureSection({
                 <StructureItemRow item={item} preferences={preferences} />
                 {structure.provider === "open-library" && /^\/books\/OL\d+M$/.test(item.id) && (
                   <ActionButton size="compact" type="button" onClick={() => onOpenRelated({
-                    source: { id: item.id, url: item.external_url }, title: item.title, original_title: null,
-                    media_type: "book", poster_url: item.image_url, release_year: null
-                  }, structure.provider)}>이 판본으로 기록</ActionButton>
+                    source: { provider: structure.provider, id: item.id, url: item.external_url }, title: item.title, original_title: null,
+                    media_type: "book", images: { poster: { url: item.image_url } }, release_year: null
+                  })}>이 판본으로 기록</ActionButton>
                 )}
               </div>
             ))}
@@ -222,7 +222,7 @@ function CatalogStructureSection({
         </div>
       )}
       {error && <Notice state="error">{error}</Notice>}
-      {!!structure.related.length && <RelatedMediaRail preferences={preferences} provider={structure.provider} related={structure.related} onOpenRelated={onOpenRelated} />}
+      {!!structure.related.length && <RelatedMediaRail preferences={preferences} related={structure.related} onOpenRelated={onOpenRelated} />}
     </section>
   );
 }

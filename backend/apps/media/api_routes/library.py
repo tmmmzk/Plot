@@ -15,7 +15,7 @@ from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from apps.media.serializers import item_payload, library_summary_payloads, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
-from apps.media.tracking_schemas import AddLibraryItemIn, create_input
+from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
 from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
@@ -66,15 +66,16 @@ def library_structures(request, entry_ids: str):
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
     # Reject a malformed record before asking the provider for the work.
     record = create_input(payload)
-    trusted_detail, observed_media_updated_at = fetch_add_detail(payload)
+    seed = seed_input(payload.item)
+    trusted_detail, observed_media_updated_at = fetch_add_detail(seed)
     initial_tv_groups: list[dict[str, Any]] | None = None
     initial_tv_structure: dict[str, Any] | None = None
-    if payload.media_type == MediaItem.MediaType.TV:
-        _, values = validate_add_payload(payload)
+    if seed.media_type == MediaItem.MediaType.TV:
+        _, values = validate_add_payload(seed)
         identity = dict(
-            primary_provider=payload.provider_key,
+            primary_provider=seed.provider_key,
             primary_provider_id=values["provider_id"],
-            media_type=payload.media_type,
+            media_type=seed.media_type,
         )
         media_probe = MediaItem.objects.filter(**identity).first() or MediaItem(**identity)
         observed_revision = structure_revision(media_probe)
@@ -95,7 +96,7 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             current_media = MediaItem.objects.select_for_update().filter(**identity).first()
             if current_media is not None and structure_revision(current_media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
-        media = upsert_media_from_add_payload(payload, trusted_detail=trusted_detail, observed_updated_at=observed_media_updated_at)
+        media = upsert_media_from_add_payload(seed, trusted_detail=trusted_detail, observed_updated_at=observed_media_updated_at)
         if initial_tv_structure is not None:
             media = MediaItem.objects.select_for_update().get(pk=media.pk)
             if structure_revision(media) != observed_revision:

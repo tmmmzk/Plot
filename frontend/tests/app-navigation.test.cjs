@@ -9,9 +9,10 @@ const selectors = loadSource('src/lib/librarySelectors.ts', {}, { './format': fo
 const { buildAppLibraryModel } = loadSource('src/app/libraryModel.ts', {}, {
   '../lib/librarySelectors': selectors
 });
-const { appRedirect, detailTarget, findCatalogEntry, findDetailEntry } = loadSource('src/app/appNavigation.ts', {}, {
+const { appRedirect, detailTarget, findDetailEntry } = loadSource('src/app/appNavigation.ts', {}, {
   './routing': routing
 });
+const { findCatalogEntry } = selectors;
 const plain = value => JSON.parse(JSON.stringify(value));
 
 function entry(overrides) {
@@ -73,7 +74,7 @@ test('detail and catalog navigation use the same library identity rules', () => 
     kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'series', season: '1'
   });
   assert.equal(findDetailEntry({ kind: 'detail', mediaType: 'tv', slug: 'series' }, model).id, parent.id);
-  assert.equal(findCatalogEntry({ provider_key: 'tmdb', provider_id: '10', media_type: 'tv' }, model.library).id, parent.id);
+  assert.equal(findCatalogEntry({ source: { provider: 'tmdb', id: '10', url: '' }, media_type: 'tv' }, model.library).id, parent.id);
 });
 
 test('route redirects apply setup, auth and permission priorities in order', () => {
@@ -103,15 +104,15 @@ test('legacy detail and catalog URLs normalize without changing canonical links'
 
   const catalog = {
     kind: 'catalog', season: '2', result: {
-      provider_key: 'tmdb', provider_id: '7', provider_name: 'TMDB', media_type: 'tv',
-      title: 'Series', year: 2026, poster_url: '', external_url: '', total: 12
+      source: { provider: 'tmdb', id: '7', url: '' }, media_type: 'tv',
+      title: 'Series', release_year: 2026, images: { poster: { url: '' }, backdrop: { url: '' } }, total: 12
     }
   };
   const tv = entry({ id: 8, media_type: 'tv', slug: 'series', provider_id: '7' });
   assert.deepEqual(plain(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', screen: catalog, catalogEntry: tv })), {
     kind: 'detail', entryId: 8, mediaType: 'tv', slug: 'series', season: '2'
   });
-  assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', search: '?title=Series&providerName=TMDB&year=2026&total=12&season=2', screen: catalog }), null);
+  assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', search: '?title=Series&year=2026&total=12&season=2', screen: catalog }), null);
   assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7', screen: catalog }), catalog);
 });
 

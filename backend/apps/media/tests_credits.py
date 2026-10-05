@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from ninja.errors import HttpError
+from plot.test_client import addition_request, media_seed
 from pydantic import ValidationError
 
 from apps.core.data_transfer import export_user_data, import_user_data
@@ -22,7 +23,6 @@ from apps.media.library_service import fetch_add_detail, upsert_media_from_add_p
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
 from apps.media.serializers import item_payload
-from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.models import ProviderConfig
@@ -216,7 +216,7 @@ class CreditsPersistenceTests(TestCase):
     def test_normal_add_uses_server_facts(self):
         payload = {"provider_key": "anilist", "provider_id": "300", "media_type": "anime", "title": "Added anime"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
-            response = self.client.post("/api/media/library", data=json.dumps(payload), content_type="application/json")
+            response = self.client.post("/api/media/library", data=json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         fetch.assert_called_once_with("anilist", "300", "anime")
         self.assertEqual(response.json()["item"]["catalog"]["credits"], FIXTURE["catalog"]["credits"])
@@ -225,7 +225,7 @@ class CreditsPersistenceTests(TestCase):
 
     def test_add_with_failed_detail_is_allowed_and_has_no_credits(self):
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("provider failure")):
-            response = self.client.post("/api/media/library", data=json.dumps({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime"}), content_type="application/json")
+            response = self.client.post("/api/media/library", data=json.dumps(addition_request({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime"})), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["availability"], "not_requested")
         self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["items"], [])
@@ -234,8 +234,8 @@ class CreditsPersistenceTests(TestCase):
         MediaItem.objects.create(title="Placeholder", media_type="anime", primary_provider="anilist", primary_provider_id="302", metadata=set_credits({}, None))
         self.refresh({"original_name": "Credits series"})
         with patch("apps.media.library_service.fetch_provider_detail", return_value=FIXTURE["raw"]) as fetch:
-            detail, _ = fetch_add_detail(AddLibraryItemIn(provider_key="anilist", provider_id="302", media_type="anime", title="Placeholder"))
-            fetch_add_detail(AddLibraryItemIn(provider_key="tmdb", provider_id="100", media_type="tv", title="Stored"))
+            detail, _ = fetch_add_detail(media_seed(provider_key="anilist", provider_id="302", media_type="anime", title="Placeholder"))
+            fetch_add_detail(media_seed(provider_key="tmdb", provider_id="100", media_type="tv", title="Stored"))
         fetch.assert_called_once_with("anilist", "302", "anime")
         self.assertEqual(detail, FIXTURE["raw"])
 
@@ -244,7 +244,7 @@ class CreditsPersistenceTests(TestCase):
         self.refresh({"aggregate_credits": {"cast": []}})
         from django.db import transaction
         with transaction.atomic():
-            media = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="tmdb", provider_id="100", media_type="tv", title="Old client title"), trusted_detail=tv_raw(), observed_updated_at=observed)
+            media = upsert_media_from_add_payload(media_seed(provider_key="tmdb", provider_id="100", media_type="tv", title="Old client title"), trusted_detail=tv_raw(), observed_updated_at=observed)
         self.assertEqual(media.metadata["catalog"]["credits"]["performances"]["items"], [])
 
     def test_backup_v1_and_v2_restore_new_media_without_enabled_provider_and_keep_existing_shared_facts(self):

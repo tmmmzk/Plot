@@ -13,16 +13,40 @@ from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 
 
-class CharacterAppearanceOut(Schema):
-    provider_id: str
+class SourceOut(Schema):
+    """The work at its provider."""
+    provider: str
+    id: str
+    url: str
+
+
+class PosterOut(Schema):
+    # "" for none.
+    url: str
+
+
+class BackdropOut(Schema):
+    # "" for none.
+    url: str
+
+
+class SummaryImagesOut(Schema):
+    poster: PosterOut
+
+
+class ItemSummaryOut(Schema):
+    """Any response that points at a work names it this way; the work response holds the same fields."""
     title: str
-    original_title: str | None = None
+    original_title: str | None
     media_type: str
+    release_year: int | None
+    source: SourceOut
+    images: SummaryImagesOut
+
+
+class CharacterAppearanceOut(ItemSummaryOut):
     participation_role: str | None
     character_name: str | None
-    image_url: str
-    release_year: int | None
-    external_url: str
 
 
 class CharacterAlternativeNameOut(Schema):
@@ -92,16 +116,17 @@ class SeasonTrackingScopeOut(Schema):
     playthrough: int
 
 
-class ItemSourceOut(Schema):
-    provider: str
-    id: str
-    url: str
+class ItemSourceOut(SourceOut):
     # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
     supports_refresh: bool
 
 
-class PosterImageOut(Schema):
-    url: str
+class CatalogImagesOut(SummaryImagesOut):
+    # The provider's backdrop through the image proxy.
+    backdrop: BackdropOut
+
+
+class PosterImageOut(PosterOut):
     default_url: str
     custom: bool
 
@@ -111,28 +136,23 @@ class ImageFocusOut(Schema):
     y: float
 
 
-class BackdropImageOut(Schema):
-    url: str
+class BackdropImageOut(BackdropOut):
     default_url: str
     custom: bool
     focus: ImageFocusOut
 
 
-class ItemImagesOut(Schema):
+class ItemImagesOut(CatalogImagesOut):
     # The user's image when there is one, else the provider's; "" for none.
     poster: PosterImageOut
     backdrop: BackdropImageOut
     point_color: str
 
 
-class MediaItemOut(Schema):
+class MediaItemOut(ItemSummaryOut):
     """A work in the user's library: its facts and what the user set for it, but no records."""
     id: int
     slug: str
-    media_type: str
-    title: str
-    original_title: str | None
-    release_year: int | None
     source: ItemSourceOut
     classification: LibraryClassificationOut
     images: ItemImagesOut
@@ -268,24 +288,16 @@ class MediaListItemsIn(Schema):
     media_ids: list[int]
 
 
-class MediaListItemOut(Schema):
-    media_id: int
-    entry_id: int | None
+class MediaListItemOut(ItemSummaryOut):
+    id: int
     slug: str
-    title: str
-    original_title: str | None
-    media_type: str
+    # The user's latest top-level record of the work; null for a work only in lists.
+    entry_id: int | None
     classification: LibraryClassificationOut
-    provider_key: str
-    provider_name: str
-    provider_id: str
-    year: int | None
-    poster_url: str
-    external_url: str
+    images: CatalogImagesOut
     total: int | None
     # Only catalog-only items carry their facts; library items open their detail screen.
     catalog: CatalogOut | None
-    backdrop_url: str
     progress_unit: str
 
 
@@ -316,21 +328,11 @@ class CatalogClassificationOut(Schema):
     basis: str
 
 
-class SearchResultOut(Schema):
+class SearchResultOut(ItemSummaryOut):
     classification: CatalogClassificationOut
-    provider_key: str
-    provider_name: str
-    provider_id: str
-    media_type: str
-    title: str
-    original_title: str | None
-    year: int | None
-    poster_url: str
-    external_url: str
+    images: CatalogImagesOut
     total: int | None
     catalog: CatalogOut
-    # The provider's backdrop through the image proxy; "" for none.
-    backdrop_url: str
     progress_unit: str
 
 
@@ -364,15 +366,21 @@ class DiscoverResponseOut(Schema):
     problems: list[SearchProblemOut]
 
 
+class CatalogDetailImagesOut(Schema):
+    backdrop: BackdropOut
+    # Read from the poster the request named; "" without one.
+    point_color: str
+
+
 class CatalogDetailOut(Schema):
+    """What a provider's details add to the search result the screen opened."""
     # Omitted means no year evidence; null explicitly replaces/clears a fallback.
-    year: int | None = None
+    release_year: int | None = None
     original_title: str | None
     classification: CatalogClassificationOut
     catalog: CatalogOut
-    backdrop_url: str
+    images: CatalogDetailImagesOut
     progress_unit: str
-    artwork_point_color: str = ""
 
 
 class StructureGroupOut(Schema):
@@ -410,22 +418,10 @@ class StructureItemOut(Schema):
     duration_minutes: int | None
 
 
-class RelatedSourceOut(Schema):
-    """The related work at the structure's provider."""
-    id: str
-    url: str
-
-
-class RelatedMediaOut(Schema):
-    source: RelatedSourceOut
-    title: str
-    original_title: str | None = None
+class RelatedMediaOut(ItemSummaryOut):
     # An IGDB edition's name (Gold Edition), which its title also carries.
     version_title: str | None = None
     relation: RelationCode
-    media_type: str
-    poster_url: str
-    release_year: int | None
 
 
 class MediaStructureOut(Schema):

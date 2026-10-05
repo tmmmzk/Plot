@@ -7,6 +7,7 @@ from unittest.mock import patch
 import httpx
 
 from django.contrib.auth import get_user_model
+from plot.test_client import media_seed
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
@@ -17,7 +18,6 @@ from apps.media.details import details_payload, ingest_details, migrate_details,
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import derived_values
 from apps.media.models import MediaItem, TrackingEntry
-from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.details import response_details
 from apps.providers.models import ProviderConfig
 
@@ -158,14 +158,14 @@ class DetailsPersistenceTests(TestCase):
 
     def test_new_game_uses_server_details_and_never_client_facts(self):
         forged = {"platforms": [{"name": "Forged"}], "version_title": "Forged"}
-        payload = AddLibraryItemIn(provider_key="igdb", provider_id="77", media_type="game", title="Game", raw=forged)
+        payload = media_seed(provider_key="igdb", provider_id="77", media_type="game", title="Game", raw=forged)
         with patch("apps.media.library_service.fetch_provider_detail", return_value=GAME):
             detail, observed = fetch_add_detail(payload)
         with transaction.atomic():
             media = upsert_media_from_add_payload(payload, trusted_detail=detail, observed_updated_at=observed)
         self.assertEqual(details_payload("igdb", "game", media.metadata)["game"]["platforms"], ["PC", "Switch"])
         with transaction.atomic():
-            offline = upsert_media_from_add_payload(AddLibraryItemIn(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged), trusted_detail={}, observed_updated_at=None)
+            offline = upsert_media_from_add_payload(media_seed(provider_key="igdb", provider_id="78", media_type="game", title="Offline", raw=forged), trusted_detail={}, observed_updated_at=None)
         self.assertEqual(details_payload("igdb", "game", offline.metadata)["game"]["received"], [])
         self.assertFalse(offline.facets.filter(kind="platform").exists())
 

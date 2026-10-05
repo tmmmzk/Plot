@@ -2,7 +2,7 @@ import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
 import { FactsSkeleton, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { providerNames } from "../../lib/mediaDefinitions";
+import { getProviderName } from "../../lib/mediaDefinitions";
 import { getDetailRows, type DetailRowsSource } from "./detailMetadata";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import type { MediaItem } from "../../types/library";
@@ -66,11 +66,11 @@ export function LibraryDetailAside({
               <dd>
                 {item.source.url ? (
                   <a href={item.source.url} rel="noreferrer" target="_blank">
-                    {providerNames[provider] ?? provider}
+                    {getProviderName(provider)}
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                   </a>
                 ) : (
-                  (providerNames[provider] ?? provider)
+                  (getProviderName(provider))
                 )}
               </dd>
             </div>

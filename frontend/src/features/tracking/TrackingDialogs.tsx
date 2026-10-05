@@ -294,7 +294,7 @@ export function AddTrackingDialog({
   const byline = getMediaByline(result);
   const mutation = useMutation({
     mutationFn: () => addToLibrary({
-      ...additionSeed(result), ...toPayload(form.draft), library_category_override: form.draft.libraryCategory || null
+      item: additionSeed(result), ...toPayload(form.draft), library_category_override: form.draft.libraryCategory || null
     }),
     onSuccess: (added) => {
       queryClient.setQueryData(queryKeys.library.item(added.media_id), added.item);
@@ -315,7 +315,7 @@ export function AddTrackingDialog({
       onClose={onClose}
     >
       <div className="trackingMediaSummary">
-        {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
+        {result.images.poster.url ? <img alt="" src={result.images.poster.url} /> : <span />}
         <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{byline && <OverflowText tooltip={byline}>{byline}</OverflowText>}</div>
       </div>
       <TrackingForm

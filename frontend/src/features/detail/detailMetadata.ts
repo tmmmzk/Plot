@@ -99,7 +99,7 @@ export function mergeCatalog(base: Catalog, detail: Catalog | undefined, provide
 }
 
 export function getCatalogDetailRows(result: SearchResult) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total });
 }
 
 function releaseDate(date: PublicationDate | null | undefined, year: number | null) {

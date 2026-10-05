@@ -12,7 +12,7 @@ from apps.providers.adapters.tmdb import _tmdb_auth
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
 from apps.providers.search import fetch_provider_detail
-from apps.providers.types import ProviderSearchError
+from apps.providers.types import ProviderSearchError, item_summary
 
 from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import anilist_payload
@@ -52,8 +52,9 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles.
-        "v10",
+        # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
+        # v11: related works are work summaries.
+        "v11",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -291,17 +292,10 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
         if not isinstance(edge, dict) or not isinstance(edge.get("node"), dict):
             continue
         node = edge["node"]
-        title = node.get("title") if isinstance(node.get("title"), dict) else {}
-        start_date = _anilist_date(node.get("startDate"))
         related.append(
             {
-                "source": {"id": str(node.get("id") or ""), "url": node.get("siteUrl") or ""},
-                "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
+                **_anilist_related(node),
                 "relation": edge.get("relationType") if edge.get("relationType") in ANILIST_RELATIONS else "OTHER",
-                "media_type": "anime" if node.get("type") == "ANIME" else "manga",
-                "poster_url": (node.get("coverImage") or {}).get("large") or "",
-                "release_year": _int_or_none(start_date[:4]) if start_date else None,
             }
         )
 
@@ -313,19 +307,7 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
         media_key = ("anime" if node.get("type") == "ANIME" else "manga", str(node.get("id") or ""))
         if not media_key[1] or media_key in known_related:
             continue
-        title = node.get("title") if isinstance(node.get("title"), dict) else {}
-        start_date = _anilist_date(node.get("startDate"))
-        related.append(
-            {
-                "source": {"id": media_key[1], "url": node.get("siteUrl") or ""},
-                "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
-                "relation": "RECOMMENDATION",
-                "media_type": media_key[0],
-                "poster_url": (node.get("coverImage") or {}).get("large") or "",
-                "release_year": _int_or_none(start_date[:4]) if start_date else None,
-            }
-        )
+        related.append({**_anilist_related(node), "relation": "RECOMMENDATION"})
         known_related.add(media_key)
 
     result = empty_structure(provider.provider_key, "series")
@@ -472,16 +454,20 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
         image_id = str((game.get("cover") or {}).get("image_id") or "")
         related.append(
             {
-                "source": {"id": str(game_id), "url": str(game.get("url") or "")},
-                "title": game.get("name") or "제목 없음",
-                "version_title": str(game.get("version_title") or "").strip() or None,
-                "original_title": None,
-                "relation": relation_by_id.get(game_id, "OTHER"),
-                "media_type": "game",
-                "poster_url": (
-                    f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
+                **item_summary(
+                    provider=provider.provider_key,
+                    provider_id=str(game_id),
+                    url=str(game.get("url") or ""),
+                    title=game.get("name") or "제목 없음",
+                    original_title=None,
+                    media_type="game",
+                    release_year=_year_from_timestamp(game.get("first_release_date")),
+                    poster_url=(
+                        f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
+                    ),
                 ),
-                "release_year": _year_from_timestamp(game.get("first_release_date")),
+                "version_title": str(game.get("version_title") or "").strip() or None,
+                "relation": relation_by_id.get(game_id, "OTHER"),
             }
         )
     related.sort(key=lambda item: (item["release_year"] or 9999, item["title"]))
@@ -490,18 +476,38 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
     return result
 
 
+def _anilist_related(node: dict[str, Any]) -> dict[str, Any]:
+    title = node.get("title") if isinstance(node.get("title"), dict) else {}
+    start_date = _anilist_date(node.get("startDate"))
+    media_type = "anime" if node.get("type") == "ANIME" else "manga"
+    return item_summary(
+        provider="anilist",
+        provider_id=str(node.get("id") or ""),
+        url=node.get("siteUrl") or "",
+        title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
+        original_title=original_title("anilist", media_type, node),
+        media_type=media_type,
+        release_year=_int_or_none(start_date[:4]) if start_date else None,
+        poster_url=(node.get("coverImage") or {}).get("large") or "",
+    )
+
+
 def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any]:
     release_date = str(item.get("release_date") or item.get("first_air_date") or "")
     media_type = str(item.get("media_type") or "movie")
     item_id = str(item.get("id") or "")
     return {
-        "source": {"id": item_id, "url": f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else ""},
-        "title": item.get("title") or item.get("name") or "제목 없음",
-        "original_title": original_title("tmdb", media_type, item),
+        **item_summary(
+            provider="tmdb",
+            provider_id=item_id,
+            url=f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else "",
+            title=item.get("title") or item.get("name") or "제목 없음",
+            original_title=original_title("tmdb", media_type, item),
+            media_type=media_type,
+            release_year=_int_or_none(release_date[:4]) if release_date else None,
+            poster_url=_tmdb_image(item.get("poster_path"), "w500"),
+        ),
         "relation": relation,
-        "media_type": media_type,
-        "poster_url": _tmdb_image(item.get("poster_path"), "w500"),
-        "release_year": _int_or_none(release_date[:4]) if release_date else None,
     }
 
 
