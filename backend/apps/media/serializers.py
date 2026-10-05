@@ -238,6 +238,7 @@ def tracking_records_payload(user, media_id: int) -> list[dict[str, Any]]:
     entries = list(
         TrackingEntry.objects.filter(user=user, media_id=media_id)
         .select_related("media")
+        .defer("media__metadata")
         .order_by("playthrough", "id")
     )
     seasons = season_scope_map(entries)
