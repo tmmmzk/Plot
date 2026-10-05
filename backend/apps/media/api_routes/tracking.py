@@ -22,6 +22,7 @@ from apps.media.serializers import (
     tracking_change_payload,
     tracking_event_payload,
     tracking_records_payload,
+    work_entries,
 )
 from apps.media.tracking import (
     ensure_episode_season_entry,
@@ -154,9 +155,9 @@ def delete_episode_watch(request, watch_id: int):
 @router.get("/items/{media_id}/trackings", response=list[TrackingRecordOut], auth=catalog_auth)
 def media_trackings(request, media_id: int):
     get_object_or_404(MediaItem, id=media_id)
-    # The work is fetched alongside, so either request may be the first to fill a total.
+    # A total the provider has since reported fills in when the records are read.
     sync_item_totals(request.user, media_id)
-    return tracking_records_payload(request.user, media_id)
+    return tracking_records_payload(work_entries(request.user, media_id))
 
 
 @router.get("/items/{media_id}/events", response=list[TrackingEventOut], auth=django_auth)

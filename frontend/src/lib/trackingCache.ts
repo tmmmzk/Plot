@@ -17,6 +17,11 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number) {
 
 /** Swap one work's rows of the library list, keeping where they were. */
 function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibrarySummary[]) {
+  // Without a loaded list there is nothing to swap rows into, so fetch it with them.
+  if (!client.getQueryData(queryKeys.library.all)) {
+    void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
+    return;
+  }
   client.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => {
     if (!current) return current;
     const index = current.findIndex((entry) => entry.media_id === mediaId);

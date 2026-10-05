@@ -36,6 +36,18 @@ test('a record change swaps in the records and library rows of its work in place
   client.clear();
 });
 
+test('a change before the library list has loaded fetches the list instead of dropping its rows', async () => {
+  const client = new QueryClient();
+  // A list that failed or is still loading has no rows to swap; the work just added must still reach it.
+  client.getQueryCache().build(client, { queryKey: ['library'] });
+  client.setQueryData(['library-structures'], []);
+  await applyTrackingChange(client, { media_id: 12, entry_id: 5, trackings: [{ id: 5 }], library: [{ id: 5, media_id: 12 }], synced_season_count: 0 });
+  assert.equal(client.getQueryState(['library']).isInvalidated, true);
+  assert.equal(client.getQueryData(['library']), undefined);
+  assert.equal(client.getQueryState(['library-structures']).isInvalidated, false);
+  client.clear();
+});
+
 test('a work change replaces the work and its library rows', async () => {
   const client = new QueryClient();
   client.setQueryData(['library'], [{ id: 1, media_id: 10, poster_url: 'old' }]);

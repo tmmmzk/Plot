@@ -63,6 +63,8 @@ def library_structures(request, entry_ids: str):
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
+    # Reject a malformed record before asking the provider for the work.
+    record = create_input(payload)
     trusted_detail, observed_media_updated_at = fetch_add_detail(payload)
     initial_tv_groups: list[dict[str, Any]] | None = None
     initial_tv_structure: dict[str, Any] | None = None
@@ -98,7 +100,6 @@ def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
             if structure_revision(media) != observed_revision:
                 raise HttpError(409, "작품 정보가 변경되었습니다. 다시 추가해 주세요")
             store_structure_snapshot(media, initial_tv_structure)
-        record = create_input(payload)
         entry = create_tracking_entry(request.user, media, record)
         sync_entry_total(entry)
         create_initial_tv_season(entry, record, initial_tv_groups)

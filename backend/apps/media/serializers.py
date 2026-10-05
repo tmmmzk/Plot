@@ -234,13 +234,17 @@ def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | Non
     }
 
 
-def tracking_records_payload(user, media_id: int) -> list[dict[str, Any]]:
-    entries = list(
+def work_entries(user, media_id: int) -> list[TrackingEntry]:
+    """A user's records of one work, with the work but not its stored provider metadata."""
+    return list(
         TrackingEntry.objects.filter(user=user, media_id=media_id)
         .select_related("media")
         .defer("media__metadata")
         .order_by("playthrough", "id")
     )
+
+
+def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     seasons = season_scope_map(entries)
     return [tracking_record_payload(entry, seasons) for entry in entries]
 
@@ -248,11 +252,12 @@ def tracking_records_payload(user, media_id: int) -> list[dict[str, Any]]:
 def tracking_change_payload(
     user, media_id: int, *, entry_id: int | None = None, synced_season_count: int = 0,
 ) -> dict[str, Any]:
+    entries = work_entries(user, media_id)
     return {
         "media_id": media_id,
         "entry_id": entry_id,
-        "trackings": tracking_records_payload(user, media_id),
-        "library": library_summary_payloads(user, media_id=media_id),
+        "trackings": tracking_records_payload(entries),
+        "library": _library_summary_rows(user, entries),
         "synced_season_count": synced_season_count,
     }
 
@@ -325,6 +330,10 @@ def library_summary_payloads(user, *, media_id: int | None = None) -> list[dict[
         .defer("notes", "media__metadata")
         .order_by("media__title", "playthrough", "id")
     )
+    return _library_summary_rows(user, entries)
+
+
+def _library_summary_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
     next_releases = next_release_payload_map(entries, summaries)

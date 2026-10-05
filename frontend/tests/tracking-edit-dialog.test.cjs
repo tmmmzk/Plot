@@ -88,17 +88,47 @@ test('기록 창에서 점수만 바꿔 저장하면 API에 회차 값이 가지
   assert.deepEqual(calls[0].patch.progress, { value: 1, total: 1 });
 });
 
-test('기록 창에서 카테고리를 바꿔 저장하면 작품 분류를 먼저 저장하고 기록을 저장한다', async () => {
+test('기록 창에서 분류만 바꾸면 작품 분류만 저장하고 기록은 다시 보내지 않는다', async () => {
   const calls = [];
   const { TrackingEditDialog } = loadDialog({
     updateItemCategory: async (id, category) => { calls.push(['category', id, category]); return { item: work(), library: [] }; },
-    updateTracking: async (id, patch) => { calls.push(['record', id, 'library_category_override' in patch]); return change; },
+    updateTracking: async () => { calls.push(['record']); return change; },
   });
   await renderAndSubmit(
     React.createElement(TrackingEditDialog, { item: work(), record: record(), onClose() {}, onDeleted() {}, preferences }),
     chooseCategory('manga'),
   );
-  assert.deepEqual(calls, [['category', 2, 'manga'], ['record', 2, false]]);
+  assert.deepEqual(calls, [['category', 2, 'manga']]);
+});
+
+test('기록과 분류를 함께 바꾸면 기록을 먼저 저장하고, 기록이 거절되면 분류는 바꾸지 않는다', async () => {
+  const changeBoth = (root) => {
+    chooseCategory('manga')(root);
+    root.find((node) => node.type === 'input' && node.props.placeholder === '0 - 10').props.onChange({ target: { value: '7' } });
+  };
+  for (const refused of [false, true]) {
+    const calls = [];
+    const { TrackingEditDialog } = loadDialog({
+      updateItemCategory: async (id, category) => { calls.push(['category', category]); return { item: work(), library: [] }; },
+      updateTracking: async (id, patch) => {
+        calls.push(['record', id, 'library_category_override' in patch]);
+        if (refused) throw new Error('날짜는 날짜 하나 또는 모름 중 하나로 보내야 합니다');
+        return change;
+      },
+    });
+    await renderAndSubmit(React.createElement(TrackingEditDialog, { item: work(), record: record(), onClose() {}, onDeleted() {}, preferences }), changeBoth);
+    assert.deepEqual(calls, refused ? [['record', 2, false]] : [['record', 2, false], ['category', 'manga']]);
+  }
+});
+
+test('시즌 화면에서 첫 기록을 추가하면 시즌 회차 수를 총량으로 채운다', async () => {
+  const calls = [];
+  const { TrackingEditDialog } = loadDialog({ createSeasonTracking: async (parent, season, payload) => { calls.push([parent, season, payload.progress]); return change; } });
+  await renderAndSubmit(React.createElement(TrackingEditDialog, {
+    createNew: true, initialTotal: 8, parentEntryId: 1, seasonNumber: 2, record: null, onClose() {}, onDeleted() {}, preferences,
+    item: work({ media_type: 'tv', progress_unit: 'episode', classification: { automatic: 'tv', override: null, effective: 'tv' } }),
+  }));
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[1, 2, { value: 0, total: 8 }]]);
 });
 
 test('기록을 추가할 때는 카테고리를 바꿨을 때만 작품 분류를 저장한다', async () => {
@@ -153,7 +183,7 @@ test('같은 자동 분류를 직접 고정하거나 지정 분류를 자동으�
     const categories = [];
     const { TrackingEditDialog } = loadDialog({
       updateItemCategory: async (id, category) => { categories.push(category); return { item: work(), library: [] }; },
-      updateTracking: async () => change,
+      updateTracking: async () => assert.fail('only the category changed'),
     });
     await renderAndSubmit(
       React.createElement(TrackingEditDialog, {
@@ -189,6 +219,7 @@ test('TV 부모 편집창은 부모 번호와 다른 대표 시즌 회차를 보
     (root) => {
       assert.equal(root.find((node) => node.type === 'input' && node.props.type === 'number' && node.props.readOnly).props.value, '2');
       assert.equal(root.find((node) => node.type === 'input' && node.props.value === '시즌 0').props.readOnly, true);
+      root.find((node) => node.type === 'input' && node.props.placeholder === '0 - 10').props.onChange({ target: { value: '8' } });
     },
   );
   assert.equal('playthrough' in calls[0], false);

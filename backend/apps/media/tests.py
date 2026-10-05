@@ -261,6 +261,16 @@ class MediaApiTests(TestCase):
             with self.subTest(date=invalid):
                 self.assertEqual(self.patch_entry({"dates": {"started": invalid}}).status_code, 400)
 
+    @patch("apps.media.api_routes.library.fetch_add_detail")
+    def test_a_malformed_record_is_rejected_before_the_provider_is_asked(self, fetch_add_detail):
+        response = self.add_entry({
+            "provider_key": "anilist", "provider_id": "404", "media_type": "anime", "title": "Never Fetched",
+            "status": "planned", "dates": {"started": {"date": "2025-01-01", "unknown": True}},
+        })
+        self.assertEqual(response.status_code, 400)
+        fetch_add_detail.assert_not_called()
+        self.assertFalse(MediaItem.objects.filter(primary_provider_id="404").exists())
+
     def test_editing_without_repeats_keeps_the_stored_value_and_logs_no_change(self):
         # The edit form leaves repeats out; its read-only field shows the playthrough, which may differ.
         TrackingEntry.objects.filter(pk=self.entry.pk).update(repeats=3)

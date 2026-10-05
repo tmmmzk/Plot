@@ -123,6 +123,7 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
 export function TrackingEditDialog({
   createNew = false,
   initialFocus = null,
+  initialTotal = null,
   item,
   onClose,
   onDeleted,
@@ -134,6 +135,8 @@ export function TrackingEditDialog({
 }: {
   createNew?: boolean;
   initialFocus?: "score" | null;
+  // The total a new record starts from, such as the episode count on a season screen.
+  initialTotal?: number | null;
   item: MediaItem;
   onClose: () => void;
   onDeleted: (change: TrackingChange) => void;
@@ -157,6 +160,7 @@ export function TrackingEditDialog({
   const [initialSeasonNumber] = useState(seasonNumber);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const initial = initialDraft({ createNew, item, record });
+  if (createNew && initialTotal !== null) initial.total = String(initialTotal);
   if (isTopTVCreation && defaultSeason) {
     initial.total = defaultSeason.total === null ? "" : String(defaultSeason.total);
     initial.playthrough = String(defaultSeason.nextPlaythrough);
@@ -172,25 +176,35 @@ export function TrackingEditDialog({
       form.update("progress", String(option.total));
     }
   };
+  const saveRecord = (input: TrackingInput) => {
+    if (!createNew && record) return updateTracking(record.id, input);
+    if (item.media_type === "tv") {
+      const season = isTopTVCreation ? seasonNumber : addingSeason;
+      if (season === null || parentEntryId === undefined) throw new Error("기록을 추가할 시즌을 선택해 주세요");
+      return createSeasonTracking(parentEntryId, season, input);
+    }
+    if (!record) throw new Error("기록을 추가할 작품 기록을 찾지 못했습니다");
+    return createPlaythrough(record.id, input);
+  };
   const mutation = useMutation({
     mutationFn: async () => {
-      // The category belongs to the work, so it is saved first and on its own.
-      if (form.draft.libraryCategory !== form.baseline.libraryCategory) {
-        void applyItemChange(queryClient, await updateItemCategory(item.id, form.draft.libraryCategory || null));
-      }
       const input = toPayload(form.draft);
-      if (!createNew && record) return updateTracking(record.id, input);
-      if (item.media_type === "tv") {
-        const season = isTopTVCreation ? seasonNumber : addingSeason;
-        if (season === null || parentEntryId === undefined) throw new Error("기록을 추가할 시즌을 선택해 주세요");
-        return createSeasonTracking(parentEntryId, season, input);
+      // A category-only edit leaves the record, and when it was last updated, as it was.
+      const change = createNew || JSON.stringify(input) !== JSON.stringify(toPayload(form.baseline)) ? await saveRecord(input) : null;
+      if (change) void applyTrackingChange(queryClient, change);
+      // The category belongs to the work and is saved on its own, after the record the server may still refuse.
+      if (form.draft.libraryCategory !== form.baseline.libraryCategory) {
+        try {
+          void applyItemChange(queryClient, await updateItemCategory(item.id, form.draft.libraryCategory || null));
+        } catch (error) {
+          if (!change) throw error;
+          showToast("기록은 저장했지만 분류를 저장하지 못했습니다", "error");
+        }
       }
-      if (!record) throw new Error("기록을 추가할 작품 기록을 찾지 못했습니다");
-      return createPlaythrough(record.id, input);
+      return change;
     },
     onSuccess: (change) => {
-      void applyTrackingChange(queryClient, change);
-      if (change.synced_season_count > 0) {
+      if (change && change.synced_season_count > 0) {
         showToast(`공개된 시즌 ${change.synced_season_count}개를 일괄 완료했습니다`);
       }
       onClose();

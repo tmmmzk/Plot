@@ -192,12 +192,17 @@ test("changing a record's category moves the work to that tab of the library alr
   await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "카테고리" }).selectOption({ label: "만화" });
-  // The category is the work's, so it goes to the work's address before the record is saved.
+  // The category is the work's, so it goes to the work's address and the unchanged record is not sent again.
+  const recordSaves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname.startsWith("/api/media/trackings/")) recordSaves.push(request.url());
+  });
   const saved = page.waitForResponse((response) =>
     response.request().method() === "PATCH" && new URL(response.url()).pathname === `/api/media/items/${entry.media_id}`);
   await dialog.getByRole("button", { name: "저장" }).click();
   expect((await saved).request().postDataJSON()).toEqual({ library_category_override: "manga" });
   await expect(dialog).toBeHidden();
+  expect(recordSaves).toEqual([]);
 
   await tab("만화").click();
   await expect(page.getByRole("heading", { name: "만화", level: 1 })).toBeVisible();

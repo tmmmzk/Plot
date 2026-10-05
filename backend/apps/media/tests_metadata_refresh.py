@@ -101,6 +101,18 @@ class MetadataRefreshTests(TestCase):
         entry.refresh_from_db()
         self.assertEqual((entry.total, entry.progress), (24, 3))
 
+    def test_reading_a_work_leaves_a_missing_total_to_its_records(self):
+        media = self.make_media("lazy-total")
+        entry = TrackingEntry.objects.create(user=self.user, media=media, progress=3)
+        self.client.force_login(self.user)
+        with patch("apps.media.metadata.needs_detail_enrichment", return_value=False):
+            # The work's response carries no totals, so it has nothing new for the screen to fetch again.
+            self.assertFalse(self.client.get(f"/api/media/items/{media.id}").json()["refreshed"])
+            entry.refresh_from_db()
+            self.assertIsNone(entry.total)
+            records = self.client.get(f"/api/media/items/{media.id}/trackings").json()
+        self.assertEqual(records[0]["progress"]["total"], 12)
+
     def test_filling_missing_total_preserves_a_newer_user_edit(self):
         media = self.make_media("edited")
         stale = TrackingEntry.objects.create(user=self.user, media=media, progress=2)

@@ -17,7 +17,6 @@ from apps.media.models import TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
-from apps.media.tracking_totals import sync_item_totals
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError
@@ -40,8 +39,8 @@ def lock_item_entry(user, media_id: int) -> TrackingEntry:
 @router.get("/items/{media_id}", response=MediaItemOut, auth=catalog_auth)
 def media_item(request, media_id: int):
     entry = item_entry(request.user, media_id)
+    # Totals are the records', so the records request fills a missing one.
     refreshed = metadata.enrich_media_for_detail(entry.media)
-    refreshed = sync_item_totals(request.user, media_id) or refreshed
     if refreshed:
         entry = item_entry(request.user, media_id)
     artwork = ensure_entry_artwork_point_color(entry)

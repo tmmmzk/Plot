@@ -297,6 +297,7 @@ export function DetailScreen({
       <DialogPresence>{creatingRecord && (
         <TrackingEditDialog
           createNew
+          initialTotal={isSeasonDetail ? facts.total : null}
           item={item}
           parentEntryId={seriesRecord?.id}
           preferences={preferences}
