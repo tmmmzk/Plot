@@ -8,11 +8,11 @@ test('라이브러리·리스트 추가는 작품 식별과 검색 seed만 보�
   const library = loadSource('src/api/library.ts', {}, { './client': { apiFetch } });
   const lists = loadSource('src/api/lists.ts', {}, { './client': { apiFetch }, './library': library });
   const seed = {
-    provider_key: 'tmdb', provider_id: '1', media_type: 'tv', title: 'Long series', subtitle: '', year: 2020,
+    provider_key: 'tmdb', provider_id: '1', media_type: 'tv', title: 'Long series', year: 2020,
     poster_url: '/images/proxy/poster', external_url: 'https://www.themoviedb.org/tv/1'
   };
   const result = {
-    ...seed, total: 1000, provider_name: 'TMDB', original_title: null, library_category: 'anime', classification_basis: 'genres', context_category: 'anime',
+    ...seed, total: 1000, provider_name: 'TMDB', original_title: null, classification: { automatic: 'anime', basis: 'genres' }, context_category: 'anime',
     backdrop_url: '/images/proxy/backdrop', progress_unit: 'episode',
     catalog: { credits: { performances: { items: [{ performer: { name: 'x'.repeat(600_000) } }] } } }
   };

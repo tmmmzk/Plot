@@ -5,6 +5,7 @@ import { apiFetch } from "./client";
 
 const libraryStructuresBatchSize = 100;
 export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> { return apiFetch("/api/media/library", { signal }); }
+export function listLibraryRows(mediaId: number): Promise<LibrarySummary[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
 export function listMediaTrackings(mediaId: number, signal?: AbortSignal): Promise<TrackingRecord[]> { return apiFetch(`/api/media/items/${mediaId}/trackings`, { signal }); }
 export function listMediaEvents(mediaId: number, limit = 100, signal?: AbortSignal): Promise<TrackingEvent[]> { return apiFetch(`/api/media/items/${mediaId}/events?limit=${limit}`, { signal }); }
@@ -50,6 +51,6 @@ export function adjustTrackingProgress(entryId: number, delta: -1 | 1): Promise<
 
 // The server fetches a new work's facts by its ID; the search result only seeds the title and images.
 export function additionSeed(result: SearchResult): AddLibrarySeed {
-  const { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url } = result;
-  return { provider_key, provider_id, media_type, title, subtitle, year, poster_url, external_url };
+  const { provider_key, provider_id, media_type, title, year, poster_url, external_url } = result;
+  return { provider_key, provider_id, media_type, title, year, poster_url, external_url };
 }

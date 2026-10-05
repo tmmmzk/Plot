@@ -8,7 +8,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
+import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, LinkedMedia, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -68,7 +68,7 @@ function CharacterDetailDialog({ card, onClose, onOpenRelated, preferences }: {
     queryFn: ({ signal }) => getCharacterDetail(card.entity, signal),
     enabled: supportsCreditDetail(card.entity),
     staleTime: CLIENT_CACHE_TTL_MS,
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const detail = detailQuery.data;
   const labels = characterSectionLabels(card.kind);
@@ -313,13 +313,11 @@ function AppearanceCard({
 
 function appearanceToLinkedMedia(appearance: CharacterAppearance): LinkedMedia {
   return {
-    id: appearance.provider_id,
+    source: { id: appearance.provider_id, url: appearance.external_url },
     title: appearance.title,
-    subtitle: appearance.subtitle,
     original_title: appearance.original_title ?? null,
     media_type: appearance.media_type,
     poster_url: appearance.image_url,
-    external_url: appearance.external_url,
     release_year: appearance.release_year
   };
 }

@@ -93,8 +93,7 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
     year: detail?.year !== undefined ? detail.year : result.year,
     original_title: detail?.original_title ?? result.original_title,
     // The details see more of the work than a search result, so their category is the one adding gets.
-    library_category: detail?.library_category || result.library_category,
-    classification_basis: detail?.classification_basis || result.classification_basis,
+    classification: detail?.classification ?? result.classification,
     total: ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, catalog) : result.total,
     catalog,
     backdrop_url: detail?.backdrop_url || result.backdrop_url,

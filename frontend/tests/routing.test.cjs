@@ -53,7 +53,7 @@ for (const mediaType of ['movie', 'tv', 'book']) {
     const { screenPath, screenFromLocation } = routingWithWindow(window);
     const screen = { kind: 'catalog', season: mediaType === 'tv' ? '0' : undefined, result: {
       provider_key: 'open-library', provider_id: '/works/OL123W', media_type: mediaType,
-      title: 'A: 작품 - 원제!', subtitle: 'Original Title', provider_name: 'Open Library',
+      title: 'A: 작품 - 원제!', provider_name: 'Open Library',
       year: 2026, total: 12, poster_url: '/poster?size=2', external_url: 'https://example.com/work'
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
@@ -70,14 +70,14 @@ test('catalog direct links preserve category independently of native identity', 
   const { screenPath, screenFromLocation } = routingWithWindow(window);
   for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
     const screen = { kind: 'catalog', result: {
-      provider_key: provider, provider_id: '123', media_type: native, library_category: category,
+      provider_key: provider, provider_id: '123', media_type: native, classification: { automatic: category, basis: 'genres' },
       title: '작품', year: null, total: null
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
     const restored = screenFromLocation();
     // The link's category is the one the screen showed; the server classifies the work again.
     assert.equal(restored.result.context_category, category);
-    assert.equal(restored.result.library_category, undefined);
+    assert.equal(restored.result.classification, undefined);
     assert.equal(restored.result.progress_unit, definitions.progressUnits[native]);
     assert.equal(restored.result.media_type, native);
     assert.equal(restored.result.provider_id, '123');
@@ -172,7 +172,7 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   const { authModeFromPath, screenFromUrl } = routing;
   const catalog = { kind: 'catalog', result: {
     provider_key: 'tmdb', provider_id: '42', media_type: 'movie', title: '작품',
-    provider_name: 'TMDB', subtitle: '', year: null, poster_url: '', external_url: '', total: null
+    provider_name: 'TMDB', year: null, poster_url: '', external_url: '', total: null
   } };
 
   assert.equal(authModeFromPath('/register'), 'register');

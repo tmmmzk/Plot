@@ -261,6 +261,14 @@ class MediaApiTests(TestCase):
             with self.subTest(date=invalid):
                 self.assertEqual(self.patch_entry({"dates": {"started": invalid}}).status_code, 400)
 
+    def test_the_library_list_can_be_read_for_one_work(self):
+        other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")
+        TrackingEntry.objects.create(user=self.user, media=other)
+        TrackingEntry.objects.create(user=self.user, media=self.media, playthrough=2)
+        rows = self.client.get("/api/media/library", {"media_id": self.media.id}).json()
+        self.assertEqual({(row["media_id"], row["playthrough"]) for row in rows}, {(self.media.id, 1), (self.media.id, 2)})
+        self.assertEqual(len(self.client.get("/api/media/library").json()), 3)
+
     @patch("apps.media.api_routes.library.fetch_add_detail")
     def test_a_malformed_record_is_rejected_before_the_provider_is_asked(self, fetch_add_detail):
         response = self.add_entry({
@@ -396,7 +404,7 @@ class MediaApiTests(TestCase):
                     "title": "시즌 2",
                     "number": 2,
                     "item_count": 8,
-                    "release_date": "2025-01-01",
+                    "released_at": {"value": "2025-01-01", "precision": "day", "basis": "reported"},
                     "poster_url": "https://example.com/season-2.jpg",
                 }
             ],
@@ -689,8 +697,8 @@ class MediaApiTests(TestCase):
         )
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
 
@@ -732,10 +740,10 @@ class MediaApiTests(TestCase):
         preferences.save(update_fields=["complete_all_tv_seasons"])
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 10, "poster_url": "", "release_date": "2021-01-01"},
-                {"id": "3", "number": 3, "title": "시즌 3", "item_count": 12, "poster_url": "", "release_date": "2999-01-01"},
-                {"id": "4", "number": 4, "title": "시즌 4", "item_count": 0, "poster_url": "", "release_date": ""},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 10, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "3", "number": 3, "title": "시즌 3", "item_count": 12, "poster_url": "", "released_at": {"value": "2999-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "4", "number": 4, "title": "시즌 4", "item_count": 0, "poster_url": "", "released_at": None},
             ]
         }
 
@@ -776,8 +784,8 @@ class MediaApiTests(TestCase):
         )
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
 
@@ -858,7 +866,7 @@ class MediaApiTests(TestCase):
     def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 2, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 2, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
         tv = MediaItem.objects.create(
@@ -909,7 +917,7 @@ class MediaApiTests(TestCase):
     def test_parent_tv_progress_updates_active_season_with_request_time(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 3, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 3, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
         tv = MediaItem.objects.create(
@@ -1220,7 +1228,6 @@ class MediaApiTests(TestCase):
             provider_id="123",
             media_type="book",
             title="New Book",
-            subtitle="Writer",
             year=2026,
             poster_url="https://example.com/book.jpg",
             raw={"author": "Writer", "pages": 320},
@@ -1261,23 +1268,22 @@ class MediaApiTests(TestCase):
         self.assertEqual(item["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
         self.assertIsNone(response.json()["results"][0]["total"])
 
-    def test_search_cleans_legacy_national_library_cached_subtitles(self):
+    def test_search_gives_national_library_authors_without_their_role_words(self):
         author = "저자: Tatsuki Fujimoto ;역자: 김시내"
-        for raw in [{"AUTHOR": author}, {"author": author}, {}]:
+        for raw in [{"AUTHOR": author}, {"author": author}]:
             with self.subTest(raw=raw):
                 result = ProviderSearchResult(
                     provider_key="national-library-korea", provider_name="국립중앙도서관",
-                    provider_id="1", media_type="book", title="체인소 맨", subtitle=author, raw=raw,
+                    provider_id="1", media_type="book", title="체인소 맨", raw=raw,
                 )
                 with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
                 self.assertEqual(response.status_code, 200)
                 item = response.json()["results"][0]
-                self.assertEqual(item["subtitle"], "Tatsuki Fujimoto")
-                if raw:
-                    self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                # The screen reads authors from the contributors; no display line repeats them.
+                self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                self.assertNotIn("subtitle", item)
                 self.assertNotIn("raw", item)
-                self.assertEqual(result.subtitle, author)
 
     def test_search_normalizes_query_before_provider_calls(self):
         with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([]), [], False)) as search:
@@ -1524,13 +1530,11 @@ class MediaApiTests(TestCase):
             "items": [],
             "related": [
                 {
-                    "id": "/works/OL3W",
+                    "source": {"id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
-                    "subtitle": "",
                     "relation": "OTHER",
                     "media_type": "book",
                     "poster_url": "https://example.com/related.jpg",
-                    "external_url": "https://example.com/related",
                     "release_year": 2024,
                 }
             ],

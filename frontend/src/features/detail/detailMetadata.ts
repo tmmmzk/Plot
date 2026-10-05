@@ -1,7 +1,8 @@
-import type { Catalog, CatalogContributors, CompanyContribution, GameDetails, Overview, PersonContribution, Publication, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, Publication, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
+import { creativeRoles } from "../../lib/mediaByline";
 
 function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
   if (incoming == null) return previous;
@@ -20,7 +21,6 @@ const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
   director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
   artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
 };
-const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
 // Like the server, replace only the provider fields the response carries.
 function mergeCollection<T extends { source: string }>(
@@ -68,13 +68,10 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
-// Only fields the response confirmed replace earlier ones; null means the work has no such facts.
-function mergeReceived<T extends Overview | ScreenDetails | GameDetails>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
-  if (incoming === undefined) return previous ?? null;
-  if (!incoming || !previous) return incoming;
-  const merged = { ...previous, received: [...new Set([...previous.received, ...incoming.received])] } as T;
-  for (const field of incoming.received) (merged as Record<string, unknown>)[field] = (incoming as Record<string, unknown>)[field];
-  return merged;
+// The details tell at least what a search result does, so a domain they carry replaces it whole; null means
+// the work has no such facts.
+function replaceDomain<T>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
+  return incoming === undefined ? previous ?? null : incoming;
 }
 
 function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
@@ -95,14 +92,14 @@ export function mergeCatalog(base: Catalog, detail: Catalog | undefined, provide
       performances: credits.performances.availability === "not_requested" ? base.credits.performances : credits.performances
     },
     contributors: mergeContributors(base.contributors, detail.contributors),
-    overview: mergeReceived(base.overview, detail.overview),
-    screen: mergeReceived(base.screen, detail.screen),
-    game: mergeReceived(base.game, detail.game)
+    overview: replaceDomain(base.overview, detail.overview),
+    screen: replaceDomain(base.screen, detail.screen),
+    game: replaceDomain(base.game, detail.game)
   };
 }
 
 export function getCatalogDetailRows(result: SearchResult) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.library_category, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
 }
 
 function releaseDate(date: PublicationDate | null | undefined, year: number | null) {
@@ -150,7 +147,7 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
   }
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", releaseDate(game?.released_at, item.release_year)], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
+    ["출시일", releaseDate(game?.released_at, item.release_year)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
     ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [

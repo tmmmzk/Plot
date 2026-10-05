@@ -154,7 +154,7 @@ class ClassificationTests(TestCase):
         with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "원피스", "media_type": "manga"})
         item = response.json()["results"][0]
-        self.assertEqual((item["media_type"], item["library_category"]), ("book", "manga"))
+        self.assertEqual((item["media_type"], item["classification"]), ("book", {"automatic": "manga", "basis": "goodsType"}))
         self.assertEqual(item["progress_unit"], "page")
 
     def test_light_novel_and_ebook_paths_are_not_substring_classified(self):

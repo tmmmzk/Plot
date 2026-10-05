@@ -7,6 +7,7 @@ const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const formatting = loadSource('src/lib/format.ts');
 const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': formatting, '../../lib/mediaDefinitions': definitions,
 });
 const models = loadSource('src/features/detail/detailModels.ts', {}, {
@@ -121,11 +122,12 @@ test('판본 행도 부분 날짜를 사용하며 출간 예정일은 실제 출
     '../../components/ui': { OverflowText: ({ children }) => React.createElement('span', null, children) },
     '../../lib/format': formatting,
   });
-  const html = renderToStaticMarkup(React.createElement(StructureItemRow, {
-    item: { id: 'edition', title: 'Edition', subtitle: '', release_date: '1991-11', publication_date: { value: '1991-11', precision: 'month', basis: 'reported' } },
-    preferences: definitions.defaultPreferences,
-  }));
+  const row = (item) => renderToStaticMarkup(React.createElement(StructureItemRow, { item, preferences: definitions.defaultPreferences }));
+  const html = row({ id: 'edition', title: 'Edition', publishers: ['Press', 'Other', 'Third'], pages: 240, released_at: { value: '1991-11', precision: 'month', basis: 'reported' } });
   assert.match(html, /1991-11/);
+  // The line under the title comes from the edition's own fields, and an episode's from its season and number.
+  assert.match(html, /Press · Other · 240페이지/);
+  assert.match(row({ id: '9', title: '둘째 화', number: 2, season_number: 1, publishers: [], pages: null, released_at: null }), /S01E02/);
   assert.doesNotMatch(html, /1991-11-01|1991\.11\.01/);
   const rows = metadata.getDetailRows({ provider: 'national-library-korea', media_type: 'book', release_year: null, total: null,
     catalog: catalog({ edition: { published_at: { value: '2027-01', precision: 'month', basis: 'scheduled' } } }) });

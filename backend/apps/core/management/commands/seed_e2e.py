@@ -85,12 +85,12 @@ WORKS = {
 
 def season_structures(episode_counts: list[int]) -> dict[str, dict]:
     """The base and per-season structures a TV provider returns, keyed by group; all aired a year ago."""
-    aired = (date.today() - timedelta(days=365)).isoformat()
+    aired = {"value": (date.today() - timedelta(days=365)).isoformat(), "precision": "day", "basis": "reported"}
     groups = [
         {
             "id": str(number), "title": f"시즌 {number}", "number": number, "item_count": count,
-            "release_date": aired, "poster_url": "", "description": "", "end_date": aired,
-            "media_status": "FINISHED", "average_score": None, "runtime": None,
+            "poster_url": "", "description": "", "status": "finished", "released_at": aired, "ended_at": aired,
+            "rating": None, "runtime": None,
         }
         for number, count in enumerate(episode_counts, start=1)
     ]
@@ -101,7 +101,7 @@ def season_structures(episode_counts: list[int]) -> dict[str, dict]:
             "items": [
                 {
                     "id": f"{selected}:{episode}", "number": episode, "title": f"에피소드 {episode}",
-                    "subtitle": f"S{selected:02d}E{episode:02d}", "description": "", "release_date": aired,
+                    "season_number": selected, "description": "", "released_at": aired,
                     "image_url": "", "external_url": "", "duration_minutes": None,
                 }
                 for episode in range(1, episode_counts[selected - 1] + 1)

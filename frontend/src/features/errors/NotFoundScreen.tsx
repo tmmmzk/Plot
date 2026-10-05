@@ -122,7 +122,6 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
                   provider_id: String(poster.tmdb_id),
                   media_type: poster.media_type,
                   title: poster.title,
-                  subtitle: "",
                   original_title: null,
                   year: poster.year,
                   poster_url: poster.image_url,

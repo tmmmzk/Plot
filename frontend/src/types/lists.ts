@@ -31,7 +31,7 @@ export type SmartListPreview = { count: number; total: number };
 export type SmartListOptions = Record<SmartListOptionField, Array<{ value: string; count: number }>>;
 
 /** Library items open their detail screen, so only catalog-only items carry the work's facts. */
-export type MediaListItem = Omit<SearchResult, "catalog" | "library_category" | "classification_basis" | "context_category"> & {
+export type MediaListItem = Omit<SearchResult, "catalog" | "classification" | "context_category"> & {
   classification: LibraryClassification;
   media_id: number;
   entry_id: number | null;

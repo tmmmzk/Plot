@@ -40,11 +40,6 @@ export interface components {
              * @default planned
              */
             status: string;
-            /**
-             * Subtitle
-             * @default
-             */
-            subtitle: string;
             /** Title */
             title: string;
             /** Year */
@@ -90,6 +85,19 @@ export interface components {
             /** Year */
             year: number | null;
         };
+        /**
+         * CatalogClassificationOut
+         * @description How a provider's work would be filed: its category and what in the provider's answer decided it.
+         */
+        CatalogClassificationOut: {
+            /**
+             * Automatic
+             * @enum {string}
+             */
+            automatic: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Basis */
+            basis: string;
+        };
         /** CatalogContributorsOut */
         CatalogContributorsOut: {
             companies: components["schemas"]["CompanyCollectionOut"];
@@ -110,10 +118,7 @@ export interface components {
             /** Backdrop Url */
             backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"];
-            /** Classification Basis */
-            classification_basis: string;
-            /** Library Category */
-            library_category: string;
+            classification: components["schemas"]["CatalogClassificationOut"];
             /** Original Title */
             original_title: string | null;
             /** Progress Unit */
@@ -125,10 +130,10 @@ export interface components {
         CatalogOut: {
             contributors: components["schemas"]["CatalogContributorsOut"];
             credits: components["schemas"]["CatalogCreditsOut"];
-            game?: components["schemas"]["GameDetails"] | null;
-            overview?: components["schemas"]["OverviewDetails"] | null;
+            game?: components["schemas"]["GameFacts"] | null;
+            overview?: components["schemas"]["OverviewFacts"] | null;
             publication?: components["schemas"]["Publication"] | null;
-            screen?: components["schemas"]["ScreenDetails"] | null;
+            screen?: components["schemas"]["ScreenFacts"] | null;
         };
         /** CharacterAlternativeNameOut */
         CharacterAlternativeNameOut: {
@@ -155,8 +160,6 @@ export interface components {
             provider_id: string;
             /** Release Year */
             release_year: number | null;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
         };
@@ -278,17 +281,14 @@ export interface components {
             /** Provider Id */
             provider_id: string;
         };
-        /** GameDetails */
-        GameDetails: {
+        /** GameFacts */
+        GameFacts: {
             /** Game Type */
             game_type: string | null;
             /** Platforms */
             platforms: string[];
-            /** Received */
-            received: ("platforms" | "version_title" | "time_to_beat" | "game_type" | "status" | "released_at")[];
             released_at: components["schemas"]["PublicationDate"] | null;
-            /** Status */
-            status: string | null;
+            status: components["schemas"]["ReleaseStatus"] | null;
             time_to_beat: components["schemas"]["TimeToBeat"] | null;
             /** Version Title */
             version_title: string | null;
@@ -472,8 +472,6 @@ export interface components {
             provider_name: string;
             /** Slug */
             slug: string;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
             /** Total */
@@ -502,11 +500,6 @@ export interface components {
             provider_id: string;
             /** Provider Key */
             provider_key: string;
-            /**
-             * Subtitle
-             * @default
-             */
-            subtitle: string;
             /** Title */
             title: string;
             /** Year */
@@ -544,19 +537,15 @@ export interface components {
             season_number: number | null;
         };
         /**
-         * OverviewDetails
+         * OverviewFacts
          * @description Facts every kind of work can have.
          */
-        OverviewDetails: {
-            /** Backdrop Url */
-            backdrop_url: string | null;
+        OverviewFacts: {
             /** Description */
             description: string | null;
             /** Genres */
             genres: string[];
             rating: components["schemas"]["Rating"] | null;
-            /** Received */
-            received: ("description" | "genres" | "rating" | "source_material" | "backdrop_url")[];
             /** Source Material */
             source_material: string | null;
         };
@@ -809,10 +798,6 @@ export interface components {
         };
         /** RelatedMediaOut */
         RelatedMediaOut: {
-            /** External Url */
-            external_url: string;
-            /** Id */
-            id: string;
             /** Media Type */
             media_type: string;
             /** Original Title */
@@ -826,10 +811,21 @@ export interface components {
             relation: "ADAPTATION" | "ALTERNATIVE" | "CHARACTER" | "COMPILATION" | "CONTAINS" | "OTHER" | "PARENT" | "PREQUEL" | "SEQUEL" | "SIDE_STORY" | "SOURCE" | "SPIN_OFF" | "SUMMARY" | "RECOMMENDATION" | "COLLECTION" | "SERIES" | "FRANCHISE" | "VERSION" | "VERSION_PARENT" | "PARENT_GAME" | "DLC" | "EXPANSION" | "STANDALONE_EXPANSION" | "REMAKE" | "REMASTER" | "PORT" | "BUNDLE";
             /** Release Year */
             release_year: number | null;
-            /** Subtitle */
-            subtitle: string;
+            source: components["schemas"]["RelatedSourceOut"];
             /** Title */
             title: string;
+            /** Version Title */
+            version_title?: string | null;
+        };
+        /**
+         * RelatedSourceOut
+         * @description The related work at the structure's provider.
+         */
+        RelatedSourceOut: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
         };
         /**
          * ReleaseStatus
@@ -857,8 +853,8 @@ export interface components {
              */
             scope: "work" | "episode";
         };
-        /** ScreenDetails */
-        ScreenDetails: {
+        /** ScreenFacts */
+        ScreenFacts: {
             broadcast_season: components["schemas"]["BroadcastSeason"] | null;
             ended_at: components["schemas"]["PublicationDate"] | null;
             /** Episode Count */
@@ -867,8 +863,6 @@ export interface components {
             format: string | null;
             /** Original Language */
             original_language: string | null;
-            /** Received */
-            received: ("runtime" | "original_language" | "format" | "status" | "broadcast_season" | "episode_count" | "released_at" | "ended_at")[];
             released_at: components["schemas"]["PublicationDate"] | null;
             runtime: components["schemas"]["Runtime"] | null;
             status: components["schemas"]["ReleaseStatus"] | null;
@@ -878,12 +872,9 @@ export interface components {
             /** Backdrop Url */
             backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"];
-            /** Classification Basis */
-            classification_basis: string;
+            classification: components["schemas"]["CatalogClassificationOut"];
             /** External Url */
             external_url: string;
-            /** Library Category */
-            library_category: string;
             /** Media Type */
             media_type: string;
             /** Original Title */
@@ -898,8 +889,6 @@ export interface components {
             provider_key: string;
             /** Provider Name */
             provider_name: string;
-            /** Subtitle */
-            subtitle: string;
             /** Title */
             title: string;
             /** Total */
@@ -928,40 +917,37 @@ export interface components {
             /** Season Number */
             season_number: number;
         };
-        /** StructureGroupOut */
+        /**
+         * StructureGroupOut
+         * @description A TV season.
+         */
         StructureGroupOut: {
-            /** Average Score */
-            average_score?: number | null;
             /**
              * Description
              * @default
              */
             description: string;
-            /**
-             * End Date
-             * @default
-             */
-            end_date: string;
+            ended_at?: components["schemas"]["PublicationDate"] | null;
             /** Id */
             id: string;
             /** Item Count */
             item_count: number | null;
-            /**
-             * Media Status
-             * @default
-             */
-            media_status: string;
             /** Number */
             number: number | null;
             /** Poster Url */
             poster_url: string;
-            /** Release Date */
-            release_date: string;
+            rating?: components["schemas"]["Rating"] | null;
+            released_at?: components["schemas"]["PublicationDate"] | null;
             runtime?: components["schemas"]["Runtime"] | null;
+            /** Status */
+            status?: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
             /** Title */
             title: string;
         };
-        /** StructureItemOut */
+        /**
+         * StructureItemOut
+         * @description A TV episode or an Open Library edition.
+         */
         StructureItemOut: {
             /** Description */
             description: string;
@@ -975,11 +961,16 @@ export interface components {
             image_url: string;
             /** Number */
             number: number | null;
-            publication_date?: components["schemas"]["PublicationDate"] | null;
-            /** Release Date */
-            release_date: string;
-            /** Subtitle */
-            subtitle: string;
+            /** Pages */
+            pages?: number | null;
+            /**
+             * Publishers
+             * @default []
+             */
+            publishers: string[];
+            released_at?: components["schemas"]["PublicationDate"] | null;
+            /** Season Number */
+            season_number?: number | null;
             /** Title */
             title: string;
         };

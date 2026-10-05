@@ -2,13 +2,13 @@
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1,items-1"
+CATALOG_CONTRACT = "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1"
 
 
 # Every stored version this release reads; an older one is upgraded when the domain is next written.
 SUPPORTED_VERSIONS = {
-    "credits": {1}, "titles": {1}, "publication": {1, 2}, "contributors": {1},
-    "screen": {1, 2}, "game": {1, 2}, "overview": {1},
+    "credits": {1}, "titles": {1, 2}, "publication": {1, 2}, "contributors": {1},
+    "screen": {1, 2}, "game": {1, 2, 3}, "overview": {1},
 }
 
 

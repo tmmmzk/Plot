@@ -42,7 +42,6 @@ def _yes24_result(provider: ProviderConfig, item: dict[str, Any]) -> ProviderSea
         provider_id=provider_id,
         media_type="book",
         title=title,
-        subtitle=str(item.get("author") or "").strip(),
         year=parsing.year_from_iso_date(item.get("publishDate")),
         poster_url=str(item.get("cover") or "").strip(),
         external_url=str(item.get("link") or "").strip(),

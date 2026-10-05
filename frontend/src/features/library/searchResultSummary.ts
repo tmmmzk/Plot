@@ -1,8 +1,9 @@
 import type { MediaType, SearchResult } from "../../types/media";
+import { getMediaByline } from "../../lib/mediaByline";
 import { getMediaTypeLabel, mediaFormatLabels } from "../../lib/mediaDefinitions";
 
 export function getSearchResultSummary(result: SearchResult, searchCategory: MediaType | "", showProvider = false): string {
-  const { catalog } = result; const category = result.context_category || result.library_category || result.media_type;
+  const { catalog } = result; const category = result.context_category || result.classification?.automatic || result.media_type;
   const compact = (value: string) => value.replace(/\s+/g, "").toLowerCase(); const title = compact(result.title);
   const selectedEdition = catalog.publication?.edition; const gameType = catalog.game?.game_type;
   const edition = selectedEdition?.statement?.trim() || ""; let volume = selectedEdition?.volume_label?.trim() || "";
@@ -12,7 +13,7 @@ export function getSearchResultSummary(result: SearchResult, searchCategory: Med
     /개정|증보|합본|세트|큰\s*글[자씨]|축약|완역|특별판|한정판|large\s*print|revised|omnibus/i.test(edition) ? edition : "",
     volume, catalog.game?.version_title ?? "",
     gameType && gameType !== "Main Game" ? mediaFormatLabels[gameType] : "",
-    result.subtitle
+    getMediaByline(result)
   ].filter((value): value is string => !!value?.trim() && !title.includes(compact(value)));
   const parts = [category !== searchCategory ? getMediaTypeLabel(category) : "", ...details, result.year ? String(result.year) : "", showProvider ? result.provider_name || result.provider_key : ""];
   const seen = new Set<string>();

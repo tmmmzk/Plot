@@ -11,6 +11,7 @@ import type { LibraryClassification, LibrarySummary, MediaItem, RecordDateInput,
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
+import { getMediaByline } from "../../lib/mediaByline";
 import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 
@@ -49,7 +50,7 @@ type TrackingDraft = {
 function initialDraft({ createNew = false, item, record, result }: {
   createNew?: boolean; item?: MediaItem; record?: TrackingRecord | null; result?: SearchResult;
 }): TrackingDraft {
-  const automaticCategory = item?.classification.automatic || result?.library_category || result?.media_type || "book";
+  const automaticCategory = item?.classification.automatic || result?.classification?.automatic || result?.media_type || "book";
   const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
   const playthrough = record?.scope.summary?.playthrough ?? record?.scope.playthrough ?? 1;
@@ -290,6 +291,7 @@ export function AddTrackingDialog({
 }) {
   const queryClient = useQueryClient();
   const form = useTrackingDraft(initialDraft({ result }), preferences);
+  const byline = getMediaByline(result);
   const mutation = useMutation({
     mutationFn: () => addToLibrary({
       ...additionSeed(result), ...toPayload(form.draft), library_category_override: form.draft.libraryCategory || null
@@ -314,7 +316,7 @@ export function AddTrackingDialog({
     >
       <div className="trackingMediaSummary">
         {result.poster_url ? <img alt="" src={result.poster_url} /> : <span />}
-        <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{result.subtitle && <OverflowText tooltip={result.subtitle}>{result.subtitle}</OverflowText>}</div>
+        <div><OverflowText as="strong" tooltip={result.title}>{result.title}</OverflowText>{byline && <OverflowText tooltip={byline}>{byline}</OverflowText>}</div>
       </div>
       <TrackingForm
         error={mutation.error?.message}

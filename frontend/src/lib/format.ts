@@ -27,7 +27,6 @@ type RecordDates = { started: { date?: string | null; unknown?: boolean } | null
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
   return formatDateRange(started?.date ?? null, finished?.date ?? null, preferences, started?.unknown ?? false, finished?.unknown ?? false);
 }
-export function formatLooseDate(value: string, preferences: UserPreferences) { const parsed = calendarDate(value); return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences); }
 export function formatPublicationDate(value?: PublicationDate | null, preferences?: UserPreferences) {
   if (!value) return "";
   return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;

@@ -24,8 +24,9 @@ from . import router
 
 
 @router.get("/library", response=list[LibrarySummaryOut], auth=catalog_auth)
-def library(request):
-    return library_summary_payloads(request.user)
+def library(request, media_id: int | None = None):
+    # One work's rows, for a screen that saw the work's details change.
+    return library_summary_payloads(request.user, media_id=media_id)
 
 
 @router.get("/library/structures", response=LibraryStructuresOut, auth=catalog_auth)

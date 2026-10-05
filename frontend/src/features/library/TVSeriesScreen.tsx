@@ -7,8 +7,8 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
 import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
-import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import { dateTime, formatLooseDate } from "../../lib/format";
+import { MEDIA_GC_TIME_MS, mediaClientCacheTtl } from "../../lib/cache";
+import { dateTime, formatPublicationDate } from "../../lib/format";
 import { getLatestEntriesByMedia, getPosterDate, getPosterSummaryText, getProgressPercent } from "../../lib/librarySelectors";
 import { type LibrarySort, getStatusIcon, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
 import type { LibrarySummary, MediaStructure } from "../../types/library";
@@ -46,7 +46,7 @@ export function TVSeriesScreen({
     queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
     enabled: seriesEntryIds.length > 0,
     staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item.release_status))) : 0,
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const structureByEntryId = useMemo(() => new Map(
     (structuresQuery.data?.results ?? []).map((result) => [result.entry_id, result])
@@ -99,12 +99,12 @@ export function TVSeriesScreen({
       return a.item.title.localeCompare(b.item.title, preferences.locale) || (a.group.number ?? 0) - (b.group.number ?? 0);
     }
     if (sortBy === "release") {
-      return dateTime(b.group.release_date) - dateTime(a.group.release_date) || a.item.title.localeCompare(b.item.title, preferences.locale);
+      return dateTime(b.group.released_at?.value ?? null) - dateTime(a.group.released_at?.value ?? null) || a.item.title.localeCompare(b.item.title, preferences.locale);
     }
     if (sortBy === "progress") {
-      return getProgressPercent(b.tracking ?? b.item) - getProgressPercent(a.tracking ?? a.item) || dateTime(b.tracking?.updated_at ?? b.group.release_date) - dateTime(a.tracking?.updated_at ?? a.group.release_date);
+      return getProgressPercent(b.tracking ?? b.item) - getProgressPercent(a.tracking ?? a.item) || dateTime(b.tracking?.updated_at ?? b.group.released_at?.value ?? null) - dateTime(a.tracking?.updated_at ?? a.group.released_at?.value ?? null);
     }
-    return dateTime(b.tracking?.updated_at ?? b.group.release_date) - dateTime(a.tracking?.updated_at ?? a.group.release_date);
+    return dateTime(b.tracking?.updated_at ?? b.group.released_at?.value ?? null) - dateTime(a.tracking?.updated_at ?? a.group.released_at?.value ?? null);
   });
   const groupedCards = [
     ...statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), cards: seasonCards.filter((card) => card.tracking?.status === status) })),
@@ -193,7 +193,7 @@ function TVSeasonCard({
   const summary = tracking
     ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
     : showStatusSummary ? "기록 없음" : "";
-  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.release_date ? formatLooseDate(group.release_date, preferences) : "";
+  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPublicationDate(group.released_at, preferences) : "";
   return (
     <article className="posterCardSlot">
       <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">

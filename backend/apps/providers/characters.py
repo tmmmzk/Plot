@@ -192,7 +192,6 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
         appearances.append({
             "provider_id": str(node.get("id") or ""),
             "title": _name(title),
-            "subtitle": str(title.get("native") or ""),
             "original_title": original_title("anilist", str(node.get("type") or "").lower(), node),
             "media_type": str(node.get("type") or "").lower(),
             "participation_role": str(edge.get("characterRole") or "") or None,
@@ -252,7 +251,6 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
         appearances.append({
             "provider_id": provider_id,
             "title": str(item.get("title") or item.get("name") or ""),
-            "subtitle": str(item.get("original_title") or item.get("original_name") or ""),
             "original_title": original_title("tmdb", media_type, item),
             "media_type": media_type,
             "participation_role": None,

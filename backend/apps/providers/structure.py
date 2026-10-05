@@ -52,8 +52,8 @@ def fetch_provider_structure(
 
     key = cache_key(
         "provider-structure",
-        # v7: season runtimes carry their scope and basis; v8: related works carry relation codes.
-        "v8",
+        # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles.
+        "v10",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -121,7 +121,7 @@ def fetch_tmdb_structure(
                     for item in payload.get("parts", [])
                     if isinstance(item, dict) and str(item.get("id")) != provider_id
                 )
-        related = list({(item["media_type"], item["id"]): item for item in related}.values())
+        related = list({(item["media_type"], item["source"]["id"]): item for item in related}.values())
         related.sort(key=lambda item: (item["release_year"] or 9999, item["title"]))
         result = empty_structure(provider.provider_key, "series")
         result["related"] = related
@@ -134,12 +134,12 @@ def fetch_tmdb_structure(
             "title": item.get("name") or f"시즌 {item.get('season_number', '')}",
             "number": _int_or_none(item.get("season_number")),
             "item_count": _int_or_none(item.get("episode_count")),
-            "release_date": str(item.get("air_date") or ""),
             "poster_url": _tmdb_image(item.get("poster_path"), "w342"),
             "description": str(item.get("overview") or ""),
-            "end_date": "",
-            "media_status": "",
-            "average_score": _float_or_none(item.get("vote_average")),
+            "status": None,
+            "released_at": _date(item.get("air_date")),
+            "ended_at": None,
+            "rating": _rating(item.get("vote_average")),
             "runtime": None,
         }
         for item in seasons
@@ -183,18 +183,14 @@ def fetch_tmdb_structure(
             if not isinstance(episode, dict):
                 continue
             episode_number = _int_or_none(episode.get("episode_number"))
-            season_number = _int_or_none(episode.get("season_number"))
-            number_label = ""
-            if season_number is not None and episode_number is not None:
-                number_label = f"S{season_number:02d}E{episode_number:02d}"
             items.append(
                 {
                     "id": str(episode.get("id") or f"{selected}:{episode_number}"),
                     "number": episode_number,
                     "title": episode.get("name") or (f"에피소드 {episode_number}" if episode_number is not None else "에피소드"),
-                    "subtitle": number_label,
+                    "season_number": _int_or_none(episode.get("season_number")),
                     "description": str(episode.get("overview") or ""),
-                    "release_date": str(episode.get("air_date") or ""),
+                    "released_at": _date(episode.get("air_date")),
                     "image_url": _tmdb_image(episode.get("still_path"), "w500"),
                     "external_url": (
                         f"https://www.themoviedb.org/tv/{provider_id}/season/{selected}/episode/{episode_number}"
@@ -205,29 +201,30 @@ def fetch_tmdb_structure(
                 }
             )
 
-        episode_dates = sorted(str(item.get("release_date")) for item in items if item.get("release_date"))
+        episode_dates = sorted(item["released_at"]["value"] for item in items if item["released_at"] and item["released_at"]["precision"] == "day")
         episode_runtimes = [item["duration_minutes"] for item in items if 0 < (item.get("duration_minutes") or 0) <= MAX_RUNTIME_MINUTES]
         expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
         today = date.today().isoformat()
         known_released = [value for value in episode_dates if value <= today]
+        # Worked out from the episodes' air dates, so a code without a provider's wording.
         if not known_released:
-            season_status = "NOT_YET_RELEASED"
+            season_status = "upcoming"
         elif expected_count > 0 and len(items) >= expected_count and len(known_released) >= expected_count:
-            season_status = "FINISHED"
+            season_status = "finished"
         else:
-            season_status = "RELEASING"
+            season_status = "ongoing"
         for item in groups:
             if item["id"] != selected:
                 continue
             item.update(
                 title=str(season_detail.get("name") or item["title"]),
                 item_count=expected_count,
-                release_date=str(season_detail.get("air_date") or item["release_date"]),
+                released_at=_date(season_detail.get("air_date")) or item["released_at"],
                 poster_url=_tmdb_image(season_detail.get("poster_path"), "w342") or item["poster_url"],
                 description=str(season_detail.get("overview") or item["description"]),
-                end_date=episode_dates[-1] if episode_dates and season_status == "FINISHED" else "",
-                media_status=season_status,
-                average_score=_float_or_none(season_detail.get("vote_average")) or item["average_score"],
+                ended_at=_date(episode_dates[-1]) if episode_dates and season_status == "finished" else None,
+                status=season_status,
+                rating=_rating(season_detail.get("vote_average")) or item["rating"],
                 runtime={"minutes": round(sum(episode_runtimes) / len(episode_runtimes)), "scope": "episode", "basis": "average"} if episode_runtimes else None,
             )
             break
@@ -298,19 +295,17 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
         start_date = _anilist_date(node.get("startDate"))
         related.append(
             {
-                "id": str(node.get("id") or ""),
+                "source": {"id": str(node.get("id") or ""), "url": node.get("siteUrl") or ""},
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": edge.get("relationType") if edge.get("relationType") in ANILIST_RELATIONS else "OTHER",
                 "media_type": "anime" if node.get("type") == "ANIME" else "manga",
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
-                "external_url": node.get("siteUrl") or "",
                 "release_year": _int_or_none(start_date[:4]) if start_date else None,
             }
         )
 
-    known_related = {(item["media_type"], item["id"]) for item in related}
+    known_related = {(item["media_type"], item["source"]["id"]) for item in related}
     for recommendation in (media.get("recommendations") or {}).get("nodes", []):
         if not isinstance(recommendation, dict) or not isinstance(recommendation.get("mediaRecommendation"), dict):
             continue
@@ -322,14 +317,12 @@ def fetch_anilist_structure(provider: ProviderConfig, provider_id: str, media_ty
         start_date = _anilist_date(node.get("startDate"))
         related.append(
             {
-                "id": media_key[1],
+                "source": {"id": media_key[1], "url": node.get("siteUrl") or ""},
                 "title": title.get("english") or title.get("userPreferred") or title.get("romaji") or "제목 없음",
-                "subtitle": title.get("native") or "",
                 "original_title": original_title("anilist", "anime" if node.get("type") == "ANIME" else "manga", node),
                 "relation": "RECOMMENDATION",
                 "media_type": media_key[0],
                 "poster_url": (node.get("coverImage") or {}).get("large") or "",
-                "external_url": node.get("siteUrl") or "",
                 "release_year": _int_or_none(start_date[:4]) if start_date else None,
             }
         )
@@ -381,20 +374,16 @@ def fetch_open_library_structure(provider: ProviderConfig, provider_id: str) -> 
         edition_key = str(edition.get("key") or "")
         covers = edition.get("covers") if isinstance(edition.get("covers"), list) else []
         publishers = edition.get("publishers") if isinstance(edition.get("publishers"), list) else []
-        pages = _int_or_none(edition.get("number_of_pages"))
-        details = [str(value) for value in publishers[:2] if value]
         published = publication_date(edition.get("publish_date"))
-        if pages:
-            details.append(f"{pages}페이지")
         items.append(
             {
                 "id": edition_key or f"edition-{index}",
                 "number": index,
                 "title": edition.get("title") or edition.get("full_title") or "제목 없음",
-                "subtitle": " · ".join(details),
+                "publishers": [str(value) for value in publishers if value],
+                "pages": _int_or_none(edition.get("number_of_pages")) or None,
                 "description": _text_value(edition.get("notes")),
-                "release_date": "" if published is MISSING else str(edition.get("publish_date") or ""),
-                "publication_date": None if published is MISSING else published,
+                "released_at": None if published is MISSING else published,
                 "image_url": f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg" if covers else "",
                 "external_url": f"https://openlibrary.org{edition_key}" if edition_key else "",
                 "duration_minutes": None,
@@ -483,16 +472,15 @@ def fetch_igdb_structure(provider: ProviderConfig, provider_id: str, *, force: b
         image_id = str((game.get("cover") or {}).get("image_id") or "")
         related.append(
             {
-                "id": str(game_id),
+                "source": {"id": str(game_id), "url": str(game.get("url") or "")},
                 "title": game.get("name") or "제목 없음",
-                "subtitle": str(game.get("version_title") or ""),
+                "version_title": str(game.get("version_title") or "").strip() or None,
                 "original_title": None,
                 "relation": relation_by_id.get(game_id, "OTHER"),
                 "media_type": "game",
                 "poster_url": (
                     f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{image_id}.jpg" if image_id else ""
                 ),
-                "external_url": str(game.get("url") or ""),
                 "release_year": _year_from_timestamp(game.get("first_release_date")),
             }
         )
@@ -507,14 +495,12 @@ def _tmdb_related(item: dict[str, Any], relation: RelationCode) -> dict[str, Any
     media_type = str(item.get("media_type") or "movie")
     item_id = str(item.get("id") or "")
     return {
-        "id": item_id,
+        "source": {"id": item_id, "url": f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else ""},
         "title": item.get("title") or item.get("name") or "제목 없음",
-        "subtitle": item.get("original_title") or item.get("original_name") or "",
         "original_title": original_title("tmdb", media_type, item),
         "relation": relation,
         "media_type": media_type,
         "poster_url": _tmdb_image(item.get("poster_path"), "w500"),
-        "external_url": f"https://www.themoviedb.org/{media_type}/{item_id}" if item_id else "",
         "release_year": _int_or_none(release_date[:4]) if release_date else None,
     }
 
@@ -604,8 +590,15 @@ def _int_or_none(value: Any) -> int | None:
         return None
 
 
-def _float_or_none(value: Any) -> float | None:
+def _date(value: Any) -> dict | None:
+    parsed = publication_date(value)
+    return None if parsed is MISSING else parsed
+
+
+def _rating(value: Any) -> dict | None:
+    """A TMDB average out of 10; 0 means nobody rated it yet."""
     try:
-        return float(value) if value not in (None, "") else None
+        score = float(value)
     except (TypeError, ValueError):
         return None
+    return {"value": score, "scale": 10} if 0 < score <= 10 else None

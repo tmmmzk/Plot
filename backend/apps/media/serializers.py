@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork, user_artwork_map
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
-from apps.media.media_summary import media_summary
+from apps.media.media_summary import genre_names, media_summary
 from apps.media.metadata import metadata_from_media
 from apps.media.models import (
     EpisodeWatch,
@@ -19,8 +19,8 @@ from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
-from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata, national_library_creators
-from apps.providers.classification import classify
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
+from apps.providers.classification import classification_out, classify
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
@@ -39,13 +39,12 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
     fields = {key: value for key, value in result.__dict__.items() if key != "raw"}
     return {
         **fields,
-        **classify(result.provider_key, result.media_type, result.raw),
+        "classification": classification_out(classify(result.provider_key, result.media_type, result.raw)),
         "original_title": original_title(result.provider_key, result.media_type, result.raw),
-        "subtitle": ", ".join(national_library_creators(result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle)) if result.provider_key == "national-library-korea" else result.subtitle,
         "year": year,
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
         "poster_url": public_image_url(result.poster_url),
-        **catalog_facts(metadata["catalog"], result.media_type),
+        **catalog_facts(result.provider_key, metadata["catalog"], result.media_type),
     }
 
 
@@ -114,11 +113,27 @@ def next_release_payload_map(
     }
 
 
-def catalog_facts(catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
-    """The work's facts for a response: images go through the proxy, and the backdrop is also on top."""
+def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]:
+    """The stored facts as responses give them: without the server's record of which fields were received,
+    the provider backdrop that responses give as the work's image, and with genres in the library's names."""
+    result = dict(catalog)
+    for domain in ("screen", "game"):
+        if result.get(domain) is not None:
+            result[domain] = {key: value for key, value in result[domain].items() if key != "received"}
+    overview = result.get("overview")
+    if overview is not None:
+        result["overview"] = {
+            **{key: value for key, value in overview.items() if key not in {"received", "backdrop_url"}},
+            "genres": genre_names(provider_key, overview["genres"]),
+        }
+    return public_image_payload(result)
+
+
+def catalog_facts(provider_key: str, catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
+    """The work's facts for a search or catalog response, with the provider backdrop as its image."""
     overview = catalog.get("overview") or {}
     return {
-        "catalog": public_image_payload(catalog),
+        "catalog": public_catalog(provider_key, catalog),
         "backdrop_url": public_image_url(overview.get("backdrop_url") or ""),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
@@ -182,7 +197,7 @@ def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: boo
         },
         "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
         "next_release": next_release_payload(entry, media.release_status),
-        "catalog": public_image_payload(source_metadata["catalog"]),
+        "catalog": public_catalog(media.primary_provider, source_metadata["catalog"]),
         "refreshed": refreshed,
     }
 

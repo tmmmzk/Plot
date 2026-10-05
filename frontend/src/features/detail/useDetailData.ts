@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
-import { getMediaItem, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
+import { getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { STABLE_MEDIA_CACHE_TTL_MS, catalogCacheTtl } from "../../lib/cache";
+import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import { applyItemChange } from "../../lib/trackingCache";
+import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
 import type { MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
@@ -15,7 +15,14 @@ import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 export function useLibraryDetailData(mediaId: number, initialSeason: string | undefined, activityOpen: boolean) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const itemQuery = useQuery({ queryKey: queryKeys.library.item(mediaId), queryFn: ({ signal }) => getMediaItem(mediaId, signal) });
+  // Reading the work fetches its details once they are due, days apart; until then coming back to the work
+  // needs no request.
+  const itemQuery = useQuery({
+    queryKey: queryKeys.library.item(mediaId),
+    queryFn: ({ signal }) => getMediaItem(mediaId, signal),
+    staleTime: (query) => catalogCacheTtl(query.state.data?.catalog),
+    gcTime: MEDIA_GC_TIME_MS
+  });
   const trackingsQuery = useQuery({
     queryKey: queryKeys.library.trackings(mediaId),
     queryFn: ({ signal }) => listMediaTrackings(mediaId, signal)
@@ -33,7 +40,8 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
     queryClient.setQueryData<MediaItem>(queryKeys.library.item(mediaId), (current) => current && { ...current, refreshed: false });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.library.all });
+    // Only this work's rows of the library can have changed.
+    void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
   }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
     mutationFn: () => refreshMediaItem(mediaId),
@@ -54,13 +62,13 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
     queryKey: queryKeys.providers.catalogDetail(result.provider_key, result.provider_id, result.media_type, result.poster_url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
     staleTime: catalogCacheTtl(result.catalog),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const structureQuery = useQuery({
     queryKey: queryKeys.providers.catalogStructureDetail(result.provider_key, result.provider_id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
     staleTime: catalogCacheTtl(result.catalog),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   return { detailQuery, structureQuery };
 }

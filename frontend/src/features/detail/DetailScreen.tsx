@@ -4,7 +4,7 @@ import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from
 import { useEffect, useState } from "react";
 
 import { getRecordSectionLabel } from "../../lib/librarySelectors";
-import { getGenreLabels, getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
@@ -196,7 +196,7 @@ export function DetailScreen({
         artworkPointColor={isSeasonDetail ? undefined : item.images.point_color}
         backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={seasonMetadata.catalog.overview?.description ?? ""}
-        genres={getGenreLabels(item.source.provider, seasonMetadata.catalog.overview?.genres)}
+        genres={seasonMetadata.catalog.overview?.genres ?? []}
         originalTitle={item.original_title}
         posterUrl={seasonMetadata.images.poster.url}
         scoreSummary={

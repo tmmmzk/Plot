@@ -27,7 +27,6 @@ class ProviderSearchResult:
     provider_id: str
     media_type: str
     title: str
-    subtitle: str = ""
     original_title: str | None = None
     year: int | None = None
     poster_url: str = ""

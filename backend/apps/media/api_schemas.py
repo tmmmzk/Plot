@@ -7,7 +7,7 @@ from ninja import Schema
 CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
-from apps.providers.detail_types import Runtime
+from apps.providers.detail_types import Rating, Runtime
 from apps.providers.publication_types import PublicationDate, ReleaseCode
 from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
@@ -16,7 +16,6 @@ from .tracking_schemas import LibraryCategory
 class CharacterAppearanceOut(Schema):
     provider_id: str
     title: str
-    subtitle: str
     original_title: str | None = None
     media_type: str
     participation_role: str | None
@@ -274,7 +273,6 @@ class MediaListItemOut(Schema):
     entry_id: int | None
     slug: str
     title: str
-    subtitle: str
     original_title: str | None
     media_type: str
     classification: LibraryClassificationOut
@@ -311,15 +309,20 @@ class MediaListOut(MediaListSummaryOut):
     updated_at: datetime
 
 
+class CatalogClassificationOut(Schema):
+    """How a provider's work would be filed: its category and what in the provider's answer decided it."""
+    automatic: LibraryCategory
+    # provider_type, genres, goodsType ... or unknown when nothing in the answer could tell.
+    basis: str
+
+
 class SearchResultOut(Schema):
-    library_category: str
-    classification_basis: str
+    classification: CatalogClassificationOut
     provider_key: str
     provider_name: str
     provider_id: str
     media_type: str
     title: str
-    subtitle: str
     original_title: str | None
     year: int | None
     poster_url: str
@@ -365,8 +368,7 @@ class CatalogDetailOut(Schema):
     # Omitted means no year evidence; null explicitly replaces/clears a fallback.
     year: int | None = None
     original_title: str | None
-    library_category: str
-    classification_basis: str
+    classification: CatalogClassificationOut
     catalog: CatalogOut
     backdrop_url: str
     progress_unit: str
@@ -374,42 +376,55 @@ class CatalogDetailOut(Schema):
 
 
 class StructureGroupOut(Schema):
+    """A TV season."""
     id: str
     title: str
     number: int | None
     item_count: int | None
-    release_date: str
     poster_url: str
     description: str = ""
-    end_date: str = ""
-    media_status: str = ""
-    average_score: float | None = None
+    # Worked out from the episodes' air dates once the season is opened, so a code alone.
+    status: ReleaseCode | None = None
+    released_at: PublicationDate | None = None
+    # Only for a season whose episodes have all aired.
+    ended_at: PublicationDate | None = None
+    rating: Rating | None = None
     # A season's average episode runtime.
     runtime: Runtime | None = None
 
 
 class StructureItemOut(Schema):
-    publication_date: PublicationDate | None = None
+    """A TV episode or an Open Library edition."""
     id: str
     number: int | None
     title: str
-    subtitle: str
+    # An episode's season.
+    season_number: int | None = None
+    # An edition's publishers and page count.
+    publishers: list[str] = []
+    pages: int | None = None
     description: str
-    release_date: str
+    released_at: PublicationDate | None = None
     image_url: str
     external_url: str
     duration_minutes: int | None
 
 
-class RelatedMediaOut(Schema):
+class RelatedSourceOut(Schema):
+    """The related work at the structure's provider."""
     id: str
+    url: str
+
+
+class RelatedMediaOut(Schema):
+    source: RelatedSourceOut
     title: str
-    subtitle: str
     original_title: str | None = None
+    # An IGDB edition's name (Gold Edition), which its title also carries.
+    version_title: str | None = None
     relation: RelationCode
     media_type: str
     poster_url: str
-    external_url: str
     release_year: int | None
 
 
