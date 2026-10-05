@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2·8b-3·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 사전 조사 완료, 8b-3·8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -90,8 +90,9 @@ dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: tru
 | --- | --- | --- |
 | 8a 작품·기록 분리 | 작품·기록·구조 API와 저장 응답, 기록 필드 묶기, 프론트 데이터 흐름과 캐시 갱신, 계약 표식 | 상세 화면 요청이 한 번에 나가는지, 응답 크기, 저장 뒤 다시 받는 요청 수. 기록·시즌·회차·이미지·새로고침·추가 경로의 E2E와 브라우저 확인 |
 | 8b 남은 모양 통일 | 공개 `catalog`의 `received`·`overview.backdrop_url` 제거, 게임 상태 코드, 검색·카탈로그 분류 묶기, 구조 응답의 시즌·회차 날짜·상태·평점과 연관 작품 `source`, 작품 조회 캐시, 보강 뒤 그 작품 목록 줄만 다시 받기. 범위는 아래 8b 사전 조사 결과 | OpenAPI·생성 타입 대조, 제공처별 상세 화면 확인, 상세 재진입·보강 뒤 요청 수 |
-| 8b-2 공통 작품 요약 | 작품을 가리키는 응답이 같은 요약 모양을 씀. 아래 "남은 정리 계획" | OpenAPI·생성 타입 대조, 검색·리스트·연관 작품 화면 확인 |
+| 8b-2 공통 작품 요약 | 작품을 가리키는 응답이 같은 요약 모양을 씀. 아래 "8b-2 사전 조사 결과" | OpenAPI·생성 타입 대조, 검색·리스트·연관 작품 화면 확인 |
 | 8b-3 목록 줄과 경로 | 라이브러리 목록 줄을 기록 모양으로, 기록 ID로 남은 경로를 작품 ID로. 아래 "남은 정리 계획" | 홈·카테고리·통계·주소 찾기 화면, E2E |
+| 8b-4 검색 응답 줄이기 | 검색·발견·카탈로그 전용 리스트 항목이 카드에 쓰는 사실만 담고, 카탈로그 화면은 상세 응답만으로 그림. 아래 "8b-2 사전 조사 결과" | 제공처별 카탈로그 화면(판본·출연진), 응답 크기 |
 | 8c 활동과 최종 대조 | 활동 payload(AF07)의 사실과 화면 문구 분리, 타임라인·통계·일정·회차 시청 응답을 8b-2·8b-3 모양으로, AF01–AF20 최종 대조 | 활동 이력·공유 화면, 감사 문서 상태표 |
 
 8a가 가장 크다. 프론트 캐시 구조가 바뀌므로 8b·8c와 섞지 않는다. 8b의 시즌 응답은 8a에서 구조 경로를 옮길 때 함께 바꿀 수 있으면 합친다.
@@ -219,17 +220,110 @@ dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: tru
 
 2026-10-06, 8b 병합 뒤 정한 순서다. 남은 불일치의 뿌리는 작품을 담는 모양이 응답마다 다른 것이다. 작품 상세는 `source`·`images`로 묶여 있지만, 검색·카탈로그·리스트는 `provider_key`·`provider_id`·`external_url`·`poster_url`이 평평하고, 라이브러리 목록 줄은 작품과 기록이 평평하게 섞여 있다. 공통 작품 요약을 먼저 정하고 나머지가 그것을 쓰게 한다.
 
-1. **8b-2 공통 작품 요약:** 작품을 가리키는 모든 응답(검색·카탈로그 결과, 리스트 항목, 연관 작품, 출연작, 구조 항목)이 `{id, title, original_title, media_type, release_year, source{provider, id, url}, images{poster}, classification}` 같은 한 모양을 쓴다. 평평한 `provider_key`·`provider_id`·`external_url`·`poster_url`이 없어진다. 중간 규모(백엔드 응답 6종, 화면 10여 곳).
-2. **8b-3 목록 줄과 경로:** 라이브러리 목록 줄을 `{기록(scope·progress·dates…), work: 작품 요약}`으로 바꾸고 저장 응답의 `library`도 같은 모양으로 둔다. 화면의 `LibrarySummary`(26개 파일)와 `TrackingRecord`가 한 타입이 된다. 기록 ID로 남은 회차 시청 기록하기(`/library/{entry_id}/seasons/{n}/episode-watches`)와 구조 일괄 조회(`/library/structures?entry_ids=`)를 작품 ID 기준으로 옮긴다. 새로 만드는 필드의 빈 값은 `null`로 둔다. 8a만큼 크다.
-3. **8c:** 위 표대로. 활동·타임라인·통계·일정·회차 시청 응답이 8b-2·8b-3의 모양을 쓴다.
-4. **릴리즈 전:** 0045–0047과 이후 마이그레이션을 운영 DB 사본이나 백업에 적용하고, 되돌렸다가 다시 적용해 저장값을 비교한다. 8번 전체를 한 번에 릴리즈한다.
-
-정하지 않은 것:
-
-- **검색 응답 줄이기:** 결과마다 `catalog` 전체를 담아 원본 54–64KB다. 카드에 필요한 것만 담고 전체는 상세에서 받으면 크게 줄지만 검색 화면 동작이 바뀐다. 8b-2에서 함께 할지 정한다.
+1. **8b-2 공통 작품 요약:** 작품을 가리키는 모든 응답(검색·카탈로그 결과, 리스트 항목, 연관 작품, 출연작, 공유 리스트, 작품 seed 입력)이 `{title, original_title, media_type, release_year, source{provider, id, url}, images{poster{url}}}` 한 모양을 쓴다. 평평한 `provider_key`·`provider_id`·`external_url`·`poster_url`이 없어진다. 구조 항목은 작품이 아니라 빠졌다. 계약은 아래 "8b-2 사전 조사 결과". 중간 규모(백엔드 응답 6곳, 화면 약 29개 파일).
+2. **8b-3 목록 줄과 경로:** 라이브러리 목록 줄을 `{기록(scope·progress·dates…), item: 작품 요약과 id·slug}`으로 바꾸고 저장 응답의 `library`도 같은 모양으로 둔다. 화면의 `LibrarySummary`(26개 파일)와 `TrackingRecord`가 한 타입이 된다. 기록 ID로 남은 회차 시청 기록하기(`/library/{entry_id}/seasons/{n}/episode-watches`)와 구조 일괄 조회(`/library/structures?entry_ids=`)를 작품 ID 기준으로 옮긴다. 새로 만드는 필드의 빈 값은 `null`로 둔다. 8a만큼 크다.
+3. **8b-4 검색 응답 줄이기:** 8b-2 뒤라면 8b-3과 순서를 가리지 않는다. 범위는 아래 "8b-2 사전 조사 결과".
+4. **8c:** 위 표대로. 활동·타임라인·통계·일정·회차 시청 응답이 8b-2·8b-3의 모양을 쓴다.
+5. **릴리즈 전:** 0045–0047과 이후 마이그레이션을 운영 DB 사본이나 백업에 적용하고, 되돌렸다가 다시 적용해 저장값을 비교한다. 8번 전체를 한 번에 릴리즈한다.
 
 정한 것:
 
+- 검색 응답 줄이기는 8b-2에 넣지 않고 8b-4로 따로 한다. 근거는 아래 "8b-2 사전 조사 결과".
 - 빈 값 `""`와 `null`이 섞인 기존 필드는 그대로 둔다(gzip 기준 1–3% 차이).
 - 0039·0044 마이그레이션은 현재 코드를 불러 쓴다. 저장 형식을 바꾸면 그 결과도 바뀌어 테스트를 고칠 때 헷갈리지만, 동작에는 문제가 없어 그대로 둔다.
 - 연관 작품과 추천작은 배열을 나누지 않는다. `relation` 코드로 이미 구분되고, 따로 다룰 필요가 생기면 요청 자체를 나눈다.
+
+## 8b-2 사전 조사 결과
+
+2026-10-06에 develop `2cded31` 기준으로 조사했다. 개발 DB 사본(기록 93건, 작품 105개)에 develop과 같은 코드를 붙여 검색 12번, 발견 5종, 리스트 4개를 실제로 받았다. 사본은 조사 뒤 지웠다.
+
+### 지금 모양
+
+| 응답 | 식별 | 제목·연도 | 이미지 | 분류 |
+| --- | --- | --- | --- | --- |
+| 작품 `MediaItemOut` | `id`, `slug`, `source{provider, id, url, supports_refresh}` | `title`, `original_title`, `release_year` | `images{poster{url, default_url, custom}, backdrop, point_color}` | `{automatic, override, effective}` |
+| 검색·발견 `SearchResultOut` | `provider_key`, `provider_name`, `provider_id`, `external_url` | `title`, `original_title`, `year` | `poster_url`, `backdrop_url` | `{automatic, basis}` |
+| 카탈로그 상세 `CatalogDetailOut` | 없음(검색 결과에 덧씀) | `original_title`, `year`(생략은 근거 없음) | `backdrop_url`, `artwork_point_color` | `{automatic, basis}` |
+| 리스트 항목 `MediaListItemOut` | `media_id`, `entry_id`, `slug`, `provider_key`, `provider_name`, `provider_id`, `external_url` | `title`, `original_title`, `year` | `poster_url`, `backdrop_url` | `{automatic, override, effective}` |
+| 연관 작품 `RelatedMediaOut` | `source{id, url}`, 제공처는 구조의 `provider` | `title`, `original_title`, `release_year` | `poster_url` | 없음 |
+| 출연작 `CharacterAppearanceOut` | `provider_id`, `external_url`, 제공처는 인물의 `provider_key` | `title`, `original_title`, `release_year` | `image_url` | 없음 |
+| 공유 리스트(공개) | 없음 | `title`, `year` | `poster_url` | `{automatic, override, effective}` |
+| 입력 `MediaSeedIn`·`AddLibraryItemIn` | `provider_key`, `provider_id`, `external_url` | `title`, `year` | `poster_url` | 추가만 지정 분류 |
+
+- 같은 값이 응답마다 이름이 다르다. 연도는 `year`·`release_year`, 원본 주소는 `external_url`·`source.url`, 포스터는 `poster_url`·`image_url`·`images.poster.url`, 제공처는 `provider_key`·`provider`·`source.provider`다.
+- 리스트의 라이브러리 작품은 `external_url`이 늘 빈 문자열이다. 리스트 조회가 성능 때문에 작품 `metadata`를 읽지 않아서다.
+- `provider_name`은 검색·리스트에만 있다. 작품 상세와 연관 작품은 화면의 `providerNames` 표로 이름을 붙인다.
+- 화면은 이 응답을 모두 `SearchResult`로 바꿔 카탈로그 화면을 연다(`relatedToSearchResult`, `appearanceToLinkedMedia`, 리스트 `onOpenCatalog`, 주소 풀기 `routing.ts`, 404 화면 포스터, 판본을 작품으로 여는 `CatalogDetailScreen`).
+- 연관 작품은 구조 스냅샷에 저장된 모양 그대로 나간다(`structure_payload`). 출연작은 제공처 캐시(`character-detail` v8)에만 있다. 검색·발견 캐시는 제공처 결과를 저장하고 응답은 요청마다 만들므로 모양을 바꿔도 캐시 키를 올리지 않아도 된다.
+- 구조 항목(회차·판본)은 작품이 아니라 요약을 쓰지 않는다. 판본을 작품으로 여는 화면 변환 한 곳만 요약을 만든다.
+
+### 영향 범위
+
+- 백엔드: 응답을 만드는 곳 6곳(`catalog_result_payload`, `catalog_detail`, `_list_item_payloads`, 구조 어댑터의 연관 작품, `characters.py` 출연작, `sharing.py`)과 입력 2개. 응답 필드를 단언하는 테스트 파일 9개(단언 약 50건).
+- 프론트: 타입 3개(`media`·`lists`·`library`), API 3개, 앱 연결 4개(`routing`, `appNavigation`, `App`, `AppScreens`), 검색·발견 4개, 상세 7개(`CatalogDetailScreen`, `detailModels`, `detailMetadata`, `useDetailData`, `MediaOverview`, `CharacterSection`, `DetailScreen`), 리스트 5개, 추가 창, 404 화면, `mediaDefinitions`로 약 29개 파일. 테스트 10개(`app-navigation`, `catalog-addition`, `character-presentation`, `detail-models`, `media-metadata`, `not-found`, `publication`, `routing`, `search-pagination`, `shared-list`). E2E는 이 필드를 직접 읽지 않는다.
+
+### 계약
+
+```text
+작품 요약 ItemSummaryOut
+title, original_title, media_type, release_year
+source   {provider, id, url}
+images   {poster: {url}}
+```
+
+- 작품 응답은 이 모양을 그대로 포함하므로 바꾸지 않는다. 어느 응답에서 와도 `source.id`, `images.poster.url`처럼 같은 경로로 읽는다.
+- Plot에 저장된 작품을 가리키는 응답(리스트 항목, 8b-3의 목록 줄)만 `id`·`slug`를 더한다. 검색·연관 작품·출연작은 저장 여부를 찾지 않는다.
+- 분류는 요약에 넣지 않는다. 연관 작품·출연작은 상세를 받기 전에는 분류를 모른다. 아는 응답만 지금 모양으로 붙인다.
+- `provider_name`은 작품 응답에서 뺀다. 화면은 작품 상세처럼 `providerNames` 표를 쓴다. 검색 문제(`problems`)의 이름은 남긴다.
+- 빈 포스터·주소는 작품 응답과 같이 `""`다. 카탈로그 상세·구조 요청의 쿼리 매개변수와 화면 주소의 쿼리 이름은 바꾸지 않는다.
+
+| 응답 | 바뀐 모양 | 빠지거나 더 읽는 값 |
+| --- | --- | --- |
+| 검색·발견 | 요약, `classification`, `images.backdrop{url}`, `total`, `progress_unit`, `catalog` | 없음 |
+| 카탈로그 상세 | `release_year`(생략 규칙 유지), `images{backdrop{url}, point_color}`, `original_title`, `classification`, `catalog`, `progress_unit` | 없음 |
+| 리스트 항목 | `id`(지금 `media_id`), `slug`, 요약, `classification`, `entry_id`, `images.backdrop`, `total`, `progress_unit`, `catalog` | 라이브러리 작품의 `source.url`은 `metadata`의 `external_url` 키만 꺼내 채운다. JSON 전체는 읽지 않는다 |
+| 연관 작품 | 요약, `relation`, `version_title` | `source.provider`를 스냅샷에 넣는다 |
+| 출연작 | 요약, `participation_role`, `character_name` | 없음 |
+| 공유 리스트 | `title`, `media_type`, `release_year`, `images.poster.url`, `classification` | `source`는 넣지 않는다. 공개 화면에는 작품을 여는 곳이 없다 |
+| 작품 seed 입력 | 요약 모양(`source`, `media_type`, `title`, `release_year`, `images.poster.url`). 작품 추가는 `{item: seed, 지정 분류, 첫 기록}` | 없음 |
+
+- 저장과 캐시: 구조 스냅샷의 연관 작품을 이행(`0048`)하고 되돌리기를 둔다. 제공처 구조 캐시를 `v11`, 인물 캐시를 `v9`로 올린다. 계약 표식은 `summary-1`을 더한다.
+- 화면: `SearchResult`는 요약에 검색 사실을 더한 타입이 되고 `LinkedMedia`는 요약이 된다. 연관 작품·출연작을 카탈로그 화면으로 여는 변환이 거의 없어진다.
+
+### 검색 응답 줄이기
+
+검색 결과 카드는 `catalog`에서 판본 문구·권, 게임 유형·에디션·플랫폼, 창작자 이름 세 명만 읽는다. 그 필드만 남겼을 때와 `catalog`를 뺐을 때를 쟀다(원본 / gzip).
+
+| 요청 | 결과 | 지금 | 카드 필드만 | `catalog` 없음 |
+| --- | --- | --- | --- | --- |
+| 전체 "dune"(4개 제공처) | 80 | 146.0KB / 25.8KB | 50.3KB / 11.1KB | 44.7KB / 10.5KB |
+| 영화 "dune" | 20 | 32.0KB / 7.3KB | 12.9KB / 3.7KB | 12.7KB / 3.7KB |
+| 애니 "frieren" | 7 | 46.7KB / 7.0KB | 4.8KB / 1.6KB | 4.7KB / 1.6KB |
+| 게임 "zelda" | 20 | 24.9KB / 2.8KB | 12.8KB / 2.4KB | 10.9KB / 2.1KB |
+| 도서 "채식주의자" | 20 | 44.8KB / 9.2KB | 12.5KB / 2.4KB | 9.8KB / 2.1KB |
+| 만화 "원피스" | 20 | 33.8KB / 5.0KB | 12.4KB / 1.9KB | 9.4KB / 1.7KB |
+| 발견 애니 | 60 | 121.5KB / 24.9KB | 40.0KB / 9.0KB | 39.3KB / 9.0KB |
+| 발견 도서 | 60 | 173.4KB / 41.0KB | 38.4KB / 6.0KB | 29.5KB / 5.2KB |
+| 수동 리스트(카탈로그 전용 1개) | 7 | 11.5KB / 3.5KB | | 3.8KB / 1.3KB |
+
+전체 검색의 `catalog`는 개요 38KB, 참여자 20KB, 출연진 18KB 순이다. AniList는 검색에도 출연진을 담아 결과 7개에 33KB다. 카드 필드만 남기면 원본은 3분의 1, gzip은 절반 이하로 준다.
+
+8b-2에 넣지 않고 8b-4로 따로 한다. 검색 결과의 `catalog`는 카드만 쓰는 것이 아니다.
+
+- 카탈로그 화면은 상세가 오기 전과 상세가 실패했을 때 검색 결과의 사실을 보인다.
+- `mergePublication`은 검색에서 고른 판본을 상세가 다른 판본으로 바꾸지 못하게 한다(Open Library, 판본 ID가 있는 제공처).
+- 참여자는 상세가 주지 않은 출처의 검색 쪽 항목을 남기고, 출연진은 상세가 `not_requested`면 검색 쪽을 쓴다.
+- 상세·구조의 캐시 시간을 검색 결과의 상태 코드로 정한다(`catalogCacheTtl(result.catalog)`).
+
+화면 주소로 바로 들어오면 검색 결과 없이 빈 `catalog`로 시작하므로, 같은 작품이 검색에서 열 때와 주소로 열 때 판본·참여자가 다를 수 있다. 8b-4는 카탈로그 화면이 상세 응답만으로 그리게 하고(고른 판본은 상세 요청에 넘김), 검색·발견·카탈로그 전용 리스트 항목에는 카드가 읽는 사실만 같은 경로로 담는다. 동작이 바뀌는 일이라 제공처별 카탈로그 화면을 따로 확인해야 하고, 8b-2는 필드 이름·위치만 바꾸므로 응답 필드 대조로 확인한다. 둘을 섞으면 대조가 흐려진다.
+
+### 8b-3과 겹치는 것
+
+순서는 바꾸지 않는다. 8b-3의 목록 줄이 8b-2의 요약을 쓰므로 8b-2가 먼저다.
+
+- 검색 결과·카탈로그 화면이 라이브러리 줄을 찾을 때 `source.provider`·`source.id`를 줄의 `provider`·`provider_id`와 비교한다. 줄 쪽은 8b-3에서 요약으로 바뀌므로 비교 함수를 한 곳(`findCatalogEntry`)으로 모아 두 번 고치지 않게 한다.
+- 리스트 항목의 `entry_id`는 상세를 기록 ID로 여는 데만 쓴다. 기록 ID 경로 정리는 8b-3이라 8b-2에서는 그대로 둔다.
+- 라이브러리 작품의 `source.url`을 `metadata` 키 하나만 꺼내 채우는 방법은 8b-3 목록 줄에도 그대로 쓴다.
+- 목록 줄에 요약을 담는 키는 작품 변경 응답(`ItemChangeOut.item`)과 같이 `item`으로 한다.
+- 일정 응답(`ReleaseEventOut`)의 `source`는 일정 출처 문자열이라 요약의 `source`와 겹친다. 8c에서 일정이 요약을 쓸 때 이름을 바꾼다.
+- 인물·캐릭터 상세의 `provider_key`·`ref`·`external_url`·`image_url`은 사람을 가리키는 응답이라 이번 범위가 아니다.
