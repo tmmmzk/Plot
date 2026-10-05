@@ -13,7 +13,7 @@ from apps.media.contract import catalog_auth
 from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
-from apps.media.serializers import catalog_backdrop_url, catalog_facts
+from apps.media.serializers import catalog_backdrop_url, public_catalog
 from apps.media.tracking_schemas import MediaSeedIn, seed_input
 from apps.media.tracking_contract import classification_payload
 from apps.providers.types import item_summary
@@ -84,45 +84,40 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     for media in media_items:
         entry = entry_by_media.get(media.id)
         if entry is not None:
+            title = clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title
             poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
-            external_url = entry.media_external_url or ""
+            facts = {"url": entry.media_external_url or "", "backdrop_url": "", "total": entry.total, "catalog": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
             metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
-            poster_url = media_image_url(media.id, "poster", media.poster_url)
-            external_url = str(stored.get("external_url") or "")
+            title, poster_url = media.title, media_image_url(media.id, "poster", media.poster_url)
+            facts = {
+                "url": str(stored.get("external_url") or ""),
+                "backdrop_url": catalog_backdrop_url(metadata["catalog"]),
+                "total": canonical_total(media.media_type, metadata),
+                "catalog": public_catalog(media.primary_provider, metadata["catalog"]),
+            }
         summary = item_summary(
             provider=media.primary_provider,
             provider_id=media.primary_provider_id,
-            url=external_url,
-            title=(
-                clean_localized_title(media.title, media.original_title)
-                if entry is not None and media.primary_provider == "tmdb"
-                else media.title
-            ),
+            url=facts["url"],
+            title=title,
             original_title=media.original_title or None,
             media_type=media.media_type,
             release_year=media.release_year,
             poster_url=poster_url,
         )
-        payload = {
+        payloads.append({
             **summary,
             "id": media.id,
             "slug": media.slug,
             "entry_id": entry.id if entry is not None else None,
             "classification": classification_payload(media, entry.library_category if entry else ""),
-            "images": {**summary["images"], "backdrop": {"url": ""}},
-            "total": entry.total if entry is not None else None,
-            "catalog": None,
+            "images": {**summary["images"], "backdrop": {"url": facts["backdrop_url"]}},
+            "total": facts["total"],
+            "catalog": facts["catalog"],
             "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
-        }
-        if entry is None:
-            payload.update(
-                images={**summary["images"], "backdrop": {"url": catalog_backdrop_url(metadata["catalog"])}},
-                total=canonical_total(media.media_type, metadata),
-                **catalog_facts(media.primary_provider, metadata["catalog"], media.media_type),
-            )
-        payloads.append(payload)
+        })
     return payloads
 
 

@@ -1,3 +1,5 @@
+from dataclasses import fields
+
 from django.test import Client
 
 from apps.media.contract import CATALOG_CONTRACT
@@ -11,7 +13,11 @@ class CatalogClient(Client):
         super().__init__(*args, **kwargs)
 
 
-SEED_FIELDS = {"provider_key", "provider_id", "media_type", "title", "year", "poster_url", "external_url"}
+def _seed_fields() -> set[str]:
+    """The flat fields a test writes for a work, as the addition code names them."""
+    from apps.media.tracking_schemas import MediaSeed
+
+    return {field.name for field in fields(MediaSeed)}
 
 
 def seed_request(payload: dict) -> dict:
@@ -27,7 +33,7 @@ def seed_request(payload: dict) -> dict:
 
 def addition_request(payload: dict) -> dict:
     """An addition written as one flat dict: the work's summary goes under item, its first record beside it."""
-    return {"item": seed_request(payload), **{key: value for key, value in payload.items() if key not in SEED_FIELDS}}
+    return {"item": seed_request(payload), **{key: value for key, value in payload.items() if key not in _seed_fields()}}
 
 
 def media_seed(**payload):
@@ -36,4 +42,4 @@ def media_seed(**payload):
 
     request = seed_request(payload)
     # Fields the request schema has no place for, such as a forged raw response, never reach the seed.
-    return seed_input(MediaSeedIn(**request, **{key: value for key, value in payload.items() if key not in SEED_FIELDS}))
+    return seed_input(MediaSeedIn(**request, **{key: value for key, value in payload.items() if key not in _seed_fields()}))

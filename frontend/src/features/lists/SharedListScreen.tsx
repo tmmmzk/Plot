@@ -6,12 +6,14 @@ import { PosterCardTitle } from "../../components/poster/PosterCards";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
+import type { ItemSummary } from "../../types/media";
 
 type SharedList = {
   title: string;
   description: string;
   shared_by: string;
-  items: { title: string; media_type: string; release_year: number | null; images: { poster: { url: string } }; classification: LibraryClassification }[];
+  // The work summary without its source: the shared page opens no works.
+  items: Array<Pick<ItemSummary, "title" | "media_type" | "release_year" | "images"> & { classification: LibraryClassification }>;
 };
 
 export default function SharedListScreen({ token }: { token: string }) {
