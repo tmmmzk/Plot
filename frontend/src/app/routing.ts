@@ -78,19 +78,34 @@ export function detailScreenForItem(
   };
 }
 
-function isSummaryShaped(result: unknown) {
+type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name" | "external_url" | "poster_url" | "backdrop_url", string>>
+  & { year?: number | null };
+
+// A catalog result as history holds it. Earlier releases saved the provider's flat fields; they become the
+// work summary the screen reads now, and anything else is left for the URL to describe.
+function savedResult(result: unknown): SearchResult | undefined {
   const work = result as Partial<SearchResult> | undefined;
-  return typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string";
+  if (typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string") return work as SearchResult;
+  const flat = result as (FlatResult & Record<string, unknown>) | undefined;
+  if (typeof flat?.provider_key !== "string" || typeof flat.provider_id !== "string") return undefined;
+  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, ...rest } = flat;
+  return {
+    ...rest,
+    release_year: year ?? null,
+    source: { provider: provider_key, id: provider_id, url: external_url ?? "" },
+    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } }
+  } as SearchResult;
 }
 
 export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   const state = historyState as { screen?: Screen } | null;
-  // Preserve old in-app links long enough for App to replace them with a self-contained URL. A result an
-  // earlier release saved has another shape, so its URL is read instead.
-  if (state?.screen?.kind === "catalog" && isSummaryShaped(state.screen.result)) {
+  const result = state?.screen?.kind === "catalog" ? savedResult(state.screen.result) : undefined;
+  // Preserve old in-app links long enough for App to replace them with a self-contained URL.
+  if (state?.screen?.kind === "catalog" && result) {
+    const screen = result === state.screen.result ? state.screen : { ...state.screen, result };
     const currentPath = url.pathname + url.search;
-    if (currentPath === screenPath(state.screen) || currentPath === legacyCatalogPath(state.screen)) {
-      return state.screen;
+    if (currentPath === screenPath(screen) || currentPath === legacyCatalogPath(screen)) {
+      return screen;
     }
   }
 

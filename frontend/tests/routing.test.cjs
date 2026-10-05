@@ -180,11 +180,21 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   assert.equal(screenFromUrl(new URL('http://localhost/movie'), { screen: catalog }).kind, 'category');
   assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
-  // A catalog result an earlier release saved in history has the flat shape; its URL holds the preview.
-  const saved = { kind: 'catalog', result: { provider_key: 'tmdb', provider_id: '42', media_type: 'movie', title: '작품', poster_url: '' } };
-  const restored = screenFromUrl(new URL('http://localhost/catalog/movie/tmdb/42/작품?title=작품'), { screen: saved });
-  assert.equal(restored.kind, 'catalog');
-  assert.deepEqual(plain(restored.result.source), { provider: 'tmdb', id: '42', url: '' });
+  // A catalog result an earlier release saved in history has the provider's flat fields; it becomes a summary.
+  const saved = { kind: 'catalog', result: {
+    provider_key: 'tmdb', provider_id: '42', provider_name: 'TMDB', media_type: 'movie', title: '작품', year: 2020,
+    poster_url: '/poster.jpg', external_url: 'https://www.themoviedb.org/movie/42', backdrop_url: '', total: null
+  } };
+  for (const path of ['/catalog/movie/tmdb/42/작품?title=작품', '/movie/작품']) {
+    const restored = screenFromUrl(new URL(`http://localhost${path}`), { screen: saved });
+    assert.equal(restored.kind, 'catalog', path);
+    assert.deepEqual(plain(restored.result.source), { provider: 'tmdb', id: '42', url: path.startsWith('/movie') ? 'https://www.themoviedb.org/movie/42' : '' });
+  }
+  // The old title-only path names no work by itself, so only the saved result can open it.
+  const legacy = plain(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: saved }).result);
+  assert.deepEqual([legacy.release_year, legacy.images.poster.url, 'provider_key' in legacy], [2020, '/poster.jpg', false]);
+  // A saved result naming no provider is left for the URL to describe.
+  assert.notEqual(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: { kind: 'catalog', result: { title: '작품' } } }).kind, 'catalog');
 });
 
 test('screen navigation restores the URL-derived screen on popstate', () => {
