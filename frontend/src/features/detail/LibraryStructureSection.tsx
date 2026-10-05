@@ -8,9 +8,9 @@ import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, Structu
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
-import { getSeasonTrackingSummary, sortTrackingEntries } from "../../lib/librarySelectors";
+import { getSeasonTrackingSummary, sortRecords } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
-import type { EpisodeWatch, LibraryItem, MediaStructure, StructureItem } from "../../types/library";
+import type { EpisodeWatch, MediaItem, MediaStructure, StructureItem, TrackingRecord } from "../../types/library";
 import type { LinkedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, episodeWatchTimestamp, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
@@ -29,19 +29,22 @@ export function LibraryStructureSection({
   seasonNumber,
   seasonTrackings,
   selectedGroup,
+  seriesRecordId,
   structure
 }: {
   error?: string;
   fetching: boolean;
-  item: LibraryItem;
+  item: MediaItem;
   loading: boolean;
   onOpenRelated: (related: LinkedMedia, provider: string) => void;
   onOpenSeason: (season: string) => void;
   preferences: UserPreferences;
   seasonDetail: boolean;
   seasonNumber: number | null;
-  seasonTrackings: LibraryItem[];
+  seasonTrackings: TrackingRecord[];
   selectedGroup: string;
+  // Episode watches belong to the series record the season records sit under.
+  seriesRecordId: number | null;
   structure?: MediaStructure;
 }) {
   const queryClient = useQueryClient();
@@ -52,22 +55,23 @@ export function LibraryStructureSection({
     seasonDetail &&
     seasonNumber !== null &&
     seasonNumber > 0 &&
+    seriesRecordId !== null &&
     structure?.kind === "episodes" &&
     structure.selected_group === selectedGroup;
   const episodeWatchesQuery = useQuery({
-    queryKey: queryKeys.library.episodeWatches(item.media_id, seasonNumber ?? undefined),
+    queryKey: queryKeys.library.episodeWatches(item.id, seasonNumber ?? undefined),
     queryFn: ({ signal }) => listEpisodeWatches(item.id, seasonNumber!, signal),
     enabled: canTrackEpisodes
   });
   const quickWatchMutation = useMutation({
     mutationFn: ({ episode, season }: { episode: StructureItem; season: number }) =>
-      createEpisodeWatch(item.id, season, episode.number!, episode.id, new Date().toISOString()),
+      createEpisodeWatch(seriesRecordId!, season, episode.number!, episode.id, new Date().toISOString()),
     onSuccess: (watch, { season }) => {
-      queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, season), (current) => [
+      queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, season), (current) => [
         watch,
         ...(current ?? []).filter((entry) => entry.id !== watch.id)
       ]);
-      void invalidateTrackingQueries(queryClient, item.media_id);
+      void invalidateTrackingQueries(queryClient, item.id);
       showToast("에피소드 시청 기록을 추가했습니다");
     },
     onError: (error) => showToast(error.message || "시청 기록을 추가하지 못했습니다", "error")
@@ -91,12 +95,12 @@ export function LibraryStructureSection({
       <section className="detailStructureSection structure-seasons">
         <SeasonRail
           groups={structure.groups}
-          posterUrl={item.poster_url}
+          posterUrl={item.images.poster.url}
           preferences={preferences}
           onOpen={onOpenSeason}
           summary={(group) => {
-            const tracking = sortTrackingEntries(
-              seasonTrackings.filter((entry) => entry.season_number === group.number)
+            const tracking = sortRecords(
+              seasonTrackings.filter((record) => record.scope.season_number === group.number)
             )[0];
             return tracking ? getSeasonTrackingSummary(tracking) : undefined;
           }}
@@ -229,25 +233,25 @@ export function LibraryStructureSection({
           />
         )}
       </section>
-      <DialogPresence>{selectedEpisode && seasonNumber !== null && (
+      <DialogPresence>{selectedEpisode && seasonNumber !== null && seriesRecordId !== null && (
         <EpisodeWatchDialog
-          entryId={item.id}
+          entryId={seriesRecordId}
           episode={selectedEpisode}
           error={episodeWatchesQuery.error?.message}
           loading={episodeWatchesQuery.isLoading}
-          mediaId={item.media_id}
+          mediaId={item.id}
           preferences={preferences}
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
           onDeleted={(watchId) => {
-            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, seasonNumber), (current) =>
+            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, seasonNumber), (current) =>
               current?.filter((watch) => watch.id !== watchId)
             );
             showToast("에피소드 시청 기록을 삭제했습니다");
           }}
           onSaved={(watch) => {
-            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.media_id, seasonNumber), (current) => {
+            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, seasonNumber), (current) => {
               const next = [watch, ...(current ?? []).filter((item) => item.id !== watch.id)];
               return next.sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
             });

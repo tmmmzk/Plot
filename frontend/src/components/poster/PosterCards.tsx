@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { applyTrackingChange } from "../../lib/trackingCache";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { faStar } from "@fortawesome/free-solid-svg-icons";
 import NumberFlow from "@number-flow/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { adjustLibraryProgress } from "../../api/library";
+import { adjustTrackingProgress } from "../../api/library";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import {
   getPosterDate,
@@ -19,7 +19,6 @@ import type { LibrarySummary } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
-import { queryKeys } from "../../lib/queryKeys";
 
 export function PosterShelf({
   title,
@@ -165,12 +164,8 @@ export function PosterCard({
   const progress = getProgressPercent(item);
   const posterDate = getPosterDate(item, preferences);
   const progressMutation = useMutation({
-    mutationFn: (delta: -1 | 1) => adjustLibraryProgress(item.id, delta),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => current?.map((entry) => entry.id === updated.id ? updated : entry));
-      queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
-      void invalidateTrackingQueries(queryClient, updated.media_id);
-    }
+    mutationFn: (delta: -1 | 1) => adjustTrackingProgress(item.id, delta),
+    onSuccess: (change) => void applyTrackingChange(queryClient, change)
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary });

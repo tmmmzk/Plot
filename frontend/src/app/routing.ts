@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
-import type { LibraryItem } from "../types/library";
+import type { LibrarySummary } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
@@ -68,7 +68,7 @@ function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
 }
 
 export function detailScreenForItem(
-  item: Pick<LibraryItem, "id" | "media_type" | "slug">
+  item: Pick<LibrarySummary, "id" | "media_type" | "slug">
 ): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",

@@ -21,7 +21,7 @@ from apps.media.publication import PUBLICATION_VERSION, ingest_publication, shou
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
-from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.tracking_schemas import MediaSeedIn
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -51,7 +51,7 @@ def normalize_optional_image_url(value: str, label: str) -> str:
         raise HttpError(400, f"Invalid {label.lower()}") from exc
 
 
-def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dict[str, Any]]:
+def validate_add_payload(payload: MediaSeedIn) -> tuple[ProviderConfig, dict[str, Any]]:
     if payload.media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=payload.provider_key, enabled=True).first()
@@ -77,7 +77,7 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     }
 
 
-def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
+def fetch_add_detail(payload: MediaSeedIn) -> tuple[dict, datetime | None]:
     """Resolve trusted provider facts outside the write transaction."""
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
@@ -101,7 +101,7 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
         return {}, observed
 
 
-def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
+def upsert_media_from_add_payload(payload: MediaSeedIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
     """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
     # A new work's raw is the server's details, as a refresh keeps it; the client sends only seeds.

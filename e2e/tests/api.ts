@@ -4,6 +4,7 @@ import { password } from "./data";
 
 export type Entry = {
   id: number;
+  media_id: number;
   title: string;
   media_type: string;
   slug: string;
@@ -29,8 +30,13 @@ export type ReleaseEvent = {
 
 export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
 
-/** Null explicitly restores automatic classification; omission preserves the user's choice. */
-type EntryValues = Partial<Pick<Entry, "status" | "progress" | "score" | "finished_on">> & { library_category_override?: string | null };
+/** A record's fields as its save request groups them; omitted ones keep their saved value. */
+type RecordValues = {
+  status?: string;
+  progress?: { value?: number; total?: number | null };
+  score?: number | null;
+  dates?: { started?: { date: string } | { unknown: true } | null; finished?: { date: string } | { unknown: true } | null };
+};
 
 async function csrfToken(request: APIRequestContext) {
   const { cookies } = await request.storageState();
@@ -93,8 +99,8 @@ export class PlotApi {
   }
 
   /** Puts a record back to a known state, so a test never starts from what an earlier one saved. */
-  async resetEntry(entry: Pick<Entry, "id">, values: EntryValues) {
-    const response = await this.request.patch(`/api/media/library/${entry.id}`, {
+  async resetEntry(entry: Pick<Entry, "id">, values: RecordValues) {
+    const response = await this.request.patch(`/api/media/trackings/${entry.id}`, {
       data: values,
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
@@ -104,10 +110,22 @@ export class PlotApi {
     return updated;
   }
 
+  /** Sets the work's category; null returns it to the automatic one. */
+  async resetCategory(entry: Pick<Entry, "id" | "media_id">, category: string | null) {
+    const response = await this.request.patch(`/api/media/items/${entry.media_id}`, {
+      data: { library_category_override: category },
+      headers: { "X-CSRFToken": await csrfToken(this.request) }
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const updated = (await this.all()).find((item) => item.id === entry.id);
+    if (!updated) throw new Error(`Record ${entry.id} disappeared while its work's category was reset`);
+    return updated;
+  }
+
   /** Records another playthrough of a TV season the way the season screen does. */
   async addSeasonPlaythrough(title: string, season: number) {
     const parent = await this.entry(title);
-    const response = await this.request.post(`/api/media/library/${parent.id}/seasons/${season}/trackings`, {
+    const response = await this.request.post(`/api/media/trackings/${parent.id}/seasons/${season}`, {
       data: { status: "planned" },
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
@@ -119,7 +137,7 @@ export class PlotApi {
   async keepPlaythroughs(title: string, count: number) {
     const added = (await this.entries(title)).filter((item) => item.season_number === null && item.playthrough > count);
     for (const entry of added) {
-      const response = await this.request.delete(`/api/media/library/${entry.id}`, {
+      const response = await this.request.delete(`/api/media/trackings/${entry.id}`, {
         headers: { "X-CSRFToken": await csrfToken(this.request) }
       });
       expect(response.status(), await response.text()).toBe(200);
@@ -133,10 +151,10 @@ export class PlotApi {
     return (await response.json() as { events: ReleaseEvent[] }).events;
   }
 
-  async events(entry: Pick<Entry, "id">): Promise<TrackingEvent[]> {
-    const response = await this.request.get(`/api/media/library/${entry.id}/events`);
+  async events(entry: Pick<Entry, "id" | "media_id">): Promise<TrackingEvent[]> {
+    const response = await this.request.get(`/api/media/items/${entry.media_id}/events`);
     expect(response.ok()).toBe(true);
-    return await response.json() as TrackingEvent[];
+    return (await response.json() as TrackingEvent[]).filter((event) => event.entry_id === entry.id);
   }
 }
 

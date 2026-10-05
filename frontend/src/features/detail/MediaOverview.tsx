@@ -7,7 +7,7 @@ import { getMediaTypeLabel, getRelationLabel, providerNames } from "../../lib/me
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { LibraryItem } from "../../types/library";
+import type { MediaItem } from "../../types/library";
 import type { GameDetails, LinkedMedia, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
@@ -283,13 +283,13 @@ export function HeroScoreSummary({
   onPersonalScoreClick,
   personalScore
 }: {
-  item: LibraryItem;
+  item: MediaItem;
   onPersonalScoreClick?: () => void;
   personalScore: number | null;
 }) {
   const rating = item.catalog.overview?.rating;
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
-  const source = providerNames[item.provider] ?? item.provider;
+  const source = providerNames[item.source.provider] ?? item.source.provider;
   return (
     <div aria-label="점수 및 기록" className="heroScores">
       {communityScore !== null && (

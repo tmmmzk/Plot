@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api/library";
 import { dateTime } from "../../lib/format";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent } from "../../types/library";
+import type { EpisodeWatch, MediaItem, StructureItem, TrackingEvent } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
@@ -223,7 +223,7 @@ export function ActivityHistoryDialog({
 }: {
   error?: string;
   events: TrackingEvent[];
-  item: LibraryItem;
+  item: Pick<MediaItem, "id" | "media_type" | "progress_unit">;
   loading: boolean;
   preferences: UserPreferences;
   onClose: () => void;
@@ -233,7 +233,7 @@ export function ActivityHistoryDialog({
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.media_id), (current) => current?.filter((event) => event.id !== eventId));
+      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);

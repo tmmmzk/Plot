@@ -2,7 +2,7 @@
 
 from ninja.security import SessionAuth
 
-CATALOG_CONTRACT = "credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1"
+CATALOG_CONTRACT = "credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1,items-1"
 
 
 # Every stored version this release reads; an older one is upgraded when the domain is next written.

@@ -118,7 +118,7 @@ function formatRow(value: string | null | undefined): [string, string] {
   return ["형식", value ? mediaFormatLabels[value] ?? value : ""];
 }
 
-type DetailRowsSource = {
+export type DetailRowsSource = {
   catalog: Catalog; provider: string; media_type: string; release_year: number | null; total: number | null;
   classification?: LibraryClassification; library_category?: string; title?: string; season_title?: string;
 };

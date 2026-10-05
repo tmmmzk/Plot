@@ -1,13 +1,13 @@
-import { invalidateTrackingQueries, removeTrackingEntries } from "../../lib/trackingCache";
+import { applyItemChange, applyTrackingChange } from "../../lib/trackingCache";
 import { faCalendarXmark, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { additionSeed, addToLibrary, createLibraryTracking, createTVSeasonTracking, deleteLibraryItem, updateLibraryItem } from "../../api/library";
+import { additionSeed, addToLibrary, createPlaythrough, createSeasonTracking, deleteTracking, updateItemCategory, updateTracking } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryClassification, LibraryItem, LibrarySummary, TrackingFields } from "../../types/library";
+import type { LibraryClassification, LibrarySummary, MediaItem, RecordDateInput, TrackingChange, TrackingInput, TrackingRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
@@ -46,55 +46,59 @@ type TrackingDraft = {
   notes: string;
 };
 
-function initialDraft(entry?: LibraryItem, createNew = false, result?: SearchResult): TrackingDraft {
-  const automaticCategory = entry?.classification.automatic || result?.library_category || result?.media_type || "book";
+function initialDraft({ createNew = false, item, record, result }: {
+  createNew?: boolean; item?: MediaItem; record?: TrackingRecord | null; result?: SearchResult;
+}): TrackingDraft {
+  const automaticCategory = item?.classification.automatic || result?.library_category || result?.media_type || "book";
   const contextCategory = result?.context_category;
   const isNew = createNew || !!result;
-  const playthrough = entry?.tracking_scope.kind === "season_summary"
-    ? entry.tracking_scope.playthrough
-    : entry?.playthrough ?? 1;
+  const playthrough = record?.scope.summary?.playthrough ?? record?.scope.playthrough ?? 1;
+  const started = isNew ? null : record?.dates.started;
+  const finished = isNew ? null : record?.dates.finished;
   return {
-    libraryCategory: entry?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory as LibraryClassification["effective"] : ""),
+    libraryCategory: item?.classification.override ?? (contextCategory && contextCategory !== automaticCategory ? contextCategory as LibraryClassification["effective"] : ""),
     automaticCategory,
-    status: isNew ? "planned" : ((entry?.status as TrackingStatus) ?? "planned"),
-    progress: isNew ? "0" : String(entry?.progress ?? 0),
-    total: String(result?.total ?? entry?.total ?? ""),
-    score: isNew ? "" : String(entry?.score ?? ""),
-    playthrough: String(createNew ? (entry?.playthrough ?? 0) + 1 : playthrough),
-    startedOn: isNew ? "" : (entry?.started_on ?? ""),
-    finishedOn: isNew ? "" : (entry?.finished_on ?? ""),
-    startedOnUnknown: isNew ? false : (entry?.started_on_unknown ?? false),
-    finishedOnUnknown: isNew ? false : (entry?.finished_on_unknown ?? false),
-    notes: isNew ? "" : (entry?.notes ?? "")
+    status: isNew ? "planned" : ((record?.status as TrackingStatus) ?? "planned"),
+    progress: isNew ? "0" : String(record?.progress.value ?? 0),
+    total: String(result?.total ?? record?.progress.total ?? ""),
+    score: isNew ? "" : String(record?.score ?? ""),
+    playthrough: String(createNew ? (record?.scope.playthrough ?? 0) + 1 : playthrough),
+    startedOn: started?.date ?? "",
+    finishedOn: finished?.date ?? "",
+    startedOnUnknown: started?.unknown ?? false,
+    finishedOnUnknown: finished?.unknown ?? false,
+    notes: isNew ? "" : (record?.notes ?? "")
   };
 }
 
-function toPayload(draft: TrackingDraft): TrackingFields {
+function dateInput(date: string, unknown: boolean): RecordDateInput {
+  if (unknown) return { unknown: true };
+  return date ? { date } : null;
+}
+
+/** The record as the form would save it; the category is the work's and is saved apart. */
+function toPayload(draft: TrackingDraft): TrackingInput {
   const parsedTotal = draft.total === "" ? null : Math.max(Number(draft.total) || 0, 0);
   return {
-    library_category_override: draft.libraryCategory || null,
     status: draft.status,
-    progress: clamp(Number(draft.progress) || 0, 0, parsedTotal ?? undefined),
-    total: parsedTotal,
+    progress: { value: clamp(Number(draft.progress) || 0, 0, parsedTotal ?? undefined), total: parsedTotal },
     score: draft.score === "" ? null : clamp(Number(draft.score), 0, 10),
-    started_on: draft.startedOn || null,
-    finished_on: draft.finishedOn || null,
-    started_on_unknown: draft.startedOnUnknown,
-    finished_on_unknown: draft.finishedOnUnknown,
+    dates: {
+      started: dateInput(draft.startedOn, draft.startedOnUnknown),
+      finished: dateInput(draft.finishedOn, draft.finishedOnUnknown)
+    },
     notes: draft.notes
   };
 }
 
-/** Omission preserves the saved choice; null explicitly returns to automatic classification. */
-function savedFields(draft: TrackingDraft, unchanged: TrackingDraft["libraryCategory"]): TrackingFields {
-  const fields = toPayload(draft);
-  if (draft.libraryCategory === unchanged) delete fields.library_category_override;
-  return fields;
+/** Whether the record the draft would save differs from the one the form opened with. */
+function recordDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
+  return JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
 }
 
 /** Whether saving the draft would store something other than the form it opened with. */
 export function trackingDraftChanged(baseline: TrackingDraft, draft: TrackingDraft) {
-  return JSON.stringify(toPayload(baseline)) !== JSON.stringify(toPayload(draft));
+  return baseline.libraryCategory !== draft.libraryCategory || recordDraftChanged(baseline, draft);
 }
 
 function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) {
@@ -123,34 +127,45 @@ function useTrackingDraft(initial: TrackingDraft, preferences: UserPreferences) 
 
 export function TrackingEditDialog({
   createNew = false,
-  entry,
   initialFocus = null,
+  initialTotal = null,
+  item,
   onClose,
   onDeleted,
-  onSaved,
   parentEntryId,
   preferences,
+  record,
+  seasonNumber: addingSeason = null,
   seasonOptions = []
 }: {
   createNew?: boolean;
-  entry: LibraryItem;
   initialFocus?: "score" | null;
+  // The total a new record starts from, such as the episode count on a season screen.
+  initialTotal?: number | null;
+  item: MediaItem;
   onClose: () => void;
-  onDeleted: (entryIds: number[]) => void;
-  onSaved?: (entry: LibraryItem) => void;
+  onDeleted: (change: TrackingChange) => void;
+  // The series record TV season records are added under.
   parentEntryId?: number;
   preferences: UserPreferences;
+  // The record being edited, or the latest one a new record follows.
+  record: TrackingRecord | null;
+  // The season a season screen adds to; the series screen chooses one.
+  seasonNumber?: number | null;
   seasonOptions?: TVSeasonTrackingOption[];
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const trackedSeason = entry.tracking_scope.kind === "work" ? null : entry.tracking_scope.season_number;
-  const isTopTVCreation = createNew && entry.media_type === "tv" && entry.season_number === null;
+  const trackedSeason = createNew
+    ? addingSeason
+    : record?.scope.summary?.season_number ?? record?.scope.season_number ?? null;
+  const isTopTVCreation = createNew && item.media_type === "tv" && addingSeason === null;
   const defaultSeason = [...seasonOptions].sort((a, b) => a.nextPlaythrough - b.nextPlaythrough || a.number - b.number)[0];
   const [seasonNumber, setSeasonNumber] = useState<number | null>(defaultSeason?.number ?? null);
   const [initialSeasonNumber] = useState(seasonNumber);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const initial = initialDraft(entry, createNew);
+  const initial = initialDraft({ createNew, item, record });
+  if (createNew && initialTotal !== null) initial.total = String(initialTotal);
   if (isTopTVCreation && defaultSeason) {
     initial.total = defaultSeason.total === null ? "" : String(defaultSeason.total);
     initial.playthrough = String(defaultSeason.nextPlaythrough);
@@ -166,35 +181,45 @@ export function TrackingEditDialog({
       form.update("progress", String(option.total));
     }
   };
+  const saveRecord = (input: TrackingInput) => {
+    if (!createNew && record) return updateTracking(record.id, input);
+    if (item.media_type === "tv") {
+      const season = isTopTVCreation ? seasonNumber : addingSeason;
+      if (season === null || parentEntryId === undefined) throw new Error("기록을 추가할 시즌을 선택해 주세요");
+      return createSeasonTracking(parentEntryId, season, input);
+    }
+    if (!record) throw new Error("기록을 추가할 작품 기록을 찾지 못했습니다");
+    return createPlaythrough(record.id, input);
+  };
   const mutation = useMutation({
-    mutationFn: () => {
-      const fields = savedFields(form.draft, form.baseline.libraryCategory);
-      if (!createNew) return updateLibraryItem(entry.id, fields);
-      if (isTopTVCreation) {
-        if (seasonNumber === null) return Promise.reject(new Error("기록을 추가할 시즌을 선택해 주세요"));
-        return createTVSeasonTracking(entry.id, seasonNumber, fields);
+    mutationFn: async () => {
+      // A category-only edit leaves the record, and when it was last updated, as it was.
+      const change = createNew || recordDraftChanged(form.baseline, form.draft) ? await saveRecord(toPayload(form.draft)) : null;
+      if (change) void applyTrackingChange(queryClient, change);
+      // The category belongs to the work and is saved on its own, after the record the server may still refuse.
+      if (form.draft.libraryCategory !== form.baseline.libraryCategory) {
+        try {
+          void applyItemChange(queryClient, await updateItemCategory(item.id, form.draft.libraryCategory || null));
+        } catch (error) {
+          if (!change) throw error;
+          showToast("기록은 저장했지만 분류를 저장하지 못했습니다", "error");
+        }
       }
-      return entry.season_number !== null && parentEntryId
-        ? createTVSeasonTracking(parentEntryId, entry.season_number, fields)
-        : createLibraryTracking(entry.id, fields);
+      return change;
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.library.detail(updated.id), updated);
-      void invalidateTrackingQueries(queryClient, updated.media_id);
-      if ((updated.synced_season_count ?? 0) > 0) {
-        showToast(`공개된 시즌 ${updated.synced_season_count}개를 일괄 완료했습니다`);
+    onSuccess: (change) => {
+      if (change && change.synced_season_count > 0) {
+        showToast(`공개된 시즌 ${change.synced_season_count}개를 일괄 완료했습니다`);
       }
-      onSaved?.(updated);
       onClose();
     }
   });
   const deleteMutation = useMutation({
-    mutationFn: () => deleteLibraryItem(entry.id),
-    onSuccess: ({ deleted_entry_ids }) => {
-      removeTrackingEntries(queryClient, entry.media_id, deleted_entry_ids);
+    mutationFn: () => deleteTracking(record!.id),
+    onSuccess: (change) => {
+      void applyTrackingChange(queryClient, change);
       onClose();
-      onDeleted(deleted_entry_ids);
-      void invalidateTrackingQueries(queryClient, entry.media_id);
+      onDeleted(change);
     }
   });
   const cancelDelete = () => {
@@ -211,8 +236,8 @@ export function TrackingEditDialog({
       discardDescription={createNew ? "입력한 기록은 저장되지 않습니다." : "기록 변경은 저장되지 않습니다."}
       question={confirmingDelete ? {
         confirmLabel: "기록 삭제",
-        subject: entry.title,
-        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{entry.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>,
+        subject: item.title,
+        description: <>이 기록을 삭제하면 되돌릴 수 없습니다.{item.media_type === "tv" && " 연결된 시즌과 시청 기록도 함께 삭제될 수 있습니다."}</>,
         error: deleteMutation.error?.message,
         loading: deleteMutation.isPending,
         loadingLabel: "기록 삭제 중",
@@ -227,8 +252,8 @@ export function TrackingEditDialog({
         error={mutation.error?.message}
         form={form}
         initialFocus={initialFocus}
-        mediaType={entry.media_type}
-        progressUnit={entry.progress_unit}
+        mediaType={item.media_type}
+        progressUnit={item.progress_unit}
         pending={mutation.isPending}
         preferences={preferences}
         seasonField={isTopTVCreation ? seasonOptions.length ? (
@@ -243,7 +268,7 @@ export function TrackingEditDialog({
         ) : <Notice className="trackingSeasonNotice" state="error">선택할 수 있는 시즌 정보가 없습니다</Notice> : trackedSeason !== null ? (
           <FormField label="시즌">{(controlId) => <input className="formControl" id={controlId} readOnly value={`시즌 ${trackedSeason}`} />}</FormField>
         ) : undefined}
-        showDelete={!createNew}
+        showDelete={!createNew && !!record}
         submitDisabled={isTopTVCreation && seasonNumber === null}
         onDelete={() => setConfirmingDelete(true)}
         onSubmit={() => mutation.mutate()}
@@ -258,23 +283,23 @@ export function AddTrackingDialog({
   preferences,
   result
 }: {
-  onAdded: (entry: LibraryItem) => void;
+  onAdded: (entry: LibrarySummary) => void;
   onClose: () => void;
   preferences: UserPreferences;
   result: SearchResult;
 }) {
   const queryClient = useQueryClient();
-  const form = useTrackingDraft(initialDraft(undefined, false, result), preferences);
+  const form = useTrackingDraft(initialDraft({ result }), preferences);
   const mutation = useMutation({
-    mutationFn: () => {
-      return addToLibrary({ ...additionSeed(result), ...toPayload(form.draft) });
-    },
-    onSuccess: (entry) => {
-      queryClient.setQueryData<LibrarySummary[]>(queryKeys.library.all, (current) => [...(current ?? []), entry]);
-      queryClient.setQueryData(queryKeys.library.detail(entry.id), entry);
-      void invalidateTrackingQueries(queryClient, entry.media_id);
+    mutationFn: () => addToLibrary({
+      ...additionSeed(result), ...toPayload(form.draft), library_category_override: form.draft.libraryCategory || null
+    }),
+    onSuccess: (added) => {
+      queryClient.setQueryData(queryKeys.library.item(added.media_id), added.item);
+      void applyTrackingChange(queryClient, added);
       onClose();
-      onAdded(entry);
+      const entry = added.library.find((row) => row.id === added.entry_id);
+      if (entry) onAdded(entry);
     }
   });
 

@@ -93,7 +93,7 @@ python manage.py backfill_titles --dry-run --batch 200
 | 5 | 사람·회사 역할, 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈 완료. [계획](contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, v0.15.0 릴리즈·배포 완료. [구현 상태](#식별자관계조회-가능-여부의-구현-상태) |
 | 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, v0.15.0 릴리즈·배포 완료. 정상 조회의 원본 재해석 제거, 응답 raw 제거. [계획](remaining-fields-implementation-plan.md) |
-| 8 | 작품·기록 응답 분리, 남은 모양 통일, 활동과 최종 대조 | 계획, 사전 조사 전. 8a·8b·8c로 나눔. [계획](item-record-split-implementation-plan.md) |
+| 8 | 작품·기록 응답 분리, 남은 모양 통일, 활동과 최종 대조 | 8a 구현(PR 전), 8b·8c 미착수. [계획](item-record-split-implementation-plan.md) |
 | 별도 | 출판 외 `formatLooseDate` 오류 | 미착수. 작은 수정 PR의 테스트와 배포 |
 
 PR 개수는 고정하지 않는다. 구현·검증을 완료한 묶음은 배포를 기다리며 다음 구현을 진행할 수 있다. 첫 릴리즈는 1–3번 전체(v0.12.0)로 완료했으며, 이후 배포 묶음은 별도로 정한다. 각 변경은 해당 도메인에서 현재 쓰는 제공처·소비처만 수정한다.

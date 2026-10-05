@@ -24,14 +24,19 @@ class TrackingContractTests(TestCase):
         self.user = get_user_model().objects.create_user(username="tracking-contract")
         self.other = get_user_model().objects.create_user(username="other-tracking-contract")
         self.client.force_login(self.user)
-        enrichment = patch("apps.media.api_routes.library.metadata.enrich_media_for_detail", return_value=False)
+        enrichment = patch("apps.media.api_routes.items.metadata.enrich_media_for_detail", return_value=False)
         enrichment.start()
         self.addCleanup(enrichment.stop)
 
     def patch_entry(self, entry, values):
-        response = self.client.patch(f"/api/media/library/{entry.id}", json.dumps(values), content_type="application/json")
+        response = self.client.patch(f"/api/media/trackings/{entry.id}", json.dumps(values), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
+
+    def set_category(self, media, category):
+        response = self.client.patch(f"/api/media/items/{media.id}", json.dumps({"library_category_override": category}), content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["item"]
 
     def assert_classification(self, item, automatic, override, effective):
         self.assertEqual(item["classification"], {"automatic": automatic, "override": override, "effective": effective})
@@ -44,29 +49,31 @@ class TrackingContractTests(TestCase):
         second = TrackingEntry.objects.create(user=self.user, media=media, playthrough=2)
         other = TrackingEntry.objects.create(user=self.other, media=media)
 
-        pinned = self.patch_entry(first, {"library_category_override": "manga"})
+        pinned = self.set_category(media, "manga")
         self.assert_classification(pinned, "manga", "manga", "manga")
         media.metadata = {"raw": {"goodsType": "도서"}}
         media.save()
-        detail = self.client.get(f"/api/media/library/{second.id}").json()
+        detail = self.client.get(f"/api/media/items/{media.id}").json()
         self.assert_classification(detail, "book", "manga", "manga")
         self.assertEqual((detail["media_type"], detail["progress_unit"]), ("book", "page"))
 
-        automatic = self.patch_entry(second, {"library_category_override": None})
+        automatic = self.set_category(media, None)
         self.assert_classification(automatic, "book", None, "book")
         self.assertEqual(set(TrackingEntry.objects.filter(user=self.user, media=media).values_list("library_category", flat=True)), {""})
         other.refresh_from_db()
         self.assertEqual(other.library_category, "")
 
-    def test_new_playthrough_preserves_omitted_choice_and_can_explicitly_clear_it(self):
+    def test_new_playthrough_keeps_the_works_category(self):
         media = MediaItem.objects.create(title="Book", media_type="book")
         first = TrackingEntry.objects.create(user=self.user, media=media, library_category="manga", repeats=7)
-        for payload, expected in [({}, "manga"), ({"library_category_override": None}, None)]:
-            response = self.client.post(f"/api/media/library/{first.id}/trackings", json.dumps(payload), content_type="application/json")
+        # A record request does not carry the category; the work's request changes it.
+        for payload in ({}, {"library_category_override": None}):
+            response = self.client.post(f"/api/media/trackings/{first.id}/playthroughs", json.dumps(payload), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
-            self.assert_classification(response.json(), "book", expected, expected or "book")
+            self.assertEqual(TrackingEntry.objects.get(pk=response.json()["entry_id"]).library_category, "manga")
+            self.assertEqual(response.json()["library"][-1]["classification"]["override"], "manga")
         first.refresh_from_db()
-        self.assertEqual((first.library_category, first.playthrough, first.repeats), ("", 1, 7))
+        self.assertEqual((first.library_category, first.playthrough, first.repeats), ("manga", 1, 7))
 
     def test_summary_detail_list_and_anonymous_share_keep_native_identity_and_classification(self):
         media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", metadata={"raw": {"goodsType": "만화"}})
@@ -76,7 +83,7 @@ class TrackingContractTests(TestCase):
         MediaListItem.objects.create(media_list=media_list, media=media, position=0)
         responses = [
             self.client.get("/api/media/library").json()[0],
-            self.client.get(f"/api/media/library/{entry.id}").json(),
+            self.client.get(f"/api/media/items/{media.id}").json(),
             self.client.get(f"/api/media/lists/{media_list.id}").json()["items"][0],
         ]
         public = Client().get(f"/api/shared-lists/{media_list.share_token}")
@@ -110,11 +117,15 @@ class TrackingContractTests(TestCase):
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
         expected = {"kind": "season_summary", "entry_id": season.id, "season_number": 0, "playthrough": 2}
         summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
-        detail = self.client.get(f"/api/media/library/{parent.id}").json()
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
-        for item in [summary[parent.id], detail, trackings[parent.id]]:
-            self.assertEqual(item["tracking_scope"], expected)
-            self.assertEqual(item["playthrough"], 3)
+        self.assertEqual(summary[parent.id]["tracking_scope"], expected)
+        self.assertEqual(summary[parent.id]["playthrough"], 3)
+        self.assertEqual(trackings[parent.id]["scope"], {
+            "kind": "season_summary", "playthrough": 3, "season_number": None, "parent_id": None, "season": None,
+            "summary": {"entry_id": season.id, "season_number": 0, "playthrough": 2},
+        })
+        self.assertEqual(trackings[season.id]["scope"]["parent_id"], parent.id)
+        for item in [summary[parent.id], trackings[parent.id]]:
             self.assertNotIn("repeats", item)
         self.assertEqual(summary[standalone.id]["tracking_scope"], {"kind": "work"})
         self.assertEqual(summary[season.id]["tracking_scope"], {**expected, "kind": "season"})

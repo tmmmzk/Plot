@@ -1,8 +1,8 @@
-import type { LibraryItem, LibrarySummary } from "../types/library";
+import type { LibrarySummary, TrackingRecord } from "../types/library";
 import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
-import type { MediaType } from "../types/media";
+import type { MediaType, ProgressUnit } from "../types/media";
 
 export function getMediaCounts(library: LibrarySummary[]) {
   return mediaTypes.reduce<Record<string, number>>((counts, type) => {
@@ -32,13 +32,13 @@ export function getPosterDate(item: LibrarySummary, preferences: UserPreferences
   if (item.started_on_unknown || item.finished_on_unknown) return "";
   return formatDate(item.started_on ?? item.created_at, preferences);
 }
+const progressUnitLabels: Record<ProgressUnit, string> = { item: "회", episode: "에피소드", chapter: "챕터", issue: "권", hour: "시간", page: "페이지", play: "회" };
 export function getProgressUnit(item: Pick<LibrarySummary, "media_type" | "progress_unit">) {
-  const labels: Record<LibraryItem["progress_unit"], string> = { item: "회", episode: "에피소드", chapter: "챕터", issue: "권", hour: "시간", page: "페이지", play: "회" };
-  return labels[item.progress_unit || progressUnits[item.media_type as MediaType] || "item"];
+  return progressUnitLabels[item.progress_unit || progressUnits[item.media_type as MediaType] || "item"];
 }
 export function getProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); if (item.media_type === "game" && item.total === null) return formatHours(item.progress); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }
-export function getRecordProgressText(item: LibrarySummary) { const unit = getProgressUnit(item); return item.total !== null ? `${unit} ${item.progress} / ${item.total}` : `${unit} ${item.progress}`; }
-export function getSeasonTrackingSummary(item: LibrarySummary) { const status = getStatusLabel(item.status); return item.status === "planned" || item.status === "completed" || item.progress <= 0 ? status : `${status} · ${getRecordProgressText(item)}`; }
+export function getRecordProgressText({ progress }: TrackingRecord) { const unit = progressUnitLabels[progress.unit]; return progress.total !== null ? `${unit} ${progress.value} / ${progress.total}` : `${unit} ${progress.value}`; }
+export function getSeasonTrackingSummary(record: TrackingRecord) { const status = getStatusLabel(record.status); return record.status === "planned" || record.status === "completed" || record.progress.value <= 0 ? status : `${status} · ${getRecordProgressText(record)}`; }
 export function getShortProgress(item: LibrarySummary, { includeStatus = true }: { includeStatus?: boolean } = {}) {
   const status = getStatusLabel(item.status); if (item.status === "planned" || item.status === "completed" || item.progress <= 0) return includeStatus ? status : "";
   const progress = getProgressText(item); return item.status === "paused" || item.status === "dropped" ? includeStatus ? `${status} · ${progress}` : progress : progress;
@@ -54,4 +54,4 @@ export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: numb
 /** What a record of the kind is called: read, played, or watched. The detail screen names its records and their buttons by it. */
 export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga" || mediaType === "comic") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: LibrarySummary) { if (!item.total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(item.progress / item.total * 100, 0), 100); }
-export function sortTrackingEntries(entries: LibraryItem[]) { return [...entries].sort((a, b) => b.playthrough - a.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
+export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }

@@ -13,7 +13,7 @@ from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
 from apps.media.serializers import catalog_facts
-from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.tracking_schemas import MediaSeedIn
 from apps.media.tracking_contract import classification_payload
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title
@@ -427,7 +427,7 @@ def add_library_media_to_list(request, list_id: int, media_id: int):
 
 
 @router.post("/lists/{list_id}/items", response=MediaListOut, auth=catalog_auth)
-def add_catalog_media_to_list(request, list_id: int, payload: AddLibraryItemIn):
+def add_catalog_media_to_list(request, list_id: int, payload: MediaSeedIn):
     # Check ownership before making any external request, then resolve facts before taking locks.
     media_list = get_object_or_404(MediaList, id=list_id, user=request.user)
     _require_manual(media_list)

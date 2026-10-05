@@ -76,36 +76,53 @@ test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 �
   act(() => { renderer.unmount(); });
 });
 
-function entry(overrides = {}) {
+const work = (overrides = {}) => ({
+  id: 10, title: 'Series', media_type: 'tv', release_year: 2020, progress_unit: 'episode',
+  classification: { automatic: 'tv', override: null, effective: 'tv' },
+  source: { provider: 'tmdb', id: '10', url: '', supports_refresh: true }, catalog: definitions.emptyCatalog,
+  images: { poster: { url: '/series.jpg', default_url: '/series.jpg', custom: false }, backdrop: { url: '', default_url: '', custom: false, focus: { x: 0.5, y: 0.5 } }, point_color: '' },
+  ...overrides
+});
+function record(overrides = {}, scope = {}) {
   return {
-    id: 1, media_id: 10, title: 'Series', poster_url: '/series.jpg', media_type: 'tv',
-    season_number: null, parent_entry_id: null, playthrough: 1, updated_at: '2026-01-01T00:00:00Z',
-    catalog: definitions.emptyCatalog, ...overrides
+    id: 1, status: 'planned', score: null, notes: '', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    progress: { value: 0, total: null, unit: 'episode' }, dates: { started: null, finished: null },
+    ...overrides,
+    scope: { kind: 'work', playthrough: 1, season_number: null, parent_id: null, season: null, summary: null, ...scope }
   };
 }
 
 test('라이브러리 상세 표시 모델은 선택 시즌의 메타데이터와 기록을 함께 계산한다', () => {
-  const parent = entry();
-  const seasonRecord = entry({ id: 2, season_number: 2, parent_entry_id: 1, playthrough: 2 });
+  const parent = record({ progress: { value: 3, total: 10, unit: 'episode' } });
+  const seasonRecord = record({ id: 2 }, { kind: 'season', season_number: 2, parent_id: 1, playthrough: 2 });
   const model = createLibraryDetailModel({
     baseStructureLoading: false,
     effectiveGroup: '2',
     events: [{ id: 1, entry_id: 2 }],
     initialSeason: '2',
-    item: parent,
-    structure: { groups: [{ id: '2', number: 2, title: '두 번째 시즌', poster_url: '/s2.jpg', release_date: '2026-01-01', item_count: 8 }], items: [], related: [] },
-    trackings: [parent, seasonRecord]
+    item: work(),
+    records: [parent, seasonRecord],
+    structure: { groups: [{ id: '2', number: 2, title: '두 번째 시즌', poster_url: '/s2.jpg', release_date: '2026-01-01', item_count: 8 }], items: [], related: [] }
   });
   assert.equal(model.isSeasonDetail, true);
   assert.equal(model.displayItem.title, 'Series · 두 번째 시즌');
-  assert.equal(model.displayItem.poster_url, '/s2.jpg');
+  assert.equal(model.displayItem.images.poster.url, '/s2.jpg');
   assert.equal(model.latest.id, 2);
+  // Season records are added under the series record.
+  assert.equal(model.seriesRecord.id, 1);
   assert.equal(model.visibleEvents.length, 1);
+  assert.equal(model.facts.season_title, '두 번째 시즌');
+  assert.equal(model.facts.total, 8);
+
+  const series = createLibraryDetailModel({ baseStructureLoading: false, effectiveGroup: '', events: [], item: work(), records: [parent, seasonRecord] });
+  assert.equal(series.latest.id, 1);
+  assert.equal(series.facts.total, 10);
+  assert.deepEqual([...series.visibleRecords.map((item) => item.id)], [1]);
 });
 
 test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이 API 범위만으로 표시된다', () => {
-  const parent = entry({ playthrough: 3, status: 'in_progress', progress: 2, total: 4,
-    tracking_scope: { kind: 'season_summary', entry_id: 20, season_number: 0, playthrough: 2 } });
+  const parent = record({ status: 'in_progress', progress: { value: 2, total: 4, unit: 'episode' } },
+    { kind: 'season_summary', playthrough: 3, summary: { entry_id: 20, season_number: 0, playthrough: 2 } });
   const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
   const { LibraryRecordsSection } = loadSource('src/features/detail/LibraryRecordsSection.tsx', {}, {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
@@ -116,7 +133,7 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
   });
   let renderer;
   act(() => { renderer = create(React.createElement(LibraryRecordsSection, {
-    item: parent, records: [parent], preferences: definitions.defaultPreferences, isGame: false,
+    item: work(), records: [parent], preferences: definitions.defaultPreferences, isGame: false,
     onCreate() {}, onEdit() {}, onOpenActivity() {}
   })); });
   const heading = renderer.root.findByType('header');

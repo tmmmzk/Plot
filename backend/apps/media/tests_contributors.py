@@ -191,7 +191,7 @@ class ContributorsPersistenceTests(TestCase):
         self.assertEqual(set(self.media.facets.filter(kind="creator").values_list("key", flat=True)), {"Show Creator"})
 
     def test_library_detail_returns_stored_contributors(self):
-        response = self.client.get(f"/api/media/library/{self.entry.id}")
+        response = self.client.get(f"/api/media/items/{self.media.id}")
         self.assertEqual(response.status_code, 200, response.content)
         contributors = response.json()["catalog"]["contributors"]
         self.assertEqual(contributors, FIXTURE[1]["expected"])

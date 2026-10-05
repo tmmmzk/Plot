@@ -66,3 +66,11 @@ def sync_entry_total(entry: TrackingEntry) -> None:
         for field in ("total", "progress", "updated_at"):
             setattr(entry, field, getattr(current, field))
         entry.media = current.media
+
+
+def sync_item_totals(user, media_id: int) -> None:
+    """Fill the missing totals of a user's records of one work."""
+    for entry in TrackingEntry.objects.filter(
+        user=user, media_id=media_id, season_number__isnull=True, total__isnull=True,
+    ).select_related("media"):
+        sync_entry_total(entry)

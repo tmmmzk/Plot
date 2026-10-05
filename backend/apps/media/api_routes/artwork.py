@@ -7,15 +7,15 @@ from ninja.errors import HttpError
 from ninja.utils import check_csrf
 
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import LibraryItemOut
+from apps.media.api_schemas import ItemChangeOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_sources import CUSTOM_ARTWORK_KINDS, ImageSourceError
 from apps.media.image_storage import prune_custom_artwork, store_custom_artwork
-from apps.media.locking import lock_tracking_entry
 from apps.media.models import UserMediaArtwork
-from apps.media.serializers import entry_payload
+from apps.media.serializers import item_change_payload
 
 from . import router
+from .items import lock_item_entry
 
 
 class ArtworkFocusIn(Schema):
@@ -45,9 +45,9 @@ def validate_focus_coordinate(value, label: str) -> float:
     return coordinate
 
 
-@router.post("/library/{entry_id}/artwork/{kind}", response=LibraryItemOut, auth=catalog_auth)
+@router.post("/items/{media_id}/artwork/{kind}", response=ItemChangeOut, auth=catalog_auth)
 @transaction.atomic
-def upload_library_artwork(request, entry_id: int, kind: str, file: File[UploadedFile]):
+def upload_item_artwork(request, media_id: int, kind: str, file: File[UploadedFile]):
     require_csrf(request)
     kind = validate_artwork_kind(kind)
     focus_x = (
@@ -60,7 +60,7 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
         if kind == "backdrop"
         else 0.5
     )
-    entry = lock_tracking_entry(request.user, entry_id)
+    entry = lock_item_entry(request.user, media_id)
     maximum_bytes = 15_728_640
     if file.size and file.size > maximum_bytes:
         raise HttpError(400, "이미지는 15MB 이하여야 합니다")
@@ -100,14 +100,14 @@ def upload_library_artwork(request, entry_id: int, kind: str, file: File[Uploade
         lambda: prune_custom_artwork(request.user.id, entry.media_id, kind, keep_revision=revision)
     )
     artwork = ensure_entry_artwork_point_color(entry, artwork)
-    return entry_payload(entry, artwork)
+    return item_change_payload(entry, artwork)
 
 
-@router.patch("/library/{entry_id}/artwork/backdrop/focus", response=LibraryItemOut, auth=catalog_auth)
+@router.patch("/items/{media_id}/artwork/backdrop/focus", response=ItemChangeOut, auth=catalog_auth)
 @transaction.atomic
-def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusIn):
+def update_item_backdrop_focus(request, media_id: int, payload: ArtworkFocusIn):
     require_csrf(request)
-    entry = lock_tracking_entry(request.user, entry_id)
+    entry = lock_item_entry(request.user, media_id)
     artwork = get_object_or_404(
         UserMediaArtwork.objects.select_for_update(),
         user=request.user,
@@ -117,15 +117,15 @@ def update_library_backdrop_focus(request, entry_id: int, payload: ArtworkFocusI
     artwork.backdrop_focus_x = validate_focus_coordinate(payload.x, "가로")
     artwork.backdrop_focus_y = validate_focus_coordinate(payload.y, "세로")
     artwork.save(update_fields=["backdrop_focus_x", "backdrop_focus_y", "updated_at"])
-    return entry_payload(entry, artwork)
+    return item_change_payload(entry, artwork)
 
 
-@router.delete("/library/{entry_id}/artwork/{kind}", response=LibraryItemOut, auth=catalog_auth)
+@router.delete("/items/{media_id}/artwork/{kind}", response=ItemChangeOut, auth=catalog_auth)
 @transaction.atomic
-def delete_library_artwork(request, entry_id: int, kind: str):
+def delete_item_artwork(request, media_id: int, kind: str):
     require_csrf(request)
     kind = validate_artwork_kind(kind)
-    entry = lock_tracking_entry(request.user, entry_id)
+    entry = lock_item_entry(request.user, media_id)
     artwork = (
         UserMediaArtwork.objects.select_for_update()
         .filter(user=request.user, media=entry.media)
@@ -149,4 +149,4 @@ def delete_library_artwork(request, entry_id: int, kind: str):
             artwork = None
     transaction.on_commit(lambda: prune_custom_artwork(request.user.id, entry.media_id, kind))
     artwork = ensure_entry_artwork_point_color(entry, artwork)
-    return entry_payload(entry, artwork)
+    return item_change_payload(entry, artwork)

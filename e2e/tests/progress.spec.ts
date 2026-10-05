@@ -24,7 +24,7 @@ async function press(page: Page, button: ReturnType<typeof quickButtons>["more"]
 }
 
 test("a book's quick + stops at its last page, and the detail screen shows the result", async ({ page, api }) => {
-  await api.resetEntry(await api.entry(works.reading), { status: "in_progress", progress: 543 });
+  await api.resetEntry(await api.entry(works.reading), { status: "in_progress", progress: { value: 543 } });
   await page.goto("/");
   const { more } = quickButtons(page, works.reading);
 
@@ -38,7 +38,7 @@ test("a book's quick + stops at its last page, and the detail screen shows the r
 });
 
 test("a game's quick +/- moves played hours by one and keeps the half hour", async ({ page, api }) => {
-  await api.resetEntry(await api.entry(works.game), { status: "in_progress", progress: 12.5 });
+  await api.resetEntry(await api.entry(works.game), { status: "in_progress", progress: { value: 12.5 } });
   await page.goto("/");
   const { more, less } = quickButtons(page, works.game);
 
@@ -57,7 +57,7 @@ test("a game's quick +/- moves played hours by one and keeps the half hour", asy
 
 test("a TV work's quick + records the next episode of its active season", async ({ page, api }) => {
   await api.keepPlaythroughs(works.series, 1);
-  await api.resetEntry(await api.entry(works.series, { season: 1 }), { status: "in_progress", progress: 2 });
+  await api.resetEntry(await api.entry(works.series, { season: 1 }), { status: "in_progress", progress: { value: 2 } });
   await page.goto("/");
 
   await press(page, quickButtons(page, works.series).more);
@@ -69,14 +69,14 @@ test("a TV work's quick + records the next episode of its active season", async 
 });
 
 test("completing a book fills its last page and finish date", async ({ page, api }) => {
-  const entry = await api.resetEntry(await api.entry(works.reading), { status: "in_progress", progress: 120, finished_on: null });
+  const entry = await api.resetEntry(await api.entry(works.reading), { status: "in_progress", progress: { value: 120 }, dates: { finished: null } });
   expect(entry.finished_on).toBeNull();
   await page.goto(detailPath(entry));
 
   await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "완료" });
-  const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/media/library/${entry.id}`));
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
   await dialog.getByRole("button", { name: "저장" }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();

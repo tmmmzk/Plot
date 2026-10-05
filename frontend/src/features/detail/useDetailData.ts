@@ -1,35 +1,46 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { getCatalogDetail, getCatalogStructure } from "../../api/catalog";
-import { getLibraryItem, listMediaEvents, listMediaTrackings, refreshLibraryItem } from "../../api/library";
+import { getMediaItem, listMediaEvents, listMediaTrackings, refreshMediaItem } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
 import { STABLE_MEDIA_CACHE_TTL_MS, catalogCacheTtl } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { applyItemChange } from "../../lib/trackingCache";
+import type { MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
 
-export function useLibraryDetailData(entryId: number, initialSeason: string | undefined, activityOpen: boolean) {
+// The work, its records and its structure are all read by the work's ID, so they load together.
+export function useLibraryDetailData(mediaId: number, initialSeason: string | undefined, activityOpen: boolean) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const itemQuery = useQuery({ queryKey: queryKeys.library.detail(entryId), queryFn: ({ signal }) => getLibraryItem(entryId, signal) });
+  const itemQuery = useQuery({ queryKey: queryKeys.library.item(mediaId), queryFn: ({ signal }) => getMediaItem(mediaId, signal) });
   const trackingsQuery = useQuery({
-    queryKey: queryKeys.library.trackings(itemQuery.data?.media_id),
-    queryFn: ({ signal }) => listMediaTrackings(itemQuery.data!.media_id, signal),
-    enabled: !!itemQuery.data
+    queryKey: queryKeys.library.trackings(mediaId),
+    queryFn: ({ signal }) => listMediaTrackings(mediaId, signal)
   });
   const eventsQuery = useQuery({
-    queryKey: queryKeys.library.events(itemQuery.data?.media_id),
-    queryFn: ({ signal }) => listMediaEvents(itemQuery.data!.media_id, 100, signal),
-    enabled: !!itemQuery.data && activityOpen
+    queryKey: queryKeys.library.events(mediaId),
+    queryFn: ({ signal }) => listMediaEvents(mediaId, 100, signal),
+    enabled: activityOpen
   });
-  const structureData = useLibraryDetailStructure(entryId, itemQuery.data, initialSeason);
+  const structureData = useLibraryDetailStructure(mediaId, itemQuery.data, initialSeason);
+  // Reading the work fetched its details again, so the records and structure fetched alongside may predate them.
+  const refreshed = itemQuery.data?.refreshed === true;
+  useEffect(() => {
+    if (!refreshed) return;
+    queryClient.setQueryData<MediaItem>(queryKeys.library.item(mediaId), (current) => current && { ...current, refreshed: false });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.library.all });
+  }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
-    mutationFn: () => refreshLibraryItem(entryId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.library.detail(entryId), updated);
-      void invalidateTrackingQueries(queryClient, updated.media_id);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(updated.media_id) });
+    mutationFn: () => refreshMediaItem(mediaId),
+    onSuccess: (change) => {
+      void applyItemChange(queryClient, change);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() });
       showToast("작품 정보를 새로고침했습니다");
     },

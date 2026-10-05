@@ -746,13 +746,14 @@ class UserSettingsApiTests(TestCase):
         media = MediaItem.objects.create(media_type="anime", title="Date automation test")
         entry = TrackingEntry.objects.create(user=self.user, media=media, status=TrackingEntry.Status.PLANNED)
 
-        response = self.patch(f"/api/media/library/{entry.id}", {"status": "in_progress", "started_on": None})
+        today = {"date": timezone.localdate().isoformat(), "unknown": False}
+        response = self.patch(f"/api/media/trackings/{entry.id}", {"status": "in_progress", "dates": {"started": None}})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["started_on"], timezone.localdate().isoformat())
+        self.assertEqual(response.json()["trackings"][0]["dates"]["started"], today)
 
-        response = self.patch(f"/api/media/library/{entry.id}", {"status": "completed", "finished_on": None})
+        response = self.patch(f"/api/media/trackings/{entry.id}", {"status": "completed", "dates": {"finished": None}})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["finished_on"], timezone.localdate().isoformat())
+        self.assertEqual(response.json()["trackings"][0]["dates"]["finished"], today)
 
 
 @override_settings(PLOT_LOGIN_ATTEMPTS=2, PLOT_LOGIN_LOCK_SECONDS=60)

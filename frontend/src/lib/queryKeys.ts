@@ -8,7 +8,8 @@ export const queryKeys = {
   preferences: ["preferences"] as const,
   library: {
     all: ["library"] as const,
-    detail: (entryId: number) => ["library", entryId] as const,
+    // Not under "library": the list's refetch must not take the open work with it.
+    item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
       ? ["media-trackings"] as const
       : ["media-trackings", mediaId] as const,

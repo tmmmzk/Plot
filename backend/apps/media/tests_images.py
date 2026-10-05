@@ -220,23 +220,23 @@ class ImageDeliveryTests(TestCase):
             poster_url=source,
         )
         entry = TrackingEntry.objects.create(user=self.user, media=media)
-        initial_payload = self.client.get(f"/api/media/library/{entry.id}").json()
+        initial_payload = self.client.get(f"/api/media/items/{media.id}").json()
 
-        self.assertRegex(initial_payload["artwork_point_color"], r"^#[0-9a-f]{6}$")
-        self.assertEqual(self.client.get(initial_payload["poster_url"]).status_code, 200)
+        self.assertRegex(initial_payload["images"]["point_color"], r"^#[0-9a-f]{6}$")
+        self.assertEqual(self.client.get(initial_payload["images"]["poster"]["url"]).status_code, 200)
 
         media.refresh_from_db()
         self.assertRegex(media.poster_point_color, r"^#[0-9a-f]{6}$")
         self.assertEqual(media.poster_point_color_revision, source_revision(source))
-        detail_payload = self.client.get(f"/api/media/library/{entry.id}").json()
-        self.assertEqual(detail_payload["artwork_point_color"], media.poster_point_color)
+        detail_payload = self.client.get(f"/api/media/items/{media.id}").json()
+        self.assertEqual(detail_payload["images"]["point_color"], media.poster_point_color)
 
         replacement = "https://images.example.com/posters/replaced.png"
         media.poster_url = replacement
         media.save(update_fields=["poster_url"])
-        replacement_payload = self.client.get(f"/api/media/library/{entry.id}").json()
+        replacement_payload = self.client.get(f"/api/media/items/{media.id}").json()
         media.refresh_from_db()
-        self.assertRegex(replacement_payload["artwork_point_color"], r"^#[0-9a-f]{6}$")
+        self.assertRegex(replacement_payload["images"]["point_color"], r"^#[0-9a-f]{6}$")
         self.assertEqual(media.poster_point_color_revision, source_revision(replacement))
 
     @patch("apps.media.image_storage._download_remote_image")
@@ -410,7 +410,7 @@ class ImageApiPayloadTests(TestCase):
         media = MediaItem.objects.get(primary_provider_id="/works/OL99W")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(media.poster_url, source)
-        self.assertTrue(response.json()["poster_url"].startswith(f"/images/media/{media.id}/poster/"))
+        self.assertTrue(response.json()["item"]["images"]["poster"]["url"].startswith(f"/images/media/{media.id}/poster/"))
 
     def test_add_to_library_rejects_tampered_or_disallowed_poster(self):
         signed_path = public_image_url("https://images.example.com/books/two.jpg")
@@ -598,7 +598,7 @@ class ImageApiPayloadTests(TestCase):
 
         with self.captureOnCommitCallbacks(execute=True):
             poster_response = self.client.post(
-                f"/api/media/library/{entry.id}/artwork/poster",
+                f"/api/media/items/{media.id}/artwork/poster",
                 data={
                     "file": SimpleUploadedFile(
                         "poster.png",
@@ -610,7 +610,7 @@ class ImageApiPayloadTests(TestCase):
             )
         with self.captureOnCommitCallbacks(execute=True):
             backdrop_response = self.client.post(
-                f"/api/media/library/{entry.id}/artwork/backdrop",
+                f"/api/media/items/{media.id}/artwork/backdrop",
                 data={
                     "file": SimpleUploadedFile(
                         "backdrop.png",
@@ -625,35 +625,35 @@ class ImageApiPayloadTests(TestCase):
 
         self.assertEqual(poster_response.status_code, 200)
         self.assertEqual(backdrop_response.status_code, 200)
-        payload = backdrop_response.json()
-        self.assertTrue(payload["has_custom_poster"])
-        self.assertTrue(payload["has_custom_backdrop"])
+        payload = backdrop_response.json()["item"]
+        self.assertTrue(payload["images"]["poster"]["custom"])
+        self.assertTrue(payload["images"]["backdrop"]["custom"])
         artwork = UserMediaArtwork.objects.get(user=self.user, media=media)
         self.assertRegex(artwork.poster_point_color, r"^#[0-9a-f]{6}$")
         self.assertRegex(artwork.backdrop_point_color, r"^#[0-9a-f]{6}$")
-        self.assertEqual(payload["artwork_point_color"], artwork.poster_point_color)
-        self.assertAlmostEqual(payload["backdrop_focus_x"], 0.72)
-        self.assertAlmostEqual(payload["backdrop_focus_y"], 0.28)
-        self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["poster_url"])
-        self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["backdrop_url"])
-        self.assertNotIn("/custom/", payload["default_poster_url"])
-        self.assertNotIn("/custom/", payload["default_backdrop_url"])
+        self.assertEqual(payload["images"]["point_color"], artwork.poster_point_color)
+        self.assertAlmostEqual(payload["images"]["backdrop"]["focus"]["x"], 0.72)
+        self.assertAlmostEqual(payload["images"]["backdrop"]["focus"]["y"], 0.28)
+        self.assertIn(f"/images/media/{media.id}/custom/poster/", payload["images"]["poster"]["url"])
+        self.assertIn(f"/images/media/{media.id}/custom/backdrop/", payload["images"]["backdrop"]["url"])
+        self.assertNotIn("/custom/", payload["images"]["poster"]["default_url"])
+        self.assertNotIn("/custom/", payload["images"]["backdrop"]["default_url"])
         self.assertEqual(
             self.client.get("/api/media/library").json()[0]["poster_url"],
-            payload["poster_url"],
+            payload["images"]["poster"]["url"],
         )
         self.assertEqual(
             self.client.get("/api/bootstrap").json()["library"][0]["poster_url"],
-            payload["poster_url"],
+            payload["images"]["poster"]["url"],
         )
 
         artwork.poster_point_color = ""
         artwork.save(update_fields=["poster_point_color"])
-        poster_image = self.client.get(payload["poster_url"])
-        backdrop_image = self.client.get(payload["backdrop_url"])
+        poster_image = self.client.get(payload["images"]["poster"]["url"])
+        backdrop_image = self.client.get(payload["images"]["backdrop"]["url"])
         artwork.refresh_from_db()
         self.assertEqual(artwork.poster_point_color, "")
-        self.client.get(f"/api/media/library/{entry.id}")
+        self.client.get(f"/api/media/items/{media.id}")
         artwork.refresh_from_db()
         self.assertRegex(artwork.poster_point_color, r"^#[0-9a-f]{6}$")
         with Image.open(io.BytesIO(b"".join(poster_image.streaming_content))) as stored_poster:
@@ -665,14 +665,14 @@ class ImageApiPayloadTests(TestCase):
 
         other_client = Client()
         other_client.force_login(other_user)
-        other_payload = other_client.get(f"/api/media/library/{other_entry.id}").json()
-        self.assertFalse(other_payload["has_custom_poster"])
-        self.assertFalse(other_payload["has_custom_backdrop"])
-        self.assertEqual(other_payload["backdrop_focus_x"], 0.5)
-        self.assertEqual(other_payload["backdrop_focus_y"], 0.5)
-        self.assertNotIn("/custom/", other_payload["poster_url"])
-        self.assertNotIn("/custom/", other_payload["backdrop_url"])
-        self.assertEqual(other_client.get(payload["poster_url"]).status_code, 404)
+        other_payload = other_client.get(f"/api/media/items/{media.id}").json()
+        self.assertFalse(other_payload["images"]["poster"]["custom"])
+        self.assertFalse(other_payload["images"]["backdrop"]["custom"])
+        self.assertEqual(other_payload["images"]["backdrop"]["focus"]["x"], 0.5)
+        self.assertEqual(other_payload["images"]["backdrop"]["focus"]["y"], 0.5)
+        self.assertNotIn("/custom/", other_payload["images"]["poster"]["url"])
+        self.assertNotIn("/custom/", other_payload["images"]["backdrop"]["url"])
+        self.assertEqual(other_client.get(payload["images"]["poster"]["url"]).status_code, 404)
 
         media.refresh_from_db()
         self.assertEqual(media.poster_url, poster_source)
@@ -680,24 +680,24 @@ class ImageApiPayloadTests(TestCase):
         media.poster_url = "https://images.example.com/refreshed-poster.jpg"
         media.metadata = {"normalized": {"backdrop_url": "https://images.example.com/refreshed-backdrop.jpg"}}
         media.save(update_fields=["poster_url", "metadata", "updated_at"])
-        after_provider_refresh = self.client.get(f"/api/media/library/{entry.id}").json()
-        self.assertEqual(after_provider_refresh["poster_url"], payload["poster_url"])
-        self.assertEqual(after_provider_refresh["backdrop_url"], payload["backdrop_url"])
-        self.assertAlmostEqual(after_provider_refresh["backdrop_focus_x"], 0.72)
-        self.assertAlmostEqual(after_provider_refresh["backdrop_focus_y"], 0.28)
+        after_provider_refresh = self.client.get(f"/api/media/items/{media.id}").json()
+        self.assertEqual(after_provider_refresh["images"]["poster"]["url"], payload["images"]["poster"]["url"])
+        self.assertEqual(after_provider_refresh["images"]["backdrop"]["url"], payload["images"]["backdrop"]["url"])
+        self.assertAlmostEqual(after_provider_refresh["images"]["backdrop"]["focus"]["x"], 0.72)
+        self.assertAlmostEqual(after_provider_refresh["images"]["backdrop"]["focus"]["y"], 0.28)
 
         focused = self.client.patch(
-            f"/api/media/library/{entry.id}/artwork/backdrop/focus",
+            f"/api/media/items/{media.id}/artwork/backdrop/focus",
             data=json.dumps({"x": 0.4, "y": 0.75}),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(focused.status_code, 200)
-        self.assertAlmostEqual(focused.json()["backdrop_focus_x"], 0.4)
-        self.assertAlmostEqual(focused.json()["backdrop_focus_y"], 0.75)
+        self.assertAlmostEqual(focused.json()["item"]["images"]["backdrop"]["focus"]["x"], 0.4)
+        self.assertAlmostEqual(focused.json()["item"]["images"]["backdrop"]["focus"]["y"], 0.75)
 
         invalid_focus = self.client.patch(
-            f"/api/media/library/{entry.id}/artwork/backdrop/focus",
+            f"/api/media/items/{media.id}/artwork/backdrop/focus",
             data=json.dumps({"x": 1.1, "y": 0.5}),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
@@ -709,26 +709,26 @@ class ImageApiPayloadTests(TestCase):
 
         with self.captureOnCommitCallbacks(execute=True):
             restored_poster = self.client.delete(
-                f"/api/media/library/{entry.id}/artwork/poster",
+                f"/api/media/items/{media.id}/artwork/poster",
                 HTTP_X_CSRFTOKEN=self.csrf,
             )
-        restored_payload = restored_poster.json()
-        self.assertFalse(restored_payload["has_custom_poster"])
-        self.assertTrue(restored_payload["has_custom_backdrop"])
-        self.assertNotIn("/custom/", restored_payload["poster_url"])
-        self.assertIn("/custom/", restored_payload["backdrop_url"])
-        self.assertEqual(restored_payload["poster_url"], restored_payload["default_poster_url"])
+        restored_payload = restored_poster.json()["item"]
+        self.assertFalse(restored_payload["images"]["poster"]["custom"])
+        self.assertTrue(restored_payload["images"]["backdrop"]["custom"])
+        self.assertNotIn("/custom/", restored_payload["images"]["poster"]["url"])
+        self.assertIn("/custom/", restored_payload["images"]["backdrop"]["url"])
+        self.assertEqual(restored_payload["images"]["poster"]["url"], restored_payload["images"]["poster"]["default_url"])
 
         with self.captureOnCommitCallbacks(execute=True):
             restored_backdrop = self.client.delete(
-                f"/api/media/library/{entry.id}/artwork/backdrop",
+                f"/api/media/items/{media.id}/artwork/backdrop",
                 HTTP_X_CSRFTOKEN=self.csrf,
             )
-        restored_backdrop_payload = restored_backdrop.json()
-        self.assertFalse(restored_backdrop_payload["has_custom_backdrop"])
-        self.assertEqual(restored_backdrop_payload["backdrop_url"], restored_backdrop_payload["default_backdrop_url"])
-        self.assertEqual(restored_backdrop_payload["backdrop_focus_x"], 0.5)
-        self.assertEqual(restored_backdrop_payload["backdrop_focus_y"], 0.5)
+        restored_backdrop_payload = restored_backdrop.json()["item"]
+        self.assertFalse(restored_backdrop_payload["images"]["backdrop"]["custom"])
+        self.assertEqual(restored_backdrop_payload["images"]["backdrop"]["url"], restored_backdrop_payload["images"]["backdrop"]["default_url"])
+        self.assertEqual(restored_backdrop_payload["images"]["backdrop"]["focus"]["x"], 0.5)
+        self.assertEqual(restored_backdrop_payload["images"]["backdrop"]["focus"]["y"], 0.5)
         self.assertFalse(UserMediaArtwork.objects.filter(user=self.user, media=media).exists())
 
     def test_custom_artwork_rejects_unreadable_images(self):
@@ -736,7 +736,7 @@ class ImageApiPayloadTests(TestCase):
         entry = TrackingEntry.objects.create(user=self.user, media=media)
 
         response = self.client.post(
-            f"/api/media/library/{entry.id}/artwork/poster",
+            f"/api/media/items/{media.id}/artwork/poster",
             data={"file": SimpleUploadedFile("broken.png", b"not-an-image", content_type="image/png")},
             HTTP_X_CSRFTOKEN=self.csrf,
         )
@@ -749,7 +749,7 @@ class ImageApiPayloadTests(TestCase):
         entry = TrackingEntry.objects.create(user=self.user, media=media)
 
         response = self.client.post(
-            f"/api/media/library/{entry.id}/artwork/poster",
+            f"/api/media/items/{media.id}/artwork/poster",
             data={
                 "file": SimpleUploadedFile(
                     "small-poster.png",
@@ -760,7 +760,7 @@ class ImageApiPayloadTests(TestCase):
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(response.status_code, 200)
-        image_response = self.client.get(response.json()["poster_url"])
+        image_response = self.client.get(response.json()["item"]["images"]["poster"]["url"])
         with Image.open(io.BytesIO(b"".join(image_response.streaming_content))) as stored:
             self.assertEqual(stored.size, (600, 900))
 
@@ -803,7 +803,7 @@ class ImageApiPayloadTests(TestCase):
             "related": [],
         }
 
-        response = self.client.get(f"/api/media/library/{entry.id}/structure")
+        response = self.client.get(f"/api/media/items/{media.id}/structure")
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["groups"][0]["poster_url"].startswith("/images/proxy/"))

@@ -20,7 +20,7 @@ test("a saved record shows on the detail and library screens that were already l
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "완료" });
   await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
   const saved = page.waitForResponse((response) =>
-    response.request().method() === "PATCH" && response.url().endsWith(`/api/media/library/${entry.id}`));
+    response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
   await dialog.getByRole("button", { name: "저장" }).click();
   // The server took it, so the screens below are not showing an optimistic guess.
   expect((await saved).status()).toBe(200);

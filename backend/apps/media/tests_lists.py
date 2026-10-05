@@ -174,7 +174,7 @@ class MediaListApiTests(TestCase):
         self.assertEqual(self.client.get(f"/api/media/lists/{list_id}").json()["share_path"], "")
         self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
         self.client.post(
-            f"/api/media/library/{self.entries[0].id}/artwork/poster",
+            f"/api/media/items/{self.entries[0].media_id}/artwork/poster",
             data={"file": image_upload("poster.png")},
         )
         anonymous = Client()
