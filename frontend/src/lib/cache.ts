@@ -17,7 +17,7 @@ export function mediaClientCacheTtl(releaseStatus?: ReleaseCode | null): number 
 }
 
 export function catalogCacheTtl(catalog?: Catalog): number {
-  return mediaClientCacheTtl(catalog?.screen?.status?.code ?? catalog?.publication?.status?.code);
+  return mediaClientCacheTtl(catalog?.screen?.status?.code ?? catalog?.publication?.status?.code ?? catalog?.game?.status?.code);
 }
 
 const imageCacheMarkers = ["-images-", "-image-meta-"];

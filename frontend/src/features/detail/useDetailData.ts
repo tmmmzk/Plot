@@ -6,7 +6,7 @@ import { getMediaItem, listLibraryRows, listMediaEvents, listMediaTrackings, ref
 import { useToast } from "../../components/feedback/Toast";
 import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import { applyItemChange, applyLibraryRows } from "../../lib/trackingCache";
+import { applyItemChange, refetchLibraryRows } from "../../lib/trackingCache";
 import type { MediaItem } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import { useLibraryDetailStructure } from "./useLibraryDetailStructure";
@@ -40,11 +40,8 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
     queryClient.setQueryData<MediaItem>(queryKeys.library.item(mediaId), (current) => current && { ...current, refreshed: false });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
-    // Only this work's rows of the library can have changed; without them, the whole list is fetched again.
-    void listLibraryRows(mediaId).then(
-      (rows) => applyLibraryRows(queryClient, mediaId, rows),
-      () => queryClient.invalidateQueries({ queryKey: queryKeys.library.all })
-    );
+    // Only this work's rows of the library can have changed.
+    void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
   }, [mediaId, queryClient, refreshed]);
   const refreshMutation = useMutation({
     mutationFn: () => refreshMediaItem(mediaId),

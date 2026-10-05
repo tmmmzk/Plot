@@ -114,7 +114,8 @@ def migrate_publication_structure(payload: dict) -> dict:
         return payload
     result = copy.deepcopy(payload)
     for item in result.get("items", []):
-        if isinstance(item, dict) and "publication_date" not in item:
+        # 0046 moved the date to released_at; such an edition is already current.
+        if isinstance(item, dict) and "publication_date" not in item and "released_at" not in item:
             parsed = publication_date(item.get("release_date"))
             item["publication_date"] = None if parsed is MISSING else parsed
     return result

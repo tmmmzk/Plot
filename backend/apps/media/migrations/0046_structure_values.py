@@ -82,7 +82,9 @@ def restore(payload):
 def forward(apps, schema_editor):
     Snapshot = apps.get_model("media", "MediaStructureSnapshot")
     for snapshot in Snapshot.objects.order_by("pk").iterator(chunk_size=200):
-        Snapshot.objects.filter(pk=snapshot.pk).update(payload=convert(snapshot.payload))
+        converted = convert(snapshot.payload)
+        if converted != snapshot.payload:
+            Snapshot.objects.filter(pk=snapshot.pk).update(payload=converted)
 
 
 def backward(apps, schema_editor):

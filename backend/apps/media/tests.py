@@ -404,7 +404,7 @@ class MediaApiTests(TestCase):
                     "title": "시즌 2",
                     "number": 2,
                     "item_count": 8,
-                    "release_date": "2025-01-01",
+                    "released_at": {"value": "2025-01-01", "precision": "day", "basis": "reported"},
                     "poster_url": "https://example.com/season-2.jpg",
                 }
             ],
@@ -697,8 +697,8 @@ class MediaApiTests(TestCase):
         )
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
 
@@ -740,10 +740,10 @@ class MediaApiTests(TestCase):
         preferences.save(update_fields=["complete_all_tv_seasons"])
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 10, "poster_url": "", "release_date": "2021-01-01"},
-                {"id": "3", "number": 3, "title": "시즌 3", "item_count": 12, "poster_url": "", "release_date": "2999-01-01"},
-                {"id": "4", "number": 4, "title": "시즌 4", "item_count": 0, "poster_url": "", "release_date": ""},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 10, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "3", "number": 3, "title": "시즌 3", "item_count": 12, "poster_url": "", "released_at": {"value": "2999-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "4", "number": 4, "title": "시즌 4", "item_count": 0, "poster_url": "", "released_at": None},
             ]
         }
 
@@ -784,8 +784,8 @@ class MediaApiTests(TestCase):
         )
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "release_date": "2020-01-01"},
-                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "release_date": "2021-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 8, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"id": "2", "number": 2, "title": "시즌 2", "item_count": 8, "poster_url": "", "released_at": {"value": "2021-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
 
@@ -866,7 +866,7 @@ class MediaApiTests(TestCase):
     def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 2, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 2, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
         tv = MediaItem.objects.create(
@@ -917,7 +917,7 @@ class MediaApiTests(TestCase):
     def test_parent_tv_progress_updates_active_season_with_request_time(self, fetch_structure):
         fetch_structure.return_value = {
             "groups": [
-                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 3, "poster_url": "", "release_date": "2020-01-01"},
+                {"id": "1", "number": 1, "title": "시즌 1", "item_count": 3, "poster_url": "", "released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
             ]
         }
         tv = MediaItem.objects.create(

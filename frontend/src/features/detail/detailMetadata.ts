@@ -2,6 +2,7 @@ import type { Catalog, CatalogContributors, CompanyContribution, Overview, Perso
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
+import { creativeRoles } from "../../lib/mediaByline";
 
 function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
   if (incoming == null) return previous;
@@ -20,7 +21,6 @@ const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
   director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
   artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
 };
-const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
 // Like the server, replace only the provider fields the response carries.
 function mergeCollection<T extends { source: string }>(

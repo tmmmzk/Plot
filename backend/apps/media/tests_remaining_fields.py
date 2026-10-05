@@ -13,7 +13,7 @@ from apps.media.details import (
 )
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
-from apps.media.publication import downgrade_publication, migrate_publication
+from apps.media.publication import downgrade_publication, migrate_publication, migrate_publication_structure
 from apps.media.serializers import public_catalog
 from apps.providers.cache_policy import release_state
 from apps.providers.details import response_details
@@ -157,6 +157,12 @@ class RemainingFieldConversionTests(SimpleTestCase):
         self.assertEqual(migration.restore(converted)["items"], books["items"])
         self.assertEqual(migration.restore(tv)["items"][0]["subtitle"], "S01E02")
 
+    def test_publication_backfill_leaves_editions_already_in_the_response_shape(self):
+        current = {"kind": "editions", "items": [{"id": "/books/OL2M", "released_at": None, "publishers": [], "pages": None}]}
+        self.assertEqual(migrate_publication_structure(current), current)
+        old = {"kind": "editions", "items": [{"id": "/books/OL2M", "release_date": "1991-11"}]}
+        self.assertEqual(migrate_publication_structure(old)["items"][0]["publication_date"]["value"], "1991-11")
+
     def test_books_have_a_description_and_no_screen_facts(self):
         kakao = response_details("kakao-books", "book", {"contents": "서점이 적은 소개"})
         self.assertEqual((kakao["screen"], kakao["overview"]["description"]), (None, "서점이 적은 소개"))
@@ -182,7 +188,9 @@ class RemainingFieldStorageTests(TestCase):
         metadata["raw"] = {**ANIME, "status": "FINISHED", "genres": ["Horror"]}
         flat = normalized_metadata("anilist", "anime", metadata)
         self.assertEqual((flat["media_status"], flat["media_format"], flat["season"], flat["season_year"]), ("RELEASING", "TV", "SPRING", 2024))
-        self.assertEqual((flat["genres"], flat["average_score"], flat["score_scale"]), (["로맨스", "드라마"], 78.0, 100))
+        # The flat field keeps AniList's names; the genre filter names them once, in Korean.
+        self.assertEqual((flat["genres"], flat["average_score"], flat["score_scale"]), (["Romance", "Drama"], 78.0, 100))
+        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", metadata)[1] if kind == "genre"}, {"로맨스", "드라마"})
         self.assertEqual((flat["release_date"], flat["end_date"], flat["episode_count"]), ("2024-04-05", "", 12))
         tv = ingest_details({}, "tmdb", "tv", {"status": "Ended", "first_air_date": "2008-01-20", "last_air_date": "2013-09-29"})
         self.assertEqual(normalized_metadata("tmdb", "tv", tv)["media_format"], "TV")
@@ -238,7 +246,8 @@ class RemainingFieldStorageTests(TestCase):
     def test_old_korean_anilist_genres_return_to_anilist_names(self):
         migrated, _ = migrate_details("anilist", "anime", {"normalized": {"genres": ["드라마", "직접 붙인 장르"]}})
         self.assertEqual(migrated["catalog"]["overview"]["genres"], ["Drama", "직접 붙인 장르"])
-        self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["드라마", "직접 붙인 장르"])
+        self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["Drama", "직접 붙인 장르"])
+        self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", migrated)[1] if kind == "genre"}, {"드라마", "직접 붙인 장르"})
 
     def test_contracted_works_read_no_legacy_facts(self):
         # Not yet converted: the flat field keeps its old value, but no legacy fact is built on each read.
@@ -315,6 +324,20 @@ class RemainingFieldMigrationTests(TransactionTestCase):
     def tearDown(self):
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_display_lines_move_only_for_version_one_titles(self):
+        MediaItem = self.migrate("0046_structure_values").get_model("media", "MediaItem")
+        moved = MediaItem.objects.create(title="책", slug="title-v1", media_type="book", primary_provider="yes24", primary_provider_id="1",
+                                         metadata={"contract_versions": {"titles": 1}, "display_subtitle": "한강 저"})
+        untouched = MediaItem.objects.create(title="애니", slug="title-none", media_type="anime", primary_provider="anilist", primary_provider_id="2",
+                                             metadata={"display_subtitle": "原題", "raw": {"title": {"native": "原題"}}})
+        MediaItem = self.migrate("0047_drop_subtitles").get_model("media", "MediaItem")
+        moved, untouched = MediaItem.objects.get(pk=moved.pk), MediaItem.objects.get(pk=untouched.pk)
+        self.assertEqual((moved.metadata["contract_versions"]["titles"], moved.metadata["legacy"]), (2, {"display_subtitle": "한강 저"}))
+        # Its original title column is set when its details are fetched next, so the migration leaves it.
+        self.assertEqual((untouched.metadata, untouched.original_title), ({"display_subtitle": "原題", "raw": {"title": {"native": "原題"}}}, ""))
+        MediaItem = self.migrate("0046_structure_values").get_model("media", "MediaItem")
+        self.assertEqual(MediaItem.objects.get(pk=moved.pk).metadata, {"contract_versions": {"titles": 1}, "display_subtitle": "한강 저"})
 
     def test_stored_works_move_to_the_facts_and_back(self):
         MediaItem = self.migrate("0043_relation_codes").get_model("media", "MediaItem")

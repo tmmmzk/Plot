@@ -11,7 +11,9 @@ from apps.media.titles import downgrade_titles, migrate_titles
 # title, TMDB's original title or name), so it fills the missing one; IGDB's subtitle was the edition
 # name, now `version_title`. A TV episode's "S01E02" becomes its season number, and an Open Library
 # edition's "publisher · 300페이지" its publishers and page count; the server wrote both lines in those
-# forms. Works: titles version 2 moves the add-time display line (`display_subtitle`) to `legacy`.
+# forms. Works: titles version 2 moves the add-time display line (`display_subtitle`) to `legacy`. A work
+# without a titles version is left to the conversion its next detail fetch runs, which also sets the
+# original title column.
 # Rolling back writes the old lines again from these fields.
 
 SUBTITLE_IS_ORIGINAL = {"anilist", "tmdb"}
@@ -85,9 +87,10 @@ def forward(apps, schema_editor):
         if converted != snapshot.payload:
             Snapshot.objects.filter(pk=snapshot.pk).update(payload=converted)
     MediaItem = apps.get_model("media", "MediaItem")
-    for media in MediaItem.objects.order_by("pk").iterator(chunk_size=200):
+    for media in MediaItem.objects.filter(metadata__contract_versions__titles=1).order_by("pk").iterator(chunk_size=200):
         try:
-            _, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
+            # Version 1 keeps its original title; only the display line moves.
+            _, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata)
         except ValueError as exc:
             raise ValueError(f"media_id={media.pk}: invalid title facts") from exc
         if metadata != media.metadata:

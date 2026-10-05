@@ -31,9 +31,19 @@ function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryS
   });
 }
 
-/** One work's library rows as the server now has them. */
-export function applyLibraryRows(client: QueryClient, mediaId: number, rows: LibrarySummary[]) {
-  replaceLibraryRows(client, mediaId, rows);
+/**
+ * One work's library rows fetched again. A change saved while they were on the way has already put
+ * newer rows in the list, so then the whole list is fetched again instead of putting back older rows.
+ */
+export async function refetchLibraryRows(client: QueryClient, mediaId: number, fetchRows: () => Promise<LibrarySummary[]>) {
+  // Counted rather than timed, so two writes in the same millisecond still differ.
+  const before = client.getQueryState(queryKeys.library.all)?.dataUpdateCount;
+  const rows = await fetchRows().catch(() => null);
+  if (rows && client.getQueryState(queryKeys.library.all)?.dataUpdateCount === before) {
+    replaceLibraryRows(client, mediaId, rows);
+    return;
+  }
+  await client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
 }
 
 export function applyTrackingChange(client: QueryClient, change: TrackingChange) {

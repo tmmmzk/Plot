@@ -58,13 +58,22 @@ class TrackingStateRuleTests(SimpleTestCase):
         )
 
     def test_released_seasons_excludes_future_and_empty_groups(self):
+        def on(value, precision="day"):
+            return {"value": value, "precision": precision, "basis": "reported"}
+
         groups = [
-            {"number": 1, "release_date": "2026-01-01", "item_count": 12},
-            {"number": 2, "release_date": "2027-01-01", "item_count": 12},
-            {"number": 3, "release_date": "", "item_count": 0},
-            {"number": 4, "release_date": "", "item_count": 8},
+            {"number": 1, "released_at": on("2026-01-01"), "item_count": 12},
+            # A season TMDB already lists with its episodes still airs later.
+            {"number": 2, "released_at": on("2027-01-01"), "item_count": 12},
+            {"number": 3, "released_at": None, "item_count": 0},
+            {"number": 4, "released_at": None, "item_count": 8},
+            # A partial date compares at its precision.
+            {"number": 5, "released_at": on("2026-09", "month"), "item_count": 10},
+            {"number": 6, "released_at": on("2026-10", "month"), "item_count": 10},
+            # A date only in words says nothing, so the episodes decide.
+            {"number": 7, "released_at": on("Q4 2026", "text"), "item_count": 0},
         ]
 
         released = released_season_groups(groups, date(2026, 9, 19))
 
-        self.assertEqual([group["number"] for group in released], [1, 4])
+        self.assertEqual([group["number"] for group in released], [1, 4, 5])

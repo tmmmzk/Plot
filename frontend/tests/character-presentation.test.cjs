@@ -10,6 +10,7 @@ const presentation = loadSource('src/features/detail/characterPresentation.ts');
 const { creditCards, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const { mergeCatalog } = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': loadSource('src/lib/format.ts'), '../../lib/mediaDefinitions': definitions
 });
 const catalog = loadSource('src/api/catalog.ts', { URLSearchParams }, { './client': { apiFetch() {} } });

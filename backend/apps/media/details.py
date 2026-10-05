@@ -57,6 +57,17 @@ def released_year(metadata: dict) -> int | None:
     return int(year[0]) if year else None
 
 
+def _game_status_code(game: dict) -> dict:
+    # Version 2 kept IGDB's status name as text.
+    if isinstance(game.get("status"), str):
+        return {**game, "status": game_status(game["status"])}
+    return game
+
+
+# What changes in a stored domain to reach each version, beyond the fields it adds.
+UPGRADES = {("game", 3): _game_status_code}
+
+
 def stored_details(metadata: dict) -> dict:
     catalog = metadata.get("catalog") if isinstance(metadata.get("catalog"), dict) else {}
     versions = metadata.get("contract_versions") if isinstance(metadata.get("contract_versions"), dict) else {}
@@ -67,9 +78,8 @@ def stored_details(metadata: dict) -> dict:
         if value is not None and version < DETAILS_VERSIONS[domain]:
             # Stored at an earlier version: the newer fields are not yet received.
             value = {**empty_fields(MODELS[domain]), **value}
-            if domain == "game" and isinstance(value.get("status"), str):
-                # Version 2 kept IGDB's status name as text.
-                value["status"] = game_status(value["status"])
+            for target in range(version + 1, DETAILS_VERSIONS[domain] + 1):
+                value = UPGRADES.get((domain, target), lambda current: current)(value)
         result[domain] = MODELS[domain].model_validate(value).model_dump() if value is not None else None
     return result
 

@@ -24,13 +24,15 @@ def episode_progress_status(current: str, progress: int, total: int | None, *, r
     return current
 
 
+def _season_released(group: dict[str, Any], today_value: str) -> bool:
+    """Aired by its date at the date's precision; a season with no readable date counts once it has episodes."""
+    released = group.get("released_at")
+    if isinstance(released, dict) and released.get("precision") in {"day", "month", "year"}:
+        value = str(released.get("value") or "")
+        return value <= today_value[: len(value)]
+    return (first_int(group.get("item_count")) or 0) > 0
+
+
 def released_season_groups(groups: list[dict[str, Any]], today: date) -> list[dict[str, Any]]:
     today_value = today.isoformat()
-    return [
-        group
-        for group in groups
-        if (
-            (group.get("release_date") and str(group["release_date"]) <= today_value)
-            or (not group.get("release_date") and (first_int(group.get("item_count")) or 0) > 0)
-        )
-    ]
+    return [group for group in groups if _season_released(group, today_value)]

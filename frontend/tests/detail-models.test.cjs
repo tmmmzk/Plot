@@ -11,6 +11,7 @@ const selectors = loadSource('src/lib/librarySelectors.ts', {}, {
   './mediaDefinitions': definitions
 });
 const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': format,
   '../../lib/mediaDefinitions': definitions
 });

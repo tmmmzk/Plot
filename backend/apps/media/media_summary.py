@@ -132,7 +132,8 @@ def _fact_fields(provider_key: str, media_type: str, details: dict, publication:
             fields["backdrop_url"] = overview["backdrop_url"] or ""
         if "genres" in received:
             genres = overview["genres"]
-            fields["genres"] = [ANILIST_GENRE_LABELS_KO.get(genre, genre) for genre in genres] if provider_key == "anilist" else genres
+            # The provider's names; genre_names gives the filter's names.
+            fields["genres"] = genres
         if "source_material" in received:
             fields["source"] = overview["source_material"] or ""
         if "rating" in received:

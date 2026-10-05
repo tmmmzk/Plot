@@ -4,6 +4,7 @@ const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const formatting = loadSource('src/lib/format.ts');
 const { mergeCatalog, getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
+  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': formatting,
   '../../lib/mediaDefinitions': definitions,
 });
