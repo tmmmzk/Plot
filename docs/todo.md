@@ -29,7 +29,7 @@
 | 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, v0.15.0 릴리즈·배포 완료 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
 | 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, v0.15.0 릴리즈·배포 완료 | [계획](plans/remaining-fields-implementation-plan.md) |
-| 8 | 작품·기록 응답 분리와 최종 대조 | 8a 완료(PR #97), 8b·8c 미착수 | [계획](plans/item-record-split-implementation-plan.md) |
+| 8 | 작품·기록 응답 분리와 최종 대조 | 8a 완료(PR #97), 8b 사전 조사 완료, 8c 미착수 | [계획](plans/item-record-split-implementation-plan.md) |
 
 ### 다음 구현
 
