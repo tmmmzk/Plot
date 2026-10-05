@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 구현(`refactor/item-summary`), 8b-3·8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 구현(PR #99), 8b-3 사전 조사 완료, 8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -221,7 +221,7 @@ dates     {started, finished}   각각 null(안 적음) | {date} | {unknown: tru
 2026-10-06, 8b 병합 뒤 정한 순서다. 남은 불일치의 뿌리는 작품을 담는 모양이 응답마다 다른 것이다. 작품 상세는 `source`·`images`로 묶여 있지만, 검색·카탈로그·리스트는 `provider_key`·`provider_id`·`external_url`·`poster_url`이 평평하고, 라이브러리 목록 줄은 작품과 기록이 평평하게 섞여 있다. 공통 작품 요약을 먼저 정하고 나머지가 그것을 쓰게 한다.
 
 1. **8b-2 공통 작품 요약:** 작품을 가리키는 모든 응답(검색·카탈로그 결과, 리스트 항목, 연관 작품, 출연작, 공유 리스트, 작품 seed 입력)이 `{title, original_title, media_type, release_year, source{provider, id, url}, images{poster{url}}}` 한 모양을 쓴다. 평평한 `provider_key`·`provider_id`·`external_url`·`poster_url`이 없어진다. 구조 항목은 작품이 아니라 빠졌다. 계약은 아래 "8b-2 사전 조사 결과". 중간 규모(백엔드 응답 6곳, 화면 약 29개 파일).
-2. **8b-3 목록 줄과 경로:** 라이브러리 목록 줄을 `{기록(scope·progress·dates…), item: 작품 요약과 id·slug}`으로 바꾸고 저장 응답의 `library`도 같은 모양으로 둔다. 화면의 `LibrarySummary`(26개 파일)와 `TrackingRecord`가 한 타입이 된다. 기록 ID로 남은 회차 시청 기록하기(`/library/{entry_id}/seasons/{n}/episode-watches`)와 구조 일괄 조회(`/library/structures?entry_ids=`)를 작품 ID 기준으로 옮긴다. 새로 만드는 필드의 빈 값은 `null`로 둔다. 8a만큼 크다.
+2. **8b-3 목록 줄과 경로:** 라이브러리 목록 줄을 `{기록(scope·progress·dates…), item: 작품 요약과 id·slug}`으로 바꾸고 저장 응답의 `library`도 같은 모양으로 둔다. 화면의 `LibrarySummary`(26개 파일)와 `TrackingRecord`가 한 타입이 된다. 기록 ID로 남은 구조 일괄 조회(`/library/structures?entry_ids=`)는 작품 ID로, 회차 시청 기록하기(`/library/{entry_id}/seasons/{n}/episode-watches`)는 회차를 정해야 해 기록 경로로 옮긴다(아래 "8b-3 사전 조사 결과"). 새로 만드는 필드의 빈 값은 `null`로 둔다. 8a만큼 크다.
 3. **8b-4 검색 응답 줄이기:** 8b-2 뒤라면 8b-3과 순서를 가리지 않는다. 범위는 아래 "8b-2 사전 조사 결과".
 4. **8c:** 위 표대로. 활동·타임라인·통계·일정·회차 시청 응답이 8b-2·8b-3의 모양을 쓴다.
 5. **릴리즈 전:** 0045–0047과 이후 마이그레이션을 운영 DB 사본이나 백업에 적용하고, 되돌렸다가 다시 적용해 저장값을 비교한다. 8번 전체를 한 번에 릴리즈한다.
@@ -347,3 +347,84 @@ images   {poster: {url}}
 - 격리 PostgreSQL에서 백엔드 650개(리뷰 반영 뒤), 프론트 193개, 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
 - 개발 DB 사본에 `0048`을 적용하고(연관 작품이 있는 스냅샷 63개), 0047로 되돌려 원본과 저장값이 같음을 확인했다. 같은 사본에서 검색 5종·발견 2종·리스트 3개·연관 작품 6개 작품·출연작 2명을 받아 옛 필드가 없고 모든 항목에 제공처와 공개 포스터 주소가 있음을 확인했다. 리스트의 라이브러리 작품 82개 모두 원본 주소가 채워졌다. 응답 크기는 그대로다(전체 검색 "dune" 146.0KB → 145.4KB, gzip 25.8KB).
 - 리뷰 계정으로 검색 카드(연도·제공처), 카탈로그 상세(공급자 링크·배경·연관 작품 열기·뒤로 가기), 인물 상세 출연작 열기, 리스트 작품 추가(검색에서 담기, 담김 표시, 카탈로그 전용 항목 열기), 검색에서 라이브러리 추가, 공유 리스트를 확인했다.
+
+## 8b-3 사전 조사 결과
+
+2026-10-06에 `refactor/item-summary`(PR #99) 기준으로 조사했다. 개발 DB 사본(기록 93건, 작품 73개 계정과 기록 21건 계정)에 그 코드를 붙여 라이브러리 목록·부트스트랩·기록 목록을 실제로 받았다. 사본은 조사 뒤 지웠다.
+
+### 지금 모양
+
+- **목록 줄(`LibrarySummaryOut`):** 기록 필드(`status`, `progress`, `total`, `score`, `playthrough`, `started_on`·`*_unknown`, `finished_on`·`*_unknown`, `created_at`, `updated_at`, `parent_entry_id`, `season_number`, `season_title`, `season_poster_url`, `tracking_scope`)와 작품 필드(`media_id`, `slug`, `title`, `media_type`, `release_year`, `poster_url`, `provider`, `provider_id`, `classification`, `release_status`, `duration_minutes`, `next_release`, `progress_unit`)가 한 층에 섞여 있다.
+- **기록 응답(`TrackingRecordOut`):** 같은 기록을 `scope{kind, playthrough, season_number, parent_id, season, summary}`, `progress{value, total, unit}`, `dates{started, finished}`로 묶고 `notes`를 담는다. 목록 줄은 메모를 성능 때문에 읽지 않는다.
+- **돌려주는 곳:** `GET /library`(`?media_id=` 포함), 기록·작품 변경 응답의 `library`, 작품 추가 응답, `GET /api/bootstrap`. 부트스트랩은 응답 스키마와 계약 표식 검사(`catalog_auth`)가 없다.
+- **작품 단위 값:** 분류는 작품의 모든 기록에 함께 저장되고(지정 분류 변경이 기록 전체를 바꿈), `release_status`·`duration_minutes`는 작품 사실이다. `next_release`는 작품의 다음 회차인데, 목록에서는 진행 중·계획됨인 상위 기록에만 붙는다.
+- **기록 ID로 남은 경로:** 회차 시청 기록하기(`POST /library/{entry_id}/seasons/{n}/episode-watches`), 구조 일괄 조회(`GET /library/structures?entry_ids=`), 리스트 항목의 `entry_id`로 상세 열기.
+
+### 소비처
+
+- 프론트: `LibrarySummary`를 26개 파일, `TrackingRecord`를 8개 파일이 쓴다. 필드별로는 분류 12개, `media_id`·`season_number` 8개, `provider` 7개, `poster_url`·`playthrough` 6개 파일이다. 시즌 제목·포스터는 줄에서 직접 읽는 곳이 없다.
+- E2E: `e2e/tests/api.ts`의 `Entry` 타입과 기록·진행 테스트 3개가 목록 줄을 읽는다.
+- 백엔드 테스트: `tests_tracking_contract`, `tests`, `core/tests`, `tests_media_summary`가 목록 줄 필드를 단언한다.
+
+### 크기와 시간
+
+| 계정 | 지금 목록 | 기록 + `item` 요약 | 기록 목록 + 작품 사전 |
+| --- | --- | --- | --- |
+| 기록 93건·작품 73개 | 73.2KB / 8.7KB | 79.0KB / 10.2KB | 70.9KB / 10.4KB |
+| 기록 21건·작품 18개 | 16.6KB / 2.4KB | 17.8KB / 2.9KB | 16.8KB / 2.9KB |
+
+목록 조회는 17ms(93건)다. 요약 모양으로 바꾸면 원제·원본 주소·날짜 객체와 중첩 키가 늘어 원본 8%, gzip 1.5KB 커진다. 작품을 사전으로 빼도 gzip은 줄지 않고 캐시 교체만 복잡해진다.
+
+회차 시청 하나를 기록하면 화면이 그 작품의 기록(4.6KB, 11ms)과 라이브러리 목록 전체(73.2KB, 17ms)를 다시 받는다. 그 작품의 줄만 받으면 8.5KB, 6ms다.
+
+### 계약
+
+```text
+목록 줄 LibraryRecordOut
+id, status, score, created_at, updated_at
+scope     {kind, playthrough, season_number, parent_id, season, summary}   기록 응답과 같음
+progress  {value, total, unit}
+dates     {started, finished}
+item      작품 요약 + id, slug, classification, release_status, duration_minutes, next_release
+```
+
+- 기록 응답과 목록 줄이 같은 기록 모양을 쓴다. 기록 응답만 `notes`를 더한다(목록은 메모를 읽지 않음). 화면 타입도 기록 하나에 `item`이 붙은 것으로 합친다.
+- 작품은 줄마다 중첩한다(`item`). 작품 사전으로 나누는 안은 크기 이득이 없다.
+- `next_release`는 작품의 다음 회차로 `item`에 두고, 보일지는 화면이 기록 상태로 정한다. 지금은 서버가 진행 중·계획됨 상위 기록에만 붙인다.
+- 원본 주소는 리스트 항목처럼 `metadata`의 `external_url` 키만 꺼낸다.
+- 부트스트랩은 목록 줄 스키마로 검증하고 계약 표식을 검사한다.
+- 회차 시청 기록하기는 어느 회차(playthrough)의 기록인지가 필요해 작품 ID로는 정할 수 없다. 원래 계획(작품 ID로 옮김)을 고쳐 기록 경로(`POST /trackings/{id}/seasons/{n}/episode-watches`)로 옮기고, 시청 추가·수정·삭제는 기록 변경 응답(그 작품의 기록 전체와 목록 줄)에 시청 하나를 더해 돌려준다. 화면은 목록 전체를 다시 받지 않는다.
+- 구조 일괄 조회는 작품 ID로 받는다(`GET /items/structures?ids=`). 리스트 항목의 `entry_id`는 빼고 상세는 작품 ID·슬러그로 연다.
+- 계약 표식은 8b-3a에 `watches-1`, 8b-3b에 `library-1`을 더한다.
+
+### 다른 단계와 겹치는 것
+
+- 8b-2: 검색·카탈로그가 라이브러리 줄을 찾는 비교(`findCatalogEntry`)가 `item.source`끼리 비교로 바뀐다.
+- 8b-4: 겹치지 않는다. 8b-3과 순서를 가리지 않는다.
+- 8c: 타임라인·일정·통계 응답의 작품 부분이 같은 요약을 쓴다. 일정의 `source` 문자열 이름도 이때 바꾼다.
+
+### 구현 계획
+
+두 PR로 나눈다. 경로와 회차 시청(8b-3a)은 작고 따로 확인할 수 있고, 목록 줄 모양(8b-3b)은 화면 26개 파일을 바꾸는 큰 일이라 섞으면 확인이 흐려진다. 8b-3a를 먼저 한다. 8b-3a의 회차 시청 응답은 목록 줄을 서버의 같은 함수로 만들기 때문에, 8b-3b에서 모양이 바뀌면 함께 바뀐다.
+
+**8b-3a 기록 ID 경로와 회차 시청 응답** (계약 표식 `watches-1`)
+
+1. 회차 시청 기록하기를 `POST /trackings/{id}/seasons/{n}/episode-watches`로 옮기고 옛 `/library/{entry_id}/...`를 없앤다. 추가·수정·삭제는 기록 변경 응답(`trackings`, `library`, `entry_id`)에 시청(`watch`, 삭제는 null)을 더해 돌려준다.
+2. 화면은 응답으로 기록·목록 줄·시청 목록을 바꾸고, 활동·타임라인 등은 지금처럼 열려 있을 때만 다시 받는다. `invalidateTrackingQueries`는 설정 화면의 가져오기·초기화처럼 전체가 바뀌는 곳에만 남는다.
+3. 구조 일괄 조회를 `GET /items/structures?ids=`(작품 ID)로 옮긴다. 저장된 스냅샷의 revision이 지금 구조 모양(`STRUCTURE_SHAPE`)이 아니면 쓰지 않고 빈 구조로 준다. 시즌은 상세를 열 때 다시 받은 뒤 보인다.
+4. 상세 화면을 작품 유형·슬러그로 연다(작품 슬러그는 유형별로 유일). `onOpenDetail`은 기록 ID 대신 목록 줄을 받고, `/library/entry/{id}`는 옛 주소로만 남아 슬러그 주소로 바뀐다. 리스트 항목의 `entry_id`는 빼고, 라이브러리에 있는지는 화면이 목록에서 작품 ID로 찾는다.
+5. 부트스트랩에 계약 표식 검사와 목록 줄 응답 스키마를 둔다.
+- 확인: 세브란스에서 회차 시청 추가·삭제 뒤 요청이 하나뿐인지와 응답 크기, TV 시리즈 화면의 시즌 수, 옛 상세 주소·슬러그 주소, 리스트에서 상세 열기, 옛 탭의 부트스트랩 409.
+
+**8b-3b 목록 줄을 기록 모양으로** (계약 표식 `library-1`)
+
+1. 스키마: 기록 공통 모양(`RecordOut`: id, scope, status, progress, score, dates, created_at, updated_at)을 두고 기록 응답은 `notes`를 더하고 목록 줄은 `item`을 더한다. `item`은 작품 요약에 id, slug, classification, release_status, duration_minutes, next_release를 더한 것이다. `LibrarySummaryOut`을 없애고 변경 응답의 `library`도 같은 모양으로 둔다.
+2. 서버: 목록 줄과 기록 응답이 같은 기록 함수를 쓴다(목록은 메모를 읽지 않음). 원본 주소는 `metadata`의 `external_url` 키만 꺼낸다. `next_release`는 지금처럼 진행 중·계획됨 상위 기록이 있는 작품에만 계산하고, 화면도 같은 기록에만 보인다.
+3. 화면 타입: `TrackingRecord`(메모 포함)와 `LibraryRecord`(메모 없음, `item` 포함)가 같은 기록 타입에서 나온다. `LibrarySummary`를 쓰던 26개 파일은 작품 값을 `item.`으로, 날짜를 `dates`로, 시즌을 `scope`로 읽는다. 라이브러리 모델에 작품 ID별 줄을 더하고, `findCatalogEntry`는 `item.source`끼리 비교한다.
+4. 선택자(`librarySelectors`)와 홈·카테고리·TV 시리즈·통계·알림 일정·포스터 카드·404 화면 순서로 옮긴다. 정렬·필터 결과가 바뀌지 않는지 기존 테스트로 확인하고, 모자라면 선택자 테스트를 더한다.
+- 확인: 목록·부트스트랩 크기(약 79KB/10KB 예상)와 시간, 홈·카테고리·TV 시리즈·통계·알림 일정 화면, 빠른 진행·기록 저장 뒤 화면 갱신, E2E 전체.
+
+정한 것:
+- 목록 줄은 작품을 줄마다 중첩한다(`item`). 크기는 gzip 1.5KB 늘지만 모양을 하나로 맞추는 이득이 더 크다.
+- 목록 줄은 메모를 담지 않는다.
+- 다음 회차는 지금과 같은 기록에만 보인다.
