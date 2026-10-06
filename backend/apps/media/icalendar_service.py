@@ -68,7 +68,7 @@ def events_for_range(entries, start: date, end: date, zone: ZoneInfo) -> list[Re
             airs_at__lt=datetime.combine(last_day, time.min, UTC),
         ),
         media_id__in=entries,
-    ).select_related("media")
+    ).select_related("media").defer("media__metadata")
     selected = _deduplicate_release_events(list(candidates))
     return [event for event in selected if start <= (release_day(event) or event.airs_at.astimezone(zone).date()) < end]
 
