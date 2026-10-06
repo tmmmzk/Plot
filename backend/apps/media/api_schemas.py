@@ -56,7 +56,6 @@ class CharacterAlternativeNameOut(Schema):
 
 # Detail responses describe one entity. Its role in the current work is a credit the client already has.
 class CharacterDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["character"]
     ref: EntityRef
     name: str
@@ -65,7 +64,8 @@ class CharacterDetailOut(Schema):
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
+    birth_date: PartialDate | None
+    # The provider's own wording ("17", "17-18", "Teens"), not a number.
     age: str | None
     height: str | None
     blood_type: str | None
@@ -74,16 +74,15 @@ class CharacterDetailOut(Schema):
 
 
 class PersonDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["person"]
     ref: EntityRef
     name: str
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
-    death_date: str | None
-    age: str | None
+    # A person's age depends on the day it is read, so the screen works it out from these.
+    birth_date: PartialDate | None
+    death_date: PartialDate | None
     home_town: str | None
     occupations: list[str]
     external_url: str | None

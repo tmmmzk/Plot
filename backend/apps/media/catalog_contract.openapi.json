@@ -762,13 +762,12 @@
           "birth_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Birth Date"
+            ]
           },
           "blood_type": {
             "anyOf": [
@@ -856,16 +855,11 @@
             ],
             "title": "Native Name"
           },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
           "ref": {
             "$ref": "#/components/schemas/EntityRef"
           }
         },
         "required": [
-          "provider_key",
           "entity_type",
           "ref",
           "name",
@@ -2118,7 +2112,7 @@
       },
       "PartialDate": {
         "additionalProperties": false,
-        "description": "A date known as far as its source tells it: a publication's or a season's and its episodes'.",
+        "description": "A date known as far as its source tells it: a publication's, a season's, or a person's birthday,\nwhich may have no year (ISO `--MM-DD`).",
         "properties": {
           "basis": {
             "default": "reported",
@@ -2135,6 +2129,7 @@
               "year",
               "month",
               "day",
+              "month_day",
               "text"
             ],
             "title": "Precision",
@@ -2403,17 +2398,6 @@
       },
       "PersonDetailOut": {
         "properties": {
-          "age": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Age"
-          },
           "appearances": {
             "items": {
               "$ref": "#/components/schemas/CharacterAppearanceOut"
@@ -2424,24 +2408,22 @@
           "birth_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Birth Date"
+            ]
           },
           "death_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Death Date"
+            ]
           },
           "description": {
             "anyOf": [
@@ -2514,16 +2496,11 @@
             "title": "Occupations",
             "type": "array"
           },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
           "ref": {
             "$ref": "#/components/schemas/EntityRef"
           }
         },
         "required": [
-          "provider_key",
           "entity_type",
           "ref",
           "name",
@@ -2532,7 +2509,6 @@
           "gender",
           "birth_date",
           "death_date",
-          "age",
           "home_town",
           "occupations",
           "external_url",
@@ -4385,7 +4361,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
   },
   "openapi": "3.1.0",
   "paths": {}

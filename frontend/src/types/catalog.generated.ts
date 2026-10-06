@@ -227,8 +227,7 @@ export interface components {
             alternative_names: components["schemas"]["CharacterAlternativeNameOut"][];
             /** Appearances */
             appearances: components["schemas"]["CharacterAppearanceOut"][];
-            /** Birth Date */
-            birth_date: string | null;
+            birth_date: components["schemas"]["PartialDate"] | null;
             /** Blood Type */
             blood_type: string | null;
             /** Description */
@@ -250,8 +249,6 @@ export interface components {
             name: string;
             /** Native Name */
             native_name: string | null;
-            /** Provider Key */
-            provider_key: string;
             ref: components["schemas"]["EntityRef"];
         };
         /** CharacterParticipation */
@@ -625,7 +622,8 @@ export interface components {
         };
         /**
          * PartialDate
-         * @description A date known as far as its source tells it: a publication's or a season's and its episodes'.
+         * @description A date known as far as its source tells it: a publication's, a season's, or a person's birthday,
+         *     which may have no year (ISO `--MM-DD`).
          */
         PartialDate: {
             /**
@@ -638,7 +636,7 @@ export interface components {
              * Precision
              * @enum {string}
              */
-            precision: "year" | "month" | "day" | "text";
+            precision: "year" | "month" | "day" | "month_day" | "text";
             /** Value */
             value: string;
         };
@@ -706,14 +704,10 @@ export interface components {
         };
         /** PersonDetailOut */
         PersonDetailOut: {
-            /** Age */
-            age: string | null;
             /** Appearances */
             appearances: components["schemas"]["CharacterAppearanceOut"][];
-            /** Birth Date */
-            birth_date: string | null;
-            /** Death Date */
-            death_date: string | null;
+            birth_date: components["schemas"]["PartialDate"] | null;
+            death_date: components["schemas"]["PartialDate"] | null;
             /** Description */
             description: string | null;
             /**
@@ -733,8 +727,6 @@ export interface components {
             name: string;
             /** Occupations */
             occupations: string[];
-            /** Provider Key */
-            provider_key: string;
             ref: components["schemas"]["EntityRef"];
         };
         /** PosterImageOut */

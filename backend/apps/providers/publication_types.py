@@ -12,18 +12,21 @@ class PublicationValue(BaseModel):
 
 
 class PartialDate(PublicationValue):
-    """A date known as far as its source tells it: a publication's or a season's and its episodes'."""
+    """A date known as far as its source tells it: a publication's, a season's, or a person's birthday,
+    which may have no year (ISO `--MM-DD`)."""
     value: str = Field(min_length=1, max_length=512)
-    precision: Literal["year", "month", "day", "text"]
+    precision: Literal["year", "month", "day", "month_day", "text"]
     basis: Literal["reported", "scheduled", "legacy"] = "reported"
 
     @model_validator(mode="after")
     def valid_calendar(self):
-        patterns = {"year": r"\d{4}", "month": r"\d{4}-\d{2}", "day": r"\d{4}-\d{2}-\d{2}"}
+        patterns = {"year": r"\d{4}", "month": r"\d{4}-\d{2}", "day": r"\d{4}-\d{2}-\d{2}", "month_day": r"--\d{2}-\d{2}"}
         if self.precision != "text":
             if not re.fullmatch(patterns[self.precision], self.value):
                 raise ValueError("Invalid date precision")
-            date.fromisoformat(self.value + {"year": "-01-01", "month": "-01", "day": ""}[self.precision])
+            # A leap year, so that a birthday on February 29 is a day.
+            date.fromisoformat({"year": f"{self.value}-01-01", "month": f"{self.value}-01", "day": self.value,
+                                "month_day": f"2000{self.value[1:]}"}[self.precision])
         return self
 
 

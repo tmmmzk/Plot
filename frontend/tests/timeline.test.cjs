@@ -37,6 +37,7 @@ function renderTimeline(timeline) {
     '@tanstack/react-query': { useQuery: () => ({ data: timeline, isLoading: false, error: null }) },
     '../../api/activity': { getTimeline() {} },
     '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading' },
+    '../../lib/format': format,
     '../../lib/mediaDefinitions': definitions,
     '../../lib/queryKeys': { queryKeys: { timeline: ['timeline'] } },
     '../tracking/activityText': activityText,

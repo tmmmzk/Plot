@@ -1032,6 +1032,14 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual([call[1] for call in http.calls], ["https://api.themoviedb.org/3/movie/popular", "https://api.themoviedb.org/3/tv/popular"])
         self.assertTrue(all(item.poster_url.startswith("https://image.tmdb.org/t/p/w342/") for item in results))
 
+    def test_anilist_dates_that_name_no_calendar_day_are_left_out(self):
+        from apps.providers.characters import _anilist_date
+        # February 29 is a birthday without a year; a date that never was is no date at all.
+        self.assertEqual(_anilist_date({"year": None, "month": 2, "day": 29}), {"value": "--02-29", "precision": "month_day"})
+        self.assertIsNone(_anilist_date({"year": None, "month": 2, "day": 30}))
+        self.assertIsNone(_anilist_date({"year": 2023, "month": 2, "day": 29}))
+        self.assertEqual(_anilist_date({"year": 1999, "month": None, "day": None}), {"value": "1999", "precision": "year"})
+
     @patch("apps.providers.characters.client")
     def test_anilist_character_detail_parses_height_and_preserves_spoilers(self, client):
         self.provider("anilist", ["anime"])
@@ -1081,7 +1089,9 @@ class ProviderAdapterTests(TestCase):
                 {"text": "Secret B", "spoiler": True},
             ],
         )
-        self.assertEqual(detail["birth_date"], "03-04")
+        # A birthday without its year is a date as far as AniList knows it, not text to parse again.
+        self.assertEqual(detail["birth_date"], {"value": "--03-04", "precision": "month_day"})
+        self.assertNotIn("provider_key", detail)
         self.assertIsNone(detail["blood_type"])
         self.assertNotIn("performer", detail)
         self.assertEqual(detail["appearances"][0]["title"], "Show")
@@ -1123,6 +1133,9 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(detail["ref"]["entity_type"], "person")
         self.assertEqual((detail["description"], detail["gender"], detail["home_town"]), ("Biography", "Female", "Seoul"))
         self.assertIsNone(detail["death_date"])
+        # The age depends on the day it is read, so the screen works it out from the birthday.
+        self.assertEqual(detail["birth_date"], {"value": "1990-01-02", "precision": "day"})
+        self.assertFalse({"age", "provider_key"} & detail.keys())
         for field in ("performer", "episode_count", "role", "height", "alternative_names"):
             self.assertNotIn(field, detail)
         self.assertEqual(detail["appearances"][0]["title"], "Another Show")

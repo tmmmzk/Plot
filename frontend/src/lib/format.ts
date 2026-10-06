@@ -27,9 +27,19 @@ type RecordDates = { started: { date?: string | null; unknown?: boolean } | null
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
   return formatDateRange(started?.date ?? null, finished?.date ?? null, preferences, started?.unknown ?? false, finished?.unknown ?? false);
 }
+// A day without its year, in the order the date format puts them.
+export function formatMonthDay(month: string, day: string, format: UserPreferences["date_format"]) {
+  if (format === "yyyy.mm.dd") return `${month}.${day}`;
+  if (format === "dd/mm/yyyy") return `${day}/${month}`;
+  if (format === "mm/dd/yyyy") return `${month}/${day}`;
+  return `${month}-${day}`;
+}
 export function formatPartialDate(value?: PartialDate | null, preferences?: UserPreferences) {
   if (!value) return "";
-  return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;
+  if (preferences && value.precision === "day") return formatDate(value.value, preferences);
+  // A birthday without its year is held as ISO `--MM-DD`.
+  if (preferences && value.precision === "month_day") return formatMonthDay(value.value.slice(2, 4), value.value.slice(5, 7), preferences.date_format);
+  return value.value;
 }
 export function formatPublicationQuantity(value?: PublicationQuantity | null) {
   if (!value) return "";

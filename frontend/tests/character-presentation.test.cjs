@@ -22,7 +22,7 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1');
+  assert.equal(contract.info.version, 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1');
 });
 
 test('같은 사람의 모든 배역을 묶고 동명이인은 합치지 않는다', () => {
@@ -55,6 +55,7 @@ function component(detail) {
     '../../components/ui': { ActionButton: 'button', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../components/scroll/DragScrollRail': { DragScrollRail: (props) => React.createElement('div', {}, props.heading, props.actions, props.children) },
+    '../../lib/format': loadSource('src/lib/format.ts'),
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000, STABLE_MEDIA_CACHE_TTL_MS: 1000 },
     '../../lib/queryKeys': { queryKeys: { characters: { detail: (...parts) => parts } } },
     './characterPresentation': presentation
@@ -63,19 +64,22 @@ function component(detail) {
 const renderedText = (renderer) => JSON.stringify(renderer.toJSON());
 
 test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보존한다', async () => {
-  const detail = { entity_type: 'character', name: 'Hero', native_name: '勇者', alternative_names: [], description: null, gender: null, birth_date: null, age: null, height: null, blood_type: null, image_url: null, external_url: null, appearances: [] };
+  // A birthday without its year, and an age as the provider words it.
+  const detail = { entity_type: 'character', name: 'Hero', native_name: '勇者', alternative_names: [], description: null, gender: null, birth_date: { value: '--05-03', precision: 'month_day', basis: 'reported' }, age: '17', height: null, blood_type: null, image_url: null, external_url: null, appearances: [] };
   let renderer;
   await act(async () => { renderer = create(React.createElement(component(detail), { credits: fixture.catalog.credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
   assert.match(renderedText(renderer), /Actor One/);
   assert.match(renderedText(renderer), /Actor Two/);
   assert.match(renderedText(renderer), /声優一/);
+  assert.ok(renderedText(renderer).includes('"children":["생일"]},{"type":"dd","props":{},"children":["05-03"]'));
+  assert.match(renderedText(renderer), /17세/);
   assert.equal(renderer.root.findAllByType('a')[0].props.href, 'https://anilist.co/staff/20');
   await act(async () => renderer.unmount());
 });
 
 test('실제 인물 화면은 인물 정보를 한 번만 쓰고 현재 작품의 모든 배역을 정보 행에 합친다', async () => {
-  const detail = { entity_type: 'person', name: 'Same name', image_url: null, description: 'Bio', occupations: ['Acting'], gender: 'Male', age: null, birth_date: null, death_date: null, home_town: null, external_url: null, appearances: [] };
+  const detail = { entity_type: 'person', name: 'Same name', image_url: null, description: 'Bio', occupations: ['Acting'], gender: 'Male', birth_date: { value: '1980-04-02', precision: 'day', basis: 'reported' }, death_date: null, home_town: null, external_url: null, appearances: [] };
   let renderer;
   await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
@@ -83,6 +87,9 @@ test('실제 인물 화면은 인물 정보를 한 번만 쓰고 현재 작품�
   const dialog = textOf(renderer.root.findByType('dl'));
   assert.match(dialog, /^배역\|First \(8화\)\|Second \(8화\)\|분야/);
   assert.match(renderedText(renderer), /남성/);
+  // The age is worked out from the birthday on the day the dialog is read.
+  assert.match(dialog, /생년월일\|1980-04-02/);
+  assert.match(dialog, /나이\|\d+세/);
   assert.doesNotMatch(renderedText(renderer), /성우/);
   await act(async () => renderer.unmount());
 });
@@ -118,4 +125,24 @@ test('캐릭터와 연결되지 않은 성우도 성우 표시 설정을 따른�
   assert.doesNotMatch(renderedText(renderer), /Actor One|Actor Two/);
   assert.match(renderedText(renderer), /Live role/);
   await act(async () => renderer.unmount());
+});
+
+test('나이는 캐릭터는 제공처 표현대로, 인물은 생년월일로 읽는 날 기준으로 센다', () => {
+  const { characterAge, personAge } = presentation;
+  assert.deepEqual(['17', '17-18', 'Teens', '', null].map(characterAge), ['17세', '17-18세', 'Teens', '', '']);
+  const day = (value) => ({ value, precision: 'day', basis: 'reported' });
+  const today = new Date(2026, 9, 7);
+  assert.equal(personAge(day('1980-10-07'), null, today), '46세');
+  assert.equal(personAge(day('1980-10-08'), null, today), '45세');
+  // A death fixes the age; dates without a day tell none.
+  assert.equal(personAge(day('1950-03-01'), day('2020-02-28'), today), '69세');
+  assert.equal(personAge({ value: '1980', precision: 'year', basis: 'reported' }, null, today), '');
+  assert.equal(personAge(null, null, today), '');
+});
+
+test('연도 없는 생일은 날짜 형식에서 연도만 빼고 쓴다', () => {
+  const { formatPartialDate } = loadSource('src/lib/format.ts');
+  const birthday = { value: '--05-03', precision: 'month_day', basis: 'reported' };
+  const formats = { 'yyyy-mm-dd': '05-03', 'yyyy.mm.dd': '05.03', 'dd/mm/yyyy': '03/05', 'mm/dd/yyyy': '05/03' };
+  for (const [date_format, expected] of Object.entries(formats)) assert.equal(formatPartialDate(birthday, { date_format }), expected);
 });
