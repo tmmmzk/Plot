@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from ninja.errors import HttpError
+from plot.test_client import addition_request, seed_request, media_seed
 
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
@@ -20,8 +21,7 @@ from apps.media.credits import migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, needs_detail_enrichment, update_media_from_detail
 from apps.media.models import MediaItem, MediaList, TrackingEntry, TrackingEvent
-from apps.media.titles import migrate_titles
-from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.titles import downgrade_titles, migrate_titles
 from apps.providers.models import ProviderConfig
 from apps.providers.titles import original_title, original_title_source
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
@@ -49,14 +49,25 @@ class TitlePolicyTests(SimpleTestCase):
         before = {"raw": {"author": "Writer"}, "unrelated": {"kept": True}}
         original, metadata, status = migrate_titles("yes24", "book", "Writer", before)
         self.assertEqual((original, status), ("", "preserved"))
-        self.assertEqual(metadata["legacy"]["original_title"], "Writer")
-        self.assertEqual(metadata["display_subtitle"], "Writer")
+        # The old display line is no longer shown; it stays in legacy for a rollback.
+        self.assertEqual(metadata["legacy"], {"original_title": "Writer", "display_subtitle": "Writer"})
+        self.assertNotIn("display_subtitle", metadata)
         self.assertEqual(before, {"raw": {"author": "Writer"}, "unrelated": {"kept": True}})
         metadata, _ = migrate_credits("yes24", "book", metadata)
-        self.assertEqual(metadata["contract_versions"], {"titles": 1, "credits": 1})
+        self.assertEqual(metadata["contract_versions"], {"titles": 2, "credits": 1})
         self.assertEqual(migrate_titles("yes24", "book", original, metadata), (original, metadata, "current"))
         for provider in ("", "manual"):
             self.assertEqual(migrate_titles(provider, "book", "Manual original", {})[0], "Manual original")
+
+    def test_version_one_moves_the_display_line_to_legacy_and_back(self):
+        stored = {"contract_versions": {"titles": 1}, "display_subtitle": "Writer", "raw": {}}
+        original, metadata, status = migrate_titles("yes24", "book", "", stored)
+        self.assertEqual((original, status, metadata["contract_versions"]["titles"]), ("", "converted", 2))
+        self.assertEqual((metadata["legacy"], "display_subtitle" in metadata), ({"display_subtitle": "Writer"}, False))
+        self.assertEqual(downgrade_titles(metadata), stored)
+        # An empty line leaves nothing behind.
+        _, empty, _ = migrate_titles("anilist", "anime", "原題", {"contract_versions": {"titles": 1}, "display_subtitle": ""})
+        self.assertNotIn("legacy", empty)
 
     def test_conflicting_legacy_text_and_invalid_pending_state_are_rejected(self):
         metadata = {"legacy": {"original_title": "First legacy value"}}
@@ -78,46 +89,48 @@ class TitlePersistenceTests(TestCase):
             ProviderConfig.objects.update_or_create(provider_key=key, defaults={"display_name": key, "media_types": media_types, "enabled": True})
 
     def add(self, payload, url="/api/media/library"):
-        return self.client.post(url, data=json.dumps(payload), content_type="application/json")
+        body = seed_request(payload) if url.endswith("/items") else addition_request(payload)
+        return self.client.post(url, data=json.dumps(body), content_type="application/json")
 
     def test_search_detail_and_saved_api_use_the_same_title_policy(self):
         for index, case in enumerate(FIXTURE, start=1):
             with self.subTest(provider=case["provider"], media_type=case["media_type"]):
                 provider, media_type, raw = case["provider"], case["media_type"], case["raw"]
-                search_result = ProviderSearchResult(provider, provider, str(index), media_type, "Title", subtitle=case["subtitle"], raw=raw)
+                search_result = ProviderSearchResult(provider, provider, str(index), media_type, "Title", raw=raw)
                 with patch("apps.media.api_routes.catalog.providers_search.search_enabled_providers", return_value=(ProviderSearchResults([search_result]), [], False)):
                     search = self.client.get("/api/media/search", {"query": "Title", "media_type": media_type})
                 self.assertEqual(search.status_code, 200, search.content)
                 self.assertEqual(search.json()["results"][0]["original_title"], case["original_title"])
+                self.assertNotIn("subtitle", search.json()["results"][0])
                 with patch("apps.providers.search.fetch_provider_detail", return_value=raw):
                     detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": str(index), "media_type": media_type})
                 self.assertEqual(detail.status_code, 200, detail.content)
                 self.assertEqual(detail.json()["original_title"], case["original_title"])
                 # Both request-level title claims and native-looking raw are untrusted.
-                payload = {"provider_key": provider, "provider_id": str(index), "media_type": media_type, "title": "Title", "subtitle": case["subtitle"], "original_title": "Forged", "raw": {**raw, "original_title": "Forged", "original_name": "Forged", "title": {"native": "Forged"}}}
+                payload = {"provider_key": provider, "provider_id": str(index), "media_type": media_type, "title": "Title", "original_title": "Forged", "raw": {**raw, "original_title": "Forged", "original_name": "Forged", "title": {"native": "Forged"}}}
                 with patch("apps.media.library_service.fetch_provider_detail", return_value=raw), patch("apps.media.api_routes.library.fetch_structure", return_value={"groups": []}):
                     response = self.add(payload)
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(response.json()["original_title"], case["original_title"])
+                self.assertEqual(response.json()["item"]["original_title"], case["original_title"])
                 media = MediaItem.objects.get(pk=response.json()["media_id"])
                 self.assertEqual(media.original_title, case["original_title"] or "")
-                self.assertEqual(media.metadata["display_subtitle"], case["subtitle"])
-                self.assertEqual(media.metadata["contract_versions"]["titles"], 1)
+                self.assertNotIn("display_subtitle", media.metadata)
+                self.assertEqual(media.metadata["contract_versions"]["titles"], 2)
 
     def test_failed_add_keeps_the_seed_and_retries_trusted_title_enrichment(self):
-        payload = {"provider_key": "anilist", "provider_id": "20", "media_type": "anime", "title": "Seed", "subtitle": "Display"}
+        payload = {"provider_key": "anilist", "provider_id": "20", "media_type": "anime", "title": "Seed"}
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("offline")):
             response = self.add(payload)
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertIsNone(response.json()["original_title"])
+        self.assertIsNone(response.json()["item"]["original_title"])
         media = MediaItem.objects.get(pk=response.json()["media_id"])
         self.assertTrue(media.metadata["original_title_pending"])
         self.assertEqual((media.title, media.primary_provider_id), ("Seed", "20"))
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"title": {"native": "原題"}}) as fetch:
-            detail, observed = fetch_add_detail(AddLibraryItemIn(**payload))
+            detail, observed = fetch_add_detail(media_seed(**payload))
         fetch.assert_called_once()
         with transaction.atomic():
-            upsert_media_from_add_payload(AddLibraryItemIn(**payload), trusted_detail=detail, observed_updated_at=observed)
+            upsert_media_from_add_payload(media_seed(**payload), trusted_detail=detail, observed_updated_at=observed)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "原題")
         self.assertNotIn("original_title_pending", media.metadata)
@@ -148,7 +161,7 @@ class TitlePersistenceTests(TestCase):
         with self.assertRaises(MediaDetailConflict):
             update_media_from_detail(stale, {"title": {"native": "Old title"}})
         with transaction.atomic():
-            upsert_media_from_add_payload(AddLibraryItemIn(provider_key="anilist", provider_id="22", media_type="anime", title="Title"), trusted_detail={"title": {"native": "Old title"}}, observed_updated_at=stale.updated_at)
+            upsert_media_from_add_payload(media_seed(provider_key="anilist", provider_id="22", media_type="anime", title="Title"), trusted_detail={"title": {"native": "Old title"}}, observed_updated_at=stale.updated_at)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "New title")
 
@@ -161,17 +174,17 @@ class TitlePersistenceTests(TestCase):
         self.assertNotIn("original_title_pending", media.metadata)
         self.assertFalse(needs_detail_enrichment(media))
 
-    def test_lists_keep_display_subtitles_for_catalog_and_library_items(self):
+    def test_list_items_give_titles_without_a_display_line_for_catalog_and_library_items(self):
         media_list = MediaList.objects.create(user=self.user, title="Books")
-        payload = {"provider_key": "yes24", "provider_id": "23", "media_type": "book", "title": "Book", "subtitle": "Writer"}
+        payload = {"provider_key": "yes24", "provider_id": "23", "media_type": "book", "title": "Book"}
         response = self.add(payload, f"/api/media/lists/{media_list.pk}/items")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["items"][0]["subtitle"], "Writer")
+        self.assertNotIn("subtitle", response.json()["items"][0])
         self.assertIsNone(response.json()["items"][0]["original_title"])
-        media = MediaItem.objects.get(pk=response.json()["items"][0]["media_id"])
+        media = MediaItem.objects.get(pk=response.json()["items"][0]["id"])
         TrackingEntry.objects.create(user=self.user, media=media)
         response = self.client.get(f"/api/media/lists/{media_list.pk}")
-        self.assertEqual(response.json()["items"][0]["subtitle"], "Writer")
+        self.assertNotIn("subtitle", response.json()["items"][0])
         self.assertIsNone(response.json()["items"][0]["original_title"])
 
     def test_old_credits_only_browser_contract_is_rejected_before_fetch(self):
@@ -200,8 +213,8 @@ class TitlePersistenceTests(TestCase):
                 import_user_data(self.other, old, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
             restored = MediaItem.objects.get(primary_provider_id=f"restored-{version}")
             self.assertEqual(restored.original_title, "")
-            self.assertEqual(restored.metadata["display_subtitle"], "Writer")
-            self.assertEqual(restored.metadata["legacy"]["original_title"], "Writer")
+            legacy = restored.metadata["legacy"]
+            self.assertEqual((legacy["original_title"], legacy["display_subtitle"]), ("Writer", "Writer"))
         import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "Writer")
@@ -210,12 +223,12 @@ class TitlePersistenceTests(TestCase):
         media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="manual", original_title="Manual original")
         TrackingEntry.objects.create(user=self.user, media=media)
         document = export_user_data(self.user)
-        document["media"][0]["metadata"]["contract_versions"]["titles"] = 2
+        document["media"][0]["metadata"]["contract_versions"]["titles"] = 3
         with self.assertRaises(HttpError):
             validate_backup_document(document)
         self.assertFalse(TrackingEntry.objects.filter(user=self.other).exists())
 
-    def test_current_backup_restores_the_verified_column_without_reinterpreting_raw(self):
+    def test_version_one_backup_restores_the_verified_column_without_reinterpreting_raw(self):
         media = MediaItem.objects.create(title="Anime", media_type="anime", primary_provider="anilist", primary_provider_id="27", original_title="原題", metadata={"contract_versions": {"titles": 1}, "display_subtitle": "Display", "raw": {"title": {"native": None}}})
         TrackingEntry.objects.create(user=self.user, media=media)
         document = export_user_data(self.user)
@@ -224,7 +237,7 @@ class TitlePersistenceTests(TestCase):
         import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
         restored = MediaItem.objects.get(primary_provider_id="restored-27")
         self.assertEqual(restored.original_title, "原題")
-        self.assertEqual(restored.metadata["display_subtitle"], "Display")
+        self.assertEqual((restored.metadata["legacy"]["display_subtitle"], restored.metadata["contract_versions"]["titles"]), ("Display", 2))
 
     def test_backfill_is_dry_by_default_idempotent_and_does_not_edit_timestamps_or_tracking(self):
         media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", primary_provider_id="25", original_title="Writer", metadata={"raw": {"author": "Writer"}, "normalized": {"page_count": 300}})
@@ -269,16 +282,19 @@ class TitlesMigrationTests(TransactionTestCase):
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
+            # Read with the model of that state; later migrations add columns the database lacks yet.
+            CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
             for old, expected in cases:
-                migrated = MediaItem.objects.get(pk=old.pk)
+                migrated = CurrentMedia.objects.get(pk=old.pk)
                 self.assertEqual(migrated.original_title, expected)
                 self.assertEqual(migrated.updated_at, old.updated_at)
-                self.assertEqual(migrated.metadata["display_subtitle"], old.original_title)
-                self.assertEqual(migrated.metadata["contract_versions"], {"credits": 1, "titles": 1})
+                # The migration reads titles with the current code, which keeps the old display line in legacy.
+                self.assertEqual(migrated.metadata.get("legacy", {}).get("display_subtitle", ""), old.original_title)
+                self.assertEqual(migrated.metadata["contract_versions"], {"credits": 1, "titles": 2})
             executor = MigrationExecutor(connection)
             executor.migrate([previous])
             for old, _ in cases:
-                restored = MediaItem.objects.get(pk=old.pk)
+                restored = OldMedia.objects.get(pk=old.pk)
                 self.assertEqual(restored.original_title, old.original_title)
                 self.assertEqual(restored.updated_at, old.updated_at)
         finally:

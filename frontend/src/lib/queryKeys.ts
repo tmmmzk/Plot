@@ -8,7 +8,8 @@ export const queryKeys = {
   preferences: ["preferences"] as const,
   library: {
     all: ["library"] as const,
-    detail: (entryId: number) => ["library", entryId] as const,
+    // Not under "library": the list's refetch must not take the open work with it.
+    item: (mediaId?: number) => mediaId === undefined ? ["media-item"] as const : ["media-item", mediaId] as const,
     trackings: (mediaId?: number) => mediaId === undefined
       ? ["media-trackings"] as const
       : ["media-trackings", mediaId] as const,
@@ -24,9 +25,9 @@ export const queryKeys = {
     structuresForMedia: (mediaId: number) => ["media-structure", mediaId] as const,
     structureBase: (mediaId?: number) => ["media-structure", mediaId, "base"] as const,
     structureGroup: (mediaId: number | undefined, group: string) => ["media-structure", mediaId, "group", group] as const,
-    structures: (entryIds?: number[]) => entryIds === undefined
+    structures: (mediaIds?: number[]) => mediaIds === undefined
       ? ["media-structures"] as const
-      : ["media-structures", entryIds] as const
+      : ["media-structures", mediaIds] as const
   },
   lists: {
     all: ["mediaLists"] as const,

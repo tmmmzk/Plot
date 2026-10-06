@@ -3,13 +3,13 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 
-import { getRecordSectionLabel, sortTrackingEntries } from "../../lib/librarySelectors";
-import { getGenreLabels, getStatusLabel, relatedToSearchResult } from "../../lib/mediaDefinitions";
+import { getRecordSectionLabel } from "../../lib/librarySelectors";
+import { getStatusLabel, summaryToSearchResult } from "../../lib/mediaDefinitions";
 import { hasGameTimeToBeat, GameTimeToBeatSection, HeroScoreSummary, MediaHero, SynopsisDialog } from "./MediaOverview";
 import { TrackingEditDialog } from "../tracking/TrackingDialogs";
 import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
-import type { LibraryItem } from "../../types/library";
-import type { LinkedMedia, SearchResult } from "../../types/media";
+import type { TrackingChange, TrackingRecord } from "../../types/library";
+import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -22,16 +22,17 @@ import { createLibraryDetailModel } from "./detailModels";
 import { useLibraryDetailData } from "./useDetailData";
 
 export function DetailScreen({
-  entryId,
   initialSeason,
-  onEntryChanged,
+  mediaId,
   onOpenCatalog,
+  onRemoved,
   onSeasonChanged,
   preferences
 }: {
-  entryId: number;
   initialSeason?: string;
-  onEntryChanged: (nextEntry: LibraryItem | null) => void;
+  mediaId: number;
+  // The last series record of the work was deleted, so it left the library.
+  onRemoved: () => void;
   onOpenCatalog: (result: SearchResult) => void;
   onSeasonChanged: (season?: string, preserveScroll?: boolean) => void;
   preferences: UserPreferences;
@@ -39,13 +40,12 @@ export function DetailScreen({
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
-  const [editingEntry, setEditingEntry] = useState<LibraryItem | null>(null);
+  const [editingEntry, setEditingEntry] = useState<TrackingRecord | null>(null);
   const [editingFocus, setEditingFocus] = useState<"score" | null>(null);
   const [creatingRecord, setCreatingRecord] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
-  const openRelated = (related: LinkedMedia, provider: string) =>
-    onOpenCatalog(relatedToSearchResult(related, provider));
-  const openTrackingEditor = (entry: LibraryItem, focus: "score" | null = null) => {
+  const openRelated = (work: ItemSummary) => onOpenCatalog(summaryToSearchResult(work));
+  const openTrackingEditor = (entry: TrackingRecord, focus: "score" | null = null) => {
     setEditingFocus(focus);
     setEditingEntry(entry);
   };
@@ -63,18 +63,18 @@ export function DetailScreen({
     selectedGroup: effectiveGroup,
     structure,
     trackingsQuery
-  } = useLibraryDetailData(entryId, initialSeason, activityOpen);
+  } = useLibraryDetailData(mediaId, initialSeason, activityOpen);
 
   useEffect(() => {
     setActivityOpen(false);
-  }, [entryId, initialSeason]);
+  }, [mediaId, initialSeason]);
 
   const item = itemQuery.data;
   const requestedSeasonNumber =
     initialSeason !== undefined && /^\d+$/.test(initialSeason) ? Number(initialSeason) : null;
   const isSeasonDetail = item?.media_type === "tv" && requestedSeasonNumber !== null;
 
-  if (itemQuery.isLoading) {
+  if (itemQuery.isLoading || trackingsQuery.isLoading) {
     return <DetailSkeleton />;
   }
 
@@ -103,7 +103,6 @@ export function DetailScreen({
     }
     return <DetailSkeleton />;
   }
-  if (isSeasonDetail && trackingsQuery.isLoading) return <DetailSkeleton />;
   if (isSeasonDetail && requestedStructure.data?.selected_group !== effectiveGroup) {
     return (
       <section className="pageScreen">
@@ -121,26 +120,24 @@ export function DetailScreen({
     events: eventsQuery.data ?? [],
     initialSeason,
     item,
-    structure,
-    trackings: trackingsQuery.data ?? []
+    records: trackingsQuery.data ?? [],
+    structure
   });
   const {
     credits,
     displayItem: seasonMetadata,
     isGame,
+    facts,
     latest,
     seasonMetadataLoading,
+    seriesRecord,
     seasonOptions: tvSeasonOptions,
     visibleEvents,
     visibleRecords
   } = model;
   const hasTimeToBeat = item.media_type === "game" && hasGameTimeToBeat(item.catalog.game);
-  const handleDeleted = (deletedIds: number[]) => {
-    if (!deletedIds.includes(entryId)) return;
-    const remaining = sortTrackingEntries(
-      (trackingsQuery.data ?? []).filter((entry) => entry.season_number === null && !deletedIds.includes(entry.id))
-    );
-    onEntryChanged(remaining[0] ?? null);
+  const handleDeleted = (change: TrackingChange) => {
+    if (!change.trackings.some((record) => record.scope.season_number === null)) onRemoved();
   };
   return (
     <section className="detailScreen">
@@ -154,7 +151,7 @@ export function DetailScreen({
               </ActionButton>
             )}
             {latest ? (
-              <StatusControls entry={latest} onEdit={() => openTrackingEditor(latest)} />
+              <StatusControls mediaType={item.media_type} record={latest} onEdit={() => openTrackingEditor(latest)} />
             ) : (
               isSeasonDetail && (
                 <ActionButton onClick={() => setCreatingRecord(true)} type="button">
@@ -181,7 +178,7 @@ export function DetailScreen({
                 <FontAwesomeIcon icon={faImages} />
               </IconButton>
             )}
-            {item.supports_details && (
+            {item.source.supports_refresh && (
               <IconButton
                 className="metadataRefreshButton"
                 label="작품 정보 새로 고침"
@@ -195,12 +192,12 @@ export function DetailScreen({
             )}
           </>
         }
-        artworkPointColor={isSeasonDetail ? undefined : item.artwork_point_color}
-        backdrop={{ url: seasonMetadata.backdrop_url, focusX: seasonMetadata.backdrop_focus_x, focusY: seasonMetadata.backdrop_focus_y }}
+        artworkPointColor={isSeasonDetail ? undefined : item.images.point_color}
+        backdrop={{ url: item.images.backdrop.url, focusX: item.images.backdrop.focus.x, focusY: item.images.backdrop.focus.y }}
         description={seasonMetadata.catalog.overview?.description ?? ""}
-        genres={getGenreLabels(item.provider, seasonMetadata.catalog.overview?.genres)}
+        genres={seasonMetadata.catalog.overview?.genres ?? []}
         originalTitle={item.original_title}
-        posterUrl={seasonMetadata.poster_url}
+        posterUrl={seasonMetadata.images.poster.url}
         scoreSummary={
           <HeroScoreSummary
             item={seasonMetadata}
@@ -232,7 +229,7 @@ export function DetailScreen({
           {!!(credits.character_participations.items.length || credits.performances.items.length) && (
             <CharacterSection
               credits={credits}
-              mediaProviderId={item.provider_id}
+              mediaProviderId={item.source.id}
               mediaType={item.media_type}
               onOpenRelated={openRelated}
               preferences={preferences}
@@ -241,9 +238,9 @@ export function DetailScreen({
         </div>
 
         <LibraryDetailAside
+          facts={facts}
           item={item}
           loading={seasonMetadataLoading}
-          metadata={seasonMetadata}
           preferences={preferences}
         />
       </div>
@@ -257,6 +254,7 @@ export function DetailScreen({
         seasonNumber={requestedSeasonNumber}
         seasonTrackings={trackingsQuery.data ?? []}
         selectedGroup={effectiveGroup}
+        seriesRecordId={seriesRecord?.id ?? null}
         structure={structure}
         onOpenRelated={openRelated}
         onOpenSeason={onSeasonChanged}
@@ -281,15 +279,16 @@ export function DetailScreen({
       <DialogPresence>{artworkOpen && <MediaArtworkDialog item={item} onClose={() => setArtworkOpen(false)} />}</DialogPresence>
       <DialogPresence>{addingToList && (
         <AddToListDialog
-          target={{ kind: "library", mediaId: item.media_id }}
+          target={{ kind: "library", mediaId: item.id }}
           onClose={() => setAddingToList(false)}
         />
       )}</DialogPresence>
       <DialogPresence>{editingEntry && (
         <TrackingEditDialog
-          entry={editingEntry}
           initialFocus={editingFocus}
+          item={item}
           preferences={preferences}
+          record={editingEntry}
           onClose={closeTrackingEditor}
           onDeleted={handleDeleted}
         />
@@ -297,24 +296,26 @@ export function DetailScreen({
       <DialogPresence>{creatingRecord && (
         <TrackingEditDialog
           createNew
-          entry={latest ?? seasonMetadata}
-          parentEntryId={isSeasonDetail ? item.id : undefined}
+          initialTotal={isSeasonDetail ? facts.total : null}
+          item={item}
+          parentEntryId={seriesRecord?.id}
           preferences={preferences}
+          record={latest}
+          seasonNumber={isSeasonDetail ? requestedSeasonNumber : null}
           seasonOptions={tvSeasonOptions}
           onClose={() => setCreatingRecord(false)}
           onDeleted={handleDeleted}
-          onSaved={isSeasonDetail || item.media_type === "tv" ? undefined : onEntryChanged}
         />
       )}</DialogPresence>
     </section>
   );
 }
 
-function StatusControls({ entry, onEdit }: { entry: LibraryItem; onEdit: () => void }) {
-  const label = `최근 ${getRecordSectionLabel(entry.media_type)} 수정`;
+function StatusControls({ mediaType, onEdit, record }: { mediaType: string; onEdit: () => void; record: TrackingRecord }) {
+  const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
-    <button aria-label={label} className={`heroStatus status-${entry.status}`} onClick={onEdit} type="button">
-      {getStatusLabel(entry.status)}
+    <button aria-label={label} className={`heroStatus status-${record.status}`} onClick={onEdit} type="button">
+      {getStatusLabel(record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
     </button>
   );

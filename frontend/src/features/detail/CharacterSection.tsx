@@ -8,9 +8,9 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import { CLIENT_CACHE_TTL_MS, STABLE_MEDIA_CACHE_TTL_MS } from "../../lib/cache";
+import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, LinkedMedia, PerformanceCredit, PersonDetail } from "../../types/media";
+import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, ItemSummary, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
@@ -25,7 +25,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
   credits: CatalogCredits;
   mediaProviderId: string;
   mediaType: string;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
   const [selected, setSelected] = useState<CreditCard | null>(null);
@@ -59,7 +59,7 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
 function CharacterDetailDialog({ card, onClose, onOpenRelated, preferences }: {
   card: CreditCard;
   onClose: () => void;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
   const ref = card.entity.ref;
@@ -68,7 +68,7 @@ function CharacterDetailDialog({ card, onClose, onOpenRelated, preferences }: {
     queryFn: ({ signal }) => getCharacterDetail(card.entity, signal),
     enabled: supportsCreditDetail(card.entity),
     staleTime: CLIENT_CACHE_TTL_MS,
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    gcTime: MEDIA_GC_TIME_MS
   });
   const detail = detailQuery.data;
   const labels = characterSectionLabels(card.kind);
@@ -91,7 +91,7 @@ function CharacterDetailContent({
   fallback: CreditEntity;
   performances: PerformanceCredit[];
   participationRole?: string;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
   if (detail.entity_type === "person") {
@@ -112,7 +112,7 @@ function CharacterProfileContent({
   fallback: CreditEntity;
   performances: PerformanceCredit[];
   participationRole?: string;
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
   const characterFacts = [
@@ -186,9 +186,9 @@ function CharacterProfileContent({
             {detail.appearances.map((appearance) => (
               <AppearanceCard
                 appearance={appearance}
-                key={`${appearance.media_type}:${appearance.provider_id}`}
+                key={`${appearance.media_type}:${appearance.source.id}`}
                 openExternally={preferences.related_link_behavior === "external"}
-                onOpen={() => onOpenRelated(appearanceToLinkedMedia(appearance), detail.provider_key)}
+                onOpen={() => onOpenRelated(appearance)}
               />
             ))}
           </div>
@@ -215,7 +215,7 @@ function CastDetailContent({
   detail: PersonDetail;
   fallback: CreditEntity;
   performances: PerformanceCredit[];
-  onOpenRelated: (related: LinkedMedia, provider: string) => void;
+  onOpenRelated: (work: ItemSummary) => void;
   preferences: UserPreferences;
 }) {
   const facts = [
@@ -261,9 +261,9 @@ function CastDetailContent({
             {detail.appearances.map((appearance) => (
               <AppearanceCard
                 appearance={appearance}
-                key={`${appearance.media_type}:${appearance.provider_id}`}
+                key={`${appearance.media_type}:${appearance.source.id}`}
                 openExternally={preferences.related_link_behavior === "external"}
-                onOpen={() => onOpenRelated(appearanceToLinkedMedia(appearance), detail.provider_key)}
+                onOpen={() => onOpenRelated(appearance)}
               />
             ))}
           </div>
@@ -296,32 +296,19 @@ function AppearanceCard({
   const content = (
     <>
       <span className="characterAppearanceImage">
-        {appearance.image_url ? <img alt="" loading="lazy" src={appearance.image_url} /> : appearance.title.slice(0, 1)}
+        {appearance.images.poster.url ? <img alt="" loading="lazy" src={appearance.images.poster.url} /> : appearance.title.slice(0, 1)}
       </span>
       <span>
         <OverflowText as="strong" focusParent tooltip={appearance.title}>{appearance.title}</OverflowText>
         <OverflowText as="em" tooltip={metadata}>{metadata}</OverflowText>
       </span>
-      {openExternally && appearance.external_url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
+      {openExternally && appearance.source.url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
     </>
   );
-  if (openExternally && appearance.external_url) {
-    return <a href={appearance.external_url} rel="noreferrer" target="_blank">{content}</a>;
+  if (openExternally && appearance.source.url) {
+    return <a href={appearance.source.url} rel="noreferrer" target="_blank">{content}</a>;
   }
   return <button onClick={onOpen} type="button">{content}</button>;
-}
-
-function appearanceToLinkedMedia(appearance: CharacterAppearance): LinkedMedia {
-  return {
-    id: appearance.provider_id,
-    title: appearance.title,
-    subtitle: appearance.subtitle,
-    original_title: appearance.original_title ?? null,
-    media_type: appearance.media_type,
-    poster_url: appearance.image_url,
-    external_url: appearance.external_url,
-    release_year: appearance.release_year
-  };
 }
 
 function CharacterDescription({ description }: { description: string }) {

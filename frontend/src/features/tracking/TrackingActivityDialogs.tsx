@@ -1,13 +1,13 @@
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { applyEpisodeWatchChange } from "../../lib/trackingCache";
+import { sortEpisodeWatches } from "../../lib/librarySelectors";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faPlus, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createEpisodeWatch, deleteEpisodeWatch, deleteTrackingEvent } from "../../api/library";
-import { dateTime } from "../../lib/format";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
-import type { EpisodeWatch, LibraryItem, StructureItem, TrackingEvent } from "../../types/library";
+import type { EpisodeWatch, MediaItem, StructureItem, TrackingEvent } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
@@ -18,7 +18,6 @@ export function EpisodeWatchDialog({
   episode,
   error,
   loading,
-  mediaId,
   onClose,
   onDeleted,
   onSaved,
@@ -30,10 +29,9 @@ export function EpisodeWatchDialog({
   episode: StructureItem;
   error?: string;
   loading: boolean;
-  mediaId: number;
   onClose: () => void;
-  onDeleted: (watchId: number) => void;
-  onSaved: (watch: EpisodeWatch) => void;
+  onDeleted: () => void;
+  onSaved: () => void;
   preferences: UserPreferences;
   seasonNumber: number;
   watches: EpisodeWatch[];
@@ -41,27 +39,24 @@ export function EpisodeWatchDialog({
   const queryClient = useQueryClient();
   const [watchedAt, setWatchedAt] = useState(() => dateTimeLocalValue(new Date()));
   const [deletingWatch, setDeletingWatch] = useState<EpisodeWatch | null>(null);
-  const refreshTracking = () => {
-    void invalidateTrackingQueries(queryClient, mediaId);
-  };
   const createMutation = useMutation({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
-    onSuccess: (watch) => {
-      onSaved(watch);
+    onSuccess: (change) => {
+      void applyEpisodeWatchChange(queryClient, change);
+      onSaved();
       setWatchedAt(dateTimeLocalValue(new Date()));
-      refreshTracking();
     }
   });
   const deleteMutation = useMutation({
     mutationFn: (watchId: number) => deleteEpisodeWatch(watchId),
-    onSuccess: (_, watchId) => {
-      onDeleted(watchId);
-      refreshTracking();
+    onSuccess: (change) => {
+      void applyEpisodeWatchChange(queryClient, change);
+      onDeleted();
       setDeletingWatch(null);
     }
   });
   const mutationError = createMutation.error?.message;
-  const sortedWatches = [...watches].sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
+  const sortedWatches = sortEpisodeWatches(watches);
   const cancelDelete = () => {
     if (deleteMutation.isPending) return;
     deleteMutation.reset();
@@ -204,10 +199,6 @@ function dateTimeLocalValue(date: Date) {
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
 }
 
-export function episodeWatchTimestamp(watch: EpisodeWatch) {
-  return watch.watched_at_unknown || !watch.watched_at ? Number.NEGATIVE_INFINITY : dateTime(watch.watched_at);
-}
-
 export function formatEpisodeWatchTime(watch: EpisodeWatch, preferences: UserPreferences) {
   return watch.watched_at_unknown || !watch.watched_at ? "날짜 미상" : formatActivityTime(watch.watched_at, preferences);
 }
@@ -223,7 +214,7 @@ export function ActivityHistoryDialog({
 }: {
   error?: string;
   events: TrackingEvent[];
-  item: LibraryItem;
+  item: Pick<MediaItem, "id" | "media_type" | "progress_unit">;
   loading: boolean;
   preferences: UserPreferences;
   onClose: () => void;
@@ -233,7 +224,7 @@ export function ActivityHistoryDialog({
   const deleteMutation = useMutation({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
-      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.media_id), (current) => current?.filter((event) => event.id !== eventId));
+      queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);

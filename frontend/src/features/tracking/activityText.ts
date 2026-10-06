@@ -1,11 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { getProgressUnit } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
-import type { LibrarySummary, TrackingEvent } from "../../types/library";
+import type { TrackingEvent } from "../../types/library";
+import type { ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
 type ActivityEvent = Pick<TrackingEvent, "kind" | "payload">;
-type ActivityItem = Pick<LibrarySummary, "media_type" | "progress_unit">;
+type ActivityItem = { media_type: string; progress_unit?: ProgressUnit };
 
 export function activityEventText(event: ActivityEvent, item: ActivityItem) {
   const from = event.payload.from;

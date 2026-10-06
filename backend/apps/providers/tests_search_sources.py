@@ -69,7 +69,7 @@ class SearchSourceTests(TestCase):
         self.save_sources({"anime": ["tmdb"]})
         response = self.client.get("/api/media/search", {"query": "test", "media_type": "anime"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([(item["provider_id"], item["media_type"]) for item in response.json()["results"]], [("1", "movie")])
+        self.assertEqual([(item["source"]["id"], item["media_type"]) for item in response.json()["results"]], [("1", "movie")])
         self.assertEqual(search.call_args.args[2], ["movie", "tv"])
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
@@ -105,7 +105,7 @@ class SearchSourceTests(TestCase):
                 response = self.client.get("/api/media/search", {"query": "Comic", **params})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(
-                    [(item["provider_id"], item["media_type"]) for item in response.json()["results"]],
+                    [(item["source"]["id"], item["media_type"]) for item in response.json()["results"]],
                     [("123", "book")],
                 )
                 search.assert_called_once()

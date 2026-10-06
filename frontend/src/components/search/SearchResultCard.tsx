@@ -31,8 +31,8 @@ export function SearchResultCard({
         onClick={onOpen}
         type="button"
       >
-        {result.poster_url
-          ? <img alt="" loading="lazy" src={result.poster_url} />
+        {result.images.poster.url
+          ? <img alt="" loading="lazy" src={result.images.poster.url} />
           : <span>{getMediaTypeLabel(result.media_type)}</span>}
         {posterOverlay}
       </button>

@@ -7,10 +7,11 @@ import { searchMedia } from "../../api/catalog";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { findCatalogEntry } from "../../lib/librarySelectors";
+import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaType, SearchResult, SearchResponse } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
@@ -32,9 +33,9 @@ export function SearchScreen({
   page?: number;
   onPageChange: (page: number) => void;
   mediaType: MediaType | "";
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);
@@ -44,7 +45,7 @@ export function SearchScreen({
   const searchQuery = useQuery({
     queryKey: queryKeys.search.numbered(query, mediaType, preferences.search_sources, page),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(query, mediaType, signal, page).then((data) => ({
-      ...data, results: data.results.map((result) => result.classification_basis === "unknown" && mediaType
+      ...data, results: data.results.map((result) => result.classification?.basis === "unknown" && mediaType
         ? { ...result, context_category: mediaType } : result)
     })),
     enabled: !!query,
@@ -54,14 +55,14 @@ export function SearchScreen({
 
   const seen = new Set<string>();
   const results = (searchQuery.data?.results ?? []).filter((result) => {
-    const key = `${result.provider_key}:${result.media_type}:${result.provider_id}`;
+    const key = workKey(result);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
   const problems = searchQuery.data?.problems ?? [];
   const hasNextPage = searchQuery.data?.pagination.has_next ?? false;
-  const hasMixedProviders = new Set(results.map((result) => result.provider_key)).size > 1;
+  const hasMixedProviders = new Set(results.map((result) => result.source.provider)).size > 1;
   const scopeLabel = mediaType ? getMediaTypeLabel(mediaType) : "전체";
 
   return (
@@ -79,9 +80,7 @@ export function SearchScreen({
         <div className="searchGrid">
           {results.map((result) => {
             const summary = getSearchResultSummary(result, mediaType, hasMixedProviders);
-            const existing = library.find(
-              (item) => item.provider === result.provider_key && item.provider_id === result.provider_id && item.media_type === result.media_type
-            );
+            const existing = findCatalogEntry(result, library);
             const openResult = () => existing ? onOpenDetail(existing.id, existing) : onOpenCatalog(result);
             return (
               <SearchResultCard
@@ -102,11 +101,11 @@ export function SearchScreen({
                     {existing ? "열기" : "추가"}
                   </ActionButton>
                 )}
-                key={`${result.provider_key}:${result.provider_id}:${result.media_type}`}
+                key={workKey(result)}
                 onOpen={openResult}
                 result={result}
                 summary={summary}
-                summaryTitle={hasMixedProviders ? summary : [summary, result.provider_name].filter(Boolean).join(" · ")}
+                summaryTitle={hasMixedProviders ? summary : [summary, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
               />
             );
           })}

@@ -6,12 +6,14 @@ import { PosterCardTitle } from "../../components/poster/PosterCards";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
+import type { ItemSummary } from "../../types/media";
 
 type SharedList = {
   title: string;
   description: string;
   shared_by: string;
-  items: { title: string; year: number | null; media_type: string; classification: LibraryClassification; poster_url: string }[];
+  // The work summary without its source: the shared page opens no works.
+  items: Array<Pick<ItemSummary, "title" | "media_type" | "release_year" | "images"> & { classification: LibraryClassification }>;
 };
 
 export default function SharedListScreen({ token }: { token: string }) {
@@ -51,10 +53,10 @@ export default function SharedListScreen({ token }: { token: string }) {
       {!!query.data.items.length && <div className="posterGrid" role="list">
         {query.data.items.map((item, index) => <article className="posterCardSlot" key={index} role="listitem">
           <div className="posterCard sharedListPoster">
-            <span className="posterArtwork">{item.poster_url ? <img alt="" loading="lazy" src={item.poster_url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.classification.effective)}</span>}</span>
+            <span className="posterArtwork">{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.classification.effective)}</span>}</span>
             <PosterCardTitle title={item.title} />
           </div>
-          <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
+          <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</OverflowText></div>
         </article>)}
       </div>}
     </>}

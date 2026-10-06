@@ -31,7 +31,9 @@ def catalog_openapi() -> dict:
         visit(schemas[name])
 
     for root in ("CatalogOut", "CharacterDetailOut", "PersonDetailOut", "SearchResultOut", "CatalogDetailOut", "StructureItemOut",
-                 "LibraryItemOut", "LibrarySummaryOut", "MediaListItemOut", "MediaStructureOut", "TimelineRecordOut", "AddLibraryItemIn", "TrackingEntryCreateIn", "TrackingEntryPatchIn"):
+                 "MediaItemOut", "TrackingRecordOut", "TrackingChangeOut", "EpisodeWatchChangeOut", "ItemChangeOut", "AddLibraryOut", "LibraryRecordOut",
+                 "MediaListItemOut", "MediaStructureOut", "TimelineRecordOut", "MediaSeedIn", "AddLibraryItemIn", "TrackingCreateIn",
+                 "TrackingPatchIn", "ItemPatchIn"):
         include(root)
     return {"openapi": schema["openapi"], "info": {"title": "Plot catalog contract", "version": CATALOG_CONTRACT}, "paths": {}, "components": {"schemas": selected}}
 

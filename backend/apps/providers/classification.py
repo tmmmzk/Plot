@@ -37,6 +37,11 @@ def classify(provider, native_type, raw):
     return {"library_category": category, "classification_basis": basis}
 
 
+def classification_out(classified: dict) -> dict:
+    """A classification as search and catalog responses give it."""
+    return {"automatic": classified["library_category"], "basis": classified["classification_basis"]}
+
+
 def page_count(value):
     """Only parse a single explicit page count, never compound bibliographic extents."""
     if isinstance(value, bool):

@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 
 import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, PageHeading } from "../../components/ui";
 
@@ -28,7 +28,7 @@ const statsStatusColors: Record<TrackingStatus, string> = {
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
 const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
 
-export function StatsScreen({ library, preferences, trackingEntries }: { library: LibrarySummary[]; preferences: UserPreferences; trackingEntries: LibrarySummary[] }) {
+export function StatsScreen({ library, preferences, trackingEntries }: { library: LibraryRecord[]; preferences: UserPreferences; trackingEntries: LibraryRecord[] }) {
   const recordedMinutes = useMemo(() => trackingEntries.reduce((sum, item) => sum + recordedMinutesForEntry(item), 0), [trackingEntries]);
   const { mediaRatio, progressRatio, mediaStatus, scoreDistribution } = useMemo(() => {
     const mediaCounts = new Map<string, number>();
@@ -37,7 +37,7 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
     const scoreCounts = new Map<string, number>();
     const increment = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (const item of library) {
-      const category = item.classification.effective;
+      const category = item.item.classification.effective;
       increment(mediaCounts, category);
       increment(statusCounts, item.status);
       increment(mediaStatusCounts, `${category}:${item.status}`);
@@ -82,11 +82,12 @@ export function StatsScreen({ library, preferences, trackingEntries }: { library
   );
 }
 
-function recordedMinutesForEntry(item: LibrarySummary) {
-  const progress = Number.isFinite(item.progress) ? Math.max(item.progress, 0) : 0;
-  if (item.progress_unit === "hour") return progress * 60;
-  if (item.progress_unit === "item" || item.progress_unit === "episode") {
-    return progress * Math.max(item.duration_minutes ?? 0, 0);
+function recordedMinutesForEntry(row: LibraryRecord) {
+  const { value, unit } = row.progress;
+  const progress = Number.isFinite(value) ? Math.max(value, 0) : 0;
+  if (unit === "hour") return progress * 60;
+  if (unit === "item" || unit === "episode") {
+    return progress * Math.max(row.item.duration_minutes ?? 0, 0);
   }
   return 0;
 }

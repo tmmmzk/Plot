@@ -16,7 +16,7 @@ from apps.providers.adapters.open_library import fetch_open_library_detail
 from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb
 from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
 from apps.providers.cache import invalidate_search_cache, search_cache_namespace
-from apps.providers.contributors import is_creative
+from apps.providers.contributors import is_creative, response_contributors
 from apps.providers.credentials import missing_required_credentials
 from apps.providers.parsing import normalize_search_query
 from apps.providers.search import popular_tmdb_cached, search_provider_cached
@@ -499,8 +499,8 @@ class ProviderCachePolicyTests(SimpleTestCase):
         structure = {
             "groups": [{"id": "1", "item_count": 2}],
             "items": [
-                {"release_date": "2020-01-01"},
-                {"release_date": "2020-01-08"},
+                {"released_at": {"value": "2020-01-01", "precision": "day", "basis": "reported"}},
+                {"released_at": {"value": "2020-01-08", "precision": "day", "basis": "reported"}},
             ],
         }
         ttl = structure_cache_ttl(
@@ -1171,7 +1171,7 @@ class ProviderAdapterTests(TestCase):
         )
         result = search_anilist(provider, "title", ["anime"]).results[0]
         self.assertEqual(result.title, "English Title")
-        self.assertEqual(result.subtitle, "Native Title")
+        self.assertEqual(result.original_title, "Native Title")
 
     @patch("apps.providers.http_client.client")
     def test_anilist_reports_upstream_outage_message(self, client):
@@ -1214,7 +1214,6 @@ class ProviderAdapterTests(TestCase):
         )
         result = search_national_library_korea(provider, "Book").results[0]
         self.assertEqual(result.title, "Book")
-        self.assertEqual(result.subtitle, "Writer")
         self.assertEqual(result.total, 312)
         self.assertEqual(result.year, 2024)
         self.assertEqual(client.return_value.calls[0][2]["params"]["cert_key"], "key")
@@ -1225,8 +1224,9 @@ class ProviderAdapterTests(TestCase):
         raw = {"TITLE": "체인소 맨", "AUTHOR": "저자: Tatsuki Fujimoto ;역자: 김시내"}
         client.return_value = StubClient({"docs": [raw]})
         result = search_national_library_korea(provider, "체인소맨").results[0]
-        self.assertEqual(result.subtitle, "Tatsuki Fujimoto")
         self.assertEqual(result.raw, raw)
+        people = response_contributors("national-library-korea", "book", result.raw)["people"]["items"]
+        self.assertEqual([(item["person"]["name"], item["roles"]) for item in people], [("Tatsuki Fujimoto", ["author"]), ("김시내", ["translator"])])
 
     @patch("apps.providers.http_client.client")
     def test_yes24_search_requests_and_maps_extended_book_data(self, client):
@@ -1255,7 +1255,6 @@ class ProviderAdapterTests(TestCase):
         result = search_yes24_books(provider, "Book").results[0]
 
         self.assertEqual(result.provider_id, "12345678")
-        self.assertEqual(result.subtitle, "Writer")
         self.assertEqual(result.year, 2024)
         self.assertEqual(result.total, 584)
         self.assertEqual(result.raw["contentDetail"]["bookSummary"], "Synopsis")
@@ -1458,13 +1457,15 @@ class ProviderAdapterTests(TestCase):
         structure = fetch_tmdb_structure(provider, "7", "tv")
         self.assertEqual(structure["selected_group"], "1")
         self.assertEqual(structure["items"][0]["title"], "Pilot")
-        self.assertEqual(structure["items"][0]["subtitle"], "S01E01")
+        self.assertEqual((structure["items"][0]["season_number"], structure["items"][0]["number"]), (1, 1))
         selected = next(group for group in structure["groups"] if group["id"] == "1")
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
-        self.assertEqual(selected["average_score"], 8.4)
+        self.assertEqual(selected["rating"], {"value": 8.4, "scale": 10})
         self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
-        self.assertEqual(selected["media_status"], "RELEASING")
+        # One of two episodes has aired.
+        self.assertEqual((selected["status"], selected["ended_at"]), ("ongoing", None))
+        self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})
 
     @patch("apps.providers.structure.client")
     def test_anilist_structure_returns_relations_without_synthetic_episodes(self, client):
@@ -1548,7 +1549,7 @@ class ProviderAdapterTests(TestCase):
         structure = fetch_open_library_structure(provider, "/works/OL1W")
         self.assertEqual(structure["kind"], "editions")
         self.assertEqual(structure["items"][0]["id"], "/books/OL2M")
-        self.assertIn("240페이지", structure["items"][0]["subtitle"])
+        self.assertEqual((structure["items"][0]["publishers"], structure["items"][0]["pages"]), (["Press"], 240))
 
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")
@@ -1564,7 +1565,7 @@ class ProviderAdapterTests(TestCase):
             ],
         )
         structure = fetch_igdb_structure(provider, "9")
-        relations = {item["id"]: item["relation"] for item in structure["related"]}
+        relations = {item["source"]["id"]: item["relation"] for item in structure["related"]}
         self.assertEqual(relations, {"10": "SERIES", "11": "VERSION"})
 
 

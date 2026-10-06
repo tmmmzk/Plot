@@ -37,14 +37,12 @@ def _igdb_headers(provider: ProviderConfig) -> dict[str, str]:
 def _igdb_result(provider: ProviderConfig, item: dict[str, Any]) -> ProviderSearchResult:
     cover = item.get("cover") or {}
     image_id = cover.get("image_id")
-    platforms = ", ".join(platform.get("name", "") for platform in item.get("platforms", [])[:3])
     return ProviderSearchResult(
         provider_key=provider.provider_key,
         provider_name=provider.display_name,
         provider_id=str(item.get("id")),
         media_type="game",
         title=item.get("name") or "Untitled",
-        subtitle=platforms,
         year=parsing.year_from_timestamp(item.get("first_release_date")),
         poster_url=f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else "",
         external_url=item.get("url") or "",

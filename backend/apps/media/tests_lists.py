@@ -73,8 +73,8 @@ class MediaListApiTests(TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         payload = second.json()
-        self.assertEqual([item["media_id"] for item in payload["items"]], [self.entries[1].media_id, self.entries[0].media_id])
-        self.assertEqual(payload["cover_url"], payload["items"][0]["poster_url"])
+        self.assertEqual([item["id"] for item in payload["items"]], [self.entries[1].media_id, self.entries[0].media_id])
+        self.assertEqual(payload["cover_url"], payload["items"][0]["images"]["poster"]["url"])
 
         saved = self.client.put(
             f"/api/media/lists/{list_id}/items",
@@ -83,7 +83,7 @@ class MediaListApiTests(TestCase):
         )
 
         self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertEqual([item["media_id"] for item in saved.json()["items"]], [self.entries[0].media_id, self.entries[1].media_id])
+        self.assertEqual([item["id"] for item in saved.json()["items"]], [self.entries[0].media_id, self.entries[1].media_id])
         self.assertTrue(TrackingEntry.objects.filter(id=self.entries[2].id).exists())
 
     def test_memberships_find_lists_by_library_or_catalog_identity(self):
@@ -114,21 +114,18 @@ class MediaListApiTests(TestCase):
         response = self.client.post(
             f"/api/media/lists/{list_id}/items",
             data=json.dumps({
-                "provider_key": "tmdb",
-                "provider_id": "999",
+                "source": {"provider": "tmdb", "id": "999", "url": "https://www.themoviedb.org/movie/999"},
                 "media_type": "movie",
                 "title": "Only in this list",
-                "subtitle": "",
-                "year": 2026,
-                "poster_url": "https://image.tmdb.org/t/p/w780/list-only.jpg",
-                "external_url": "https://www.themoviedb.org/movie/999",
+                "release_year": 2026,
+                "images": {"poster": {"url": "https://image.tmdb.org/t/p/w780/list-only.jpg"}},
             }),
             content_type="application/json",
         )
 
         self.assertEqual(response.status_code, 200)
         item = response.json()["items"][0]
-        self.assertIsNone(item["entry_id"])
+        self.assertNotIn("entry_id", item)
         self.assertEqual(item["title"], "Only in this list")
         media = MediaItem.objects.get(primary_provider_id="999")
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=media).exists())
@@ -167,14 +164,14 @@ class MediaListApiTests(TestCase):
         self.assertFalse(reset.json()["has_custom_cover"])
         self.assertEqual(reset.json()["cover_focus_x"], 0.5)
         self.assertEqual(reset.json()["cover_focus_y"], 0.5)
-        self.assertEqual(reset.json()["cover_url"], reset.json()["items"][0]["poster_url"])
+        self.assertEqual(reset.json()["cover_url"], reset.json()["items"][0]["images"]["poster"]["url"])
 
     def test_sharing_is_read_only_revocable_and_rotates_links(self):
         list_id = self.create_list().json()["id"]
         self.assertEqual(self.client.get(f"/api/media/lists/{list_id}").json()["share_path"], "")
         self.client.post(f"/api/media/lists/{list_id}/items/{self.entries[0].media_id}")
         self.client.post(
-            f"/api/media/library/{self.entries[0].id}/artwork/poster",
+            f"/api/media/items/{self.entries[0].media_id}/artwork/poster",
             data={"file": image_upload("poster.png")},
         )
         anonymous = Client()
@@ -191,8 +188,8 @@ class MediaListApiTests(TestCase):
         payload = response.json()
         self.assertEqual(set(payload), {"title", "description", "shared_by", "items"})
         self.assertEqual(payload["shared_by"], self.user.username)
-        self.assertEqual(set(payload["items"][0]), {"title", "year", "media_type", "classification", "poster_url"})
-        poster = anonymous.get(payload["items"][0]["poster_url"])
+        self.assertEqual(set(payload["items"][0]), {"title", "release_year", "media_type", "classification", "images"})
+        poster = anonymous.get(payload["items"][0]["images"]["poster"]["url"])
         self.assertEqual(poster.status_code, 200)
         self.assertEqual(poster["Cache-Control"], "no-store")
         self.assertTrue(b"".join(poster.streaming_content))
@@ -201,7 +198,7 @@ class MediaListApiTests(TestCase):
         self.assertEqual(self.client.post(f"/api/media/lists/{list_id}/share").json()["share_path"], shared["share_path"])
         self.client.delete(f"/api/media/lists/{list_id}/share")
         self.assertEqual(anonymous.get(public_url).status_code, 404)
-        self.assertEqual(anonymous.get(payload["items"][0]["poster_url"]).status_code, 404)
+        self.assertEqual(anonymous.get(payload["items"][0]["images"]["poster"]["url"]).status_code, 404)
         renewed = self.client.post(f"/api/media/lists/{list_id}/share").json()
         self.assertNotEqual(renewed["share_path"], shared["share_path"])
 

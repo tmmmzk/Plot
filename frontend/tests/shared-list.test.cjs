@@ -5,7 +5,7 @@ const { act, create } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 
 test('공유 목록은 원래 도서 유형을 유지한 응답의 최종 만화 분류를 표시한다', () => {
-  const item = { title: 'Book', year: 2026, media_type: 'book', poster_url: '',
+  const item = { title: 'Book', media_type: 'book', release_year: 2026, images: { poster: { url: '' } },
     classification: { automatic: 'book', override: 'manga', effective: 'manga' } };
   const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
   const { default: SharedListScreen } = loadSource('src/features/lists/SharedListScreen.tsx', {

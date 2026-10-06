@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.media.artwork_service import _ARTWORK_UNSET, _entry_artwork, _resolved_artwork, user_artwork_map
 from apps.media.image_sources import media_image_url, public_image_payload, public_image_url, season_image_url
-from apps.media.media_summary import media_summary
+from apps.media.media_summary import genre_names, media_summary
 from apps.media.metadata import metadata_from_media
 from apps.media.models import (
     EpisodeWatch,
@@ -19,12 +19,13 @@ from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
-from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata, national_library_creators
-from apps.providers.classification import classify
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
+from apps.providers.classification import classification_out, classify
+from apps.providers.contributors import is_creative
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
-from apps.providers.types import ProviderSearchResult
+from apps.providers.types import ProviderSearchResult, item_summary
 
 
 def catalog_result_payload(result: ProviderSearchResult) -> dict:
@@ -36,16 +37,23 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
         if update is not MISSING:
             year = update
     # The provider's raw response stays on the server; adding a work fetches its details again.
-    fields = {key: value for key, value in result.__dict__.items() if key != "raw"}
+    summary = item_summary(
+        provider=result.provider_key,
+        provider_id=result.provider_id,
+        url=result.external_url,
+        title=result.title,
+        original_title=original_title(result.provider_key, result.media_type, result.raw),
+        media_type=result.media_type,
+        release_year=year,
+        poster_url=public_image_url(result.poster_url),
+    )
     return {
-        **fields,
-        **classify(result.provider_key, result.media_type, result.raw),
-        "original_title": original_title(result.provider_key, result.media_type, result.raw),
-        "subtitle": ", ".join(national_library_creators(result.raw.get("AUTHOR") or result.raw.get("author") or result.subtitle)) if result.provider_key == "national-library-korea" else result.subtitle,
-        "year": year,
+        **summary,
+        "images": {**summary["images"], "backdrop": {"url": catalog_backdrop_url(metadata["catalog"])}},
+        "classification": classification_out(classify(result.provider_key, result.media_type, result.raw)),
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
-        "poster_url": public_image_url(result.poster_url),
-        **catalog_facts(metadata["catalog"], result.media_type),
+        "preview": catalog_preview(metadata["catalog"]),
+        "progress_unit": PROGRESS_UNITS.get(result.media_type, "item"),
     }
 
 
@@ -114,86 +122,197 @@ def next_release_payload_map(
     }
 
 
-def catalog_facts(catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
-    """The work's facts for a response: images go through the proxy, and the backdrop is also on top."""
-    overview = catalog.get("overview") or {}
+def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]:
+    """The stored facts as responses give them: without the server's record of which fields were received,
+    the provider backdrop that responses give as the work's image, and with genres in the library's names."""
+    result = dict(catalog)
+    for domain in ("screen", "game"):
+        if result.get(domain) is not None:
+            result[domain] = {key: value for key, value in result[domain].items() if key != "received"}
+    overview = result.get("overview")
+    if overview is not None:
+        result["overview"] = {
+            **{key: value for key, value in overview.items() if key not in {"received", "backdrop_url"}},
+            "genres": genre_names(provider_key, overview["genres"]),
+        }
+    return public_image_payload(result)
+
+
+def catalog_facts(provider_key: str, catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
+    """The work's facts for a search or catalog response."""
     return {
-        "catalog": public_image_payload(catalog),
-        "backdrop_url": public_image_url(overview.get("backdrop_url") or ""),
+        "catalog": public_catalog(provider_key, catalog),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
 
 
-def entry_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, seasons: dict[int, dict] | None = None) -> dict:
+def catalog_preview(catalog: dict[str, Any]) -> dict[str, Any]:
+    """What a result's card shows of the facts; opening the result fetches the work's details."""
+    edition = (catalog.get("publication") or {}).get("edition") or {}
+    game = catalog.get("game") or {}
+    people = ((catalog.get("contributors") or {}).get("people") or {}).get("items") or []
+    return {
+        "edition": edition.get("statement"),
+        "volume": edition.get("volume_label"),
+        "game_type": game.get("game_type"),
+        "version_title": game.get("version_title"),
+        "platforms": (game.get("platforms") or [])[:3],
+        "creators": [item["person"]["name"] for item in people if is_creative(item)][:3],
+    }
+
+
+def catalog_backdrop_url(catalog: dict[str, Any]) -> str:
+    """The provider backdrop a search or catalog response gives as the work's image."""
+    return public_image_url((catalog.get("overview") or {}).get("backdrop_url") or "")
+
+
+def anchor_entry(user, media_id: int) -> TrackingEntry | None:
+    """The record a work's user settings are read from: the latest top-level playthrough."""
+    return (
+        TrackingEntry.objects.select_related("media")
+        .filter(user=user, media_id=media_id, season_number__isnull=True)
+        .order_by("-playthrough", "-id")
+        .first()
+    )
+
+
+def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: bool = False) -> dict[str, Any]:
+    """A work as its user sees it, read through one of their records of it."""
     media = entry.media
     metadata = media.metadata or {}
     source_metadata = metadata_from_media(media)
     artwork = _entry_artwork(entry, artwork)
-    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(
-        entry,
-        source_metadata,
-        artwork,
-    )
-    default_poster_url = media_image_url(media.id, "poster", media.poster_url)
+    poster_url, backdrop_url, artwork_point_color = _resolved_artwork(entry, source_metadata, artwork)
     default_backdrop_source = str(source_metadata.get("backdrop_url") or "")
-    default_backdrop_url = (
-        media_image_url(media.id, "backdrop", default_backdrop_source)
-        if default_backdrop_source
-        else ""
-    )
-    next_release = next_release_payload(entry, media.release_status)
     return {
-        "id": entry.id,
-        "media_id": entry.media_id,
+        "id": media.id,
         "slug": media.slug,
+        "media_type": media.media_type,
         "title": (
             clean_localized_title(media.title, media.original_title)
             if media.primary_provider == "tmdb"
             else media.title
         ),
         "original_title": media.original_title or None,
-        "media_type": media.media_type,
-        "status": entry.status,
-        "progress": activity_value(entry.progress),
-        "total": entry.total,
-        "score": float(entry.score) if entry.score is not None else None,
-        "playthrough": entry.playthrough,
-        "tracking_scope": tracking_scope_payload(entry, seasons),
-        "started_on": entry.started_on,
-        "finished_on": entry.finished_on,
-        "started_on_unknown": entry.started_on_unknown,
-        "finished_on_unknown": entry.finished_on_unknown,
-        "notes": entry.notes,
-        "created_at": entry.created_at,
-        "updated_at": entry.updated_at,
         "release_year": media.release_year,
-        "poster_url": poster_url,
-        "default_poster_url": default_poster_url,
-        "artwork_point_color": artwork_point_color,
-        "external_url": str(metadata.get("external_url") or ""),
-        "provider": media.primary_provider,
-        "provider_id": media.primary_provider_id,
-        "supports_details": supports_details(media.primary_provider, media.primary_provider_id),
-        "parent_entry_id": entry.parent_entry_id,
-        "season_number": entry.season_number,
-        "season_title": entry.season_title,
-        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
-        "has_custom_poster": bool(artwork and artwork.poster_revision),
-        "has_custom_backdrop": bool(artwork and artwork.backdrop_revision),
-        "default_backdrop_url": default_backdrop_url,
-        "backdrop_focus_x": artwork.backdrop_focus_x if artwork and artwork.backdrop_revision else 0.5,
-        "backdrop_focus_y": artwork.backdrop_focus_y if artwork and artwork.backdrop_revision else 0.5,
-        "next_release": next_release,
-        "backdrop_url": backdrop_url,
-        "duration_minutes": first_int(source_metadata.get("duration_minutes")),
-        "release_status": media.release_status or None,
-        "catalog": public_image_payload(source_metadata["catalog"]),
-        "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
+        "source": {
+            "provider": media.primary_provider,
+            "id": media.primary_provider_id,
+            "url": media.external_url,
+            "supports_refresh": supports_details(media.primary_provider, media.primary_provider_id),
+        },
         "classification": classification_payload(media, entry.library_category),
+        "images": {
+            "poster": {
+                "url": poster_url,
+                "default_url": media_image_url(media.id, "poster", media.poster_url),
+                "custom": bool(artwork and artwork.poster_revision),
+            },
+            "backdrop": {
+                "url": backdrop_url,
+                "default_url": (
+                    media_image_url(media.id, "backdrop", default_backdrop_source) if default_backdrop_source else ""
+                ),
+                "custom": bool(artwork and artwork.backdrop_revision),
+                "focus": (
+                    {"x": artwork.backdrop_focus_x, "y": artwork.backdrop_focus_y}
+                    if artwork and artwork.backdrop_revision
+                    else {"x": 0.5, "y": 0.5}
+                ),
+            },
+            "point_color": artwork_point_color,
+        },
+        "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
+        "next_release": next_release_payload(entry, media.release_status),
+        "catalog": public_catalog(media.primary_provider, source_metadata["catalog"]),
+        "refreshed": refreshed,
     }
 
 
-def library_summary_payload(
+def _record_date(day, unknown: bool) -> dict[str, Any] | None:
+    if unknown:
+        return {"date": None, "unknown": True}
+    return {"date": day, "unknown": False} if day else None
+
+
+def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None, *, notes: bool = True) -> dict[str, Any]:
+    """One record; the library list reads records without their notes and leaves them out."""
+    scope = tracking_scope_payload(entry, seasons)
+    media = entry.media
+    record = {
+        "id": entry.id,
+        "scope": {
+            "kind": scope["kind"],
+            "playthrough": entry.playthrough,
+            "season_number": entry.season_number,
+            "parent_id": entry.parent_entry_id,
+            "season": (
+                {
+                    "title": entry.season_title,
+                    "poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
+                }
+                if entry.season_number is not None
+                else None
+            ),
+            "summary": (
+                {key: scope[key] for key in ("entry_id", "season_number", "playthrough")}
+                if scope["kind"] == "season_summary"
+                else None
+            ),
+        },
+        "status": entry.status,
+        "progress": {
+            "value": activity_value(entry.progress),
+            "total": entry.total,
+            "unit": PROGRESS_UNITS.get(media.media_type, "item"),
+        },
+        "score": float(entry.score) if entry.score is not None else None,
+        "dates": {
+            "started": _record_date(entry.started_on, entry.started_on_unknown),
+            "finished": _record_date(entry.finished_on, entry.finished_on_unknown),
+        },
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+    }
+    return {**record, "notes": entry.notes} if notes else record
+
+
+def with_work(entries):
+    """Records with their work but not its stored provider metadata."""
+    return entries.select_related("media").defer("media__metadata")
+
+
+def work_entries(user, media_id: int) -> list[TrackingEntry]:
+    """A user's records of one work."""
+    return list(with_work(TrackingEntry.objects.filter(user=user, media_id=media_id)).order_by("playthrough", "id"))
+
+
+def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
+    seasons = season_scope_map(entries)
+    return [tracking_record_payload(entry, seasons) for entry in entries]
+
+
+def tracking_change_payload(
+    user, media_id: int, *, entry_id: int | None = None, synced_season_count: int = 0,
+) -> dict[str, Any]:
+    entries = work_entries(user, media_id)
+    return {
+        "media_id": media_id,
+        "entry_id": entry_id,
+        "trackings": tracking_records_payload(entries),
+        "library": _library_rows(user, entries),
+        "synced_season_count": synced_season_count,
+    }
+
+
+def item_change_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
+    return {
+        "item": item_payload(entry, artwork),
+        "library": library_records_payload(entry.user, media_id=entry.media_id),
+    }
+
+
+def library_record_payload(
     entry: TrackingEntry,
     source_metadata: dict[str, Any] | None = None,
     artwork=_ARTWORK_UNSET,
@@ -201,65 +320,55 @@ def library_summary_payload(
     next_release: dict[str, Any] | None = None,
     seasons: dict[int, dict] | None = None,
 ) -> dict[str, Any]:
+    """A row of the library list: the record, without notes, and its work."""
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
-    artwork = _entry_artwork(entry, artwork)
-    poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
+    summary = item_summary(
+        provider=media.primary_provider,
+        provider_id=media.primary_provider_id,
+        url=media.external_url,
+        title=clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
+        original_title=media.original_title or None,
+        media_type=media.media_type,
+        release_year=media.release_year,
+        poster_url=_resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0],
+    )
     return {
-        "id": entry.id,
-        "media_id": entry.media_id,
-        "slug": media.slug,
-        "title": (
-            clean_localized_title(media.title, media.original_title)
-            if media.primary_provider == "tmdb"
-            else media.title
-        ),
-        "media_type": media.media_type,
-        "status": entry.status,
-        "progress": activity_value(entry.progress),
-        "total": entry.total,
-        "score": float(entry.score) if entry.score is not None else None,
-        "playthrough": entry.playthrough,
-        "tracking_scope": tracking_scope_payload(entry, seasons),
-        "started_on": entry.started_on,
-        "finished_on": entry.finished_on,
-        "started_on_unknown": entry.started_on_unknown,
-        "finished_on_unknown": entry.finished_on_unknown,
-        "created_at": entry.created_at,
-        "updated_at": entry.updated_at,
-        "release_year": media.release_year,
-        "poster_url": poster_url,
-        "provider": media.primary_provider,
-        "provider_id": media.primary_provider_id,
-        "parent_entry_id": entry.parent_entry_id,
-        "season_number": entry.season_number,
-        "season_title": entry.season_title,
-        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
-        "duration_minutes": first_int(metadata.get("duration_minutes")),
-        "release_status": metadata.get("release_status") or None,
-        "next_release": next_release,
-        "progress_unit": str(metadata.get("progress_unit") or "item"),
-        "classification": classification_payload(media, entry.library_category),
+        **tracking_record_payload(entry, seasons, notes=False),
+        "item": {
+            **summary,
+            "id": media.id,
+            "slug": media.slug,
+            "classification": classification_payload(media, entry.library_category),
+            "release_status": metadata.get("release_status") or None,
+            "duration_minutes": first_int(metadata.get("duration_minutes")),
+            "next_release": next_release,
+        },
     }
 
 
-def library_summary_payloads(user) -> list[dict[str, Any]]:
-    entries = list(
-        TrackingEntry.objects.filter(user=user)
-        .select_related("media")
-        .defer("notes", "media__metadata")
-        .order_by("media__title", "playthrough", "id")
-    )
+def library_records_payload(user, *, media_id: int | None = None) -> list[dict[str, Any]]:
+    """The user's library list, or the part of it for one work."""
+    entries = TrackingEntry.objects.filter(user=user)
+    if media_id is not None:
+        entries = entries.filter(media_id=media_id)
+    entries = list(with_work(entries).defer("notes").order_by("media__title", "playthrough", "id"))
+    return _library_rows(user, entries)
+
+
+def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
+    # The next episode belongs to the work; it is given while one of the work's series records waits for it.
     next_releases = next_release_payload_map(entries, summaries)
+    next_by_media = {entry.media_id: next_releases[entry.id] for entry in entries if entry.id in next_releases}
     seasons = season_scope_map(entries)
     return [
-        library_summary_payload(
+        library_record_payload(
             entry,
             summaries[entry.media_id],
             artworks.get(entry.media_id),
-            next_release=next_releases.get(entry.id),
+            next_release=next_by_media.get(entry.media_id),
             seasons=seasons,
         )
         for entry in entries
@@ -344,6 +453,6 @@ def episode_watch_payload(watch: EpisodeWatch) -> dict[str, Any]:
     }
 
 
-def structure_payload(entry: TrackingEntry, group: str = "") -> dict[str, Any]:
-    structure = get_or_refresh_structure(entry.media, group)
+def structure_payload(media: MediaItem, group: str = "") -> dict[str, Any]:
+    structure = get_or_refresh_structure(media, group)
     return public_image_payload(structure)

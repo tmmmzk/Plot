@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
+import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
-import type { LibraryItem } from "../types/library";
+import type { LibraryRecord } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
@@ -67,24 +67,51 @@ function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
     : path;
 }
 
+// A work's detail screen is named by its type and slug; a record ID only reaches it through old links.
 export function detailScreenForItem(
-  item: Pick<LibraryItem, "id" | "media_type" | "slug">
+  item: Pick<LibraryRecord["item"], "media_type" | "slug">
 ): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",
-    entryId: item.id,
     mediaType: item.media_type as MediaType,
     slug: item.slug
   };
 }
 
+type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name" | "external_url" | "poster_url" | "backdrop_url", string>>
+  & { year?: number | null };
+
+// A catalog result as history holds it. Earlier releases saved the provider's flat fields; they become the
+// work summary the screen reads now, and anything else is left for the URL to describe. Before card
+// previews, results carried the provider's facts instead; the screen fetches those now.
+function savedResult(result: unknown): SearchResult | undefined {
+  const saved = result as (Partial<SearchResult> & { catalog?: unknown }) | undefined;
+  if (typeof saved?.source?.provider === "string" && typeof saved.images?.poster?.url === "string") {
+    if (saved.preview) return saved as SearchResult;
+    const { catalog: _facts, ...work } = saved;
+    return { ...work, preview: emptyPreview } as SearchResult;
+  }
+  const flat = result as (FlatResult & Record<string, unknown>) | undefined;
+  if (typeof flat?.provider_key !== "string" || typeof flat.provider_id !== "string") return undefined;
+  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, catalog: _facts, ...rest } = flat;
+  return {
+    ...rest,
+    release_year: year ?? null,
+    source: { provider: provider_key, id: provider_id, url: external_url ?? "" },
+    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } },
+    preview: emptyPreview
+  } as SearchResult;
+}
+
 export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   const state = historyState as { screen?: Screen } | null;
+  const result = state?.screen?.kind === "catalog" ? savedResult(state.screen.result) : undefined;
   // Preserve old in-app links long enough for App to replace them with a self-contained URL.
-  if (state?.screen?.kind === "catalog") {
+  if (state?.screen?.kind === "catalog" && result) {
+    const screen = result === state.screen.result ? state.screen : { ...state.screen, result };
     const currentPath = url.pathname + url.search;
-    if (currentPath === screenPath(state.screen) || currentPath === legacyCatalogPath(state.screen)) {
-      return state.screen;
+    if (currentPath === screenPath(screen) || currentPath === legacyCatalogPath(screen)) {
+      return screen;
     }
   }
 
@@ -149,31 +176,22 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     if (parts.length === 5 && !pathTitle) return { kind: "not-found" };
     if (type && providerKey && providerId) {
       const parsedYear = Number(url.searchParams.get("year"));
-      const identity = {
-        provider_key: providerKey,
-        provider_id: providerId,
-        media_type: type
-      };
+      // The address carries a preview of the work until the screen fetches its details.
       const preview = {
-        provider_name: url.searchParams.get("providerName") || providerKey,
         context_category: mediaType(url.searchParams.get("category") ?? undefined) || undefined,
         title: url.searchParams.get("title") || pathTitle?.replace(/-/g, " ") || "상세 정보",
-        subtitle: url.searchParams.get("subtitle") || "",
         original_title: null,
-        year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
-        poster_url: url.searchParams.get("poster") || "",
-        external_url: url.searchParams.get("external") || "",
+        media_type: type,
+        release_year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
+        source: { provider: providerKey, id: providerId, url: url.searchParams.get("external") || "" },
+        images: { poster: { url: url.searchParams.get("poster") || "" }, backdrop: { url: "" } },
         total: url.searchParams.has("total") && Number.isFinite(Number(url.searchParams.get("total")))
           ? Number(url.searchParams.get("total")) : null
       };
       return {
         kind: "catalog",
         season: type === "tv" ? url.searchParams.get("season") ?? undefined : undefined,
-        result: {
-          ...identity,
-          ...preview,
-          ...unloadedCatalogFacts(type)
-        }
+        result: { ...preview, ...unloadedCatalogFacts(type) }
       };
     }
   }
@@ -231,15 +249,13 @@ export function screenPath(screen: Screen) {
     return `/search?${params.toString()}`;
   }
   const { result } = screen;
-  const path = `/catalog/${result.media_type}/${encodeURIComponent(result.provider_key)}/${encodeURIComponent(result.provider_id)}/${encodeURIComponent(titleSlug(result.title))}`;
+  const path = `/catalog/${result.media_type}/${encodeURIComponent(result.source.provider)}/${encodeURIComponent(result.source.id)}/${encodeURIComponent(titleSlug(result.title))}`;
   const params = new URLSearchParams({ title: result.title });
-  const category = mediaType(result.context_category || result.library_category);
+  const category = mediaType(result.context_category || result.classification?.automatic);
   if (category) params.set("category", category);
-  if (result.subtitle) params.set("subtitle", result.subtitle);
-  if (result.provider_name) params.set("providerName", result.provider_name);
-  if (result.poster_url) params.set("poster", result.poster_url);
-  if (result.external_url) params.set("external", result.external_url);
-  if (result.year !== null) params.set("year", String(result.year));
+  if (result.images.poster.url) params.set("poster", result.images.poster.url);
+  if (result.source.url) params.set("external", result.source.url);
+  if (result.release_year !== null) params.set("year", String(result.release_year));
   if (result.total !== null) params.set("total", String(result.total));
   if (result.media_type === "tv" && screen.season !== undefined) params.set("season", screen.season);
   return `${path}?${params.toString()}`;

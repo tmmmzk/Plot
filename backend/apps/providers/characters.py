@@ -11,7 +11,7 @@ from django.conf import settings
 from apps.providers.adapters.tmdb import _tmdb_auth, _tmdb_get
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
-from apps.providers.types import ProviderSearchError
+from apps.providers.types import ProviderSearchError, item_summary
 
 from .adapters.anilist import anilist_payload
 from .models import ProviderConfig
@@ -29,7 +29,8 @@ def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, An
 
     # One entry per entity: the same person opened from different works shares it. provider.updated_at keeps
     # settings such as locale apart.
-    key = cache_key("character-detail", "v8", provider.provider_key, provider.updated_at.isoformat(), entity_id)
+    # v9: appearances are work summaries.
+    key = cache_key("character-detail", "v9", provider.provider_key, provider.updated_at.isoformat(), entity_id)
     cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
@@ -189,17 +190,20 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
         title = node.get("title") if isinstance(node, dict) else {}
         if not node or not _name(title):
             continue
+        media_type = str(node.get("type") or "").lower()
         appearances.append({
-            "provider_id": str(node.get("id") or ""),
-            "title": _name(title),
-            "subtitle": str(title.get("native") or ""),
-            "original_title": original_title("anilist", str(node.get("type") or "").lower(), node),
-            "media_type": str(node.get("type") or "").lower(),
+            **item_summary(
+                provider="anilist",
+                provider_id=str(node.get("id") or ""),
+                url=str(node.get("siteUrl") or ""),
+                title=_name(title),
+                original_title=original_title("anilist", media_type, node),
+                media_type=media_type,
+                release_year=first_int((node.get("startDate") or {}).get("year")),
+                poster_url=_image(node.get("coverImage")),
+            ),
             "participation_role": str(edge.get("characterRole") or "") or None,
             "character_name": None,
-            "image_url": _image(node.get("coverImage")),
-            "release_year": first_int((node.get("startDate") or {}).get("year")),
-            "external_url": str(node.get("siteUrl") or ""),
         })
 
     return {
@@ -250,16 +254,18 @@ def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
             continue
         seen.add(key)
         appearances.append({
-            "provider_id": provider_id,
-            "title": str(item.get("title") or item.get("name") or ""),
-            "subtitle": str(item.get("original_title") or item.get("original_name") or ""),
-            "original_title": original_title("tmdb", media_type, item),
-            "media_type": media_type,
+            **item_summary(
+                provider="tmdb",
+                provider_id=provider_id,
+                url=f"https://www.themoviedb.org/{media_type}/{provider_id}",
+                title=str(item.get("title") or item.get("name") or ""),
+                original_title=original_title("tmdb", media_type, item),
+                media_type=media_type,
+                release_year=first_int(str(item.get("release_date") or item.get("first_air_date") or "")[:4]),
+                poster_url=tmdb_image_url(item.get("poster_path"), "w185"),
+            ),
             "participation_role": None,
             "character_name": str(item.get("character") or "") or None,
-            "image_url": tmdb_image_url(item.get("poster_path"), "w185"),
-            "release_year": first_int(str(item.get("release_date") or item.get("first_air_date") or "")[:4]),
-            "external_url": f"https://www.themoviedb.org/{media_type}/{provider_id}",
         })
         if len(appearances) >= 8:
             break

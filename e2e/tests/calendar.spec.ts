@@ -34,7 +34,7 @@ function gridDay(page: Page, day: string) {
 
 // A test below pauses the airing work, which takes its episodes off every view.
 test.beforeEach(async ({ api }) => {
-  await api.resetEntry(await api.entry(works.airing), { status: "in_progress", progress: 9 });
+  await api.resetEntry(await api.entry(works.airing), { status: "in_progress", progress: { value: 9 } });
 });
 
 // Episodes 10 and 11 air at 14:30 and 15:30 UTC on 2026-02-28: both on the 28th in Los Angeles, but
@@ -144,7 +144,7 @@ test("pausing a work from its record takes its episodes off the calendar already
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "중단" });
   const saved = page.waitForResponse((response) =>
-    response.request().method() === "PATCH" && /\/api\/media\/library\/\d+$/.test(response.url()));
+    response.request().method() === "PATCH" && /\/api\/media\/trackings\/\d+$/.test(response.url()));
   await dialog.getByRole("button", { name: "저장" }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();

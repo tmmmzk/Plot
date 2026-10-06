@@ -11,7 +11,7 @@ import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefiniti
 import { PosterShelf } from "../../components/poster/PosterCards";
 import { LibraryEmptyState } from "../library/LibraryEmptyState";
 import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
@@ -25,7 +25,7 @@ export function HomeScreen({
   onOpenDetail,
   preferences
 }: {
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   loading: boolean;
   onOpenDiscover: () => void;
   onOpenDetail: (entryId: number) => void;
@@ -36,7 +36,7 @@ export function HomeScreen({
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
   const sectionItems = useMemo(() => {
-    const result = new Map<HomeSectionKey, LibrarySummary[]>();
+    const result = new Map<HomeSectionKey, LibraryRecord[]>();
 
     sections.forEach((section) => {
       const sortedItems = getHomeSectionItems(library, section);
@@ -52,7 +52,7 @@ export function HomeScreen({
       });
 
       sectionOrderRef.current.set(section.key, stableIds);
-      result.set(section.key, stableIds.map((id) => itemById.get(id)).filter((item): item is LibrarySummary => Boolean(item)));
+      result.set(section.key, stableIds.map((id) => itemById.get(id)).filter((item): item is LibraryRecord => Boolean(item)));
     });
 
     return result;

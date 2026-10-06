@@ -2,16 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { updatePreferences } from "../../api/auth";
-import { getLibraryStructures } from "../../api/library";
+import { getItemStructures } from "../../api/library";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
 import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
-import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import { dateTime, formatLooseDate } from "../../lib/format";
+import { MEDIA_GC_TIME_MS, mediaClientCacheTtl } from "../../lib/cache";
+import { dateTime, formatPublicationDate } from "../../lib/format";
 import { getLatestEntriesByMedia, getPosterDate, getPosterSummaryText, getProgressPercent } from "../../lib/librarySelectors";
 import { type LibrarySort, getStatusIcon, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
-import type { LibrarySummary, MediaStructure } from "../../types/library";
+import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { queryKeys } from "../../lib/queryKeys";
 
@@ -25,10 +25,10 @@ export function TVSeriesScreen({
   onOpenSeason,
   preferences
 }: {
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   loading: boolean;
   onOpenDiscover: () => void;
-  onOpenSeason: (item: LibrarySummary, season: string) => void;
+  onOpenSeason: (seriesRecord: LibraryRecord, season: string) => void;
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
@@ -36,23 +36,23 @@ export function TVSeriesScreen({
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
   const series = useMemo(
-    () => getLatestEntriesByMedia(library.filter((item) => item.media_type === "tv" && item.season_number === null))
-      .sort((a, b) => a.title.localeCompare(b.title, preferences.locale)),
+    () => getLatestEntriesByMedia(library.filter((row) => row.item.media_type === "tv" && row.scope.season_number === null))
+      .sort((a, b) => a.item.title.localeCompare(b.item.title, preferences.locale)),
     [library, preferences.locale]
   );
-  const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
+  const seriesMediaIds = useMemo(() => series.map((row) => row.item.id), [series]);
   const structuresQuery = useQuery({
-    queryKey: queryKeys.library.structures(seriesEntryIds),
-    queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
-    enabled: seriesEntryIds.length > 0,
-    staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item.release_status))) : 0,
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    queryKey: queryKeys.library.structures(seriesMediaIds),
+    queryFn: ({ signal }) => getItemStructures(seriesMediaIds, signal),
+    enabled: seriesMediaIds.length > 0,
+    staleTime: series.length ? Math.min(...series.map((row) => mediaClientCacheTtl(row.item.release_status))) : 0,
+    gcTime: MEDIA_GC_TIME_MS
   });
-  const structureByEntryId = useMemo(() => new Map(
-    (structuresQuery.data?.results ?? []).map((result) => [result.entry_id, result])
+  const structureByMediaId = useMemo(() => new Map(
+    (structuresQuery.data?.results ?? []).map((result) => [result.media_id, result])
   ), [structuresQuery.data]);
-  const seasonGroupsBySeries = series.map((item) => (
-    structureByEntryId.get(item.id)?.structure?.groups ?? []
+  const seasonGroupsBySeries = series.map((row) => (
+    structureByMediaId.get(row.item.id)?.structure?.groups ?? []
   ).filter((group) => (group.number ?? 0) > 0));
   const visibleSeriesCount = seasonGroupsBySeries.filter((groups) => groups.length > 0).length;
   const seasonCount = seasonGroupsBySeries.reduce((count, groups) => count + groups.length, 0);
@@ -66,45 +66,45 @@ export function TVSeriesScreen({
   });
   type SeasonCardItem = {
     group: MediaStructure["groups"][number];
-    item: LibrarySummary;
-    tracking?: LibrarySummary;
+    seriesRecord: LibraryRecord;
+    tracking?: LibraryRecord;
   };
   const trackingsBySeason = useMemo(() => {
-    const groups = new Map<string, LibrarySummary[]>();
+    const groups = new Map<string, LibraryRecord[]>();
     for (const entry of library) {
-      if (entry.season_number === null) continue;
-      const key = `${entry.media_id}:${entry.season_number}`;
+      if (entry.scope.season_number === null) continue;
+      const key = `${entry.item.id}:${entry.scope.season_number}`;
       const entries = groups.get(key);
       if (entries) entries.push(entry);
       else groups.set(key, [entry]);
     }
     for (const entries of groups.values()) {
-      entries.sort((a, b) => b.playthrough - a.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at));
+      entries.sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at));
     }
     return groups;
   }, [library]);
-  const seasonCards = series.flatMap<SeasonCardItem>((item, index) => {
+  const seasonCards = series.flatMap<SeasonCardItem>((seriesRecord, index) => {
     const groups = seasonGroupsBySeries[index];
-    const result = structureByEntryId.get(item.id);
+    const result = structureByMediaId.get(seriesRecord.item.id);
     if (!result?.structure || result.error || groups.length === 0) return [];
     return groups.flatMap<SeasonCardItem>((group) => {
-      const trackings = trackingsBySeason.get(`${item.media_id}:${group.number}`) ?? [];
+      const trackings = trackingsBySeason.get(`${seriesRecord.item.id}:${group.number}`) ?? [];
       const visibleTrackings = duplicateDisplay === "all" ? trackings : trackings.slice(0, 1);
       return visibleTrackings.length
-        ? visibleTrackings.map<SeasonCardItem>((tracking) => ({ group, item, tracking }))
-        : [{ group, item, tracking: undefined }];
+        ? visibleTrackings.map<SeasonCardItem>((tracking) => ({ group, seriesRecord, tracking }))
+        : [{ group, seriesRecord, tracking: undefined }];
     });
   }).sort((a, b) => {
     if (sortBy === "title") {
-      return a.item.title.localeCompare(b.item.title, preferences.locale) || (a.group.number ?? 0) - (b.group.number ?? 0);
+      return a.seriesRecord.item.title.localeCompare(b.seriesRecord.item.title, preferences.locale) || (a.group.number ?? 0) - (b.group.number ?? 0);
     }
     if (sortBy === "release") {
-      return dateTime(b.group.release_date) - dateTime(a.group.release_date) || a.item.title.localeCompare(b.item.title, preferences.locale);
+      return dateTime(b.group.released_at?.value ?? null) - dateTime(a.group.released_at?.value ?? null) || a.seriesRecord.item.title.localeCompare(b.seriesRecord.item.title, preferences.locale);
     }
     if (sortBy === "progress") {
-      return getProgressPercent(b.tracking ?? b.item) - getProgressPercent(a.tracking ?? a.item) || dateTime(b.tracking?.updated_at ?? b.group.release_date) - dateTime(a.tracking?.updated_at ?? a.group.release_date);
+      return getProgressPercent(b.tracking ?? b.seriesRecord) - getProgressPercent(a.tracking ?? a.seriesRecord) || dateTime(b.tracking?.updated_at ?? b.group.released_at?.value ?? null) - dateTime(a.tracking?.updated_at ?? a.group.released_at?.value ?? null);
     }
-    return dateTime(b.tracking?.updated_at ?? b.group.release_date) - dateTime(a.tracking?.updated_at ?? a.group.release_date);
+    return dateTime(b.tracking?.updated_at ?? b.group.released_at?.value ?? null) - dateTime(a.tracking?.updated_at ?? a.group.released_at?.value ?? null);
   });
   const groupedCards = [
     ...statusOrder.map((status) => ({ key: status, label: getStatusLabel(status), cards: seasonCards.filter((card) => card.tracking?.status === status) })),
@@ -132,17 +132,17 @@ export function TVSeriesScreen({
         <section className="posterShelf" key={section.key}>
           <h2>{section.label}</h2>
           <div className="posterGrid">
-            {section.cards.map(({ group, item, tracking }) => (
+            {section.cards.map(({ group, seriesRecord, tracking }) => (
               <TVSeasonCard
                 group={group}
-                item={item}
-                key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
+                work={seriesRecord.item}
+                key={`${seriesRecord.item.id}-${group.id}-${tracking?.id ?? "untracked"}`}
                 preferences={preferences}
                 showStatusIcon={false}
                 showStatusSummary={false}
                 tracking={tracking}
-                trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
-                onOpen={() => onOpenSeason(item, group.id)}
+                trackingNumber={duplicateDisplay === "all" ? tracking?.scope.playthrough : undefined}
+                onOpen={() => onOpenSeason(seriesRecord, group.id)}
               />
             ))}
           </div>
@@ -150,17 +150,17 @@ export function TVSeriesScreen({
       ))}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "none" && (
         <div className="posterGrid">
-          {seasonCards.map(({ group, item, tracking }) => (
+          {seasonCards.map(({ group, seriesRecord, tracking }) => (
             <TVSeasonCard
               group={group}
-              item={item}
-              key={`${item.media_id}-${group.id}-${tracking?.id ?? "untracked"}`}
+              work={seriesRecord.item}
+              key={`${seriesRecord.item.id}-${group.id}-${tracking?.id ?? "untracked"}`}
               preferences={preferences}
               showStatusIcon
               showStatusSummary
               tracking={tracking}
-              trackingNumber={duplicateDisplay === "all" ? tracking?.playthrough : undefined}
-              onOpen={() => onOpenSeason(item, group.id)}
+              trackingNumber={duplicateDisplay === "all" ? tracking?.scope.playthrough : undefined}
+              onOpen={() => onOpenSeason(seriesRecord, group.id)}
             />
           ))}
         </div>
@@ -171,35 +171,35 @@ export function TVSeriesScreen({
 }
 function TVSeasonCard({
   group,
-  item,
   onOpen,
   preferences,
   showStatusIcon,
   showStatusSummary,
   tracking,
-  trackingNumber
+  trackingNumber,
+  work
 }: {
   group: MediaStructure["groups"][number];
-  item: LibrarySummary;
   onOpen: () => void;
   preferences: UserPreferences;
   showStatusIcon: boolean;
   showStatusSummary: boolean;
-  tracking?: LibrarySummary;
+  tracking?: LibraryRecord;
   trackingNumber?: number;
+  work: LibraryRecord["item"];
 }) {
   const progress = tracking ? getProgressPercent(tracking) : 0;
-  const title = `${item.title} · ${group.title}`;
+  const title = `${work.title} · ${group.title}`;
   const summary = tracking
     ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
     : showStatusSummary ? "기록 없음" : "";
-  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.release_date ? formatLooseDate(group.release_date, preferences) : "";
+  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPublicationDate(group.released_at, preferences) : "";
   return (
     <article className="posterCardSlot">
       <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">
         <span className="posterArtwork">
-          {group.poster_url || item.poster_url
-            ? <img alt="" loading="lazy" src={group.poster_url || item.poster_url} />
+          {group.poster_url || work.images.poster.url
+            ? <img alt="" loading="lazy" src={group.poster_url || work.images.poster.url} />
             : <span className="posterPlaceholder">TV</span>}
           {(showStatusIcon && tracking || posterDate) && (
             <span className="posterStatusMetadata">
@@ -213,7 +213,7 @@ function TVSeasonCard({
           )}
           {tracking && tracking.status !== "completed" && progress > 0 && <span className="posterProgress" aria-hidden="true"><span style={{ transform: `scaleX(${progress / 100})` }} /></span>}
         </span>
-        <PosterCardTitle badge={`시즌 ${group.number}`} title={item.title} />
+        <PosterCardTitle badge={`시즌 ${group.number}`} title={work.title} />
       </button>
       {summary && <div className="posterMetaRow"><OverflowText className="posterSummary" tooltip={summary}>{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</OverflowText></div>}
     </article>

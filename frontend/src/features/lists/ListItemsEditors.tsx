@@ -13,9 +13,9 @@ import { PosterButton } from "../../components/poster/PosterCards";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
-import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
 import type { MediaType, SearchResponse, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -33,7 +33,7 @@ export function AddListItemsDialog({
 }: {
   current: MediaListItem[];
   error?: string;
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   loadingLibrary: boolean;
   onAddCatalog: (result: SearchResult) => Promise<void>;
   onAddLibrary: (mediaId: number) => Promise<void>;
@@ -45,10 +45,10 @@ export function AddListItemsDialog({
   const [libraryQuery, setLibraryQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [mediaType, setMediaType] = useState<MediaType | "">("");
-  const currentMediaIds = useMemo(() => new Set(current.map((item) => item.media_id)), [current]);
-  const currentProviderKeys = useMemo(() => new Set(current.map((item) => `${item.provider_key}:${item.media_type}:${item.provider_id}`)), [current]);
+  const currentMediaIds = useMemo(() => new Set(current.map((item) => item.id)), [current]);
+  const currentProviderKeys = useMemo(() => new Set(current.map(workKey)), [current]);
   const normalizedLibraryQuery = libraryQuery.trim().toLocaleLowerCase();
-  const filteredLibrary = library.filter((item) => !normalizedLibraryQuery || `${item.title} ${item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery));
+  const filteredLibrary = library.filter((row) => !normalizedLibraryQuery || `${row.item.title} ${row.item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery));
   const catalogQuery = useQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, mediaType, preferences.search_sources),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(searchTerm, mediaType, signal),
@@ -58,7 +58,7 @@ export function AddListItemsDialog({
   });
   const seen = new Set<string>();
   const results = (catalogQuery.data?.results ?? []).filter((result) => {
-    const key = `${result.provider_key}:${result.media_type}:${result.provider_id}`;
+    const key = workKey(result);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -73,15 +73,15 @@ export function AddListItemsDialog({
           {loadingLibrary ? <div className="listPickerScroll listPickerLoading"><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
             <div className="posterGrid listPickerScroll">
-              {filteredLibrary.map((item) => <MediaPickerItem
-                added={currentMediaIds.has(item.media_id)}
-                key={item.media_id}
+              {filteredLibrary.map(({ item }) => <MediaPickerItem
+                added={currentMediaIds.has(item.id)}
+                key={item.id}
                 meta={[item.release_year, getMediaTypeLabel(item.classification.effective)].filter(Boolean).join(" · ")}
-                pending={pendingKey === `media:${item.media_id}`}
+                pending={pendingKey === `media:${item.id}`}
                 disabled={!!pendingKey}
-                posterUrl={item.poster_url}
+                posterUrl={item.images.poster.url}
                 title={item.title}
-                onAdd={() => onAddLibrary(item.media_id)}
+                onAdd={() => onAddLibrary(item.id)}
               />)}
             </div>
           </>}
@@ -96,14 +96,14 @@ export function AddListItemsDialog({
           {catalogQuery.isFetching ? <div className="listPickerScroll"><PosterShelfSkeleton count={6} layout="grid" showAction /></div> : (
             <div className="posterGrid listPickerScroll">
               {results.map((result) => {
-                const key = `${result.provider_key}:${result.media_type}:${result.provider_id}`;
+                const key = workKey(result);
                 return <MediaPickerItem
                   added={currentProviderKeys.has(key)}
                   key={key}
-                  meta={[getMediaTypeLabel(result.library_category || result.media_type), result.year, result.provider_name].filter(Boolean).join(" · ")}
+                  meta={[getMediaTypeLabel(result.classification?.automatic || result.media_type), result.release_year, getProviderName(result.source.provider)].filter(Boolean).join(" · ")}
                   pending={pendingKey === `catalog:${key}`}
                   disabled={!!pendingKey}
-                  posterUrl={result.poster_url}
+                  posterUrl={result.images.poster.url}
                   title={result.title}
                   onAdd={() => onAddCatalog(result)}
                 />;
@@ -133,11 +133,11 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
 }
 
 function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; pending: boolean; onRemove: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.media_id, disabled: pending });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: pending });
   return (
     <article ref={setNodeRef} className={`posterCardSlot listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
-      <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.poster_url} title={item.title} />
-      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.year].filter(Boolean).join(" · ")}</OverflowText></div>
+      <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</OverflowText></div>
       <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className="listManagePosterDrag" disabled={pending} title="드래그하여 순서 변경" type="button" />
       <IconButton className="listManageRemove" disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
     </article>
@@ -148,7 +148,7 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
   error?: string; initial: MediaListItem[]; onCancel: () => void; onSave: (mediaIds: number[]) => void; pending: boolean;
 }) {
   const [items, setItems] = useState(initial);
-  const changed = items.length !== initial.length || items.some((item, index) => item.media_id !== initial[index]?.media_id);
+  const changed = items.length !== initial.length || items.some((item, index) => item.id !== initial[index]?.id);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
@@ -157,8 +157,8 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (pending || !over || active.id === over.id) return;
     setItems((current) => {
-      const source = current.findIndex((item) => item.media_id === active.id);
-      const target = current.findIndex((item) => item.media_id === over.id);
+      const source = current.findIndex((item) => item.id === active.id);
+      const target = current.findIndex((item) => item.id === over.id);
       return source < 0 || target < 0 ? current : arrayMove(current, source, target);
     });
   };
@@ -166,13 +166,13 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
     <div className="listManageInline">
       <div className="settingsSectionHeading"><h2>작품 관리</h2><div className="artworkEditorActions">
         <ActionButton disabled={pending} onClick={onCancel}>취소</ActionButton>
-        <ActionButton disabled={!changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave(items.map((item) => item.media_id))} variant="primary">저장</ActionButton>
+        <ActionButton disabled={!changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave(items.map((item) => item.id))} variant="primary">저장</ActionButton>
       </div></div>
       {!items.length && <Notice>리스트에 담긴 작품이 없습니다.</Notice>}
       <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>
-        <SortableContext items={items.map((item) => item.media_id)} strategy={rectSortingStrategy}>
+        <SortableContext items={items.map((item) => item.id)} strategy={rectSortingStrategy}>
           <div className="posterGrid" role="list">
-            {items.map((item) => <SortablePosterItem key={item.media_id} item={item} pending={pending} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.media_id !== item.media_id))} />)}
+            {items.map((item) => <SortablePosterItem key={item.id} item={item} pending={pending} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))} />)}
           </div>
         </SortableContext>
       </DndContext>

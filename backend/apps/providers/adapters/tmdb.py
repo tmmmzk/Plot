@@ -108,7 +108,6 @@ def _tmdb_search_result(
         provider_id=str(item.get("id")),
         media_type=media_type,
         title=title or original_title or "Untitled",
-        subtitle=original_title or "",
         original_title=source_original_title(provider.provider_key, media_type, item),
         year=parsing.year_from_iso_date(date_value),
         poster_url=f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else "",

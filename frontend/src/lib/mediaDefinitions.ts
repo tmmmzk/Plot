@@ -1,5 +1,5 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, DiscoverMediaType, LinkedMedia, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, CatalogPreview, DiscoverMediaType, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -37,23 +37,19 @@ export const mediaFormatLabels: Record<string, string> = {
 const releaseStatusLabels = {
   broadcast: { ongoing: "방영 중", finished: "완결", upcoming: "방영 예정", cancelled: "취소됨", hiatus: "휴재" },
   movie: { ongoing: "상영 중", finished: "개봉", upcoming: "개봉 예정", cancelled: "취소됨", hiatus: "중단" },
-  serial: { ongoing: "연재 중", finished: "완결", upcoming: "출간 예정", cancelled: "취소됨", hiatus: "휴재" }
+  serial: { ongoing: "연재 중", finished: "완결", upcoming: "출간 예정", cancelled: "취소됨", hiatus: "휴재" },
+  // IGDB's early access is ongoing; alpha, beta and rumored games are upcoming.
+  game: { ongoing: "앞서 해보기", finished: "출시", upcoming: "출시 예정", cancelled: "출시 취소", hiatus: "중단" }
 } satisfies Record<string, Record<ReleaseCode, string>>;
 export function getReleaseStatusLabel(status: ReleaseStatus | null | undefined, kind: keyof typeof releaseStatusLabels) {
   if (!status) return "";
   return status.code ? releaseStatusLabels[kind][status.code] : status.source_text;
 }
-// AniList genres are stored under AniList's names; TMDB already answers in Korean.
-const anilistGenreLabels: Record<string, string> = {
-  Action: "액션", Adventure: "모험", Comedy: "코미디", Drama: "드라마", Ecchi: "에치", Fantasy: "판타지", Hentai: "성인", Horror: "공포",
-  "Mahou Shoujo": "마법소녀", Mecha: "메카", Music: "음악", Mystery: "미스터리", Psychological: "심리", Romance: "로맨스", "Sci-Fi": "SF",
-  "Slice of Life": "일상", Sports: "스포츠", Supernatural: "초자연", Thriller: "스릴러"
-};
-export function getGenreLabels(provider: string, genres: string[] | undefined) {
-  return (genres ?? []).map((genre) => provider === "anilist" ? anilistGenreLabels[genre] ?? genre : genre);
-}
 export const sourceLabels: Record<string, string> = { ORIGINAL: "오리지널", MANGA: "만화 원작", LIGHT_NOVEL: "라이트 노벨 원작", VISUAL_NOVEL: "비주얼 노벨 원작", VIDEO_GAME: "게임 원작", NOVEL: "소설 원작", WEB_NOVEL: "웹소설 원작", GAME: "보드·카드 게임 원작", COMIC: "코믹 원작", DOUJINSHI: "동인지 원작", ANIME: "애니메이션 원작", LIVE_ACTION: "실사 원작", MULTIMEDIA_PROJECT: "미디어 믹스", PICTURE_BOOK: "그림책 원작", OTHER: "기타" };
 export const providerNames: Record<string, string> = { tmdb: "TMDB", anilist: "AniList", igdb: "IGDB", "kakao-books": "Kakao Books", yes24: "YES24", "naver-books": "Naver Books", "open-library": "Open Library", "national-library-korea": "국립중앙도서관" };
+export function getProviderName(provider: string) { return providerNames[provider] ?? provider; }
+// One work at its provider, for list keys and for finding it among other results.
+export function workKey(work: Pick<ItemSummary, "source" | "media_type">) { return `${work.source.provider}:${work.media_type}:${work.source.id}`; }
 export function emptyContributors(availability: CatalogContributors["people"]["availability"]): CatalogContributors {
   return { people: { items: [], sources: {}, availability }, companies: { items: [], sources: {}, availability } };
 }
@@ -66,7 +62,8 @@ export const emptyCatalog: Catalog = {
   },
   contributors: emptyContributors("not_requested")
 };
-export function unloadedCatalogFacts(mediaType: MediaType) { return { catalog: emptyCatalog, backdrop_url: "", progress_unit: progressUnits[mediaType] ?? "item" }; }
+export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
+export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;
@@ -84,6 +81,11 @@ const relationLabels: Record<RelationCode, string> = {
 };
 export function getRelationLabel(relation: RelationCode) { return relationLabels[relation]; }
 export function getSeasonLabel(season: string) { return ({ WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" } as Record<string, string>)[season] ?? ""; }
-export function relatedToSearchResult(related: LinkedMedia, provider: string): SearchResult {
-  return { provider_key: provider, provider_name: providerNames[provider] ?? provider, provider_id: related.id, media_type: related.media_type as MediaType, title: related.title, subtitle: related.subtitle, original_title: related.original_title, year: related.release_year, poster_url: related.poster_url, external_url: related.external_url, total: null, ...unloadedCatalogFacts(related.media_type as MediaType) };
+// A work another screen points at, opened on the catalog screen; the screen fetches its facts.
+export function summaryToSearchResult(work: ItemSummary): SearchResult {
+  const mediaType = work.media_type as MediaType;
+  return {
+    title: work.title, original_title: work.original_title, media_type: mediaType, release_year: work.release_year, source: work.source,
+    images: { poster: work.images.poster, backdrop: { url: "" } }, total: null, ...unloadedCatalogFacts(mediaType)
+  };
 }

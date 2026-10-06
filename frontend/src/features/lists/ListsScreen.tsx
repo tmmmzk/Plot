@@ -14,10 +14,11 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
+import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary } from "../../types/library";
-import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
+import type { LibraryRecord } from "../../types/library";
+import type { MediaList, MediaListItem, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
@@ -36,13 +37,14 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenDetail, preferences, startEditingRules = false }: {
-  library: LibrarySummary[];
+export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: {
+  library: LibraryRecord[];
   listId?: number;
   loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number) => void;
+  // A library work's detail screen, which finds the work by its type and slug.
+  onOpenWork: (work: Pick<MediaListItem, "media_type" | "slug">) => void;
   preferences: UserPreferences;
   startEditingRules?: boolean;
 }) {
@@ -209,7 +211,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
       pendingKey={addLibraryMutation.isPending
         ? `media:${addLibraryMutation.variables?.mediaId}`
         : addCatalogMutation.isPending && addCatalogMutation.variables
-          ? `catalog:${addCatalogMutation.variables.result.provider_key}:${addCatalogMutation.variables.result.media_type}:${addCatalogMutation.variables.result.provider_id}`
+          ? `catalog:${workKey(addCatalogMutation.variables.result)}`
           : ""}
       error={addLibraryMutation.error?.message || addCatalogMutation.error?.message}
       onAddCatalog={(result) => addCatalogMutation.mutateAsync({ targetListId: selectedList.id, result }).then(() => undefined)}
@@ -270,8 +272,10 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        onOpenCatalog={({ catalog, classification, ...item }) => catalog && onOpenCatalog({ ...item, catalog, library_category: classification.automatic })}
-        onOpenDetail={onOpenDetail}
+        // The server previews only works outside the library, so a work without a preview is in it.
+        onOpenItem={({ preview, classification, ...item }) => preview
+          ? onOpenCatalog({ ...item, preview, classification: { automatic: classification.automatic } })
+          : onOpenWork(item)}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}

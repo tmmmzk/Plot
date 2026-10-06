@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
 
-import { mediaTypes } from "../lib/mediaDefinitions";
+import { mediaTypes, workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
 import { detailScreenForItem, type Navigate, type Screen } from "./routing";
-import type { LibrarySummary } from "../types/library";
+import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
@@ -24,13 +24,13 @@ const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((mod
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 type AppScreensProps = {
-  catalogEntry?: LibrarySummary;
-  detailEntry?: LibrarySummary;
+  catalogEntry?: LibraryRecord;
+  detailEntry?: LibraryRecord;
   libraryLoading: boolean;
   model: AppLibraryModel;
   navigate: Navigate;
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
   screen: Screen;
   user: User;
@@ -97,7 +97,7 @@ export function AppScreens({
           loading={libraryLoading}
           preferences={preferences}
           onOpenDiscover={() => navigate({ kind: "discover", mediaType: "tv" })}
-          onOpenSeason={(item, season) => navigate({ ...detailScreenForItem(item), season })}
+          onOpenSeason={(row, season) => navigate({ ...detailScreenForItem(row.item), season })}
         />
       )}
       {screen.kind === "search" && (
@@ -115,29 +115,27 @@ export function AppScreens({
       )}
       {screen.kind === "catalog" && !catalogEntry && (
         <CatalogDetailScreen
-          key={`${screen.result.provider_key}:${screen.result.media_type}:${screen.result.provider_id}`}
+          key={workKey(screen.result)}
           initialSeason={screen.season}
           library={model.library}
           preferences={preferences}
           result={screen.result}
           onOpenCatalog={onOpenCatalog}
           onOpenDetail={(entryId, entry) => entry && screen.season !== undefined
-            ? navigate({ ...detailScreenForItem(entry), season: screen.season })
+            ? navigate({ ...detailScreenForItem(entry.item), season: screen.season })
             : onOpenDetail(entryId, entry)}
           onSeasonChanged={(season) => navigate({ ...screen, season })}
         />
       )}
       {screen.kind === "detail" && detailEntry && (
         <DetailScreen
-          key={detailEntry.id}
-          entryId={detailEntry.id}
+          key={detailEntry.item.id}
+          mediaId={detailEntry.item.id}
           initialSeason={screen.season}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
-          onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(detailEntry), season }, false, { preserveScroll })}
-          onEntryChanged={(nextEntry) => nextEntry === null
-            ? navigate({ kind: "home" }, true)
-            : navigate(detailScreenForItem(nextEntry), true)}
+          onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(detailEntry.item), season }, false, { preserveScroll })}
+          onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
       {screen.kind === "detail" && !detailEntry && libraryLoading && <DetailSkeleton />}
@@ -153,14 +151,12 @@ export function AppScreens({
       )}
       {screen.kind === "catalog" && catalogEntry && (
         <DetailScreen
-          entryId={catalogEntry.id}
+          mediaId={catalogEntry.item.id}
           initialSeason={screen.season}
           preferences={preferences}
           onOpenCatalog={onOpenCatalog}
-          onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(catalogEntry), season }, false, { preserveScroll })}
-          onEntryChanged={(nextEntry) => nextEntry === null
-            ? navigate({ kind: "home" }, true)
-            : navigate(detailScreenForItem(nextEntry), true)}
+          onSeasonChanged={(season, preserveScroll) => navigate({ ...detailScreenForItem(catalogEntry.item), season }, false, { preserveScroll })}
+          onRemoved={() => navigate({ kind: "home" }, true)}
         />
       )}
       {screen.kind === "calendar" && (
@@ -182,7 +178,7 @@ export function AppScreens({
           startEditingRules={screen.editRules}
           onNavigate={(listId, options) => navigate({ kind: "lists", listId, editRules: options?.editRules })}
           onOpenCatalog={onOpenCatalog}
-          onOpenDetail={onOpenDetail}
+          onOpenWork={(work) => navigate(detailScreenForItem(work))}
         />
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenDetail={onOpenDetail} preferences={preferences} />}

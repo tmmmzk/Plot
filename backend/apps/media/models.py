@@ -79,6 +79,8 @@ class MediaItem(models.Model):
     original_title = models.CharField(max_length=255, blank=True)
     release_year = models.PositiveIntegerField(null=True, blank=True)
     poster_url = models.URLField(blank=True, max_length=2048)
+    # The work's page at its provider, kept beside the metadata it comes from so lists need not read the JSON.
+    external_url = models.URLField(blank=True, max_length=2048)
     poster_point_color = models.CharField(max_length=7, blank=True)
     poster_point_color_revision = models.CharField(max_length=20, blank=True)
     backdrop_point_color = models.CharField(max_length=7, blank=True)
@@ -147,8 +149,10 @@ class MediaItem(models.Model):
         values, facets = derived_values(self.primary_provider, self.primary_provider_id, self.media_type, self.metadata)
         for field, value in values.items():
             setattr(self, field, value)
+        # Kept out of SUMMARY_FIELDS, which earlier migrations read with their own columns.
+        self.external_url = str((self.metadata if isinstance(self.metadata, dict) else {}).get("external_url") or "").strip()[:2048]
         if update_fields is not None:
-            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS]))
+            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, *SUMMARY_FIELDS, "external_url"]))
         with transaction.atomic():
             super().save(*args, **kwargs)
             MediaFacet.replace({self.pk: facets})

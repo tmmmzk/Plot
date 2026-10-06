@@ -9,7 +9,7 @@ import { works } from "./data";
 
 function savedResponse(page: Page, method: "PATCH" | "POST") {
   return page.waitForResponse((response) =>
-    response.request().method() === method && /\/api\/media\/library\/\d+(\/.*)?$/.test(new URL(response.url()).pathname));
+    response.request().method() === method && /\/api\/media\/trackings\/\d+(\/.*)?$/.test(new URL(response.url()).pathname));
 }
 
 async function newEventFields(api: PlotApi, entries: Entry[], before: Set<number>) {
@@ -27,8 +27,8 @@ test.describe("saving only a score keeps everything else", () => {
   test("an older book playthrough keeps its status, progress, and repeats", async ({ page, api }) => {
     await api.keepPlaythroughs(works.reread, 2);
     const kept = { status: "completed", progress: 456 };
-    const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { ...kept, score: null });
-    expect({ status: first.status, progress: first.progress }).toEqual(kept);
+    const first = await api.resetEntry(await api.entry(works.reread, { playthrough: 1 }), { status: kept.status, progress: { value: kept.progress }, score: null });
+    expect({ status: first.status, progress: first.progress.value }).toEqual(kept);
     expect(await api.legacyRepeats(first)).toBe(3);
     const before = await eventIds(api, [first]);
 
@@ -43,7 +43,7 @@ test.describe("saving only a score keeps everything else", () => {
     await expect(dialog).toBeHidden();
 
     const after = await api.entry(works.reread, { playthrough: 1 });
-    expect({ status: after.status, progress: after.progress, score: after.score })
+    expect({ status: after.status, progress: after.progress.value, score: after.score })
       .toEqual({ ...kept, score: 7 });
     expect(await api.legacyRepeats(after)).toBe(3);
     // Nothing but the score shows up in the history either, such as a made-up repeats change.
@@ -54,10 +54,10 @@ test.describe("saving only a score keeps everything else", () => {
     await api.keepPlaythroughs(works.series, 1);
     // Set on the parent, the values go to its season and back, as a save from the screen does.
     const kept = { status: "in_progress", progress: 2 };
-    const parent = await api.resetEntry(await api.entry(works.series), { ...kept, score: null });
+    const parent = await api.resetEntry(await api.entry(works.series), { status: kept.status, progress: { value: kept.progress }, score: null });
     const season = await api.entry(works.series, { season: 1 });
     for (const entry of [parent, season]) {
-      expect({ status: entry.status, progress: entry.progress }).toEqual(kept);
+      expect({ status: entry.status, progress: entry.progress.value }).toEqual(kept);
       expect(await api.legacyRepeats(entry)).toBe(3);
     }
     const before = await eventIds(api, [parent, season]);
@@ -74,7 +74,7 @@ test.describe("saving only a score keeps everything else", () => {
     // The score is saved on the season and mirrored to its parent, so each record has it and a score
     // change of its own, and nothing else.
     for (const [original, saved] of [[parent, await api.entry(works.series)], [season, await api.entry(works.series, { season: 1 })]]) {
-      expect({ status: saved.status, progress: saved.progress, score: saved.score })
+      expect({ status: saved.status, progress: saved.progress.value, score: saved.score })
         .toEqual({ ...kept, score: 9 });
       expect(await api.legacyRepeats(saved)).toBe(3);
       expect(await newEventFields(api, [original], before)).toEqual(["score"]);
@@ -146,14 +146,14 @@ test.describe("adding a playthrough", () => {
     await expect(dialog).toBeHidden();
 
     await expect(page.getByRole("region", { name: "시청 기록" }).getByText("계획됨 · 2회차")).toBeVisible();
-    expect((await api.entry(works.seasons, { season: 1 })).playthrough).toBe(2);
+    expect((await api.entry(works.seasons, { season: 1 })).scope.playthrough).toBe(2);
   });
 });
 
 test("deleting a TV playthrough takes its season along and leaves the earlier one on every screen", async ({ page, api }) => {
   await api.keepPlaythroughs(works.deletable, 1);
   const added = await api.addSeasonPlaythrough(works.deletable, 1);
-  expect(added.playthrough).toBe(2);
+  expect(added.scope.playthrough).toBe(2);
 
   // Load the TV series screen first, so a stale cache would still show the deleted playthrough.
   await page.goto("/tv/series");
@@ -171,7 +171,7 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
   expect((await deleted).status()).toBe(200);
 
   const left = await api.entries(works.deletable);
-  expect(left.map((entry) => `${entry.season_number === null ? "work" : `season ${entry.season_number}`} #${entry.playthrough}`).sort())
+  expect(left.map((entry) => `${entry.scope.season_number === null ? "work" : `season ${entry.scope.season_number}`} #${entry.scope.playthrough}`).sort())
     .toEqual(["season 1 #1", "work #1"]);
   await page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: /^TV 시리즈/ }).click();
   await expect(card(": 에피소드 1 / 8")).toBeVisible();
@@ -180,8 +180,8 @@ test("deleting a TV playthrough takes its season along and leaves the earlier on
 });
 
 test("changing a record's category moves the work to that tab of the library already loaded", async ({ page, api }) => {
-  const entry = await api.resetEntry(await api.entry(works.reading), { library_category_override: null });
-  expect(entry.classification.effective).toBe("book");
+  const entry = await api.resetCategory(await api.entry(works.reading), null);
+  expect(entry.item.classification.effective).toBe("book");
   const tab = (name: string) => page.getByRole("navigation", { name: "라이브러리" }).getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
   const listed = page.getByRole("main").getByRole("button", { name: new RegExp(`^${works.reading}`) });
 
@@ -192,11 +192,17 @@ test("changing a record's category moves the work to that tab of the library alr
   await page.getByRole("button", { name: "최근 독서 기록 수정" }).click();
   const dialog = page.getByRole("dialog", { name: "기록 편집" });
   await dialog.getByRole("combobox", { name: "카테고리" }).selectOption({ label: "만화" });
-  const saved = savedResponse(page, "PATCH");
+  // The category is the work's, so it goes to the work's address and the unchanged record is not sent again.
+  const recordSaves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname.startsWith("/api/media/trackings/")) recordSaves.push(request.url());
+  });
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === "PATCH" && new URL(response.url()).pathname === `/api/media/items/${entry.item.id}`);
   await dialog.getByRole("button", { name: "저장" }).click();
-  // Only a changed category goes to the server, and this one was changed.
-  expect((await saved).request().postDataJSON()).toMatchObject({ library_category_override: "manga" });
+  expect((await saved).request().postDataJSON()).toEqual({ library_category_override: "manga" });
   await expect(dialog).toBeHidden();
+  expect(recordSaves).toEqual([]);
 
   await tab("만화").click();
   await expect(page.getByRole("heading", { name: "만화", level: 1 })).toBeVisible();

@@ -9,8 +9,8 @@ test("a saved record shows on the detail and library screens that were already l
   await page.goto("/movie");
   const library = page.getByRole("main");
   await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toBeVisible();
-  await library.getByRole("button", { name: entry.title }).click();
-  await expect(page.getByRole("heading", { name: entry.title, level: 1 })).toBeVisible();
+  await library.getByRole("button", { name: entry.item.title }).click();
+  await expect(page.getByRole("heading", { name: entry.item.title, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "최근 시청 기록 수정" })).toHaveText("계획됨");
   // A reload would refill every cache and hide the bug this test is for, so mark the document.
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });
@@ -20,7 +20,7 @@ test("a saved record shows on the detail and library screens that were already l
   await dialog.getByRole("combobox", { name: "상태" }).selectOption({ label: "완료" });
   await dialog.getByRole("spinbutton", { name: "점수" }).fill("9");
   const saved = page.waitForResponse((response) =>
-    response.request().method() === "PATCH" && response.url().endsWith(`/api/media/library/${entry.id}`));
+    response.request().method() === "PATCH" && response.url().endsWith(`/api/media/trackings/${entry.id}`));
   await dialog.getByRole("button", { name: "저장" }).click();
   // The server took it, so the screens below are not showing an optimistic guess.
   expect((await saved).status()).toBe(200);

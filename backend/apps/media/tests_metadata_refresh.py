@@ -4,7 +4,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Event
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -15,7 +14,7 @@ from django.utils import timezone
 from apps.providers.models import ProviderConfig
 
 from . import metadata
-from .api_routes.library import _refresh_library_item
+from .api_routes.items import refresh_item
 from .models import MediaItem, TrackingEntry
 from .tracking import adjust_library_progress
 from .tracking_schemas import ProgressAdjustmentIn
@@ -42,10 +41,10 @@ class MetadataRefreshTests(TestCase):
         title_source = {"original_name": None} if entry.media.media_type == "tv" else {"title": {"native": None}}
         detail = {**title_source, **detail}
         with patch("apps.providers.search.fetch_provider_detail", return_value=detail), patch(
-            "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
+            "apps.media.api_routes.items.fetch_structure", return_value={"groups": []},
         ):
             if mode == "manual":
-                return _refresh_library_item(SimpleNamespace(user=self.user), entry.pk)
+                return refresh_item(self.user, entry.media_id)
             if mode == "worker":
                 metadata.refresh_due_media_details(limit=20)
             else:
@@ -102,6 +101,18 @@ class MetadataRefreshTests(TestCase):
         entry.refresh_from_db()
         self.assertEqual((entry.total, entry.progress), (24, 3))
 
+    def test_reading_a_work_leaves_a_missing_total_to_its_records(self):
+        media = self.make_media("lazy-total")
+        entry = TrackingEntry.objects.create(user=self.user, media=media, progress=3)
+        self.client.force_login(self.user)
+        with patch("apps.media.metadata.needs_detail_enrichment", return_value=False):
+            # The work's response carries no totals, so it has nothing new for the screen to fetch again.
+            self.assertFalse(self.client.get(f"/api/media/items/{media.id}").json()["refreshed"])
+            entry.refresh_from_db()
+            self.assertIsNone(entry.total)
+            records = self.client.get(f"/api/media/items/{media.id}/trackings").json()
+        self.assertEqual(records[0]["progress"]["total"], 12)
+
     def test_filling_missing_total_preserves_a_newer_user_edit(self):
         media = self.make_media("edited")
         stale = TrackingEntry.objects.create(user=self.user, media=media, progress=2)
@@ -138,9 +149,9 @@ class MetadataRefreshTests(TestCase):
             return {"episodes": 24, "title": {"native": None}}
 
         with patch("apps.providers.search.fetch_provider_detail", side_effect=fail_meanwhile), patch(
-            "apps.media.api_routes.library.fetch_structure", return_value={"groups": []},
+            "apps.media.api_routes.items.fetch_structure", return_value={"groups": []},
         ):
-            refreshed = _refresh_library_item(SimpleNamespace(user=self.user), entry.pk)
+            refreshed = refresh_item(self.user, entry.media_id)
         self.assertEqual(refreshed.total, 24)
         media.refresh_from_db()
         self.assertNotIn("detail_refresh_failed_at", media.metadata)

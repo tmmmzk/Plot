@@ -54,7 +54,6 @@ def search_kakao_books(provider: ProviderConfig, query: str, *, page: int = 1) -
                 provider_id=kakao_provider_id(item),
                 media_type="book",
                 title=item.get("title") or "Untitled",
-                subtitle=", ".join(item.get("authors") or []),
                 year=parsing.year_from_iso_date(item.get("datetime")),
                 poster_url=item.get("thumbnail") or "",
                 external_url=item.get("url") or "",

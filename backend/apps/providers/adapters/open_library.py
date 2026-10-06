@@ -39,7 +39,6 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
     for item in items:
         key = item.get("key") or ""
         cover_id = item.get("cover_i")
-        authors = ", ".join(item.get("author_name", [])[:3])
         results.append(
             ProviderSearchResult(
                 provider_key=provider.provider_key,
@@ -47,7 +46,6 @@ def search_open_library(provider: ProviderConfig, query: str, *, page: int = 1) 
                 provider_id=key,
                 media_type="book",
                 title=item.get("title") or "Untitled",
-                subtitle=authors,
                 year=item.get("first_publish_year"),
                 poster_url=f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else "",
                 external_url=f"https://openlibrary.org{key}" if key else "",

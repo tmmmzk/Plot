@@ -15,9 +15,56 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-1,publication-2,tracking-1,contributors-1,screen-2,game-2,relations-1,overview-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1`. Changed
 catalog and library responses require it. A missing or different value returns
-409 with `code: contract_mismatch` and a refresh notice before reads or writes.
-Other 409 responses keep their own error messages.
+409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
+carries the library rows, checks it too. Other 409 responses keep their own error messages.
 
-Record responses use server-assigned `playthrough` and `tracking_scope`; `repeats` remains only in the database, historical events, and backups. `classification` separates automatic, override (nullable), and effective category without changing the native `media_type` or progress unit. Writes use `library_category_override`: omit to keep the choice, null for automatic, or a category to pin it. Catalog-only search metadata still describes automatic classification.
+A library work is read by its media ID: `/items/{id}` is the work (facts, the user's images and
+category), `/items/{id}/trackings` its records, and `/items/{id}/structure` its seasons and related
+works, so the detail screen requests all three at once. Record requests (`/trackings/{id}` and its
+`progress`, `playthroughs` and `seasons/{n}`) answer with every record of the work and their library
+rows; callers swap both into their caches instead of fetching the library again. An episode watch is
+recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its
+deletion (`DELETE /episode-watches/{id}`), answers the same way with the season's watch list
+(`season_number`, `watches`), since finishing a season also fills in its unrecorded episodes. Image, category and refresh requests answer with the work and its library rows.
+`GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
+screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
+as an old link that turns into that address.
+
+Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
+season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or
+`{unknown: true}`). A row of the library list (`GET /library`, `/api/bootstrap` and the `library` of
+change responses) is the same record without its notes, plus `item`: the work's summary with its
+`id`, `slug`, `classification`, `release_status`, `duration_minutes` and `next_release` (the work's next
+episode, which screens show on a planned or in-progress series record). Writes take the same groups and omit what they keep. `repeats` remains only in the
+database, historical events, and backups. `classification` separates automatic, override (nullable),
+and effective category without changing the native `media_type` or progress unit; it is the work's,
+so it changes through `PATCH /items/{id}` with `library_category_override` (null for automatic), and
+an addition carries it with the first record. Search results and catalog details give only the
+automatic category and what decided it, as `classification: {automatic, basis}`.
+
+`catalog` holds facts only. The server's record of which fields a provider answered (`received`) stays
+in storage. Search and discover results and catalog-only list items carry no `catalog`, only the
+`preview` their card shows (`edition`, `volume`, `game_type`, `version_title`, the first three
+`platforms` and `creators`); the catalog screen draws the work from its catalog detail alone, which
+gives the same `preview` for a work opened without a search result. Genres
+come in the names the library's genre filter uses. The provider backdrop is the work's image
+(`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
+from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give
+`released_at`. `GET /library?media_id=` returns one work's rows, for a screen that saw the work's
+details change.
+
+Every response that points at a work names it the same way (`ItemSummaryOut`): `title`,
+`original_title`, `media_type`, `release_year`, `source: {provider, id, url}` and
+`images: {poster: {url}}`. Search and discover results, list items, related works and a person's or
+character's appearances carry it, and the work response holds the same fields, so a screen reads
+`source.id` or `images.poster.url` wherever the work came from. Search results, catalog details and
+list items add the provider backdrop as `images.backdrop`; catalog details add the poster's
+`images.point_color`. Provider display names come from the screen's `providerNames`. Additions send
+the summary as the seed (`POST /library` as `item`, list additions as the body).
+
+No response carries a display subtitle. The line under a title comes from the fields it used to repeat
+(`getMediaByline`): a film or series' `original_title`, a game's `preview.platforms`, a book's
+`preview.creators`. Related works give an IGDB edition's name as `version_title`;
+structure items give an episode's `season_number` and an edition's `publishers` and `pages`.

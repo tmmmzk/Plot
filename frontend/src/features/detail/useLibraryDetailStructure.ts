@@ -1,26 +1,26 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getLibraryStructure } from "../../api/library";
-import { STABLE_MEDIA_CACHE_TTL_MS, mediaClientCacheTtl } from "../../lib/cache";
-import type { LibraryItem, MediaStructure } from "../../types/library";
+import { getItemStructure } from "../../api/library";
+import { MEDIA_GC_TIME_MS, catalogCacheTtl } from "../../lib/cache";
+import type { MediaItem, MediaStructure } from "../../types/library";
 import { queryKeys } from "../../lib/queryKeys";
 
-export function useLibraryDetailStructure(entryId: number, item: LibraryItem | undefined, requestedGroup?: string) {
+// Fetched alongside the work, so its release status only shortens the cache once the work has arrived.
+export function useLibraryDetailStructure(mediaId: number, item: MediaItem | undefined, requestedGroup?: string) {
   const baseQuery = useQuery({
-    queryKey: queryKeys.library.structureBase(item?.media_id),
-    queryFn: ({ signal }) => getLibraryStructure(entryId, "", signal),
-    enabled: !!item,
-    staleTime: mediaClientCacheTtl(item?.release_status),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    queryKey: queryKeys.library.structureBase(mediaId),
+    queryFn: ({ signal }) => getItemStructure(mediaId, "", signal),
+    staleTime: catalogCacheTtl(item?.catalog),
+    gcTime: MEDIA_GC_TIME_MS
   });
   const selectedGroup = requestedGroup ?? baseQuery.data?.selected_group ?? "";
   const groupQuery = useQuery({
-    queryKey: queryKeys.library.structureGroup(item?.media_id, selectedGroup),
-    queryFn: ({ signal }) => getLibraryStructure(entryId, selectedGroup, signal),
-    enabled: !!item && !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
-    staleTime: mediaClientCacheTtl(item?.release_status),
-    gcTime: STABLE_MEDIA_CACHE_TTL_MS
+    queryKey: queryKeys.library.structureGroup(mediaId, selectedGroup),
+    queryFn: ({ signal }) => getItemStructure(mediaId, selectedGroup, signal),
+    enabled: !!selectedGroup && selectedGroup !== baseQuery.data?.selected_group,
+    staleTime: catalogCacheTtl(item?.catalog),
+    gcTime: MEDIA_GC_TIME_MS
   });
   const structure = useMemo<MediaStructure | undefined>(() => {
     const base = baseQuery.data;

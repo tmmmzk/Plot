@@ -164,7 +164,7 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        response = self.client.get(f"/api/media/library/{self.entry.id}")
+        response = self.client.get(f"/api/media/items/{self.media.id}")
 
         self.assertEqual(response.status_code, 200)
         next_release = response.json()["next_release"]
@@ -188,7 +188,7 @@ class ReleaseCalendarTests(TestCase):
             with self.subTest(status=status):
                 self.media.metadata = {"raw": {"status": status}}
                 self.media.save(update_fields=["metadata"])
-                response = self.client.get(f"/api/media/library/{self.entry.id}")
+                response = self.client.get(f"/api/media/items/{self.media.id}")
 
                 self.assertEqual(response.status_code, 200)
                 next_release = response.json()["next_release"]
@@ -226,9 +226,10 @@ class ReleaseCalendarTests(TestCase):
             payload = response.json()
             items = payload if isinstance(payload, list) else payload["library"]
             by_id = {item["id"]: item for item in items}
-            self.assertEqual(by_id[self.entry.id]["next_release"]["episode_number"], 5)
-            self.assertEqual(by_id[planned.id]["next_release"]["episode_number"], 5)
-            self.assertIsNone(by_id[paused.id]["next_release"])
+            # The next episode is the work's; the screen shows it only on records waiting for it.
+            self.assertEqual(by_id[self.entry.id]["item"]["next_release"]["episode_number"], 5)
+            self.assertEqual(by_id[planned.id]["item"]["next_release"]["episode_number"], 5)
+            self.assertEqual(by_id[paused.id]["status"], "paused")
 
     @override_settings(TIME_ZONE="Asia/Seoul")
     @patch("apps.media.metadata.enrich_media_for_detail")
@@ -249,9 +250,9 @@ class ReleaseCalendarTests(TestCase):
 
         # 22:00 in Seoul on the 30th: episode 7 has aired, but episode 8 airs today and is still next.
         with patch("django.utils.timezone.now", return_value=datetime(2026, 9, 30, 13, 0, tzinfo=UTC)):
-            detail = self.client.get(f"/api/media/library/{self.entry.id}").json()["next_release"]
+            detail = self.client.get(f"/api/media/items/{self.media.id}").json()["next_release"]
             library = self.client.get("/api/media/library").json()
-        summary = next(item for item in library if item["id"] == self.entry.id)["next_release"]
+        summary = next(item for item in library if item["id"] == self.entry.id)["item"]["next_release"]
         for next_release in (detail, summary):
             self.assertEqual(
                 (next_release["episode_number"], next_release["precision"], next_release["release_date"]),
@@ -275,9 +276,9 @@ class ReleaseCalendarTests(TestCase):
             override_settings(TIME_ZONE="Pacific/Honolulu"),
             patch("django.utils.timezone.now", return_value=datetime(2028, 2, 29, 8, 0, tzinfo=UTC)),
         ):
-            detail = self.client.get(f"/api/media/library/{self.entry.id}").json()["next_release"]
+            detail = self.client.get(f"/api/media/items/{self.media.id}").json()["next_release"]
             library = self.client.get("/api/media/library").json()
-        summary = next(item for item in library if item["id"] == self.entry.id)["next_release"]
+        summary = next(item for item in library if item["id"] == self.entry.id)["item"]["next_release"]
         for next_release in (detail, summary):
             self.assertEqual((next_release["episode_number"], next_release["release_date"]), (8, "2028-02-28"))
 

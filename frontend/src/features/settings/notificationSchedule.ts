@@ -1,4 +1,4 @@
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 
 export type ScheduleDraft = {
@@ -46,12 +46,12 @@ export function sameSchedule(left: ScheduleDraft, right: ScheduleDraft) {
     && left.excludedMediaIds.every((mediaId, index) => mediaId === right.excludedMediaIds[index]);
 }
 
-export function latestNotificationMedia(library: LibrarySummary[] | undefined) {
-  const byMedia = new Map<number, LibrarySummary>();
-  for (const item of library ?? []) {
-    if (item.season_number !== null || !notificationMediaTypes.includes(item.media_type as NotificationMediaType)) continue;
-    const current = byMedia.get(item.media_id);
-    if (!current || item.playthrough > current.playthrough || (item.playthrough === current.playthrough && item.id > current.id)) byMedia.set(item.media_id, item);
+export function latestNotificationMedia(library: LibraryRecord[] | undefined) {
+  const byMedia = new Map<number, LibraryRecord>();
+  for (const row of library ?? []) {
+    if (row.scope.season_number !== null || !notificationMediaTypes.includes(row.item.media_type as NotificationMediaType)) continue;
+    const current = byMedia.get(row.item.id);
+    if (!current || row.scope.playthrough > current.scope.playthrough || (row.scope.playthrough === current.scope.playthrough && row.id > current.id)) byMedia.set(row.item.id, row);
   }
-  return [...byMedia.values()].sort((left, right) => left.title.localeCompare(right.title));
+  return [...byMedia.values()].sort((left, right) => left.item.title.localeCompare(right.item.title));
 }

@@ -3,21 +3,21 @@ import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/fr
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { formatDateRange, formatHourValue } from "../../lib/format";
+import { formatHourValue, formatRecordDates } from "../../lib/format";
 import { getRecordProgressText, getRecordSectionLabel } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
-import type { LibraryItem } from "../../types/library";
+import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 
-function RecordCardHeading({ entry }: { entry: LibraryItem }) {
-  const status = getStatusLabel(entry.status);
-  const scope = entry.tracking_scope;
-  if (scope.kind === "season_summary") {
+function RecordCardHeading({ record }: { record: TrackingRecord }) {
+  const status = getStatusLabel(record.status);
+  const summary = record.scope.summary;
+  if (summary) {
     return (
       <header className="recordCardSeasonHeading">
-        <span className="posterSeasonBadge">시즌 {scope.season_number}</span>
+        <span className="posterSeasonBadge">시즌 {summary.season_number}</span>
         <strong>
-          {status} · {scope.playthrough}회차
+          {status} · {summary.playthrough}회차
         </strong>
       </header>
     );
@@ -26,7 +26,7 @@ function RecordCardHeading({ entry }: { entry: LibraryItem }) {
     <header>
       <strong>
         {status}
-        {entry.playthrough > 1 ? ` · ${entry.playthrough}회차` : ""}
+        {record.scope.playthrough > 1 ? ` · ${record.scope.playthrough}회차` : ""}
       </strong>
     </header>
   );
@@ -46,11 +46,11 @@ export function LibraryRecordsSection({
   createDisabled: boolean;
   error?: string;
   isGame: boolean;
-  item: LibraryItem;
+  item: MediaItem;
   preferences: UserPreferences;
-  records: LibraryItem[];
+  records: TrackingRecord[];
   onCreate: () => void;
-  onEdit: (entry: LibraryItem) => void;
+  onEdit: (record: TrackingRecord) => void;
   onOpenActivity: () => void;
 }) {
   const label = getRecordSectionLabel(item.media_type);
@@ -90,26 +90,14 @@ export function LibraryRecordsSection({
               </header>
               <div className="gameRecordMetric">
                 <p className="gamePlaytimeValue">
-                  <strong>{formatHourValue(entry.progress)}</strong>
+                  <strong>{formatHourValue(entry.progress.value)}</strong>
                   <small>시간</small>
                 </p>
               </div>
               <div className="gameRecordFoot">
-                <OverflowText tooltip={formatDateRange(
-                  entry.started_on,
-                  entry.finished_on,
-                  preferences,
-                  entry.started_on_unknown,
-                  entry.finished_on_unknown
-                )}>
+                <OverflowText tooltip={formatRecordDates(entry.dates, preferences)}>
                   <FontAwesomeIcon icon={faCalendarDays} />
-                  {formatDateRange(
-                    entry.started_on,
-                    entry.finished_on,
-                    preferences,
-                    entry.started_on_unknown,
-                    entry.finished_on_unknown
-                  )}
+                  {formatRecordDates(entry.dates, preferences)}
                 </OverflowText>
               </div>
             </article>
@@ -121,16 +109,10 @@ export function LibraryRecordsSection({
                 onClick={() => onEdit(entry)}
                 type="button"
               />
-              <RecordCardHeading entry={entry} />
+              <RecordCardHeading record={entry} />
               <span>
                 <FontAwesomeIcon icon={faCalendarDays} />
-                {formatDateRange(
-                  entry.started_on,
-                  entry.finished_on,
-                  preferences,
-                  entry.started_on_unknown,
-                  entry.finished_on_unknown
-                )}
+                {formatRecordDates(entry.dates, preferences)}
               </span>
               {entry.status === "completed" ? (
                 <span>

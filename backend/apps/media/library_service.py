@@ -16,12 +16,12 @@ from apps.media.image_sources import (
     unwrap_proxy_image_url,
 )
 from apps.media.models import MediaExternalId, MediaItem
-from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles
+from apps.media.titles import TITLES_VERSION, ingest_titles, migrate_titles, titles_resolved
 from apps.media.publication import PUBLICATION_VERSION, ingest_publication, should_keep_selected_edition, stored_publication
 from apps.providers.publication import PUBLICATION_PROVIDERS, PUBLICATION_TYPES
 from apps.media.tracking import normalize_optional_url
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
-from apps.media.tracking_schemas import AddLibraryItemIn
+from apps.media.tracking_schemas import MediaSeed
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -51,7 +51,7 @@ def normalize_optional_image_url(value: str, label: str) -> str:
         raise HttpError(400, f"Invalid {label.lower()}") from exc
 
 
-def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dict[str, Any]]:
+def validate_add_payload(payload: MediaSeed) -> tuple[ProviderConfig, dict[str, Any]]:
     if payload.media_type not in MediaItem.MediaType.values:
         raise HttpError(400, "Invalid media type")
     provider = ProviderConfig.objects.filter(provider_key=payload.provider_key, enabled=True).first()
@@ -59,10 +59,9 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
         raise HttpError(400, "Provider does not support this media type")
     provider_id = payload.provider_id.strip()
     title = payload.title.strip()
-    subtitle = payload.subtitle.strip()
     if not provider_id or len(provider_id) > MAX_PROVIDER_ID_LENGTH:
         raise HttpError(400, "Invalid provider item ID")
-    if not title or len(title) > 255 or len(subtitle) > 255:
+    if not title or len(title) > 255:
         raise HttpError(400, "Invalid media title")
     if payload.year is not None and not 1 <= payload.year <= 9999:
         raise HttpError(400, "Invalid release year")
@@ -71,13 +70,12 @@ def validate_add_payload(payload: AddLibraryItemIn) -> tuple[ProviderConfig, dic
     return provider, {
         "provider_id": provider_id,
         "title": title,
-        "subtitle": subtitle,
         "poster_url": poster_url,
         "external_url": external_url,
     }
 
 
-def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
+def fetch_add_detail(payload: MediaSeed) -> tuple[dict, datetime | None]:
     """Resolve trusted provider facts outside the write transaction."""
     validate_add_payload(payload)
     media = MediaItem.objects.filter(primary_provider=payload.provider_key, primary_provider_id=payload.provider_id.strip(), media_type=payload.media_type).first()
@@ -86,7 +84,7 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
         # Nothing to fetch. The client's search result stays untrusted, so those facts stay unknown.
         return {}, observed
     metadata = (media.metadata or {}) if media else {}
-    titles_ready = metadata.get("contract_versions", {}).get("titles") == TITLES_VERSION and not metadata.get("original_title_pending")
+    titles_ready = titles_resolved(metadata)
     needs_screen = payload.provider_key in {"anilist", "tmdb"} and not (credits_collected(metadata) and titles_ready)
     # Use the same cached provider detail as the catalog preview, even for an existing work.
     # Otherwise the preview's automatic total becomes a user override of stale stored facts.
@@ -101,7 +99,7 @@ def fetch_add_detail(payload: AddLibraryItemIn) -> tuple[dict, datetime | None]:
         return {}, observed
 
 
-def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
+def upsert_media_from_add_payload(payload: MediaSeed, *, trusted_detail: dict | None = None, observed_updated_at: datetime | None = None) -> MediaItem:
     """Called in the addition transaction, before any tracking entries are locked."""
     _, values = validate_add_payload(payload)
     # A new work's raw is the server's details, as a refresh keeps it; the client sends only seeds.
@@ -119,7 +117,6 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
             "poster_url": values["poster_url"],
             "metadata": {
                 "contract_versions": {"titles": TITLES_VERSION},
-                "display_subtitle": values["subtitle"],
                 "original_title_pending": payload.provider_key in {"anilist", "tmdb"},
                 "external_url": values["external_url"],
                 "raw": raw,
@@ -151,8 +148,6 @@ def upsert_media_from_add_payload(payload: AddLibraryItemIn, *, trusted_detail: 
         "raw": effective_raw,
         "normalized": normalized,
     }
-    if not next_metadata.get("display_subtitle"):
-        next_metadata["display_subtitle"] = values["subtitle"]
     if created or media.updated_at == observed_updated_at:
         next_original_title, next_metadata = ingest_titles(payload.provider_key, payload.media_type, next_original_title, next_metadata, trusted_detail or {})
         # Keep trusted title evidence in raw too; client-supplied lookalikes never set a title fact.

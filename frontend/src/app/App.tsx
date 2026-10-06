@@ -4,12 +4,13 @@ import { ApiError } from "../api/client";
 import { AppLayout } from "../components/layout/AppLayout";
 import { AuthScreen, BootScreen, ServiceErrorScreen } from "../features/auth/AuthScreen";
 import { LoadingSpinner } from "../components/ui";
+import { findCatalogEntry } from "../lib/librarySelectors";
 import { mediaTypes } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import type { AppBootstrap } from "../types/bootstrap";
-import type { LibrarySummary } from "../types/library";
+import type { LibraryRecord } from "../types/library";
 import type { MediaType, SearchResult } from "../types/media";
-import { appRedirect, detailTarget, findCatalogEntry, findDetailEntry } from "./appNavigation";
+import { appRedirect, detailTarget, findDetailEntry } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
 import { useScreenNavigation } from "./routing";
 import { useAppBootstrap, useAuthenticatedAppData } from "./useAppData";
@@ -24,7 +25,9 @@ function App() {
     return <BootScreen />;
   }
   if (bootstrapQuery.error && (!(bootstrapQuery.error instanceof ApiError) || bootstrapQuery.error.status !== 401)) {
-    return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => bootstrapQuery.refetch()} />;
+    // A page from an older release cannot read this one's answers, so trying again means loading the new page.
+    const outdated = bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.code === "contract_mismatch";
+    return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => outdated ? window.location.reload() : bootstrapQuery.refetch()} />;
   }
   if (!bootstrapQuery.data || bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.status === 401) {
     return <AuthScreen />;
@@ -64,7 +67,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   useTheme(preferences.theme ?? "system");
 
-  const openDetail = useCallback((entryId: number, entry?: LibrarySummary) => {
+  const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
     navigate(detailTarget(entryId, entry, libraryModel.entriesById));
   }, [libraryModel.entriesById, navigate]);
   const openCatalog = useCallback((result: SearchResult) => {
@@ -89,9 +92,9 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }
 
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.classification.effective || screen.mediaType
+    ? detailEntry?.item.classification.effective || screen.mediaType
     : screen.kind === "catalog"
-      ? screen.result.context_category || screen.result.library_category || screen.result.media_type
+      ? screen.result.context_category || screen.result.classification?.automatic || screen.result.media_type
       : "";
   const activeSearchMediaType = screen.kind === "category"
     ? screen.mediaType
@@ -119,7 +122,8 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
       <AppScreens
         catalogEntry={catalogEntry}
         detailEntry={detailEntry}
-        libraryLoading={libraryQuery.isLoading}
+        // A list fetched again after failing has no rows yet either, so it is still loading rather than missing the work.
+        libraryLoading={libraryQuery.data === undefined && libraryQuery.isFetching}
         model={libraryModel}
         navigate={navigate}
         onOpenCatalog={openCatalog}

@@ -8,14 +8,14 @@ test('season details clear series-only facts and use the selected season consist
   const contributors = fixture.find((item) => item.provider === 'tmdb' && item.media_type === 'tv').expected;
   const base = {
     contributors,
-    overview: { received: ['description', 'genres', 'rating'], description: 'Series synopsis', genres: ['드라마'], rating: { value: 9, scale: 10 }, source_material: null, backdrop_url: '/backdrop.jpg' },
+    overview: { description: 'Series synopsis', genres: ['드라마'], rating: { value: 9, scale: 10 }, source_material: null },
     screen: {
-      received: ['runtime', 'original_language', 'status', 'released_at'], runtime: { minutes: 50, scope: 'episode', basis: 'reported' }, original_language: 'ko',
+      runtime: { minutes: 50, scope: 'episode', basis: 'reported' }, original_language: 'ko',
       status: { code: 'ongoing', source_text: 'Returning Series' }, released_at: { value: '2020-01-01', precision: 'day', basis: 'reported' }
     }
   };
   const overview = seasonOverview('Series', '/series.jpg', base, 2, {
-    title: 'Season Two', release_date: '2026-01-01', end_date: '2026-02-19', item_count: 8, average_score: 7.5, description: 'Season synopsis', media_status: 'FINISHED'
+    title: 'Season Two', released_at: { value: '2026-01-01', precision: 'day', basis: 'reported' }, ended_at: { value: '2026-02-19', precision: 'day', basis: 'reported' }, item_count: 8, rating: { value: 7.5, scale: 10 }, description: 'Season synopsis', status: 'finished'
   });
   const averaged = seasonOverview('Series', '/series.jpg', base, 2, { runtime: { minutes: 47, scope: 'episode', basis: 'average' } });
   assert.equal(averaged.catalog.screen.runtime.minutes, 47);
@@ -24,7 +24,6 @@ test('season details clear series-only facts and use the selected season consist
   assert.equal(overview.total, 8);
   assert.equal(overview.catalog.overview.description, 'Season synopsis');
   assert.deepEqual([...overview.catalog.overview.genres], ['드라마']);
-  assert.equal(overview.catalog.overview.backdrop_url, '/backdrop.jpg');
   assert.equal(overview.catalog.overview.rating.value, 7.5);
   assert.equal(overview.catalog.screen.status.code, 'finished');
   assert.equal(overview.catalog.screen.released_at.value, '2026-01-01');
@@ -42,6 +41,6 @@ test('season details clear series-only facts and use the selected season consist
   assert.equal(missing.catalog.overview.description, null);
   assert.equal(missing.catalog.overview.rating, null);
   assert.equal(missing.posterUrl, '/series.jpg');
-  // A status word no code covers keeps its wording.
-  assert.deepEqual({ ...seasonOverview('Series', '', base, 2, { media_status: 'Unknown' }).catalog.screen.status }, { code: null, source_text: 'Unknown' });
+  // A season's status is worked out from its episodes, so its code stands for its wording.
+  assert.deepEqual({ ...seasonOverview('Series', '', base, 2, { status: 'upcoming' }).catalog.screen.status }, { code: 'upcoming', source_text: 'upcoming' });
 });

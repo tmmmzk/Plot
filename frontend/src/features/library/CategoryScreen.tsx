@@ -8,7 +8,7 @@ import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { dateTime } from "../../lib/format";
 import { getLatestEntriesByMedia, getProgressPercent, getTrackingNumbers } from "../../lib/librarySelectors";
 import { type LibrarySort, getMediaTypeLabel, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaType } from "../../types/media";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 
@@ -23,7 +23,7 @@ export function CategoryScreen({
   onOpenDetail,
   preferences
 }: {
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   loading: boolean;
   mediaType: MediaType;
   onOpenDiscover?: () => void;
@@ -34,12 +34,12 @@ export function CategoryScreen({
   const sortBy: LibrarySort = preferences.library_sort ?? "recent";
   const grouping = preferences.library_grouping ?? "status";
   const duplicateDisplay = preferences.duplicate_display ?? "latest";
-  const allOfType = library.filter((item) => item.classification.effective === mediaType);
+  const allOfType = library.filter((row) => row.item.classification.effective === mediaType);
   const uniqueOfType = getLatestEntriesByMedia(allOfType);
   const visible = (duplicateDisplay === "all" ? allOfType : uniqueOfType)
     .sort((a, b) => {
-      if (sortBy === "title") return a.title.localeCompare(b.title, preferences.locale);
-      if (sortBy === "release") return (b.release_year ?? 0) - (a.release_year ?? 0) || a.title.localeCompare(b.title);
+      if (sortBy === "title") return a.item.title.localeCompare(b.item.title, preferences.locale);
+      if (sortBy === "release") return (b.item.release_year ?? 0) - (a.item.release_year ?? 0) || a.item.title.localeCompare(b.item.title);
       if (sortBy === "progress") return getProgressPercent(b) - getProgressPercent(a) || dateTime(b.updated_at) - dateTime(a.updated_at);
       return dateTime(b.updated_at) - dateTime(a.updated_at);
     });

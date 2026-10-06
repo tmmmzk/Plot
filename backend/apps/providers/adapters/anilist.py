@@ -46,7 +46,6 @@ def _anilist_result(provider: ProviderConfig, media_type: str, item: dict[str, A
         provider_id=str(item.get("id")),
         media_type=media_type,
         title=title.get("english") or title.get("userPreferred") or title.get("romaji") or "Untitled",
-        subtitle=title.get("native") or "",
         original_title=original_title(provider.provider_key, media_type, item),
         year=(item.get("startDate") or {}).get("year"),
         poster_url=(item.get("coverImage") or {}).get("large") or "",

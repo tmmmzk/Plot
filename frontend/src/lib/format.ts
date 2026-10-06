@@ -23,7 +23,10 @@ export function formatDateRange(startedOn: string | null, finishedOn: string | n
   const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
   if (started && finished) return `${started} ~ ${finished}`; if (started) return `${started} ~`; if (finished) return `~ ${finished}`; return "날짜 없음";
 }
-export function formatLooseDate(value: string, preferences: UserPreferences) { const parsed = calendarDate(value); return Number.isNaN(parsed.getTime()) ? value : formatDate(value, preferences); }
+type RecordDates = { started: { date?: string | null; unknown?: boolean } | null; finished: { date?: string | null; unknown?: boolean } | null };
+export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
+  return formatDateRange(started?.date ?? null, finished?.date ?? null, preferences, started?.unknown ?? false, finished?.unknown ?? false);
+}
 export function formatPublicationDate(value?: PublicationDate | null, preferences?: UserPreferences) {
   if (!value) return "";
   return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;

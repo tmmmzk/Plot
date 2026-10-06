@@ -2,7 +2,7 @@ import { ArtworkOption } from "../../components/artwork/ArtworkOption";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { deleteLibraryArtwork, updateLibraryBackdropFocus, uploadLibraryArtwork } from "../../api/library";
+import { deleteItemArtwork, updateItemBackdropFocus, uploadItemArtwork } from "../../api/library";
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { ArtworkFocusStage } from "../../components/artwork/ArtworkFocusStage";
 import { useArtworkFocusDraft } from "../../components/artwork/useArtworkFocusDraft";
@@ -17,10 +17,10 @@ import {
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, Notice } from "../../components/ui";
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { applyItemChange } from "../../lib/trackingCache";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibraryItem } from "../../types/library";
+import type { ItemChange, MediaItem } from "../../types/library";
 
 type ArtworkKind = "poster" | "backdrop";
 type CropTarget = { file: File; kind: ArtworkKind };
@@ -35,7 +35,7 @@ type ArtworkUpdate =
   | { kind: "replace"; file: File; focus?: ArtworkFocus }
   | { kind: "focus"; focus: ArtworkFocus };
 
-export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
+export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [stage, setStage] = useState<EditorStage>({ kind: "select" });
@@ -50,35 +50,34 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const steps: SaveStep<LibraryItem, ArtworkKind>[] = [];
+      // Each step answers with the work and its library rows; the last answer is the current one.
+      const steps: SaveStep<ItemChange | null, ArtworkKind>[] = [];
       if (posterUpdate.kind === "replace") {
-        steps.push({ key: "poster", run: () => uploadLibraryArtwork(item.id, "poster", posterUpdate.file) });
+        steps.push({ key: "poster", run: () => uploadItemArtwork(item.id, "poster", posterUpdate.file) });
       } else if (posterUpdate.kind === "remove") {
-        steps.push({ key: "poster", run: () => deleteLibraryArtwork(item.id, "poster") });
+        steps.push({ key: "poster", run: () => deleteItemArtwork(item.id, "poster") });
       }
       if (backdropUpdate.kind === "replace") {
-        steps.push({ key: "backdrop", run: () => uploadLibraryArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus) });
+        steps.push({ key: "backdrop", run: () => uploadItemArtwork(item.id, "backdrop", backdropUpdate.file, backdropUpdate.focus) });
       } else if (backdropUpdate.kind === "remove") {
-        steps.push({ key: "backdrop", run: () => deleteLibraryArtwork(item.id, "backdrop") });
+        steps.push({ key: "backdrop", run: () => deleteItemArtwork(item.id, "backdrop") });
       } else if (backdropUpdate.kind === "focus") {
-        steps.push({ key: "backdrop", run: () => updateLibraryBackdropFocus(item.id, backdropUpdate.focus) });
+        steps.push({ key: "backdrop", run: () => updateItemBackdropFocus(item.id, backdropUpdate.focus) });
       }
-      return runOrderedSave(item, steps);
+      return runOrderedSave<ItemChange | null, ArtworkKind>(null, steps);
     },
-    onSuccess: ({ value: updated }) => {
-      queryClient.setQueryData(queryKeys.library.detail(item.id), updated);
-      void invalidateTrackingQueries(queryClient, updated.media_id);
+    onSuccess: ({ value: change }) => {
+      if (change) void applyItemChange(queryClient, change);
       showToast("이미지 변경을 저장했습니다");
       onClose();
     },
     onError: (error) => {
       if (error instanceof PartialSaveError) {
-        queryClient.setQueryData(queryKeys.library.detail(item.id), error.savedValue);
+        if (error.savedValue) void applyItemChange(queryClient, error.savedValue as ItemChange);
         if (error.completedSteps.includes("poster")) setPosterUpdate({ kind: "keep" });
         if (error.completedSteps.includes("backdrop")) setBackdropUpdate({ kind: "keep" });
       }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.library.detail(item.id) });
-      void invalidateTrackingQueries(queryClient, item.media_id);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.item(item.id) });
     }
   });
 
@@ -106,15 +105,15 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
       : backdropUpdate.kind === "remove"
         ? defaultArtworkFocus
       : {
-          x: artworkFocusCoordinate(item.backdrop_focus_x),
-          y: artworkFocusCoordinate(item.backdrop_focus_y)
+          x: artworkFocusCoordinate(item.images.backdrop.focus.x),
+          y: artworkFocusCoordinate(item.images.backdrop.focus.y)
         };
   const adjustExistingBackdrop = () => {
     setStage({
       kind: "focus",
       target: backdropUpdate.kind === "replace"
         ? { file: backdropUpdate.file, initialFocus: currentBackdropFocus }
-        : { imageUrl: item.backdrop_url, initialFocus: currentBackdropFocus }
+        : { imageUrl: item.images.backdrop.url, initialFocus: currentBackdropFocus }
     });
   };
   const applyBackdropFocus = async (focus: ArtworkFocus) => {
@@ -126,15 +125,15 @@ export function MediaArtworkDialog({ item, onClose }: { item: LibraryItem; onClo
   };
   const posterUrl = posterUpdate.kind === "replace"
     ? posterReplacementUrl
-    : posterUpdate.kind === "remove" ? item.default_poster_url : item.poster_url;
+    : posterUpdate.kind === "remove" ? item.images.poster.default_url : item.images.poster.url;
   const backdropUrl = backdropUpdate.kind === "replace"
     ? backdropReplacementUrl
-    : backdropUpdate.kind === "remove" ? item.default_backdrop_url : item.backdrop_url;
+    : backdropUpdate.kind === "remove" ? item.images.backdrop.default_url : item.images.backdrop.url;
   const posterCustom = posterUpdate.kind === "replace"
-    || posterUpdate.kind === "keep" && item.has_custom_poster;
+    || posterUpdate.kind === "keep" && item.images.poster.custom;
   const backdropCustom = backdropUpdate.kind === "replace"
     || backdropUpdate.kind === "focus"
-    || backdropUpdate.kind === "keep" && item.has_custom_backdrop;
+    || backdropUpdate.kind === "keep" && item.images.backdrop.custom;
   const changed = posterUpdate.kind !== "keep" || backdropUpdate.kind !== "keep";
   // Unlike `changed`, closing also loses input not applied yet: a file being cropped or placed, or a
   // moved position.

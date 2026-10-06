@@ -1,45 +1,15 @@
-import type { Catalog, CatalogContributors, CompanyContribution, GameDetails, Overview, PersonContribution, Publication, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
-function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
-  if (incoming == null) return previous;
-  const selected = previous?.edition;
-  let edition = incoming.edition;
-  // Work responses must not replace a selected edition or borrow facts from another edition.
-  if (selected?.id && (provider === "open-library" || edition?.id) && edition?.id !== selected.id) {
-    edition = selected;
-  } else if (edition) {
-    edition = { ...selected, ...edition };
-  }
-  return { ...previous, ...incoming, ...(edition === undefined ? {} : { edition }) };
-}
+// People who made the work, as the library's creator filter counts them; translators and the like are not.
+const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
 const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
   director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
   artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
 };
-const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
-
-// Like the server, replace only the provider fields the response carries.
-function mergeCollection<T extends { source: string }>(
-  previous: { items: T[]; sources: Record<string, string>; availability: string },
-  incoming: { items: T[]; sources: Record<string, string>; availability: string }
-) {
-  if (incoming.availability !== "available") return incoming.availability === "not_requested" ? previous : incoming;
-  const received = new Set(Object.keys(incoming.sources));
-  const kept = previous.items.filter((item) => !received.has(item.source));
-  return { ...incoming, items: [...kept, ...incoming.items], sources: { ...previous.sources, ...incoming.sources } };
-}
-
-function mergeContributors(previous: CatalogContributors, incoming: CatalogContributors | undefined): CatalogContributors {
-  if (!incoming) return previous;
-  return {
-    people: mergeCollection(previous.people, incoming.people) as CatalogContributors["people"],
-    companies: mergeCollection(previous.companies, incoming.companies) as CatalogContributors["companies"]
-  };
-}
 
 function peopleWith(contributors: CatalogContributors, roles: string[]) {
   return contributors.people.items.filter((item) => item.roles.some((role) => roles.includes(role))).map((item) => item.person.name).join(", ");
@@ -68,15 +38,6 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
-// Only fields the response confirmed replace earlier ones; null means the work has no such facts.
-function mergeReceived<T extends Overview | ScreenDetails | GameDetails>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
-  if (incoming === undefined) return previous ?? null;
-  if (!incoming || !previous) return incoming;
-  const merged = { ...previous, received: [...new Set([...previous.received, ...incoming.received])] } as T;
-  for (const field of incoming.received) (merged as Record<string, unknown>)[field] = (incoming as Record<string, unknown>)[field];
-  return merged;
-}
-
 function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
   const runtime = screen?.runtime;
   if (!runtime) return ["러닝 타임", ""];
@@ -84,25 +45,8 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
 }
 
-// A search result's facts updated by its catalog detail.
-export function mergeCatalog(base: Catalog, detail: Catalog | undefined, provider?: string): Catalog {
-  if (!detail) return base;
-  const credits = detail.credits;
-  return {
-    publication: mergePublication(base.publication ?? null, detail.publication, provider),
-    credits: {
-      character_participations: credits.character_participations.availability === "not_requested" ? base.credits.character_participations : credits.character_participations,
-      performances: credits.performances.availability === "not_requested" ? base.credits.performances : credits.performances
-    },
-    contributors: mergeContributors(base.contributors, detail.contributors),
-    overview: mergeReceived(base.overview, detail.overview),
-    screen: mergeReceived(base.screen, detail.screen),
-    game: mergeReceived(base.game, detail.game)
-  };
-}
-
-export function getCatalogDetailRows(result: SearchResult) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.library_category, title: result.title, provider: result.provider_key, media_type: result.media_type, release_year: result.year, total: result.total });
+export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }) {
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total });
 }
 
 function releaseDate(date: PublicationDate | null | undefined, year: number | null) {
@@ -118,7 +62,7 @@ function formatRow(value: string | null | undefined): [string, string] {
   return ["형식", value ? mediaFormatLabels[value] ?? value : ""];
 }
 
-type DetailRowsSource = {
+export type DetailRowsSource = {
   catalog: Catalog; provider: string; media_type: string; release_year: number | null; total: number | null;
   classification?: LibraryClassification; library_category?: string; title?: string; season_title?: string;
 };
@@ -150,7 +94,7 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
   }
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", releaseDate(game?.released_at, item.release_year)], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
+    ["출시일", releaseDate(game?.released_at, item.release_year)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
     ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [
