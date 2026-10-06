@@ -42,15 +42,15 @@ export function EpisodeWatchDialog({
   const createMutation = useMutation({
     mutationFn: (value: string) => createEpisodeWatch(entryId, seasonNumber, episode.number!, episode.id, new Date(value).toISOString()),
     onSuccess: (change) => {
-      void applyEpisodeWatchChange(queryClient, change, seasonNumber);
+      void applyEpisodeWatchChange(queryClient, change);
       onSaved();
       setWatchedAt(dateTimeLocalValue(new Date()));
     }
   });
   const deleteMutation = useMutation({
     mutationFn: (watchId: number) => deleteEpisodeWatch(watchId),
-    onSuccess: (change, watchId) => {
-      void applyEpisodeWatchChange(queryClient, change, seasonNumber, watchId);
+    onSuccess: (change) => {
+      void applyEpisodeWatchChange(queryClient, change);
       onDeleted();
       setDeletingWatch(null);
     }

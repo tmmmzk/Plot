@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { EpisodeWatch, EpisodeWatchChange, ItemChange, LibrarySummary, TrackingChange } from "../types/library";
-import { sortEpisodeWatches } from "./librarySelectors";
+import type { EpisodeWatchChange, ItemChange, LibrarySummary, TrackingChange } from "../types/library";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -53,15 +52,13 @@ export function applyTrackingChange(client: QueryClient, change: TrackingChange)
   return invalidateRecordViews(client, change.media_id);
 }
 
-/** A watch's season list takes the watch from the response instead of being fetched again. */
-export function applyEpisodeWatchChange(client: QueryClient, change: EpisodeWatchChange, seasonNumber: number, removedWatchId?: number) {
+/** The season's watch list comes with the change, so a fetch still on its way must not put back an older one. */
+export async function applyEpisodeWatchChange(client: QueryClient, change: EpisodeWatchChange) {
   client.setQueryData(queryKeys.library.trackings(change.media_id), change.trackings);
   replaceLibraryRows(client, change.media_id, change.library);
-  client.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(change.media_id, seasonNumber), (current) => {
-    if (!current) return current;
-    const others = current.filter((watch) => watch.id !== (change.watch?.id ?? removedWatchId));
-    return change.watch ? sortEpisodeWatches([change.watch, ...others]) : others;
-  });
+  const watchesKey = queryKeys.library.episodeWatches(change.media_id, change.season_number);
+  await client.cancelQueries({ queryKey: watchesKey, exact: true });
+  client.setQueryData(watchesKey, change.watches);
   return invalidateRecordViews(client, change.media_id, { watches: false });
 }
 

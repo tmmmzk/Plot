@@ -858,19 +858,22 @@ class MediaApiTests(TestCase):
             season.episode_watches.get(episode_number=2).watched_at_unknown
         )
 
-        # A watch answers like a record change: the work's records and library rows, with the watch.
-        self.assertEqual(finale.json()["entry_id"], season.id)
-        self.assertEqual(finale.json()["watch"]["episode_number"], 3)
+        # A watch answers like a record change: the work's records and library rows, with the season's watches.
+        # Finishing the season filled in episode 2, so the list carries it as GET lists it.
+        self.assertEqual((finale.json()["entry_id"], finale.json()["season_number"]), (season.id, 1))
+        self.assertEqual(finale.json()["watches"], history_after := self.client.get(f"/api/media/items/{parent.media_id}/seasons/1/episode-watches").json())
+        self.assertEqual(sorted(watch["episode_number"] for watch in history_after), [1, 1, 2, 3])
+        finale_watch = next(watch for watch in finale.json()["watches"] if watch["episode_number"] == 3)
         season_record = next(record for record in finale.json()["trackings"] if record["id"] == season.id)
         self.assertEqual((season_record["progress"]["value"], season_record["status"]), (3, "completed"))
         self.assertIn(season.id, {row["id"] for row in finale.json()["library"]})
 
         deleted = self.client.delete(
-            f"/api/media/episode-watches/{finale.json()['watch']['id']}",
+            f"/api/media/episode-watches/{finale_watch['id']}",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         self.assertEqual(deleted.status_code, 200)
-        self.assertIsNone(deleted.json()["watch"])
+        self.assertEqual(sorted(watch["episode_number"] for watch in deleted.json()["watches"]), [1, 1, 2])
         season.refresh_from_db()
         self.assertEqual(float(season.progress), 2)
         self.assertEqual(season.status, "in_progress")
@@ -1007,7 +1010,7 @@ class MediaApiTests(TestCase):
             {"episode_number": 2, "watched_at": "2026-07-13T20:00:00+09:00"},
         )
         self.assertEqual(recorded.status_code, 200)
-        self.assertFalse(recorded.json()["watch"]["watched_at_unknown"])
+        self.assertFalse(next(watch for watch in recorded.json()["watches"] if watch["episode_number"] == 2)["watched_at_unknown"])
         self.assertEqual(season.episode_watches.count(), 4)
         episode_two = season.episode_watches.get(episode_number=2)
         self.assertFalse(episode_two.watched_at_unknown)
@@ -1046,7 +1049,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(len(self.client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json()), 1)
         self.assertEqual(
             other_client.patch(
-                f"/api/media/episode-watches/{created.json()['watch']['id']}",
+                f"/api/media/episode-watches/{created.json()['watches'][0]['id']}",
                 data=json.dumps({"watched_at": "2026-07-13T20:00:00+09:00"}),
                 content_type="application/json",
                 HTTP_X_CSRFTOKEN=other_csrf,
@@ -1076,7 +1079,7 @@ class MediaApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["watch"]["id"], watch.id)
+        self.assertEqual([item["id"] for item in response.json()["watches"]], [watch.id])
         watch.refresh_from_db()
         self.assertEqual(watch.watched_at, datetime.fromisoformat("2026-07-01T19:30:00+09:00"))
 

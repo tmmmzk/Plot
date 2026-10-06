@@ -971,6 +971,10 @@
             "title": "Media Id",
             "type": "integer"
           },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          },
           "synced_season_count": {
             "default": 0,
             "title": "Synced Season Count",
@@ -983,15 +987,12 @@
             "title": "Trackings",
             "type": "array"
           },
-          "watch": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EpisodeWatchOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "watches": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeWatchOut"
+            },
+            "title": "Watches",
+            "type": "array"
           }
         },
         "required": [
@@ -999,7 +1000,8 @@
           "entry_id",
           "trackings",
           "library",
-          "watch"
+          "season_number",
+          "watches"
         ],
         "title": "EpisodeWatchChangeOut",
         "type": "object"

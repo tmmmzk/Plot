@@ -31,7 +31,6 @@ export function createEpisodeWatch(entryId: number, seasonNumber: number, episod
     method: "POST", body: JSON.stringify({ episode_number: episodeNumber, provider_episode_id: providerEpisodeId, watched_at: watchedAt })
   });
 }
-export function updateEpisodeWatch(watchId: number, watchedAt: string | null): Promise<EpisodeWatchChange> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "PATCH", body: JSON.stringify({ watched_at: watchedAt, watched_at_unknown: watchedAt === null }) }); }
 export function deleteEpisodeWatch(watchId: number): Promise<EpisodeWatchChange> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "DELETE" }); }
 export function refreshMediaItem(mediaId: number): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/refresh`, { method: "POST" }); }
 export function updateItemCategory(mediaId: number, category: LibraryClassification["override"]): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}`, { method: "PATCH", body: JSON.stringify({ library_category_override: category }) }); }

@@ -118,25 +118,36 @@ test('a change without records refreshes the active list, records and statistics
   }
 });
 
-test('an episode watch swaps in its work\'s records, rows and season watches without fetching them again', async () => {
+test('an episode watch swaps in its work\'s records, rows and the season\'s watches, even ones the server filled in', async () => {
   const client = new QueryClient();
-  const watch = (id, watched_at) => ({ id, entry_id: 3, episode_number: id, watched_at, watched_at_unknown: watched_at === null });
+  const watch = (id, episode, watched_at) => ({ id, entry_id: 3, episode_number: episode, watched_at, watched_at_unknown: watched_at === null });
   client.setQueryData(['library'], [{ id: 2, media_id: 10, progress: 1 }, { id: 4, media_id: 11 }]);
   client.setQueryData(['media-trackings', 10], [{ id: 2 }]);
-  client.setQueryData(['episode-watches', 10, 1], [watch(1, '2026-01-01T00:00:00Z'), watch(2, null)]);
+  client.setQueryData(['episode-watches', 10, 1], [watch(1, 1, '2026-01-01T00:00:00Z')]);
   client.setQueryData(['media-events', 10], []);
-  const change = (next, rows) => ({ media_id: 10, entry_id: 3, trackings: [{ id: 2 }, { id: 3 }], library: rows, synced_season_count: 0, watch: next });
+  // Recording the finale completed the season, so the server filled in episode 2 without a date.
+  const watches = [watch(3, 3, '2026-02-01T00:00:00Z'), watch(1, 1, '2026-01-01T00:00:00Z'), watch(2, 2, null)];
+  const change = { media_id: 10, entry_id: 3, trackings: [{ id: 2 }, { id: 3 }], library: [{ id: 2, media_id: 10, progress: 3 }], synced_season_count: 0, season_number: 1, watches };
 
-  await applyEpisodeWatchChange(client, change(watch(3, '2026-02-01T00:00:00Z'), [{ id: 2, media_id: 10, progress: 2 }]), 1);
-  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]).map((item) => item.id), [3, 1, 2]);
-  assert.deepEqual(client.getQueryData(['library']), [{ id: 2, media_id: 10, progress: 2 }, { id: 4, media_id: 11 }]);
+  await applyEpisodeWatchChange(client, change);
+  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]).map((item) => item.episode_number), [3, 1, 2]);
+  assert.deepEqual(client.getQueryData(['library']), [{ id: 2, media_id: 10, progress: 3 }, { id: 4, media_id: 11 }]);
   assert.deepEqual(client.getQueryData(['media-trackings', 10]), [{ id: 2 }, { id: 3 }]);
   assert.equal(client.getQueryState(['episode-watches', 10, 1]).isInvalidated, false);
   assert.equal(client.getQueryState(['library']).isInvalidated, false);
   assert.equal(client.getQueryState(['media-events', 10]).isInvalidated, true);
+  client.clear();
+});
 
-  // A deleted watch comes back as null; the season list drops the one the screen deleted.
-  await applyEpisodeWatchChange(client, change(null, [{ id: 2, media_id: 10, progress: 1 }]), 1, 1);
-  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]).map((item) => item.id), [3, 2]);
+test('a watch list fetch already on its way when a watch is saved does not put back the older list', async () => {
+  const client = new QueryClient();
+  let answer;
+  const older = new Promise((resolve) => { answer = resolve; });
+  const fetching = client.fetchQuery({ queryKey: ['episode-watches', 10, 1], queryFn: () => older }).catch(() => undefined);
+  const saved = [{ id: 5, entry_id: 3, episode_number: 1, watched_at: '2026-03-01T00:00:00Z', watched_at_unknown: false }];
+  await applyEpisodeWatchChange(client, { media_id: 10, entry_id: 3, trackings: [], library: [], synced_season_count: 0, season_number: 1, watches: saved });
+  answer([]);
+  await fetching;
+  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]), saved);
   client.clear();
 });

@@ -66,8 +66,8 @@ export function LibraryStructureSection({
   const quickWatchMutation = useMutation({
     mutationFn: ({ episode, season }: { episode: StructureItem; season: number }) =>
       createEpisodeWatch(seriesRecordId!, season, episode.number!, episode.id, new Date().toISOString()),
-    onSuccess: (change, { season }) => {
-      void applyEpisodeWatchChange(queryClient, change, season);
+    onSuccess: (change) => {
+      void applyEpisodeWatchChange(queryClient, change);
       showToast("에피소드 시청 기록을 추가했습니다");
     },
     onError: (error) => showToast(error.message || "시청 기록을 추가하지 못했습니다", "error")

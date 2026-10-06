@@ -282,6 +282,8 @@ export interface components {
             library: components["schemas"]["LibrarySummaryOut"][];
             /** Media Id */
             media_id: number;
+            /** Season Number */
+            season_number: number;
             /**
              * Synced Season Count
              * @default 0
@@ -289,7 +291,8 @@ export interface components {
             synced_season_count: number;
             /** Trackings */
             trackings: components["schemas"]["TrackingRecordOut"][];
-            watch: components["schemas"]["EpisodeWatchOut"] | null;
+            /** Watches */
+            watches: components["schemas"]["EpisodeWatchOut"][];
         };
         /** EpisodeWatchOut */
         EpisodeWatchOut: {

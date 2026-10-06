@@ -561,8 +561,10 @@ class EpisodeWatchOut(Schema):
 
 class EpisodeWatchChangeOut(TrackingChangeOut):
     """A watch changes its season record's progress, so it answers like any other record change."""
-    # null after a delete.
-    watch: EpisodeWatchOut | None
+    season_number: int
+    # The season's watches across playthroughs, as GET .../seasons/{n}/episode-watches lists them. Finishing
+    # a season also fills in its unrecorded episodes, so more than the one watch can change.
+    watches: list[EpisodeWatchOut]
 
 
 class EpisodeWatchCreateIn(Schema):
