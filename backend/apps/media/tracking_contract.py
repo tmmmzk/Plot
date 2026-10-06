@@ -1,4 +1,4 @@
-"""Classification and record scope projections from the existing stored values."""
+"""Classification, record scope and activity change projections from the existing stored values."""
 
 from django.db.models import F
 
@@ -8,6 +8,17 @@ from .models import MediaItem, TrackingEntry
 def classification_payload(media: MediaItem, override: str = "") -> dict:
     automatic = media.library_category or media.media_type
     return {"automatic": automatic, "override": override or None, "effective": override or automatic}
+
+
+def activity_change(kind: str, payload) -> dict | None:
+    """A recorded change as responses give it. The stored payload keeps the note itself and how the change
+    came about for history and backups; responses give a note only as whether there was one."""
+    if kind == "created":
+        return None
+    payload = payload if isinstance(payload, dict) else {}
+    if kind == "notes_changed":
+        return {"before": bool(payload.get("from")), "after": bool(payload.get("to"))}
+    return {"before": payload.get("from"), "after": payload.get("to")}
 
 
 def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:

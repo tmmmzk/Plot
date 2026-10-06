@@ -42,8 +42,4 @@ export type TrackingInput = {
 // Adding sends the work's summary from the search result as a seed; the server fetches the facts.
 export type AddLibrarySeed = Pick<ItemSummary, "source" | "media_type" | "title" | "release_year" | "images">;
 export type AddLibraryPayload = { item: AddLibrarySeed } & TrackingInput & { library_category_override?: LibraryClassification["override"] };
-export type TrackingEvent = {
-  id: number; entry_id: number; media_id: number; playthrough: number; kind: string;
-  payload: { field?: string; from?: unknown; to?: unknown; source?: string; requested_delta?: number; applied_delta?: number };
-  occurred_at: string;
-};
+export type TrackingEvent = Schemas["TrackingEventOut"];

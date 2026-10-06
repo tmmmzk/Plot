@@ -157,7 +157,7 @@ def media_trackings(request, media_id: int):
     return tracking_records_payload(work_entries(request.user, media_id))
 
 
-@router.get("/items/{media_id}/events", response=list[TrackingEventOut], auth=django_auth)
+@router.get("/items/{media_id}/events", response=list[TrackingEventOut], auth=catalog_auth)
 def media_events(request, media_id: int, limit: int = 100):
     get_object_or_404(MediaItem, id=media_id)
     if limit < 1 or limit > 200:

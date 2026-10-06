@@ -4,6 +4,36 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActivityChangeOut
+         * @description A recorded field's value before and after the change; for notes, only whether there were any.
+         */
+        ActivityChangeOut: {
+            /** After */
+            after: boolean | number | string | null;
+            /** Before */
+            before: boolean | number | string | null;
+        };
+        /** ActivityEpisodeOut */
+        ActivityEpisodeOut: {
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ActivityRecordOut
+         * @description The record an activity belongs to, as its scope names it.
+         */
+        ActivityRecordOut: {
+            /** Id */
+            id: number;
+            /** Playthrough */
+            playthrough: number;
+            season: components["schemas"]["SeasonInfoOut"] | null;
+            /** Season Number */
+            season_number: number | null;
+        };
+        /**
          * AddLibraryItemIn
          * @description A work for the library and its first record.
          */
@@ -1029,25 +1059,45 @@ export interface components {
             /** Sample Count */
             sample_count: number | null;
         };
+        /** TimelineItemOut */
+        TimelineItemOut: {
+            classification: components["schemas"]["LibraryClassificationOut"];
+            /** Id */
+            id: number;
+            images: components["schemas"]["SummaryImagesOut"];
+            /** Media Type */
+            media_type: string;
+            /** Original Title */
+            original_title: string | null;
+            /** Progress Unit */
+            progress_unit: string;
+            /** Release Year */
+            release_year: number | null;
+            /** Slug */
+            slug: string;
+            source: components["schemas"]["SourceOut"];
+            /** Title */
+            title: string;
+        };
+        /** TimelineOut */
+        TimelineOut: {
+            /** Items */
+            items: components["schemas"]["TimelineItemOut"][];
+            /** Records */
+            records: components["schemas"]["TimelineRecordOut"][];
+        };
         /** TimelineRecordOut */
         TimelineRecordOut: {
             /** Activity Key */
             activity_key: string;
-            classification: components["schemas"]["LibraryClassificationOut"];
-            /** Entry Id */
-            entry_id: number;
-            /** Episode Number */
-            episode_number: number | null;
-            /** Episode Title */
-            episode_title: string;
+            change: components["schemas"]["ActivityChangeOut"] | null;
+            episode: components["schemas"]["ActivityEpisodeOut"] | null;
             /** Id */
             id: string;
+            /** Item Id */
+            item_id: number;
             /** Kind */
             kind: string;
-            /** Media Id */
-            media_id: number;
-            /** Media Type */
-            media_type: string;
             /** Occurred At */
             occurred_at: string | null;
             /**
@@ -1055,20 +1105,7 @@ export interface components {
              * Format: date
              */
             occurred_on: string;
-            /** Payload */
-            payload: {
-                [key: string]: unknown;
-            };
-            /** Playthrough */
-            playthrough: number;
-            /** Poster Url */
-            poster_url: string;
-            /** Progress Unit */
-            progress_unit: string;
-            /** Season Number */
-            season_number: number | null;
-            /** Title */
-            title: string;
+            record: components["schemas"]["ActivityRecordOut"];
         };
         /**
          * TrackingChangeOut
@@ -1106,6 +1143,25 @@ export interface components {
              * @default planned
              */
             status: string;
+        };
+        /** TrackingEventOut */
+        TrackingEventOut: {
+            change: components["schemas"]["ActivityChangeOut"] | null;
+            /** Entry Id */
+            entry_id: number;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Media Id */
+            media_id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Playthrough */
+            playthrough: number;
         };
         /**
          * TrackingPatchIn

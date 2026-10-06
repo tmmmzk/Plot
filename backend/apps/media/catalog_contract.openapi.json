@@ -1,6 +1,117 @@
 {
   "components": {
     "schemas": {
+      "ActivityChangeOut": {
+        "description": "A recorded field's value before and after the change; for notes, only whether there were any.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "ActivityChangeOut",
+        "type": "object"
+      },
+      "ActivityEpisodeOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "title"
+        ],
+        "title": "ActivityEpisodeOut",
+        "type": "object"
+      },
+      "ActivityRecordOut": {
+        "description": "The record an activity belongs to, as its scope names it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeasonInfoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "id",
+          "playthrough",
+          "season_number",
+          "season"
+        ],
+        "title": "ActivityRecordOut",
+        "type": "object"
+      },
       "AddLibraryItemIn": {
         "description": "A work for the library and its first record.",
         "properties": {
@@ -3642,20 +3753,38 @@
         "title": "TimeToBeat",
         "type": "object"
       },
-      "TimelineRecordOut": {
+      "TimelineItemOut": {
         "properties": {
-          "activity_key": {
-            "title": "Activity Key",
-            "type": "string"
-          },
           "classification": {
             "$ref": "#/components/schemas/LibraryClassificationOut"
           },
-          "entry_id": {
-            "title": "Entry Id",
+          "id": {
+            "title": "Id",
             "type": "integer"
           },
-          "episode_number": {
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "progress_unit": {
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "release_year": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3664,26 +3793,95 @@
                 "type": "null"
               }
             ],
-            "title": "Episode Number"
+            "title": "Release Year"
           },
-          "episode_title": {
-            "title": "Episode Title",
+          "slug": {
+            "title": "Slug",
             "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug",
+          "classification",
+          "progress_unit"
+        ],
+        "title": "TimelineItemOut",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineRecordOut"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "records"
+        ],
+        "title": "TimelineOut",
+        "type": "object"
+      },
+      "TimelineRecordOut": {
+        "properties": {
+          "activity_key": {
+            "title": "Activity Key",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityEpisodeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
             "type": "string"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "media_id": {
-            "title": "Media Id",
+          "item_id": {
+            "title": "Item Id",
             "type": "integer"
           },
-          "media_type": {
-            "title": "Media Type",
+          "kind": {
+            "title": "Kind",
             "type": "string"
           },
           "occurred_at": {
@@ -3703,55 +3901,18 @@
             "title": "Occurred On",
             "type": "string"
           },
-          "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
-          },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
-          },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
-          },
-          "progress_unit": {
-            "title": "Progress Unit",
-            "type": "string"
-          },
-          "season_number": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season Number"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
+          "record": {
+            "$ref": "#/components/schemas/ActivityRecordOut"
           }
         },
         "required": [
           "id",
           "activity_key",
           "kind",
-          "entry_id",
-          "media_id",
-          "title",
-          "media_type",
-          "classification",
-          "poster_url",
-          "playthrough",
-          "season_number",
-          "episode_number",
-          "episode_title",
-          "progress_unit",
-          "payload",
+          "item_id",
+          "record",
+          "episode",
+          "change",
           "occurred_on",
           "occurred_at"
         ],
@@ -3850,6 +4011,56 @@
           }
         },
         "title": "TrackingCreateIn",
+        "type": "object"
+      },
+      "TrackingEventOut": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "entry_id",
+          "media_id",
+          "playthrough",
+          "kind",
+          "change",
+          "occurred_at"
+        ],
+        "title": "TrackingEventOut",
         "type": "object"
       },
       "TrackingPatchIn": {
@@ -4044,7 +4255,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1"
   },
   "openapi": "3.1.0",
   "paths": {}

@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { mediaTypes, workKey } from "../lib/mediaDefinitions";
 import type { AppLibraryModel } from "./libraryModel";
-import { detailScreenForItem, type Navigate, type Screen } from "./routing";
+import { detailScreenForItem, detailScreenForRecord, type Navigate, type Screen } from "./routing";
 import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
@@ -181,7 +181,7 @@ export function AppScreens({
           onOpenWork={(work) => navigate(detailScreenForItem(work))}
         />
       )}
-      {screen.kind === "timeline" && <TimelineScreen onOpenDetail={onOpenDetail} preferences={preferences} />}
+      {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
       {screen.kind === "stats" && <StatsScreen library={model.library} preferences={preferences} trackingEntries={model.statsEntries} />}
       {screen.kind === "settings" && (
         <SettingsScreen

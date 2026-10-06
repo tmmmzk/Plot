@@ -28,7 +28,7 @@ export type ReleaseEvent = {
   release_date: string | null;
 };
 
-export type TrackingEvent = { id: number; entry_id: number; kind: string; payload: { field?: string } };
+export type TrackingEvent = { id: number; entry_id: number; kind: string };
 
 /** A record's fields as its save request groups them; omitted ones keep their saved value. */
 type RecordValues = {
