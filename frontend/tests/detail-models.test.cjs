@@ -139,7 +139,7 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
   act(() => { renderer.unmount(); });
 });
 
-test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류를 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
+test('카탈로그 표시 모델은 상세의 사실과 분류만 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
   const result = {
     title: 'Series', original_title: null, media_type: 'tv', release_year: 2020, source: { provider: 'tmdb', id: '10', url: '' },
     images: { poster: { url: '/series.jpg' }, backdrop: { url: '/search-backdrop.jpg' } }, total: 10,
@@ -156,8 +156,8 @@ test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류�
   // The details see more of the work than a search result, so adding files it under their category.
   assert.equal(model.enrichedResult.classification.automatic, 'anime');
   assert.equal(model.enrichedResult.images.backdrop.url, '/search-backdrop.jpg');
-  // Until the details come, the search facts show.
-  assert.equal(createCatalogDetailModel({ library: [], result }).displayCatalog.overview.description, '검색 설명');
+  // Until the details come no facts show, not even the search result's.
+  assert.equal(createCatalogDetailModel({ library: [], result }).displayCatalog, definitions.emptyCatalog);
 });
 
 test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {

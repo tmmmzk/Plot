@@ -1,6 +1,6 @@
 import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
-import { getPublicationTotal } from "../../lib/mediaDefinitions";
-import { getCatalogDetailRows, mergeCatalog, type DetailRowsSource } from "./detailMetadata";
+import { emptyCatalog, getPublicationTotal } from "../../lib/mediaDefinitions";
+import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import type { CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import { seasonOverview } from "./seasonOverview";
@@ -87,14 +87,15 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   const existing = findCatalogEntry(result, library);
-  const catalog = mergeCatalog(result.catalog, detail?.catalog, result.source.provider);
+  // The details tell more than a search result, so the screen shows them alone once they arrive.
+  const catalog = detail?.catalog ?? emptyCatalog;
   const enrichedResult: SearchResult = {
     ...result,
     release_year: detail?.release_year !== undefined ? detail.release_year : result.release_year,
     original_title: detail?.original_title ?? result.original_title,
     // The details see more of the work than a search result, so their category is the one adding gets.
     classification: detail?.classification ?? result.classification,
-    total: ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, catalog) : result.total,
+    total: detail && ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, catalog) : result.total,
     catalog,
     images: { ...result.images, backdrop: { url: detail?.images.backdrop.url || result.images.backdrop.url } },
     progress_unit: detail?.progress_unit ?? result.progress_unit

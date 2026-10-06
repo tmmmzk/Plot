@@ -1,45 +1,13 @@
-import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, Publication, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 import { creativeRoles } from "../../lib/mediaByline";
 
-function mergePublication(previous: Publication | null, incoming: Publication | null | undefined, provider?: string): Publication | null {
-  if (incoming == null) return previous;
-  const selected = previous?.edition;
-  let edition = incoming.edition;
-  // Work responses must not replace a selected edition or borrow facts from another edition.
-  if (selected?.id && (provider === "open-library" || edition?.id) && edition?.id !== selected.id) {
-    edition = selected;
-  } else if (edition) {
-    edition = { ...selected, ...edition };
-  }
-  return { ...previous, ...incoming, ...(edition === undefined ? {} : { edition }) };
-}
-
 const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
   director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
   artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
 };
-
-// Like the server, replace only the provider fields the response carries.
-function mergeCollection<T extends { source: string }>(
-  previous: { items: T[]; sources: Record<string, string>; availability: string },
-  incoming: { items: T[]; sources: Record<string, string>; availability: string }
-) {
-  if (incoming.availability !== "available") return incoming.availability === "not_requested" ? previous : incoming;
-  const received = new Set(Object.keys(incoming.sources));
-  const kept = previous.items.filter((item) => !received.has(item.source));
-  return { ...incoming, items: [...kept, ...incoming.items], sources: { ...previous.sources, ...incoming.sources } };
-}
-
-function mergeContributors(previous: CatalogContributors, incoming: CatalogContributors | undefined): CatalogContributors {
-  if (!incoming) return previous;
-  return {
-    people: mergeCollection(previous.people, incoming.people) as CatalogContributors["people"],
-    companies: mergeCollection(previous.companies, incoming.companies) as CatalogContributors["companies"]
-  };
-}
 
 function peopleWith(contributors: CatalogContributors, roles: string[]) {
   return contributors.people.items.filter((item) => item.roles.some((role) => roles.includes(role))).map((item) => item.person.name).join(", ");
@@ -68,34 +36,11 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
-// The details tell at least what a search result does, so a domain they carry replaces it whole; null means
-// the work has no such facts.
-function replaceDomain<T>(previous: T | null | undefined, incoming: T | null | undefined): T | null {
-  return incoming === undefined ? previous ?? null : incoming;
-}
-
 function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
   const runtime = screen?.runtime;
   if (!runtime) return ["러닝 타임", ""];
   const basis = runtime.basis === "sample" ? " (일부 회차 기준)" : runtime.basis === "average" ? " (시즌 평균)" : "";
   return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
-}
-
-// A search result's facts updated by its catalog detail.
-export function mergeCatalog(base: Catalog, detail: Catalog | undefined, provider?: string): Catalog {
-  if (!detail) return base;
-  const credits = detail.credits;
-  return {
-    publication: mergePublication(base.publication ?? null, detail.publication, provider),
-    credits: {
-      character_participations: credits.character_participations.availability === "not_requested" ? base.credits.character_participations : credits.character_participations,
-      performances: credits.performances.availability === "not_requested" ? base.credits.performances : credits.performances
-    },
-    contributors: mergeContributors(base.contributors, detail.contributors),
-    overview: replaceDomain(base.overview, detail.overview),
-    screen: replaceDomain(base.screen, detail.screen),
-    game: replaceDomain(base.game, detail.game)
-  };
 }
 
 export function getCatalogDetailRows(result: SearchResult) {

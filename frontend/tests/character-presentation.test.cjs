@@ -9,10 +9,6 @@ const contract = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/
 const presentation = loadSource('src/features/detail/characterPresentation.ts');
 const { creditCards, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
-const { mergeCatalog } = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
-  '../../lib/format': loadSource('src/lib/format.ts'), '../../lib/mediaDefinitions': definitions
-});
 const catalog = loadSource('src/api/catalog.ts', { URLSearchParams }, { './client': { apiFetch() {} } });
 const entity = (id) => ({ ref: { provider: 'tmdb', entity_type: 'person', provider_id: id }, name: 'Same name', native_name: null, image_url: null, external_url: null });
 const performance = (id, role) => ({ performer: entity(id), character_ref: null, character_name: role, performance_type: 'unknown', language: null, source_credit_id: role, episode_count: 8 });
@@ -46,17 +42,6 @@ test('식별자 없는 개체를 이름으로 연결하거나 병합하지 않�
   const cards = creditCards(credits);
   assert.equal(cards.length, 4);
   assert.equal(cards[0].performances.length, 0);
-});
-
-test('정상 빈 목록은 비우며, 조회하지 않은 응답과 실패만 이전 목록을 유지한다', () => {
-  const base = fixture.catalog;
-  const cleared = { credits: cast([]) };
-  assert.equal(mergeCatalog(base, cleared).credits.performances.items.length, 0);
-  const unrequested = structuredClone(cleared);
-  unrequested.credits.character_participations.availability = 'not_requested';
-  unrequested.credits.performances.availability = 'not_requested';
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeCatalog(base, unrequested).credits)), fixture.catalog.credits);
-  assert.deepEqual(mergeCatalog(base), fixture.catalog);
 });
 
 function component(detail) {

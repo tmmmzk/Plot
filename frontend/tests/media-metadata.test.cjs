@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const formatting = loadSource('src/lib/format.ts');
-const { mergeCatalog, getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
+const { getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
   '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': formatting,
   '../../lib/mediaDefinitions': definitions,
@@ -17,26 +17,6 @@ const { getSearchResultSummary } = loadSource('src/features/library/searchResult
 
 const overview = (fields) => ({ description: null, genres: [], rating: null, source_material: null, ...fields });
 const unloaded = { catalog: definitions.emptyCatalog, provider: '', release_year: null, total: null };
-
-test('the details replace the search result\'s overview whole, and until they come the search facts stay', () => {
-  const search = { ...definitions.emptyCatalog, overview: overview({ description: '검색에서 받은 시놉시스', genres: ['드라마'] }) };
-  assert.equal(mergeCatalog(search, undefined).overview.description, '검색에서 받은 시놉시스');
-  assert.equal(mergeCatalog(search, definitions.emptyCatalog).overview.description, '검색에서 받은 시놉시스');
-  const detail = mergeCatalog(search, { ...definitions.emptyCatalog, overview: overview({ description: '상세 시놉시스' }) }).overview;
-  assert.equal(detail.description, '상세 시놉시스');
-  assert.deepEqual([...detail.genres], []);
-});
-
-test('edition metadata survives sparse detail responses', () => {
-  const catalog = (publication) => ({ ...definitions.emptyCatalog, publication });
-  const merged = mergeCatalog(
-    catalog({ edition: { format: '종이책', statement: '개정판' } }),
-    catalog({ edition: { pages: { value: 300, unit: 'page', basis: 'reported' } } })
-  );
-  assert.equal(merged.publication.edition.format, '종이책');
-  assert.equal(merged.publication.edition.statement, '개정판');
-  assert.equal(merged.publication.edition.pages.value, 300);
-});
 
 test('native manga novels use publication labels without changing identity', () => {
   const item = { ...unloaded, media_type: 'manga', library_category: 'book', provider: 'anilist',
@@ -102,21 +82,6 @@ test('a creator with an extra role is listed once', () => {
   assert.equal(rows['기타 참여'], '이기획 (기획)');
 });
 
-test('a sparse detail keeps contributors it did not fetch and clears ones it confirmed empty', () => {
-  const stored = contributorFixture.find((item) => item.provider === 'tmdb' && item.media_type === 'tv').expected;
-  const base = { ...definitions.emptyCatalog, contributors: stored };
-  const unrequested = { ...definitions.emptyCatalog };
-  assert.equal(JSON.stringify(mergeCatalog(base, unrequested).contributors), JSON.stringify(stored));
-  const emptied = { ...stored, people: { items: [], sources: { created_by: 'complete' }, availability: 'available' } };
-  const merged = mergeCatalog(base, { ...definitions.emptyCatalog, contributors: emptied });
-  assert.equal(merged.contributors.people.items.length, 0);
-  assert.equal(merged.contributors.companies.items.length, 2);
-  // A response that carries only production companies keeps the networks it did not include.
-  const productionOnly = { ...stored, companies: { items: [{ name: 'New Prod', provider_id: '6', roles: ['production'], source: 'production_companies' }], sources: { production_companies: 'complete' }, availability: 'available' } };
-  const partial = mergeCatalog(base, { ...definitions.emptyCatalog, contributors: productionOnly });
-  assert.equal(partial.contributors.companies.items.map((item) => item.name).join(), 'Network TV,New Prod');
-});
-
 test('runtime rows name their scope and basis, and screen languages are original languages', () => {
   const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }));
   const film = rows('movie', { runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
@@ -142,14 +107,6 @@ test('the play time section shows only when a time is known', () => {
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: 3600, completely_seconds: null, sample_count: 4, basis: 'reported' })), true);
   assert.equal(hasGameTimeToBeat(withTimes(null)), false);
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: 60, normally_seconds: null, completely_seconds: null, sample_count: 1, basis: 'reported' })), false);
-});
-
-test('game facts from the details replace the search result\'s whole', () => {
-  const search = { ...definitions.emptyCatalog, game: { platforms: ['PC'], version_title: null, time_to_beat: null } };
-  const times = { hastily_seconds: 3600, normally_seconds: null, completely_seconds: null, sample_count: 2, basis: 'reported' };
-  const merged = mergeCatalog(search, { ...definitions.emptyCatalog, game: { platforms: ['PC', 'Switch'], version_title: null, time_to_beat: times } }).game;
-  assert.equal(merged.platforms.join(), 'PC,Switch');
-  assert.equal(merged.time_to_beat.hastily_seconds, 3600);
 });
 
 test('status rows read release codes in each kind\'s words and keep wording no code covers', () => {
