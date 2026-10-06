@@ -271,8 +271,11 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        onOpenCatalog={({ catalog, classification, ...item }) => catalog && onOpenCatalog({ ...item, catalog, classification: { automatic: classification.automatic } })}
-        onOpenDetail={onOpenDetail}
+        onOpenItem={({ catalog, classification, ...item }) => {
+          const entry = library.find((row) => row.media_id === item.id);
+          if (entry) onOpenDetail(entry.id);
+          else if (catalog) onOpenCatalog({ ...item, catalog, classification: { automatic: classification.automatic } });
+        }}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}

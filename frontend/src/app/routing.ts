@@ -67,12 +67,12 @@ function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
     : path;
 }
 
+// A work's detail screen is named by its type and slug; a record ID only reaches it through old links.
 export function detailScreenForItem(
-  item: Pick<LibrarySummary, "id" | "media_type" | "slug">
+  item: Pick<LibrarySummary, "media_type" | "slug">
 ): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",
-    entryId: item.id,
     mediaType: item.media_type as MediaType,
     slug: item.slug
   };

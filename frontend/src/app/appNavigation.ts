@@ -4,8 +4,8 @@ import type { LibrarySummary } from "../types/library";
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind !== "detail") return undefined;
-  if (screen.entryId) return model.entriesById.get(screen.entryId);
-  return model.library.find((item) => item.media_type === screen.mediaType && item.slug === screen.slug);
+  if (screen.mediaType && screen.slug) return model.library.find((item) => item.media_type === screen.mediaType && item.slug === screen.slug);
+  return screen.entryId ? model.entriesById.get(screen.entryId) : undefined;
 }
 
 export function detailTarget(

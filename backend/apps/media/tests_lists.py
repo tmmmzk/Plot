@@ -125,7 +125,7 @@ class MediaListApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         item = response.json()["items"][0]
-        self.assertIsNone(item["entry_id"])
+        self.assertNotIn("entry_id", item)
         self.assertEqual(item["title"], "Only in this list")
         media = MediaItem.objects.get(primary_provider_id="999")
         self.assertFalse(TrackingEntry.objects.filter(user=self.user, media=media).exists())

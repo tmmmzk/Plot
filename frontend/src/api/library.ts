@@ -1,9 +1,9 @@
 import type { ArtworkFocus } from "../lib/artwork";
-import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, ItemChange, LibraryClassification, LibraryStructuresResponse, LibrarySummary, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
+import type { AddLibraryPayload, AddLibraryResult, AddLibrarySeed, EpisodeWatch, EpisodeWatchChange, ItemChange, ItemStructuresResponse, LibraryClassification, LibrarySummary, MediaItem, MediaStructure, TrackingChange, TrackingEvent, TrackingInput, TrackingRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
-const libraryStructuresBatchSize = 100;
+const itemStructuresBatchSize = 100;
 export function listLibrary(signal?: AbortSignal): Promise<LibrarySummary[]> { return apiFetch("/api/media/library", { signal }); }
 export function listLibraryRows(mediaId: number): Promise<LibrarySummary[]> { return apiFetch(`/api/media/library?media_id=${mediaId}`); }
 export function getMediaItem(mediaId: number, signal?: AbortSignal): Promise<MediaItem> { return apiFetch(`/api/media/items/${mediaId}`, { signal }); }
@@ -15,23 +15,24 @@ export function getItemStructure(mediaId: number, group = "", signal?: AbortSign
   const suffix = params.size ? `?${params.toString()}` : "";
   return apiFetch(`/api/media/items/${mediaId}/structure${suffix}`, { signal });
 }
-export async function getLibraryStructures(entryIds: number[], signal?: AbortSignal): Promise<LibraryStructuresResponse> {
-  const results: LibraryStructuresResponse["results"] = [];
-  for (let offset = 0; offset < entryIds.length; offset += libraryStructuresBatchSize) {
-    const params = new URLSearchParams({ entry_ids: entryIds.slice(offset, offset + libraryStructuresBatchSize).join(",") });
-    const response = await apiFetch<LibraryStructuresResponse>(`/api/media/library/structures?${params.toString()}`, { signal });
+export async function getItemStructures(mediaIds: number[], signal?: AbortSignal): Promise<ItemStructuresResponse> {
+  const results: ItemStructuresResponse["results"] = [];
+  for (let offset = 0; offset < mediaIds.length; offset += itemStructuresBatchSize) {
+    const params = new URLSearchParams({ ids: mediaIds.slice(offset, offset + itemStructuresBatchSize).join(",") });
+    const response = await apiFetch<ItemStructuresResponse>(`/api/media/items/structures?${params.toString()}`, { signal });
     results.push(...response.results);
   }
   return { results };
 }
 export function listEpisodeWatches(mediaId: number, seasonNumber: number, signal?: AbortSignal): Promise<EpisodeWatch[]> { return apiFetch(`/api/media/items/${mediaId}/seasons/${seasonNumber}/episode-watches`, { signal }); }
-export function createEpisodeWatch(entryId: number, seasonNumber: number, episodeNumber: number, providerEpisodeId: string, watchedAt: string): Promise<EpisodeWatch> {
-  return apiFetch(`/api/media/library/${entryId}/seasons/${seasonNumber}/episode-watches`, {
+// A watch belongs to a series record's playthrough; its requests answer like other record changes.
+export function createEpisodeWatch(entryId: number, seasonNumber: number, episodeNumber: number, providerEpisodeId: string, watchedAt: string): Promise<EpisodeWatchChange> {
+  return apiFetch(`/api/media/trackings/${entryId}/seasons/${seasonNumber}/episode-watches`, {
     method: "POST", body: JSON.stringify({ episode_number: episodeNumber, provider_episode_id: providerEpisodeId, watched_at: watchedAt })
   });
 }
-export function updateEpisodeWatch(watchId: number, watchedAt: string | null): Promise<EpisodeWatch> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "PATCH", body: JSON.stringify({ watched_at: watchedAt, watched_at_unknown: watchedAt === null }) }); }
-export function deleteEpisodeWatch(watchId: number): Promise<{ ok: boolean }> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "DELETE" }); }
+export function updateEpisodeWatch(watchId: number, watchedAt: string | null): Promise<EpisodeWatchChange> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "PATCH", body: JSON.stringify({ watched_at: watchedAt, watched_at_unknown: watchedAt === null }) }); }
+export function deleteEpisodeWatch(watchId: number): Promise<EpisodeWatchChange> { return apiFetch(`/api/media/episode-watches/${watchId}`, { method: "DELETE" }); }
 export function refreshMediaItem(mediaId: number): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}/refresh`, { method: "POST" }); }
 export function updateItemCategory(mediaId: number, category: LibraryClassification["override"]): Promise<ItemChange> { return apiFetch(`/api/media/items/${mediaId}`, { method: "PATCH", body: JSON.stringify({ library_category_override: category }) }); }
 export function uploadItemArtwork(mediaId: number, kind: "poster" | "backdrop", file: File, focus?: ArtworkFocus): Promise<ItemChange> {

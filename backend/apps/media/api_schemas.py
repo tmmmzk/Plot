@@ -291,8 +291,6 @@ class MediaListItemsIn(Schema):
 class MediaListItemOut(ItemSummaryOut):
     id: int
     slug: str
-    # The user's latest top-level record of the work; null for a work only in lists.
-    entry_id: int | None
     classification: LibraryClassificationOut
     images: CatalogImagesOut
     total: int | None
@@ -433,14 +431,14 @@ class MediaStructureOut(Schema):
     related: list[RelatedMediaOut]
 
 
-class LibraryStructureBatchItemOut(Schema):
-    entry_id: int
+class ItemStructureResultOut(Schema):
+    media_id: int
     structure: MediaStructureOut | None = None
     error: str = ""
 
 
-class LibraryStructuresOut(Schema):
-    results: list[LibraryStructureBatchItemOut]
+class ItemStructuresOut(Schema):
+    results: list[ItemStructureResultOut]
 
 
 class DeleteResponseOut(Schema):
@@ -559,6 +557,12 @@ class EpisodeWatchOut(Schema):
     watched_at: datetime | None
     watched_at_unknown: bool
     created_at: datetime
+
+
+class EpisodeWatchChangeOut(TrackingChangeOut):
+    """A watch changes its season record's progress, so it answers like any other record change."""
+    # null after a delete.
+    watch: EpisodeWatchOut | None
 
 
 class EpisodeWatchCreateIn(Schema):

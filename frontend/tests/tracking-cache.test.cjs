@@ -3,10 +3,13 @@ const assert = require('node:assert/strict');
 const { QueryClient, QueryObserver, MutationObserver } = require('@tanstack/react-query');
 const { loadSource } = require('./load-source.cjs');
 const queryKeysModule = loadSource('src/lib/queryKeys.ts');
-const { applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } = loadSource(
+const selectors = loadSource('src/lib/librarySelectors.ts', {}, {
+  './format': loadSource('src/lib/format.ts'), './mediaDefinitions': loadSource('src/lib/mediaDefinitions.ts'),
+});
+const { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidateTrackingQueries, refetchLibraryRows } = loadSource(
   'src/lib/trackingCache.ts',
   {},
-  { './queryKeys': queryKeysModule },
+  { './queryKeys': queryKeysModule, './librarySelectors': selectors },
 );
 
 test('changes without records invalidate the work, the library and derived data but no other media', async () => {
@@ -113,4 +116,27 @@ test('a change without records refreshes the active list, records and statistics
     assert.deepEqual(client.getQueryData(projection.key), projection.read());
     assert.equal(reads.get(projection.key), 1, JSON.stringify(projection.key));
   }
+});
+
+test('an episode watch swaps in its work\'s records, rows and season watches without fetching them again', async () => {
+  const client = new QueryClient();
+  const watch = (id, watched_at) => ({ id, entry_id: 3, episode_number: id, watched_at, watched_at_unknown: watched_at === null });
+  client.setQueryData(['library'], [{ id: 2, media_id: 10, progress: 1 }, { id: 4, media_id: 11 }]);
+  client.setQueryData(['media-trackings', 10], [{ id: 2 }]);
+  client.setQueryData(['episode-watches', 10, 1], [watch(1, '2026-01-01T00:00:00Z'), watch(2, null)]);
+  client.setQueryData(['media-events', 10], []);
+  const change = (next, rows) => ({ media_id: 10, entry_id: 3, trackings: [{ id: 2 }, { id: 3 }], library: rows, synced_season_count: 0, watch: next });
+
+  await applyEpisodeWatchChange(client, change(watch(3, '2026-02-01T00:00:00Z'), [{ id: 2, media_id: 10, progress: 2 }]), 1);
+  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]).map((item) => item.id), [3, 1, 2]);
+  assert.deepEqual(client.getQueryData(['library']), [{ id: 2, media_id: 10, progress: 2 }, { id: 4, media_id: 11 }]);
+  assert.deepEqual(client.getQueryData(['media-trackings', 10]), [{ id: 2 }, { id: 3 }]);
+  assert.equal(client.getQueryState(['episode-watches', 10, 1]).isInvalidated, false);
+  assert.equal(client.getQueryState(['library']).isInvalidated, false);
+  assert.equal(client.getQueryState(['media-events', 10]).isInvalidated, true);
+
+  // A deleted watch comes back as null; the season list drops the one the screen deleted.
+  await applyEpisodeWatchChange(client, change(null, [{ id: 2, media_id: 10, progress: 1 }]), 1, 1);
+  assert.deepEqual(client.getQueryData(['episode-watches', 10, 1]).map((item) => item.id), [3, 2]);
+  client.clear();
 });

@@ -25,9 +25,9 @@ export const queryKeys = {
     structuresForMedia: (mediaId: number) => ["media-structure", mediaId] as const,
     structureBase: (mediaId?: number) => ["media-structure", mediaId, "base"] as const,
     structureGroup: (mediaId: number | undefined, group: string) => ["media-structure", mediaId, "group", group] as const,
-    structures: (entryIds?: number[]) => entryIds === undefined
+    structures: (mediaIds?: number[]) => mediaIds === undefined
       ? ["media-structures"] as const
-      : ["media-structures", entryIds] as const
+      : ["media-structures", mediaIds] as const
   },
   lists: {
     all: ["mediaLists"] as const,

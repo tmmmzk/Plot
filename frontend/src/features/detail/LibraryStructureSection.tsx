@@ -7,13 +7,13 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, StructureSkeleton } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
-import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { applyEpisodeWatchChange } from "../../lib/trackingCache";
 import { getSeasonTrackingSummary, sortRecords } from "../../lib/librarySelectors";
 import { queryKeys } from "../../lib/queryKeys";
-import type { EpisodeWatch, MediaItem, MediaStructure, StructureItem, TrackingRecord } from "../../types/library";
+import type { MediaItem, MediaStructure, StructureItem, TrackingRecord } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { EpisodeWatchDialog, episodeWatchTimestamp, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
+import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 
@@ -66,12 +66,8 @@ export function LibraryStructureSection({
   const quickWatchMutation = useMutation({
     mutationFn: ({ episode, season }: { episode: StructureItem; season: number }) =>
       createEpisodeWatch(seriesRecordId!, season, episode.number!, episode.id, new Date().toISOString()),
-    onSuccess: (watch, { season }) => {
-      queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, season), (current) => [
-        watch,
-        ...(current ?? []).filter((entry) => entry.id !== watch.id)
-      ]);
-      void invalidateTrackingQueries(queryClient, item.id);
+    onSuccess: (change, { season }) => {
+      void applyEpisodeWatchChange(queryClient, change, season);
       showToast("에피소드 시청 기록을 추가했습니다");
     },
     onError: (error) => showToast(error.message || "시청 기록을 추가하지 못했습니다", "error")
@@ -237,24 +233,12 @@ export function LibraryStructureSection({
           episode={selectedEpisode}
           error={episodeWatchesQuery.error?.message}
           loading={episodeWatchesQuery.isLoading}
-          mediaId={item.id}
           preferences={preferences}
           seasonNumber={seasonNumber}
           watches={(episodeWatchesQuery.data ?? []).filter((watch) => watch.episode_number === selectedEpisode.number)}
           onClose={() => setSelectedEpisode(null)}
-          onDeleted={(watchId) => {
-            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, seasonNumber), (current) =>
-              current?.filter((watch) => watch.id !== watchId)
-            );
-            showToast("에피소드 시청 기록을 삭제했습니다");
-          }}
-          onSaved={(watch) => {
-            queryClient.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(item.id, seasonNumber), (current) => {
-              const next = [watch, ...(current ?? []).filter((item) => item.id !== watch.id)];
-              return next.sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
-            });
-            showToast("에피소드 시청 기록을 추가했습니다");
-          }}
+          onDeleted={() => showToast("에피소드 시청 기록을 삭제했습니다")}
+          onSaved={() => showToast("에피소드 시청 기록을 추가했습니다")}
         />
       )}</DialogPresence>
     </>

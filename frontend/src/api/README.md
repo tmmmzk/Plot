@@ -15,17 +15,22 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1`. Changed
 catalog and library responses require it. A missing or different value returns
-409 with `code: contract_mismatch` and a refresh notice before reads or writes.
-Other 409 responses keep their own error messages.
+409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
+carries the library rows, checks it too. Other 409 responses keep their own error messages.
 
 A library work is read by its media ID: `/items/{id}` is the work (facts, the user's images and
 category), `/items/{id}/trackings` its records, and `/items/{id}/structure` its seasons and related
 works, so the detail screen requests all three at once. Record requests (`/trackings/{id}` and its
 `progress`, `playthroughs` and `seasons/{n}`) answer with every record of the work and their library
-rows; callers swap both into their caches instead of fetching the library again. Image, category and
-refresh requests answer with the work and its library rows.
+rows; callers swap both into their caches instead of fetching the library again. An episode watch is
+recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its edits
+and deletion (`/episode-watches/{id}`), answers the same way with the watch added (`null` after a
+delete). Image, category and refresh requests answer with the work and its library rows.
+`GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
+screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
+as an old link that turns into that address.
 
 Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
 season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or

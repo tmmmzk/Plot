@@ -193,10 +193,17 @@ class TrackingContractTests(TestCase):
         bare.force_login(self.user)
         for path, method, payload in [
             ("/api/media/library", "get", None),
+            # The app's first request carries the library rows too.
+            ("/api/bootstrap", "get", None),
             ("/api/media/timeline", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
+            ("/api/media/episode-watches/1", "patch", {"watched_at": None}),
         ]:
             response = getattr(bare, method)(path, json.dumps(payload), content_type="application/json") if payload is not None else getattr(bare, method)(path)
             self.assertEqual(response.status_code, 409, response.content)
             self.assertEqual(response.json()["code"], "contract_mismatch")
         self.assertEqual(Client().get("/api/media/library").status_code, 401)
+        self.assertEqual(Client().get("/api/bootstrap").status_code, 401)
+        current = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT)
+        current.force_login(self.user)
+        self.assertEqual(current.get("/api/bootstrap").status_code, 200)

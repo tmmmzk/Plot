@@ -1,12 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { ItemChange, LibrarySummary, TrackingChange } from "../types/library";
+import type { EpisodeWatch, EpisodeWatchChange, ItemChange, LibrarySummary, TrackingChange } from "../types/library";
+import { sortEpisodeWatches } from "./librarySelectors";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
-function invalidateRecordViews(client: QueryClient, mediaId?: number) {
+function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches = true } = {}) {
   return Promise.all([
     queryKeys.library.events(mediaId),
-    queryKeys.library.episodeWatches(mediaId),
+    ...(watches ? [queryKeys.library.episodeWatches(mediaId)] : []),
     queryKeys.statsActivity,
     queryKeys.timeline,
     queryKeys.releaseEvents.all,
@@ -52,6 +53,18 @@ export function applyTrackingChange(client: QueryClient, change: TrackingChange)
   return invalidateRecordViews(client, change.media_id);
 }
 
+/** A watch's season list takes the watch from the response instead of being fetched again. */
+export function applyEpisodeWatchChange(client: QueryClient, change: EpisodeWatchChange, seasonNumber: number, removedWatchId?: number) {
+  client.setQueryData(queryKeys.library.trackings(change.media_id), change.trackings);
+  replaceLibraryRows(client, change.media_id, change.library);
+  client.setQueryData<EpisodeWatch[]>(queryKeys.library.episodeWatches(change.media_id, seasonNumber), (current) => {
+    if (!current) return current;
+    const others = current.filter((watch) => watch.id !== (change.watch?.id ?? removedWatchId));
+    return change.watch ? sortEpisodeWatches([change.watch, ...others]) : others;
+  });
+  return invalidateRecordViews(client, change.media_id, { watches: false });
+}
+
 export function applyItemChange(client: QueryClient, change: ItemChange) {
   client.setQueryData(queryKeys.library.item(change.item.id), change.item);
   replaceLibraryRows(client, change.item.id, change.library);
@@ -60,7 +73,7 @@ export function applyItemChange(client: QueryClient, change: ItemChange) {
     .map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
-/** For changes whose response does not carry the records, such as episode watches; every work without an ID. */
+/** For changes whose response does not carry the records, such as an import or a reset; every work without an ID. */
 export function invalidateTrackingQueries(client: QueryClient, mediaId?: number) {
   return Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) }),

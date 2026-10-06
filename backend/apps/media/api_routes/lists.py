@@ -111,7 +111,6 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             **summary,
             "id": media.id,
             "slug": media.slug,
-            "entry_id": entry.id if entry is not None else None,
             "classification": classification_payload(media, entry.library_category if entry else ""),
             "images": {**summary["images"], "backdrop": {"url": facts["backdrop_url"]}},
             "total": facts["total"],

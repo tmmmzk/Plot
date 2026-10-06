@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { updatePreferences } from "../../api/auth";
-import { getLibraryStructures } from "../../api/library";
+import { getItemStructures } from "../../api/library";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
@@ -40,19 +40,19 @@ export function TVSeriesScreen({
       .sort((a, b) => a.title.localeCompare(b.title, preferences.locale)),
     [library, preferences.locale]
   );
-  const seriesEntryIds = useMemo(() => series.map((item) => item.id), [series]);
+  const seriesMediaIds = useMemo(() => series.map((item) => item.media_id), [series]);
   const structuresQuery = useQuery({
-    queryKey: queryKeys.library.structures(seriesEntryIds),
-    queryFn: ({ signal }) => getLibraryStructures(seriesEntryIds, signal),
-    enabled: seriesEntryIds.length > 0,
+    queryKey: queryKeys.library.structures(seriesMediaIds),
+    queryFn: ({ signal }) => getItemStructures(seriesMediaIds, signal),
+    enabled: seriesMediaIds.length > 0,
     staleTime: series.length ? Math.min(...series.map((item) => mediaClientCacheTtl(item.release_status))) : 0,
     gcTime: MEDIA_GC_TIME_MS
   });
-  const structureByEntryId = useMemo(() => new Map(
-    (structuresQuery.data?.results ?? []).map((result) => [result.entry_id, result])
+  const structureByMediaId = useMemo(() => new Map(
+    (structuresQuery.data?.results ?? []).map((result) => [result.media_id, result])
   ), [structuresQuery.data]);
   const seasonGroupsBySeries = series.map((item) => (
-    structureByEntryId.get(item.id)?.structure?.groups ?? []
+    structureByMediaId.get(item.media_id)?.structure?.groups ?? []
   ).filter((group) => (group.number ?? 0) > 0));
   const visibleSeriesCount = seasonGroupsBySeries.filter((groups) => groups.length > 0).length;
   const seasonCount = seasonGroupsBySeries.reduce((count, groups) => count + groups.length, 0);
@@ -85,7 +85,7 @@ export function TVSeriesScreen({
   }, [library]);
   const seasonCards = series.flatMap<SeasonCardItem>((item, index) => {
     const groups = seasonGroupsBySeries[index];
-    const result = structureByEntryId.get(item.id);
+    const result = structureByMediaId.get(item.media_id);
     if (!result?.structure || result.error || groups.length === 0) return [];
     return groups.flatMap<SeasonCardItem>((group) => {
       const trackings = trackingsBySeason.get(`${item.media_id}:${group.number}`) ?? [];

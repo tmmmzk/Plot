@@ -5,19 +5,17 @@ from django.db import transaction
 from ninja.errors import HttpError
 
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import AddLibraryOut, LibraryStructuresOut, LibrarySummaryOut
+from apps.media.api_schemas import AddLibraryOut, LibrarySummaryOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
-from apps.media.image_sources import public_image_payload
 from apps.media.image_storage import promote_media_images
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
-from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from apps.media.models import MediaItem, TrackingEntry
 from apps.media.serializers import item_payload, library_summary_payloads, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
 from apps.media.tracking_totals import sync_entry_total
-from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -27,40 +25,6 @@ from . import router
 def library(request, media_id: int | None = None):
     # One work's rows, for a screen that saw the work's details change.
     return library_summary_payloads(request.user, media_id=media_id)
-
-
-@router.get("/library/structures", response=LibraryStructuresOut, auth=catalog_auth)
-def library_structures(request, entry_ids: str):
-    try:
-        requested_ids = list(dict.fromkeys(int(value) for value in entry_ids.split(",") if value.strip()))
-    except ValueError as exc:
-        raise HttpError(400, "Invalid library entry IDs") from exc
-    if not requested_ids or len(requested_ids) > 100 or any(entry_id < 1 for entry_id in requested_ids):
-        raise HttpError(400, "Between 1 and 100 library entry IDs are required")
-
-    entries = {
-        entry.id: entry
-        for entry in TrackingEntry.objects.filter(id__in=requested_ids, user=request.user).select_related("media")
-    }
-    snapshots_by_media_id = {
-        snapshot.media_id: snapshot.payload
-        for snapshot in MediaStructureSnapshot.objects.filter(
-            media_id__in={entry.media_id for entry in entries.values()},
-            group_key="",
-        )
-    }
-    results = []
-    for entry_id in requested_ids:
-        entry = entries.get(entry_id)
-        if entry is None:
-            results.append({"entry_id": entry_id, "error": "작품을 찾지 못했습니다"})
-            continue
-        structure = snapshots_by_media_id.get(entry.media_id)
-        if not isinstance(structure, dict):
-            structure = empty_structure(entry.media.primary_provider)
-        summary = {**structure, "items": [], "related": []}
-        results.append({"entry_id": entry_id, "structure": public_image_payload(summary)})
-    return {"results": results}
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:
