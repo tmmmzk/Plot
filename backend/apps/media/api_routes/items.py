@@ -8,17 +8,19 @@ from ninja.errors import HttpError
 
 import apps.providers.search as providers_search
 from apps.media import metadata
-from apps.media.api_schemas import ItemChangeOut, MediaItemOut, MediaStructureOut
+from apps.media.api_schemas import ItemChangeOut, ItemStructuresOut, MediaItemOut, MediaStructureOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.contract import catalog_auth
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
-from apps.media.models import TrackingEntry
+from apps.media.image_sources import public_image_payload
+from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
-from apps.media.structures import fetch_structure, store_structure_snapshot
+from apps.media.structures import STRUCTURE_SHAPE, fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
+from apps.providers.structure import empty_structure
 from apps.providers.types import ProviderSearchError
 
 from . import router
@@ -34,6 +36,37 @@ def item_entry(user, media_id: int) -> TrackingEntry:
 
 def lock_item_entry(user, media_id: int) -> TrackingEntry:
     return lock_tracking_entry(user, item_entry(user, media_id).id)
+
+
+@router.get("/items/structures", response=ItemStructuresOut, auth=catalog_auth)
+def item_structures(request, ids: str):
+    """The stored season list of several library works, for screens that show many at once."""
+    try:
+        requested_ids = list(dict.fromkeys(int(value) for value in ids.split(",") if value.strip()))
+    except ValueError as exc:
+        raise HttpError(400, "Invalid work IDs") from exc
+    if not requested_ids or len(requested_ids) > 100 or any(media_id < 1 for media_id in requested_ids):
+        raise HttpError(400, "Between 1 and 100 work IDs are required")
+
+    tracked = set(TrackingEntry.objects.filter(user=request.user, media_id__in=requested_ids).values_list("media_id", flat=True))
+    media_by_id = MediaItem.objects.only("id", "primary_provider").in_bulk(tracked)
+    # Only a snapshot in this release's shape is served; another is fetched again when its work is opened.
+    snapshots = {
+        snapshot.media_id: snapshot.payload
+        for snapshot in MediaStructureSnapshot.objects.filter(media_id__in=tracked, group_key="").only("media_id", "payload", "revision")
+        if snapshot.revision.endswith(STRUCTURE_SHAPE)
+    }
+    results = []
+    for media_id in requested_ids:
+        media = media_by_id.get(media_id)
+        if media is None:
+            results.append({"media_id": media_id, "error": "작품을 찾지 못했습니다"})
+            continue
+        structure = snapshots.get(media_id)
+        if not isinstance(structure, dict):
+            structure = empty_structure(media.primary_provider)
+        results.append({"media_id": media_id, "structure": public_image_payload({**structure, "items": [], "related": []})})
+    return {"results": results}
 
 
 @router.get("/items/{media_id}", response=MediaItemOut, auth=catalog_auth)

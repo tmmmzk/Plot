@@ -271,6 +271,53 @@ export interface components {
             /** Provider Id */
             provider_id: string;
         };
+        /**
+         * EpisodeWatchChangeOut
+         * @description A watch changes its season record's progress, so it answers like any other record change.
+         */
+        EpisodeWatchChangeOut: {
+            /** Entry Id */
+            entry_id: number | null;
+            /** Library */
+            library: components["schemas"]["LibrarySummaryOut"][];
+            /** Media Id */
+            media_id: number;
+            /** Season Number */
+            season_number: number;
+            /**
+             * Synced Season Count
+             * @default 0
+             */
+            synced_season_count: number;
+            /** Trackings */
+            trackings: components["schemas"]["TrackingRecordOut"][];
+            /** Watches */
+            watches: components["schemas"]["EpisodeWatchOut"][];
+        };
+        /** EpisodeWatchOut */
+        EpisodeWatchOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entry Id */
+            entry_id: number;
+            /** Episode Number */
+            episode_number: number;
+            /** Id */
+            id: number;
+            /** Playthrough */
+            playthrough: number;
+            /** Provider Episode Id */
+            provider_episode_id: string;
+            /** Season Number */
+            season_number: number;
+            /** Watched At */
+            watched_at: string | null;
+            /** Watched At Unknown */
+            watched_at_unknown: boolean;
+        };
         /** GameFacts */
         GameFacts: {
             /** Game Type */
@@ -438,8 +485,6 @@ export interface components {
         MediaListItemOut: {
             catalog: components["schemas"]["CatalogOut"] | null;
             classification: components["schemas"]["LibraryClassificationOut"];
-            /** Entry Id */
-            entry_id: number | null;
             /** Id */
             id: number;
             images: components["schemas"]["CatalogImagesOut"];

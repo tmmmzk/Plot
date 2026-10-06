@@ -8,9 +8,9 @@ from apps.media.contract import catalog_auth
 from apps.media import tracking
 from apps.media.api_schemas import (
     DeleteResponseOut,
+    EpisodeWatchChangeOut,
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
-    EpisodeWatchPatchIn,
     TrackingChangeOut,
     TrackingEventOut,
     TrackingRecordOut,
@@ -57,32 +57,32 @@ def create_season_tracking(request, entry_id: int, season_number: int, payload: 
     return tracking_change_payload(request.user, entry.media_id, entry_id=entry.id)
 
 
-@router.get(
-    "/items/{media_id}/seasons/{season_number}/episode-watches",
-    response=list[EpisodeWatchOut],
-    auth=django_auth,
-)
-def episode_watches(request, media_id: int, season_number: int):
-    """Every playthrough's watches of one season; they belong to the work, not to one series record."""
-    get_object_or_404(MediaItem, id=media_id, media_type=MediaItem.MediaType.TV)
-    if season_number < 1:
-        raise HttpError(400, "Invalid season number")
+def season_watches(user, media_id: int, season_number: int) -> list[dict]:
+    """Every playthrough's watches of one season, latest first; they belong to the work, not to one series record."""
     watches = (
-        EpisodeWatch.objects.filter(
-            entry__user=request.user,
-            entry__media_id=media_id,
-            entry__season_number=season_number,
-        )
+        EpisodeWatch.objects.filter(entry__user=user, entry__media_id=media_id, entry__season_number=season_number)
         .select_related("entry")
         .order_by(F("watched_at").desc(nulls_last=True), "-id")
     )
     return [episode_watch_payload(watch) for watch in watches]
 
 
+@router.get(
+    "/items/{media_id}/seasons/{season_number}/episode-watches",
+    response=list[EpisodeWatchOut],
+    auth=catalog_auth,
+)
+def episode_watches(request, media_id: int, season_number: int):
+    get_object_or_404(MediaItem, id=media_id, media_type=MediaItem.MediaType.TV)
+    if season_number < 1:
+        raise HttpError(400, "Invalid season number")
+    return season_watches(request.user, media_id, season_number)
+
+
 @router.post(
-    "/library/{entry_id}/seasons/{season_number}/episode-watches",
-    response=EpisodeWatchOut,
-    auth=django_auth,
+    "/trackings/{entry_id}/seasons/{season_number}/episode-watches",
+    response=EpisodeWatchChangeOut,
+    auth=catalog_auth,
 )
 def create_episode_watch(request, entry_id: int, season_number: int, payload: EpisodeWatchCreateIn):
     parent = get_object_or_404(
@@ -127,29 +127,26 @@ def _create_episode_watch(user, entry_id, season_number, payload, provider_episo
         watch.watched_at_unknown = False
         watch.save(update_fields=["provider_episode_id", "watched_at", "watched_at_unknown", "updated_at"])
     sync_entry_from_episode_watches(entry, source="episode_watch", resume=True)
-    return episode_watch_payload(watch)
+    return _watch_change(user, entry)
 
 
-@router.patch("/episode-watches/{watch_id}", response=EpisodeWatchOut, auth=django_auth)
-@transaction.atomic
-def update_episode_watch(request, watch_id: int, payload: EpisodeWatchPatchIn):
-    watch = lock_episode_watch(request.user, watch_id)
-    entry = watch.entry
-    watch.watched_at_unknown = payload.watched_at_unknown or payload.watched_at is None
-    watch.watched_at = None if watch.watched_at_unknown else normalize_watched_at(payload.watched_at)
-    watch.save(update_fields=["watched_at", "watched_at_unknown", "updated_at"])
-    sync_entry_from_episode_watches(entry, source="episode_watch_update", resume=False)
-    return episode_watch_payload(watch)
+def _watch_change(user, entry: TrackingEntry) -> dict:
+    """The work's records, library rows and the season's watches after a watch changed its season record."""
+    return {
+        **tracking_change_payload(user, entry.media_id, entry_id=entry.id),
+        "season_number": entry.season_number,
+        "watches": season_watches(user, entry.media_id, entry.season_number),
+    }
 
 
-@router.delete("/episode-watches/{watch_id}", response=DeleteResponseOut, auth=django_auth)
+@router.delete("/episode-watches/{watch_id}", response=EpisodeWatchChangeOut, auth=catalog_auth)
 @transaction.atomic
 def delete_episode_watch(request, watch_id: int):
     watch = lock_episode_watch(request.user, watch_id)
     entry = watch.entry
     watch.delete()
     sync_entry_from_episode_watches(entry, source="episode_watch_delete", resume=False)
-    return {"ok": True}
+    return _watch_change(request.user, entry)
 
 
 @router.get("/items/{media_id}/trackings", response=list[TrackingRecordOut], auth=catalog_auth)

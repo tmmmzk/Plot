@@ -35,10 +35,9 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
   </>;
 }
 
-function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
+function ListPosterGrid({ items, onOpenItem }: {
   items: MediaListItem[];
-  onOpenCatalog: (item: MediaListItem) => void;
-  onOpenDetail: (entryId: number) => void;
+  onOpenItem: (item: MediaListItem) => void;
 }) {
   return <div className="posterGrid" role="list">
     {items.map((item) => {
@@ -46,7 +45,7 @@ function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
       const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
       return <article className="posterCardSlot" key={item.id} role="listitem">
         <PosterButton
-          onOpen={() => item.entry_id ? onOpenDetail(item.entry_id) : onOpenCatalog(item)}
+          onOpen={() => onOpenItem(item)}
           placeholder={typeLabel}
           posterUrl={item.images.poster.url}
           title={item.title}
@@ -85,8 +84,7 @@ export function ListDetailView({
   onEditRules,
   onManage,
   onNavigateBack,
-  onOpenCatalog,
-  onOpenDetail,
+  onOpenItem,
   onSaveItems,
   onShare,
   onSortChange,
@@ -103,8 +101,8 @@ export function ListDetailView({
   onEditRules: () => void;
   onManage: () => void;
   onNavigateBack: () => void;
-  onOpenCatalog: (item: MediaListItem) => void;
-  onOpenDetail: (entryId: number) => void;
+  // A work in the library opens its detail screen, any other its catalog screen.
+  onOpenItem: (item: MediaListItem) => void;
   onSaveItems: (mediaIds: number[]) => void;
   onShare: () => void;
   onSortChange: (sort: SmartListSort) => void;
@@ -128,7 +126,7 @@ export function ListDetailView({
         </div></div>
         <SmartListRuleSummary rules={smartRules} />
         {list.items.length > 0
-          ? <ListPosterGrid items={list.items} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
+          ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
           : <Notice>조건에 맞는 작품이 없습니다. 기록이 바뀌면 자동으로 채워집니다.</Notice>}
       </> : managing ? <ManageListItemsEditor
         error={manageError}
@@ -142,7 +140,7 @@ export function ListDetailView({
           {!!list.items.length && <ActionButton onClick={onManage}><FontAwesomeIcon icon={faListCheck} /> 관리</ActionButton>}
         </div></div>
         {list.items.length > 0
-          ? <ListPosterGrid items={list.items} onOpenCatalog={onOpenCatalog} onOpenDetail={onOpenDetail} />
+          ? <ListPosterGrid items={list.items} onOpenItem={onOpenItem} />
           : <Notice>아직 추가한 작품이 없습니다.</Notice>}
       </>}
     </section>

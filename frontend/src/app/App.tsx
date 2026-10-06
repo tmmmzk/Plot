@@ -25,7 +25,9 @@ function App() {
     return <BootScreen />;
   }
   if (bootstrapQuery.error && (!(bootstrapQuery.error instanceof ApiError) || bootstrapQuery.error.status !== 401)) {
-    return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => bootstrapQuery.refetch()} />;
+    // A page from an older release cannot read this one's answers, so trying again means loading the new page.
+    const outdated = bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.code === "contract_mismatch";
+    return <ServiceErrorScreen message={bootstrapQuery.error.message} onRetry={() => outdated ? window.location.reload() : bootstrapQuery.refetch()} />;
   }
   if (!bootstrapQuery.data || bootstrapQuery.error instanceof ApiError && bootstrapQuery.error.status === 401) {
     return <AuthScreen />;

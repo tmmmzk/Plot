@@ -178,7 +178,7 @@ export function AppScreens({
           startEditingRules={screen.editRules}
           onNavigate={(listId, options) => navigate({ kind: "lists", listId, editRules: options?.editRules })}
           onOpenCatalog={onOpenCatalog}
-          onOpenDetail={onOpenDetail}
+          onOpenWork={(work) => navigate(detailScreenForItem(work))}
         />
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenDetail={onOpenDetail} preferences={preferences} />}

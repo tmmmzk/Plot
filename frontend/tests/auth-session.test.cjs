@@ -90,3 +90,24 @@ test('an unauthorized bootstrap cannot render cached account data', () => {
   }).default;
   assert.equal(App().type, AuthScreen);
 });
+
+test('a bootstrap refused for an older release reloads the page instead of asking the same again', () => {
+  class ApiError extends Error { constructor(status, code) { super('새 버전'); this.status = status; this.code = code; } }
+  const ServiceErrorScreen = () => null;
+  const reloads = [], refetches = [];
+  const render = (error) => loadSource('src/app/App.tsx', { window: { location: { reload: () => reloads.push(true) } } }, {
+    ...runtime,
+    '../api/client': { ApiError },
+    '../lib/theme': { useTheme: () => {} },
+    '../features/auth/AuthScreen': { AuthScreen: () => null, ServiceErrorScreen },
+    './useAppData': {
+      useAppBootstrap: () => ({ data: { user: { id: 1 } }, error, isPending: false, isFetching: false, refetch: () => refetches.push(true) })
+    },
+  }).default();
+  const outdated = render(new ApiError(409, 'contract_mismatch'));
+  assert.equal(outdated.type, ServiceErrorScreen);
+  outdated.props.onRetry();
+  assert.deepEqual([reloads.length, refetches.length], [1, 0]);
+  render(new ApiError(503)).props.onRetry();
+  assert.deepEqual([reloads.length, refetches.length], [1, 1]);
+});

@@ -396,7 +396,7 @@ class MediaSummaryQueryTests(TestCase):
         self.assertEqual(len(tv_queries), len(movie_queries))
         first = before.json()["items"][0]
         item = after.json()["items"][0]
-        for field in ("entry_id", "title", "images", "total"):
+        for field in ("title", "images", "total"):
             self.assertEqual(item[field], first[field])
         self.assertEqual(item["total"], 12)
         self.assertEqual(item["title"], "시리즈")

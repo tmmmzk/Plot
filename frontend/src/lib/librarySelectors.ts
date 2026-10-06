@@ -1,4 +1,4 @@
-import type { LibrarySummary, TrackingRecord } from "../types/library";
+import type { EpisodeWatch, LibrarySummary, TrackingRecord } from "../types/library";
 import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
@@ -63,3 +63,10 @@ export function getPosterSummaryText(item: LibrarySummary, trackingNumber?: numb
 export function getRecordSectionLabel(mediaType: string) { if (mediaType === "book" || mediaType === "manga" || mediaType === "comic") return "독서 기록"; if (mediaType === "game" || mediaType === "boardgame") return "플레이 기록"; return "시청 기록"; }
 export function getProgressPercent(item: LibrarySummary) { if (!item.total) return item.status === "completed" ? 100 : 0; return Math.min(Math.max(item.progress / item.total * 100, 0), 100); }
 export function sortRecords(records: TrackingRecord[]) { return [...records].sort((a, b) => b.scope.playthrough - a.scope.playthrough || dateTime(b.updated_at) - dateTime(a.updated_at) || dateTime(b.created_at) - dateTime(a.created_at) || b.id - a.id); }
+export function episodeWatchTimestamp(watch: EpisodeWatch) {
+  return watch.watched_at_unknown || !watch.watched_at ? Number.NEGATIVE_INFINITY : dateTime(watch.watched_at);
+}
+// Latest watch first; a watch without a time goes last.
+export function sortEpisodeWatches(watches: EpisodeWatch[]) {
+  return [...watches].sort((a, b) => episodeWatchTimestamp(b) - episodeWatchTimestamp(a) || b.id - a.id);
+}

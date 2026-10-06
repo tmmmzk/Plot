@@ -82,7 +82,7 @@ class ListItemSummaryTests(TestCase):
             media_type="movie", title="기록한 영화", slug="tracked", release_year=2021, primary_provider="tmdb", primary_provider_id="1",
             metadata={"external_url": "https://www.themoviedb.org/movie/1"},
         )
-        entry = TrackingEntry.objects.create(user=self.user, media=tracked)
+        TrackingEntry.objects.create(user=self.user, media=tracked)
         listed = MediaItem.objects.create(
             media_type="movie", title="담기만 한 영화", slug="listed", release_year=2022, primary_provider="tmdb", primary_provider_id="2",
             metadata={"external_url": "https://www.themoviedb.org/movie/2"},
@@ -99,8 +99,8 @@ class ListItemSummaryTests(TestCase):
             self.assertEqual((item["id"], item["slug"], item["release_year"]), (media.id, media.slug, media.release_year))
             # A library work's page is read too, though the list skips the rest of its stored metadata.
             self.assertEqual(item["source"], {"provider": "tmdb", "id": media.primary_provider_id, "url": media.metadata["external_url"]})
-        self.assertEqual((items[0]["entry_id"], items[0]["catalog"]), (entry.id, None))
-        self.assertIsNone(items[1]["entry_id"])
+        # Whether a work is in the library is the library list's to say; only list-only works carry their facts.
+        self.assertEqual((items[0]["catalog"], "entry_id" in items[0]), (None, False))
         self.assertIsNotNone(items[1]["catalog"])
 
 

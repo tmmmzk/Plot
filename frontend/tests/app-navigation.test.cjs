@@ -61,7 +61,7 @@ test('TV를 애니로 지정해도 시즌은 TV 식별을 유지하고 통계에
   assert.deepEqual(model.statsEntries.map(({ id }) => id), [11]);
   assert.equal(model.statsEntries[0].media_type, 'tv');
   assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
-    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'entry-10', season: '0'
+    kind: 'detail', mediaType: 'tv', slug: 'entry-10', season: '0'
   });
 });
 
@@ -71,9 +71,16 @@ test('detail and catalog navigation use the same library identity rules', () => 
   const model = buildAppLibraryModel([parent, season]);
 
   assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
-    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'series', season: '1'
+    kind: 'detail', mediaType: 'tv', slug: 'series', season: '1'
   });
   assert.equal(findDetailEntry({ kind: 'detail', mediaType: 'tv', slug: 'series' }, model).id, parent.id);
+  // The screen names the work, so deleting the playthrough it was opened from leaves the work's other one.
+  const rewatch = entry({ id: 12, media_id: 20, media_type: 'movie', slug: 'rewatched', playthrough: 2 });
+  const first = entry({ id: 13, media_id: 20, media_type: 'movie', slug: 'rewatched', playthrough: 1 });
+  const opened = detailTarget(rewatch.id, rewatch, buildAppLibraryModel([rewatch, first]).entriesById);
+  assert.equal(findDetailEntry(opened, buildAppLibraryModel([first])).id, first.id);
+  // An old record link still finds the record it names.
+  assert.equal(findDetailEntry({ kind: 'detail', entryId: 11 }, model).id, season.id);
   assert.equal(findCatalogEntry({ source: { provider: 'tmdb', id: '10', url: '' }, media_type: 'tv' }, model.library).id, parent.id);
 });
 
@@ -98,7 +105,7 @@ test('legacy detail and catalog URLs normalize without changing canonical links'
   };
 
   assert.deepEqual(plain(appRedirect({ ...base, pathname: '/library/movie/movie-7', screen: detail })), {
-    kind: 'detail', entryId: 7, mediaType: 'movie', slug: 'movie-7'
+    kind: 'detail', mediaType: 'movie', slug: 'movie-7'
   });
   assert.equal(appRedirect({ ...base, pathname: '/movie/movie-7', screen: detail }), null);
 
@@ -110,7 +117,7 @@ test('legacy detail and catalog URLs normalize without changing canonical links'
   };
   const tv = entry({ id: 8, media_type: 'tv', slug: 'series', provider_id: '7' });
   assert.deepEqual(plain(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', screen: catalog, catalogEntry: tv })), {
-    kind: 'detail', entryId: 8, mediaType: 'tv', slug: 'series', season: '2'
+    kind: 'detail', mediaType: 'tv', slug: 'series', season: '2'
   });
   assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7/series', search: '?title=Series&year=2026&total=12&season=2', screen: catalog }), null);
   assert.equal(appRedirect({ ...base, pathname: '/catalog/tv/tmdb/7', screen: catalog }), catalog);
@@ -126,6 +133,6 @@ test('a direct season entry URL redirects to its parent and selected season', ()
     setupCompleted: true, isStaff: true, libraryLoaded: true,
     entriesById, detailEntry: season
   })), {
-    kind: 'detail', entryId: 10, mediaType: 'tv', slug: 'series', season: '0'
+    kind: 'detail', mediaType: 'tv', slug: 'series', season: '0'
   });
 });

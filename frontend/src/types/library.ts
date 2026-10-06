@@ -31,12 +31,14 @@ export type TrackingChange = Omit<Schemas["TrackingChangeOut"], "trackings" | "l
   trackings: TrackingRecord[]; library: LibrarySummary[];
 };
 export type ItemChange = { item: MediaItem; library: LibrarySummary[] };
+// A watch changes its season record, so it comes with the work's records and rows and the season's watches.
+export type EpisodeWatchChange = TrackingChange & Pick<Schemas["EpisodeWatchChangeOut"], "season_number" | "watches">;
 export type AddLibraryResult = TrackingChange & { item: MediaItem };
 export type StructureGroup = Schemas["StructureGroupOut"];
 export type StructureItem = Schemas["StructureItemOut"];
-export type EpisodeWatch = { id: number; entry_id: number; playthrough: number; season_number: number; episode_number: number; provider_episode_id: string; watched_at: string | null; watched_at_unknown: boolean; created_at: string };
+export type EpisodeWatch = Schemas["EpisodeWatchOut"];
 export type MediaStructure = { kind: "none" | "episodes" | "editions" | "series"; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
-export type LibraryStructuresResponse = { results: Array<{ entry_id: number; structure?: MediaStructure | null; error: string }> };
+export type ItemStructuresResponse = { results: Array<{ media_id: number; structure?: MediaStructure | null; error: string }> };
 // Omitted fields keep their saved value; inside dates, null clears one.
 export type RecordDateInput = { date: string } | { unknown: true } | null;
 export type TrackingInput = {

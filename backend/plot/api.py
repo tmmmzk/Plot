@@ -1,17 +1,18 @@
 from apps.core.admin_api import router as admin_router
 from apps.core.api_common import preferences_payload, user_payload
 from apps.core.api import router as core_router
+from apps.core.api_schemas import PreferencesOut, UserOut
 from apps.core.models import get_user_preferences
 from apps.core.security_api import router as security_router
 from apps.media.api import router as media_router
-from apps.media.contract import CatalogContractMismatch
+from apps.media.api_schemas import LibrarySummaryOut
+from apps.media.contract import CatalogContractMismatch, catalog_auth
 from apps.media.serializers import library_summary_payloads
 from apps.notifications.api import router as notifications_router
 from apps.providers.api import router as providers_router
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
-from ninja import NinjaAPI
-from ninja.security import django_auth
+from ninja import NinjaAPI, Schema
 
 api = NinjaAPI(title="Plot API", version="0.1.0")
 
@@ -28,7 +29,14 @@ api.add_router("/media", media_router)
 api.add_router("/notifications", notifications_router)
 
 
-@api.get("/bootstrap", auth=django_auth)
+class BootstrapOut(Schema):
+    user: UserOut
+    preferences: PreferencesOut
+    library: list[LibrarySummaryOut]
+
+
+# The library rows follow the catalog contract, so an open tab of an older release is told to refresh.
+@api.get("/bootstrap", response=BootstrapOut, auth=catalog_auth)
 def bootstrap(request):
     return {
         "user": user_payload(request.user),
