@@ -490,6 +490,15 @@ class UserSettingsApiTests(TestCase):
     def import_backup(self, user, document):
         return import_user_data(user, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
 
+    def test_backup_activity_changes_hold_plain_values(self):
+        created = {"kind": "created", "payload": {"from": None, "to": {"status": "completed", "playthrough": 1}}}
+        scored = {"kind": "score_changed", "payload": {"from": 7, "to": 8.5}}
+        validate_backup_document(self.backup_with_tracking(events=[created, scored]))
+        # A change holding a structure could not be given as the change's before and after values.
+        for value in ({"score": 8}, [8]):
+            with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
+                validate_backup_document(self.backup_with_tracking(events=[{"kind": "score_changed", "payload": {"from": 7, "to": value}}]))
+
     def test_backup_tracking_values_follow_the_app_rules(self):
         # Values the app refuses when saving are refused on restore too.
         for tracking, message in [
