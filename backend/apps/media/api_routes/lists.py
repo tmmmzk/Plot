@@ -14,9 +14,8 @@ from apps.media.library_service import fetch_add_detail, upsert_media_from_add_p
 from apps.media.media_summary import media_summary, normalized_metadata
 from apps.media.serializers import catalog_backdrop_url, catalog_preview
 from apps.media.tracking_schemas import MediaSeedIn, seed_input
-from apps.media.tracking_contract import classification_payload
-from apps.providers.types import item_summary
-from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title
+from apps.media.tracking_contract import classification_payload, stored_item_summary
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total
 
 from ..api_schemas import (
     DeleteResponseOut,
@@ -81,28 +80,18 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     for media in media_items:
         entry = entry_by_media.get(media.id)
         if entry is not None:
-            title = clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title
             poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
             facts = {"backdrop_url": "", "total": entry.total, "preview": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
             metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
-            title, poster_url = media.title, media_image_url(media.id, "poster", media.poster_url)
+            poster_url = media_image_url(media.id, "poster", media.poster_url)
             facts = {
                 "backdrop_url": catalog_backdrop_url(metadata["catalog"]),
                 "total": canonical_total(media.media_type, metadata),
                 "preview": catalog_preview(metadata["catalog"]),
             }
-        summary = item_summary(
-            provider=media.primary_provider,
-            provider_id=media.primary_provider_id,
-            url=media.external_url,
-            title=title,
-            original_title=media.original_title or None,
-            media_type=media.media_type,
-            release_year=media.release_year,
-            poster_url=poster_url,
-        )
+        summary = stored_item_summary(media, poster_url)
         payloads.append({
             **summary,
             "id": media.id,

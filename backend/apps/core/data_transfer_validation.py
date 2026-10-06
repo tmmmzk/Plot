@@ -268,7 +268,14 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:
             event = _mapping(raw_event, "활동 기록")
-            _mapping(event.get("payload", {}), "활동 기록 내용")
+            event_payload = _mapping(event.get("payload", {}), "활동 기록 내용")
+            # A change's values are plain ones, as saving a record stores them and responses give them.
+            # Only a record's creation keeps the whole record it started with.
+            if event.get("kind") != "created" and any(
+                value is not None and not isinstance(value, (str, int, float, bool))
+                for value in (event_payload.get("from"), event_payload.get("to"))
+            ):
+                raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
             _datetime(event.get("occurred_at"), "활동 시각")
 
     for raw_list in media_lists:

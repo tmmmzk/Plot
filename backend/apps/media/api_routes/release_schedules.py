@@ -7,6 +7,7 @@ from ninja.security import django_auth
 
 import apps.media.releases as media_releases
 from apps.media.api_schemas import ReleaseEventFeedOut, ReleaseScheduleRefreshOut
+from apps.media.contract import catalog_auth
 from apps.media.artwork_service import user_artwork_map
 from apps.media.icalendar_service import events_for_range, valid_zone, validate_range
 from apps.media.release_dates import release_day
@@ -55,7 +56,7 @@ def refresh_release_schedules_for_request(request):
     }
 
 
-@router.get("/release-events", response=ReleaseEventFeedOut, auth=django_auth)
+@router.get("/release-events", response=ReleaseEventFeedOut, auth=catalog_auth)
 def release_events(request, start: date, end: date, tz: str | None = None):
     return release_event_feed(request.user, start, end, tz)
 

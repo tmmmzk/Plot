@@ -457,16 +457,17 @@ class AddLibraryOut(TrackingChangeOut):
     item: MediaItemOut
 
 
+class LinkedItemOut(ItemSummaryOut):
+    """A library work: its summary and the ID and slug its screen is found by."""
+    id: int
+    slug: str
+
+
 class ReleaseEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    slug: str
-    title: str
-    media_type: str
-    status: str
-    poster_url: str
-    source: str
+    item: LinkedItemOut
+    # The provider whose schedule gave the event, which need not be the work's own.
+    provider: str
     kind: str
     season_number: int | None
     episode_number: int | None
@@ -490,13 +491,26 @@ class ReleaseScheduleRefreshOut(Schema):
     refreshed_at: datetime
 
 
+class ActivityChangeOut(Schema):
+    """A recorded field's value before and after the change; for notes, only whether there were any."""
+    before: bool | int | float | str | None
+    after: bool | int | float | str | None
+
+
+class ActivityRecordOut(Schema):
+    """The record an activity belongs to, as its scope names it."""
+    id: int
+    playthrough: int
+    season_number: int | None
+    season: SeasonInfoOut | None
+
+
 class TrackingEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    playthrough: int
     kind: str
-    payload: dict[str, Any]
+    record: ActivityRecordOut
+    # None for a record's creation, which changed no field.
+    change: ActivityChangeOut | None
     occurred_at: datetime
 
 
@@ -514,27 +528,32 @@ class StatsActivityOut(Schema):
     days: list[StatsActivityDayOut]
 
 
+class TimelineItemOut(LinkedItemOut):
+    classification: LibraryClassificationOut
+    progress_unit: str
+
+
+class ActivityEpisodeOut(Schema):
+    number: int
+    title: str
+
+
 class TimelineRecordOut(Schema):
     id: str
     activity_key: str
     kind: str
-    entry_id: int
-    media_id: int
-    title: str
-    media_type: str
-    classification: LibraryClassificationOut
-    poster_url: str
-    playthrough: int
-    season_number: int | None
-    episode_number: int | None
-    episode_title: str
-    progress_unit: str
-    payload: dict[str, Any]
+    item_id: int
+    record: ActivityRecordOut
+    # The episode a watch was of; other activities have none.
+    episode: ActivityEpisodeOut | None
+    change: ActivityChangeOut | None
     occurred_on: date
     occurred_at: datetime | None
 
 
 class TimelineOut(Schema):
+    # Each work once; its activities name it by ID.
+    items: list[TimelineItemOut]
     records: list[TimelineRecordOut]
 
 

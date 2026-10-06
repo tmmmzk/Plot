@@ -365,8 +365,8 @@ class MediaSummaryQueryTests(TestCase):
         self.add_entries(1, 3)
         response, queries = self.captured_get("/api/media/timeline")
         self.assert_skips_metadata(queries)
-        record = response.json()["records"][0]
-        self.assertEqual((record["classification"]["effective"], record["progress_unit"]), ("anime", "episode"))
+        item = response.json()["items"][0]
+        self.assertEqual((item["classification"]["effective"], item["progress_unit"]), ("anime", "episode"))
 
     def test_list_summaries_skip_metadata(self):
         self.add_entries(1, 1)

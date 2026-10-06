@@ -103,7 +103,7 @@ test('라이브러리 상세 표시 모델은 선택 시즌의 메타데이터�
   const model = createLibraryDetailModel({
     baseStructureLoading: false,
     effectiveGroup: '2',
-    events: [{ id: 1, entry_id: 2 }],
+    events: [{ id: 1, record: { id: 2 } }],
     initialSeason: '2',
     item: work(),
     records: [parent, seasonRecord],

@@ -7,22 +7,10 @@ from ninja.errors import HttpError
 
 from ninja.security import django_auth
 
-from apps.media.api_schemas import ReleaseEventFeedOut, ReleaseScheduleRefreshOut
 from apps.media.icalendar_service import calendar_bytes
 from apps.media.models import CalendarSubscription
 
 from . import router
-from .release_schedules import release_event_feed, refresh_release_schedules_for_request
-
-
-@router.get("/calendar", response=ReleaseEventFeedOut, auth=django_auth)
-def release_calendar(request, start: date, end: date, tz: str | None = None):
-    return release_event_feed(request.user, start, end, tz)
-
-
-@router.post("/calendar/refresh", response=ReleaseScheduleRefreshOut, auth=django_auth)
-def refresh_release_calendar(request):
-    return refresh_release_schedules_for_request(request)
 
 
 def _subscription_payload(request, subscription):

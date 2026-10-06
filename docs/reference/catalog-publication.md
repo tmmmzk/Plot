@@ -30,7 +30,7 @@
 
 출판 전용의 옛 공개 필드와 화면의 우회 해석은 새 계약으로 교체한다. 다른 매체도 사용하는 날짜·상태·형식·이름 요약은 의미가 맞는 투영으로 유지한다. 판매 상태와 물리 사양을 작품 상태/형식에 다시 넣지 않는다. 정상 저장 작품 조회는 저장된 publication만 읽는다. 구 raw/normalized의 변환은 이행과 옛 백업 복원에서 수행한다.
 
-현재 공개 요청 표식은 `credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1`이다. [서버 계약](../../backend/apps/media/contract.py), [프론트 API 안내](../../frontend/src/api/README.md), E2E 설정·OpenAPI snapshot·생성 타입을 함께 맞춘다. 새 도메인의 미지 버전·틀린 타입은 백업에서 거부한다. 최상위 백업 버전 2와 구 version 1/2 복원은 유지한다.
+현재 공개 요청 표식은 `credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1`이다. [서버 계약](../../backend/apps/media/contract.py), [프론트 API 안내](../../frontend/src/api/README.md), E2E 설정·OpenAPI snapshot·생성 타입을 함께 맞춘다. 새 도메인의 미지 버전·틀린 타입은 백업에서 거부한다. 최상위 백업 버전 2와 구 version 1/2 복원은 유지한다.
 
 ## 제공처별 근거
 

@@ -72,7 +72,7 @@ export function createLibraryDetailModel({
     seasonMetadataLoading: isSeasonDetail && baseStructureLoading && !selectedSeason,
     seasonOptions,
     seriesRecord,
-    visibleEvents: events.filter((event) => sortedRelated.some((record) => record.id === event.entry_id)),
+    visibleEvents: events.filter((event) => sortedRelated.some((record) => record.id === event.record.id)),
     visibleRecords: isGame ? (latest ? [latest] : []) : sortedRelated
   };
 }

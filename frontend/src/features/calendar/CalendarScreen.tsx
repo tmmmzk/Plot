@@ -27,7 +27,7 @@ type CalendarScreenProps = {
   preferences: UserPreferences;
   view?: CalendarView;
   onChange: (month: string, view: CalendarView) => void;
-  onOpenDetail: (entryId: number) => void;
+  onOpenWork: (item: ReleaseEvent["item"]) => void;
 };
 
 const weekStartIndexes: Record<UserPreferences["week_starts_on"], number> = {
@@ -92,12 +92,12 @@ function CalendarEventButton({
   event,
   preferences,
   variant,
-  onOpenDetail
+  onOpenWork
 }: {
   event: ReleaseEvent;
   preferences: UserPreferences;
   variant: CalendarView;
-  onOpenDetail: (entryId: number) => void;
+  onOpenWork: (item: ReleaseEvent["item"]) => void;
 }) {
   const time = event.precision === "date" ? null : formatTime(event.airs_at, preferences);
   const descriptor = eventDescriptor(event);
@@ -109,18 +109,18 @@ function CalendarEventButton({
   if (variant === "list") {
     return (
       <button
-        aria-label={`${event.title} ${details}`}
+        aria-label={`${event.item.title} ${details}`}
         className="calendarListEvent"
-        onClick={() => onOpenDetail(event.entry_id)}
+        onClick={() => onOpenWork(event.item)}
         type="button"
       >
         <span className="calendarListPoster">
-          {event.poster_url
-            ? <img alt="" src={event.poster_url} />
+          {event.item.images.poster.url
+            ? <img alt="" src={event.item.images.poster.url} />
             : <FontAwesomeIcon icon={faWandMagicSparkles} />}
         </span>
         <span className="calendarListCopy">
-          <OverflowText as="strong" focusParent tooltip={event.title}>{event.title}</OverflowText>
+          <OverflowText as="strong" focusParent tooltip={event.item.title}>{event.item.title}</OverflowText>
           <OverflowText tooltip={details}>{details}</OverflowText>
         </span>
         {time && <time dateTime={event.airs_at}>{time}</time>}
@@ -129,17 +129,17 @@ function CalendarEventButton({
   }
 
   return (
-    <Tooltip announce={false} content={`${event.title} · ${details}`}>
+    <Tooltip announce={false} content={`${event.item.title} · ${details}`}>
       {(triggerProps) => (
         <button
           {...triggerProps}
-          aria-label={`${event.title} · ${details}`}
+          aria-label={`${event.item.title} · ${details}`}
           className="calendarGridEvent"
-          onClick={() => onOpenDetail(event.entry_id)}
+          onClick={() => onOpenWork(event.item)}
           type="button"
         >
           <span className="calendarGridEventCopy">
-            <strong>{event.title}</strong>
+            <strong>{event.item.title}</strong>
             <span className="calendarGridEventMeta"><b>{eventDescriptor(event, true)}</b>{time && <time dateTime={event.airs_at}>{time}</time>}</span>
           </span>
         </button>
@@ -148,7 +148,7 @@ function CalendarEventButton({
   );
 }
 
-export function CalendarScreen({ month, onChange, onOpenDetail, preferences, view }: CalendarScreenProps) {
+export function CalendarScreen({ month, onChange, onOpenWork, preferences, view }: CalendarScreenProps) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const currentMonth = useMemo(() => selectedMonth(month), [month]);
@@ -311,7 +311,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
                             key={event.id}
                             preferences={preferences}
                             variant="grid"
-                            onOpenDetail={onOpenDetail}
+                            onOpenWork={onOpenWork}
                           />
                         ))}
                       </div>
@@ -327,8 +327,8 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
                         <time className="calendarDayNumber" dateTime={key}>{day}</time>
                         <span className="calendarMobileDayEvents">
                           {dayEvents.slice(0, 2).map((event) => (
-                            <span className="calendarMobileArtwork" key={event.id} title={event.title}>
-                              {event.poster_url ? <img alt="" src={event.poster_url} /> : <span>{event.kind === "episode" ? event.episode_number : "일정"}</span>}
+                            <span className="calendarMobileArtwork" key={event.id} title={event.item.title}>
+                              {event.item.images.poster.url ? <img alt="" src={event.item.images.poster.url} /> : <span>{event.kind === "episode" ? event.episode_number : "일정"}</span>}
                             </span>
                           ))}
                           {dayEvents.length > 2 && <span className="calendarMobileMore">+{dayEvents.length - 2}</span>}
@@ -368,7 +368,7 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
                       key={event.id}
                       preferences={preferences}
                       variant="list"
-                      onOpenDetail={onOpenDetail}
+                      onOpenWork={onOpenWork}
                     />
                   ))}
                 </section>
@@ -395,9 +395,9 @@ export function CalendarScreen({ month, onChange, onOpenDetail, preferences, vie
               key={event.id}
               preferences={preferences}
               variant="list"
-              onOpenDetail={(entryId) => {
+              onOpenWork={(item) => {
                 setSelectedDayKey(null);
-                onOpenDetail(entryId);
+                onOpenWork(item);
               }}
             />
           ))}

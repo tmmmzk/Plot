@@ -12,9 +12,9 @@ function savedResponse(page: Page, method: "PATCH" | "POST") {
     response.request().method() === method && /\/api\/media\/trackings\/\d+(\/.*)?$/.test(new URL(response.url()).pathname));
 }
 
-async function newEventFields(api: PlotApi, entries: Entry[], before: Set<number>) {
+async function newEventKinds(api: PlotApi, entries: Entry[], before: Set<number>) {
   const events = (await Promise.all(entries.map((entry) => api.events(entry)))).flat();
-  return [...new Set(events.filter((event) => !before.has(event.id)).map((event) => event.payload.field))];
+  return [...new Set(events.filter((event) => !before.has(event.id)).map((event) => event.kind))];
 }
 
 async function eventIds(api: PlotApi, entries: Entry[]) {
@@ -47,7 +47,7 @@ test.describe("saving only a score keeps everything else", () => {
       .toEqual({ ...kept, score: 7 });
     expect(await api.legacyRepeats(after)).toBe(3);
     // Nothing but the score shows up in the history either, such as a made-up repeats change.
-    expect(await newEventFields(api, [first], before)).toEqual(["score"]);
+    expect(await newEventKinds(api, [first], before)).toEqual(["score_changed"]);
   });
 
   test("a TV record keeps its season's status and episodes", async ({ page, api }) => {
@@ -77,7 +77,7 @@ test.describe("saving only a score keeps everything else", () => {
       expect({ status: saved.status, progress: saved.progress.value, score: saved.score })
         .toEqual({ ...kept, score: 9 });
       expect(await api.legacyRepeats(saved)).toBe(3);
-      expect(await newEventFields(api, [original], before)).toEqual(["score"]);
+      expect(await newEventKinds(api, [original], before)).toEqual(["score_changed"]);
     }
   });
 });

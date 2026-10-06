@@ -1614,18 +1614,25 @@ class MediaApiTests(TestCase):
             }
         )
         self.assertEqual(response.status_code, 200)
-        events = [event for event in self.client.get(f"/api/media/items/{self.media.id}/events").json() if event["entry_id"] == self.entry.id]
+        events = [event for event in self.client.get(f"/api/media/items/{self.media.id}/events").json() if event["record"]["id"] == self.entry.id]
         by_kind = {event["kind"]: event for event in events}
-        self.assertEqual(by_kind["score_changed"]["payload"]["from"], None)
-        self.assertEqual(by_kind["score_changed"]["payload"]["to"], 8.5)
-        self.assertEqual(by_kind["progress_changed"]["payload"]["from"], 12)
-        self.assertEqual(by_kind["progress_changed"]["payload"]["to"], 20)
-        self.assertEqual(by_kind["status_changed"]["payload"]["to"], "paused")
-        self.assertEqual(by_kind["started_on_changed"]["payload"]["to"], "2025-01-02")
-        self.assertEqual(by_kind["notes_changed"]["payload"]["to"], "changed")
+        self.assertEqual(by_kind["score_changed"]["change"], {"before": None, "after": 8.5})
+        self.assertEqual(by_kind["progress_changed"]["change"], {"before": 12, "after": 20})
+        self.assertEqual(by_kind["status_changed"]["change"]["after"], "paused")
+        self.assertEqual(by_kind["started_on_changed"]["change"]["after"], "2025-01-02")
+        # A response gives only whether there was a note; the stored change keeps the note for backups.
+        self.assertEqual(by_kind["notes_changed"]["change"], {"before": False, "after": True})
+        self.assertEqual(TrackingEvent.objects.get(id=by_kind["notes_changed"]["id"]).payload["to"], "changed")
+        self.assertNotIn("payload", by_kind["notes_changed"])
 
-        media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
-        self.assertEqual({event["entry_id"] for event in media_events}, {self.entry.id, created_entry_id})
+        with CaptureQueriesContext(connection) as queries:
+            media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
+        # Responses give no note, so the records' notes are not read either.
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
+        # Each activity names its record the way the timeline does.
+        self.assertEqual({event["record"]["id"] for event in media_events}, {self.entry.id, created_entry_id})
+        self.assertEqual({event["record"]["playthrough"] for event in media_events}, {1, 2})
+        self.assertFalse({"entry_id", "media_id", "playthrough"} & media_events[0].keys())
 
         other_client = Client()
         other_client.force_login(self.other_user)
@@ -1796,22 +1803,24 @@ class MediaApiTests(TestCase):
         self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
         self.assertEqual(response.status_code, 200)
         records = response.json()["records"]
+        # Each work is given once, and its activities name it by ID.
+        items = {item["id"]: item for item in response.json()["items"]}
+        self.assertEqual(sorted(items), sorted([tv.id, anime.id, self.media.id]))
         self.assertEqual([record["kind"] for record in records], ["episode", "progress_changed", "completed"])
         episode = records[0]
-        self.assertEqual(episode["entry_id"], season.id)
+        self.assertEqual((episode["item_id"], episode["record"]["id"], episode["record"]["season_number"]), (tv.id, season.id, 1))
+        self.assertEqual(episode["record"]["season"]["title"], "Season One")
         self.assertEqual(episode["occurred_on"], today.isoformat())
-        self.assertEqual(episode["episode_number"], 2)
-        self.assertEqual(episode["episode_title"], "The Second Day")
-        self.assertNotIn("duration_minutes", episode)
+        self.assertEqual(episode["episode"], {"number": 2, "title": "The Second Day"})
+        self.assertIsNone(episode["change"])
         anime_progress = records[1]
-        self.assertEqual(anime_progress["entry_id"], anime_entry.id)
-        self.assertEqual(anime_progress["media_type"], "anime")
-        self.assertEqual(anime_progress["progress_unit"], "episode")
-        self.assertEqual(anime_progress["episode_number"], 4)
-        self.assertEqual(anime_progress["payload"]["to"], 4)
-        self.assertEqual(records[2]["entry_id"], self.entry.id)
+        self.assertEqual(anime_progress["record"]["id"], anime_entry.id)
+        self.assertEqual((items[anime.id]["media_type"], items[anime.id]["progress_unit"], items[anime.id]["slug"]), ("anime", "episode", anime.slug))
+        # A progress change is the value before and after; the screen reads episodes from it by the unit.
+        self.assertEqual((anime_progress["episode"], anime_progress["change"]), (None, {"before": 3, "after": 4}))
+        self.assertEqual(records[2]["record"]["id"], self.entry.id)
         self.assertNotIn(f"activity-{derived_tv_event.id}", {record["id"] for record in records})
-        self.assertNotIn(parent.id, {record["entry_id"] for record in records})
+        self.assertNotIn(parent.id, {record["record"]["id"] for record in records})
 
         activity = self.client.get("/api/media/stats/activity").json()
         counts = {day["date"]: day["count"] for day in activity["days"]}
@@ -1831,7 +1840,7 @@ class MediaApiTests(TestCase):
         response = self.client.get("/api/media/timeline")
 
         self.assertEqual(response.status_code, 200)
-        records = [record for record in response.json()["records"] if record["entry_id"] == entry.id]
+        records = [record for record in response.json()["records"] if record["record"]["id"] == entry.id]
         self.assertEqual({record["kind"] for record in records}, {"created", "completed"})
         completion = next(record for record in records if record["kind"] == "completed")
         self.assertEqual(completion["occurred_on"], finished_on.isoformat())
@@ -1857,7 +1866,7 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
         record = next(record for record in response.json()["records"] if record["id"] == f"activity-{event.id}")
-        self.assertEqual(record["payload"], {"from": False, "to": True})
+        self.assertEqual(record["change"], {"before": False, "after": True})
 
     def test_timeline_returns_all_records_without_pagination(self):
         events = TrackingEvent.objects.bulk_create([

@@ -1,4 +1,4 @@
-import { detailScreenForItem, isAuthPath, screenPath, type Screen } from "./routing";
+import { detailScreenForItem, detailScreenForRecord, isAuthPath, screenPath, type Screen } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
 import type { LibraryRecord } from "../types/library";
 
@@ -14,11 +14,7 @@ export function detailTarget(
   entriesById: Map<number, LibraryRecord>
 ): Extract<Screen, { kind: "detail" }> {
   const target = entry ?? entriesById.get(entryId);
-  // A season record opens its season on the work's screen.
-  if (target?.item.media_type === "tv" && target.scope.season_number !== null) {
-    return { ...detailScreenForItem(target.item), season: String(target.scope.season_number) };
-  }
-  return target ? detailScreenForItem(target.item) : { kind: "detail", entryId };
+  return target ? detailScreenForRecord(target.item, target.scope.season_number) : { kind: "detail", entryId };
 }
 
 type RedirectContext = {
