@@ -11,7 +11,6 @@ from apps.media.api_schemas import (
     EpisodeWatchChangeOut,
     EpisodeWatchCreateIn,
     EpisodeWatchOut,
-    EpisodeWatchPatchIn,
     TrackingChangeOut,
     TrackingEventOut,
     TrackingRecordOut,
@@ -138,18 +137,6 @@ def _watch_change(user, entry: TrackingEntry) -> dict:
         "season_number": entry.season_number,
         "watches": season_watches(user, entry.media_id, entry.season_number),
     }
-
-
-@router.patch("/episode-watches/{watch_id}", response=EpisodeWatchChangeOut, auth=catalog_auth)
-@transaction.atomic
-def update_episode_watch(request, watch_id: int, payload: EpisodeWatchPatchIn):
-    watch = lock_episode_watch(request.user, watch_id)
-    entry = watch.entry
-    watch.watched_at_unknown = payload.watched_at_unknown or payload.watched_at is None
-    watch.watched_at = None if watch.watched_at_unknown else normalize_watched_at(payload.watched_at)
-    watch.save(update_fields=["watched_at", "watched_at_unknown", "updated_at"])
-    sync_entry_from_episode_watches(entry, source="episode_watch_update", resume=False)
-    return _watch_change(request.user, entry)
 
 
 @router.delete("/episode-watches/{watch_id}", response=EpisodeWatchChangeOut, auth=catalog_auth)

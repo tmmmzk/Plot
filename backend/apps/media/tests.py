@@ -1048,51 +1048,12 @@ class MediaApiTests(TestCase):
         self.assertEqual(other_client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json(), [])
         self.assertEqual(len(self.client.get(f"/api/media/items/{tv.id}/seasons/2/episode-watches").json()), 1)
         self.assertEqual(
-            other_client.patch(
+            other_client.delete(
                 f"/api/media/episode-watches/{created.json()['watches'][0]['id']}",
-                data=json.dumps({"watched_at": "2026-07-13T20:00:00+09:00"}),
-                content_type="application/json",
                 HTTP_X_CSRFTOKEN=other_csrf,
             ).status_code,
             404,
         )
-
-    def test_episode_watch_date_can_be_edited(self):
-        tv = MediaItem.objects.create(media_type="tv", title="Edit TV")
-        season = TrackingEntry.objects.create(
-            user=self.user,
-            media=tv,
-            season_number=1,
-            status="in_progress",
-        )
-        watch = EpisodeWatch.objects.create(
-            entry=season,
-            episode_number=1,
-            watched_at=timezone.now(),
-        )
-
-        response = self.client.patch(
-            f"/api/media/episode-watches/{watch.id}",
-            data=json.dumps({"watched_at": "2026-07-01T19:30:00+09:00"}),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual([item["id"] for item in response.json()["watches"]], [watch.id])
-        watch.refresh_from_db()
-        self.assertEqual(watch.watched_at, datetime.fromisoformat("2026-07-01T19:30:00+09:00"))
-
-        cleared = self.client.patch(
-            f"/api/media/episode-watches/{watch.id}",
-            data=json.dumps({"watched_at": None, "watched_at_unknown": True}),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-        self.assertEqual(cleared.status_code, 200)
-        watch.refresh_from_db()
-        self.assertTrue(watch.watched_at_unknown)
-        self.assertIsNone(watch.watched_at)
 
     @patch("apps.media.structures.fetch_provider_structure")
     @patch("apps.providers.search.fetch_provider_detail")

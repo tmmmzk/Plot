@@ -25,8 +25,8 @@ category), `/items/{id}/trackings` its records, and `/items/{id}/structure` its 
 works, so the detail screen requests all three at once. Record requests (`/trackings/{id}` and its
 `progress`, `playthroughs` and `seasons/{n}`) answer with every record of the work and their library
 rows; callers swap both into their caches instead of fetching the library again. An episode watch is
-recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its edits
-and deletion (`/episode-watches/{id}`), answers the same way with the season's watch list
+recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its
+deletion (`DELETE /episode-watches/{id}`), answers the same way with the season's watch list
 (`season_number`, `watches`), since finishing a season also fills in its unrecorded episodes. Image, category and refresh requests answer with the work and its library rows.
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only

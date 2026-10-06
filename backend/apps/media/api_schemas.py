@@ -571,8 +571,3 @@ class EpisodeWatchCreateIn(Schema):
     episode_number: int
     provider_episode_id: str = ""
     watched_at: datetime | None = None
-
-
-class EpisodeWatchPatchIn(Schema):
-    watched_at: datetime | None
-    watched_at_unknown: bool = False

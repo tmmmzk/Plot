@@ -197,7 +197,7 @@ class TrackingContractTests(TestCase):
             ("/api/bootstrap", "get", None),
             ("/api/media/timeline", "get", None),
             ("/api/media/library", "post", {"library_category": "book"}),
-            ("/api/media/episode-watches/1", "patch", {"watched_at": None}),
+            ("/api/media/episode-watches/1", "delete", None),
         ]:
             response = getattr(bare, method)(path, json.dumps(payload), content_type="application/json") if payload is not None else getattr(bare, method)(path)
             self.assertEqual(response.status_code, 409, response.content)
