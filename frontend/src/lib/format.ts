@@ -1,5 +1,5 @@
 import type { UserPreferences } from "../types/preferences";
-import type { PublicationDate, PublicationQuantity } from "../types/media";
+import type { PartialDate, PublicationQuantity } from "../types/media";
 
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
@@ -27,7 +27,7 @@ type RecordDates = { started: { date?: string | null; unknown?: boolean } | null
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
   return formatDateRange(started?.date ?? null, finished?.date ?? null, preferences, started?.unknown ?? false, finished?.unknown ?? false);
 }
-export function formatPublicationDate(value?: PublicationDate | null, preferences?: UserPreferences) {
+export function formatPartialDate(value?: PartialDate | null, preferences?: UserPreferences) {
   if (!value) return "";
   return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;
 }

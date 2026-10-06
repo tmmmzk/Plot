@@ -1,6 +1,6 @@
-import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PublicationDate, ScreenDetails, SearchResult } from "../../types/media";
+import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
-import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
+import { formatAverageScore, formatLanguage, formatPartialDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
 // People who made the work, as the library's creator filter counts them; translators and the like are not.
@@ -49,8 +49,8 @@ export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }
   return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total });
 }
 
-function releaseDate(date: PublicationDate | null | undefined, year: number | null) {
-  return formatPublicationDate(date) || (year ? `${year}` : "");
+function releaseDate(date: PartialDate | null | undefined, year: number | null) {
+  return formatPartialDate(date) || (year ? `${year}` : "");
 }
 
 function ratingRow(overview: Overview | null | undefined, include: boolean): [string, string] {
@@ -75,9 +75,9 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
     const rows: Array<[string, string]> = [
       ["저자", bookCreators(contributors)], ["번역", peopleWith(contributors, ["translator"])], ["감수", peopleWith(contributors, ["supervisor"])],
       ["기타 참여", otherContributors(contributors)],
-      [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPublicationDate(publication?.first_published_at)],
-      ["출간 종료", formatPublicationDate(publication?.last_published_at)],
-      [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPublicationDate(edition?.published_at)],
+      [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPartialDate(publication?.first_published_at)],
+      ["출간 종료", formatPartialDate(publication?.last_published_at)],
+      [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPartialDate(edition?.published_at)],
       ["출간 연도", !publication?.first_published_at && !edition?.published_at && item.release_year != null ? String(item.release_year) : ""],
       ["판본 제목", edition?.title && edition.title !== item.title ? edition.title : ""], ["판본 부제", edition?.subtitle ?? ""],
       ["출판사", edition?.publishers?.join(", ") ?? ""], ["언어", edition?.languages?.map(formatLanguage).join(", ") ?? ""],
@@ -107,7 +107,7 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
     const season = screen?.broadcast_season;
     const source = overview?.source_material;
     rows = [
-      ["방영 시작일", releaseDate(screen?.released_at, item.release_year)], ["방영 종료일", formatPublicationDate(screen?.ended_at)],
+      ["방영 시작일", releaseDate(screen?.released_at, item.release_year)], ["방영 종료일", formatPartialDate(screen?.ended_at)],
       ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
       ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],

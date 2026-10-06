@@ -1282,7 +1282,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2116,6 +2116,44 @@
         "title": "OverviewFacts",
         "type": "object"
       },
+      "PartialDate": {
+        "additionalProperties": false,
+        "description": "A date known as far as its source tells it: a publication's or a season's and its episodes'.",
+        "properties": {
+          "basis": {
+            "default": "reported",
+            "enum": [
+              "reported",
+              "scheduled",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "year",
+              "month",
+              "day",
+              "text"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "precision"
+        ],
+        "title": "PartialDate",
+        "type": "object"
+      },
       "PerformanceCollectionOut": {
         "additionalProperties": false,
         "properties": {
@@ -2586,7 +2624,7 @@
           "first_published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2596,7 +2634,7 @@
           "last_published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2656,43 +2694,6 @@
           }
         },
         "title": "Publication",
-        "type": "object"
-      },
-      "PublicationDate": {
-        "additionalProperties": false,
-        "properties": {
-          "basis": {
-            "default": "reported",
-            "enum": [
-              "reported",
-              "scheduled",
-              "legacy"
-            ],
-            "title": "Basis",
-            "type": "string"
-          },
-          "precision": {
-            "enum": [
-              "year",
-              "month",
-              "day",
-              "text"
-            ],
-            "title": "Precision",
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value",
-          "precision"
-        ],
-        "title": "PublicationDate",
         "type": "object"
       },
       "PublicationEdition": {
@@ -2780,7 +2781,7 @@
           "published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3358,7 +3359,7 @@
           "ended_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3405,7 +3406,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3613,7 +3614,7 @@
           "ended_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3663,7 +3664,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3776,7 +3777,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"

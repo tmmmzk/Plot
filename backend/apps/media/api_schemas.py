@@ -8,7 +8,7 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
-from apps.providers.publication_types import PublicationDate, ReleaseCode
+from apps.providers.publication_types import PartialDate, ReleaseCode
 from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 
@@ -382,9 +382,9 @@ class StructureGroupOut(Schema):
     description: str = ""
     # Worked out from the episodes' air dates once the season is opened, so a code alone.
     status: ReleaseCode | None = None
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     # Only for a season whose episodes have all aired.
-    ended_at: PublicationDate | None = None
+    ended_at: PartialDate | None = None
     rating: Rating | None = None
     # A season's average episode runtime.
     runtime: Runtime | None = None
@@ -401,7 +401,7 @@ class StructureItemOut(Schema):
     publishers: list[str] = []
     pages: int | None = None
     description: str
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     image_url: str
     external_url: str
     duration_minutes: int | None

@@ -373,7 +373,7 @@ export interface components {
             game_type: string | null;
             /** Platforms */
             platforms: string[];
-            released_at: components["schemas"]["PublicationDate"] | null;
+            released_at: components["schemas"]["PartialDate"] | null;
             status: components["schemas"]["ReleaseStatus"] | null;
             time_to_beat: components["schemas"]["TimeToBeat"] | null;
             /** Version Title */
@@ -623,6 +623,25 @@ export interface components {
             /** Source Material */
             source_material: string | null;
         };
+        /**
+         * PartialDate
+         * @description A date known as far as its source tells it: a publication's or a season's and its episodes'.
+         */
+        PartialDate: {
+            /**
+             * Basis
+             * @default reported
+             * @enum {string}
+             */
+            basis: "reported" | "scheduled" | "legacy";
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "year" | "month" | "day" | "text";
+            /** Value */
+            value: string;
+        };
         /** PerformanceCollectionOut */
         PerformanceCollectionOut: {
             /**
@@ -745,8 +764,8 @@ export interface components {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
             edition?: components["schemas"]["PublicationEdition"] | null;
             estimated_pages?: components["schemas"]["PublicationQuantity"] | null;
-            first_published_at?: components["schemas"]["PublicationDate"] | null;
-            last_published_at?: components["schemas"]["PublicationDate"] | null;
+            first_published_at?: components["schemas"]["PartialDate"] | null;
+            last_published_at?: components["schemas"]["PartialDate"] | null;
             status?: components["schemas"]["ReleaseStatus"] | null;
             /** Subjects */
             subjects?: string[];
@@ -755,22 +774,6 @@ export interface components {
             work_format?: string | null;
             /** Work Id */
             work_id?: string | null;
-        };
-        /** PublicationDate */
-        PublicationDate: {
-            /**
-             * Basis
-             * @default reported
-             * @enum {string}
-             */
-            basis: "reported" | "scheduled" | "legacy";
-            /**
-             * Precision
-             * @enum {string}
-             */
-            precision: "year" | "month" | "day" | "text";
-            /** Value */
-            value: string;
         };
         /** PublicationEdition */
         PublicationEdition: {
@@ -789,7 +792,7 @@ export interface components {
             pages?: components["schemas"]["PublicationQuantity"] | null;
             /** Physical Description */
             physical_description?: string | null;
-            published_at?: components["schemas"]["PublicationDate"] | null;
+            published_at?: components["schemas"]["PartialDate"] | null;
             /** Publishers */
             publishers?: string[];
             /** Series Title */
@@ -957,14 +960,14 @@ export interface components {
         /** ScreenFacts */
         ScreenFacts: {
             broadcast_season: components["schemas"]["BroadcastSeason"] | null;
-            ended_at: components["schemas"]["PublicationDate"] | null;
+            ended_at: components["schemas"]["PartialDate"] | null;
             /** Episode Count */
             episode_count: number | null;
             /** Format */
             format: string | null;
             /** Original Language */
             original_language: string | null;
-            released_at: components["schemas"]["PublicationDate"] | null;
+            released_at: components["schemas"]["PartialDate"] | null;
             runtime: components["schemas"]["Runtime"] | null;
             status: components["schemas"]["ReleaseStatus"] | null;
         };
@@ -1037,7 +1040,7 @@ export interface components {
              * @default
              */
             description: string;
-            ended_at?: components["schemas"]["PublicationDate"] | null;
+            ended_at?: components["schemas"]["PartialDate"] | null;
             /** Id */
             id: string;
             /** Item Count */
@@ -1047,7 +1050,7 @@ export interface components {
             /** Poster Url */
             poster_url: string;
             rating?: components["schemas"]["Rating"] | null;
-            released_at?: components["schemas"]["PublicationDate"] | null;
+            released_at?: components["schemas"]["PartialDate"] | null;
             runtime?: components["schemas"]["Runtime"] | null;
             /** Status */
             status?: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
@@ -1078,7 +1081,7 @@ export interface components {
              * @default []
              */
             publishers: string[];
-            released_at?: components["schemas"]["PublicationDate"] | null;
+            released_at?: components["schemas"]["PartialDate"] | null;
             /** Season Number */
             season_number?: number | null;
             /** Title */

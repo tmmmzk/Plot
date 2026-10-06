@@ -8,7 +8,7 @@ import { preferencesMutationScope } from "../../lib/preferences";
 import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
 import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { MEDIA_GC_TIME_MS, mediaClientCacheTtl } from "../../lib/cache";
-import { dateTime, formatPublicationDate } from "../../lib/format";
+import { dateTime, formatPartialDate } from "../../lib/format";
 import { getLatestEntriesByMedia, getPosterDate, getPosterSummaryText, getProgressPercent } from "../../lib/librarySelectors";
 import { type LibrarySort, getStatusIcon, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
@@ -193,7 +193,7 @@ function TVSeasonCard({
   const summary = tracking
     ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
     : showStatusSummary ? "기록 없음" : "";
-  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPublicationDate(group.released_at, preferences) : "";
+  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPartialDate(group.released_at, preferences) : "";
   return (
     <article className="posterCardSlot">
       <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .publication_types import PublicationDate, ReleaseStatus
+from .publication_types import PartialDate, ReleaseStatus
 
 
 class DetailValue(BaseModel):
@@ -43,8 +43,8 @@ class ScreenFacts(DetailValue):
     broadcast_season: BroadcastSeason | None
     episode_count: int | None = Field(ge=0, le=100_000)
     # First release or first airing; the end only for a run that has ended.
-    released_at: PublicationDate | None
-    ended_at: PublicationDate | None
+    released_at: PartialDate | None
+    ended_at: PartialDate | None
 
     @model_validator(mode="after")
     def language_code(self):
@@ -78,7 +78,7 @@ class GameFacts(DetailValue):
     game_type: str | None = Field(min_length=1, max_length=60)
     # Version 3; earlier versions stored IGDB's status name (Alpha, Released) as text.
     status: ReleaseStatus | None
-    released_at: PublicationDate | None
+    released_at: PartialDate | None
 
 
 class GameDetails(GameFacts):

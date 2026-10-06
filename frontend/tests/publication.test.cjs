@@ -67,10 +67,10 @@ test('연도와 월은 임의의 1일을 붙이지 않고 일 단위 날짜는 �
     for (const zone of ['Asia/Seoul', 'America/Los_Angeles']) {
       process.env.TZ = zone;
       const preferences = { ...definitions.defaultPreferences, date_format: 'dd/mm/yyyy' };
-      assert.equal(formatting.formatPublicationDate({ value: '1991', precision: 'year' }, preferences), '1991');
-      assert.equal(formatting.formatPublicationDate({ value: '1991-11', precision: 'month' }, preferences), '1991-11');
-      assert.equal(formatting.formatPublicationDate({ value: '2024-01-01', precision: 'day' }, preferences), '01/01/2024');
-      assert.equal(formatting.formatPublicationDate({ value: 'Spring 1991', precision: 'text' }, preferences), 'Spring 1991');
+      assert.equal(formatting.formatPartialDate({ value: '1991', precision: 'year' }, preferences), '1991');
+      assert.equal(formatting.formatPartialDate({ value: '1991-11', precision: 'month' }, preferences), '1991-11');
+      assert.equal(formatting.formatPartialDate({ value: '2024-01-01', precision: 'day' }, preferences), '01/01/2024');
+      assert.equal(formatting.formatPartialDate({ value: 'Spring 1991', precision: 'text' }, preferences), 'Spring 1991');
     }
   } finally {
     if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;

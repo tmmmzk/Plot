@@ -11,7 +11,8 @@ class PublicationValue(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class PublicationDate(PublicationValue):
+class PartialDate(PublicationValue):
+    """A date known as far as its source tells it: a publication's or a season's and its episodes'."""
     value: str = Field(min_length=1, max_length=512)
     precision: Literal["year", "month", "day", "text"]
     basis: Literal["reported", "scheduled", "legacy"] = "reported"
@@ -21,7 +22,7 @@ class PublicationDate(PublicationValue):
         patterns = {"year": r"\d{4}", "month": r"\d{4}-\d{2}", "day": r"\d{4}-\d{2}-\d{2}"}
         if self.precision != "text":
             if not re.fullmatch(patterns[self.precision], self.value):
-                raise ValueError("Invalid publication date precision")
+                raise ValueError("Invalid date precision")
             date.fromisoformat(self.value + {"year": "-01-01", "month": "-01", "day": ""}[self.precision])
         return self
 
@@ -46,7 +47,7 @@ class PublicationEdition(PublicationValue):
     id: str | None = None
     title: str | None = None
     subtitle: str | None = None
-    published_at: PublicationDate | None = None
+    published_at: PartialDate | None = None
     languages: list[str] = Field(default_factory=list)
     isbns: list[str] = Field(default_factory=list)
     publishers: list[str] = Field(default_factory=list)
@@ -74,8 +75,8 @@ class PublicationEdition(PublicationValue):
 
 class Publication(PublicationValue):
     work_id: str | None = None
-    first_published_at: PublicationDate | None = None
-    last_published_at: PublicationDate | None = None
+    first_published_at: PartialDate | None = None
+    last_published_at: PartialDate | None = None
     chapters: PublicationQuantity | None = None
     volumes: PublicationQuantity | None = None
     estimated_pages: PublicationQuantity | None = None
