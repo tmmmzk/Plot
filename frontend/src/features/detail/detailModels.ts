@@ -2,7 +2,7 @@ import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
 import { getPublicationTotal } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, mergeCatalog, type DetailRowsSource } from "./detailMetadata";
 import type { CatalogDetail, SearchResult } from "../../types/media";
-import type { LibrarySummary, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
+import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import { seasonOverview } from "./seasonOverview";
 
 export function createLibraryDetailModel({
@@ -80,7 +80,7 @@ export function createLibraryDetailModel({
 export function createCatalogDetailModel({ detail, initialSeason, library, result, structure }: {
   detail?: CatalogDetail;
   initialSeason?: string;
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   result: SearchResult;
   structure?: MediaStructure;
 }) {

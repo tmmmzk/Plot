@@ -48,10 +48,10 @@ class ClassificationTests(TestCase):
         response = self.client.patch(f'/api/media/items/{item["id"]}', json.dumps({"library_category_override": "book"}), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["classification"]["effective"], "book")
-        self.assertEqual([(summary["classification"]["effective"], summary["total"]) for summary in response.json()["library"]], [("book", 207)])
+        self.assertEqual([(summary["item"]["classification"]["effective"], summary["progress"]["total"]) for summary in response.json()["library"]], [("book", 207)])
         self.assertEqual(MediaItem.objects.filter(primary_provider="yes24", primary_provider_id="64408").count(), 1)
         self.client.force_login(self.other)
-        self.assertEqual(self.client.get("/api/media/library").json()[0]["classification"]["effective"], "manga")
+        self.assertEqual(self.client.get("/api/media/library").json()[0]["item"]["classification"]["effective"], "manga")
 
     def test_a_title_saved_without_a_category_keeps_following_its_automatic_one(self):
         payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book", "title": "재분류될 책"}
@@ -120,7 +120,7 @@ class ClassificationTests(TestCase):
                                          metadata={"raw": {"genres": [{"id": 16}], "number_of_episodes": 87}})
         TrackingEntry.objects.create(user=self.user, media=media)
         item = self.client.get("/api/media/library").json()[0]
-        self.assertEqual((item["media_type"], item["classification"]["effective"], item["progress_unit"]), ("tv", "anime", "episode"))
+        self.assertEqual((item["item"]["media_type"], item["item"]["classification"]["effective"], item["progress"]["unit"]), ("tv", "anime", "episode"))
 
     def test_repeated_category_moves_preserve_native_identity_and_progress(self):
         media = MediaItem.objects.create(media_type="book", title="원피스", primary_provider="yes24", primary_provider_id="64408",
@@ -130,7 +130,7 @@ class ClassificationTests(TestCase):
             response = self.client.patch(f"/api/media/items/{media.id}", json.dumps({"library_category_override": category}), content_type="application/json")
             self.assertEqual(response.status_code, 200)
             item, summary = response.json()["item"], response.json()["library"][0]
-            self.assertEqual((item["classification"]["effective"], item["source"]["id"], item["progress_unit"], summary["total"]),
+            self.assertEqual((item["classification"]["effective"], item["source"]["id"], item["progress_unit"], summary["progress"]["total"]),
                              (category, "64408", "page", 207))
             entry.refresh_from_db()
             self.assertEqual(entry.progress, 35)
@@ -229,7 +229,7 @@ class ClassificationTests(TestCase):
                 response = self.client.post(f"/api/media/items/{media.id}/refresh")
                 self.assertEqual(response.status_code, 200, response.content)
                 item = response.json()["item"]
-                self.assertEqual((item["source"]["id"], item["classification"]["effective"], response.json()["library"][0]["total"], item["progress_unit"]),
+                self.assertEqual((item["source"]["id"], item["classification"]["effective"], response.json()["library"][0]["progress"]["total"], item["progress_unit"]),
                                  (identifier, "manga", 300, "page"))
                 self.assertEqual(item["catalog"]["publication"]["edition"]["isbns"], ["9788936434595"])
                 entry.refresh_from_db()

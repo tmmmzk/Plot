@@ -2,23 +2,23 @@ import { expect, type APIRequestContext } from "@playwright/test";
 
 import { password } from "./data";
 
+/** A row of the library list: a record and the work it belongs to. */
 export type Entry = {
   id: number;
-  media_id: number;
-  title: string;
-  media_type: string;
-  slug: string;
   status: string;
-  progress: number;
-  total: number | null;
   score: number | null;
-  playthrough: number;
-  season_number: number | null;
-  parent_entry_id: number | null;
-  started_on: string | null;
-  finished_on: string | null;
-  classification: { automatic: string; override: string | null; effective: string };
+  scope: { playthrough: number; season_number: number | null; parent_id: number | null };
+  progress: { value: number; total: number | null };
+  dates: { started: RecordDate | null; finished: RecordDate | null };
+  item: {
+    id: number;
+    title: string;
+    media_type: string;
+    slug: string;
+    classification: { automatic: string; override: string | null; effective: string };
+  };
 };
+type RecordDate = { date: string | null; unknown: boolean };
 
 /** A calendar event as the release-events feed returns it; only date-only ones carry `release_date`. */
 export type ReleaseEvent = {
@@ -69,7 +69,7 @@ export class PlotApi {
   }
 
   async entries(title: string): Promise<Entry[]> {
-    return (await this.all()).filter((item) => item.title === title);
+    return (await this.all()).filter((entry) => entry.item.title === title);
   }
 
   /** Old repetition counts live in backups, independently of the current record's playthrough. */
@@ -80,8 +80,8 @@ export class PlotApi {
       media: { ref: string; title: string; media_type: string }[];
       trackings: { media_ref: string; season_number: number | null; playthrough: number; repeats: number }[];
     };
-    const media = backup.media.find((item) => item.title === entry.title && item.media_type === entry.media_type);
-    const record = backup.trackings.find((item) => item.media_ref === media?.ref && item.season_number === entry.season_number && item.playthrough === entry.playthrough);
+    const media = backup.media.find((item) => item.title === entry.item.title && item.media_type === entry.item.media_type);
+    const record = backup.trackings.find((item) => item.media_ref === media?.ref && item.season_number === entry.scope.season_number && item.playthrough === entry.scope.playthrough);
     if (!record) throw new Error(`Record ${entry.id} was missing from the backup`);
     return record.repeats;
   }
@@ -92,8 +92,8 @@ export class PlotApi {
    */
   async entry(title: string, { playthrough, season = null }: { playthrough?: number; season?: number | null } = {}) {
     const [entry] = (await this.entries(title))
-      .filter((item) => item.season_number === season && (playthrough === undefined || item.playthrough === playthrough))
-      .sort((a, b) => b.playthrough - a.playthrough);
+      .filter((item) => item.scope.season_number === season && (playthrough === undefined || item.scope.playthrough === playthrough))
+      .sort((a, b) => b.scope.playthrough - a.scope.playthrough);
     if (!entry) throw new Error(`The account has no such record of "${title}"; check seed_e2e`);
     return entry;
   }
@@ -111,8 +111,8 @@ export class PlotApi {
   }
 
   /** Sets the work's category; null returns it to the automatic one. */
-  async resetCategory(entry: Pick<Entry, "id" | "media_id">, category: string | null) {
-    const response = await this.request.patch(`/api/media/items/${entry.media_id}`, {
+  async resetCategory(entry: Pick<Entry, "id" | "item">, category: string | null) {
+    const response = await this.request.patch(`/api/media/items/${entry.item.id}`, {
       data: { library_category_override: category },
       headers: { "X-CSRFToken": await csrfToken(this.request) }
     });
@@ -135,7 +135,7 @@ export class PlotApi {
 
   /** Deletes the work's playthroughs a test added (a TV one takes its season along), keeping the seeded ones. */
   async keepPlaythroughs(title: string, count: number) {
-    const added = (await this.entries(title)).filter((item) => item.season_number === null && item.playthrough > count);
+    const added = (await this.entries(title)).filter((item) => item.scope.season_number === null && item.scope.playthrough > count);
     for (const entry of added) {
       const response = await this.request.delete(`/api/media/trackings/${entry.id}`, {
         headers: { "X-CSRFToken": await csrfToken(this.request) }
@@ -151,17 +151,17 @@ export class PlotApi {
     return (await response.json() as { events: ReleaseEvent[] }).events;
   }
 
-  async events(entry: Pick<Entry, "id" | "media_id">): Promise<TrackingEvent[]> {
-    const response = await this.request.get(`/api/media/items/${entry.media_id}/events`);
+  async events(entry: Pick<Entry, "id" | "item">): Promise<TrackingEvent[]> {
+    const response = await this.request.get(`/api/media/items/${entry.item.id}/events`);
     expect(response.ok()).toBe(true);
     return (await response.json() as TrackingEvent[]).filter((event) => event.entry_id === entry.id);
   }
 }
 
-export function detailPath(entry: Pick<Entry, "media_type" | "slug">) {
-  return `/${entry.media_type}/${encodeURIComponent(entry.slug)}`;
+export function detailPath({ item }: Pick<Entry, "item">) {
+  return `/${item.media_type}/${encodeURIComponent(item.slug)}`;
 }
 
-export function seasonPath(entry: Pick<Entry, "slug">, season: number) {
-  return `/tv/${encodeURIComponent(entry.slug)}/season/${season}`;
+export function seasonPath({ item }: Pick<Entry, "item">, season: number) {
+  return `/tv/${encodeURIComponent(item.slug)}/season/${season}`;
 }

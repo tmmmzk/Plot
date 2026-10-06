@@ -5,7 +5,7 @@ import { works } from "./data";
 test("typing an address opens that screen, including ones only the app knows", async ({ page, api }) => {
   const entry = await api.entry(works.editable);
   const screens: Array<[string, string]> = [
-    [detailPath(entry), entry.title],
+    [detailPath(entry), entry.item.title],
     ["/lists", "리스트"],
     ["/settings/account", "설정"],
     ["/movie", "영화"]

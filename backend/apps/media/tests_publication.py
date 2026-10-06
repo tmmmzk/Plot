@@ -627,8 +627,10 @@ class PublicationMigrationTests(TransactionTestCase):
         before = (media.updated_at, copy.deepcopy(media.metadata), media.page_count, media.release_date)
         try:
             executor = MigrationExecutor(connection); executor.migrate([current])
-            migrated = MediaItem.objects.get(pk=media.pk)
-            self.assertEqual(list(MediaItem.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
+            # Read with the model of that state; later migrations add columns the database lacks yet.
+            CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
+            migrated = CurrentMedia.objects.get(pk=media.pk)
+            self.assertEqual(list(CurrentMedia.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
             self.assertEqual((migrated.release_year, migrated.page_count), (1951, 320))
             self.assertEqual(set(migrated.facets.filter(kind="language").values_list("key", flat=True)), {"en", "fr"})
             # The stored editions move without asking the provider; today's code reads them once later migrations shape them.
@@ -636,8 +638,8 @@ class PublicationMigrationTests(TransactionTestCase):
             self.assertEqual([item["publication_date"]["precision"] for item in items], ["month", "text"])
             self.assertEqual(MediaStructureSnapshot.objects.get(pk=cached.pk).refreshed_at, cached.refreshed_at)
             executor = MigrationExecutor(connection); executor.migrate([previous])
-            restored = MediaItem.objects.get(pk=media.pk)
-            self.assertEqual(list(MediaItem.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
+            restored = OldMedia.objects.get(pk=media.pk)
+            self.assertEqual(list(OldMedia.objects.filter(pk__in=[item.pk for item in year_only]).values_list("release_year", flat=True)), [1999] * 3)
             self.assertIsNone(restored.release_year)
             self.assertEqual((restored.updated_at, restored.metadata, restored.page_count, restored.release_date), before)
             self.assertEqual(list(restored.facets.values_list("kind", "key")), [("publisher", "Original facet")])

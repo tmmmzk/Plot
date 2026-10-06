@@ -357,7 +357,7 @@ class MediaSummaryQueryTests(TestCase):
         self.assertEqual(len(many), len(single))
         item = response.json()[0]
         self.assertEqual(
-            (item["classification"]["effective"], item["release_status"], item["duration_minutes"], item["progress_unit"]),
+            (item["item"]["classification"]["effective"], item["item"]["release_status"], item["item"]["duration_minutes"], item["progress"]["unit"]),
             ("anime", "ongoing", 24, "episode"),
         )
 

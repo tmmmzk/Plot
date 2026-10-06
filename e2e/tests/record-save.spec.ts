@@ -9,8 +9,8 @@ test("a saved record shows on the detail and library screens that were already l
   await page.goto("/movie");
   const library = page.getByRole("main");
   await expect(library.getByRole("heading", { name: "계획됨", level: 2 })).toBeVisible();
-  await library.getByRole("button", { name: entry.title }).click();
-  await expect(page.getByRole("heading", { name: entry.title, level: 1 })).toBeVisible();
+  await library.getByRole("button", { name: entry.item.title }).click();
+  await expect(page.getByRole("heading", { name: entry.item.title, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "최근 시청 기록 수정" })).toHaveText("계획됨");
   // A reload would refill every cache and hide the bug this test is for, so mark the document.
   await page.evaluate(() => { (window as Window & { e2eDocument?: boolean }).e2eDocument = true; });

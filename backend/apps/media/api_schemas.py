@@ -105,17 +105,6 @@ class LibraryClassificationOut(Schema):
     effective: LibraryCategory
 
 
-class WorkTrackingScopeOut(Schema):
-    kind: Literal["work"]
-
-
-class SeasonTrackingScopeOut(Schema):
-    kind: Literal["season", "season_summary"]
-    entry_id: int
-    season_number: int
-    playthrough: int
-
-
 class ItemSourceOut(SourceOut):
     # Whether the provider's detail lookup takes this ID; book IDs without an ISBN cannot be refreshed.
     supports_refresh: bool
@@ -203,49 +192,36 @@ class RecordDatesOut(Schema):
     finished: RecordDateOut | None
 
 
-class TrackingRecordOut(Schema):
+class RecordOut(Schema):
+    """One record as every response gives it; the records request adds its notes, a library row its work."""
     id: int
     scope: TrackingScopeOut
     status: str
     progress: RecordProgressOut
     score: float | None
     dates: RecordDatesOut
+    created_at: datetime
+    updated_at: datetime
+
+
+class TrackingRecordOut(RecordOut):
     notes: str
-    created_at: datetime
-    updated_at: datetime
 
 
-class LibrarySummaryOut(Schema):
-    classification: LibraryClassificationOut
-    tracking_scope: WorkTrackingScopeOut | SeasonTrackingScopeOut
+class LibraryItemOut(ItemSummaryOut):
+    """The work a library row belongs to, with what the library screens sort and filter by."""
     id: int
-    media_id: int
     slug: str
-    title: str
-    media_type: str
-    status: str
-    progress: float
-    total: int | None
-    score: float | None
-    playthrough: int
-    started_on: date | None
-    finished_on: date | None
-    started_on_unknown: bool
-    finished_on_unknown: bool
-    created_at: datetime
-    updated_at: datetime
-    release_year: int | None
-    poster_url: str
-    provider: str
-    provider_id: str
-    parent_entry_id: int | None
-    season_number: int | None
-    season_title: str
-    season_poster_url: str
-    duration_minutes: int | None
+    classification: LibraryClassificationOut
     release_status: ReleaseCode | None
-    next_release: NextReleaseOut | None = None
-    progress_unit: str
+    duration_minutes: int | None
+    # The work's next episode, given while one of its series records is planned or in progress.
+    next_release: NextReleaseOut | None
+
+
+class LibraryRecordOut(RecordOut):
+    """A row of the library list: a record without its notes, and its work."""
+    item: LibraryItemOut
 
 
 class MediaListWriteIn(Schema):
@@ -452,14 +428,14 @@ class TrackingChangeOut(Schema):
     # The record the request created or changed; null after a deletion.
     entry_id: int | None
     trackings: list[TrackingRecordOut]
-    library: list[LibrarySummaryOut]
+    library: list[LibraryRecordOut]
     synced_season_count: int = 0
 
 
 class ItemChangeOut(Schema):
     """After the user changes a work (images, category, refresh): the work and its library summaries."""
     item: MediaItemOut
-    library: list[LibrarySummaryOut]
+    library: list[LibraryRecordOut]
 
 
 class AddLibraryOut(TrackingChangeOut):

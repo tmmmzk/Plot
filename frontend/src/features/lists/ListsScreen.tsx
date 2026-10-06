@@ -17,7 +17,7 @@ import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../.
 import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaList, MediaListItem, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -38,7 +38,7 @@ type ListDialog =
   | { kind: "rules" };
 
 export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: {
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   listId?: number;
   loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;

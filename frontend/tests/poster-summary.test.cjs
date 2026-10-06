@@ -8,14 +8,13 @@ const { getPosterSummaryText, getShortProgress, getTrackingNumbers } = loadSourc
   './mediaDefinitions': definitions,
 });
 
-const item = (overrides = {}) => ({
-  media_type: 'anime',
-  tracking_scope: { kind: 'work' },
-  progress_unit: 'episode',
+// A library row: the record's progress and scope, and the work's type.
+const item = ({ media_type = 'anime', progress_unit = 'episode', progress = 3, total = 12, playthrough = 1, summary = null, ...overrides } = {}) => ({
   status: 'in_progress',
-  progress: 3,
-  total: 12,
   score: null,
+  scope: { kind: summary ? 'season_summary' : 'work', playthrough, season_number: null, parent_id: null, season: null, summary },
+  progress: { value: progress, total, unit: progress_unit },
+  item: { media_type },
   ...overrides,
 });
 
@@ -32,7 +31,7 @@ test('ungrouped summaries retain the tracking status', () => {
 
 test('TV 부모 요약은 전체 작품 번호 대신 대표 시즌과 그 시즌의 회차를 표시한다', () => {
   const parent = item({ id: 1, media_type: 'tv', playthrough: 3,
-    tracking_scope: { kind: 'season_summary', entry_id: 2, season_number: 0, playthrough: 2 } });
+    summary: { entry_id: 2, season_number: 0, playthrough: 2 } });
   const trackingNumber = getTrackingNumbers([parent]).get(parent.id);
   assert.equal(trackingNumber, 2);
   assert.equal(getPosterSummaryText(parent, trackingNumber), '시즌 0 · 2회차 · 에피소드 3 / 12');

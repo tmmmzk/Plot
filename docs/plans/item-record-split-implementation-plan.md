@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 완료(PR #100 병합), 8b-3b·8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 완료(PR #100 병합), 8b-3b 구현(`refactor/library-records`), 8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -445,3 +445,18 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 검증:
 - 격리 PostgreSQL에서 백엔드 649개, 프론트 198개(두 번째 리뷰 반영 뒤), 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
 - 개발 DB 사본에 띄워 리뷰 계정으로 확인했다(리뷰 반영 전). 세브란스 시즌 1에서 회차 시청을 추가하면 요청 하나(3.3KB)로 시청 목록이 바뀌고, 삭제도 요청 하나(3.1KB)다. 이전에는 시청 응답 뒤 기록 목록(4.6KB)과 라이브러리 목록 전체(73KB)를 다시 받았다. TV 시리즈 화면은 작품 ID로 시즌 8개를 받았고, `/library/entry/{id}`는 슬러그 주소로 바뀌며, 리스트의 라이브러리 작품은 상세로 열린다.
+
+## 8b-3b 구현 상태
+
+2026-10-06에 `refactor/library-records`에서 구현했다. 계약 표식에 `library-1`을 더했다. 위 계획을 따르고, 구현하며 정한 것은 다음과 같다.
+
+- **모양:** 기록 공통 스키마(`RecordOut`)를 기록 응답(`TrackingRecordOut`, 메모 포함)과 목록 줄(`LibraryRecordOut`, 메모 없이 `item`)이 상속한다. 서버도 같은 기록 함수(`tracking_record_payload`, 목록은 `notes=False`)로 만든다. `item`은 작품 요약에 id, slug, classification, release_status, duration_minutes, next_release를 더한 `LibraryItemOut`이다. `LibrarySummaryOut`과 `tracking_scope`는 없앴다.
+- **다음 회차:** `item.next_release`는 작품의 다음 회차로, 진행 중·계획됨 상위 기록이 있는 작품에만 준다. 화면은 같은 기록에만 보인다(`getNextRelease`). 결과는 이전과 같다.
+- **원본 주소 열:** 목록 줄의 `source.url`을 위해 `metadata`에서 키를 꺼내면 Postgres가 JSON 전체를 읽어, 목록이 메타데이터를 읽지 않는다는 규칙(쿼리 수 테스트)이 깨졌다. 작품에 `external_url` 열을 두고 저장 때 `metadata`에서 맞춘다(`MediaItem.save`). 0040–0044가 현재 `SUMMARY_FIELDS`를 불러 쓰므로 그 목록에는 넣지 않았다. `0049_media_external_url`이 기존 작품을 채우고, 8b-2의 리스트 항목·작품 응답도 이 열을 읽는다.
+- **화면:** `LibrarySummary`를 `LibraryRecord`로 바꿨다. 작품 값은 `row.item.`, 진행은 `row.progress`, 날짜는 `row.dates`, 회차·시즌은 `row.scope`로 읽는다. TV 시즌 줄은 부모와 같은 작품(`item`)이라 상세로 갈 때 부모 기록을 찾지 않는다. `getProgressUnit`은 작품 유형과 단위를 받고 목록 줄은 `getRowProgressUnit`을 쓴다.
+- **테스트:** 마이그레이션 왕복 테스트 두 개가 이행 중간 상태를 현재 모델로 읽어 새 열에서 깨졌다. 그 상태의 모델로 읽게 바꿨다.
+
+검증:
+- 격리 PostgreSQL에서 백엔드 650개, 프론트 198개, 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
+- 개발 DB 사본에 `0049`를 적용해 작품 105개의 원본 주소가 `metadata`와 모두 같음을 확인하고(104개 채움), 0048로 되돌렸다 다시 적용해도 같았다. 목록은 93줄 79.0KB / gzip 10.3KB, 20ms다(이전 73.2KB / 8.7KB, 17ms). 목록·부트스트랩 쿼리는 메타데이터를 읽지 않고, 93줄 모두 원본 주소가 있다.
+- 같은 사본에 띄워 리뷰 계정으로 확인했다. 홈에서 빠른 진행을 누르면 요청 하나로 진행이 바뀌고 목록 전체를 다시 받지 않는다. 카테고리는 시작일과 진행을, TV 시리즈는 시즌 카드와 점수를 보이고 시즌 카드는 그 시즌 상세로 바로 열린다. 통계는 시즌·회차 표시와 추정 활동 시간을, 알림 관리 창은 제외 작품 목록의 제목과 유형을 보인다.

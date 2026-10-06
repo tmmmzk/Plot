@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import type { EpisodeWatchChange, ItemChange, LibrarySummary, TrackingChange } from "../types/library";
+import type { EpisodeWatchChange, ItemChange, LibraryRecord, TrackingChange } from "../types/library";
 import { queryKeys } from "./queryKeys";
 
 /** Views built from a work's records; the work's own records and library rows come with each change. */
@@ -28,17 +28,17 @@ async function putChanged<T>(client: QueryClient, queryKey: QueryKey, update: (c
 }
 
 /** Swap one work's rows of the library list, keeping where they were. */
-async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibrarySummary[]) {
+async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: LibraryRecord[]) {
   // Without a loaded list there is nothing to swap rows into, so fetch it with them.
   if (!client.getQueryData(queryKeys.library.all)) {
     void client.invalidateQueries({ queryKey: queryKeys.library.all, exact: true });
     return;
   }
-  await putChanged<LibrarySummary[]>(client, queryKeys.library.all, (current) => {
+  await putChanged<LibraryRecord[]>(client, queryKeys.library.all, (current) => {
     if (!current) return current;
-    const index = current.findIndex((entry) => entry.media_id === mediaId);
-    const others = current.filter((entry) => entry.media_id !== mediaId);
-    const position = index < 0 ? others.length : current.slice(0, index).filter((entry) => entry.media_id !== mediaId).length;
+    const index = current.findIndex((entry) => entry.item.id === mediaId);
+    const others = current.filter((entry) => entry.item.id !== mediaId);
+    const position = index < 0 ? others.length : current.slice(0, index).filter((entry) => entry.item.id !== mediaId).length;
     return [...others.slice(0, position), ...rows, ...others.slice(position)];
   });
 }
@@ -47,7 +47,7 @@ async function replaceLibraryRows(client: QueryClient, mediaId: number, rows: Li
  * One work's library rows fetched again. A change saved while they were on the way has already put
  * newer rows in the list, so then the whole list is fetched again instead of putting back older rows.
  */
-export async function refetchLibraryRows(client: QueryClient, mediaId: number, fetchRows: () => Promise<LibrarySummary[]>) {
+export async function refetchLibraryRows(client: QueryClient, mediaId: number, fetchRows: () => Promise<LibraryRecord[]>) {
   // Counted rather than timed, so two writes in the same millisecond still differ.
   const before = client.getQueryState(queryKeys.library.all)?.dataUpdateCount;
   const rows = await fetchRows().catch(() => null);

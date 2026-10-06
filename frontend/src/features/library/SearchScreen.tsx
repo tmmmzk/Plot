@@ -11,7 +11,7 @@ import { findCatalogEntry } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "./searchResultSummary";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaType, SearchResult, SearchResponse } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddTrackingDialog } from "../tracking/TrackingDialogs";
@@ -33,9 +33,9 @@ export function SearchScreen({
   page?: number;
   onPageChange: (page: number) => void;
   mediaType: MediaType | "";
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   onOpenCatalog: (result: SearchResult) => void;
-  onOpenDetail: (entryId: number, entry?: LibrarySummary) => void;
+  onOpenDetail: (entryId: number, entry?: LibraryRecord) => void;
   preferences: UserPreferences;
 }) {
   const [addingResult, setAddingResult] = useState<SearchResult | null>(null);

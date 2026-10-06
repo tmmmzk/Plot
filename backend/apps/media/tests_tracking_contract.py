@@ -71,7 +71,7 @@ class TrackingContractTests(TestCase):
             response = self.client.post(f"/api/media/trackings/{first.id}/playthroughs", json.dumps(payload), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
             self.assertEqual(TrackingEntry.objects.get(pk=response.json()["entry_id"]).library_category, "manga")
-            self.assertEqual(response.json()["library"][-1]["classification"]["override"], "manga")
+            self.assertEqual(response.json()["library"][-1]["item"]["classification"]["override"], "manga")
         first.refresh_from_db()
         self.assertEqual((first.library_category, first.playthrough, first.repeats), ("manga", 1, 7))
 
@@ -82,7 +82,7 @@ class TrackingContractTests(TestCase):
         media_list = MediaList.objects.create(user=self.user, title="List", share_token=uuid.uuid4())
         MediaListItem.objects.create(media_list=media_list, media=media, position=0)
         responses = [
-            self.client.get("/api/media/library").json()[0],
+            self.client.get("/api/media/library").json()[0]["item"],
             self.client.get(f"/api/media/items/{media.id}").json(),
             self.client.get(f"/api/media/lists/{media_list.id}").json()["items"][0],
         ]
@@ -95,7 +95,7 @@ class TrackingContractTests(TestCase):
             self.assert_classification(item, "manga", "game", "game")
             self.assertEqual(item["media_type"], "book")
         self.client.force_login(self.other)
-        self.assert_classification(self.client.get("/api/media/library").json()[0], "manga", "movie", "movie")
+        self.assert_classification(self.client.get("/api/media/library").json()[0]["item"], "manga", "movie", "movie")
 
     def test_catalog_only_list_and_share_have_no_user_override(self):
         media = MediaItem.objects.create(title="TV", media_type="tv", primary_provider="tmdb", metadata={"raw": {"genres": [{"id": 16}]}})
@@ -115,20 +115,20 @@ class TrackingContractTests(TestCase):
         season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0, playthrough=2, repeats=5, progress=2, total=4)
         foreign_parent = TrackingEntry.objects.create(user=self.other, media=media)
         TrackingEntry.objects.create(user=self.other, media=media, parent_entry=foreign_parent, season_number=1)
-        expected = {"kind": "season_summary", "entry_id": season.id, "season_number": 0, "playthrough": 2}
+        expected = {"entry_id": season.id, "season_number": 0, "playthrough": 2}
         summary = {item["id"]: item for item in self.client.get("/api/media/library").json()}
         trackings = {item["id"]: item for item in self.client.get(f"/api/media/items/{media.id}/trackings").json()}
-        self.assertEqual(summary[parent.id]["tracking_scope"], expected)
-        self.assertEqual(summary[parent.id]["playthrough"], 3)
+        # A library row and the records request give a record's scope the same way.
         self.assertEqual(trackings[parent.id]["scope"], {
-            "kind": "season_summary", "playthrough": 3, "season_number": None, "parent_id": None, "season": None,
-            "summary": {"entry_id": season.id, "season_number": 0, "playthrough": 2},
+            "kind": "season_summary", "playthrough": 3, "season_number": None, "parent_id": None, "season": None, "summary": expected,
         })
+        self.assertEqual(summary[parent.id]["scope"], trackings[parent.id]["scope"])
         self.assertEqual(trackings[season.id]["scope"]["parent_id"], parent.id)
         for item in [summary[parent.id], trackings[parent.id]]:
             self.assertNotIn("repeats", item)
-        self.assertEqual(summary[standalone.id]["tracking_scope"], {"kind": "work"})
-        self.assertEqual(summary[season.id]["tracking_scope"], {**expected, "kind": "season"})
+        self.assertEqual((summary[standalone.id]["scope"]["kind"], summary[standalone.id]["scope"]["summary"]), ("work", None))
+        self.assertEqual((summary[season.id]["scope"]["kind"], summary[season.id]["scope"]["parent_id"]), ("season", parent.id))
+        self.assertNotIn("notes", summary[parent.id])
         self.assertNotIn(foreign_parent.id, summary)
 
     def test_tv_summary_scopes_have_constant_queries_without_loading_metadata_json(self):

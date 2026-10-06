@@ -282,8 +282,10 @@ class TitlesMigrationTests(TransactionTestCase):
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
+            # Read with the model of that state; later migrations add columns the database lacks yet.
+            CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
             for old, expected in cases:
-                migrated = MediaItem.objects.get(pk=old.pk)
+                migrated = CurrentMedia.objects.get(pk=old.pk)
                 self.assertEqual(migrated.original_title, expected)
                 self.assertEqual(migrated.updated_at, old.updated_at)
                 # The migration reads titles with the current code, which keeps the old display line in legacy.
@@ -292,7 +294,7 @@ class TitlesMigrationTests(TransactionTestCase):
             executor = MigrationExecutor(connection)
             executor.migrate([previous])
             for old, _ in cases:
-                restored = MediaItem.objects.get(pk=old.pk)
+                restored = OldMedia.objects.get(pk=old.pk)
                 self.assertEqual(restored.original_title, old.original_title)
                 self.assertEqual(restored.updated_at, old.updated_at)
         finally:
