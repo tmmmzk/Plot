@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 완료(PR #100 병합), 8b-3b 구현(`refactor/library-records`), 8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 완료(PR #100 병합), 8b-3b 완료(PR #101 병합), 8b-4 사전 조사, 8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -448,7 +448,7 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 
 ## 8b-3b 구현 상태
 
-2026-10-06에 `refactor/library-records`에서 구현했다. 계약 표식에 `library-1`을 더했다. 위 계획을 따르고, 구현하며 정한 것은 다음과 같다.
+2026-10-06에 구현해 PR #101로 병합했다. 계약 표식에 `library-1`을 더했다. 위 계획을 따르고, 구현하며 정한 것은 다음과 같다.
 
 - **모양:** 기록 공통 스키마(`RecordOut`)를 기록 응답(`TrackingRecordOut`, 메모 포함)과 목록 줄(`LibraryRecordOut`, 메모 없이 `item`)이 상속한다. 서버도 같은 기록 함수(`tracking_record_payload`, 목록은 `notes=False`)로 만든다. `item`은 작품 요약에 id, slug, classification, release_status, duration_minutes, next_release를 더한 `LibraryItemOut`이다. `LibrarySummaryOut`과 `tracking_scope`는 없앴다.
 - **다음 회차:** `item.next_release`는 작품의 다음 회차로, 진행 중·계획됨 상위 기록이 있는 작품에만 준다. 화면은 같은 기록에만 보인다(`getNextRelease`). 결과는 이전과 같다.
@@ -460,3 +460,56 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 - 격리 PostgreSQL에서 백엔드 650개, 프론트 198개, 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
 - 개발 DB 사본에 `0049`를 적용해 작품 105개의 원본 주소가 `metadata`와 모두 같음을 확인하고(104개 채움), 0048로 되돌렸다 다시 적용해도 같았다. 목록은 93줄 79.0KB / gzip 10.3KB, 20ms다(이전 73.2KB / 8.7KB, 17ms). 목록·부트스트랩 쿼리는 메타데이터를 읽지 않고, 93줄 모두 원본 주소가 있다.
 - 같은 사본에 띄워 리뷰 계정으로 확인했다. 홈에서 빠른 진행을 누르면 요청 하나로 진행이 바뀌고 목록 전체를 다시 받지 않는다. 카테고리는 시작일과 진행을, TV 시리즈는 시즌 카드와 점수를 보이고 시즌 카드는 그 시즌 상세로 바로 열린다. 통계는 시즌·회차 표시와 추정 활동 시간을, 알림 관리 창은 제외 작품 목록의 제목과 유형을 보인다.
+
+## 8b-4 사전 조사 결과
+
+2026-10-06, develop `ae487b1`(8b-3b PR #101 병합 후) 기준이다. 크기 측정은 위 "검색 응답 줄이기" 표를 그대로 쓴다.
+
+### 카탈로그 화면이 검색 결과를 쓰는 곳
+
+`createCatalogDetailModel`이 검색 결과의 `catalog`에 상세 응답을 덮어 그린다(`mergeCatalog`). 검색 쪽이 남는 경우는 넷이다.
+
+- 상세가 오기 전과 실패했을 때: 검색 결과의 사실을 보인다.
+- 판본: `mergePublication`이 검색에서 고른 판본을 상세가 바꾸지 못하게 한다.
+- 참여자·출연진: 상세가 받지 않은 출처의 검색 쪽 항목과, 상세가 `not_requested`인 출연진을 남긴다.
+- 캐시 시간: 상세·구조 요청의 `staleTime`을 검색 결과의 상태 코드로 정한다(`catalogCacheTtl(result.catalog)`).
+
+화면 주소로 바로 들어오거나 새로고침하면 검색 결과 없이 빈 `catalog`로 시작한다. 같은 작품이 들어온 경로에 따라 다르게 보일 수 있다는 뜻이다. 검색 결과 전체(`catalog` 포함)는 화면 이동 기록(`history.state`)에도 저장된다.
+
+### 상세만으로 그려도 되는지
+
+켜진 제공처 넷(TMDB, AniList, IGDB, YES24)에서 검색 결과(영화·TV·애니·게임·도서·만화, 제공처별 최대 4개)마다 상세를 받아, 상세만 쓸 때 빠지는 것을 비교했다.
+
+- 빠지는 영역, 바뀌는 판본, 상세가 `not_requested`인 출연진, 빠지는 참여자 출처가 모두 없었다.
+- 상세는 TMDB·AniList·IGDB가 320–790ms, YES24가 35–45ms다. 서버가 제공처 상세를 캐시한다. 카탈로그 화면은 지금도 열 때마다 상세를 받으므로 요청 수는 같다.
+
+코드로 확인한 것:
+
+- **판본 보호가 실제로 쓰이는 경우가 없다.** 서점(YES24·알라딘·카카오·국립중앙도서관)은 판본 ID가 작품 ID와 같다. 그래서 상세가 다른 판본을 줄 수 없다. Open Library 검색 결과는 판본을 담지 않는다(검색 색인에 판본이 없고, 상세가 대표 판본을 고른다). 고른 판본을 상세 요청에 넘기는 일은 필요 없다.
+- **상세가 없는 경우:** 카카오의 ISBN 없는 결과와 국립중앙도서관의 제어번호 결과는 상세를 조회할 수 없다(`supports_details`가 ISBN 하나일 때만 참). 지금은 이런 결과의 카탈로그 화면이 검색 사실을 보인다. 하지만 추가하면 서버가 클라이언트 검색 결과를 믿지 않아 사실 없이 저장된다(`fetch_add_detail`). 상세만 쓰면 미리보기도 저장되는 것과 같아진다. 둘 다 개발 환경에서 꺼져 있어 실제 결과로는 보지 못했다.
+- **추가는 영향이 없다.** 라이브러리·리스트 추가는 요약 seed만 보내고 서버가 상세를 받는다.
+
+### 카드가 읽는 사실
+
+검색·발견 카드(`getSearchResultSummary`)와 추가 창의 부제(`getMediaByline`)가 읽는 것은 다음뿐이다.
+
+- `publication.edition.statement`(개정·합본 같은 판 표시)과 `volume_label`
+- `game.game_type`, `version_title`, `platforms`(앞 3개)
+- `contributors.people`의 창작 역할(`creativeRoles`) 이름(앞 3명)
+
+### 구현 계획
+
+- **응답:** 검색·발견 결과와 카탈로그 전용 리스트 항목의 `catalog`를 카드 사실만 담는 `CatalogPreviewOut`으로 바꾼다. 경로는 지금과 같게 둔다(`publication.edition.{statement, volume_label}`, `game.{game_type, version_title, platforms}`, `contributors.people.items[].{person.name, roles}` 창작 역할 3명). 그래서 카드 코드는 그대로 둔다. 계약 표식에 `preview-1`을 더한다. 카탈로그 상세(`CatalogDetailOut`)와 작품 응답(`MediaItemOut`)은 그대로다.
+- **카탈로그 화면:** 상세가 있으면 상세의 `catalog`만 쓴다. 상세가 오기 전이거나 실패했을 때는 미리보기 사실로 그린다. `mergeCatalog`·`mergePublication`·`mergeContributors`·`mergeCollection`·`replaceDomain`을 없앤다. 책의 `total`은 상세에서 계산한다.
+- **캐시 시간:** 상세 요청의 `staleTime`은 받은 상세의 상태 코드로 정한다. 라이브러리 작품 조회가 이미 이렇게 한다. 구조 요청은 상세가 오면 그 값을 쓴다.
+- **예상 크기:** 원본 / gzip 기준이다.
+  - 전체 검색 "dune": 146.0KB / 25.8KB → 약 50KB / 11KB
+  - 애니 "frieren": 46.7KB / 7.0KB → 4.8KB / 1.6KB
+  - 발견 도서: 173.4KB / 41.0KB → 38.4KB / 6.0KB
+  - 화면 이동 기록에 저장되는 검색 결과도 같이 준다.
+- **바뀌는 동작:** 검색에서 연 카탈로그 화면의 개요·장르·참여자·출연진이 상세가 올 때까지(TMDB·AniList·IGDB 0.3–0.8초) 비어 있다. 주소로 열 때와 라이브러리 상세는 지금도 이렇다. 검색에서 열든 주소로 열든 같은 사실을 보인다.
+- **확인:**
+  - 제공처별 카탈로그 화면(TMDB 영화·TV 시즌, AniList 애니·만화, IGDB 게임, YES24 도서): 상세가 오기 전·후와 실패했을 때
+  - 검색·발견 카드 부제와 카탈로그 전용 리스트 항목
+  - 응답 크기
+
