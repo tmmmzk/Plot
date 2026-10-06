@@ -3,6 +3,7 @@ import { emptyCatalog, getPublicationTotal } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
 import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 import { seasonOverview } from "./seasonOverview";
 
 export function createLibraryDetailModel({
@@ -77,10 +78,11 @@ export function createLibraryDetailModel({
   };
 }
 
-export function createCatalogDetailModel({ detail, initialSeason, library, result, structure }: {
+export function createCatalogDetailModel({ detail, initialSeason, library, preferences, result, structure }: {
   detail?: CatalogDetail;
   initialSeason?: string;
   library: LibraryRecord[];
+  preferences: UserPreferences;
   result: SearchResult;
   structure?: MediaStructure;
 }) {
@@ -106,6 +108,6 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const selectedOverview = isSeasonDetail ? seasonOverview(result.title, result.images.poster.url, catalog, season, selectedSeason) : undefined;
   const displayCatalog = selectedOverview?.catalog ?? catalog;
   const displayTitle = selectedOverview?.title ?? result.title;
-  const rows = getCatalogDetailRows(selectedOverview ? { ...enrichedResult, catalog: displayCatalog, release_year: selectedOverview.year, total: selectedOverview.total } : enrichedResult);
+  const rows = getCatalogDetailRows(selectedOverview ? { ...enrichedResult, catalog: displayCatalog, release_year: selectedOverview.year, total: selectedOverview.total } : enrichedResult, preferences);
   return { displayCatalog, displayTitle, enrichedResult, existing, isSeasonDetail, rows, season, selectedSeason };
 }

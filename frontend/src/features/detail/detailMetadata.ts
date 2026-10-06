@@ -1,5 +1,6 @@
 import type { Catalog, CatalogContributors, CompanyContribution, Overview, PersonContribution, PartialDate, ScreenDetails, SearchResult } from "../../types/media";
 import type { LibraryClassification } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 import { formatAverageScore, formatLanguage, formatPartialDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
 
@@ -45,12 +46,12 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
 }
 
-export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }) {
-  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total });
+export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
+  return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total }, preferences);
 }
 
-function releaseDate(date: PartialDate | null | undefined, year: number | null) {
-  return formatPartialDate(date) || (year ? `${year}` : "");
+function releaseDate(date: PartialDate | null | undefined, year: number | null, preferences: UserPreferences) {
+  return formatPartialDate(date, preferences) || (year ? `${year}` : "");
 }
 
 function ratingRow(overview: Overview | null | undefined, include: boolean): [string, string] {
@@ -67,7 +68,7 @@ export type DetailRowsSource = {
   classification?: LibraryClassification; library_category?: string; title?: string; season_title?: string;
 };
 
-export function getDetailRows(item: DetailRowsSource, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
+export function getDetailRows(item: DetailRowsSource, preferences: UserPreferences, { includeAverageScore = true }: { includeAverageScore?: boolean } = {}): Array<[string, string]> {
   const common: Array<[string, string]> = [["카테고리", getMediaTypeLabel(item.classification?.effective ?? (item.library_category || item.media_type))]];
   const { contributors, overview, screen, game, publication } = item.catalog;
   if (["book", "manga", "comic"].includes(item.media_type)) {
@@ -75,9 +76,9 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
     const rows: Array<[string, string]> = [
       ["저자", bookCreators(contributors)], ["번역", peopleWith(contributors, ["translator"])], ["감수", peopleWith(contributors, ["supervisor"])],
       ["기타 참여", otherContributors(contributors)],
-      [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPartialDate(publication?.first_published_at)],
-      ["출간 종료", formatPartialDate(publication?.last_published_at)],
-      [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPartialDate(edition?.published_at)],
+      [item.media_type === "book" ? "최초 출간" : "출간 시작", formatPartialDate(publication?.first_published_at, preferences)],
+      ["출간 종료", formatPartialDate(publication?.last_published_at, preferences)],
+      [edition?.published_at?.basis === "scheduled" ? "출간 예정" : item.provider === "open-library" ? "판본 출간일" : "출간일", formatPartialDate(edition?.published_at, preferences)],
       ["출간 연도", !publication?.first_published_at && !edition?.published_at && item.release_year != null ? String(item.release_year) : ""],
       ["판본 제목", edition?.title && edition.title !== item.title ? edition.title : ""], ["판본 부제", edition?.subtitle ?? ""],
       ["출판사", edition?.publishers?.join(", ") ?? ""], ["언어", edition?.languages?.map(formatLanguage).join(", ") ?? ""],
@@ -94,11 +95,11 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
   }
   let rows: Array<[string, string]>;
   if (item.media_type === "game") rows = [
-    ["출시일", releaseDate(game?.released_at, item.release_year)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
+    ["출시일", releaseDate(game?.released_at, item.release_year, preferences)], ["출시 상태", getReleaseStatusLabel(game?.status, "game")], ["플랫폼", game?.platforms.join(", ") ?? ""], ["에디션", game?.version_title ?? ""], ["개발사", companiesWith(contributors, ["developer"])],
     ["배급사", companiesWith(contributors, ["publisher"])], ["기타 참여사", companiesWith(contributors, ["other"])], formatRow(game?.game_type), ratingRow(overview, includeAverageScore)
   ];
   else if (item.media_type === "movie") rows = [
-    ["개봉일", releaseDate(screen?.released_at, item.release_year)], ["감독", peopleWith(contributors, ["director"])],
+    ["개봉일", releaseDate(screen?.released_at, item.release_year, preferences)], ["감독", peopleWith(contributors, ["director"])],
     ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(screen?.status, "movie")],
     runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["원어", formatLanguage(screen?.original_language ?? "")],
     ratingRow(overview, includeAverageScore)
@@ -107,7 +108,7 @@ export function getDetailRows(item: DetailRowsSource, { includeAverageScore = tr
     const season = screen?.broadcast_season;
     const source = overview?.source_material;
     rows = [
-      ["방영 시작일", releaseDate(screen?.released_at, item.release_year)], ["방영 종료일", formatPartialDate(screen?.ended_at)],
+      ["방영 시작일", releaseDate(screen?.released_at, item.release_year, preferences)], ["방영 종료일", formatPartialDate(screen?.ended_at, preferences)],
       ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
       ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],

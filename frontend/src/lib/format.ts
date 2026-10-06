@@ -34,11 +34,12 @@ export function formatMonthDay(month: string, day: string, format: UserPreferenc
   if (format === "mm/dd/yyyy") return `${month}/${day}`;
   return `${month}-${day}`;
 }
-export function formatPartialDate(value?: PartialDate | null, preferences?: UserPreferences) {
+// Every partial date follows the date format; a year or a year and month have no day to order.
+export function formatPartialDate(value: PartialDate | null | undefined, preferences: UserPreferences) {
   if (!value) return "";
-  if (preferences && value.precision === "day") return formatDate(value.value, preferences);
+  if (value.precision === "day") return formatDate(value.value, preferences);
   // A birthday without its year is held as ISO `--MM-DD`.
-  if (preferences && value.precision === "month_day") return formatMonthDay(value.value.slice(2, 4), value.value.slice(5, 7), preferences.date_format);
+  if (value.precision === "month_day") return formatMonthDay(value.value.slice(2, 4), value.value.slice(5, 7), preferences.date_format);
   return value.value;
 }
 export function formatPublicationQuantity(value?: PublicationQuantity | null) {

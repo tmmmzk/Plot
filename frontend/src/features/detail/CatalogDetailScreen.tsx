@@ -50,6 +50,7 @@ export function CatalogDetailScreen({
     detail: detailQuery.data,
     initialSeason,
     library,
+    preferences,
     result,
     structure: structureQuery.data
   });
