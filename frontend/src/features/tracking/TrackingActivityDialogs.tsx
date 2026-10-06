@@ -260,7 +260,7 @@ export function ActivityHistoryDialog({
             <li key={event.id}>
               <div>
                 <strong>{activityEventText(event, item)}</strong>
-                <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.playthrough > 1 ? `${event.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
+                <span>{item.media_type !== "game" && item.media_type !== "boardgame" && event.record.playthrough > 1 ? `${event.record.playthrough}회차 · ` : ""}{formatActivityTime(event.occurred_at, preferences)}</span>
               </div>
               <IconButton
 

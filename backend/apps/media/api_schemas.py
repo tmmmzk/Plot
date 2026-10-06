@@ -497,12 +497,18 @@ class ActivityChangeOut(Schema):
     after: bool | int | float | str | None
 
 
+class ActivityRecordOut(Schema):
+    """The record an activity belongs to, as its scope names it."""
+    id: int
+    playthrough: int
+    season_number: int | None
+    season: SeasonInfoOut | None
+
+
 class TrackingEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    playthrough: int
     kind: str
+    record: ActivityRecordOut
     # None for a record's creation, which changed no field.
     change: ActivityChangeOut | None
     occurred_at: datetime
@@ -525,14 +531,6 @@ class StatsActivityOut(Schema):
 class TimelineItemOut(LinkedItemOut):
     classification: LibraryClassificationOut
     progress_unit: str
-
-
-class ActivityRecordOut(Schema):
-    """The record an activity belongs to, as its scope names it."""
-    id: int
-    playthrough: int
-    season_number: int | None
-    season: SeasonInfoOut | None
 
 
 class ActivityEpisodeOut(Schema):

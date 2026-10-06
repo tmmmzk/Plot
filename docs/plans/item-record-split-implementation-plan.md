@@ -604,7 +604,8 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 2026-10-07에 `refactor/activity-records`에서 구현했다. 계약 표식에 `activity-1`을 더했다. 계획대로 했고, 구현하며 정한 것은 다음과 같다.
 
 - **변경 값 이름:** `change: {before, after}`로 했다. `from`은 Python 예약어라 스키마에 별칭이 필요하다. 그리고 응답이 저장된 `payload`의 이름을 이어 쓸 이유가 없다. 공개 모양을 만드는 함수(`activity_change`)는 `tracking_contract`에 두고, 타임라인과 작품 활동 이력이 함께 쓴다.
-- **활동의 기록:** `record: {id, playthrough, season_number, season}`이다. `season`은 기록 응답의 `scope.season`과 같은 `{title, poster_url}`이다. 시즌 기록의 활동은 시즌 포스터를 보이고 그 시즌 상세로 열린다.
+- **활동의 기록:** `record: {id, playthrough, season_number, season}`이다. `season`은 기록 응답의 `scope.season`과 같은 `{title, poster_url}`이다. 시즌 기록의 활동은 시즌 포스터를 보이고 그 시즌 상세로 열린다. 작품 활동 이력도 평평한 `entry_id`·`playthrough` 대신 같은 `record`를 준다. 작품별 경로라 겹치던 `media_id`는 뺐다. 두 응답은 같은 함수(`activity_record`)로 만든다.
+- **백업 복원:** 응답의 변경 값은 단순한 값(숫자·문자열·참거짓·없음)만 받는다. 기록 저장은 원래 그렇게 저장하지만, 백업 복원은 활동 내용이 객체인지만 봐서 구조가 담긴 값이 들어올 수 있었다. 그러면 타임라인과 활동 이력이 500으로 실패한다. 복원 검증에서 기록 생성 외의 활동이 구조가 담긴 값을 가지면 거부한다. 개발·운영 DB의 활동은 모두 단순한 값이었다.
 - **작품 목록의 분류:** 분류는 작품 단위라 작품의 어느 기록에서 읽어도 같다.
 - **옛 일정 경로 제거:** `GET /calendar`와 `POST /calendar/refresh`는 `/release-events`, `/release-schedules/refresh`의 옛 별칭이었다. 화면도 쓰지 않아 모양을 바꾸며 지웠다. 8a처럼 404다. 구독 주소와 ICS 내보내기는 그대로다.
 - **계약 표식 확인:** 일정(`/release-events`)과 작품 활동 이력(`/items/{id}/events`)도 계약 표식을 확인한다(`catalog_auth`). 옛 탭은 409와 새로고침 안내를 받는다.
@@ -613,7 +614,7 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 
 검증:
 
-- 격리 PostgreSQL에서 백엔드 650개, 프론트 194개(타임라인 화면·활동 문구 테스트 추가), 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
+- 격리 PostgreSQL에서 백엔드 651개, 프론트 194개(타임라인 화면·활동 문구 테스트 추가), 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
 - 개발 DB에서 쟀다(원본 / gzip).
 
   | 응답 | 이전 | 이후 |

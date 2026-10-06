@@ -4165,10 +4165,6 @@
               }
             ]
           },
-          "entry_id": {
-            "title": "Entry Id",
-            "type": "integer"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -4177,26 +4173,19 @@
             "title": "Kind",
             "type": "string"
           },
-          "media_id": {
-            "title": "Media Id",
-            "type": "integer"
-          },
           "occurred_at": {
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
           },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
+          "record": {
+            "$ref": "#/components/schemas/ActivityRecordOut"
           }
         },
         "required": [
           "id",
-          "entry_id",
-          "media_id",
-          "playthrough",
           "kind",
+          "record",
           "change",
           "occurred_at"
         ],

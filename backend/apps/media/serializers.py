@@ -17,7 +17,7 @@ from apps.media.models import (
 )
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
-from apps.media.tracking_contract import activity_change, classification_payload, season_scope_map, tracking_scope_payload
+from apps.media.tracking_contract import activity_change, activity_record, classification_payload, season_scope_map, tracking_scope_payload
 from apps.media.tracking import activity_value, first_int
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
 from apps.providers.classification import classification_out, classify
@@ -434,10 +434,8 @@ def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent
 def tracking_event_payload(event: TrackingEvent) -> dict[str, Any]:
     return {
         "id": event.id,
-        "entry_id": event.entry_id,
-        "media_id": event.entry.media_id,
-        "playthrough": event.entry.playthrough,
         "kind": event.kind,
+        "record": activity_record(event.entry),
         "change": activity_change(event.kind, event.payload),
         "occurred_at": event.occurred_at,
     }

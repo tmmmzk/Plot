@@ -11,9 +11,9 @@ from django.utils import timezone
 from apps.providers.normalization import clean_localized_title
 from apps.providers.types import item_summary
 
-from .image_sources import custom_artwork_image_url, media_image_url, season_image_url
+from .image_sources import custom_artwork_image_url, media_image_url
 from .media_summary import media_summary
-from .tracking_contract import activity_change, classification_payload
+from .tracking_contract import activity_change, activity_record, classification_payload
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 
@@ -282,25 +282,12 @@ def _items(user_id: int, candidates: list[ActivityCandidate]) -> list[dict[str, 
     return items
 
 
-def _record_scope(entry: TrackingEntry) -> dict[str, Any]:
-    return {
-        "id": entry.id,
-        "playthrough": entry.playthrough,
-        "season_number": entry.season_number,
-        "season": (
-            {"title": entry.season_title, "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url)}
-            if entry.season_number is not None
-            else None
-        ),
-    }
-
-
 def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
     local_occurred_at = timezone.localtime(candidate.occurred_at)
     common = {
         "activity_key": candidate.activity_key,
         "item_id": candidate.entry.media_id,
-        "record": _record_scope(candidate.entry),
+        "record": activity_record(candidate.entry),
     }
     if candidate.source == "episode":
         watch = candidate.value

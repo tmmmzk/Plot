@@ -1614,7 +1614,7 @@ class MediaApiTests(TestCase):
             }
         )
         self.assertEqual(response.status_code, 200)
-        events = [event for event in self.client.get(f"/api/media/items/{self.media.id}/events").json() if event["entry_id"] == self.entry.id]
+        events = [event for event in self.client.get(f"/api/media/items/{self.media.id}/events").json() if event["record"]["id"] == self.entry.id]
         by_kind = {event["kind"]: event for event in events}
         self.assertEqual(by_kind["score_changed"]["change"], {"before": None, "after": 8.5})
         self.assertEqual(by_kind["progress_changed"]["change"], {"before": 12, "after": 20})
@@ -1626,7 +1626,10 @@ class MediaApiTests(TestCase):
         self.assertNotIn("payload", by_kind["notes_changed"])
 
         media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
-        self.assertEqual({event["entry_id"] for event in media_events}, {self.entry.id, created_entry_id})
+        # Each activity names its record the way the timeline does.
+        self.assertEqual({event["record"]["id"] for event in media_events}, {self.entry.id, created_entry_id})
+        self.assertEqual({event["record"]["playthrough"] for event in media_events}, {1, 2})
+        self.assertFalse({"entry_id", "media_id", "playthrough"} & media_events[0].keys())
 
         other_client = Client()
         other_client.force_login(self.other_user)

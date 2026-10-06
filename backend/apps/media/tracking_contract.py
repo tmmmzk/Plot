@@ -2,6 +2,7 @@
 
 from django.db.models import F
 
+from .image_sources import season_image_url
 from .models import MediaItem, TrackingEntry
 
 
@@ -19,6 +20,20 @@ def activity_change(kind: str, payload) -> dict | None:
     if kind == "notes_changed":
         return {"before": bool(payload.get("from")), "after": bool(payload.get("to"))}
     return {"before": payload.get("from"), "after": payload.get("to")}
+
+
+def activity_record(entry: TrackingEntry) -> dict:
+    """The record an activity belongs to, as the timeline and a work's history name it."""
+    return {
+        "id": entry.id,
+        "playthrough": entry.playthrough,
+        "season_number": entry.season_number,
+        "season": (
+            {"title": entry.season_title, "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url)}
+            if entry.season_number is not None
+            else None
+        ),
+    }
 
 
 def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:

@@ -1192,21 +1192,16 @@ export interface components {
         /** TrackingEventOut */
         TrackingEventOut: {
             change: components["schemas"]["ActivityChangeOut"] | null;
-            /** Entry Id */
-            entry_id: number;
             /** Id */
             id: number;
             /** Kind */
             kind: string;
-            /** Media Id */
-            media_id: number;
             /**
              * Occurred At
              * Format: date-time
              */
             occurred_at: string;
-            /** Playthrough */
-            playthrough: number;
+            record: components["schemas"]["ActivityRecordOut"];
         };
         /**
          * TrackingPatchIn

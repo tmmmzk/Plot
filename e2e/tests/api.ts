@@ -28,7 +28,7 @@ export type ReleaseEvent = {
   release_date: string | null;
 };
 
-export type TrackingEvent = { id: number; entry_id: number; kind: string };
+export type TrackingEvent = { id: number; kind: string; record: { id: number } };
 
 /** A record's fields as its save request groups them; omitted ones keep their saved value. */
 type RecordValues = {
@@ -154,7 +154,7 @@ export class PlotApi {
   async events(entry: Pick<Entry, "id" | "item">): Promise<TrackingEvent[]> {
     const response = await this.request.get(`/api/media/items/${entry.item.id}/events`);
     expect(response.ok()).toBe(true);
-    return (await response.json() as TrackingEvent[]).filter((event) => event.entry_id === entry.id);
+    return (await response.json() as TrackingEvent[]).filter((event) => event.record.id === entry.id);
   }
 }
 
