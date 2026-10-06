@@ -1,5 +1,5 @@
 import type { UserPreferences } from "../types/preferences";
-import type { PublicationDate, PublicationQuantity } from "../types/media";
+import type { PartialDate, PublicationQuantity } from "../types/media";
 
 export function clampNumber(value: number, min: number, max?: number) { if (Number.isNaN(value)) return min; return Math.min(Math.max(value, min), max ?? value); }
 export function formatHourValue(hours: number) { return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1); }
@@ -14,10 +14,9 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   if (!value) return "";
   const date = calendarDate(value); if (Number.isNaN(date.getTime())) return value;
   const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, "0"); const day = String(date.getDate()).padStart(2, "0");
-  if (preferences.date_format === "yyyy.mm.dd") return `${year}.${month}.${day}`;
-  if (preferences.date_format === "dd/mm/yyyy") return `${day}/${month}/${year}`;
-  if (preferences.date_format === "mm/dd/yyyy") return `${month}/${day}/${year}`;
-  return `${year}-${month}-${day}`;
+  // Each format orders the month and day as formatMonthDay does, and puts the year first or last.
+  const format = preferences.date_format; const monthDay = formatMonthDay(month, day, format);
+  return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
 export function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
@@ -27,9 +26,20 @@ type RecordDates = { started: { date?: string | null; unknown?: boolean } | null
 export function formatRecordDates({ started, finished }: RecordDates, preferences: UserPreferences) {
   return formatDateRange(started?.date ?? null, finished?.date ?? null, preferences, started?.unknown ?? false, finished?.unknown ?? false);
 }
-export function formatPublicationDate(value?: PublicationDate | null, preferences?: UserPreferences) {
+// A day without its year, in the order the date format puts them.
+export function formatMonthDay(month: string, day: string, format: UserPreferences["date_format"]) {
+  if (format === "yyyy.mm.dd") return `${month}.${day}`;
+  if (format === "dd/mm/yyyy") return `${day}/${month}`;
+  if (format === "mm/dd/yyyy") return `${month}/${day}`;
+  return `${month}-${day}`;
+}
+// Every partial date follows the date format; a year or a year and month have no day to order.
+export function formatPartialDate(value: PartialDate | null | undefined, preferences: UserPreferences) {
   if (!value) return "";
-  return value.precision === "day" && preferences ? formatDate(value.value, preferences) : value.value;
+  if (value.precision === "day") return formatDate(value.value, preferences);
+  // A birthday without its year is held as ISO `--MM-DD`.
+  if (value.precision === "month_day") return formatMonthDay(value.value.slice(2, 4), value.value.slice(5, 7), preferences.date_format);
+  return value.value;
 }
 export function formatPublicationQuantity(value?: PublicationQuantity | null) {
   if (!value) return "";

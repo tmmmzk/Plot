@@ -9,7 +9,7 @@
 2026-10-06에 다시 정한 순서다. 목표는 뜻이 섞이거나 같은 것을 다르게 부르는 곳, 같은 규칙을 여러 곳에 따로 적은 곳을 없애는 것이다. 모양이 다르기만 한 곳은 맞추지 않는다. 각 항목의 범위는 아래 표와 연결 문서를 따른다.
 
 1. ~~v0.16.0 릴리즈~~: 8a–8b-4(PR #97–#102)를 PR #103으로 릴리즈했다. 운영 DB 사본(0044, 작품 109개)에 0045–0049를 적용·되돌리기·재적용해 확인했다. 운영 배포는 따로 확인한다.
-2. **데이터 계약 8c** (구현 중, `refactor/activity-records`): 활동 변경 값(AF07)을 한 공개 모양으로, 타임라인·캘린더를 작품 요약으로, 일정 `source`를 `provider`로, AF01–AF20 최종 대조([계획](plans/item-record-split-implementation-plan.md#8c-사전-조사-결과)).
+2. ~~데이터 계약 8c~~ (PR #104 병합): 활동 변경 값(AF07)을 한 공개 모양으로, 타임라인·캘린더를 작품 요약으로, 일정 `source`를 `provider`로, AF01–AF20 최종 대조([계획](plans/item-record-split-implementation-plan.md#8c-사전-조사-결과)).
 3. **데이터 계약 8d 인물·캐릭터 상세**: 생일·사망일을 문자열 대신 다른 날짜와 같은 날짜 객체로(화면의 정규식 재해석 제거), 나이 정리 규칙을 서버 한 곳에, `ref.provider`와 겹치는 `provider_key` 제거. 캐릭터 생일의 월·일만 있는 경우를 날짜 객체에 어떻게 담을지 조사 때 정한다.
 4. **9번 중복·땜질 정리** (각각 조사 후 PR 하나):
    - 9a 작품 기록과 시즌 기록 구분 조건을 한 곳으로(S09)
@@ -37,7 +37,7 @@
 | 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87 병합, v0.14.0 릴리즈·배포 완료 | [계약·검증](plans/contributors-details-implementation-plan.md) |
 | 6 | 식별자·작품 관계·조회 가능 여부 | PR #90 병합, v0.15.0 릴리즈·배포 완료 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
 | 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95 병합, v0.15.0 릴리즈·배포 완료 | [계획](plans/remaining-fields-implementation-plan.md) |
-| 8 | 작품·기록 응답 분리와 최종 대조 | 8a–8b-4(PR #97–#102) 병합, v0.16.0 릴리즈(PR #103). 8c 구현 중, 8d 예정 | [계획](plans/item-record-split-implementation-plan.md) |
+| 8 | 작품·기록 응답 분리와 최종 대조 | 8a–8b-4(PR #97–#102) 병합, v0.16.0 릴리즈(PR #103). 8c(PR #104) 병합, 8d 사전 조사 | [계획](plans/item-record-split-implementation-plan.md) |
 
 ### 다음 구현
 

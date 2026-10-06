@@ -12,7 +12,8 @@ import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, ItemSummary, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
+import { formatPartialDate } from "../../lib/format";
+import { characterAge, creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, personAge, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
@@ -118,9 +119,9 @@ function CharacterProfileContent({
   const characterFacts = [
     ["역할", characterRoleLabel(participationRole ?? "unknown")],
     ["성별", genderLabel(detail.gender)],
-    ["나이", formatAge(detail.age)],
+    ["나이", characterAge(detail.age)],
     ["키", detail.height],
-    ["생일", formatPartialDate(detail.birth_date)],
+    ["생일", formatPartialDate(detail.birth_date, preferences)],
     ["혈액형", detail.blood_type]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alternativeNames = detail.alternative_names.filter(({ text }) => text !== detail.name && text !== detail.native_name);
@@ -221,9 +222,9 @@ function CastDetailContent({
   const facts = [
     ["분야", detail.occupations.map(tmdbDepartmentLabel).join(", ")],
     ["성별", genderLabel(detail.gender)],
-    ["나이", formatAge(detail.age)],
-    ["생년월일", formatPartialDate(detail.birth_date)],
-    ["사망일", formatPartialDate(detail.death_date)],
+    ["나이", personAge(detail.birth_date, detail.death_date)],
+    ["생년월일", formatPartialDate(detail.birth_date, preferences)],
+    ["사망일", formatPartialDate(detail.death_date, preferences)],
     ["출생지", detail.home_town]
   ].filter((row): row is [string, string] => Boolean(row[1]));
   // The role belongs to the opened work, so it comes from the work's credits rather than the person profile.
@@ -403,19 +404,3 @@ function Portrait({ imageUrl, label, large = false }: { imageUrl: string | null;
   );
 }
 
-function formatPartialDate(value: string | null) {
-  if (!value) return "";
-  const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (full) return `${Number(full[1])}년 ${Number(full[2])}월 ${Number(full[3])}일`;
-  const monthDay = /^(\d{2})-(\d{2})$/.exec(value);
-  if (monthDay) return `${Number(monthDay[1])}월 ${Number(monthDay[2])}일`;
-  const yearMonth = /^(\d{4})-(\d{2})$/.exec(value);
-  if (yearMonth) return `${Number(yearMonth[1])}년 ${Number(yearMonth[2])}월`;
-  return /^\d{4}$/.test(value) ? `${value}년` : value;
-}
-
-function formatAge(value: string | null) {
-  const age = (value ?? "").trim().replace(/[-–—]\s*$/, "");
-  if (!age) return "";
-  return /^\d+(?:\s*[-–—]\s*\d+)?$/.test(age) ? `${age}세` : age;
-}

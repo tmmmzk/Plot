@@ -8,7 +8,7 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
-from apps.providers.publication_types import PublicationDate, ReleaseCode
+from apps.providers.types import PartialDate, ReleaseCode
 from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 
@@ -56,7 +56,6 @@ class CharacterAlternativeNameOut(Schema):
 
 # Detail responses describe one entity. Its role in the current work is a credit the client already has.
 class CharacterDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["character"]
     ref: EntityRef
     name: str
@@ -65,7 +64,8 @@ class CharacterDetailOut(Schema):
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
+    birth_date: PartialDate | None
+    # The provider's own wording ("17", "17-18", "Teens"), not a number.
     age: str | None
     height: str | None
     blood_type: str | None
@@ -74,16 +74,15 @@ class CharacterDetailOut(Schema):
 
 
 class PersonDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["person"]
     ref: EntityRef
     name: str
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
-    death_date: str | None
-    age: str | None
+    # A person's age depends on the day it is read, so the screen works it out from these.
+    birth_date: PartialDate | None
+    death_date: PartialDate | None
     home_town: str | None
     occupations: list[str]
     external_url: str | None
@@ -382,9 +381,9 @@ class StructureGroupOut(Schema):
     description: str = ""
     # Worked out from the episodes' air dates once the season is opened, so a code alone.
     status: ReleaseCode | None = None
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     # Only for a season whose episodes have all aired.
-    ended_at: PublicationDate | None = None
+    ended_at: PartialDate | None = None
     rating: Rating | None = None
     # A season's average episode runtime.
     runtime: Runtime | None = None
@@ -401,7 +400,7 @@ class StructureItemOut(Schema):
     publishers: list[str] = []
     pages: int | None = None
     description: str
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     image_url: str
     external_url: str
     duration_minutes: int | None

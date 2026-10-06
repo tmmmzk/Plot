@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 from typing import Any
 
 from apps.providers.titles import original_title
@@ -16,6 +15,7 @@ from apps.providers.types import ProviderSearchError, item_summary
 from .adapters.anilist import anilist_payload
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
+from .types import PartialDate
 
 
 class CharacterDetailNotFound(ProviderSearchError):
@@ -30,7 +30,7 @@ def fetch_character_detail(provider_key: str, *, entity_id: str) -> dict[str, An
     # One entry per entity: the same person opened from different works shares it. provider.updated_at keeps
     # settings such as locale apart.
     # v9: appearances are work summaries.
-    key = cache_key("character-detail", "v9", provider.provider_key, provider.updated_at.isoformat(), entity_id)
+    key = cache_key("character-detail", "v10", provider.provider_key, provider.updated_at.isoformat(), entity_id)
     cached = cache_get(key)
     if isinstance(cached, dict):
         return cached
@@ -67,21 +67,30 @@ def _image(value: Any) -> str:
     return str(value.get("extraLarge") or value.get("large") or value.get("medium") or "").strip()
 
 
-def _partial_date(value: Any) -> str:
+def _date(value: str, precision: str) -> dict[str, str] | None:
+    """A date as far as the provider gave it, or None when it is no calendar date."""
+    try:
+        return PartialDate(value=value, precision=precision).model_dump(exclude={"basis"})
+    except ValueError:
+        return None
+
+
+def _anilist_date(value: Any) -> dict[str, str] | None:
+    """AniList's fuzzy date: a birthday often has a month and day but no year."""
     if not isinstance(value, dict):
-        return str(value or "").strip()
+        return None
     year = first_int(value.get("year"))
     month = first_int(value.get("month"))
     day = first_int(value.get("day"))
     if year and month and day:
-        return f"{year:04d}-{month:02d}-{day:02d}"
+        return _date(f"{year:04d}-{month:02d}-{day:02d}", "day")
     if year and month:
-        return f"{year:04d}-{month:02d}"
+        return _date(f"{year:04d}-{month:02d}", "month")
     if year:
-        return str(year)
+        return _date(f"{year:04d}", "year")
     if month and day:
-        return f"{month:02d}-{day:02d}"
-    return ""
+        return _date(f"--{month:02d}-{day:02d}", "month_day")
+    return None
 
 
 def _anilist_age(value: Any) -> str:
@@ -207,7 +216,6 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
         })
 
     return {
-        "provider_key": "anilist",
         "entity_type": "character",
         "ref": {"provider": "anilist", "entity_type": "character", "provider_id": str(character["id"])},
         "name": _name(name),
@@ -216,25 +224,13 @@ def _fetch_anilist_character(provider: ProviderConfig, *, entity_id: str) -> dic
         "image_url": _optional(_image(character.get("image"))),
         "description": _optional(description),
         "gender": _optional(character.get("gender")),
-        "birth_date": _optional(_partial_date(character.get("dateOfBirth"))),
+        "birth_date": _anilist_date(character.get("dateOfBirth")),
         "age": _optional(_anilist_age(character.get("age"))),
         "height": _optional(height),
         "blood_type": _optional(character.get("bloodType")),
         "external_url": _optional(character.get("siteUrl")),
         "appearances": appearances,
     }
-
-
-def _person_age(birth_date: str, death_date: str) -> str:
-    if not birth_date:
-        return ""
-    try:
-        born = date.fromisoformat(birth_date)
-        end = date.fromisoformat(death_date) if death_date else date.today()
-    except ValueError:
-        return ""
-    years = end.year - born.year - ((end.month, end.day) < (born.month, born.day))
-    return str(years) if years >= 0 else ""
 
 
 def _tmdb_appearances(credits: Any) -> list[dict[str, Any]]:
@@ -307,16 +303,14 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
     birthday = str(person.get("birthday") or "")
     deathday = str(person.get("deathday") or "")
     return {
-        "provider_key": "tmdb",
         "entity_type": "person",
         "ref": {"provider": "tmdb", "entity_type": "person", "provider_id": str(person_id)},
         "name": name,
         "image_url": _optional(tmdb_image_url(person.get("profile_path"), "h632")),
         "description": _optional(clean_text(person.get("biography"))),
         "gender": {1: "Female", 2: "Male", 3: "Non-binary"}.get(first_int(person.get("gender"))),
-        "birth_date": _optional(birthday),
-        "death_date": _optional(deathday),
-        "age": _optional(_person_age(birthday, deathday)),
+        "birth_date": _date(birthday, "day") if birthday else None,
+        "death_date": _date(deathday, "day") if deathday else None,
         "home_town": _optional(person.get("place_of_birth")),
         "occupations": string_list([person.get("known_for_department")], limit=4),
         "external_url": f"https://www.themoviedb.org/person/{person_id}",

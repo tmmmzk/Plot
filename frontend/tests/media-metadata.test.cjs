@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const preferences = definitions.defaultPreferences;
 const formatting = loadSource('src/lib/format.ts');
 const { getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
   '../../lib/format': formatting,
@@ -23,7 +24,7 @@ test('native manga novels use publication labels without changing identity', () 
       first_published_at: { value: '2026-01-01', precision: 'day', basis: 'reported' },
       status: { code: 'ongoing', source_text: 'RELEASING' }, work_format: 'NOVEL'
     } } };
-  const rows = getDetailRows(item);
+  const rows = getDetailRows(item, preferences);
   assert.ok(rows.some(([label, value]) => label === '연재 상태' && value === '연재 중'));
   assert.ok(rows.some(([label, value]) => label === '형식' && value === '소설'));
   assert.ok(rows.some(([label]) => label === '출간 시작'));
@@ -37,7 +38,7 @@ test('book details distinguish sales, binding and edition facts from the work cl
       format: '종이책', binding: '양장본', statement: '개정판', availability: '품절',
       pages: { value: 207, unit: 'page', basis: 'reported' }
     } } } };
-  const rows = getDetailRows(item);
+  const rows = getDetailRows(item, preferences);
   assert.ok(rows.some(([label, value]) => label === '카테고리' && value === '만화'));
   assert.ok(rows.some(([label, value]) => label === '페이지' && value === '207쪽'));
   assert.ok(rows.some(([label, value]) => label === '판사항' && value === '개정판'));
@@ -49,7 +50,7 @@ test('book details distinguish sales, binding and edition facts from the work cl
 test('people and companies are listed under their own roles', () => {
   const rowsFor = (provider, mediaType) => {
     const contributors = contributorFixture.find((item) => item.provider === provider && item.media_type === mediaType).expected;
-    return Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider, catalog: { ...definitions.emptyCatalog, contributors } }));
+    return Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider, catalog: { ...definitions.emptyCatalog, contributors } }, preferences));
   };
   const movie = rowsFor('tmdb', 'movie');
   assert.equal(movie['감독'], 'Director One');
@@ -76,13 +77,13 @@ test('people and companies are listed under their own roles', () => {
 test('a creator with an extra role is listed once', () => {
   const person = (name, roles, source_roles) => ({ person: { ref: null, name, native_name: null, image_url: null, external_url: null }, roles, source_roles, source: 'author' });
   const contributors = { ...definitions.emptyCatalog.contributors, people: { items: [person('홍길동', ['writer', 'artist', 'other'], ['글', '그림', '채색']), person('이기획', ['other'], ['기획'])], sources: { author: 'complete' }, availability: 'available' } };
-  const rows = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'book', provider: 'yes24', catalog: { ...definitions.emptyCatalog, contributors } }));
+  const rows = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'book', provider: 'yes24', catalog: { ...definitions.emptyCatalog, contributors } }, preferences));
   assert.equal(rows['저자'], '홍길동 (글·그림)');
   assert.equal(rows['기타 참여'], '이기획 (기획)');
 });
 
 test('runtime rows name their scope and basis, and screen languages are original languages', () => {
-  const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }));
+  const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }, preferences));
   const film = rows('movie', { runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
   assert.equal(film['러닝 타임'], '141분');
   assert.ok(film['원어']);
@@ -94,7 +95,7 @@ test('runtime rows name their scope and basis, and screen languages are original
 
 test('game rows read platforms and version from the game facts', () => {
   const game = { platforms: ['PC', 'Switch'], version_title: 'Deluxe Edition', time_to_beat: null };
-  const rows = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'game', provider: 'igdb', catalog: { ...definitions.emptyCatalog, game } }));
+  const rows = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'game', provider: 'igdb', catalog: { ...definitions.emptyCatalog, game } }, preferences));
   assert.equal(rows['플랫폼'], 'PC, Switch');
   assert.equal(rows['에디션'], 'Deluxe Edition');
 });
@@ -109,13 +110,13 @@ test('the play time section shows only when a time is known', () => {
 });
 
 test('status rows read release codes in each kind\'s words and keep wording no code covers', () => {
-  const screenRows = (media_type, status) => Object.fromEntries(getDetailRows({ ...unloaded, media_type, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen: { status } } }));
+  const screenRows = (media_type, status) => Object.fromEntries(getDetailRows({ ...unloaded, media_type, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen: { status } } }, preferences));
   assert.equal(screenRows('tv', { code: 'ongoing', source_text: 'Returning Series' })['방영 상태'], '방영 중');
   assert.equal(screenRows('anime', { code: 'hiatus', source_text: 'HIATUS' })['방영 상태'], '휴재');
   assert.equal(screenRows('movie', { code: 'upcoming', source_text: 'Post Production' })['상태'], '개봉 예정');
   assert.equal(screenRows('movie', { code: null, source_text: 'Limbo' })['상태'], 'Limbo');
   assert.equal(screenRows('tv', null)['방영 상태'], undefined);
-  const gameRows = (status) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'game', provider: 'igdb', catalog: { ...definitions.emptyCatalog, game: { platforms: [], status } } }));
+  const gameRows = (status) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'game', provider: 'igdb', catalog: { ...definitions.emptyCatalog, game: { platforms: [], status } } }, preferences));
   assert.equal(gameRows({ code: 'ongoing', source_text: 'Early Access' })['출시 상태'], '앞서 해보기');
   assert.equal(gameRows({ code: null, source_text: 'Delisted' })['출시 상태'], 'Delisted');
 });
@@ -127,7 +128,7 @@ test('broadcast rows read dates by precision, the AniList season, format and sou
   };
   const rows = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'anime', provider: 'anilist', release_year: 2024, catalog: {
     ...definitions.emptyCatalog, screen, overview: overview({ source_material: 'LIGHT_NOVEL', rating: { value: 82, scale: 100 } })
-  } }));
+  } }, preferences));
   assert.equal(rows['방영 시작일'], '2024-04');
   assert.equal(rows['방영 종료일'], '2024-06-28');
   assert.equal(rows['시즌'], '2024 봄');
@@ -136,14 +137,14 @@ test('broadcast rows read dates by precision, the AniList season, format and sou
   assert.equal(rows['에피소드'], '12');
   assert.equal(rows['평균 점수'], '8.2 / 10');
   // TMDB has no format apart from the kind of work, so there is no row.
-  const tmdb = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'tv', provider: 'tmdb', release_year: 2020, catalog: { ...definitions.emptyCatalog, screen: { format: null } } }));
+  const tmdb = Object.fromEntries(getDetailRows({ ...unloaded, media_type: 'tv', provider: 'tmdb', release_year: 2020, catalog: { ...definitions.emptyCatalog, screen: { format: null } } }, preferences));
   assert.equal(tmdb['형식'], undefined);
   assert.equal(tmdb['방영 시작일'], '2020');
 });
 
 test('unknown numeric facts are not displayed as invented totals', () => {
   for (const media_type of ['book', 'manga', 'game', 'movie', 'tv']) {
-    const rows = getDetailRows({ ...unloaded, media_type });
+    const rows = getDetailRows({ ...unloaded, media_type }, preferences);
     assert.ok(!rows.some(([, value]) => ['null', 'undefined', 'NaN', '0'].includes(value)));
   }
 });

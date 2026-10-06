@@ -1,4 +1,4 @@
-import type { CatalogCredits, CharacterParticipation, CreditEntity, EntityRef, PerformanceCredit } from "../../types/media";
+import type { CatalogCredits, CharacterParticipation, CreditEntity, EntityRef, PartialDate, PerformanceCredit } from "../../types/media";
 
 export type CreditCard = {
   kind: "character" | "person";
@@ -64,4 +64,20 @@ export function characterCreditPresentation(card: CreditCard, showVoiceActorInfo
     secondary: [...new Set(card.performances.map((credit) => credit.character_name).filter(Boolean))].join(", "),
     tertiary: card.performances.length === 1 && card.performances[0].episode_count !== null ? `${card.performances[0].episode_count}화 출연` : ""
   };
+}
+
+// A character's age is the provider's own wording ("17", "17-18", "Teens"); numbers read as years.
+export function characterAge(value: string | null) {
+  const age = (value ?? "").trim();
+  if (!age) return "";
+  return /^\d+(?:\s*[-–—]\s*\d+)?$/.test(age) ? `${age}세` : age;
+}
+
+// A person's age on the day it is read, or at their death; only whole dates tell it.
+export function personAge(birth: PartialDate | null, death: PartialDate | null, today = new Date()) {
+  if (birth?.precision !== "day" || (death && death.precision !== "day")) return "";
+  const [bornYear, bornMonth, bornDay] = birth.value.split("-").map(Number);
+  const [year, month, day] = death ? death.value.split("-").map(Number) : [today.getFullYear(), today.getMonth() + 1, today.getDate()];
+  const years = year - bornYear - (month < bornMonth || (month === bornMonth && day < bornDay) ? 1 : 0);
+  return years >= 0 ? `${years}세` : "";
 }

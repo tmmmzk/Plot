@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
+import { formatMonthDay } from "../../lib/format";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineRecord } from "../../types/activity";
@@ -246,10 +247,7 @@ function formatMonth(key: string, locale: UserPreferences["locale"]) {
 
 function formatDay(key: string, format: UserPreferences["date_format"]) {
   const [, month, day] = key.split("-");
-  if (format === "yyyy.mm.dd") return `${month}.${day}`;
-  if (format === "dd/mm/yyyy") return `${day}/${month}`;
-  if (format === "mm/dd/yyyy") return `${month}/${day}`;
-  return `${month}-${day}`;
+  return formatMonthDay(month, day, format);
 }
 
 function formatTime(value: string, preferences: UserPreferences) {
