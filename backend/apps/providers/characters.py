@@ -15,7 +15,7 @@ from apps.providers.types import ProviderSearchError, item_summary
 from .adapters.anilist import anilist_payload
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
-from .publication_types import PartialDate
+from .types import PartialDate
 
 
 class CharacterDetailNotFound(ProviderSearchError):

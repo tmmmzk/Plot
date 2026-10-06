@@ -926,7 +926,7 @@ export interface components {
         /**
          * ReleaseStatus
          * @description Where a work's release stands. The provider's own wording is kept; a wording no code covers has a
-         *     null code. Shared by screen works and serialized publications.
+         *     null code. Shared by screen works, games and serialized publications.
          */
         ReleaseStatus: {
             /** Code */

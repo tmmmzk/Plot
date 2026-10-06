@@ -668,7 +668,7 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 
 2026-10-07에 `refactor/people-details`에서 구현했다. 계약 표식에 `people-1`을 더했다. 계획대로 했고, 정한 것은 다음과 같다.
 
-- **날짜 객체:** `PublicationDate`를 `PartialDate`로 바꾸고 `month_day` 정밀도(`--MM-DD`)를 더했다. 2월 29일 생일도 날짜로 받도록 윤년으로 검증한다. 화면의 표시 함수도 `formatPartialDate`로 이름을 맞췄다. 연도 없는 날을 날짜 형식대로 쓰는 규칙(`formatMonthDay`)은 타임라인 날짜 머리와 함께 쓴다.
+- **날짜 객체:** `PublicationDate`를 `PartialDate`로 바꾸고 `month_day` 정밀도(`--MM-DD`)를 더했다. 2월 29일 생일도 날짜로 받도록 윤년으로 검증한다. 화면의 표시 함수도 `formatPartialDate`로 이름을 맞췄다. 연도 없는 날을 날짜 형식대로 쓰는 규칙(`formatMonthDay`)은 타임라인 날짜 머리와 함께 쓴다. 날짜와 공개 상태(`ReleaseStatus`·`ReleaseCode`)는 영상·게임·출판·인물이 함께 쓰므로 출판 타입 파일에서 제공처 공용 타입 모듈(`apps/providers/types.py`)로 옮겼다.
 - **제공처 날짜:** AniList의 연·월·일 조합과 TMDB의 날짜를 서버에서 날짜 객체로 바꾼다. 달력에 없는 날(예: 2월 30일)은 문자열로 남기지 않고 뺀다.
 - **나이:** TMDB 인물의 `age`를 응답에서 빼고, 화면이 생년월일·사망일로 읽는 날 기준 나이를 센다(`personAge`). 상세 캐시(30일) 때문에 생일이 지나도 나이가 늦게 바뀌던 문제가 없어진다. AniList 캐릭터 `age`는 제공처 표현 그대로이고, 끝의 `-` 정리는 서버에서만 한다(`characterAge`는 숫자에 "세"만 붙인다).
 - **생일 표시:** "2001년 5월 3일" 고정 대신 다른 날짜처럼 설정한 날짜 형식을 따른다. 연도 없는 생일은 같은 형식에서 연도만 뺀다(`05-03`, `03/05`).

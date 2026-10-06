@@ -8,7 +8,7 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
-from apps.providers.publication_types import PartialDate, ReleaseCode
+from apps.providers.types import PartialDate, ReleaseCode
 from apps.providers.relation_types import RelationCode
 from .tracking_schemas import LibraryCategory
 

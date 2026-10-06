@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .publication_types import PartialDate, ReleaseStatus
+from .types import PartialDate, ReleaseStatus
 
 
 class DetailValue(BaseModel):
