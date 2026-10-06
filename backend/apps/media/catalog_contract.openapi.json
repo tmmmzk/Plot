@@ -304,6 +304,9 @@
             ],
             "title": "Original Title"
           },
+          "preview": {
+            "$ref": "#/components/schemas/CatalogPreviewOut"
+          },
           "progress_unit": {
             "title": "Progress Unit",
             "type": "string"
@@ -324,6 +327,7 @@
           "original_title",
           "classification",
           "catalog",
+          "preview",
           "images",
           "progress_unit"
         ],

@@ -47,7 +47,8 @@ automatic category and what decided it, as `classification: {automatic, basis}`.
 `catalog` holds facts only. The server's record of which fields a provider answered (`received`) stays
 in storage. Search and discover results and catalog-only list items carry no `catalog`, only the
 `preview` their card shows (`edition`, `volume`, `game_type`, `version_title`, the first three
-`platforms` and `creators`); the catalog screen draws the work from its catalog detail alone. Genres
+`platforms` and `creators`); the catalog screen draws the work from its catalog detail alone, which
+gives the same `preview` for a work opened without a search result. Genres
 come in the names the library's genre filter uses. The provider backdrop is the work's image
 (`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
 from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give

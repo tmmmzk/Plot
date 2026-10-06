@@ -281,6 +281,8 @@ class PublicationPersistenceTests(TestCase):
                     detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": provider_id, "media_type": media_type})
                 self.assertEqual(detail.status_code, 200, detail.content)
                 assert_subset(self, detail.json()["catalog"]["publication"], case["expected"])
+                # The details preview the work as its search result does.
+                self.assertEqual(detail.json()["preview"], search.json()["results"][0]["preview"])
                 saved = self.add(provider, raw, media_type=media_type, provider_id=provider_id)
                 assert_subset(self, saved["item"]["catalog"]["publication"], case["expected"])
                 self.assertFalse({"page_count", "isbn", "publication_format", "edition_statement"} & saved["item"].keys())

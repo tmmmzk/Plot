@@ -110,6 +110,7 @@ export interface components {
             images: components["schemas"]["CatalogDetailImagesOut"];
             /** Original Title */
             original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"];
             /** Progress Unit */
             progress_unit: string;
             /** Release Year */

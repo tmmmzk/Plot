@@ -366,6 +366,8 @@ class CatalogDetailOut(Schema):
     original_title: str | None
     classification: CatalogClassificationOut
     catalog: CatalogOut
+    # The card preview of these facts, which a search result carries in their place.
+    preview: CatalogPreviewOut
     images: CatalogDetailImagesOut
     progress_unit: str
 

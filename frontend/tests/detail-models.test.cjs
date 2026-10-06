@@ -10,8 +10,8 @@ const selectors = loadSource('src/lib/librarySelectors.ts', {}, {
   './format': format,
   './mediaDefinitions': definitions
 });
+const byline = loadSource('src/lib/mediaByline.ts');
 const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': format,
   '../../lib/mediaDefinitions': definitions
 });
@@ -48,6 +48,14 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
   assert.equal(updated.enrichedResult.original_title, 'New original');
   const unknown = createCatalogDetailModel({ result, library: [], detail: { original_title: null, images: detailImages } });
   assert.equal(unknown.enrichedResult.original_title, 'Verified original');
+});
+
+test('다른 화면에서 연 카탈로그 작품은 상세가 준 미리보기로 부제를 만든다', () => {
+  // Opened from an address or another work, the result has no preview of its own.
+  const result = catalogResult({ media_type: 'book', provider: 'yes24' });
+  assert.equal(byline.getMediaByline(createCatalogDetailModel({ result, library: [] }).enrichedResult), '');
+  const detail = { images: { backdrop: { url: '' }, point_color: '' }, catalog: definitions.emptyCatalog, preview: { ...definitions.emptyPreview, creators: ['저자'] } };
+  assert.equal(byline.getMediaByline(createCatalogDetailModel({ result, library: [], detail }).enrichedResult), '저자');
 });
 
 test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 않고 상세 원제를 표시한다', () => {

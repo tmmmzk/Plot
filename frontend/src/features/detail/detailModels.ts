@@ -97,6 +97,8 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
     classification: detail?.classification ?? result.classification,
     total: detail && ["book", "manga", "comic"].includes(result.media_type) ? getPublicationTotal(result.media_type, catalog) : result.total,
     catalog,
+    // A work opened from an address or another work has no preview until its details give one.
+    preview: detail?.preview ?? result.preview,
     images: { ...result.images, backdrop: { url: detail?.images.backdrop.url || result.images.backdrop.url } },
     progress_unit: detail?.progress_unit ?? result.progress_unit
   };
