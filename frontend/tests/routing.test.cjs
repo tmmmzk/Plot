@@ -183,11 +183,12 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
   // A result saved before card previews carried the provider's facts instead; the screen fetches them.
   const beforePreview = { kind: 'catalog', result: { ...catalog.result, preview: undefined, catalog: { overview: null } } };
-  assert.deepEqual(plain(screenFromUrl(new URL('http://localhost/movie/%EC%9E%91%ED%92%88'), { screen: beforePreview }).result.preview), catalog.result.preview);
+  const reopened = plain(screenFromUrl(new URL('http://localhost/movie/%EC%9E%91%ED%92%88'), { screen: beforePreview }).result);
+  assert.deepEqual([reopened.preview, 'catalog' in reopened], [catalog.result.preview, false]);
   // A catalog result an earlier release saved in history has the provider's flat fields; it becomes a summary.
   const saved = { kind: 'catalog', result: {
     provider_key: 'tmdb', provider_id: '42', provider_name: 'TMDB', media_type: 'movie', title: '작품', year: 2020,
-    poster_url: '/poster.jpg', external_url: 'https://www.themoviedb.org/movie/42', backdrop_url: '', total: null
+    poster_url: '/poster.jpg', external_url: 'https://www.themoviedb.org/movie/42', backdrop_url: '', total: null, catalog: { overview: null }
   } };
   for (const path of ['/catalog/movie/tmdb/42/작품?title=작품', '/movie/작품']) {
     const restored = screenFromUrl(new URL(`http://localhost${path}`), { screen: saved });
@@ -196,7 +197,7 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   }
   // The old title-only path names no work by itself, so only the saved result can open it.
   const legacy = plain(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: saved }).result);
-  assert.deepEqual([legacy.release_year, legacy.images.poster.url, 'provider_key' in legacy], [2020, '/poster.jpg', false]);
+  assert.deepEqual([legacy.release_year, legacy.images.poster.url, 'provider_key' in legacy, 'catalog' in legacy], [2020, '/poster.jpg', false, false]);
   // A saved result naming no provider is left for the URL to describe.
   assert.notEqual(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: { kind: 'catalog', result: { title: '작품' } } }).kind, 'catalog');
 });

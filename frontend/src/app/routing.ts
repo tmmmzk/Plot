@@ -82,14 +82,18 @@ type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name
   & { year?: number | null };
 
 // A catalog result as history holds it. Earlier releases saved the provider's flat fields; they become the
-// work summary the screen reads now, and anything else is left for the URL to describe.
+// work summary the screen reads now, and anything else is left for the URL to describe. Before card
+// previews, results carried the provider's facts instead; the screen fetches those now.
 function savedResult(result: unknown): SearchResult | undefined {
-  const work = result as Partial<SearchResult> | undefined;
-  // Before card previews, results carried the provider's facts, which the screen now fetches.
-  if (typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string") return work.preview ? work as SearchResult : { ...work, preview: emptyPreview } as SearchResult;
+  const saved = result as (Partial<SearchResult> & { catalog?: unknown }) | undefined;
+  if (typeof saved?.source?.provider === "string" && typeof saved.images?.poster?.url === "string") {
+    if (saved.preview) return saved as SearchResult;
+    const { catalog: _facts, ...work } = saved;
+    return { ...work, preview: emptyPreview } as SearchResult;
+  }
   const flat = result as (FlatResult & Record<string, unknown>) | undefined;
   if (typeof flat?.provider_key !== "string" || typeof flat.provider_id !== "string") return undefined;
-  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, ...rest } = flat;
+  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, catalog: _facts, ...rest } = flat;
   return {
     ...rest,
     release_year: year ?? null,
