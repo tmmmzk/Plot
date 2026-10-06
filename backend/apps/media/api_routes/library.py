@@ -5,13 +5,13 @@ from django.db import transaction
 from ninja.errors import HttpError
 
 from apps.media.contract import catalog_auth
-from apps.media.api_schemas import AddLibraryOut, LibrarySummaryOut
+from apps.media.api_schemas import AddLibraryOut, LibraryRecordOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.image_storage import promote_media_images
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload, validate_add_payload
 from apps.media.details import backdrop_source
 from apps.media.models import MediaItem, TrackingEntry
-from apps.media.serializers import item_payload, library_summary_payloads, tracking_change_payload
+from apps.media.serializers import item_payload, library_records_payload, tracking_change_payload
 from apps.media.structures import fetch_structure, store_structure_snapshot, stored_structure_snapshot, structure_revision
 from apps.media.tracking import create_initial_tv_season, create_tracking_entry
 from apps.media.tracking_schemas import AddLibraryItemIn, create_input, seed_input
@@ -21,10 +21,10 @@ from apps.providers.types import ProviderSearchError
 from . import router
 
 
-@router.get("/library", response=list[LibrarySummaryOut], auth=catalog_auth)
+@router.get("/library", response=list[LibraryRecordOut], auth=catalog_auth)
 def library(request, media_id: int | None = None):
     # One work's rows, for a screen that saw the work's details change.
-    return library_summary_payloads(request.user, media_id=media_id)
+    return library_records_payload(request.user, media_id=media_id)
 
 
 def _add_to_library(request, payload: AddLibraryItemIn) -> TrackingEntry:

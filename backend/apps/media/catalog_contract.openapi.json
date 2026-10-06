@@ -94,7 +94,7 @@
           },
           "library": {
             "items": {
-              "$ref": "#/components/schemas/LibrarySummaryOut"
+              "$ref": "#/components/schemas/LibraryRecordOut"
             },
             "title": "Library",
             "type": "array"
@@ -962,7 +962,7 @@
           },
           "library": {
             "items": {
-              "$ref": "#/components/schemas/LibrarySummaryOut"
+              "$ref": "#/components/schemas/LibraryRecordOut"
             },
             "title": "Library",
             "type": "array"
@@ -1170,7 +1170,7 @@
           },
           "library": {
             "items": {
-              "$ref": "#/components/schemas/LibrarySummaryOut"
+              "$ref": "#/components/schemas/LibraryRecordOut"
             },
             "title": "Library",
             "type": "array"
@@ -1322,15 +1322,11 @@
         "title": "LibraryClassificationOut",
         "type": "object"
       },
-      "LibrarySummaryOut": {
+      "LibraryItemOut": {
+        "description": "The work a library row belongs to, with what the library screens sort and filter by.",
         "properties": {
           "classification": {
             "$ref": "#/components/schemas/LibraryClassificationOut"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
           },
           "duration_minutes": {
             "anyOf": [
@@ -1343,29 +1339,12 @@
             ],
             "title": "Duration Minutes"
           },
-          "finished_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finished On"
-          },
-          "finished_on_unknown": {
-            "title": "Finished On Unknown",
-            "type": "boolean"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
           },
-          "media_id": {
-            "title": "Media Id",
-            "type": "integer"
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
           },
           "media_type": {
             "title": "Media Type",
@@ -1381,40 +1360,16 @@
               }
             ]
           },
-          "parent_entry_id": {
+          "original_title": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Parent Entry Id"
-          },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
-          },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
-          },
-          "progress": {
-            "title": "Progress",
-            "type": "number"
-          },
-          "progress_unit": {
-            "title": "Progress Unit",
-            "type": "string"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
+            "title": "Original Title"
           },
           "release_status": {
             "anyOf": [
@@ -1445,6 +1400,59 @@
             ],
             "title": "Release Year"
           },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug",
+          "classification",
+          "release_status",
+          "duration_minutes",
+          "next_release"
+        ],
+        "title": "LibraryItemOut",
+        "type": "object"
+      },
+      "LibraryRecordOut": {
+        "description": "A row of the library list: a record without its notes, and its work.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dates": {
+            "$ref": "#/components/schemas/RecordDatesOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item": {
+            "$ref": "#/components/schemas/LibraryItemOut"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/RecordProgressOut"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TrackingScopeOut"
+          },
           "score": {
             "anyOf": [
               {
@@ -1456,74 +1464,9 @@
             ],
             "title": "Score"
           },
-          "season_number": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season Number"
-          },
-          "season_poster_url": {
-            "title": "Season Poster Url",
-            "type": "string"
-          },
-          "season_title": {
-            "title": "Season Title",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "started_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started On"
-          },
-          "started_on_unknown": {
-            "title": "Started On Unknown",
-            "type": "boolean"
-          },
           "status": {
             "title": "Status",
             "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "total": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total"
-          },
-          "tracking_scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WorkTrackingScopeOut"
-              },
-              {
-                "$ref": "#/components/schemas/SeasonTrackingScopeOut"
-              }
-            ],
-            "title": "Tracking Scope"
           },
           "updated_at": {
             "format": "date-time",
@@ -1532,37 +1475,17 @@
           }
         },
         "required": [
-          "classification",
-          "tracking_scope",
           "id",
-          "media_id",
-          "slug",
-          "title",
-          "media_type",
+          "scope",
           "status",
           "progress",
-          "total",
           "score",
-          "playthrough",
-          "started_on",
-          "finished_on",
-          "started_on_unknown",
-          "finished_on_unknown",
+          "dates",
           "created_at",
           "updated_at",
-          "release_year",
-          "poster_url",
-          "provider",
-          "provider_id",
-          "parent_entry_id",
-          "season_number",
-          "season_title",
-          "season_poster_url",
-          "duration_minutes",
-          "release_status",
-          "progress_unit"
+          "item"
         ],
-        "title": "LibrarySummaryOut",
+        "title": "LibraryRecordOut",
         "type": "object"
       },
       "MediaItemOut": {
@@ -3288,38 +3211,6 @@
         "title": "SeasonInfoOut",
         "type": "object"
       },
-      "SeasonTrackingScopeOut": {
-        "properties": {
-          "entry_id": {
-            "title": "Entry Id",
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "season",
-              "season_summary"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
-          },
-          "season_number": {
-            "title": "Season Number",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "entry_id",
-          "season_number",
-          "playthrough"
-        ],
-        "title": "SeasonTrackingScopeOut",
-        "type": "object"
-      },
       "SeedImagesIn": {
         "properties": {
           "poster": {
@@ -3806,7 +3697,7 @@
           },
           "library": {
             "items": {
-              "$ref": "#/components/schemas/LibrarySummaryOut"
+              "$ref": "#/components/schemas/LibraryRecordOut"
             },
             "title": "Library",
             "type": "array"
@@ -3996,9 +3887,9 @@
           "progress",
           "score",
           "dates",
-          "notes",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "notes"
         ],
         "title": "TrackingRecordOut",
         "type": "object"
@@ -4071,26 +3962,12 @@
         ],
         "title": "TrackingScopeOut",
         "type": "object"
-      },
-      "WorkTrackingScopeOut": {
-        "properties": {
-          "kind": {
-            "const": "work",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "WorkTrackingScopeOut",
-        "type": "object"
       }
     }
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1"
   },
   "openapi": "3.1.0",
   "paths": {}

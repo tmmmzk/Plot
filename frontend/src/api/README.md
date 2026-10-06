@@ -15,7 +15,7 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1`. Changed
 catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
 carries the library rows, checks it too. Other 409 responses keep their own error messages.
@@ -34,7 +34,10 @@ as an old link that turns into that address.
 
 Records group their fields: `scope` (playthrough, season, parent record and, for a TV series, the
 season it shows), `progress` (value, total, unit) and `dates` (each `null`, `{date}` or
-`{unknown: true}`). Writes take the same groups and omit what they keep. `repeats` remains only in the
+`{unknown: true}`). A row of the library list (`GET /library`, `/api/bootstrap` and the `library` of
+change responses) is the same record without its notes, plus `item`: the work's summary with its
+`id`, `slug`, `classification`, `release_status`, `duration_minutes` and `next_release` (the work's next
+episode, which screens show on a planned or in-progress series record). Writes take the same groups and omit what they keep. `repeats` remains only in the
 database, historical events, and backups. `classification` separates automatic, override (nullable),
 and effective category without changing the native `media_type` or progress unit; it is the work's,
 so it changes through `PATCH /items/{id}` with `library_category_override` (null for automatic), and

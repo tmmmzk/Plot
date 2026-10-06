@@ -15,7 +15,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
 import type { MediaType, SearchResponse, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
@@ -33,7 +33,7 @@ export function AddListItemsDialog({
 }: {
   current: MediaListItem[];
   error?: string;
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   loadingLibrary: boolean;
   onAddCatalog: (result: SearchResult) => Promise<void>;
   onAddLibrary: (mediaId: number) => Promise<void>;
@@ -48,7 +48,7 @@ export function AddListItemsDialog({
   const currentMediaIds = useMemo(() => new Set(current.map((item) => item.id)), [current]);
   const currentProviderKeys = useMemo(() => new Set(current.map(workKey)), [current]);
   const normalizedLibraryQuery = libraryQuery.trim().toLocaleLowerCase();
-  const filteredLibrary = library.filter((item) => !normalizedLibraryQuery || `${item.title} ${item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery));
+  const filteredLibrary = library.filter((row) => !normalizedLibraryQuery || `${row.item.title} ${row.item.release_year ?? ""}`.toLocaleLowerCase().includes(normalizedLibraryQuery));
   const catalogQuery = useQuery({
     queryKey: queryKeys.lists.pickerSearch(searchTerm, mediaType, preferences.search_sources),
     queryFn: ({ signal }): Promise<SearchResponse> => searchMedia(searchTerm, mediaType, signal),
@@ -73,15 +73,15 @@ export function AddListItemsDialog({
           {loadingLibrary ? <div className="listPickerScroll listPickerLoading"><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
             <div className="posterGrid listPickerScroll">
-              {filteredLibrary.map((item) => <MediaPickerItem
-                added={currentMediaIds.has(item.media_id)}
-                key={item.media_id}
+              {filteredLibrary.map(({ item }) => <MediaPickerItem
+                added={currentMediaIds.has(item.id)}
+                key={item.id}
                 meta={[item.release_year, getMediaTypeLabel(item.classification.effective)].filter(Boolean).join(" · ")}
-                pending={pendingKey === `media:${item.media_id}`}
+                pending={pendingKey === `media:${item.id}`}
                 disabled={!!pendingKey}
-                posterUrl={item.poster_url}
+                posterUrl={item.images.poster.url}
                 title={item.title}
-                onAdd={() => onAddLibrary(item.media_id)}
+                onAdd={() => onAddLibrary(item.id)}
               />)}
             </div>
           </>}

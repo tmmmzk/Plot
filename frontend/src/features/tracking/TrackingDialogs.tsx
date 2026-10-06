@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { additionSeed, addToLibrary, createPlaythrough, createSeasonTracking, deleteTracking, updateItemCategory, updateTracking } from "../../api/library";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { useToast } from "../../components/feedback/Toast";
-import type { LibraryClassification, LibrarySummary, MediaItem, RecordDateInput, TrackingChange, TrackingInput, TrackingRecord } from "../../types/library";
+import type { LibraryClassification, LibraryRecord, MediaItem, RecordDateInput, TrackingChange, TrackingInput, TrackingRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
@@ -284,7 +284,7 @@ export function AddTrackingDialog({
   preferences,
   result
 }: {
-  onAdded: (entry: LibrarySummary) => void;
+  onAdded: (entry: LibraryRecord) => void;
   onClose: () => void;
   preferences: UserPreferences;
   result: SearchResult;

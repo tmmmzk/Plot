@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
-import type { LibrarySummary } from "../types/library";
+import type { LibraryRecord } from "../types/library";
 
 export type SettingsTab = "account" | "general" | "notifications" | "users" | "providers" | "advanced" | "info";
 export type CalendarView = "grid" | "list";
@@ -69,7 +69,7 @@ function legacyCatalogPath(screen: Extract<Screen, { kind: "catalog" }>) {
 
 // A work's detail screen is named by its type and slug; a record ID only reaches it through old links.
 export function detailScreenForItem(
-  item: Pick<LibrarySummary, "media_type" | "slug">
+  item: Pick<LibraryRecord["item"], "media_type" | "slug">
 ): Extract<Screen, { kind: "detail" }> {
   return {
     kind: "detail",

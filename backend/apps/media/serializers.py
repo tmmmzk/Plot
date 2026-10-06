@@ -181,7 +181,7 @@ def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: boo
         "source": {
             "provider": media.primary_provider,
             "id": media.primary_provider_id,
-            "url": str(metadata.get("external_url") or ""),
+            "url": media.external_url,
             "supports_refresh": supports_details(media.primary_provider, media.primary_provider_id),
         },
         "classification": classification_payload(media, entry.library_category),
@@ -218,10 +218,11 @@ def _record_date(day, unknown: bool) -> dict[str, Any] | None:
     return {"date": day, "unknown": False} if day else None
 
 
-def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None) -> dict[str, Any]:
+def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | None = None, *, notes: bool = True) -> dict[str, Any]:
+    """One record; the library list reads records without their notes and leaves them out."""
     scope = tracking_scope_payload(entry, seasons)
     media = entry.media
-    return {
+    record = {
         "id": entry.id,
         "scope": {
             "kind": scope["kind"],
@@ -253,20 +254,20 @@ def tracking_record_payload(entry: TrackingEntry, seasons: dict[int, dict] | Non
             "started": _record_date(entry.started_on, entry.started_on_unknown),
             "finished": _record_date(entry.finished_on, entry.finished_on_unknown),
         },
-        "notes": entry.notes,
         "created_at": entry.created_at,
         "updated_at": entry.updated_at,
     }
+    return {**record, "notes": entry.notes} if notes else record
+
+
+def with_work(entries):
+    """Records with their work but not its stored provider metadata."""
+    return entries.select_related("media").defer("media__metadata")
 
 
 def work_entries(user, media_id: int) -> list[TrackingEntry]:
-    """A user's records of one work, with the work but not its stored provider metadata."""
-    return list(
-        TrackingEntry.objects.filter(user=user, media_id=media_id)
-        .select_related("media")
-        .defer("media__metadata")
-        .order_by("playthrough", "id")
-    )
+    """A user's records of one work."""
+    return list(with_work(TrackingEntry.objects.filter(user=user, media_id=media_id)).order_by("playthrough", "id"))
 
 
 def tracking_records_payload(entries: list[TrackingEntry]) -> list[dict[str, Any]]:
@@ -282,7 +283,7 @@ def tracking_change_payload(
         "media_id": media_id,
         "entry_id": entry_id,
         "trackings": tracking_records_payload(entries),
-        "library": _library_summary_rows(user, entries),
+        "library": _library_rows(user, entries),
         "synced_season_count": synced_season_count,
     }
 
@@ -290,11 +291,11 @@ def tracking_change_payload(
 def item_change_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET) -> dict[str, Any]:
     return {
         "item": item_payload(entry, artwork),
-        "library": library_summary_payloads(entry.user, media_id=entry.media_id),
+        "library": library_records_payload(entry.user, media_id=entry.media_id),
     }
 
 
-def library_summary_payload(
+def library_record_payload(
     entry: TrackingEntry,
     source_metadata: dict[str, Any] | None = None,
     artwork=_ARTWORK_UNSET,
@@ -302,73 +303,55 @@ def library_summary_payload(
     next_release: dict[str, Any] | None = None,
     seasons: dict[int, dict] | None = None,
 ) -> dict[str, Any]:
+    """A row of the library list: the record, without notes, and its work."""
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
-    artwork = _entry_artwork(entry, artwork)
-    poster_url, _, _ = _resolved_artwork(entry, metadata, artwork)
+    summary = item_summary(
+        provider=media.primary_provider,
+        provider_id=media.primary_provider_id,
+        url=media.external_url,
+        title=clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
+        original_title=media.original_title or None,
+        media_type=media.media_type,
+        release_year=media.release_year,
+        poster_url=_resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0],
+    )
     return {
-        "id": entry.id,
-        "media_id": entry.media_id,
-        "slug": media.slug,
-        "title": (
-            clean_localized_title(media.title, media.original_title)
-            if media.primary_provider == "tmdb"
-            else media.title
-        ),
-        "media_type": media.media_type,
-        "status": entry.status,
-        "progress": activity_value(entry.progress),
-        "total": entry.total,
-        "score": float(entry.score) if entry.score is not None else None,
-        "playthrough": entry.playthrough,
-        "tracking_scope": tracking_scope_payload(entry, seasons),
-        "started_on": entry.started_on,
-        "finished_on": entry.finished_on,
-        "started_on_unknown": entry.started_on_unknown,
-        "finished_on_unknown": entry.finished_on_unknown,
-        "created_at": entry.created_at,
-        "updated_at": entry.updated_at,
-        "release_year": media.release_year,
-        "poster_url": poster_url,
-        "provider": media.primary_provider,
-        "provider_id": media.primary_provider_id,
-        "parent_entry_id": entry.parent_entry_id,
-        "season_number": entry.season_number,
-        "season_title": entry.season_title,
-        "season_poster_url": season_image_url(media.id, entry.season_number, entry.season_poster_url),
-        "duration_minutes": first_int(metadata.get("duration_minutes")),
-        "release_status": metadata.get("release_status") or None,
-        "next_release": next_release,
-        "progress_unit": str(metadata.get("progress_unit") or "item"),
-        "classification": classification_payload(media, entry.library_category),
+        **tracking_record_payload(entry, seasons, notes=False),
+        "item": {
+            **summary,
+            "id": media.id,
+            "slug": media.slug,
+            "classification": classification_payload(media, entry.library_category),
+            "release_status": metadata.get("release_status") or None,
+            "duration_minutes": first_int(metadata.get("duration_minutes")),
+            "next_release": next_release,
+        },
     }
 
 
-def library_summary_payloads(user, *, media_id: int | None = None) -> list[dict[str, Any]]:
+def library_records_payload(user, *, media_id: int | None = None) -> list[dict[str, Any]]:
     """The user's library list, or the part of it for one work."""
     entries = TrackingEntry.objects.filter(user=user)
     if media_id is not None:
         entries = entries.filter(media_id=media_id)
-    entries = list(
-        entries
-        .select_related("media")
-        .defer("notes", "media__metadata")
-        .order_by("media__title", "playthrough", "id")
-    )
-    return _library_summary_rows(user, entries)
+    entries = list(with_work(entries).defer("notes").order_by("media__title", "playthrough", "id"))
+    return _library_rows(user, entries)
 
 
-def _library_summary_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
+def _library_rows(user, entries: list[TrackingEntry]) -> list[dict[str, Any]]:
     artworks = user_artwork_map(user.id, (entry.media_id for entry in entries))
     summaries = {entry.media_id: media_summary(entry.media) for entry in entries}
+    # The next episode belongs to the work; it is given while one of the work's series records waits for it.
     next_releases = next_release_payload_map(entries, summaries)
+    next_by_media = {entry.media_id: next_releases[entry.id] for entry in entries if entry.id in next_releases}
     seasons = season_scope_map(entries)
     return [
-        library_summary_payload(
+        library_record_payload(
             entry,
             summaries[entry.media_id],
             artworks.get(entry.media_id),
-            next_release=next_releases.get(entry.id),
+            next_release=next_by_media.get(entry.media_id),
             seasons=seasons,
         )
         for entry in entries

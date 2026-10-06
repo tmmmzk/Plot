@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice, OverflowText, Switch, TokenSelect } from "../../components/ui";
 import { mediaTypeLabels } from "../../lib/mediaDefinitions";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { NotificationChannel, NotificationMediaType, NotificationRule, NotificationRulePatch } from "../../types/notifications";
 import { createScheduleDraft, leadOptions, sameSchedule, scheduleDraftIsComplete, schedulePatch, type ScheduleDraft } from "./notificationSchedule";
 
@@ -16,7 +16,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
   channel: NotificationChannel;
   deleteError: Error | null;
   deletePending: boolean;
-  mediaOptions: LibrarySummary[];
+  mediaOptions: LibraryRecord[];
   onClose: () => void;
   onDelete: () => void;
   onSave: (rulePatch: NotificationRulePatch) => void;
@@ -65,7 +65,7 @@ export function NotificationScheduleDialog({ channel, deleteError, deletePending
 
 function ScheduleFields({ draft, mediaOptions, setDraft }: {
   draft: ScheduleDraft;
-  mediaOptions: LibrarySummary[];
+  mediaOptions: LibraryRecord[];
   setDraft: (update: (current: ScheduleDraft) => ScheduleDraft) => void;
 }) {
   return <div className="notificationScheduleFields">
@@ -84,9 +84,9 @@ function ScheduleFields({ draft, mediaOptions, setDraft }: {
         className="notificationExceptionBody"
         emptyLabel="더 추가할 작품이 없습니다"
         missingLabel={(mediaId) => `작품 ${mediaId}`}
-        options={mediaOptions.map((item) => ({
+        options={mediaOptions.map(({ item }) => ({
           label: item.title,
-          value: item.media_id,
+          value: item.id,
           detail: mediaTypeLabels[item.media_type as NotificationMediaType]
         }))}
         placeholder="알림을 받지 않을 작품 추가…"

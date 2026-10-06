@@ -32,7 +32,7 @@ export interface components {
             entry_id: number | null;
             item: components["schemas"]["MediaItemOut"];
             /** Library */
-            library: components["schemas"]["LibrarySummaryOut"][];
+            library: components["schemas"]["LibraryRecordOut"][];
             /** Media Id */
             media_id: number;
             /**
@@ -279,7 +279,7 @@ export interface components {
             /** Entry Id */
             entry_id: number | null;
             /** Library */
-            library: components["schemas"]["LibrarySummaryOut"][];
+            library: components["schemas"]["LibraryRecordOut"][];
             /** Media Id */
             media_id: number;
             /** Season Number */
@@ -344,7 +344,7 @@ export interface components {
         ItemChangeOut: {
             item: components["schemas"]["MediaItemOut"];
             /** Library */
-            library: components["schemas"]["LibrarySummaryOut"][];
+            library: components["schemas"]["LibraryRecordOut"][];
         };
         /** ItemImagesOut */
         ItemImagesOut: {
@@ -384,67 +384,52 @@ export interface components {
             /** Override */
             override: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
         };
-        /** LibrarySummaryOut */
-        LibrarySummaryOut: {
+        /**
+         * LibraryItemOut
+         * @description The work a library row belongs to, with what the library screens sort and filter by.
+         */
+        LibraryItemOut: {
             classification: components["schemas"]["LibraryClassificationOut"];
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /** Id */
+            id: number;
+            images: components["schemas"]["SummaryImagesOut"];
+            /** Media Type */
+            media_type: string;
+            next_release: components["schemas"]["NextReleaseOut"] | null;
+            /** Original Title */
+            original_title: string | null;
+            /** Release Status */
+            release_status: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
+            /** Release Year */
+            release_year: number | null;
+            /** Slug */
+            slug: string;
+            source: components["schemas"]["SourceOut"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * LibraryRecordOut
+         * @description A row of the library list: a record without its notes, and its work.
+         */
+        LibraryRecordOut: {
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Duration Minutes */
-            duration_minutes: number | null;
-            /** Finished On */
-            finished_on: string | null;
-            /** Finished On Unknown */
-            finished_on_unknown: boolean;
+            dates: components["schemas"]["RecordDatesOut"];
             /** Id */
             id: number;
-            /** Media Id */
-            media_id: number;
-            /** Media Type */
-            media_type: string;
-            next_release?: components["schemas"]["NextReleaseOut"] | null;
-            /** Parent Entry Id */
-            parent_entry_id: number | null;
-            /** Playthrough */
-            playthrough: number;
-            /** Poster Url */
-            poster_url: string;
-            /** Progress */
-            progress: number;
-            /** Progress Unit */
-            progress_unit: string;
-            /** Provider */
-            provider: string;
-            /** Provider Id */
-            provider_id: string;
-            /** Release Status */
-            release_status: ("ongoing" | "finished" | "upcoming" | "cancelled" | "hiatus") | null;
-            /** Release Year */
-            release_year: number | null;
+            item: components["schemas"]["LibraryItemOut"];
+            progress: components["schemas"]["RecordProgressOut"];
+            scope: components["schemas"]["TrackingScopeOut"];
             /** Score */
             score: number | null;
-            /** Season Number */
-            season_number: number | null;
-            /** Season Poster Url */
-            season_poster_url: string;
-            /** Season Title */
-            season_title: string;
-            /** Slug */
-            slug: string;
-            /** Started On */
-            started_on: string | null;
-            /** Started On Unknown */
-            started_on_unknown: boolean;
             /** Status */
             status: string;
-            /** Title */
-            title: string;
-            /** Total */
-            total: number | null;
-            /** Tracking Scope */
-            tracking_scope: components["schemas"]["WorkTrackingScopeOut"] | components["schemas"]["SeasonTrackingScopeOut"];
             /**
              * Updated At
              * Format: date-time
@@ -915,20 +900,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** SeasonTrackingScopeOut */
-        SeasonTrackingScopeOut: {
-            /** Entry Id */
-            entry_id: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "season" | "season_summary";
-            /** Playthrough */
-            playthrough: number;
-            /** Season Number */
-            season_number: number;
-        };
         /** SeedImagesIn */
         SeedImagesIn: {
             /**
@@ -1089,7 +1060,7 @@ export interface components {
             /** Entry Id */
             entry_id: number | null;
             /** Library */
-            library: components["schemas"]["LibrarySummaryOut"][];
+            library: components["schemas"]["LibraryRecordOut"][];
             /** Media Id */
             media_id: number;
             /**
@@ -1170,14 +1141,6 @@ export interface components {
             /** Season Number */
             season_number: number | null;
             summary: components["schemas"]["RecordSummaryOut"] | null;
-        };
-        /** WorkTrackingScopeOut */
-        WorkTrackingScopeOut: {
-            /**
-             * Kind
-             * @constant
-             */
-            kind: "work";
         };
     };
     responses: never;

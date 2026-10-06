@@ -122,3 +122,28 @@ class StructureShapeTests(TestCase):
             # Saved again in this shape, it is read as stored.
             self.assertEqual(get_or_refresh_structure(media)["related"], fresh["related"])
         fetch.assert_called_once()
+
+
+class LibraryRecordShapeTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="library-row-user", password="test-password")
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_a_library_row_is_the_record_without_notes_and_its_work(self):
+        media = MediaItem.objects.create(
+            media_type="movie", title="기록한 영화", slug="recorded", release_year=2021, primary_provider="tmdb", primary_provider_id="3",
+            metadata={"external_url": "https://www.themoviedb.org/movie/3"},
+        )
+        # The provider page is kept beside the metadata it comes from, so the list need not read the JSON.
+        self.assertEqual(media.external_url, "https://www.themoviedb.org/movie/3")
+        TrackingEntry.objects.create(user=self.user, media=media, status="in_progress", progress=4, notes="메모")
+
+        # The records request fills in an empty total first, so the list is read after it.
+        record = self.client.get(f"/api/media/items/{media.id}/trackings").json()[0]
+        row = self.client.get("/api/media/library").json()[0]
+
+        self.assertEqual({key: value for key, value in record.items() if key != "notes"}, {key: value for key, value in row.items() if key != "item"})
+        self.assertTrue(SUMMARY_KEYS <= row["item"].keys())
+        self.assertEqual((row["item"]["id"], row["item"]["slug"]), (media.id, "recorded"))
+        self.assertEqual(row["item"]["source"], {"provider": "tmdb", "id": "3", "url": "https://www.themoviedb.org/movie/3"})

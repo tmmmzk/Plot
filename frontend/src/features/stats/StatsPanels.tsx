@@ -4,23 +4,23 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { OverflowText } from "../../components/ui";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
 export type StatsSummaryCardsProps = {
-  library: LibrarySummary[];
+  library: LibraryRecord[];
   locale: UserPreferences["locale"];
   recordedMinutes: number;
 };
 
 export type ScoreRankingPanelProps = {
-  entries: LibrarySummary[];
+  entries: LibraryRecord[];
 };
 
 type RankedLibraryItem = {
-  item: LibrarySummary;
+  item: LibraryRecord;
   rank: number;
   showRank: boolean;
 };
@@ -55,12 +55,12 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
     () => scoredItems
-      .filter((item) => mediaType === ALL_MEDIA_TYPES || item.classification.effective === mediaType)
+      .filter((row) => mediaType === ALL_MEDIA_TYPES || row.item.classification.effective === mediaType)
       .sort((left, right) => {
         const scoreDifference = (right.score ?? 0) - (left.score ?? 0);
         if (scoreDifference) return scoreDifference;
         const dateDifference = timestamp(right.updated_at) - timestamp(left.updated_at);
-        return dateDifference || left.title.localeCompare(right.title, "ko");
+        return dateDifference || left.item.title.localeCompare(right.item.title, "ko");
       }),
     [mediaType, scoredItems]
   );
@@ -130,9 +130,9 @@ function SummaryCard({ label, secondaryValue, unit, value }: { label: string; se
   );
 }
 
-function Poster({ item }: { item: LibrarySummary }) {
-  return item.poster_url ? (
-    <img alt="" className="statsPanelsPoster" loading="lazy" src={item.poster_url} />
+function Poster({ item: { item } }: { item: LibraryRecord }) {
+  return item.images.poster.url ? (
+    <img alt="" className="statsPanelsPoster" loading="lazy" src={item.images.poster.url} />
   ) : (
     <span aria-hidden="true" className="statsPanelsPoster statsPanelsPosterFallback">
       {getMediaTypeLabel(item.classification.effective).slice(0, 2)}
@@ -152,9 +152,9 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
               <OverflowText as="strong" tooltip={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</OverflowText>
-              {item.playthrough > 1 && <span className="posterSeasonBadge">{item.playthrough}회차</span>}
+              {item.scope.playthrough > 1 && <span className="posterSeasonBadge">{item.scope.playthrough}회차</span>}
             </div>
-            <span>{getMediaTypeLabel(item.classification.effective)}</span>
+            <span>{getMediaTypeLabel(item.item.classification.effective)}</span>
           </div>
           <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
             {item.score?.toFixed(1)}
@@ -165,7 +165,7 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
   );
 }
 
-function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
+function addRanks(items: LibraryRecord[]): RankedLibraryItem[] {
   let rank = 0;
   let previousScore: number | null = null;
   return items.map((item, index) => {
@@ -176,14 +176,14 @@ function addRanks(items: LibrarySummary[]): RankedLibraryItem[] {
   });
 }
 
-function formatTrackingTitle(item: LibrarySummary) {
-  const season = item.media_type === "tv" ? item.season_number : null;
-  return season === null ? item.title : `${item.title} 시즌 ${season}`;
+function formatTrackingTitle(row: LibraryRecord) {
+  const season = row.item.media_type === "tv" ? row.scope.season_number : null;
+  return season === null ? row.item.title : `${row.item.title} 시즌 ${season}`;
 }
 
-function collectMediaTypes(items: LibrarySummary[]) {
+function collectMediaTypes(items: LibraryRecord[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
-  const available: string[] = [...new Set(items.map((item) => item.classification.effective).filter(Boolean))];
+  const available: string[] = [...new Set(items.map((row) => row.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);

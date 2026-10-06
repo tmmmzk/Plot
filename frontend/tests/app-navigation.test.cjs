@@ -15,21 +15,29 @@ const { appRedirect, detailTarget, findDetailEntry } = loadSource('src/app/appNa
 const { findCatalogEntry } = selectors;
 const plain = value => JSON.parse(JSON.stringify(value));
 
+// A library row for a scenario: the record's scope and the work it belongs to.
 function entry(overrides) {
+  const mediaType = overrides.media_type ?? 'movie';
   return {
     id: overrides.id,
-    media_id: overrides.media_id ?? overrides.id,
-    slug: overrides.slug ?? `entry-${overrides.id}`,
-    title: overrides.title ?? `Entry ${overrides.id}`,
-    media_type: overrides.media_type ?? 'movie',
-    classification: overrides.classification ?? { automatic: overrides.media_type ?? 'movie', override: null, effective: overrides.media_type ?? 'movie' },
-    tracking_scope: overrides.tracking_scope ?? { kind: 'work' },
-    provider: overrides.provider ?? 'tmdb',
-    provider_id: overrides.provider_id ?? String(overrides.id),
-    season_number: overrides.season_number ?? null,
-    parent_entry_id: overrides.parent_entry_id ?? null,
-    playthrough: overrides.playthrough ?? 1,
-    updated_at: overrides.updated_at ?? '2026-01-01T00:00:00Z'
+    status: overrides.status ?? 'planned',
+    scope: {
+      kind: overrides.season_number == null ? 'work' : 'season',
+      playthrough: overrides.playthrough ?? 1,
+      season_number: overrides.season_number ?? null,
+      parent_id: overrides.parent_entry_id ?? null,
+      season: null,
+      summary: null,
+    },
+    updated_at: overrides.updated_at ?? '2026-01-01T00:00:00Z',
+    item: {
+      id: overrides.media_id ?? overrides.id,
+      slug: overrides.slug ?? `entry-${overrides.media_id ?? overrides.id}`,
+      title: overrides.title ?? `Entry ${overrides.id}`,
+      media_type: mediaType,
+      classification: overrides.classification ?? { automatic: mediaType, override: null, effective: mediaType },
+      source: { provider: overrides.provider ?? 'tmdb', id: overrides.provider_id ?? String(overrides.id), url: '' },
+    },
   };
 }
 
@@ -59,7 +67,7 @@ test('TV를 애니로 지정해도 시즌은 TV 식별을 유지하고 통계에
   assert.equal(model.counts.anime, 1);
   assert.equal(model.counts.tv, 0);
   assert.deepEqual(model.statsEntries.map(({ id }) => id), [11]);
-  assert.equal(model.statsEntries[0].media_type, 'tv');
+  assert.equal(model.statsEntries[0].item.media_type, 'tv');
   assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
     kind: 'detail', mediaType: 'tv', slug: 'entry-10', season: '0'
   });
@@ -67,7 +75,7 @@ test('TV를 애니로 지정해도 시즌은 TV 식별을 유지하고 통계에
 
 test('detail and catalog navigation use the same library identity rules', () => {
   const parent = entry({ id: 10, media_type: 'tv', slug: 'series' });
-  const season = entry({ id: 11, media_type: 'tv', media_id: 10, slug: 'season-1', season_number: 1, parent_entry_id: 10 });
+  const season = entry({ id: 11, media_type: 'tv', media_id: 10, slug: 'series', season_number: 1, parent_entry_id: 10 });
   const model = buildAppLibraryModel([parent, season]);
 
   assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
@@ -125,7 +133,7 @@ test('legacy detail and catalog URLs normalize without changing canonical links'
 
 test('a direct season entry URL redirects to its parent and selected season', () => {
   const parent = entry({ id: 10, media_type: 'tv', slug: 'series' });
-  const season = entry({ id: 11, media_type: 'tv', media_id: 10, season_number: 0, parent_entry_id: 10 });
+  const season = entry({ id: 11, media_type: 'tv', media_id: 10, slug: 'series', season_number: 0, parent_entry_id: 10 });
   const entriesById = new Map([[parent.id, parent], [season.id, season]]);
 
   assert.deepEqual(plain(appRedirect({

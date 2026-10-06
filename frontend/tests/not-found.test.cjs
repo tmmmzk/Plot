@@ -4,8 +4,10 @@ const { loadSource } = require('./load-source.cjs');
 const { queryKeys } = loadSource('src/lib/queryKeys.ts');
 
 const libraryItem = (id, score = null) => ({
-  id, score, title: `Library ${id}`, poster_url: `/images/media/${id}/poster/revision`,
-  provider: 'tmdb', provider_id: String(id), media_type: 'movie',
+  id, score, item: {
+    title: `Library ${id}`, media_type: 'movie', source: { provider: 'tmdb', id: String(id), url: '' },
+    images: { poster: { url: `/images/media/${id}/poster/revision` } },
+  },
 });
 const authItem = (id, media_type = 'movie') => ({
   tmdb_id: id, media_type, title: `Catalog ${id}`, year: 2025, image_url: `/images/auth-posters/${media_type}-${id}`,
@@ -114,7 +116,8 @@ test('404 uses a remaining library poster before requesting catalog replacements
 test('404 refreshes tooltip and accessible label when only the title changes', () => {
   const app = harness();
   app.render([libraryItem(1)]);
-  const view = app.render([{ ...libraryItem(1), title: 'Updated title' }]);
+  const row = libraryItem(1);
+  const view = app.render([{ ...row, item: { ...row.item, title: 'Updated title' } }]);
   assert.equal(view.buttons[0].props.title, 'Updated title');
   assert.equal(view.buttons[0].props['aria-label'], 'Updated title 상세 보기');
 });

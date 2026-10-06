@@ -176,7 +176,7 @@ class ImageDeliveryTests(TestCase):
         response = self.client.get("/api/media/library")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()[0]["poster_url"], "")
+        self.assertEqual(response.json()[0]["item"]["images"]["poster"]["url"], "")
 
     @patch("apps.media.image_storage._download_remote_image")
     def test_library_image_is_persisted_and_scoped_to_its_user(self, download):
@@ -190,7 +190,7 @@ class ImageDeliveryTests(TestCase):
         )
         TrackingEntry.objects.create(user=self.user, media=media)
         library_payload = self.client.get("/api/media/library").json()[0]
-        path = library_payload["poster_url"]
+        path = library_payload["item"]["images"]["poster"]["url"]
 
         response = self.client.get(path)
         content = b"".join(response.streaming_content)
@@ -250,13 +250,13 @@ class ImageDeliveryTests(TestCase):
             poster_url="https://images.example.com/posters/first.jpg",
         )
         TrackingEntry.objects.create(user=self.user, media=media)
-        first_path = self.client.get("/api/media/library").json()[0]["poster_url"]
+        first_path = self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"]
         first = self.client.get(first_path)
         self.assertEqual(b"".join(first.streaming_content), b"first-poster")
 
         media.poster_url = "https://images.example.com/posters/replacement.jpg"
         media.save(update_fields=["poster_url", "updated_at"])
-        replacement_path = self.client.get("/api/media/library").json()[0]["poster_url"]
+        replacement_path = self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"]
         download.side_effect = ImageFetchError("upstream unavailable")
 
         replacement = self.client.get(replacement_path)
@@ -633,11 +633,11 @@ class ImageApiPayloadTests(TestCase):
         self.assertNotIn("/custom/", payload["images"]["poster"]["default_url"])
         self.assertNotIn("/custom/", payload["images"]["backdrop"]["default_url"])
         self.assertEqual(
-            self.client.get("/api/media/library").json()[0]["poster_url"],
+            self.client.get("/api/media/library").json()[0]["item"]["images"]["poster"]["url"],
             payload["images"]["poster"]["url"],
         )
         self.assertEqual(
-            self.client.get("/api/bootstrap").json()["library"][0]["poster_url"],
+            self.client.get("/api/bootstrap").json()["library"][0]["item"]["images"]["poster"]["url"],
             payload["images"]["poster"]["url"],
         )
 

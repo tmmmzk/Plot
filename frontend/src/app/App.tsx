@@ -8,7 +8,7 @@ import { findCatalogEntry } from "../lib/librarySelectors";
 import { mediaTypes } from "../lib/mediaDefinitions";
 import { useTheme } from "../lib/theme";
 import type { AppBootstrap } from "../types/bootstrap";
-import type { LibrarySummary } from "../types/library";
+import type { LibraryRecord } from "../types/library";
 import type { MediaType, SearchResult } from "../types/media";
 import { appRedirect, detailTarget, findDetailEntry } from "./appNavigation";
 import { AppScreens } from "./AppScreens";
@@ -67,7 +67,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
 
   useTheme(preferences.theme ?? "system");
 
-  const openDetail = useCallback((entryId: number, entry?: LibrarySummary) => {
+  const openDetail = useCallback((entryId: number, entry?: LibraryRecord) => {
     navigate(detailTarget(entryId, entry, libraryModel.entriesById));
   }, [libraryModel.entriesById, navigate]);
   const openCatalog = useCallback((result: SearchResult) => {
@@ -92,7 +92,7 @@ function AuthenticatedApp({ initialData }: { initialData: AppBootstrap }) {
   }
 
   const detailMediaType = screen.kind === "detail"
-    ? detailEntry?.classification.effective || screen.mediaType
+    ? detailEntry?.item.classification.effective || screen.mediaType
     : screen.kind === "catalog"
       ? screen.result.context_category || screen.result.classification?.automatic || screen.result.media_type
       : "";

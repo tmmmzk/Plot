@@ -8,14 +8,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adjustTrackingProgress } from "../../api/library";
 import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import {
+  getNextRelease,
   getPosterDate,
   getPosterSummaryText,
   getProgressPercent,
-  getProgressUnit
+  getRowProgressUnit
 } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
 import { DragScrollRail } from "../scroll/DragScrollRail";
-import type { LibrarySummary } from "../../types/library";
+import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
@@ -36,7 +37,7 @@ export function PosterShelf({
   trackingNumbers
 }: {
   title: string;
-  items: LibrarySummary[];
+  items: LibraryRecord[];
   loading: boolean;
   emptyLabel: string;
   layout?: "grid" | "rail";
@@ -89,7 +90,7 @@ export function PosterGrid({
   showStatusSummary = true,
   trackingNumbers
 }: {
-  items: LibrarySummary[];
+  items: LibraryRecord[];
   onOpenDetail: (entryId: number) => void;
   preferences: UserPreferences;
   showDateMetadata?: boolean;
@@ -150,7 +151,7 @@ export function PosterCard({
   showStatusSummary,
   trackingNumber
 }: {
-  item: LibrarySummary;
+  item: LibraryRecord;
   onOpen: () => void;
   preferences: UserPreferences;
   quickProgress: boolean;
@@ -169,17 +170,19 @@ export function PosterCard({
   });
   const showQuickProgress = quickProgress && item.status === "in_progress";
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: !showQuickProgress, includeStatus: showStatusSummary });
-  const nextReleaseSchedule = showNextRelease && item.next_release
-    ? formatNextRelease(item.next_release, preferences)
+  const nextRelease = getNextRelease(item);
+  const nextReleaseSchedule = showNextRelease && nextRelease
+    ? formatNextRelease(nextRelease, preferences)
     : null;
-  const nextReleaseTime = item.next_release ? nextReleaseWhen(item.next_release) : undefined;
-  const nextReleaseText = showNextRelease && item.next_release
-    ? `에피소드 ${item.next_release.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
+  const nextReleaseTime = nextRelease ? nextReleaseWhen(nextRelease) : undefined;
+  const nextReleaseText = showNextRelease && nextRelease
+    ? `에피소드 ${nextRelease.episode_number}${nextReleaseSchedule ? ` · ${nextReleaseSchedule.relative}` : ""}`
     : "";
+  const { title } = item.item;
   return (
     <article className="posterCardSlot">
-      <PosterButton title={item.title} posterUrl={item.poster_url} placeholder={getMediaTypeLabel(item.classification.effective).slice(0, 2)} onOpen={onOpen}
-        label={`${item.title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
+      <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
+        label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
             <span className="posterStatusMetadata posterNextRelease">
@@ -207,16 +210,16 @@ export function PosterCard({
       </PosterButton>
       {(showQuickProgress || summaryText) && (
         <div
-          aria-label={showQuickProgress ? `${item.title} 진행량 빠른 변경` : undefined}
+          aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
           className={`posterMetaRow${showQuickProgress ? " hasQuickProgress" : ""}`}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === -1 || undefined}
-              aria-label={`${item.title} 진행량 1 감소`}
+              aria-label={`${title} 진행량 1 감소`}
               className="posterQuickProgress"
-              disabled={progressMutation.isPending || item.progress <= 0}
+              disabled={progressMutation.isPending || item.progress.value <= 0}
               onClick={() => progressMutation.mutate(-1)}
               type="button"
             >
@@ -233,9 +236,9 @@ export function PosterCard({
           {showQuickProgress && (
             <button
               aria-busy={progressMutation.isPending && progressMutation.variables === 1 || undefined}
-              aria-label={`${item.title} 진행량 1 증가`}
+              aria-label={`${title} 진행량 1 증가`}
               className="posterQuickProgress"
-              disabled={progressMutation.isPending || (item.total !== null && item.progress >= item.total)}
+              disabled={progressMutation.isPending || (item.progress.total !== null && item.progress.value >= item.progress.total)}
               onClick={() => progressMutation.mutate(1)}
               type="button"
             >
@@ -258,7 +261,7 @@ export function PosterCardTitle({ badge, title }: { badge?: string; title: strin
   );
 }
 
-export function PosterTrackingSummary({ item, showStatus = true, trackingNumber }: { item: LibrarySummary; showStatus?: boolean; trackingNumber?: number }) {
+export function PosterTrackingSummary({ item, showStatus = true, trackingNumber }: { item: LibraryRecord; showStatus?: boolean; trackingNumber?: number }) {
   const summaryText = getPosterSummaryText(item, trackingNumber, { includeScore: false, includeStatus: showStatus });
   return (
     <>
@@ -268,20 +271,20 @@ export function PosterTrackingSummary({ item, showStatus = true, trackingNumber 
   );
 }
 
-export function PosterProgressValue({ item }: { item: LibrarySummary }) {
+export function PosterProgressValue({ item }: { item: LibraryRecord }) {
   return (
     <span className="posterProgressValue">
-      <span>{getProgressUnit(item)}</span>
+      <span>{getRowProgressUnit(item)}</span>
       <NumberFlow
-        format={{ maximumFractionDigits: item.media_type === "game" ? 1 : 0, useGrouping: false }}
+        format={{ maximumFractionDigits: item.item.media_type === "game" ? 1 : 0, useGrouping: false }}
         isolate
         opacityTiming={numberFlowOpacityTiming}
         spinTiming={numberFlowTransformTiming}
         transformTiming={numberFlowTransformTiming}
-        value={item.progress}
+        value={item.progress.value}
         willChange
       />
-      {item.total !== null && (
+      {item.progress.total !== null && (
         <>
           <span>/</span>
           <NumberFlow
@@ -289,7 +292,7 @@ export function PosterProgressValue({ item }: { item: LibrarySummary }) {
             opacityTiming={numberFlowOpacityTiming}
             spinTiming={numberFlowTransformTiming}
             transformTiming={numberFlowTransformTiming}
-            value={item.total}
+            value={item.progress.total}
           />
         </>
       )}
