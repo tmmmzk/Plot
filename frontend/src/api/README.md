@@ -72,6 +72,11 @@ season and its poster). The timeline gives each work once in `items` and its act
 (`GET /release-events`) carry their work as `item` (summary, `id`, `slug`) and the provider whose schedule
 gave them as `provider`. Screens open a work from these by its type and slug, and a season record's season.
 
+Dates that may be partial (publication, season and episode dates, birthdays) are `PartialDate`:
+`{value, precision}`, with `month_day` (`--MM-DD`) for a birthday without its year. Character and person
+details give birth and death dates this way; a person has no `age`, since it depends on the day it is read,
+and a character's `age` is the provider's own wording.
+
 No response carries a display subtitle. The line under a title comes from the fields it used to repeat
 (`getMediaByline`): a film or series' `original_title`, a game's `preview.platforms`, a book's
 `preview.creators`. Related works give an IGDB edition's name as `version_title`;
