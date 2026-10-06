@@ -379,16 +379,20 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_AR
     media = event.media
     artwork = _entry_artwork(entry, artwork)
     poster_url, _, _ = _resolved_artwork(entry, media_summary(media), artwork)
+    summary = item_summary(
+        provider=media.primary_provider,
+        provider_id=media.primary_provider_id,
+        url=media.external_url,
+        title=media.title,
+        original_title=media.original_title or None,
+        media_type=media.media_type,
+        release_year=media.release_year,
+        poster_url=poster_url,
+    )
     return {
         "id": event.id,
-        "entry_id": entry.id,
-        "media_id": media.id,
-        "slug": media.slug,
-        "title": media.title,
-        "media_type": media.media_type,
-        "status": entry.status,
-        "poster_url": poster_url,
-        "source": event.source,
+        "item": {**summary, "id": media.id, "slug": media.slug},
+        "provider": event.source,
         "kind": event.kind,
         "season_number": event.season_number,
         "episode_number": event.episode_number,

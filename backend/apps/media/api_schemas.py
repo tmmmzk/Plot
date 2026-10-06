@@ -465,14 +465,9 @@ class LinkedItemOut(ItemSummaryOut):
 
 class ReleaseEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    slug: str
-    title: str
-    media_type: str
-    status: str
-    poster_url: str
-    source: str
+    item: LinkedItemOut
+    # The provider whose schedule gave the event, which need not be the work's own.
+    provider: str
     kind: str
     season_number: int | None
     episode_number: int | None

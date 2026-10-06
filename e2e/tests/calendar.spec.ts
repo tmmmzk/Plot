@@ -21,7 +21,7 @@ function addDays(from: string, days: number) {
 async function nextEpisodeDay(api: PlotApi) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const events = await api.releaseEvents(addDays(today, -7), addDays(today, 14));
-  const episode = events.find((event) => event.title === works.airing && event.episode_number === 12);
+  const episode = events.find((event) => event.item.title === works.airing && event.episode_number === 12);
   if (!episode?.release_date) throw new Error("Episode 12 is not within a week of today; reseed the stack");
   return episode.release_date;
 }

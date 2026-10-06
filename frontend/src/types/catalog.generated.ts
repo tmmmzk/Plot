@@ -486,6 +486,26 @@ export interface components {
             updated_at: string;
         };
         /**
+         * LinkedItemOut
+         * @description A library work: its summary and the ID and slug its screen is found by.
+         */
+        LinkedItemOut: {
+            /** Id */
+            id: number;
+            images: components["schemas"]["SummaryImagesOut"];
+            /** Media Type */
+            media_type: string;
+            /** Original Title */
+            original_title: string | null;
+            /** Release Year */
+            release_year: number | null;
+            /** Slug */
+            slug: string;
+            source: components["schemas"]["SourceOut"];
+            /** Title */
+            title: string;
+        };
+        /**
          * MediaItemOut
          * @description A work in the user's library: its facts and what the user set for it, but no records.
          */
@@ -882,6 +902,31 @@ export interface components {
             title: string;
             /** Version Title */
             version_title?: string | null;
+        };
+        /** ReleaseEventOut */
+        ReleaseEventOut: {
+            /**
+             * Airs At
+             * Format: date-time
+             */
+            airs_at: string;
+            /** Episode Number */
+            episode_number: number | null;
+            /** Id */
+            id: number;
+            item: components["schemas"]["LinkedItemOut"];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Precision */
+            precision: string;
+            /** Provider */
+            provider: string;
+            /** Release Date */
+            release_date?: string | null;
+            /** Season Number */
+            season_number: number | null;
         };
         /**
          * ReleaseStatus

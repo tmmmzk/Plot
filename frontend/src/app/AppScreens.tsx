@@ -165,7 +165,7 @@ export function AppScreens({
           preferences={preferences}
           view={screen.view}
           onChange={(month, view) => navigate({ kind: "calendar", month, view })}
-          onOpenDetail={onOpenDetail}
+          onOpenWork={(work) => navigate(detailScreenForItem(work))}
         />
       )}
       {screen.kind === "lists" && (

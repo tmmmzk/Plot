@@ -622,14 +622,17 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        response = self.client.get("/api/media/calendar?start=2026-07-01&end=2026-08-01")
+        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertFalse(payload["stale"])
         self.assertEqual(payload["eligible_media_count"], 1)
         self.assertEqual(payload["events"][0]["id"], event.id)
-        self.assertEqual(payload["events"][0]["entry_id"], self.entry.id)
+        # The event names its work by summary, and the provider whose schedule gave it.
+        self.assertEqual((payload["events"][0]["item"]["id"], payload["events"][0]["item"]["slug"]), (self.media.id, self.media.slug))
+        self.assertEqual(payload["events"][0]["provider"], "anilist")
+        self.assertNotIn("entry_id", payload["events"][0])
         self.assertEqual(payload["events"][0]["kind"], "episode")
         self.assertEqual(payload["events"][0]["episode_number"], 11)
 
@@ -655,17 +658,17 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        response = self.client.get("/api/media/calendar?start=2026-07-01&end=2026-08-01")
+        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        events = [item for item in payload["events"] if item["media_id"] == self.media.id]
+        events = [item for item in payload["events"] if item["item"]["id"] == self.media.id]
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["id"], latest_event.id)
         self.assertNotEqual(events[0]["id"], old_event.id)
 
     @patch("apps.media.releases.refresh_release_events_for_user")
-    def test_calendar_refresh_api_returns_sync_summary(self, refresh):
+    def test_release_schedules_refresh_returns_sync_summary(self, refresh):
         refreshed_at = timezone.now()
         refresh.return_value = ReleaseSyncResult(
             media_count=1,
@@ -675,7 +678,7 @@ class ReleaseCalendarTests(TestCase):
         )
         self.client.force_login(self.user)
 
-        response = self.client.post("/api/media/calendar/refresh")
+        response = self.client.post("/api/media/release-schedules/refresh")
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -699,7 +702,7 @@ class ReleaseCalendarTests(TestCase):
                 response = self.client.get("/api/media/release-events", {"start": start, "end": end})
                 self.assertEqual(response.status_code, 400)
 
-    def test_release_events_matches_calendar_and_excludes_untracked_media(self):
+    def test_release_events_exclude_untracked_media(self):
         event = ReleaseEvent.objects.create(
             media=self.media, source="anilist", source_event_id="shared-feed",
             episode_number=1, airs_at=datetime(2026, 7, 22, 12, 30, tzinfo=UTC),
@@ -719,9 +722,9 @@ class ReleaseCalendarTests(TestCase):
         self.client.force_login(self.user)
         params = {"start": "2026-07-01", "end": "2026-08-01"}
         response = self.client.get("/api/media/release-events", params)
-        legacy = self.client.get("/api/media/calendar", params)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), legacy.json())
+        # The old alias of this feed is gone with its old shape.
+        self.assertEqual(self.client.get("/api/media/calendar", params).status_code, 404)
         self.assertEqual([row["id"] for row in response.json()["events"]], [event.id])
 
     @patch("apps.media.releases.refresh_release_events_for_user")
@@ -1020,7 +1023,7 @@ class ScheduleRefreshLimitTests(TestCase):
             media=anime, source="anilist", refreshed_at=None, failures=1, retry_at=timezone.now() + timedelta(minutes=5),
         )
         self.client.force_login(self.user)
-        response = self.client.get("/api/media/calendar?start=2026-07-01&end=2026-08-01")
+        response = self.client.get("/api/media/release-events?start=2026-07-01&end=2026-08-01")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["stale"])
         self.assertIsNone(response.json()["refreshed_at"])

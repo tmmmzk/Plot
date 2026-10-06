@@ -22,7 +22,7 @@ type RecordDate = { date: string | null; unknown: boolean };
 
 /** A calendar event as the release-events feed returns it; only date-only ones carry `release_date`. */
 export type ReleaseEvent = {
-  title: string;
+  item: { title: string };
   episode_number: number | null;
   precision: "date" | "datetime";
   release_date: string | null;

@@ -1676,6 +1676,67 @@
         "title": "LibraryRecordOut",
         "type": "object"
       },
+      "LinkedItemOut": {
+        "description": "A library work: its summary and the ID and slug its screen is found by.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug"
+        ],
+        "title": "LinkedItemOut",
+        "type": "object"
+      },
       "MediaItemOut": {
         "description": "A work in the user's library: its facts and what the user set for it, but no records.",
         "properties": {
@@ -3128,6 +3189,85 @@
           "relation"
         ],
         "title": "RelatedMediaOut",
+        "type": "object"
+      },
+      "ReleaseEventOut": {
+        "properties": {
+          "airs_at": {
+            "format": "date-time",
+            "title": "Airs At",
+            "type": "string"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item": {
+            "$ref": "#/components/schemas/LinkedItemOut"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "id",
+          "item",
+          "provider",
+          "kind",
+          "season_number",
+          "episode_number",
+          "label",
+          "precision",
+          "airs_at"
+        ],
+        "title": "ReleaseEventOut",
         "type": "object"
       },
       "ReleaseStatus": {
