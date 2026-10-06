@@ -1,5 +1,5 @@
 import { faBook, faBookOpen, faBookmark, faCheck, faCircleQuestion, faFilm, faGamepad, faHouse, faPause, faPlay, faTv, faWandMagicSparkles, faXmark } from "@fortawesome/free-solid-svg-icons";
-import type { Catalog, CatalogContributors, DiscoverMediaType, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
+import type { Catalog, CatalogContributors, CatalogPreview, DiscoverMediaType, ItemSummary, MediaType, ProgressUnit, RelationCode, ReleaseCode, ReleaseStatus, SearchResult } from "../types/media";
 import type { HomeSectionKey, UserPreferences } from "../types/preferences";
 
 export type LibrarySort = "recent" | "title" | "release" | "progress";
@@ -62,7 +62,8 @@ export const emptyCatalog: Catalog = {
   },
   contributors: emptyContributors("not_requested")
 };
-export function unloadedCatalogFacts(mediaType: MediaType) { return { catalog: emptyCatalog, progress_unit: progressUnits[mediaType] ?? "item" }; }
+export const emptyPreview: CatalogPreview = { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] };
+export function unloadedCatalogFacts(mediaType: MediaType) { return { preview: emptyPreview, progress_unit: progressUnits[mediaType] ?? "item" }; }
 export function getMediaTypeLabel(mediaType: string) { return mediaTypeLabels[mediaType as MediaType] ?? mediaType; }
 export function getPublicationTotal(mediaType: string, catalog: Catalog): number | null {
   const publication = catalog.publication;

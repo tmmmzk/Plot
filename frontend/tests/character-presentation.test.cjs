@@ -9,10 +9,6 @@ const contract = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/
 const presentation = loadSource('src/features/detail/characterPresentation.ts');
 const { creditCards, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
-const { mergeCatalog } = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
-  '../../lib/format': loadSource('src/lib/format.ts'), '../../lib/mediaDefinitions': definitions
-});
 const catalog = loadSource('src/api/catalog.ts', { URLSearchParams }, { './client': { apiFetch() {} } });
 const entity = (id) => ({ ref: { provider: 'tmdb', entity_type: 'person', provider_id: id }, name: 'Same name', native_name: null, image_url: null, external_url: null });
 const performance = (id, role) => ({ performer: entity(id), character_ref: null, character_name: role, performance_type: 'unknown', language: null, source_credit_id: role, episode_count: 8 });
@@ -26,7 +22,7 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1');
+  assert.equal(contract.info.version, 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1');
 });
 
 test('같은 사람의 모든 배역을 묶고 동명이인은 합치지 않는다', () => {
@@ -46,17 +42,6 @@ test('식별자 없는 개체를 이름으로 연결하거나 병합하지 않�
   const cards = creditCards(credits);
   assert.equal(cards.length, 4);
   assert.equal(cards[0].performances.length, 0);
-});
-
-test('정상 빈 목록은 비우며, 조회하지 않은 응답과 실패만 이전 목록을 유지한다', () => {
-  const base = fixture.catalog;
-  const cleared = { credits: cast([]) };
-  assert.equal(mergeCatalog(base, cleared).credits.performances.items.length, 0);
-  const unrequested = structuredClone(cleared);
-  unrequested.credits.character_participations.availability = 'not_requested';
-  unrequested.credits.performances.availability = 'not_requested';
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeCatalog(base, unrequested).credits)), fixture.catalog.credits);
-  assert.deepEqual(mergeCatalog(base), fixture.catalog);
 });
 
 function component(detail) {

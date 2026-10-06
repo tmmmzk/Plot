@@ -165,7 +165,7 @@ test('리스트 생성과 삭제는 성공하면 다이얼로그를 닫고 바�
   deleteClient.clear();
 });
 
-test('리스트의 라이브러리 작품은 목록을 받기 전에도 슬러그 주소로 열고, 사실이 담긴 작품만 카탈로그로 연다', async () => {
+test('리스트의 라이브러리 작품은 목록을 받기 전에도 슬러그 주소로 열고, 미리보기가 담긴 작품만 카탈로그로 연다', async () => {
   let detail;
   const list = { id: 1, title: '리스트', description: '', kind: 'manual', items: [], rules: null, share_path: '' };
   const { ListsScreen } = loadSource('src/features/lists/ListsScreen.tsx', {}, {
@@ -191,7 +191,7 @@ test('리스트의 라이브러리 작품은 목록을 받기 전에도 슬러�
     }));
   });
   const item = { id: 7, slug: 'tracked', media_type: 'movie', source: { provider: 'tmdb', id: '7', url: '' }, classification: { automatic: 'movie', override: null, effective: 'movie' } };
-  detail.onOpenItem({ ...item, catalog: null });
-  detail.onOpenItem({ ...item, slug: 'listed', source: { ...item.source, id: '8' }, catalog: {} });
+  detail.onOpenItem({ ...item, preview: null });
+  detail.onOpenItem({ ...item, slug: 'listed', source: { ...item.source, id: '8' }, preview: {} });
   assert.deepEqual(opened, [['work', 'movie', 'tracked'], ['catalog', '8']]);
 });

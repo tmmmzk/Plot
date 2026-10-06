@@ -7,7 +7,6 @@ const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const formatting = loadSource('src/lib/format.ts');
 const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': formatting, '../../lib/mediaDefinitions': definitions,
 });
 const models = loadSource('src/features/detail/detailModels.ts', {}, {
@@ -52,56 +51,14 @@ test('추정 페이지와 권수는 자동 기록 분량이 되지 않고 확정
     ['manga', { chapters: { value: 12, unit: 'chapter', basis: 'reported' }, volumes: { value: 7, unit: 'volume', basis: 'reported' } }, 12],
     ['book', { edition: { pages: { value: 0, unit: 'page', basis: 'reported' } } }, null],
   ]) {
-    const model = models.createCatalogDetailModel({ library: [], result: searchResult({
-      provider: 'source', id: '1', title: 'Title', media_type: type,
-      total: 9999, catalog: catalog(publication),
-    }) });
+    const result = searchResult({ provider: 'source', id: '1', title: 'Title', media_type: type, total: 9999, ...definitions.unloadedCatalogFacts(type) });
+    const model = models.createCatalogDetailModel({ library: [], result, detail: details({ catalog: catalog(publication) }) });
     assert.equal(model.enrichedResult.total, expected);
+    // Until the details come, the result's own total stands.
+    assert.equal(models.createCatalogDetailModel({ library: [], result }).enrichedResult.total, 9999);
   }
   const rows = metadata.getDetailRows({ catalog: definitions.emptyCatalog, provider: '', media_type: 'book', total: 9999, release_year: null });
   assert.ok(!rows.some(([label]) => label === '페이지'));
-});
-
-test('부분 상세는 기존 판본을 보존하고 명시적 null과 빈 목록은 해당 정보만 지운다', () => {
-  const base = catalog(fixture[0].expected);
-  const sparse = metadata.mergeCatalog(base, catalog({ edition: { statement: null, languages: [], pages: null } }));
-  assert.equal(sparse.publication.first_published_at.value, '1951');
-  assert.equal(sparse.publication.edition.id, '/books/OL1M');
-  assert.deepEqual(sparse.publication.edition.isbns, fixture[0].expected.edition.isbns);
-  assert.deepEqual(sparse.publication.edition.languages, []);
-  assert.equal(sparse.publication.edition.statement, null);
-  assert.equal(sparse.publication.edition.pages, null);
-  const cleared = metadata.mergeCatalog(base, catalog({ edition: null }));
-  assert.equal(cleared.publication.edition, null);
-  assert.equal(cleared.publication.first_published_at.value, '1951');
-  const unavailable = metadata.mergeCatalog(base, catalog(null));
-  assert.deepEqual(unavailable.publication, fixture[0].expected);
-});
-
-test('저장된 판본과 다른 상세 응답은 ISBN과 페이지를 섞거나 기록 총량을 바꾸지 않는다', () => {
-  const previous = fixture[0].expected;
-  const before = JSON.stringify(previous);
-  const result = searchResult({ provider: 'open-library', id: '/works/OL1W', media_type: 'book',
-    title: 'Saved work', total: 320, catalog: catalog(previous) });
-  for (const edition of [
-    { id: '/books/OL2M', pages: { value: 800, unit: 'page', basis: 'reported' } },
-    { pages: { value: 800, unit: 'page', basis: 'reported' } },
-    null, undefined,
-  ]) {
-    const model = models.createCatalogDetailModel({ library: [], result, detail: details({
-      catalog: catalog({ subjects: ['Updated subject'], ...(edition === undefined ? {} : { edition }) }),
-    }) });
-    assert.equal(model.enrichedResult.total, 320);
-    assert.deepEqual(model.enrichedResult.catalog.publication.edition, previous.edition);
-    assert.deepEqual(model.enrichedResult.catalog.publication.subjects, ['Updated subject']);
-  }
-  const sameEdition = models.createCatalogDetailModel({ library: [], result, detail: details({
-    catalog: catalog({ edition: { id: '/books/OL1M', languages: [], pages: { value: 400, unit: 'page', basis: 'reported' } } }),
-  }) });
-  assert.equal(sameEdition.enrichedResult.total, 400);
-  assert.deepEqual(sameEdition.enrichedResult.catalog.publication.edition.languages, []);
-  assert.deepEqual(sameEdition.enrichedResult.catalog.publication.edition.isbns, previous.edition.isbns);
-  assert.equal(JSON.stringify(previous), before);
 });
 
 test('연도와 월은 임의의 1일을 붙이지 않고 일 단위 날짜는 시간대와 표시 설정을 지킨다', () => {

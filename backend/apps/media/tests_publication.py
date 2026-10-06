@@ -271,13 +271,18 @@ class PublicationPersistenceTests(TestCase):
                 with patch("apps.media.api_routes.catalog.providers_search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
                     search = self.client.get("/api/media/search", {"query": "Title", "media_type": media_type})
                 self.assertEqual(search.status_code, 200, search.content)
-                assert_subset(self, search.json()["results"][0]["catalog"]["publication"], case["expected"])
+                # The card previews the edition's statement and volume; the details give the rest.
+                edition = case["expected"].get("edition") or {}
+                preview = search.json()["results"][0]["preview"]
+                self.assertEqual((preview["edition"], preview["volume"]), (edition.get("statement"), edition.get("volume_label")))
                 if index == 2:
                     self.assertIsNone(search.json()["results"][0]["total"])
                 with patch("apps.providers.search.fetch_provider_detail", return_value=raw):
                     detail = self.client.get("/api/media/catalog/detail", {"provider_key": provider, "provider_id": provider_id, "media_type": media_type})
                 self.assertEqual(detail.status_code, 200, detail.content)
                 assert_subset(self, detail.json()["catalog"]["publication"], case["expected"])
+                # The details preview the work as its search result does.
+                self.assertEqual(detail.json()["preview"], search.json()["results"][0]["preview"])
                 saved = self.add(provider, raw, media_type=media_type, provider_id=provider_id)
                 assert_subset(self, saved["item"]["catalog"]["publication"], case["expected"])
                 self.assertFalse({"page_count", "isbn", "publication_format", "edition_statement"} & saved["item"].keys())
@@ -287,7 +292,8 @@ class PublicationPersistenceTests(TestCase):
         media_list = MediaList.objects.create(user=self.user, title="Publication list")
         self.add("yes24", FIXTURE[2]["raw"], provider_id="list", url=f"/api/media/lists/{media_list.pk}/items")
         item = self.client.get(f"/api/media/lists/{media_list.pk}").json()["items"][0]
-        self.assertEqual(item["catalog"]["publication"]["edition"]["pages"]["value"], 207)
+        # A catalog-only item previews its card; its pages come with the details and as its total.
+        self.assertEqual((item["total"], "catalog" in item), (207, False))
 
     def test_failed_source_keeps_seed_pending_and_does_not_trust_request_raw(self):
         saved = self.add("yes24", {})

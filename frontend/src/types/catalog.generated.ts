@@ -110,6 +110,7 @@ export interface components {
             images: components["schemas"]["CatalogDetailImagesOut"];
             /** Original Title */
             original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"];
             /** Progress Unit */
             progress_unit: string;
             /** Release Year */
@@ -128,6 +129,24 @@ export interface components {
             overview?: components["schemas"]["OverviewFacts"] | null;
             publication?: components["schemas"]["Publication"] | null;
             screen?: components["schemas"]["ScreenFacts"] | null;
+        };
+        /**
+         * CatalogPreviewOut
+         * @description What a result's card shows of the work's facts. The catalog screen reads the work's details.
+         */
+        CatalogPreviewOut: {
+            /** Creators */
+            creators: string[];
+            /** Edition */
+            edition: string | null;
+            /** Game Type */
+            game_type: string | null;
+            /** Platforms */
+            platforms: string[];
+            /** Version Title */
+            version_title: string | null;
+            /** Volume */
+            volume: string | null;
         };
         /** CharacterAlternativeNameOut */
         CharacterAlternativeNameOut: {
@@ -468,7 +487,6 @@ export interface components {
         };
         /** MediaListItemOut */
         MediaListItemOut: {
-            catalog: components["schemas"]["CatalogOut"] | null;
             classification: components["schemas"]["LibraryClassificationOut"];
             /** Id */
             id: number;
@@ -477,6 +495,7 @@ export interface components {
             media_type: string;
             /** Original Title */
             original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"] | null;
             /** Progress Unit */
             progress_unit: string;
             /** Release Year */
@@ -876,13 +895,13 @@ export interface components {
         };
         /** SearchResultOut */
         SearchResultOut: {
-            catalog: components["schemas"]["CatalogOut"];
             classification: components["schemas"]["CatalogClassificationOut"];
             images: components["schemas"]["CatalogImagesOut"];
             /** Media Type */
             media_type: string;
             /** Original Title */
             original_title: string | null;
+            preview: components["schemas"]["CatalogPreviewOut"];
             /** Progress Unit */
             progress_unit: string;
             /** Release Year */

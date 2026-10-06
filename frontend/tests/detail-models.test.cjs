@@ -10,8 +10,8 @@ const selectors = loadSource('src/lib/librarySelectors.ts', {}, {
   './format': format,
   './mediaDefinitions': definitions
 });
+const byline = loadSource('src/lib/mediaByline.ts');
 const metadata = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
   '../../lib/format': format,
   '../../lib/mediaDefinitions': definitions
 });
@@ -48,6 +48,14 @@ test('카탈로그 원제는 API의 명시적인 필드만 사용하고 표시 �
   assert.equal(updated.enrichedResult.original_title, 'New original');
   const unknown = createCatalogDetailModel({ result, library: [], detail: { original_title: null, images: detailImages } });
   assert.equal(unknown.enrichedResult.original_title, 'Verified original');
+});
+
+test('다른 화면에서 연 카탈로그 작품은 상세가 준 미리보기로 부제를 만든다', () => {
+  // Opened from an address or another work, the result has no preview of its own.
+  const result = catalogResult({ media_type: 'book', provider: 'yes24' });
+  assert.equal(byline.getMediaByline(createCatalogDetailModel({ result, library: [] }).enrichedResult), '');
+  const detail = { images: { backdrop: { url: '' }, point_color: '' }, catalog: definitions.emptyCatalog, preview: { ...definitions.emptyPreview, creators: ['저자'] } };
+  assert.equal(byline.getMediaByline(createCatalogDetailModel({ result, library: [], detail }).enrichedResult), '저자');
 });
 
 test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 않고 상세 원제를 표시한다', () => {
@@ -139,12 +147,12 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
   act(() => { renderer.unmount(); });
 });
 
-test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류를 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
+test('카탈로그 표시 모델은 상세의 사실과 분류만 쓰고, 상세에 없는 이미지는 검색 것을 쓴다', () => {
   const result = {
     title: 'Series', original_title: null, media_type: 'tv', release_year: 2020, source: { provider: 'tmdb', id: '10', url: '' },
     images: { poster: { url: '/series.jpg' }, backdrop: { url: '/search-backdrop.jpg' } }, total: 10,
     classification: { automatic: 'tv', basis: 'provider_type' }, progress_unit: 'episode',
-    catalog: { ...definitions.emptyCatalog, overview: { description: '검색 설명', genres: [], rating: null, source_material: null } }
+    preview: { ...definitions.emptyPreview, creators: ['감독'] }
   };
   const detail = {
     classification: { automatic: 'anime', basis: 'genres' }, images: { backdrop: { url: '' }, point_color: '' }, progress_unit: 'episode',
@@ -156,8 +164,8 @@ test('카탈로그 표시 모델은 상세가 오면 상세의 사실과 분류�
   // The details see more of the work than a search result, so adding files it under their category.
   assert.equal(model.enrichedResult.classification.automatic, 'anime');
   assert.equal(model.enrichedResult.images.backdrop.url, '/search-backdrop.jpg');
-  // Until the details come, the search facts show.
-  assert.equal(createCatalogDetailModel({ library: [], result }).displayCatalog.overview.description, '검색 설명');
+  // A search result only previews its card, so until the details come no facts show.
+  assert.equal(createCatalogDetailModel({ library: [], result }).displayCatalog, definitions.emptyCatalog);
 });
 
 test('기록 이름은 작품을 즐기는 방식을 따르고, 만화와 코믹도 독서 기록이다', () => {

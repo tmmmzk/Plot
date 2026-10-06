@@ -15,6 +15,7 @@ export type Runtime = components["schemas"]["Runtime"];
 export type ScreenDetails = components["schemas"]["ScreenFacts"];
 export type GameDetails = components["schemas"]["GameFacts"];
 export type Catalog = components["schemas"]["CatalogOut"];
+export type CatalogPreview = components["schemas"]["CatalogPreviewOut"];
 export type Publication = components["schemas"]["Publication"];
 export type PublicationDate = components["schemas"]["PublicationDate"];
 export type PublicationQuantity = components["schemas"]["PublicationQuantity"];
@@ -42,7 +43,10 @@ export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
   total: number | null;
   // The category the screen it was opened from shows; the server's own is classification.automatic.
   context_category?: MediaType;
-} & CatalogFacts;
+  // What its card shows; the catalog screen fetches the work's details.
+  preview: CatalogPreview;
+  progress_unit: ProgressUnit;
+};
 export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog" | "progress_unit"> & CatalogFacts;
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };

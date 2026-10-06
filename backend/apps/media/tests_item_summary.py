@@ -100,8 +100,8 @@ class ListItemSummaryTests(TestCase):
             # A library work's page is read too, though the list skips the rest of its stored metadata.
             self.assertEqual(item["source"], {"provider": "tmdb", "id": media.primary_provider_id, "url": media.metadata["external_url"]})
         # Whether a work is in the library is the library list's to say; only list-only works carry their facts.
-        self.assertEqual((items[0]["catalog"], "entry_id" in items[0]), (None, False))
-        self.assertIsNotNone(items[1]["catalog"])
+        self.assertEqual((items[0]["preview"], "entry_id" in items[0]), (None, False))
+        self.assertIsNotNone(items[1]["preview"])
 
 
 class StructureShapeTests(TestCase):

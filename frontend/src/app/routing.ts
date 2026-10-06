@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
+import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 
@@ -82,18 +82,24 @@ type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name
   & { year?: number | null };
 
 // A catalog result as history holds it. Earlier releases saved the provider's flat fields; they become the
-// work summary the screen reads now, and anything else is left for the URL to describe.
+// work summary the screen reads now, and anything else is left for the URL to describe. Before card
+// previews, results carried the provider's facts instead; the screen fetches those now.
 function savedResult(result: unknown): SearchResult | undefined {
-  const work = result as Partial<SearchResult> | undefined;
-  if (typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string") return work as SearchResult;
+  const saved = result as (Partial<SearchResult> & { catalog?: unknown }) | undefined;
+  if (typeof saved?.source?.provider === "string" && typeof saved.images?.poster?.url === "string") {
+    if (saved.preview) return saved as SearchResult;
+    const { catalog: _facts, ...work } = saved;
+    return { ...work, preview: emptyPreview } as SearchResult;
+  }
   const flat = result as (FlatResult & Record<string, unknown>) | undefined;
   if (typeof flat?.provider_key !== "string" || typeof flat.provider_id !== "string") return undefined;
-  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, ...rest } = flat;
+  const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, catalog: _facts, ...rest } = flat;
   return {
     ...rest,
     release_year: year ?? null,
     source: { provider: provider_key, id: provider_id, url: external_url ?? "" },
-    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } }
+    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } },
+    preview: emptyPreview
   } as SearchResult;
 }
 

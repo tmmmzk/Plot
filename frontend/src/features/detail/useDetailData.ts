@@ -61,13 +61,13 @@ export function useCatalogDetailData(result: SearchResult, season?: string) {
   const detailQuery = useQuery({
     queryKey: queryKeys.providers.catalogDetail(result.source.provider, result.source.id, result.media_type, result.images.poster.url),
     queryFn: ({ signal }) => getCatalogDetail(result, signal),
-    staleTime: catalogCacheTtl(result.catalog),
+    staleTime: (query) => catalogCacheTtl(query.state.data?.catalog),
     gcTime: MEDIA_GC_TIME_MS
   });
   const structureQuery = useQuery({
     queryKey: queryKeys.providers.catalogStructureDetail(result.source.provider, result.source.id, result.media_type, season ?? ""),
     queryFn: ({ signal }) => getCatalogStructure(result, signal, season),
-    staleTime: catalogCacheTtl(result.catalog),
+    staleTime: catalogCacheTtl(detailQuery.data?.catalog),
     gcTime: MEDIA_GC_TIME_MS
   });
   return { detailQuery, structureQuery };

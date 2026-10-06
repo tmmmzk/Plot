@@ -3,8 +3,7 @@ const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 const formatting = loadSource('src/lib/format.ts');
-const { mergeCatalog, getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
-  '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
+const { getDetailRows } = loadSource('src/features/detail/detailMetadata.ts', {}, {
   '../../lib/format': formatting,
   '../../lib/mediaDefinitions': definitions,
 });
@@ -17,26 +16,6 @@ const { getSearchResultSummary } = loadSource('src/features/library/searchResult
 
 const overview = (fields) => ({ description: null, genres: [], rating: null, source_material: null, ...fields });
 const unloaded = { catalog: definitions.emptyCatalog, provider: '', release_year: null, total: null };
-
-test('the details replace the search result\'s overview whole, and until they come the search facts stay', () => {
-  const search = { ...definitions.emptyCatalog, overview: overview({ description: '검색에서 받은 시놉시스', genres: ['드라마'] }) };
-  assert.equal(mergeCatalog(search, undefined).overview.description, '검색에서 받은 시놉시스');
-  assert.equal(mergeCatalog(search, definitions.emptyCatalog).overview.description, '검색에서 받은 시놉시스');
-  const detail = mergeCatalog(search, { ...definitions.emptyCatalog, overview: overview({ description: '상세 시놉시스' }) }).overview;
-  assert.equal(detail.description, '상세 시놉시스');
-  assert.deepEqual([...detail.genres], []);
-});
-
-test('edition metadata survives sparse detail responses', () => {
-  const catalog = (publication) => ({ ...definitions.emptyCatalog, publication });
-  const merged = mergeCatalog(
-    catalog({ edition: { format: '종이책', statement: '개정판' } }),
-    catalog({ edition: { pages: { value: 300, unit: 'page', basis: 'reported' } } })
-  );
-  assert.equal(merged.publication.edition.format, '종이책');
-  assert.equal(merged.publication.edition.statement, '개정판');
-  assert.equal(merged.publication.edition.pages.value, 300);
-});
 
 test('native manga novels use publication labels without changing identity', () => {
   const item = { ...unloaded, media_type: 'manga', library_category: 'book', provider: 'anilist',
@@ -102,21 +81,6 @@ test('a creator with an extra role is listed once', () => {
   assert.equal(rows['기타 참여'], '이기획 (기획)');
 });
 
-test('a sparse detail keeps contributors it did not fetch and clears ones it confirmed empty', () => {
-  const stored = contributorFixture.find((item) => item.provider === 'tmdb' && item.media_type === 'tv').expected;
-  const base = { ...definitions.emptyCatalog, contributors: stored };
-  const unrequested = { ...definitions.emptyCatalog };
-  assert.equal(JSON.stringify(mergeCatalog(base, unrequested).contributors), JSON.stringify(stored));
-  const emptied = { ...stored, people: { items: [], sources: { created_by: 'complete' }, availability: 'available' } };
-  const merged = mergeCatalog(base, { ...definitions.emptyCatalog, contributors: emptied });
-  assert.equal(merged.contributors.people.items.length, 0);
-  assert.equal(merged.contributors.companies.items.length, 2);
-  // A response that carries only production companies keeps the networks it did not include.
-  const productionOnly = { ...stored, companies: { items: [{ name: 'New Prod', provider_id: '6', roles: ['production'], source: 'production_companies' }], sources: { production_companies: 'complete' }, availability: 'available' } };
-  const partial = mergeCatalog(base, { ...definitions.emptyCatalog, contributors: productionOnly });
-  assert.equal(partial.contributors.companies.items.map((item) => item.name).join(), 'Network TV,New Prod');
-});
-
 test('runtime rows name their scope and basis, and screen languages are original languages', () => {
   const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }));
   const film = rows('movie', { runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
@@ -142,14 +106,6 @@ test('the play time section shows only when a time is known', () => {
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: null, normally_seconds: 3600, completely_seconds: null, sample_count: 4, basis: 'reported' })), true);
   assert.equal(hasGameTimeToBeat(withTimes(null)), false);
   assert.equal(hasGameTimeToBeat(withTimes({ hastily_seconds: 60, normally_seconds: null, completely_seconds: null, sample_count: 1, basis: 'reported' })), false);
-});
-
-test('game facts from the details replace the search result\'s whole', () => {
-  const search = { ...definitions.emptyCatalog, game: { platforms: ['PC'], version_title: null, time_to_beat: null } };
-  const times = { hastily_seconds: 3600, normally_seconds: null, completely_seconds: null, sample_count: 2, basis: 'reported' };
-  const merged = mergeCatalog(search, { ...definitions.emptyCatalog, game: { platforms: ['PC', 'Switch'], version_title: null, time_to_beat: times } }).game;
-  assert.equal(merged.platforms.join(), 'PC,Switch');
-  assert.equal(merged.time_to_beat.hastily_seconds, 3600);
 });
 
 test('status rows read release codes in each kind\'s words and keep wording no code covers', () => {
@@ -192,17 +148,16 @@ test('unknown numeric facts are not displayed as invented totals', () => {
   }
 });
 
-const authors = (names) => ({ people: { items: names.map((name) => ({ person: { name }, roles: ['author'] })) } });
-// A book result whose authors come with its contributors, as every book provider's search sends them.
-const searchResult = ({ catalog = {}, authors: names = ['Tatsuki Fujimoto'], provider = 'national-library-korea', ...overrides } = {}) => ({
+// A book result whose card previews its authors, as every book provider's search sends them.
+const searchResult = ({ preview = {}, authors: names = ['Tatsuki Fujimoto'], provider = 'national-library-korea', ...overrides } = {}) => ({
   source: { provider, id: '1', url: '' }, media_type: 'book',
   classification: { automatic: 'manga', basis: 'goodsType' }, title: '체인소 맨 15', original_title: null, release_year: 2026,
-  catalog: { contributors: authors(names), ...catalog }, ...overrides,
+  preview: { ...definitions.emptyPreview, creators: names, ...preview }, ...overrides,
 });
 
 test('search summaries hide the selected category, provider and routine publication data', () => {
   for (const edition_statement of ['기타', '무선제본', '양장본', '양장', 'PDF', 'EPUB', 'Paperback', 'Hardcover', '일반판']) {
-    const item = searchResult({ catalog: { publication: { edition: { format: '종이책', statement: edition_statement } } } });
+    const item = searchResult({ preview: { edition: edition_statement } });
     assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
   }
 });
@@ -216,7 +171,7 @@ test('mixed search and differing categories retain the category distinction', ()
 
 test('search summaries keep meaningful edition differences without a separate row', () => {
   for (const edition_statement of ['개정판', '증보판', '큰글자도서', '큰 글씨 책', '합본', '축약판', 'Large Print', 'Revised Edition']) {
-    const item = searchResult({ catalog: { publication: { edition: { format: '전자책', statement: edition_statement } } } });
+    const item = searchResult({ preview: { edition: edition_statement } });
     assert.equal(getSearchResultSummary(item, 'manga'), `${edition_statement} · Tatsuki Fujimoto · 2026`);
   }
 });
@@ -229,33 +184,33 @@ test('search summaries show the provider when results mix providers', () => {
 
 test('title, edition and byline repetitions are removed ignoring spacing and case', () => {
   const item = searchResult({ title: 'THE HOBBIT (Revised Edition)', original_title: 'The Hobbit', authors: [],
-    catalog: { publication: { edition: { statement: 'Revised  Edition' } } } });
+    preview: { edition: 'Revised  Edition' } });
   assert.equal(getSearchResultSummary(item, 'manga'), '2026');
-  assert.equal(getSearchResultSummary(searchResult({ authors: ['합본'], catalog: { publication: { edition: { statement: '합본' } } } }), 'manga'), '합본 · 2026');
+  assert.equal(getSearchResultSummary(searchResult({ authors: ['합본'], preview: { edition: '합본' } }), 'manga'), '합본 · 2026');
 });
 
 test('volume numbers remain meaningful without duplicating title numbers or matching partial digits', () => {
-  const item = searchResult({ title: '체인소 맨', catalog: { publication: { edition: { volume_label: '15' } } } });
+  const item = searchResult({ title: '체인소 맨', preview: { volume: '15' } });
   assert.equal(getSearchResultSummary(item, 'manga'), '15권 · Tatsuki Fujimoto · 2026');
   item.title = '체인소 맨 15';
   assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
-  item.catalog.publication.edition.volume_label = '1';
+  item.preview.volume = '1';
   assert.equal(getSearchResultSummary(item, 'manga'), '1권 · Tatsuki Fujimoto · 2026');
   item.title = '체인소 맨 08';
-  item.catalog.publication.edition.volume_label = '8권';
+  item.preview.volume = '8권';
   assert.equal(getSearchResultSummary(item, 'manga'), 'Tatsuki Fujimoto · 2026');
 });
 
 test('game expansions keep type and platforms but not a repeated edition title or raw type code', () => {
   const item = searchResult({ provider: 'igdb', classification: { automatic: 'game', basis: 'provider_type' }, media_type: 'game',
     title: 'Cyberpunk 2077: Ultimate Edition', authors: [],
-    catalog: { game: { game_type: 'Bundle', version_title: 'Ultimate Edition', platforms: ['PC (Microsoft Windows)', 'PlayStation 5'] } } });
+    preview: { game_type: 'Bundle', version_title: 'Ultimate Edition', platforms: ['PC (Microsoft Windows)', 'PlayStation 5'] } });
   assert.equal(getSearchResultSummary(item, 'game'), '번들 · PC (Microsoft Windows), PlayStation 5 · 2026');
   for (const game_type of ['Main Game', '3', '', null]) {
-    item.catalog.game.game_type = game_type;
+    item.preview.game_type = game_type;
     assert.equal(getSearchResultSummary(item, 'game'), 'PC (Microsoft Windows), PlayStation 5 · 2026');
   }
-  item.catalog.game.game_type = 'Expansion';
+  item.preview.game_type = 'Expansion';
   assert.match(getSearchResultSummary(item, 'game'), /^확장팩 ·/);
 });
 
@@ -267,12 +222,11 @@ test('video results hide a repeated original title but retain a different native
   assert.equal(getSearchResultSummary(item, 'movie'), 'Parasite · 2019');
 });
 
-test('the byline is the original title, else a game\'s platforms, else the creators but not translators', () => {
-  const people = { people: { items: [
-    { person: { name: '저자' }, roles: ['author'] }, { person: { name: '옮긴이' }, roles: ['translator'] }, { person: { name: '그림' }, roles: ['artist'] }] } };
-  assert.equal(byline.getMediaByline({ title: '책', catalog: { contributors: people } }), '저자, 그림');
-  assert.equal(byline.getMediaByline({ title: 'Game', catalog: { game: { platforms: ['PC', 'Switch', 'PS5', 'Xbox'] }, contributors: people } }), 'PC, Switch, PS5');
-  assert.equal(byline.getMediaByline({ title: '장송의 프리렌', original_title: '葬送のフリーレン', catalog: { contributors: people } }), '葬送のフリーレン');
+test('the byline is the original title, else a game\'s platforms, else the creators', () => {
+  const preview = { ...definitions.emptyPreview, creators: ['저자', '그림'] };
+  assert.equal(byline.getMediaByline({ title: '책', preview }), '저자, 그림');
+  assert.equal(byline.getMediaByline({ title: 'Game', preview: { ...preview, platforms: ['PC', 'Switch', 'PS5'] } }), 'PC, Switch, PS5');
+  assert.equal(byline.getMediaByline({ title: '장송의 프리렌', original_title: '葬送のフリーレン', preview }), '葬送のフリーレン');
   assert.equal(byline.getMediaByline({ title: 'Dune', original_title: 'Dune' }), '');
 });
 

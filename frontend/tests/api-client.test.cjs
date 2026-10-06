@@ -36,7 +36,7 @@ test('새 계약 표식을 조회와 저장에 보내고 계약 오류를 다른
     });
   }
   assert.equal(requests.length, 2);
-  for (const request of requests) assert.equal(request.headers.get('X-Plot-Catalog-Contract'), 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1');
+  for (const request of requests) assert.equal(request.headers.get('X-Plot-Catalog-Contract'), 'credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1');
   const conflict = loadClient(async () => new Response(JSON.stringify({ detail: '작품이 변경되었습니다' }), { status: 409 }));
   await assert.rejects(conflict.apiFetch('/api/test'), error => error.code === undefined);
 });

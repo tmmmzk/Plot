@@ -15,7 +15,7 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1`. Changed
 catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
 carries the library rows, checks it too. Other 409 responses keep their own error messages.
@@ -45,7 +45,10 @@ an addition carries it with the first record. Search results and catalog details
 automatic category and what decided it, as `classification: {automatic, basis}`.
 
 `catalog` holds facts only. The server's record of which fields a provider answered (`received`) stays
-in storage, so a catalog detail replaces a search result's `overview`, `screen` and `game` whole. Genres
+in storage. Search and discover results and catalog-only list items carry no `catalog`, only the
+`preview` their card shows (`edition`, `volume`, `game_type`, `version_title`, the first three
+`platforms` and `creators`); the catalog screen draws the work from its catalog detail alone, which
+gives the same `preview` for a work opened without a search result. Genres
 come in the names the library's genre filter uses. The provider backdrop is the work's image
 (`images.backdrop`), not an overview fact. Structure seasons give `status` (a release code worked out
 from the episodes), `released_at`, `ended_at` and `rating` as objects; episodes and editions give
@@ -62,6 +65,6 @@ list items add the provider backdrop as `images.backdrop`; catalog details add t
 the summary as the seed (`POST /library` as `item`, list additions as the body).
 
 No response carries a display subtitle. The line under a title comes from the fields it used to repeat
-(`getMediaByline`): a film or series' `original_title`, a game's `catalog.game.platforms`, a book's
-creators in `catalog.contributors`. Related works give an IGDB edition's name as `version_title`;
+(`getMediaByline`): a film or series' `original_title`, a game's `preview.platforms`, a book's
+`preview.creators`. Related works give an IGDB edition's name as `version_title`;
 structure items give an episode's `season_number` and an edition's `publishers` and `pages`.

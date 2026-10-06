@@ -264,14 +264,27 @@ class MediaListItemsIn(Schema):
     media_ids: list[int]
 
 
+class CatalogPreviewOut(Schema):
+    """What a result's card shows of the work's facts. The catalog screen reads the work's details."""
+    # A book edition's statement (revised, omnibus) and volume.
+    edition: str | None
+    volume: str | None
+    # IGDB's own type name (Main Game, Remake) and edition name.
+    game_type: str | None
+    version_title: str | None
+    # The first three, as the card lists them.
+    platforms: list[str]
+    creators: list[str]
+
+
 class MediaListItemOut(ItemSummaryOut):
     id: int
     slug: str
     classification: LibraryClassificationOut
     images: CatalogImagesOut
     total: int | None
-    # Only catalog-only items carry their facts; library items open their detail screen.
-    catalog: CatalogOut | None
+    # Only catalog-only items carry a preview; library items open their detail screen.
+    preview: CatalogPreviewOut | None
     progress_unit: str
 
 
@@ -306,7 +319,7 @@ class SearchResultOut(ItemSummaryOut):
     classification: CatalogClassificationOut
     images: CatalogImagesOut
     total: int | None
-    catalog: CatalogOut
+    preview: CatalogPreviewOut
     progress_unit: str
 
 
@@ -353,6 +366,8 @@ class CatalogDetailOut(Schema):
     original_title: str | None
     classification: CatalogClassificationOut
     catalog: CatalogOut
+    # The card preview of these facts, which a search result carries in their place.
+    preview: CatalogPreviewOut
     images: CatalogDetailImagesOut
     progress_unit: str
 

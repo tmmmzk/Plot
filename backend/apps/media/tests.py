@@ -1223,28 +1223,33 @@ class MediaApiTests(TestCase):
         payload = response.json()
         self.assertEqual(payload["media_type"], "book")
         self.assertEqual(payload["sections"][0]["key"], "realtime")
-        self.assertEqual(payload["sections"][0]["items"][0]["catalog"]["publication"]["edition"]["pages"]["value"], 320)
+        # A result previews only its card; opening it fetches the details.
+        self.assertEqual(payload["sections"][0]["items"][0]["preview"]["creators"], ["Writer"])
+        self.assertNotIn("catalog", payload["sections"][0]["items"][0])
         discover.assert_called_once_with("book", limit=20)
 
     def test_discover_requires_authentication(self):
         response = Client().get("/api/media/discover", {"media_type": "movie"})
         self.assertEqual(response.status_code, 401)
 
-    def test_search_results_include_normalized_preview_metadata(self):
+    def test_search_results_preview_only_what_their_card_shows(self):
         result = ProviderSearchResult(
             provider_key="open-library",
             provider_name="Open Library",
             provider_id="/works/OL2W",
             media_type="book",
             title="Preview Book",
-            raw={"author_name": ["Writer"], "number_of_pages_median": 240},
+            raw={"author_name": ["Writer", "Second", "Third", "Fourth"], "number_of_pages_median": 240},
         )
         with patch("apps.providers.search.search_enabled_providers", return_value=(ProviderSearchResults([result]), [], False)):
             response = self.client.get("/api/media/search", {"query": "preview", "media_type": "book"})
         self.assertEqual(response.status_code, 200)
         item = response.json()["results"][0]
-        self.assertEqual(creator_names(item), ["Writer"])
-        self.assertEqual(item["catalog"]["publication"]["estimated_pages"], {"value": 240, "unit": "page", "basis": "estimate"})
+        # The card lists three creators; the catalog screen fetches the rest of the facts.
+        self.assertEqual(item["preview"], {
+            "edition": None, "volume": None, "game_type": None, "version_title": None, "platforms": [], "creators": ["Writer", "Second", "Third"],
+        })
+        self.assertNotIn("catalog", item)
         self.assertIsNone(response.json()["results"][0]["total"])
 
     def test_search_gives_national_library_authors_without_their_role_words(self):
@@ -1259,8 +1264,8 @@ class MediaApiTests(TestCase):
                     response = self.client.get("/api/media/search", {"query": "체인소맨", "media_type": "book"})
                 self.assertEqual(response.status_code, 200)
                 item = response.json()["results"][0]
-                # The screen reads authors from the contributors; no display line repeats them.
-                self.assertEqual(creator_names(item), ["Tatsuki Fujimoto"])
+                # The card previews the creators, not the translator; no display line repeats them.
+                self.assertEqual(item["preview"]["creators"], ["Tatsuki Fujimoto"])
                 self.assertNotIn("subtitle", item)
                 self.assertNotIn("raw", item)
 

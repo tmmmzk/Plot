@@ -77,7 +77,7 @@ async function responseText(response: Response) {
 export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = requestTimeoutMs): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
-  headers.set("X-Plot-Catalog-Contract", "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1");
+  headers.set("X-Plot-Catalog-Contract", "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1");
   const requestController = new AbortController();
   let timedOut = false;
   // Keep caller cancellation recognizable even when its reason is not an AbortError.
