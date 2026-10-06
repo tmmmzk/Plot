@@ -18,7 +18,7 @@ from apps.media.models import (
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
 from apps.media.tracking_contract import (
-    activity_change, activity_record, classification_payload, display_title, season_scope_map, stored_item_summary, tracking_scope_payload,
+    activity_change, activity_record, classification_payload, season_scope_map, stored_item_summary, tracking_scope_payload,
 )
 from apps.media.tracking import activity_value, first_int
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total, normalize_metadata
@@ -190,7 +190,7 @@ def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: boo
         "id": media.id,
         "slug": media.slug,
         "media_type": media.media_type,
-        "title": display_title(media),
+        "title": media.title,
         "original_title": media.original_title or None,
         "release_year": media.release_year,
         "source": {

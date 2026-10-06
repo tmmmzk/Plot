@@ -499,6 +499,17 @@ class UserSettingsApiTests(TestCase):
             with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
                 validate_backup_document(self.backup_with_tracking(events=[{"kind": "score_changed", "payload": {"from": 7, "to": value}}]))
 
+    def test_restored_tmdb_titles_are_stored_clean(self):
+        document = {
+            "format": "plot-data-export", "version": 2, "preferences": {},
+            # A backup of the current release names the title contract its original title follows.
+            "media": [{"ref": "media-1", "media_type": "movie", "title": "밤의 항구 - Night Harbor", "original_title": "Night Harbor",
+                       "primary_provider": "tmdb", "primary_provider_id": "75", "metadata": {"contract_versions": {"titles": 2}}}],
+            "trackings": [{"media_ref": "media-1", "status": "planned", "playthrough": 1}],
+        }
+        self.import_backup(self.user, document)
+        self.assertEqual(MediaItem.objects.get(primary_provider="tmdb", primary_provider_id="75").title, "밤의 항구")
+
     def test_backup_tracking_values_follow_the_app_rules(self):
         # Values the app refuses when saving are refused on restore too.
         for tracking, message in [

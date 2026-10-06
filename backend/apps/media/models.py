@@ -6,6 +6,7 @@ from django.utils.text import slugify
 
 from apps.media.details import details_current, migrate_details
 from apps.media.media_summary import SUMMARY_FIELDS, derived_values
+from apps.providers.normalization import clean_localized_title
 
 
 def next_media_slug(instance: "MediaItem") -> str:
@@ -134,9 +135,17 @@ class MediaItem(models.Model):
     DERIVED_FROM = frozenset({"metadata", "primary_provider", "primary_provider_id", "media_type"})
 
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        # A TMDB title can repeat the original title it translates ("번역 - Original") or come quoted. Every
+        # path that stores a title comes through here, so it is stored clean and read as it is.
+        if self.primary_provider == "tmdb" and (update_fields is None or {"title", "original_title"} & set(update_fields)):
+            title = clean_localized_title(self.title, self.original_title)
+            if title != self.title:
+                self.title = title
+                if update_fields is not None:
+                    update_fields = kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "title"]))
         if not self.slug:
             self.slug = next_media_slug(self)
-        update_fields = kwargs.get("update_fields")
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
             return super().save(*args, **kwargs)
         if not details_current(self.metadata or {}):

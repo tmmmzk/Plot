@@ -151,11 +151,26 @@ class LibraryRecordShapeTests(TestCase):
 
 
 class StoredTitleTests(TestCase):
+    def test_a_tmdb_title_is_stored_without_the_original_title_it_repeats(self):
+        movie = MediaItem.objects.create(
+            media_type="movie", title="'밤의 항구' - Night Harbor", original_title="Night Harbor", primary_provider="tmdb", primary_provider_id="72",
+        )
+        self.assertEqual((movie.title, MediaItem.objects.get(pk=movie.pk).title), ("밤의 항구", "밤의 항구"))
+        # The original title can come later, as a refresh fills it in; saving it cleans the title too.
+        later = MediaItem.objects.create(media_type="movie", title="새벽 정류장 - Dawn Stop", primary_provider="tmdb", primary_provider_id="73")
+        self.assertEqual(later.title, "새벽 정류장 - Dawn Stop")
+        later.original_title = "Dawn Stop"
+        later.save(update_fields=["original_title"])
+        self.assertEqual(MediaItem.objects.get(pk=later.pk).title, "새벽 정류장")
+        # Other providers keep their titles as they are.
+        other = MediaItem.objects.create(media_type="anime", title="'Quoted' - Kept", original_title="Kept", primary_provider="anilist", primary_provider_id="74")
+        self.assertEqual(other.title, "'Quoted' - Kept")
+
     def test_every_response_names_a_stored_tmdb_work_by_the_same_title(self):
         user = get_user_model().objects.create_user(username="title-user", password="test-password")
         client = Client()
         client.force_login(user)
-        # TMDB titles stored before they were cleaned on arrival still repeat the original title.
+        # A TMDB title arriving with the original title it repeats is stored clean, so responses read it as is.
         series = MediaItem.objects.create(
             media_type="movie", title="밤의 항구 - Night Harbor", original_title="Night Harbor", slug="night-harbor",
             primary_provider="tmdb", primary_provider_id="70",
