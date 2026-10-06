@@ -261,6 +261,21 @@ class TitlePersistenceTests(TestCase):
         self.assertEqual((entry.progress, entry.total, entry.notes), (20, 300, "Keep notes"))
         self.assertFalse(TrackingEvent.objects.exists())
 
+    def test_a_tmdb_title_is_stored_without_the_original_title_it_repeats(self):
+        movie = MediaItem.objects.create(
+            media_type="movie", title="'밤의 항구' - Night Harbor", original_title="Night Harbor", primary_provider="tmdb", primary_provider_id="72",
+        )
+        self.assertEqual((movie.title, MediaItem.objects.get(pk=movie.pk).title), ("밤의 항구", "밤의 항구"))
+        # The original title can come later, as a refresh fills it in; saving it cleans the title too.
+        later = MediaItem.objects.create(media_type="movie", title="새벽 정류장 - Dawn Stop", primary_provider="tmdb", primary_provider_id="73")
+        self.assertEqual(later.title, "새벽 정류장 - Dawn Stop")
+        later.original_title = "Dawn Stop"
+        later.save(update_fields=["original_title"])
+        self.assertEqual(MediaItem.objects.get(pk=later.pk).title, "새벽 정류장")
+        # Other providers keep their titles as they are.
+        other = MediaItem.objects.create(media_type="anime", title="'Quoted' - Kept", original_title="Kept", primary_provider="anilist", primary_provider_id="74")
+        self.assertEqual(other.title, "'Quoted' - Kept")
+
 
 class TitlesMigrationTests(TransactionTestCase):
     def test_startup_migrates_title_evidence_and_rollback_restores_previous_titles(self):
@@ -300,3 +315,4 @@ class TitlesMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
