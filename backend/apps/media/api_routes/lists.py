@@ -12,7 +12,7 @@ from apps.media.contract import catalog_auth
 from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
-from apps.media.serializers import catalog_backdrop_url, public_catalog
+from apps.media.serializers import catalog_backdrop_url, catalog_preview
 from apps.media.tracking_schemas import MediaSeedIn, seed_input
 from apps.media.tracking_contract import classification_payload
 from apps.providers.types import item_summary
@@ -70,8 +70,8 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
-    # Library media come with their entries and skip the metadata JSON. Catalog-only items reopen the
-    # catalog screen, which needs the provider payload.
+    # Library media come with their entries and skip the metadata JSON. Catalog-only items show a card
+    # preview read from it, and their catalog screen fetches the details.
     media_by_id = {media_id: entry.media for media_id, entry in entry_by_media.items()}
     media_by_id.update(MediaItem.objects.in_bulk(set(media_ids) - set(entry_by_media)))
     media_items = [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
@@ -83,7 +83,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         if entry is not None:
             title = clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title
             poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
-            facts = {"backdrop_url": "", "total": entry.total, "catalog": None}
+            facts = {"backdrop_url": "", "total": entry.total, "preview": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
             metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
@@ -91,7 +91,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             facts = {
                 "backdrop_url": catalog_backdrop_url(metadata["catalog"]),
                 "total": canonical_total(media.media_type, metadata),
-                "catalog": public_catalog(media.primary_provider, metadata["catalog"]),
+                "preview": catalog_preview(metadata["catalog"]),
             }
         summary = item_summary(
             provider=media.primary_provider,
@@ -110,7 +110,7 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
             "classification": classification_payload(media, entry.library_category if entry else ""),
             "images": {**summary["images"], "backdrop": {"url": facts["backdrop_url"]}},
             "total": facts["total"],
-            "catalog": facts["catalog"],
+            "preview": facts["preview"],
             "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
         })
     return payloads

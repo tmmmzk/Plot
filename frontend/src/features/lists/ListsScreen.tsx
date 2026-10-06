@@ -272,9 +272,9 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        // The server gives facts only for works outside the library, so a work without them is in it.
-        onOpenItem={({ catalog, classification, ...item }) => catalog
-          ? onOpenCatalog({ ...item, catalog, classification: { automatic: classification.automatic } })
+        // The server previews only works outside the library, so a work without a preview is in it.
+        onOpenItem={({ preview, classification, ...item }) => preview
+          ? onOpenCatalog({ ...item, preview, classification: { automatic: classification.automatic } })
           : onOpenWork(item)}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}

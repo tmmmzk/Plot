@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { unloadedCatalogFacts } from "../lib/mediaDefinitions";
+import { emptyPreview, unloadedCatalogFacts } from "../lib/mediaDefinitions";
 import type { DiscoverMediaType, MediaType, SearchResult } from "../types/media";
 import type { LibraryRecord } from "../types/library";
 
@@ -85,7 +85,8 @@ type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name
 // work summary the screen reads now, and anything else is left for the URL to describe.
 function savedResult(result: unknown): SearchResult | undefined {
   const work = result as Partial<SearchResult> | undefined;
-  if (typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string") return work as SearchResult;
+  // Before card previews, results carried the provider's facts, which the screen now fetches.
+  if (typeof work?.source?.provider === "string" && typeof work.images?.poster?.url === "string") return work.preview ? work as SearchResult : { ...work, preview: emptyPreview } as SearchResult;
   const flat = result as (FlatResult & Record<string, unknown>) | undefined;
   if (typeof flat?.provider_key !== "string" || typeof flat.provider_id !== "string") return undefined;
   const { provider_key, provider_id, provider_name: _name, external_url, poster_url, backdrop_url, year, ...rest } = flat;
@@ -93,7 +94,8 @@ function savedResult(result: unknown): SearchResult | undefined {
     ...rest,
     release_year: year ?? null,
     source: { provider: provider_key, id: provider_id, url: external_url ?? "" },
-    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } }
+    images: { poster: { url: poster_url ?? "" }, backdrop: { url: backdrop_url ?? "" } },
+    preview: emptyPreview
   } as SearchResult;
 }
 

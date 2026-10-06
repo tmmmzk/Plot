@@ -403,6 +403,79 @@
         "title": "CatalogOut",
         "type": "object"
       },
+      "CatalogPreviewOut": {
+        "description": "What a result's card shows of the work's facts. The catalog screen reads the work's details.",
+        "properties": {
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "game_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Type"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "version_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Title"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          }
+        },
+        "required": [
+          "edition",
+          "volume",
+          "game_type",
+          "version_title",
+          "platforms",
+          "creators"
+        ],
+        "title": "CatalogPreviewOut",
+        "type": "object"
+      },
       "CharacterAlternativeNameOut": {
         "properties": {
           "spoiler": {
@@ -1580,16 +1653,6 @@
       },
       "MediaListItemOut": {
         "properties": {
-          "catalog": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CatalogOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "classification": {
             "$ref": "#/components/schemas/LibraryClassificationOut"
           },
@@ -1614,6 +1677,16 @@
               }
             ],
             "title": "Original Title"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogPreviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "progress_unit": {
             "title": "Progress Unit",
@@ -1664,7 +1737,7 @@
           "slug",
           "classification",
           "total",
-          "catalog",
+          "preview",
           "progress_unit"
         ],
         "title": "MediaListItemOut",
@@ -3120,9 +3193,6 @@
       },
       "SearchResultOut": {
         "properties": {
-          "catalog": {
-            "$ref": "#/components/schemas/CatalogOut"
-          },
           "classification": {
             "$ref": "#/components/schemas/CatalogClassificationOut"
           },
@@ -3143,6 +3213,9 @@
               }
             ],
             "title": "Original Title"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/CatalogPreviewOut"
           },
           "progress_unit": {
             "title": "Progress Unit",
@@ -3187,7 +3260,7 @@
           "images",
           "classification",
           "total",
-          "catalog",
+          "preview",
           "progress_unit"
         ],
         "title": "SearchResultOut",
@@ -3967,7 +4040,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1"
   },
   "openapi": "3.1.0",
   "paths": {}

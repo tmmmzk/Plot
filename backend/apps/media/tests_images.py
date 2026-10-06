@@ -332,9 +332,8 @@ class ImageApiPayloadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(payload["images"]["poster"]["url"].startswith("/images/proxy/"))
         self.assertTrue(payload["images"]["backdrop"]["url"].startswith("/images/proxy/"))
-        credits = payload["catalog"]["credits"]
-        self.assertTrue(credits["character_participations"]["items"][0]["character"]["image_url"].startswith("/images/proxy/"))
-        self.assertTrue(credits["performances"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
+        # Characters and cast come with the catalog details, not the search result.
+        self.assertNotIn("catalog", payload)
 
     def test_search_drops_unsupported_optional_poster_before_add(self):
         result = ProviderSearchResult(

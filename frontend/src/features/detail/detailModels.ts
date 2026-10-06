@@ -1,7 +1,7 @@
 import { findCatalogEntry, sortRecords } from "../../lib/librarySelectors";
 import { emptyCatalog, getPublicationTotal } from "../../lib/mediaDefinitions";
 import { getCatalogDetailRows, type DetailRowsSource } from "./detailMetadata";
-import type { CatalogDetail, SearchResult } from "../../types/media";
+import type { Catalog, CatalogDetail, SearchResult } from "../../types/media";
 import type { LibraryRecord, MediaItem, MediaStructure, TrackingEvent, TrackingRecord } from "../../types/library";
 import { seasonOverview } from "./seasonOverview";
 
@@ -87,9 +87,9 @@ export function createCatalogDetailModel({ detail, initialSeason, library, resul
   const season = result.media_type === "tv" ? initialSeason : undefined;
   const isSeasonDetail = season !== undefined;
   const existing = findCatalogEntry(result, library);
-  // The details tell more than a search result, so the screen shows them alone once they arrive.
+  // The result only previews its card, so the screen shows the work's details once they arrive.
   const catalog = detail?.catalog ?? emptyCatalog;
-  const enrichedResult: SearchResult = {
+  const enrichedResult: SearchResult & { catalog: Catalog } = {
     ...result,
     release_year: detail?.release_year !== undefined ? detail.release_year : result.release_year,
     original_title: detail?.original_title ?? result.original_title,

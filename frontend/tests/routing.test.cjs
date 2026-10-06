@@ -171,7 +171,8 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   const { authModeFromPath, screenFromUrl } = routing;
   const catalog = { kind: 'catalog', result: {
     source: { provider: 'tmdb', id: '42', url: '' }, media_type: 'movie', title: '작품',
-    release_year: null, images: { poster: { url: '' }, backdrop: { url: '' } }, total: null
+    release_year: null, images: { poster: { url: '' }, backdrop: { url: '' } }, total: null,
+    preview: { edition: null, volume: null, game_type: null, version_title: null, platforms: [], creators: [] }
   } };
 
   assert.equal(authModeFromPath('/register'), 'register');
@@ -180,6 +181,9 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   assert.equal(screenFromUrl(new URL('http://localhost/movie'), { screen: catalog }).kind, 'category');
   assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
+  // A result saved before card previews carried the provider's facts instead; the screen fetches them.
+  const beforePreview = { kind: 'catalog', result: { ...catalog.result, preview: undefined, catalog: { overview: null } } };
+  assert.deepEqual(plain(screenFromUrl(new URL('http://localhost/movie/%EC%9E%91%ED%92%88'), { screen: beforePreview }).result.preview), catalog.result.preview);
   // A catalog result an earlier release saved in history has the provider's flat fields; it becomes a summary.
   const saved = { kind: 'catalog', result: {
     provider_key: 'tmdb', provider_id: '42', provider_name: 'TMDB', media_type: 'movie', title: '작품', year: 2020,

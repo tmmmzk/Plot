@@ -21,6 +21,7 @@ from apps.media.tracking_contract import classification_payload, season_scope_ma
 from apps.media.tracking import activity_value, first_int
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
 from apps.providers.classification import classification_out, classify
+from apps.providers.contributors import is_creative
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
@@ -51,7 +52,8 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
         "images": {**summary["images"], "backdrop": {"url": catalog_backdrop_url(metadata["catalog"])}},
         "classification": classification_out(classify(result.provider_key, result.media_type, result.raw)),
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
-        **catalog_facts(result.provider_key, metadata["catalog"], result.media_type),
+        "preview": catalog_preview(metadata["catalog"]),
+        "progress_unit": PROGRESS_UNITS.get(result.media_type, "item"),
     }
 
 
@@ -141,6 +143,21 @@ def catalog_facts(provider_key: str, catalog: dict[str, Any], media_type: str) -
     return {
         "catalog": public_catalog(provider_key, catalog),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
+    }
+
+
+def catalog_preview(catalog: dict[str, Any]) -> dict[str, Any]:
+    """What a result's card shows of the facts; opening the result fetches the work's details."""
+    edition = (catalog.get("publication") or {}).get("edition") or {}
+    game = catalog.get("game") or {}
+    people = ((catalog.get("contributors") or {}).get("people") or {}).get("items") or []
+    return {
+        "edition": edition.get("statement"),
+        "volume": edition.get("volume_label"),
+        "game_type": game.get("game_type"),
+        "version_title": game.get("version_title"),
+        "platforms": (game.get("platforms") or [])[:3],
+        "creators": [item["person"]["name"] for item in people if is_creative(item)][:3],
     }
 
 

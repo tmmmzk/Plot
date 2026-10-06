@@ -2,7 +2,9 @@ import type { Catalog, CatalogContributors, CompanyContribution, Overview, Perso
 import type { LibraryClassification } from "../../types/library";
 import { formatAverageScore, formatLanguage, formatPublicationDate, formatPublicationQuantity } from "../../lib/format";
 import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLabels, sourceLabels } from "../../lib/mediaDefinitions";
-import { creativeRoles } from "../../lib/mediaByline";
+
+// People who made the work, as the library's creator filter counts them; translators and the like are not.
+const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
 const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
   director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
@@ -43,7 +45,7 @@ function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] 
   return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
 }
 
-export function getCatalogDetailRows(result: SearchResult) {
+export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }) {
   return getDetailRows({ catalog: result.catalog, library_category: result.classification?.automatic, title: result.title, provider: result.source.provider, media_type: result.media_type, release_year: result.release_year, total: result.total });
 }
 
