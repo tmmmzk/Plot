@@ -1,6 +1,6 @@
 # 작품·기록 응답 분리 계획
 
-작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 구현(`refactor/record-paths`), 8b-3b·8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
+작성일: 2026-10-05. 기준 커밋: develop `a2b65d5`(7b PR #95 병합 후). 상태: 8a 완료(PR #97 병합), 8b 완료(PR #98 병합), 8b-2 완료(PR #99 병합), 8b-3a 완료(PR #100 병합), 8b-3b·8b-4·8c 미착수. 조사 결과와 8a 구현 상태는 아래에 있다.
 
 [작품 데이터 계약 구현 계획](catalog-contract-implementation-plan.md)의 투두 8번을 다시 나눈다. 원래 8번 범위(활동 payload AF07, AF01–AF20 최종 대조)에 7번까지 정리한 뒤 드러난 응답 구조 문제를 더한다. 1–7번의 원칙(서버 원본만 신뢰, 도메인별 버전, 백업 v1/v2 복원, 계약 표식 409)을 그대로 따른다. 저장 구조와 백업 형식은 바꾸지 않는다.
 
@@ -431,7 +431,7 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 
 ## 8b-3a 구현 상태
 
-2026-10-06에 `refactor/record-paths`에서 구현했다. 계약 표식에 `watches-1`을 더했다. 위 계획을 따르고, 구현하며 정한 것은 다음과 같다.
+2026-10-06에 `refactor/record-paths`에서 구현하고 PR #100으로 develop에 병합했다. 계약 표식에 `watches-1`을 더했다. 위 계획을 따르고, 구현하며 정한 것은 다음과 같다.
 
 - **회차 시청:** 기록하기는 `POST /trackings/{id}/seasons/{n}/episode-watches`, 삭제는 `DELETE /episode-watches/{id}`이고 둘 다 `EpisodeWatchChangeOut`(기록 변경 응답 + `season_number`, 그 시즌의 시청 목록 `watches`)을 돌려준다. 시청 목록은 목록 조회(`GET /items/{id}/seasons/{n}/episode-watches`, 이제 계약 표식 검사)와 같은 함수로 만든다. 시즌을 완료하면 서버가 기록 안 된 회차의 날짜 미상 시청을 채우므로 시청 하나가 아니라 목록을 돌려준다. 화면은 `applyEpisodeWatchChange`로 기록·목록 줄을 바꾸고, 그 시즌 목록의 진행 중 조회를 취소한 뒤 응답 목록을 넣는다. `invalidateTrackingQueries`는 가져오기·초기화처럼 전체가 바뀌는 곳에만 남았다.
 - **구조 일괄 조회:** `GET /items/structures?ids=`. 사용자가 기록한 작품만 주고, revision이 지금 구조 모양(`STRUCTURE_SHAPE`)이 아닌 스냅샷은 빈 구조로 준다.
