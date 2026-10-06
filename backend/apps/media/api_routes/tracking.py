@@ -162,9 +162,12 @@ def media_events(request, media_id: int, limit: int = 100):
     get_object_or_404(MediaItem, id=media_id)
     if limit < 1 or limit > 200:
         raise HttpError(400, "Limit must be between 1 and 200")
-    events = TrackingEvent.objects.filter(entry__user=request.user, entry__media_id=media_id).select_related("entry")[
-        :limit
-    ]
+    # Responses give no note, so the records' notes are not read.
+    events = (
+        TrackingEvent.objects.filter(entry__user=request.user, entry__media_id=media_id)
+        .select_related("entry")
+        .defer("entry__notes")[:limit]
+    )
     return [tracking_event_payload(event) for event in events]
 
 

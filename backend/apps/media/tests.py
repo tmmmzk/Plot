@@ -1625,7 +1625,10 @@ class MediaApiTests(TestCase):
         self.assertEqual(TrackingEvent.objects.get(id=by_kind["notes_changed"]["id"]).payload["to"], "changed")
         self.assertNotIn("payload", by_kind["notes_changed"])
 
-        media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
+        with CaptureQueriesContext(connection) as queries:
+            media_events = self.client.get(f"/api/media/items/{self.media.id}/events").json()
+        # Responses give no note, so the records' notes are not read either.
+        self.assertNotIn('"notes"', "\n".join(query["sql"] for query in queries))
         # Each activity names its record the way the timeline does.
         self.assertEqual({event["record"]["id"] for event in media_events}, {self.entry.id, created_entry_id})
         self.assertEqual({event["record"]["playthrough"] for event in media_events}, {1, 2})
