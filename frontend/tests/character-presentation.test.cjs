@@ -67,7 +67,7 @@ test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보
   // A birthday without its year, and an age as the provider words it.
   const detail = { entity_type: 'character', name: 'Hero', native_name: '勇者', alternative_names: [], description: null, gender: null, birth_date: { value: '--05-03', precision: 'month_day', basis: 'reported' }, age: '17', height: null, blood_type: null, image_url: null, external_url: null, appearances: [] };
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(detail), { credits: fixture.catalog.credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
+  await act(async () => { renderer = create(React.createElement(component(detail), { credits: fixture.catalog.credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { ...definitions.defaultPreferences, show_voice_actor_info: true } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
   assert.match(renderedText(renderer), /Actor One/);
   assert.match(renderedText(renderer), /Actor Two/);
@@ -81,7 +81,7 @@ test('실제 캐릭터 화면은 다중 성우의 원어 이름과 링크를 보
 test('실제 인물 화면은 인물 정보를 한 번만 쓰고 현재 작품의 모든 배역을 정보 행에 합친다', async () => {
   const detail = { entity_type: 'person', name: 'Same name', image_url: null, description: 'Bio', occupations: ['Acting'], gender: 'Male', birth_date: { value: '1980-04-02', precision: 'day', basis: 'reported' }, death_date: null, home_town: null, external_url: null, appearances: [] };
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
+  await act(async () => { renderer = create(React.createElement(component(detail), { credits: cast([performance('1', 'First'), performance('1', 'Second')]), mediaProviderId: '1', mediaType: 'tv', onOpenRelated() {}, preferences: { ...definitions.defaultPreferences, show_voice_actor_info: false } })); });
   await act(async () => renderer.root.findAllByType('button')[0].props.onClick());
   const textOf = (node) => typeof node === 'string' ? node : node.children.map(textOf).join('|');
   const dialog = textOf(renderer.root.findByType('dl'));
@@ -107,7 +107,7 @@ test('AniList 성우 참조는 인물 ID를 캐릭터 조회에 보내지 않고
   const credits = structuredClone(fixture.catalog.credits);
   credits.character_participations.items = [];
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: true } })); });
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { ...definitions.defaultPreferences, show_voice_actor_info: true } })); });
   assert.equal(renderer.root.findAllByType('button').length, 0);
   assert.equal(renderer.root.findAllByType('a')[0].props.href, 'https://anilist.co/staff/20');
   await assert.rejects(catalog.getCharacterDetail(credits.performances.items[0].performer), /지원하지 않는/);
@@ -121,7 +121,7 @@ test('캐릭터와 연결되지 않은 성우도 성우 표시 설정을 따른�
   assert.equal(creditCards(credits).filter((card) => card.kind === 'person').length, 3);
   assert.deepEqual(creditCards(credits, false).filter((card) => card.kind === 'person').map((card) => card.performances[0].character_name), ['Live role']);
   let renderer;
-  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { show_voice_actor_info: false } })); });
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, mediaProviderId: '1', mediaType: 'anime', onOpenRelated() {}, preferences: { ...definitions.defaultPreferences, show_voice_actor_info: false } })); });
   assert.doesNotMatch(renderedText(renderer), /Actor One|Actor Two/);
   assert.match(renderedText(renderer), /Live role/);
   await act(async () => renderer.unmount());

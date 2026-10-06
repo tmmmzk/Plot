@@ -14,10 +14,9 @@ export function formatDate(value: string | null, preferences: UserPreferences) {
   if (!value) return "";
   const date = calendarDate(value); if (Number.isNaN(date.getTime())) return value;
   const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, "0"); const day = String(date.getDate()).padStart(2, "0");
-  if (preferences.date_format === "yyyy.mm.dd") return `${year}.${month}.${day}`;
-  if (preferences.date_format === "dd/mm/yyyy") return `${day}/${month}/${year}`;
-  if (preferences.date_format === "mm/dd/yyyy") return `${month}/${day}/${year}`;
-  return `${year}-${month}-${day}`;
+  // Each format orders the month and day as formatMonthDay does, and puts the year first or last.
+  const format = preferences.date_format; const monthDay = formatMonthDay(month, day, format);
+  return format.startsWith("yyyy") ? `${year}${format[4]}${monthDay}` : `${monthDay}${format[5]}${year}`;
 }
 export function formatDateRange(startedOn: string | null, finishedOn: string | null, preferences: UserPreferences, startedUnknown = false, finishedUnknown = false) {
   const started = startedUnknown ? "시작일 미상" : formatDate(startedOn, preferences); const finished = finishedUnknown ? "종료일 미상" : formatDate(finishedOn, preferences);
