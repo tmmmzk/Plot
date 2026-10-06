@@ -150,12 +150,12 @@ class LibraryRecordShapeTests(TestCase):
         self.assertEqual(row["item"]["source"], {"provider": "tmdb", "id": "3", "url": "https://www.themoviedb.org/movie/3"})
 
 
-class StoredTitleTests(TestCase):
+class ResponseTitleTests(TestCase):
     def test_every_response_names_a_stored_tmdb_work_by_the_same_title(self):
         user = get_user_model().objects.create_user(username="title-user", password="test-password")
         client = Client()
         client.force_login(user)
-        # TMDB titles stored before they were cleaned on arrival still repeat the original title.
+        # A TMDB title arriving with the original title it repeats is stored clean, so responses read it as is.
         series = MediaItem.objects.create(
             media_type="movie", title="밤의 항구 - Night Harbor", original_title="Night Harbor", slug="night-harbor",
             primary_provider="tmdb", primary_provider_id="70",

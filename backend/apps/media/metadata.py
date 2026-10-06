@@ -19,11 +19,7 @@ from apps.providers.publication import PUBLICATION_TYPES
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import (
-    clean_localized_title,
-    first_int,
-    normalize_metadata,
-)
+from apps.providers.normalization import first_int, normalize_metadata
 from apps.providers.types import ProviderSearchError
 
 logger = logging.getLogger(__name__)
@@ -103,7 +99,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     elif media.primary_provider == "tmdb":
         poster_path = str(detail.get("poster_path") or "")
         poster_url = f"https://image.tmdb.org/t/p/w780{poster_path}" if poster_path else ""
-        title = clean_localized_title(detail.get("title") or detail.get("name"), original_title)
+        title = str(detail.get("title") or detail.get("name") or "")
     elif media.primary_provider == "open-library":
         work = detail.get("_work") if isinstance(detail.get("_work"), dict) else {}
         edition = merged_raw.get("_edition") if isinstance(merged_raw.get("_edition"), dict) else {}

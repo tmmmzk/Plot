@@ -7,7 +7,7 @@ from .image_sources import ImageCacheError, ImageSourceError
 from .image_storage import _get_custom_artwork, _get_persistent_image
 from .image_views import _not_found, _serve_image
 from .models import MediaList, TrackingEntry, UserMediaArtwork
-from .tracking_contract import classification_payload, display_title
+from .tracking_contract import classification_payload
 
 
 def shared_list(token):
@@ -53,7 +53,7 @@ def shared_list_detail(request, token):
         entry = entry_by_media.get(media.id)
         items.append(
             {
-                "title": display_title(media),
+                "title": media.title,
                 "media_type": media.media_type,
                 "release_year": media.release_year,
                 # The work summary's names, without its source: the shared page opens no works.
