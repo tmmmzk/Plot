@@ -24,7 +24,7 @@ from apps.providers.classification import classification_out, classify
 from apps.providers.identity import supports_details
 from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_year_patch
 from apps.providers.titles import original_title
-from apps.providers.types import ProviderSearchResult
+from apps.providers.types import ProviderSearchResult, item_summary
 
 
 def catalog_result_payload(result: ProviderSearchResult) -> dict:
@@ -36,14 +36,21 @@ def catalog_result_payload(result: ProviderSearchResult) -> dict:
         if update is not MISSING:
             year = update
     # The provider's raw response stays on the server; adding a work fetches its details again.
-    fields = {key: value for key, value in result.__dict__.items() if key != "raw"}
+    summary = item_summary(
+        provider=result.provider_key,
+        provider_id=result.provider_id,
+        url=result.external_url,
+        title=result.title,
+        original_title=original_title(result.provider_key, result.media_type, result.raw),
+        media_type=result.media_type,
+        release_year=year,
+        poster_url=public_image_url(result.poster_url),
+    )
     return {
-        **fields,
+        **summary,
+        "images": {**summary["images"], "backdrop": {"url": catalog_backdrop_url(metadata["catalog"])}},
         "classification": classification_out(classify(result.provider_key, result.media_type, result.raw)),
-        "original_title": original_title(result.provider_key, result.media_type, result.raw),
-        "year": year,
         "total": canonical_total(result.media_type, metadata) if result.media_type in PUBLICATION_TYPES else result.total,
-        "poster_url": public_image_url(result.poster_url),
         **catalog_facts(result.provider_key, metadata["catalog"], result.media_type),
     }
 
@@ -130,13 +137,16 @@ def public_catalog(provider_key: str, catalog: dict[str, Any]) -> dict[str, Any]
 
 
 def catalog_facts(provider_key: str, catalog: dict[str, Any], media_type: str) -> dict[str, Any]:
-    """The work's facts for a search or catalog response, with the provider backdrop as its image."""
-    overview = catalog.get("overview") or {}
+    """The work's facts for a search or catalog response."""
     return {
         "catalog": public_catalog(provider_key, catalog),
-        "backdrop_url": public_image_url(overview.get("backdrop_url") or ""),
         "progress_unit": PROGRESS_UNITS.get(media_type, "item"),
     }
+
+
+def catalog_backdrop_url(catalog: dict[str, Any]) -> str:
+    """The provider backdrop a search or catalog response gives as the work's image."""
+    return public_image_url((catalog.get("overview") or {}).get("backdrop_url") or "")
 
 
 def anchor_entry(user, media_id: int) -> TrackingEntry | None:

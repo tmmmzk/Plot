@@ -2,6 +2,7 @@ import uuid
 
 from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery
+from django.db.models.fields.json import KeyTextTransform
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, UploadedFile
@@ -12,10 +13,10 @@ from apps.media.contract import catalog_auth
 from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import media_summary, normalized_metadata
-from apps.media.serializers import catalog_facts
-from apps.media.tracking_schemas import MediaSeedIn
+from apps.media.serializers import catalog_backdrop_url, public_catalog
+from apps.media.tracking_schemas import MediaSeedIn, seed_input
 from apps.media.tracking_contract import classification_payload
-from apps.providers.models import ProviderConfig
+from apps.providers.types import item_summary
 from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title
 
 from ..api_schemas import (
@@ -67,6 +68,8 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
         )
         .select_related("media")
         .defer("notes", "media__metadata")
+        # The provider page is the one value the metadata JSON is needed for here.
+        .annotate(media_external_url=KeyTextTransform("external_url", "media__metadata"))
         .order_by("media_id", "-playthrough", "-id")
     ):
         entry_by_media.setdefault(entry.media_id, entry)
@@ -77,53 +80,44 @@ def _list_item_payloads(user_id: int, media_ids: list[int]) -> list[dict]:
     media_items = [media_by_id[media_id] for media_id in media_ids if media_id in media_by_id]
 
     artworks = user_artwork_map(user_id, entry_by_media)
-    provider_names = dict(
-        ProviderConfig.objects.filter(
-            provider_key__in={media.primary_provider for media in media_items}
-        ).values_list("provider_key", "display_name")
-    )
     payloads = []
     for media in media_items:
         entry = entry_by_media.get(media.id)
-        payload = {
-            "media_id": media.id,
-            "entry_id": None,
-            "slug": media.slug,
-            "title": media.title,
-            "original_title": media.original_title or None,
-            "media_type": media.media_type,
-            "classification": classification_payload(media, entry.library_category if entry else ""),
-            "provider_key": media.primary_provider,
-            "provider_name": provider_names.get(media.primary_provider, media.primary_provider),
-            "provider_id": media.primary_provider_id,
-            "year": media.release_year,
-            "poster_url": media_image_url(media.id, "poster", media.poster_url),
-            "external_url": "",
-            "total": None,
-            "catalog": None,
-            "backdrop_url": "",
-            "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
-        }
         if entry is not None:
-            payload.update(
-                entry_id=entry.id,
-                title=(
-                    clean_localized_title(media.title, media.original_title)
-                    if media.primary_provider == "tmdb"
-                    else media.title
-                ),
-                poster_url=_resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0],
-                total=entry.total,
-            )
+            title = clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title
+            poster_url = _resolved_artwork(entry, media_summary(media), artworks.get(media.id))[0]
+            facts = {"url": entry.media_external_url or "", "backdrop_url": "", "total": entry.total, "catalog": None}
         else:
             stored = media.metadata if isinstance(media.metadata, dict) else {}
             metadata = normalized_metadata(media.primary_provider, media.media_type, stored)
-            payload.update(
-                external_url=str(stored.get("external_url") or ""),
-                total=canonical_total(media.media_type, metadata),
-                **catalog_facts(media.primary_provider, metadata["catalog"], media.media_type),
-            )
-        payloads.append(payload)
+            title, poster_url = media.title, media_image_url(media.id, "poster", media.poster_url)
+            facts = {
+                "url": str(stored.get("external_url") or ""),
+                "backdrop_url": catalog_backdrop_url(metadata["catalog"]),
+                "total": canonical_total(media.media_type, metadata),
+                "catalog": public_catalog(media.primary_provider, metadata["catalog"]),
+            }
+        summary = item_summary(
+            provider=media.primary_provider,
+            provider_id=media.primary_provider_id,
+            url=facts["url"],
+            title=title,
+            original_title=media.original_title or None,
+            media_type=media.media_type,
+            release_year=media.release_year,
+            poster_url=poster_url,
+        )
+        payloads.append({
+            **summary,
+            "id": media.id,
+            "slug": media.slug,
+            "entry_id": entry.id if entry is not None else None,
+            "classification": classification_payload(media, entry.library_category if entry else ""),
+            "images": {**summary["images"], "backdrop": {"url": facts["backdrop_url"]}},
+            "total": facts["total"],
+            "catalog": facts["catalog"],
+            "progress_unit": PROGRESS_UNITS.get(media.media_type, "item"),
+        })
     return payloads
 
 
@@ -134,7 +128,7 @@ def _list_payload(media_list: MediaList) -> dict:
         "id": media_list.id,
         "title": media_list.title,
         "description": media_list.description,
-        "cover_url": custom_cover_url or (items[0]["poster_url"] if items else ""),
+        "cover_url": custom_cover_url or (items[0]["images"]["poster"]["url"] if items else ""),
         "cover_focus_x": media_list.cover_focus_x,
         "cover_focus_y": media_list.cover_focus_y,
         "has_custom_cover": bool(custom_cover_url),
@@ -429,11 +423,12 @@ def add_catalog_media_to_list(request, list_id: int, payload: MediaSeedIn):
     # Check ownership before making any external request, then resolve facts before taking locks.
     media_list = get_object_or_404(MediaList, id=list_id, user=request.user)
     _require_manual(media_list)
-    trusted_detail, observed_updated_at = fetch_add_detail(payload)
+    seed = seed_input(payload)
+    trusted_detail, observed_updated_at = fetch_add_detail(seed)
     with transaction.atomic():
         media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
         _require_manual(media_list)
-        media = upsert_media_from_add_payload(payload, trusted_detail=trusted_detail, observed_updated_at=observed_updated_at)
+        media = upsert_media_from_add_payload(seed, trusted_detail=trusted_detail, observed_updated_at=observed_updated_at)
         _add_media(media_list, media)
         return _fresh_payload(request.user, media_list.id)
 

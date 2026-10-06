@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAuthPosterManifest } from "../../api/admin";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { ActionButton } from "../../components/ui";
-import { unloadedCatalogFacts } from "../../lib/mediaDefinitions";
+import { summaryToSearchResult } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibrarySummary } from "../../types/library";
 import type { SearchResult } from "../../types/media";
@@ -116,19 +116,14 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
             {authPosters.map((poster, offset) => (
               <Poster key={`tmdb:${poster.media_type}:${poster.tmdb_id}`} src={poster.image_url} title={poster.title}
                 style={posterLayout[libraryPosters.length + offset]} onError={() => failPoster(poster.image_url)}
-                onClick={() => onOpenCatalog({
-                  provider_key: "tmdb",
-                  provider_name: "TMDB",
-                  provider_id: String(poster.tmdb_id),
-                  media_type: poster.media_type,
+                onClick={() => onOpenCatalog(summaryToSearchResult({
                   title: poster.title,
                   original_title: null,
-                  year: poster.year,
-                  poster_url: poster.image_url,
-                  external_url: `https://www.themoviedb.org/${poster.media_type}/${poster.tmdb_id}`,
-                  total: null,
-                  ...unloadedCatalogFacts(poster.media_type)
-                })} />
+                  media_type: poster.media_type,
+                  release_year: poster.year,
+                  source: { provider: "tmdb", id: String(poster.tmdb_id), url: `https://www.themoviedb.org/${poster.media_type}/${poster.tmdb_id}` },
+                  images: { poster: { url: poster.image_url } }
+                }))} />
             ))}
           </div>
           <span className="notFoundCode">404</span>

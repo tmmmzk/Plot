@@ -74,8 +74,7 @@ test('404 fills rated, then library, then catalog posters and preserves click id
   view.buttons[0].props.onClick();
   view.buttons[2].props.onClick();
   assert.deepEqual(app.details, [1]);
-  assert.equal(app.catalogs[0].provider_key, 'tmdb');
-  assert.equal(app.catalogs[0].provider_id, '90');
+  assert.deepEqual({ ...app.catalogs[0].source }, { provider: 'tmdb', id: '90', url: 'https://www.themoviedb.org/movie/90' });
   assert.equal(app.catalogs[0].media_type, 'movie');
   assert.equal(app.catalogs[0].progress_unit, 'item');
 });

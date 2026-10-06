@@ -59,14 +59,19 @@ def shared_list_detail(request, token):
                     if media.primary_provider == "tmdb"
                     else media.title
                 ),
-                "year": media.release_year,
                 "media_type": media.media_type,
+                "release_year": media.release_year,
+                # The work summary's names, without its source: the shared page opens no works.
+                "images": {
+                    "poster": {
+                        "url": (
+                            f"{prefix}/{media.id}"
+                            if media.poster_url or media.id in custom_poster_media_ids
+                            else ""
+                        ),
+                    },
+                },
                 "classification": classification_payload(media, entry.library_category if entry else ""),
-                "poster_url": (
-                    f"{prefix}/{media.id}"
-                    if media.poster_url or media.id in custom_poster_media_ids
-                    else ""
-                ),
             }
         )
     return private_response(

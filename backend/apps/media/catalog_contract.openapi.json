@@ -14,10 +14,8 @@
               }
             ]
           },
-          "external_url": {
-            "default": "",
-            "title": "External Url",
-            "type": "string"
+          "item": {
+            "$ref": "#/components/schemas/MediaSeedIn"
           },
           "library_category_override": {
             "anyOf": [
@@ -40,18 +38,9 @@
             ],
             "title": "Library Category Override"
           },
-          "media_type": {
-            "title": "Media Type",
-            "type": "string"
-          },
           "notes": {
             "default": "",
             "title": "Notes",
-            "type": "string"
-          },
-          "poster_url": {
-            "default": "",
-            "title": "Poster Url",
             "type": "string"
           },
           "progress": {
@@ -63,14 +52,6 @@
                 "type": "null"
               }
             ]
-          },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
-          },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
           },
           "score": {
             "anyOf": [
@@ -87,28 +68,10 @@
             "default": "planned",
             "title": "Status",
             "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
           }
         },
         "required": [
-          "provider_key",
-          "provider_id",
-          "media_type",
-          "title"
+          "item"
         ],
         "title": "AddLibraryItemIn",
         "type": "object"
@@ -188,6 +151,19 @@
           "focus"
         ],
         "title": "BackdropImageOut",
+        "type": "object"
+      },
+      "BackdropOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "BackdropOut",
         "type": "object"
       },
       "BroadcastSeason": {
@@ -288,22 +264,34 @@
         "title": "CatalogCreditsOut",
         "type": "object"
       },
-      "CatalogDetailOut": {
+      "CatalogDetailImagesOut": {
         "properties": {
-          "artwork_point_color": {
-            "default": "",
-            "title": "Artwork Point Color",
-            "type": "string"
+          "backdrop": {
+            "$ref": "#/components/schemas/BackdropOut"
           },
-          "backdrop_url": {
-            "title": "Backdrop Url",
+          "point_color": {
+            "title": "Point Color",
             "type": "string"
-          },
+          }
+        },
+        "required": [
+          "backdrop",
+          "point_color"
+        ],
+        "title": "CatalogDetailImagesOut",
+        "type": "object"
+      },
+      "CatalogDetailOut": {
+        "description": "What a provider's details add to the search result the screen opened.",
+        "properties": {
           "catalog": {
             "$ref": "#/components/schemas/CatalogOut"
           },
           "classification": {
             "$ref": "#/components/schemas/CatalogClassificationOut"
+          },
+          "images": {
+            "$ref": "#/components/schemas/CatalogDetailImagesOut"
           },
           "original_title": {
             "anyOf": [
@@ -320,7 +308,7 @@
             "title": "Progress Unit",
             "type": "string"
           },
-          "year": {
+          "release_year": {
             "anyOf": [
               {
                 "type": "integer"
@@ -329,17 +317,33 @@
                 "type": "null"
               }
             ],
-            "title": "Year"
+            "title": "Release Year"
           }
         },
         "required": [
           "original_title",
           "classification",
           "catalog",
-          "backdrop_url",
+          "images",
           "progress_unit"
         ],
         "title": "CatalogDetailOut",
+        "type": "object"
+      },
+      "CatalogImagesOut": {
+        "properties": {
+          "backdrop": {
+            "$ref": "#/components/schemas/BackdropOut"
+          },
+          "poster": {
+            "$ref": "#/components/schemas/PosterOut"
+          }
+        },
+        "required": [
+          "poster",
+          "backdrop"
+        ],
+        "title": "CatalogImagesOut",
         "type": "object"
       },
       "CatalogOut": {
@@ -430,13 +434,8 @@
             ],
             "title": "Character Name"
           },
-          "external_url": {
-            "title": "External Url",
-            "type": "string"
-          },
-          "image_url": {
-            "title": "Image Url",
-            "type": "string"
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
           },
           "media_type": {
             "title": "Media Type",
@@ -464,10 +463,6 @@
             ],
             "title": "Participation Role"
           },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
-          },
           "release_year": {
             "anyOf": [
               {
@@ -479,20 +474,23 @@
             ],
             "title": "Release Year"
           },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
           "title": {
             "title": "Title",
             "type": "string"
           }
         },
         "required": [
-          "provider_id",
           "title",
+          "original_title",
           "media_type",
-          "participation_role",
-          "character_name",
-          "image_url",
           "release_year",
-          "external_url"
+          "source",
+          "images",
+          "participation_role",
+          "character_name"
         ],
         "title": "CharacterAppearanceOut",
         "type": "object"
@@ -1519,15 +1517,15 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "media_type",
           "title",
           "original_title",
+          "media_type",
           "release_year",
           "source",
-          "classification",
           "images",
+          "id",
+          "slug",
+          "classification",
           "progress_unit",
           "next_release",
           "catalog"
@@ -1537,10 +1535,6 @@
       },
       "MediaListItemOut": {
         "properties": {
-          "backdrop_url": {
-            "title": "Backdrop Url",
-            "type": "string"
-          },
           "catalog": {
             "anyOf": [
               {
@@ -1565,13 +1559,12 @@
             ],
             "title": "Entry Id"
           },
-          "external_url": {
-            "title": "External Url",
-            "type": "string"
-          },
-          "media_id": {
-            "title": "Media Id",
+          "id": {
+            "title": "Id",
             "type": "integer"
+          },
+          "images": {
+            "$ref": "#/components/schemas/CatalogImagesOut"
           },
           "media_type": {
             "title": "Media Type",
@@ -1588,29 +1581,27 @@
             ],
             "title": "Original Title"
           },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
-          },
           "progress_unit": {
             "title": "Progress Unit",
             "type": "string"
           },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
-          },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
-          "provider_name": {
-            "title": "Provider Name",
-            "type": "string"
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
           },
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
           },
           "title": {
             "title": "Title",
@@ -1626,71 +1617,46 @@
               }
             ],
             "title": "Total"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
           }
         },
         "required": [
-          "media_id",
-          "entry_id",
-          "slug",
           "title",
           "original_title",
           "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug",
+          "entry_id",
           "classification",
-          "provider_key",
-          "provider_name",
-          "provider_id",
-          "year",
-          "poster_url",
-          "external_url",
           "total",
           "catalog",
-          "backdrop_url",
           "progress_unit"
         ],
         "title": "MediaListItemOut",
         "type": "object"
       },
       "MediaSeedIn": {
-        "description": "A work's identity and its search result as a seed; the server fetches the facts.",
+        "description": "A work's summary from a search result as a seed; the server fetches the facts.",
         "properties": {
-          "external_url": {
-            "default": "",
-            "title": "External Url",
-            "type": "string"
+          "images": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeedImagesIn"
+              }
+            ],
+            "default": {
+              "poster": {
+                "url": ""
+              }
+            }
           },
           "media_type": {
             "title": "Media Type",
             "type": "string"
           },
-          "poster_url": {
-            "default": "",
-            "title": "Poster Url",
-            "type": "string"
-          },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
-          },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "year": {
+          "release_year": {
             "anyOf": [
               {
                 "type": "integer"
@@ -1699,12 +1665,18 @@
                 "type": "null"
               }
             ],
-            "title": "Year"
+            "title": "Release Year"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceIn"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
-          "provider_key",
-          "provider_id",
+          "source",
           "media_type",
           "title"
         ],
@@ -2272,6 +2244,30 @@
         "title": "PosterImageOut",
         "type": "object"
       },
+      "PosterIn": {
+        "properties": {
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "PosterIn",
+        "type": "object"
+      },
+      "PosterOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PosterOut",
+        "type": "object"
+      },
       "Publication": {
         "additionalProperties": false,
         "properties": {
@@ -2820,6 +2816,9 @@
       },
       "RelatedMediaOut": {
         "properties": {
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
+          },
           "media_type": {
             "title": "Media Type",
             "type": "string"
@@ -2834,10 +2833,6 @@
               }
             ],
             "title": "Original Title"
-          },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
           },
           "relation": {
             "enum": [
@@ -2884,7 +2879,7 @@
             "title": "Release Year"
           },
           "source": {
-            "$ref": "#/components/schemas/RelatedSourceOut"
+            "$ref": "#/components/schemas/SourceOut"
           },
           "title": {
             "title": "Title",
@@ -2903,33 +2898,15 @@
           }
         },
         "required": [
-          "source",
           "title",
-          "relation",
+          "original_title",
           "media_type",
-          "poster_url",
-          "release_year"
+          "release_year",
+          "source",
+          "images",
+          "relation"
         ],
         "title": "RelatedMediaOut",
-        "type": "object"
-      },
-      "RelatedSourceOut": {
-        "description": "The related work at the structure's provider.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "url"
-        ],
-        "title": "RelatedSourceOut",
         "type": "object"
       },
       "ReleaseStatus": {
@@ -3110,19 +3087,14 @@
       },
       "SearchResultOut": {
         "properties": {
-          "backdrop_url": {
-            "title": "Backdrop Url",
-            "type": "string"
-          },
           "catalog": {
             "$ref": "#/components/schemas/CatalogOut"
           },
           "classification": {
             "$ref": "#/components/schemas/CatalogClassificationOut"
           },
-          "external_url": {
-            "title": "External Url",
-            "type": "string"
+          "images": {
+            "$ref": "#/components/schemas/CatalogImagesOut"
           },
           "media_type": {
             "title": "Media Type",
@@ -3139,25 +3111,23 @@
             ],
             "title": "Original Title"
           },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
-          },
           "progress_unit": {
             "title": "Progress Unit",
             "type": "string"
           },
-          "provider_id": {
-            "title": "Provider Id",
-            "type": "string"
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
           },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
-          "provider_name": {
-            "title": "Provider Name",
-            "type": "string"
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
           },
           "title": {
             "title": "Title",
@@ -3173,33 +3143,18 @@
               }
             ],
             "title": "Total"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
           }
         },
         "required": [
-          "classification",
-          "provider_key",
-          "provider_name",
-          "provider_id",
-          "media_type",
           "title",
           "original_title",
-          "year",
-          "poster_url",
-          "external_url",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "classification",
           "total",
           "catalog",
-          "backdrop_url",
           "progress_unit"
         ],
         "title": "SearchResultOut",
@@ -3253,6 +3208,69 @@
           "playthrough"
         ],
         "title": "SeasonTrackingScopeOut",
+        "type": "object"
+      },
+      "SeedImagesIn": {
+        "properties": {
+          "poster": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PosterIn"
+              }
+            ],
+            "default": {
+              "url": ""
+            }
+          }
+        },
+        "title": "SeedImagesIn",
+        "type": "object"
+      },
+      "SourceIn": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "id"
+        ],
+        "title": "SourceIn",
+        "type": "object"
+      },
+      "SourceOut": {
+        "description": "The work at its provider.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "id",
+          "url"
+        ],
+        "title": "SourceOut",
         "type": "object"
       },
       "StructureGroupOut": {
@@ -3462,6 +3480,18 @@
           "duration_minutes"
         ],
         "title": "StructureItemOut",
+        "type": "object"
+      },
+      "SummaryImagesOut": {
+        "properties": {
+          "poster": {
+            "$ref": "#/components/schemas/PosterOut"
+          }
+        },
+        "required": [
+          "poster"
+        ],
+        "title": "SummaryImagesOut",
         "type": "object"
       },
       "TimeToBeat": {
@@ -3950,7 +3980,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1"
   },
   "openapi": "3.1.0",
   "paths": {}

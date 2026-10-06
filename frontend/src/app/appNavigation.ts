@@ -1,20 +1,11 @@
 import { detailScreenForItem, isAuthPath, screenPath, type Screen } from "./routing";
 import type { AppLibraryModel } from "./libraryModel";
 import type { LibrarySummary } from "../types/library";
-import type { SearchResult } from "../types/media";
 
 export function findDetailEntry(screen: Screen, model: AppLibraryModel) {
   if (screen.kind !== "detail") return undefined;
   if (screen.entryId) return model.entriesById.get(screen.entryId);
   return model.library.find((item) => item.media_type === screen.mediaType && item.slug === screen.slug);
-}
-
-export function findCatalogEntry(result: SearchResult, library: LibrarySummary[]) {
-  return library.find(
-    (item) => item.provider === result.provider_key
-      && item.provider_id === result.provider_id
-      && item.media_type === result.media_type
-  );
 }
 
 export function detailTarget(

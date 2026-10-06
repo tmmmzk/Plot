@@ -4,6 +4,7 @@ from unittest.mock import patch
 import httpx
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from plot.test_client import addition_request
 
 from apps.providers.classification import classify, isbn_identifiers, page_count
 from apps.providers.models import ProviderConfig
@@ -37,7 +38,7 @@ class ClassificationTests(TestCase):
     def test_yes24_manga_keeps_book_identity_pages_and_user_category(self):
         payload = {"provider_key": "yes24", "provider_id": "64408", "media_type": "book", "title": "원피스 1"}
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 207}):
-            response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+            response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         item = response.json()["item"]
         self.assertEqual((item["media_type"], item["classification"]["effective"], item["progress_unit"], changed_record(response.json())["progress"]["total"]),
@@ -56,7 +57,7 @@ class ClassificationTests(TestCase):
         payload = {"provider_key": "yes24", "provider_id": "70001", "media_type": "book", "title": "재분류될 책"}
         # The category comes from the server's details, not from the client.
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"goodsType": "만화", "pages": 180}):
-            added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+            added = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json").json()
         self.assertEqual(added["item"]["classification"]["effective"], "manga")
         self.assertIsNone(added["item"]["classification"]["override"])
         # Saving a record leaves the category alone; it is the work's, not the record's.
@@ -74,7 +75,7 @@ class ClassificationTests(TestCase):
             payload = {"provider_key": "yes24", "provider_id": provider_id, "media_type": "book", "title": "추가할 책",
                        "library_category_override": category}
             with patch("apps.media.library_service.fetch_provider_detail", return_value=raw):
-                response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+                response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
             self.assertEqual(response.status_code, 200, response.content)
             return response.json()["item"], TrackingEntry.objects.get(pk=response.json()["entry_id"]).library_category
 
@@ -93,7 +94,7 @@ class ClassificationTests(TestCase):
         # Explicit auto clears the user's title-wide choice, including earlier playthroughs.
         payload = {"provider_key": "yes24", "provider_id": "70301", "media_type": "book", "title": "다시 담는 책",
                    "library_category_override": None}
-        response = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json")
+        response = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["classification"]["effective"], "book")
         self.assertEqual(
@@ -110,7 +111,7 @@ class ClassificationTests(TestCase):
         # The new search result said manga, so the dialog showed manga; the server keeps the stored metadata.
         payload = {"provider_key": "yes24", "provider_id": "70201", "media_type": "book", "title": "이미 있는 책",
                    "library_category_override": "manga"}
-        added = self.client.post("/api/media/library", json.dumps(payload), content_type="application/json").json()
+        added = self.client.post("/api/media/library", json.dumps(addition_request(payload)), content_type="application/json").json()
         self.assertEqual(added["item"]["classification"]["effective"], "manga")
         self.assertEqual(TrackingEntry.objects.get(pk=added["entry_id"]).library_category, "manga")
 

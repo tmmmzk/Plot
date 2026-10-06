@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from ninja.errors import HttpError
+from plot.test_client import addition_request, seed_request, media_seed
 
 from apps.core.data_transfer import export_user_data, import_user_data
 from apps.core.data_transfer_validation import validate_backup_document
@@ -21,7 +22,6 @@ from apps.media.library_service import fetch_add_detail, upsert_media_from_add_p
 from apps.media.metadata import MediaDetailConflict, needs_detail_enrichment, update_media_from_detail
 from apps.media.models import MediaItem, MediaList, TrackingEntry, TrackingEvent
 from apps.media.titles import downgrade_titles, migrate_titles
-from apps.media.tracking_schemas import AddLibraryItemIn
 from apps.providers.models import ProviderConfig
 from apps.providers.titles import original_title, original_title_source
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
@@ -89,7 +89,8 @@ class TitlePersistenceTests(TestCase):
             ProviderConfig.objects.update_or_create(provider_key=key, defaults={"display_name": key, "media_types": media_types, "enabled": True})
 
     def add(self, payload, url="/api/media/library"):
-        return self.client.post(url, data=json.dumps(payload), content_type="application/json")
+        body = seed_request(payload) if url.endswith("/items") else addition_request(payload)
+        return self.client.post(url, data=json.dumps(body), content_type="application/json")
 
     def test_search_detail_and_saved_api_use_the_same_title_policy(self):
         for index, case in enumerate(FIXTURE, start=1):
@@ -126,10 +127,10 @@ class TitlePersistenceTests(TestCase):
         self.assertTrue(media.metadata["original_title_pending"])
         self.assertEqual((media.title, media.primary_provider_id), ("Seed", "20"))
         with patch("apps.media.library_service.fetch_provider_detail", return_value={"title": {"native": "原題"}}) as fetch:
-            detail, observed = fetch_add_detail(AddLibraryItemIn(**payload))
+            detail, observed = fetch_add_detail(media_seed(**payload))
         fetch.assert_called_once()
         with transaction.atomic():
-            upsert_media_from_add_payload(AddLibraryItemIn(**payload), trusted_detail=detail, observed_updated_at=observed)
+            upsert_media_from_add_payload(media_seed(**payload), trusted_detail=detail, observed_updated_at=observed)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "原題")
         self.assertNotIn("original_title_pending", media.metadata)
@@ -160,7 +161,7 @@ class TitlePersistenceTests(TestCase):
         with self.assertRaises(MediaDetailConflict):
             update_media_from_detail(stale, {"title": {"native": "Old title"}})
         with transaction.atomic():
-            upsert_media_from_add_payload(AddLibraryItemIn(provider_key="anilist", provider_id="22", media_type="anime", title="Title"), trusted_detail={"title": {"native": "Old title"}}, observed_updated_at=stale.updated_at)
+            upsert_media_from_add_payload(media_seed(provider_key="anilist", provider_id="22", media_type="anime", title="Title"), trusted_detail={"title": {"native": "Old title"}}, observed_updated_at=stale.updated_at)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "New title")
 
@@ -180,7 +181,7 @@ class TitlePersistenceTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertNotIn("subtitle", response.json()["items"][0])
         self.assertIsNone(response.json()["items"][0]["original_title"])
-        media = MediaItem.objects.get(pk=response.json()["items"][0]["media_id"])
+        media = MediaItem.objects.get(pk=response.json()["items"][0]["id"])
         TrackingEntry.objects.create(user=self.user, media=media)
         response = self.client.get(f"/api/media/lists/{media_list.pk}")
         self.assertNotIn("subtitle", response.json()["items"][0])

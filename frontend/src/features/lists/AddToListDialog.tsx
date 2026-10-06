@@ -22,7 +22,7 @@ export function AddToListDialog({ onClose, target }: {
   const { showToast } = useToast();
   const membershipQueryKey = target.kind === "library"
     ? queryKeys.lists.libraryMemberships(target.mediaId)
-    : queryKeys.lists.catalogMemberships(target.result.provider_key, target.result.media_type, target.result.provider_id);
+    : queryKeys.lists.catalogMemberships(target.result.source.provider, target.result.media_type, target.result.source.id);
   const listsQuery = useQuery({
     queryKey: queryKeys.lists.all,
     queryFn: ({ signal }) => listMediaLists(signal)
@@ -31,11 +31,7 @@ export function AddToListDialog({ onClose, target }: {
     queryKey: membershipQueryKey,
     queryFn: ({ signal }) => target.kind === "library"
       ? listMediaListMemberships({ mediaId: target.mediaId }, signal)
-      : listMediaListMemberships({
-          mediaType: target.result.media_type,
-          providerId: target.result.provider_id,
-          providerKey: target.result.provider_key
-        }, signal)
+      : listMediaListMemberships({ mediaType: target.result.media_type, source: target.result.source }, signal)
   });
   const addMutation = useMutation({
     mutationFn: (listId: number) => target.kind === "library"

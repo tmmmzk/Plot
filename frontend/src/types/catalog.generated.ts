@@ -9,30 +9,15 @@ export interface components {
          */
         AddLibraryItemIn: {
             dates?: components["schemas"]["RecordDatesIn"] | null;
-            /**
-             * External Url
-             * @default
-             */
-            external_url: string;
+            item: components["schemas"]["MediaSeedIn"];
             /** Library Category Override */
             library_category_override?: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
-            /** Media Type */
-            media_type: string;
             /**
              * Notes
              * @default
              */
             notes: string;
-            /**
-             * Poster Url
-             * @default
-             */
-            poster_url: string;
             progress?: components["schemas"]["RecordProgressIn"] | null;
-            /** Provider Id */
-            provider_id: string;
-            /** Provider Key */
-            provider_key: string;
             /** Score */
             score?: number | null;
             /**
@@ -40,10 +25,6 @@ export interface components {
              * @default planned
              */
             status: string;
-            /** Title */
-            title: string;
-            /** Year */
-            year?: number | null;
         };
         /** AddLibraryOut */
         AddLibraryOut: {
@@ -69,6 +50,11 @@ export interface components {
             /** Default Url */
             default_url: string;
             focus: components["schemas"]["ImageFocusOut"];
+            /** Url */
+            url: string;
+        };
+        /** BackdropOut */
+        BackdropOut: {
             /** Url */
             url: string;
         };
@@ -108,23 +94,31 @@ export interface components {
             character_participations: components["schemas"]["CharacterCollectionOut"];
             performances: components["schemas"]["PerformanceCollectionOut"];
         };
-        /** CatalogDetailOut */
+        /** CatalogDetailImagesOut */
+        CatalogDetailImagesOut: {
+            backdrop: components["schemas"]["BackdropOut"];
+            /** Point Color */
+            point_color: string;
+        };
+        /**
+         * CatalogDetailOut
+         * @description What a provider's details add to the search result the screen opened.
+         */
         CatalogDetailOut: {
-            /**
-             * Artwork Point Color
-             * @default
-             */
-            artwork_point_color: string;
-            /** Backdrop Url */
-            backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"];
             classification: components["schemas"]["CatalogClassificationOut"];
+            images: components["schemas"]["CatalogDetailImagesOut"];
             /** Original Title */
             original_title: string | null;
             /** Progress Unit */
             progress_unit: string;
-            /** Year */
-            year?: number | null;
+            /** Release Year */
+            release_year?: number | null;
+        };
+        /** CatalogImagesOut */
+        CatalogImagesOut: {
+            backdrop: components["schemas"]["BackdropOut"];
+            poster: components["schemas"]["PosterOut"];
         };
         /** CatalogOut */
         CatalogOut: {
@@ -146,20 +140,16 @@ export interface components {
         CharacterAppearanceOut: {
             /** Character Name */
             character_name: string | null;
-            /** External Url */
-            external_url: string;
-            /** Image Url */
-            image_url: string;
+            images: components["schemas"]["SummaryImagesOut"];
             /** Media Type */
             media_type: string;
             /** Original Title */
-            original_title?: string | null;
+            original_title: string | null;
             /** Participation Role */
             participation_role: string | null;
-            /** Provider Id */
-            provider_id: string;
             /** Release Year */
             release_year: number | null;
+            source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
         };
@@ -446,64 +436,49 @@ export interface components {
         };
         /** MediaListItemOut */
         MediaListItemOut: {
-            /** Backdrop Url */
-            backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"] | null;
             classification: components["schemas"]["LibraryClassificationOut"];
             /** Entry Id */
             entry_id: number | null;
-            /** External Url */
-            external_url: string;
-            /** Media Id */
-            media_id: number;
+            /** Id */
+            id: number;
+            images: components["schemas"]["CatalogImagesOut"];
             /** Media Type */
             media_type: string;
             /** Original Title */
             original_title: string | null;
-            /** Poster Url */
-            poster_url: string;
             /** Progress Unit */
             progress_unit: string;
-            /** Provider Id */
-            provider_id: string;
-            /** Provider Key */
-            provider_key: string;
-            /** Provider Name */
-            provider_name: string;
+            /** Release Year */
+            release_year: number | null;
             /** Slug */
             slug: string;
+            source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
             /** Total */
             total: number | null;
-            /** Year */
-            year: number | null;
         };
         /**
          * MediaSeedIn
-         * @description A work's identity and its search result as a seed; the server fetches the facts.
+         * @description A work's summary from a search result as a seed; the server fetches the facts.
          */
         MediaSeedIn: {
             /**
-             * External Url
-             * @default
+             * @default {
+             *       "poster": {
+             *         "url": ""
+             *       }
+             *     }
              */
-            external_url: string;
+            images: components["schemas"]["SeedImagesIn"];
             /** Media Type */
             media_type: string;
-            /**
-             * Poster Url
-             * @default
-             */
-            poster_url: string;
-            /** Provider Id */
-            provider_id: string;
-            /** Provider Key */
-            provider_key: string;
+            /** Release Year */
+            release_year?: number | null;
+            source: components["schemas"]["SourceIn"];
             /** Title */
             title: string;
-            /** Year */
-            year?: number | null;
         };
         /** MediaStructureOut */
         MediaStructureOut: {
@@ -653,6 +628,19 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PosterIn */
+        PosterIn: {
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
+        /** PosterOut */
+        PosterOut: {
+            /** Url */
+            url: string;
+        };
         /** Publication */
         Publication: {
             chapters?: components["schemas"]["PublicationQuantity"] | null;
@@ -798,12 +786,11 @@ export interface components {
         };
         /** RelatedMediaOut */
         RelatedMediaOut: {
+            images: components["schemas"]["SummaryImagesOut"];
             /** Media Type */
             media_type: string;
             /** Original Title */
-            original_title?: string | null;
-            /** Poster Url */
-            poster_url: string;
+            original_title: string | null;
             /**
              * Relation
              * @enum {string}
@@ -811,21 +798,11 @@ export interface components {
             relation: "ADAPTATION" | "ALTERNATIVE" | "CHARACTER" | "COMPILATION" | "CONTAINS" | "OTHER" | "PARENT" | "PREQUEL" | "SEQUEL" | "SIDE_STORY" | "SOURCE" | "SPIN_OFF" | "SUMMARY" | "RECOMMENDATION" | "COLLECTION" | "SERIES" | "FRANCHISE" | "VERSION" | "VERSION_PARENT" | "PARENT_GAME" | "DLC" | "EXPANSION" | "STANDALONE_EXPANSION" | "REMAKE" | "REMASTER" | "PORT" | "BUNDLE";
             /** Release Year */
             release_year: number | null;
-            source: components["schemas"]["RelatedSourceOut"];
+            source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
             /** Version Title */
             version_title?: string | null;
-        };
-        /**
-         * RelatedSourceOut
-         * @description The related work at the structure's provider.
-         */
-        RelatedSourceOut: {
-            /** Id */
-            id: string;
-            /** Url */
-            url: string;
         };
         /**
          * ReleaseStatus
@@ -869,32 +846,22 @@ export interface components {
         };
         /** SearchResultOut */
         SearchResultOut: {
-            /** Backdrop Url */
-            backdrop_url: string;
             catalog: components["schemas"]["CatalogOut"];
             classification: components["schemas"]["CatalogClassificationOut"];
-            /** External Url */
-            external_url: string;
+            images: components["schemas"]["CatalogImagesOut"];
             /** Media Type */
             media_type: string;
             /** Original Title */
             original_title: string | null;
-            /** Poster Url */
-            poster_url: string;
             /** Progress Unit */
             progress_unit: string;
-            /** Provider Id */
-            provider_id: string;
-            /** Provider Key */
-            provider_key: string;
-            /** Provider Name */
-            provider_name: string;
+            /** Release Year */
+            release_year: number | null;
+            source: components["schemas"]["SourceOut"];
             /** Title */
             title: string;
             /** Total */
             total: number | null;
-            /** Year */
-            year: number | null;
         };
         /** SeasonInfoOut */
         SeasonInfoOut: {
@@ -916,6 +883,39 @@ export interface components {
             playthrough: number;
             /** Season Number */
             season_number: number;
+        };
+        /** SeedImagesIn */
+        SeedImagesIn: {
+            /**
+             * @default {
+             *       "url": ""
+             *     }
+             */
+            poster: components["schemas"]["PosterIn"];
+        };
+        /** SourceIn */
+        SourceIn: {
+            /** Id */
+            id: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
+        /**
+         * SourceOut
+         * @description The work at its provider.
+         */
+        SourceOut: {
+            /** Id */
+            id: string;
+            /** Provider */
+            provider: string;
+            /** Url */
+            url: string;
         };
         /**
          * StructureGroupOut
@@ -973,6 +973,10 @@ export interface components {
             season_number?: number | null;
             /** Title */
             title: string;
+        };
+        /** SummaryImagesOut */
+        SummaryImagesOut: {
+            poster: components["schemas"]["PosterOut"];
         };
         /** TimeToBeat */
         TimeToBeat: {

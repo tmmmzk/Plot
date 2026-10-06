@@ -5,7 +5,7 @@ import { getDiscover } from "../../api/catalog";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
-import { mediaTypes, getMediaTypeLabel } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
@@ -109,10 +109,10 @@ function DiscoverRail({
         label={section.title}
       >
         {section.items.map((result, index) => {
-          const summary = getSearchResultSummary(result, mediaType, false) || result.provider_name;
+          const summary = getSearchResultSummary(result, mediaType, false) || getProviderName(result.source.provider);
           return (
             <SearchResultCard
-              key={`${result.provider_key}:${result.media_type}:${result.provider_id}`}
+              key={workKey(result)}
               layout="rail"
               onOpen={() => onOpenCatalog(result)}
               posterOverlay={<span className="discoverRank">{index + 1}</span>}
@@ -130,7 +130,7 @@ function DiscoverRail({
 function uniqueItems(items: SearchResult[]) {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const key = `${item.provider_key}:${item.media_type}:${item.provider_id}`;
+    const key = workKey(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

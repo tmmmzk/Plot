@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
@@ -46,20 +47,57 @@ class TrackingPatchIn(Schema):
     notes: str | None = None
 
 
+class SourceIn(Schema):
+    provider: str
+    id: str
+    url: str = ""
+
+
+class PosterIn(Schema):
+    url: str = ""
+
+
+class SeedImagesIn(Schema):
+    poster: PosterIn = PosterIn()
+
+
 class MediaSeedIn(Schema):
-    """A work's identity and its search result as a seed; the server fetches the facts."""
+    """A work's summary from a search result as a seed; the server fetches the facts."""
+    source: SourceIn
+    media_type: str
+    title: str
+    release_year: int | None = None
+    images: SeedImagesIn = SeedImagesIn()
+
+
+class AddLibraryItemIn(TrackingCreateIn):
+    """A work for the library and its first record."""
+    item: MediaSeedIn
+    library_category_override: LibraryCategory | None = None
+
+
+@dataclass(frozen=True)
+class MediaSeed:
+    """The seed fields the addition code works with."""
     provider_key: str
     provider_id: str
     media_type: str
     title: str
-    year: int | None = None
-    poster_url: str = ""
-    external_url: str = ""
+    year: int | None
+    poster_url: str
+    external_url: str
 
 
-class AddLibraryItemIn(MediaSeedIn, TrackingCreateIn):
-    """A work for the library and its first record."""
-    library_category_override: LibraryCategory | None = None
+def seed_input(payload: MediaSeedIn) -> MediaSeed:
+    return MediaSeed(
+        provider_key=payload.source.provider,
+        provider_id=payload.source.id,
+        media_type=payload.media_type,
+        title=payload.title,
+        year=payload.release_year,
+        poster_url=payload.images.poster.url,
+        external_url=payload.source.url,
+    )
 
 
 class ItemPatchIn(Schema):

@@ -90,7 +90,7 @@ class TrackingContractTests(TestCase):
         self.assertEqual(public.status_code, 200)
         self.assertEqual(public["Cache-Control"], "no-store")
         shared = public.json()["items"][0]
-        self.assertEqual(set(shared), {"title", "year", "media_type", "classification", "poster_url"})
+        self.assertEqual(set(shared), {"title", "release_year", "media_type", "classification", "images"})
         for item in [*responses, shared]:
             self.assert_classification(item, "manga", "game", "game")
             self.assertEqual(item["media_type"], "book")

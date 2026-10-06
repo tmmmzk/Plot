@@ -10,9 +10,9 @@ export function getDiscover(mediaType: DiscoverMediaType, signal?: AbortSignal):
   return apiFetch(`/api/media/discover?${new URLSearchParams({ media_type: mediaType }).toString()}`, { signal });
 }
 export function clearSearchCache(): Promise<{ ok: boolean }> { return apiFetch("/api/media/search/cache", { method: "DELETE" }); }
-export function getCatalogDetail(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type" | "poster_url">, signal?: AbortSignal): Promise<CatalogDetail> {
-  const params = new URLSearchParams({ provider_key: result.provider_key, provider_id: result.provider_id, media_type: result.media_type });
-  if (result.poster_url) params.set("poster_url", result.poster_url);
+export function getCatalogDetail(result: Pick<SearchResult, "source" | "media_type" | "images">, signal?: AbortSignal): Promise<CatalogDetail> {
+  const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type });
+  if (result.images.poster.url) params.set("poster_url", result.images.poster.url);
   return apiFetch(`/api/media/catalog/detail?${params.toString()}`, { signal });
 }
 export function supportsCreditDetail(entity: CreditEntity) {
@@ -24,8 +24,8 @@ export function getCharacterDetail(entity: CreditEntity, signal?: AbortSignal): 
   const params = new URLSearchParams({ provider_key: entity.ref.provider, entity_type: entity.ref.entity_type, entity_id: entity.ref.provider_id });
   return apiFetch(`/api/media/characters/detail?${params.toString()}`, { signal });
 }
-export function getCatalogStructure(result: Pick<SearchResult, "provider_key" | "provider_id" | "media_type">, signal?: AbortSignal, group = ""): Promise<MediaStructure> {
-  const params = new URLSearchParams({ provider_key: result.provider_key, provider_id: result.provider_id, media_type: result.media_type });
+export function getCatalogStructure(result: Pick<SearchResult, "source" | "media_type">, signal?: AbortSignal, group = ""): Promise<MediaStructure> {
+  const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type });
   if (group) params.set("group", group);
   return apiFetch(`/api/media/catalog/structure?${params.toString()}`, { signal });
 }

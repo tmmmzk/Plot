@@ -3,7 +3,6 @@ export type DiscoverMediaType = Exclude<MediaType, "comic" | "boardgame">;
 
 import type { components } from "./catalog.generated";
 
-export type TitleFields = Pick<components["schemas"]["SearchResultOut"], "original_title">;
 export type EntityRef = components["schemas"]["EntityRef"];
 export type CreditEntity = components["schemas"]["CreditEntity"];
 export type CharacterParticipation = components["schemas"]["CharacterParticipation"];
@@ -30,23 +29,24 @@ export type ReleaseStatus = components["schemas"]["ReleaseStatus"];
 export type ReleaseCode = NonNullable<ReleaseStatus["code"]>;
 export type ProgressUnit = "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
 
-// Every response about a work carries its facts and display images in the same place.
-export type CatalogFacts = { catalog: Catalog; backdrop_url: string; progress_unit: ProgressUnit };
+// Every response that points at a work names it this way; the work response holds the same fields.
+export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images">;
+export type CatalogFacts = { catalog: Catalog; progress_unit: ProgressUnit };
 export type CatalogClassification = components["schemas"]["CatalogClassificationOut"];
-export type SearchResult = {
+export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
+  media_type: MediaType;
   // A work opened from a list is already filed, so it has no basis.
-  classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>; provider_key: string; provider_name: string;
-  provider_id: string; media_type: MediaType; title: string; year: number | null;
-  poster_url: string; external_url: string; total: number | null;
+  classification?: Pick<CatalogClassification, "automatic"> & Partial<Pick<CatalogClassification, "basis">>;
+  // The provider backdrop through the image proxy; "" for none.
+  images: { poster: { url: string }; backdrop: { url: string } };
+  total: number | null;
   // The category the screen it was opened from shows; the server's own is classification.automatic.
   context_category?: MediaType;
-} & CatalogFacts & TitleFields;
-export type CatalogDetail = { year?: number | null; classification: CatalogClassification; artwork_point_color: string } & CatalogFacts & TitleFields;
+} & CatalogFacts;
+export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog" | "progress_unit"> & CatalogFacts;
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };
 export type DiscoverResponse = { media_type: DiscoverMediaType; sections: DiscoverSection[]; problems: SearchProblem[] };
 export type RelationCode = components["schemas"]["RelatedMediaOut"]["relation"];
 export type RelatedMedia = components["schemas"]["RelatedMediaOut"];
-// A work another screen can open; only the related works list says how it relates.
-export type LinkedMedia = Omit<RelatedMedia, "relation">;

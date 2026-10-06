@@ -43,12 +43,12 @@ function ListPosterGrid({ items, onOpenCatalog, onOpenDetail }: {
   return <div className="posterGrid" role="list">
     {items.map((item) => {
       const typeLabel = getMediaTypeLabel(item.classification.effective);
-      const summary = [typeLabel, item.year].filter(Boolean).join(" · ");
-      return <article className="posterCardSlot" key={item.media_id} role="listitem">
+      const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
+      return <article className="posterCardSlot" key={item.id} role="listitem">
         <PosterButton
           onOpen={() => item.entry_id ? onOpenDetail(item.entry_id) : onOpenCatalog(item)}
           placeholder={typeLabel}
-          posterUrl={item.poster_url}
+          posterUrl={item.images.poster.url}
           title={item.title}
         />
         <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={summary}>{summary}</OverflowText></div>

@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
-from plot.test_client import CatalogClient as Client
+from plot.test_client import CatalogClient as Client, addition_request
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -33,6 +33,7 @@ from .models import (
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
 from .publication import ingest_publication
+from .structures import structure_revision
 from apps.providers.contributors import is_creative
 
 
@@ -81,7 +82,7 @@ class MediaApiTests(TestCase):
     def add_entry(self, payload: dict):
         return self.client.post(
             "/api/media/library",
-            data=json.dumps(payload),
+            data=json.dumps(addition_request(payload)),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
@@ -579,9 +580,9 @@ class MediaApiTests(TestCase):
         media.save()
         latest = {"groups": [{"id": "1", "number": 1, "item_count": 15}]}
         MediaStructureSnapshot.objects.update_or_create(
-            media=media, group_key="", defaults={"payload": latest, "revision": "new-revision"},
+            media=media, group_key="", defaults={"payload": latest, "revision": structure_revision(media)},
         )
-        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision="new-revision")
+        MediaStructureSnapshot.objects.create(media=media, group_key="2", payload={"items": []}, revision=structure_revision(media))
         response = self.add_entry({"provider_key": "tmdb", "provider_id": "501", "media_type": "tv", "title": media.title})
         self.assertEqual(response.status_code, 200)
         fetch_structure.assert_not_called()
@@ -597,7 +598,7 @@ class MediaApiTests(TestCase):
         media.save()
         count = TrackingEntry.objects.filter(media=media).count()
         def collect(*args, **kwargs):
-            self.assertEqual(kwargs["cache_revision"], "before")
+            self.assertEqual(kwargs["cache_revision"], structure_revision(media))
             concurrent = MediaItem.objects.get(pk=media.pk)
             concurrent.metadata = {**media.metadata, "detail_refreshed_at": "after"}
             concurrent.save(update_fields=["metadata"])
@@ -1430,7 +1431,7 @@ class MediaApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["artwork_point_color"], "#336699")
+        self.assertEqual(response.json()["images"]["point_color"], "#336699")
         point_color.assert_called_once_with("/images/proxy/signed-poster")
 
     def test_saved_anilist_detail_preserves_multiple_voice_actors(self):
@@ -1530,11 +1531,12 @@ class MediaApiTests(TestCase):
             "items": [],
             "related": [
                 {
-                    "source": {"id": "/works/OL3W", "url": "https://example.com/related"},
+                    "source": {"provider": "open-library", "id": "/works/OL3W", "url": "https://example.com/related"},
                     "title": "Related Book",
+                    "original_title": None,
                     "relation": "OTHER",
                     "media_type": "book",
-                    "poster_url": "https://example.com/related.jpg",
+                    "images": {"poster": {"url": "https://example.com/related.jpg"}},
                     "release_year": 2024,
                 }
             ],
@@ -1547,6 +1549,7 @@ class MediaApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["related"][0]["title"], "Related Book")
+        self.assertTrue(response.json()["related"][0]["images"]["poster"]["url"].startswith("/images/proxy/"))
         fetch_structure.assert_called_once_with(
             "open-library",
             "/works/OL2W",

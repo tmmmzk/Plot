@@ -9,9 +9,16 @@ from apps.providers.structure import empty_structure, fetch_provider_structure
 from .models import MediaItem, MediaStructureSnapshot
 
 
+# The shape of stored structures. A snapshot written in another shape, such as one an older process saved
+# while a release rolled out, no longer matches and is fetched again. Raising it invalidates every snapshot,
+# so a migration that moves stored structures to a new shape rewrites their revisions too.
+STRUCTURE_SHAPE = "|related-2"
+
+
 def structure_revision(media: MediaItem) -> str:
     metadata = media.metadata if isinstance(media.metadata, dict) else {}
-    return str(metadata.get("detail_refreshed_at") or "")[:64]
+    refreshed = str(metadata.get("detail_refreshed_at") or "")
+    return refreshed[:64 - len(STRUCTURE_SHAPE)] + STRUCTURE_SHAPE
 
 
 def stored_structure_snapshot(media: MediaItem, group: str = "") -> MediaStructureSnapshot | None:

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
-from plot.test_client import CatalogClient as Client
+from plot.test_client import CatalogClient as Client, addition_request
 from PIL import Image
 
 from apps.providers.models import ProviderConfig
@@ -330,8 +330,8 @@ class ImageApiPayloadTests(TestCase):
 
         payload = response.json()["results"][0]
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(payload["poster_url"].startswith("/images/proxy/"))
-        self.assertTrue(payload["backdrop_url"].startswith("/images/proxy/"))
+        self.assertTrue(payload["images"]["poster"]["url"].startswith("/images/proxy/"))
+        self.assertTrue(payload["images"]["backdrop"]["url"].startswith("/images/proxy/"))
         credits = payload["catalog"]["credits"]
         self.assertTrue(credits["character_participations"]["items"][0]["character"]["image_url"].startswith("/images/proxy/"))
         self.assertTrue(credits["performances"]["items"][0]["performer"]["image_url"].startswith("/images/proxy/"))
@@ -356,18 +356,13 @@ class ImageApiPayloadTests(TestCase):
         search_result = search_response.json()["results"][0]
         add_response = self.client.post(
             "/api/media/library",
-            data={
-                "provider_key": search_result["provider_key"],
-                "provider_id": search_result["provider_id"],
-                "media_type": search_result["media_type"],
-                "title": search_result["title"],
-                "poster_url": search_result["poster_url"],
-            },
+            data={"item": {key: search_result[key] for key in ("source", "media_type", "title", "release_year")}
+                  | {"images": {"poster": search_result["images"]["poster"]}}},
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
 
-        self.assertEqual(search_result["poster_url"], "")
+        self.assertEqual(search_result["images"]["poster"]["url"], "")
         self.assertEqual(add_response.status_code, 200)
         self.assertEqual(MediaItem.objects.get(primary_provider_id="/works/OLHTTPW").poster_url, "")
 
@@ -389,20 +384,19 @@ class ImageApiPayloadTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         search_result = response.json()["results"][0]
-        self.assertEqual(search_result["poster_url"], "")
-        self.assertEqual(search_result["backdrop_url"], "")
+        self.assertEqual(search_result["images"], {"poster": {"url": ""}, "backdrop": {"url": ""}})
 
     def test_add_to_library_unwraps_signed_poster_and_returns_persistent_url(self):
         source = "https://images.example.com/books/one.jpg"
         response = self.client.post(
             "/api/media/library",
-            data={
+            data=addition_request({
                 "provider_key": "open-library",
                 "provider_id": "/works/OL99W",
                 "media_type": "book",
                 "title": "Stored Book",
                 "poster_url": public_image_url(source),
-            },
+            }),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
@@ -424,21 +418,21 @@ class ImageApiPayloadTests(TestCase):
 
         tampered = self.client.post(
             "/api/media/library",
-            data=payload,
+            data=addition_request(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         payload["poster_url"] = "https://untrusted.example/books/two.jpg"
         disallowed = self.client.post(
             "/api/media/library",
-            data=payload,
+            data=addition_request(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )
         payload["poster_url"] = "https://["
         malformed = self.client.post(
             "/api/media/library",
-            data=payload,
+            data=addition_request(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=self.csrf,
         )

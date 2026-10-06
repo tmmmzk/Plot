@@ -52,15 +52,14 @@ for (const mediaType of ['movie', 'tv', 'book']) {
     const window = { history: { state: null }, location: new URL('http://localhost/') };
     const { screenPath, screenFromLocation } = routingWithWindow(window);
     const screen = { kind: 'catalog', season: mediaType === 'tv' ? '0' : undefined, result: {
-      provider_key: 'open-library', provider_id: '/works/OL123W', media_type: mediaType,
-      title: 'A: 작품 - 원제!', provider_name: 'Open Library',
-      year: 2026, total: 12, poster_url: '/poster?size=2', external_url: 'https://example.com/work'
+      source: { provider: 'open-library', id: '/works/OL123W', url: 'https://example.com/work' }, media_type: mediaType,
+      title: 'A: 작품 - 원제!', release_year: 2026, total: 12, images: { poster: { url: '/poster?size=2' }, backdrop: { url: '' } }
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
     const restored = screenFromLocation();
     assert.equal(restored.kind, 'catalog');
     assert.equal(restored.season, screen.season);
-    for (const [key, value] of Object.entries(screen.result)) assert.equal(restored.result[key], value);
+    for (const [key, value] of Object.entries(screen.result)) assert.deepEqual(plain(restored.result[key]), value);
     assert.equal(screenPath(restored), screenPath(screen));
   });
 }
@@ -70,8 +69,8 @@ test('catalog direct links preserve category independently of native identity', 
   const { screenPath, screenFromLocation } = routingWithWindow(window);
   for (const [provider, native, category] of [['kakao-books', 'book', 'manga'], ['tmdb', 'tv', 'anime']]) {
     const screen = { kind: 'catalog', result: {
-      provider_key: provider, provider_id: '123', media_type: native, classification: { automatic: category, basis: 'genres' },
-      title: '작품', year: null, total: null
+      source: { provider, id: '123', url: '' }, media_type: native, classification: { automatic: category, basis: 'genres' },
+      title: '작품', release_year: null, total: null, images: { poster: { url: '' }, backdrop: { url: '' } }
     } };
     window.location = new URL(screenPath(screen), 'http://localhost');
     const restored = screenFromLocation();
@@ -80,7 +79,7 @@ test('catalog direct links preserve category independently of native identity', 
     assert.equal(restored.result.classification, undefined);
     assert.equal(restored.result.progress_unit, definitions.progressUnits[native]);
     assert.equal(restored.result.media_type, native);
-    assert.equal(restored.result.provider_id, '123');
+    assert.equal(restored.result.source.id, '123');
     for (const value of ['', 'invalid']) {
       window.location.searchParams.set('category', value);
       assert.equal(screenFromLocation().result.context_category, undefined);
@@ -171,8 +170,8 @@ test('URL parsing is independent from browser state and rejects malformed path e
 test('auth paths and legacy catalog history state have explicit boundaries', () => {
   const { authModeFromPath, screenFromUrl } = routing;
   const catalog = { kind: 'catalog', result: {
-    provider_key: 'tmdb', provider_id: '42', media_type: 'movie', title: '작품',
-    provider_name: 'TMDB', year: null, poster_url: '', external_url: '', total: null
+    source: { provider: 'tmdb', id: '42', url: '' }, media_type: 'movie', title: '작품',
+    release_year: null, images: { poster: { url: '' }, backdrop: { url: '' } }, total: null
   } };
 
   assert.equal(authModeFromPath('/register'), 'register');
@@ -181,6 +180,21 @@ test('auth paths and legacy catalog history state have explicit boundaries', () 
   assert.equal(screenFromUrl(new URL('http://localhost/movie'), { screen: catalog }).kind, 'category');
   assert.equal(screenFromUrl(new URL('http://localhost/old-catalog-link'), { screen: catalog }).kind, 'not-found');
   assert.equal(screenFromUrl(new URL('http://localhost/login')).kind, 'home');
+  // A catalog result an earlier release saved in history has the provider's flat fields; it becomes a summary.
+  const saved = { kind: 'catalog', result: {
+    provider_key: 'tmdb', provider_id: '42', provider_name: 'TMDB', media_type: 'movie', title: '작품', year: 2020,
+    poster_url: '/poster.jpg', external_url: 'https://www.themoviedb.org/movie/42', backdrop_url: '', total: null
+  } };
+  for (const path of ['/catalog/movie/tmdb/42/작품?title=작품', '/movie/작품']) {
+    const restored = screenFromUrl(new URL(`http://localhost${path}`), { screen: saved });
+    assert.equal(restored.kind, 'catalog', path);
+    assert.deepEqual(plain(restored.result.source), { provider: 'tmdb', id: '42', url: path.startsWith('/movie') ? 'https://www.themoviedb.org/movie/42' : '' });
+  }
+  // The old title-only path names no work by itself, so only the saved result can open it.
+  const legacy = plain(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: saved }).result);
+  assert.deepEqual([legacy.release_year, legacy.images.poster.url, 'provider_key' in legacy], [2020, '/poster.jpg', false]);
+  // A saved result naming no provider is left for the URL to describe.
+  assert.notEqual(screenFromUrl(new URL('http://localhost/movie/작품'), { screen: { kind: 'catalog', result: { title: '작품' } } }).kind, 'catalog');
 });
 
 test('screen navigation restores the URL-derived screen on popstate', () => {

@@ -157,8 +157,8 @@ test('기록을 추가할 때는 카테고리를 바꿨을 때만 작품 분류�
 
 test('자동 분류된 작품을 추가할 때는 지정 값 null을 보내 자동 분류를 따른다', async () => {
   const result = {
-    provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류된 책', year: 2026,
-    poster_url: '', external_url: '', total: null, catalog: noFacts, backdrop_url: '', progress_unit: 'page',
+    source: { provider: 'yes24', id: '100', url: '' }, media_type: 'book', title: '분류된 책', original_title: null, release_year: 2026,
+    images: { poster: { url: '' }, backdrop: { url: '' } }, total: null, catalog: noFacts, progress_unit: 'page',
     classification: { automatic: 'manga', basis: 'goodsType' },
   };
   const calls = [];
@@ -177,7 +177,9 @@ test('자동 분류된 작품을 추가할 때는 지정 값 null을 보내 자�
   assert.equal('catalog' in calls[0], false);
   assert.equal('repeats' in calls[0], false);
   assert.equal('playthrough' in calls[0], false);
-  assert.equal(calls[0].title, '분류된 책');
+  assert.deepEqual(calls[0].item, {
+    source: { provider: 'yes24', id: '100', url: '' }, media_type: 'book', title: '분류된 책', release_year: 2026, images: { poster: { url: '' } },
+  });
   assert.deepEqual(added, [summary]);
 });
 
@@ -201,7 +203,8 @@ test('같은 자동 분류를 직접 고정하거나 지정 분류를 자동으�
 test('분류 미상 검색 결과의 선택 탭은 사용자 지정으로 보내며 자동 값과 섞지 않는다', async () => {
   const calls = [];
   const { AddTrackingDialog } = loadDialog({ addToLibrary: async (payload) => { calls.push(payload); return { ...change, item: work(), library: [] }; } });
-  const result = { provider_key: 'yes24', provider_id: '100', media_type: 'book', title: '분류 미상', catalog: noFacts, backdrop_url: '', progress_unit: 'page',
+  const result = { source: { provider: 'yes24', id: '100', url: '' }, media_type: 'book', title: '분류 미상', original_title: null, release_year: null,
+    images: { poster: { url: '' }, backdrop: { url: '' } }, total: null, catalog: noFacts, progress_unit: 'page',
     classification: { automatic: 'book', basis: 'unknown' }, context_category: 'manga' };
   await renderAndSubmit(React.createElement(AddTrackingDialog, { onAdded() {}, onClose() {}, preferences, result }));
   assert.equal(calls[0].library_category_override, 'manga');
