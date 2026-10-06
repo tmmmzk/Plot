@@ -8,12 +8,10 @@ from typing import Any
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from apps.providers.normalization import clean_localized_title
-from apps.providers.types import item_summary
 
 from .image_sources import custom_artwork_image_url, media_image_url
 from .media_summary import media_summary
-from .tracking_contract import activity_change, activity_record, classification_payload
+from .tracking_contract import activity_change, activity_record, classification_payload, stored_item_summary
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 
@@ -261,18 +259,8 @@ def _items(user_id: int, candidates: list[ActivityCandidate]) -> list[dict[str, 
         artwork = artworks.get(media_id)
         if artwork is not None and artwork.poster_revision:
             poster_url = custom_artwork_image_url(media_id, "poster", artwork.poster_revision) or poster_url
-        summary = item_summary(
-            provider=media.primary_provider,
-            provider_id=media.primary_provider_id,
-            url=media.external_url,
-            title=clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
-            original_title=media.original_title or None,
-            media_type=media.media_type,
-            release_year=media.release_year,
-            poster_url=poster_url,
-        )
         items.append({
-            **summary,
+            **stored_item_summary(media, poster_url),
             "id": media_id,
             "slug": media.slug,
             # The category is the work's, so any of its records gives it.

@@ -1,9 +1,31 @@
-"""Classification, record scope and activity change projections from the existing stored values."""
+"""Work summary, classification, record scope and activity change projections from the existing stored values."""
 
 from django.db.models import F
 
+from apps.providers.normalization import clean_localized_title
+from apps.providers.types import item_summary
+
 from .image_sources import season_image_url
 from .models import MediaItem, TrackingEntry
+
+
+def display_title(media: MediaItem) -> str:
+    """A work's title as responses give it: a TMDB title without the original title it repeats."""
+    return clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title
+
+
+def stored_item_summary(media: MediaItem, poster_url: str) -> dict:
+    """A stored work's summary, with the poster the response shows for it."""
+    return item_summary(
+        provider=media.primary_provider,
+        provider_id=media.primary_provider_id,
+        url=media.external_url,
+        title=display_title(media),
+        original_title=media.original_title or None,
+        media_type=media.media_type,
+        release_year=media.release_year,
+        poster_url=poster_url,
+    )
 
 
 def classification_payload(media: MediaItem, override: str = "") -> dict:

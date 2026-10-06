@@ -610,11 +610,12 @@ item      작품 요약 + id, slug, classification, release_status, duration_min
 - **옛 일정 경로 제거:** `GET /calendar`와 `POST /calendar/refresh`는 `/release-events`, `/release-schedules/refresh`의 옛 별칭이었다. 화면도 쓰지 않아 모양을 바꾸며 지웠다. 8a처럼 404다. 구독 주소와 ICS 내보내기는 그대로다.
 - **계약 표식 확인:** 일정(`/release-events`)과 작품 활동 이력(`/items/{id}/events`)도 계약 표식을 확인한다(`catalog_auth`). 옛 탭은 409와 새로고침 안내를 받는다.
 - **일정 조회:** 일정 후보를 읽을 때 작품 JSON을 읽지 않는다(`defer("media__metadata")`). 일정 응답과 ICS 모두 작품 JSON을 쓰지 않는다.
+- **저장된 작품의 요약과 제목:** 라이브러리 목록 줄·리스트 항목·타임라인·캘린더가 각자 같은 작품 요약을 만들었다. TMDB 제목 규칙(원제를 반복한 제목 정리)도 작품 응답·공유 리스트까지 여섯 곳에 따로 있었다. 그래서 캘린더와 카탈로그 전용 리스트 항목은 규칙을 빠뜨렸다. `stored_item_summary`·`display_title` 하나씩으로 모았다. 9b에서 제목을 저장할 때 정리하면 `display_title`만 고친다.
 - **E2E:** 저장이 바꾼 필드를 활동의 `payload.field`로 확인하던 것을 활동 종류(`score_changed`)로 확인한다.
 
 검증:
 
-- 격리 PostgreSQL에서 백엔드 651개, 프론트 194개(타임라인 화면·활동 문구 테스트 추가), 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
+- 격리 PostgreSQL에서 백엔드 652개, 프론트 194개(타임라인 화면·활동 문구 테스트 추가), 격리 스택 브라우저 E2E 29개가 통과했다. 타입 검사·lint·생성 타입 대조·OpenAPI snapshot 대조·migration 누락 검사도 통과했다.
 - 개발 DB에서 쟀다(원본 / gzip).
 
   | 응답 | 이전 | 이후 |
