@@ -1097,6 +1097,21 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(detail["appearances"][0]["title"], "Show")
 
     @patch("apps.providers.characters.client")
+    def test_tmdb_person_dates_are_kept_as_far_as_tmdb_gives_them(self, client):
+        self.provider("tmdb", ["tv"], {"api_key": "key"})
+        # A year alone is all TMDB knows of some people; it stays a year, and an odd form stays as text.
+        for given, expected in (
+            ("1952", {"value": "1952", "precision": "year", "basis": "reported"}),
+            ("1952-00-00", {"value": "1952-00-00", "precision": "text", "basis": "reported"}),
+            (None, None),
+        ):
+            with self.subTest(birthday=given):
+                cache.clear()
+                client.return_value = StubClient({"id": 31, "name": "Actor", "biography": "Biography", "birthday": given, "deathday": given})
+                detail = fetch_character_detail("tmdb", entity_id="31")
+                self.assertEqual((detail["birth_date"], detail["death_date"]), (expected, expected))
+
+    @patch("apps.providers.characters.client")
     def test_tmdb_person_detail_uses_person_id_and_preserves_biography_and_appearances(self, client):
         self.provider("tmdb", ["tv"], {"api_key": "key"})
         stub = StubClient(

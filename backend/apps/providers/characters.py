@@ -15,6 +15,7 @@ from apps.providers.types import ProviderSearchError, item_summary
 from .adapters.anilist import anilist_payload
 from .models import ProviderConfig
 from .normalization import clean_text, first_int, string_list, tmdb_image_url
+from .publication import publication_date
 from .types import PartialDate
 
 
@@ -73,6 +74,12 @@ def _date(value: str, precision: str) -> dict[str, str] | None:
         return PartialDate(value=value, precision=precision).model_dump()
     except ValueError:
         return None
+
+
+def _tmdb_date(value: Any) -> dict[str, str] | None:
+    """A TMDB date as far as it is given: a year alone stays a year, and an odd form is kept as text."""
+    parsed = publication_date(value)
+    return parsed if isinstance(parsed, dict) else None
 
 
 def _anilist_date(value: Any) -> dict[str, str] | None:
@@ -300,8 +307,6 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
     name = str(person.get("name") or "").strip()
     if not name:
         raise CharacterDetailNotFound("Cast member has no name")
-    birthday = str(person.get("birthday") or "")
-    deathday = str(person.get("deathday") or "")
     return {
         "entity_type": "person",
         "ref": {"provider": "tmdb", "entity_type": "person", "provider_id": str(person_id)},
@@ -309,8 +314,8 @@ def _fetch_tmdb_person(provider: ProviderConfig, *, entity_id: str) -> dict[str,
         "image_url": _optional(tmdb_image_url(person.get("profile_path"), "h632")),
         "description": _optional(clean_text(person.get("biography"))),
         "gender": {1: "Female", 2: "Male", 3: "Non-binary"}.get(first_int(person.get("gender"))),
-        "birth_date": _date(birthday, "day") if birthday else None,
-        "death_date": _date(deathday, "day") if deathday else None,
+        "birth_date": _tmdb_date(person.get("birthday")),
+        "death_date": _tmdb_date(person.get("deathday")),
         "home_town": _optional(person.get("place_of_birth")),
         "occupations": string_list([person.get("known_for_department")], limit=4),
         "external_url": f"https://www.themoviedb.org/person/{person_id}",
