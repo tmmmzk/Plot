@@ -396,16 +396,45 @@ class CreditPageTests(TestCase):
         self.assertEqual((len(detail["items"]), detail["total"]), (12, 60))
         url = f"/api/media/items/{media.pk}/credits/performers"
         first = self.page(url)
-        self.assertEqual((len(first["items"]), first["next"]), (50, "o50"))
+        self.assertEqual(len(first["items"]), 50)
         self.assertEqual(first["items"][0]["performer"]["name"], "Harbor Actor 1")
         rest = self.page(url, cursor=first["next"])
         self.assertEqual(([item["performer"]["name"] for item in rest["items"]][0], len(rest["items"]), rest["next"]), ("Harbor Actor 51", 10, None))
         # A search covers every stored person, not only the first page, and matches the role too.
         found = self.page(url, query="dock captain")
         self.assertEqual(([item["performer"]["name"] for item in found["items"]], found["next"]), (["Harbor Actor 37"], None))
-        for cursor in ("x1", "o-1", "p2"):
+        # A cursor is the server's own: a made-up position, or one carried to another search, is refused.
+        for cursor in ("o50", "x1", "p2", first["next"] + "x"):
             with self.subTest(cursor=cursor):
                 self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"cursor": first["next"], "query": "Harbor"}).status_code, 400)
+        # A refresh that changes the cast between two pages makes the list start again rather than skip
+        # or repeat someone.
+        media.metadata = set_credits(media.metadata, provider_credits("tmdb", "tv", {"aggregate_credits": {"cast": [
+            {"id": 999, "name": "Harbor Newcomer", "profile_path": None, "roles": [{"character": "Pilot", "credit_id": "new", "episode_count": 120}]},
+            *harbor_cast(60)["aggregate_credits"]["cast"],
+        ]}}))
+        media.save(update_fields=["metadata"])
+        self.assertEqual(self.client.get(url, {"cursor": first["next"]}).status_code, 400)
+        again = self.page(url)
+        self.assertEqual(again["items"][0]["performer"]["name"], "Harbor Newcomer")
+        self.assertEqual(self.page(url, cursor=again["next"])["items"][0]["performer"]["name"], "Harbor Actor 50")
+
+    def test_a_cursor_goes_on_only_in_the_list_it_was_given_for(self):
+        from apps.media.credit_pages import CreditPageError, credit_page
+        stored = provider_credits("tmdb", "tv", harbor_cast(60))
+        read = lambda credits, **options: credit_page("tmdb", "701", "tv", credits, "performers", before_fetch=lambda: None, **options)
+        cursor = read(stored)["next"]
+        self.assertEqual(read(stored, cursor=cursor)["items"][0]["performer"]["name"], "Harbor Actor 51")
+        reordered = copy.deepcopy(stored)
+        reordered["performances"]["items"].reverse()
+        for credits, options in ((reordered, {}), (stored, {"query": "Harbor"})):
+            with self.subTest(options=options), self.assertRaises(CreditPageError):
+                read(credits, cursor=cursor, **options)
+        with self.assertRaises(CreditPageError):
+            credit_page("tmdb", "701", "tv", stored, "characters", cursor=cursor, before_fetch=lambda: None)
+        with self.assertRaises(CreditPageError):
+            credit_page("tmdb", "702", "tv", stored, "performers", cursor=cursor, before_fetch=lambda: None)
 
     @patch("apps.providers.search.fetch_anilist_characters")
     def test_anilist_pages_are_read_only_at_the_known_end_and_shared(self, fetch):

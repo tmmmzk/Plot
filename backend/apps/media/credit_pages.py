@@ -18,11 +18,47 @@ from apps.providers.types import ProviderUnavailableError
 
 CreditCollection = Literal["characters", "performers"]
 PAGE_SIZE = 50
-CURSOR_SALT = "media.credit-characters.v3"
+CURSOR_SALT = "media.credit-page.v4"
+MAX_CURSOR_LENGTH = 2048
 
 
 class CreditPageError(ValueError):
     """The list must be restarted because its cursor is invalid or expired."""
+
+
+def _identity(group: dict) -> Any:
+    entity = group.get("character") or group["performer"]
+    return ref_key(entity["ref"]) or entity["name"]
+
+
+def _context(provider_key: str, provider_id: str, media_type: str, collection: str, snapshot: Any, query: str) -> str:
+    """What a cursor goes on from: this list of this work as it was when the cursor was given, and this
+    search. A refresh that reorders or changes the list makes it another list, so an old cursor cannot
+    skip or repeat anyone in it."""
+    return cache_key("credit-cursor", provider_key, provider_id, media_type, collection, snapshot, query)
+
+
+def _read_cursor(cursor: str, context: str) -> list:
+    """The values a cursor carries after its context; every list's cursor is signed the same way."""
+    if len(cursor) > MAX_CURSOR_LENGTH:
+        raise CreditPageError("Invalid cursor")
+    try:
+        value = signing.Signer(salt=CURSOR_SALT).unsign_object(cursor)
+    except (signing.BadSignature, ValueError, TypeError) as exc:
+        raise CreditPageError("Invalid cursor") from exc
+    if not isinstance(value, list) or not value or value[0] != context:
+        raise CreditPageError("The cursor belongs to another list; restart it")
+    return value[1:]
+
+
+def _issue_cursor(context: str, *values: Any) -> str:
+    return signing.Signer(salt=CURSOR_SALT).sign_object([context, *values])
+
+
+def _offset(value: Any) -> int:
+    if type(value) is not int or value < 0:
+        raise CreditPageError("Invalid cursor")
+    return value
 
 
 def _anilist_page(
@@ -31,16 +67,14 @@ def _anilist_page(
 ) -> dict[str, Any]:
     # Include the full first page: refreshed names, roles and voices also invalidate the tail.
     key = cache_key("credit-characters", "v3", provider_key, provider_id, media_type, held)
-    context = cache_key("credit-cursor", key, query)
-    signer = signing.Signer(salt=CURSOR_SALT)
+    context = _context(provider_key, provider_id, media_type, "characters", key, query)
     offset, expected_page, generation = 0, None, None
     if cursor:
         try:
-            saved_context, generation, offset, expected_page = signer.unsign_object(cursor)
-            if saved_context != context or type(offset) is not int or offset < 0:
-                raise CreditPageError("Invalid cursor")
-        except (signing.BadSignature, ValueError, TypeError) as exc:
+            generation, offset, expected_page = _read_cursor(cursor, context)
+        except ValueError as exc:
             raise CreditPageError("Invalid cursor") from exc
+        offset = _offset(offset)
 
     ttl = max(3_600, int(getattr(settings, "PLOT_CHARACTER_DETAIL_CACHE_SECONDS", 2_592_000)))
     try:
@@ -102,7 +136,7 @@ def _anilist_page(
     items = groups[offset:offset + PAGE_SIZE]
     end = offset + len(items)
     more = end < len(groups) or (not query and state["next_page"] is not None)
-    next_cursor = signer.sign_object([context, state["generation"], end, state["next_page"]]) if more else None
+    next_cursor = _issue_cursor(context, state["generation"], end, state["next_page"]) if more else None
     return {"items": public_image_payload(items), "next": next_cursor}
 
 
@@ -117,20 +151,26 @@ def credit_page(
     query: str = "",
     before_fetch: Callable[[], None],
 ) -> dict[str, Any]:
-    """A page of at most 50 groups. Clients return `next` unchanged and keep the same query."""
-    if len(cursor) > 2048:
-        raise CreditPageError("Invalid cursor")
+    """A page of at most 50 groups. Clients return `next` unchanged and keep the same query; a 400 means
+    the list changed or the cursor is not one, and the list is read again from its start."""
     characters, performers = credit_groups(stored)
     groups = characters if collection == "characters" else performers
     source = (stored or {}).get("character_participations" if collection == "characters" else "performances") or {}
     query = query.strip()
     if provider_key == "anilist" and collection == "characters" and source.get("coverage") == "partial":
         return _anilist_page(provider_key, provider_id, media_type, groups, cursor, query, before_fetch)
-    if cursor and (not cursor.startswith("o") or len(cursor) > 20 or not cursor[1:].isascii() or not cursor[1:].isdigit()):
-        raise CreditPageError("Invalid cursor")
-    offset = int(cursor[1:]) if cursor else 0
+    # The list as the server holds it now; a cursor given for another version of it is refused.
+    context = _context(provider_key, provider_id, media_type, collection, [_identity(item) for item in groups], query)
+    offset = 0
+    if cursor:
+        values = _read_cursor(cursor, context)
+        if len(values) != 1:
+            raise CreditPageError("Invalid cursor")
+        offset = _offset(values[0])
     if query:
         groups = [item for item in groups if credit_matches(item, query)]
+    if offset > len(groups):
+        raise CreditPageError("Invalid cursor")
     items = groups[offset:offset + PAGE_SIZE]
     end = offset + len(items)
-    return {"items": public_image_payload(items), "next": f"o{end}" if end < len(groups) else None}
+    return {"items": public_image_payload(items), "next": _issue_cursor(context, end) if end < len(groups) else None}
