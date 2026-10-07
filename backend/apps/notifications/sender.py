@@ -4,7 +4,7 @@ import logging
 
 import httpx
 
-from .config import NotificationConfigurationError, build_apprise_url, validate_channel_config
+from .config import NotificationConfigurationError, build_apprise_url, channel_config
 from .models import NotificationChannel
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ def send_discord_webhook(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     embed = {
         "title": title[:256],
         "description": body[:4_096],
@@ -70,7 +70,7 @@ def send_slack_webhook(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     section = {
         "type": "section",
         "text": {"type": "mrkdwn", "text": _slack_markdown(body)[:3_000]},
@@ -104,7 +104,7 @@ def send_ntfy_notification(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     payload = {
         "topic": config["topic"],
         "title": title,

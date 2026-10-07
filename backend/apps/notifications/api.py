@@ -13,7 +13,7 @@ from ninja.security import django_auth
 from apps.core.api_common import require_csrf
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 
-from .config import NotificationConfigurationError, public_channel_settings, validate_channel_config
+from .config import NotificationConfigurationError, validate_channel_config
 from .models import NotificationChannel, NotificationRule
 from .sender import send_test_notification
 
@@ -52,7 +52,6 @@ class NotificationChannelOut(Schema):
     provider_label: str
     enabled: bool
     destination_label: str
-    settings: dict[str, Any]
     rule_count: int
     last_tested_at: datetime | None
     last_test_success: bool | None
@@ -194,7 +193,6 @@ def channel_payload(channel: NotificationChannel) -> dict[str, Any]:
         "provider_label": channel.get_provider_display(),
         "enabled": channel.enabled,
         "destination_label": channel.destination_label,
-        "settings": public_channel_settings(channel),
         "rule_count": rule_count,
         "last_tested_at": channel.last_tested_at,
         "last_test_success": channel.last_test_success,

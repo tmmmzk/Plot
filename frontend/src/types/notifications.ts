@@ -5,7 +5,7 @@ export type NotificationMediaType = "movie" | "tv" | "anime" | "manga" | "game" 
 export type NotificationTrackingStatus = "planned" | "in_progress" | "completed";
 export type NotificationChannel = {
   id: number; name: string; provider: NotificationProvider; provider_label: string; enabled: boolean;
-  destination_label: string; settings: Record<string, string | number | boolean>; rule_count: number;
+  destination_label: string; rule_count: number;
   last_tested_at: string | null; last_test_success: boolean | null; last_error: string; created_at: string; updated_at: string;
 };
 export type NotificationChannelCreate = { name: string; provider: NotificationProvider; enabled: boolean; config: Record<string, string | number> };

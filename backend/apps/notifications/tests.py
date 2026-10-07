@@ -12,9 +12,10 @@ from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
 
 from .config import (
+    CHANNEL_CONFIG_KEYS,
+    DIRECT_PROVIDERS,
     NotificationConfigurationError,
     build_apprise_url,
-    public_channel_settings,
     validate_channel_config,
 )
 from .delivery import dispatch_due_release_notifications
@@ -111,8 +112,7 @@ class NotificationTests(TestCase):
         self.assertNotIn(webhook, channel.encrypted_config)
         self.assertEqual(channel.get_config()["webhook_url"], webhook)
         payload = response.json()
-        self.assertTrue(payload["settings"]["webhook_configured"])
-        self.assertNotIn("webhook_url", payload["settings"])
+        self.assertNotIn(webhook, response.content.decode())
         self.assertEqual(payload["rule_count"], 1)
         rule = channel.rules.get()
         self.assertEqual(rule.delivery_mode, NotificationRule.DeliveryMode.BEFORE)
@@ -159,7 +159,7 @@ class NotificationTests(TestCase):
         channel.refresh_from_db()
         self.assertEqual(channel.get_config()["bot_token"], "123456789:abcdefghijklmnopqrstuvwxyz")
         self.assertEqual(channel.get_config()["chat_id"], "-100987654321")
-        self.assertNotIn("bot_token", public_channel_settings(channel))
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", response.content.decode())
 
     @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
     def test_channel_test_api_records_result(self, send_test):
@@ -701,9 +701,6 @@ class NotificationTests(TestCase):
         self.assertEqual(ReleaseNotificationDelivery.objects.get().attempt_count, 2)
 
     def test_apprise_urls_are_built_from_validated_provider_fields(self):
-        discord = self.create_discord_channel()
-        self.assertTrue(build_apprise_url(discord).startswith("discord://1234567890/"))
-
         config, label = validate_channel_config(
             NotificationChannel.Provider.EMAIL,
             {
@@ -729,20 +726,13 @@ class NotificationTests(TestCase):
         self.assertIn("mode=ssl", email_url)
         self.assertIn("to=viewer%40example.com", email_url)
 
-    def test_additional_provider_configs_build_apprise_urls_without_exposing_secrets(self):
+    def test_provider_configs_build_apprise_urls(self):
         home_assistant_token = f"01234567.{'a' * 64}"
         cases = [
             (
-                NotificationChannel.Provider.NTFY,
-                {"server_url": "https://ntfy.sh", "topic": "plot_updates", "token": "tk_secret"},
-                "ntfys://tk_secret@ntfy.sh/plot_updates?",
-                {"server_url": "https://ntfy.sh", "topic": "plot_updates", "token_configured": True},
-            ),
-            (
-                NotificationChannel.Provider.SLACK,
-                {"webhook_url": "https://hooks.slack.com/services/T12345678/B12345678/abcdefghijklmnopqrstuvwxyz"},
-                "slack://T12345678/B12345678/abcdefghijklmnopqrstuvwxyz/",
-                {"webhook_configured": True},
+                NotificationChannel.Provider.TELEGRAM,
+                {"bot_token": "123456789:abcdefghijklmnopqrstuvwxyz", "chat_id": "-100123456789"},
+                "tgram://123456789:abcdefghijklmnopqrstuvwxyz/-100123456789/",
             ),
             (
                 NotificationChannel.Provider.GOOGLE_CHAT,
@@ -753,19 +743,16 @@ class NotificationTests(TestCase):
                     )
                 },
                 "gchat://AAAAkM/AIzaSSjMm-WEfqKqqsHI/O7bnyri_WEXKcyFk%3D/",
-                {"webhook_configured": True},
             ),
             (
                 NotificationChannel.Provider.MATTERMOST,
                 {"webhook_url": "https://mattermost.example.com/plot/hooks/abcdefghijklmnopqrstuvwxyz"},
                 "mmosts://mattermost.example.com/plot/abcdefghijklmnopqrstuvwxyz/",
-                {"webhook_configured": True},
             ),
             (
                 NotificationChannel.Provider.GOTIFY,
                 {"server_url": "https://gotify.example.com/notify", "token": "gotify-secret"},
                 "gotifys://gotify.example.com/notify/gotify-secret/",
-                {"server_url": "https://gotify.example.com/notify", "token_configured": True},
             ),
             (
                 NotificationChannel.Provider.PUSHOVER,
@@ -774,43 +761,36 @@ class NotificationTests(TestCase):
                     "app_token": "azGDORePK8gMaC0QOYAMyEEuzJnyUi",
                 },
                 "pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi/",
-                {"user_key_configured": True, "app_token_configured": True},
             ),
             (
                 NotificationChannel.Provider.PUSHBULLET,
                 {"token": "o.abcdefghijklmnopqrstuvwxyz1234567890"},
                 "pbul://o.abcdefghijklmnopqrstuvwxyz1234567890/",
-                {"token_configured": True},
             ),
             (
                 NotificationChannel.Provider.APPRISE_API,
                 {"server_url": "https://notify.example.com/api", "token": "plot-token"},
                 "apprises://notify.example.com/api/plot-token/",
-                {"server_url": "https://notify.example.com/api", "token_configured": True},
             ),
             (
                 NotificationChannel.Provider.APPRISE,
                 {"service_url": "discord://1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
                 "discord://1234567890/abcdefghijklmnopqrstuvwxyz_123456",
-                {"service_url_configured": True},
             ),
             (
                 NotificationChannel.Provider.BARK,
                 {"server_url": "https://api.day.app", "device_key": "abcdefghijklmnopqrstuvwx"},
                 "barks://api.day.app/abcdefghijklmnopqrstuvwx?",
-                {"server_url": "https://api.day.app", "device_key_configured": True},
             ),
             (
                 NotificationChannel.Provider.CHANIFY,
                 {"token": "abcdefghijklmnopqrstuvwx"},
                 "chanify://abcdefghijklmnopqrstuvwx/",
-                {"token_configured": True},
             ),
             (
                 NotificationChannel.Provider.GUILDED,
                 {"webhook_url": "https://media.guilded.gg/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz"},
                 "guilded://1234567890/abcdefghijklmnopqrstuvwxyz/",
-                {"webhook_url_configured": True},
             ),
             (
                 NotificationChannel.Provider.HOME_ASSISTANT,
@@ -820,17 +800,11 @@ class NotificationTests(TestCase):
                     "target": "mobile_app_phone",
                 },
                 f"hassios://home.example.com/{home_assistant_token}/mobile_app_phone/",
-                {
-                    "server_url": "https://home.example.com",
-                    "target": "mobile_app_phone",
-                    "access_token_configured": True,
-                },
             ),
             (
                 NotificationChannel.Provider.IFTTT,
                 {"webhook_key": "abcdefghijklmnopqrstuvwxyz", "event": "plot_release"},
                 "ifttt://abcdefghijklmnopqrstuvwxyz@plot_release/",
-                {"event": "plot_release", "webhook_key_configured": True},
             ),
             (
                 NotificationChannel.Provider.MATRIX,
@@ -840,33 +814,25 @@ class NotificationTests(TestCase):
                     "room": "#plot:matrix.example.com",
                 },
                 "matrixs://abcdefghijklmnopqrstuvwxyz@matrix.example.com/%23plot%3Amatrix.example.com?",
-                {
-                    "server_url": "https://matrix.example.com",
-                    "room": "#plot:matrix.example.com",
-                    "access_token_configured": True,
-                },
             ),
             (
                 NotificationChannel.Provider.ROCKET_CHAT,
                 {"webhook_url": "https://chat.example.com/hooks/abcd/12345"},
                 "rockets://abcd%2F12345@chat.example.com/",
-                {"webhook_url_configured": True},
             ),
             (
                 NotificationChannel.Provider.SYNOLOGY_CHAT,
                 {"server_url": "https://chat.example.com", "token": "abcdefghijklmnopqrstuvwxyz"},
                 "synologys://chat.example.com/abcdefghijklmnopqrstuvwxyz/",
-                {"server_url": "https://chat.example.com", "token_configured": True},
             ),
             (
                 NotificationChannel.Provider.WEBEX,
                 {"access_token": "abcdefghijklmnopqrstuvwxyz", "room_id": "room-id"},
                 "wxteams://abcdefghijklmnopqrstuvwxyz/room-id/",
-                {"room_id": "room-id", "access_token_configured": True},
             ),
         ]
 
-        for provider, raw_config, expected_prefix, public_settings in cases:
+        for provider, raw_config, expected_prefix in cases:
             with self.subTest(provider=provider):
                 config, label = validate_channel_config(provider, raw_config)
                 channel = NotificationChannel(
@@ -878,7 +844,7 @@ class NotificationTests(TestCase):
                 channel.set_config(config)
                 channel.save()
                 self.assertTrue(build_apprise_url(channel).startswith(expected_prefix))
-                self.assertEqual(public_channel_settings(channel), public_settings)
+                self.assertEqual(set(config), set(CHANNEL_CONFIG_KEYS[provider]))
                 if provider == NotificationChannel.Provider.APPRISE:
                     self.assertEqual(label, "Apprise URL · discord")
 
@@ -920,23 +886,34 @@ class NotificationTests(TestCase):
             with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
                 validate_channel_config(provider, config)
 
-    def test_legacy_apprise_url_config_remains_usable(self):
-        service_url = "barks://api.day.app/abcdefghijklmnopqrstuvwx"
-        config, _label = validate_channel_config(
-            NotificationChannel.Provider.BARK,
-            {"service_url": service_url},
-        )
-        channel = NotificationChannel(
-            user=self.user,
-            name="Legacy Bark",
-            provider=NotificationChannel.Provider.BARK,
-            destination_label="Bark · Apprise",
-        )
-        channel.set_config(config)
-        channel.save()
+    def test_config_with_keys_the_provider_does_not_take_is_rejected(self):
+        # The old one-line Apprise URL form is one of them.
+        for provider, config in (
+            (NotificationChannel.Provider.BARK, {"service_url": "barks://api.day.app/abcdefghijklmnopqrstuvwx"}),
+            (
+                NotificationChannel.Provider.NTFY,
+                {"server_url": "https://ntfy.sh", "topic": "plot_updates", "access_token": "tk_secret"},
+            ),
+        ):
+            with self.subTest(provider=provider), self.assertRaises(NotificationConfigurationError):
+                validate_channel_config(provider, config)
 
-        self.assertEqual(build_apprise_url(channel), service_url)
-        self.assertEqual(public_channel_settings(channel), {"service_url_configured": True})
+    def test_direct_providers_keep_only_their_config_keys(self):
+        for provider, config in (
+            (
+                NotificationChannel.Provider.DISCORD,
+                {"webhook_url": "https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz_123456"},
+            ),
+            (NotificationChannel.Provider.NTFY, {"server_url": "https://ntfy.sh", "topic": "plot_updates"}),
+            (
+                NotificationChannel.Provider.SLACK,
+                {"webhook_url": "https://hooks.slack.com/services/T12345678/B12345678/abcdefghijklmnopqrstuvwxyz"},
+            ),
+        ):
+            with self.subTest(provider=provider):
+                self.assertIn(provider, DIRECT_PROVIDERS)
+                normalized, _label = validate_channel_config(provider, config)
+                self.assertEqual(set(normalized), set(CHANNEL_CONFIG_KEYS[provider]))
 
     def test_channel_toggle_updates_channel_and_rule_together(self):
         self.client.force_login(self.user)
