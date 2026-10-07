@@ -1,5 +1,5 @@
 import { faArrowUpRightFromSquare, faPlus } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent } from "react";
+import { type ChangeEvent, type FormEvent } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, FormField, Notice } from "../../components/ui";
@@ -19,41 +19,32 @@ function ConnectionFields({ draft, provider, setDraft }: {
   setDraft: (update: (current: ChannelDraft) => ChannelDraft) => void;
 }) {
   const configuration = providerConnectionConfigurations[provider];
-  if (configuration) {
-    return <div className="notificationEmailFields">
-      {configuration.rows.map((row, rowIndex) => <div className={`notificationConnectionFields${row.length === 1 ? " singleField" : ""}`} key={rowIndex}>
-        {row.map((field) => <FormField label={field.label} key={field.configKey}>{(controlId) => <input
-          autoComplete={field.type === "password" ? "new-password" : undefined}
+  const change = (key: string) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const value = event.target.value;
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+  const rowClassName = (length: number) => `notificationConnectionFields${length === 1 ? " singleField" : length === 3 ? " threeFields" : ""}`;
+  return <div className="notificationEmailFields">
+    {configuration.rows.map((row, rowIndex) => <div className={rowClassName(row.length)} key={rowIndex}>
+      {row.map((field) => <FormField label={field.label} key={field.key}>{(controlId) => field.options
+        ? <select className="formControl" id={controlId} onChange={change(field.key)} value={draft[field.key]}>
+          {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        : <input
+          autoComplete={field.autoComplete ?? (field.type === "password" ? "new-password" : undefined)}
           className="formControl"
           id={controlId}
-          onChange={(event) => setDraft((current) => ({ ...current, [field.draftKey]: event.target.value }))}
+          max={field.max}
+          min={field.min}
+          onChange={change(field.key)}
           placeholder={field.placeholder}
           type={field.type ?? "text"}
-          value={draft[field.draftKey]}
+          value={draft[field.key]}
         />}</FormField>)}
-      </div>)}
-      {configuration.setupUrl && <a className="settingsHelpLink" href={configuration.setupUrl} rel="noreferrer" target="_blank">
-        설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-      </a>}
-    </div>;
-  }
-  return <div className="notificationEmailFields">
-    <div className="notificationConnectionFields threeFields">
-      <FormField label="SMTP 서버">{(controlId) => <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, smtpHost: event.target.value }))} placeholder="smtp.example.com" value={draft.smtpHost} />}</FormField>
-      <FormField label="포트">{(controlId) => <input className="formControl" id={controlId} max="65535" min="1" onChange={(event) => setDraft((current) => ({ ...current, smtpPort: event.target.value }))} type="number" value={draft.smtpPort} />}</FormField>
-      <FormField label="보안">{(controlId) => <select className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, security: event.target.value }))} value={draft.security}>
-        <option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">사용 안 함</option>
-      </select>}</FormField>
-    </div>
-    <div className="notificationConnectionFields">
-      <FormField label="사용자 이름">{(controlId) => <input autoComplete="username" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, username: event.target.value }))} value={draft.username} />}</FormField>
-      <FormField label="비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, password: event.target.value }))} type="password" value={draft.password} />}</FormField>
-    </div>
-    <div className="notificationConnectionFields">
-      <FormField label="보내는 이메일">{(controlId) => <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, fromEmail: event.target.value }))} type="email" value={draft.fromEmail} />}</FormField>
-      <FormField label="받는 이메일">{(controlId) => <input className="formControl" id={controlId} onChange={(event) => setDraft((current) => ({ ...current, toEmail: event.target.value }))} type="email" value={draft.toEmail} />}</FormField>
-    </div>
-    <a className="settingsHelpLink" href="https://appriseit.com/services/email/" rel="noreferrer" target="_blank">설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>
+    </div>)}
+    <a className="settingsHelpLink" href={configuration.setupUrl} rel="noreferrer" target="_blank">
+      설정 방법 <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+    </a>
   </div>;
 }
 

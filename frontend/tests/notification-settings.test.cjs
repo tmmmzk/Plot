@@ -11,30 +11,39 @@ const config = loadSource('src/features/settings/notificationConfig.ts');
 const schedule = loadSource('src/features/settings/notificationSchedule.ts');
 const keys = loadSource('src/lib/queryKeys.ts');
 
-test('알림 제공자 정의는 서버 제공자 목록과 일치하고 입력을 요청 payload로 변환한다', () => {
+test('알림 제공자와 입력칸은 서버의 제공자 목록·연결 키와 일치한다', () => {
   const modelSource = fs.readFileSync(path.join(__dirname, '../../backend/apps/notifications/models.py'), 'utf8');
   const providerChoices = modelSource.slice(modelSource.indexOf('class Provider('), modelSource.indexOf('\n\n    user ='));
-  const serverProviders = [...providerChoices.matchAll(/^\s{8}[A-Z_]+ = "([^"]+)",/gm)].map((match) => match[1]).sort();
-  const clientProviders = JSON.parse(JSON.stringify(config.providerOptions.map(([provider]) => provider))).sort();
-  assert.deepEqual(clientProviders, serverProviders);
+  const providerValues = Object.fromEntries([...providerChoices.matchAll(/^\s{8}([A-Z_]+) = "([^"]+)",/gm)].map((match) => [match[1], match[2]]));
+  const clientProviders = Array.from(config.providerOptions, ([provider]) => provider).sort();
+  assert.deepEqual(clientProviders, Object.values(providerValues).sort());
 
-  const draft = {
-    ...config.emptyChannelDraft('telegram'),
-    name: '  일정 알림  ',
-    botToken: 'secret-token',
-    chatId: ' -100123 '
-  };
+  const configSource = fs.readFileSync(path.join(__dirname, '../../backend/apps/notifications/config.py'), 'utf8');
+  const keyTable = configSource.slice(configSource.indexOf('CHANNEL_CONFIG_KEYS'), configSource.indexOf('\n}\n', configSource.indexOf('CHANNEL_CONFIG_KEYS')));
+  const serverKeys = Object.fromEntries([...keyTable.matchAll(/^\s{4}Provider\.([A-Z_]+): \(([^)]*)\),$/gm)]
+    .map((match) => [providerValues[match[1]], [...match[2].matchAll(/"([^"]+)"/g)].map((key) => key[1]).sort()]));
+  assert.deepEqual(Object.keys(serverKeys).sort(), clientProviders);
+  for (const provider of clientProviders) {
+    const clientKeys = config.providerConnectionConfigurations[provider].rows.flat().map((field) => field.key).sort();
+    assert.deepEqual(Array.from(clientKeys), serverKeys[provider], provider);
+  }
+});
+
+test('입력을 서버 연결 키 그대로 요청 payload로 바꾸고 이름은 전송 수단 이름을 쓴다', () => {
+  const draft = { ...config.emptyChannelDraft('telegram'), bot_token: 'secret-token', chat_id: ' -100123 ' };
   assert.equal(config.channelDraftIsComplete('telegram', draft), true);
   assert.deepEqual(JSON.parse(JSON.stringify(config.channelPayload('telegram', draft))), {
-    name: '일정 알림', provider: 'telegram', enabled: true,
+    name: 'Telegram', provider: 'telegram', enabled: true,
     config: { bot_token: 'secret-token', chat_id: '-100123' }
   });
+  const ntfy = config.channelPayload('ntfy', { ...config.emptyChannelDraft('ntfy'), topic: 'plot_updates' });
+  assert.deepEqual(JSON.parse(JSON.stringify(ntfy.config)), { server_url: 'https://ntfy.sh', topic: 'plot_updates', token: '' });
 });
 
 test('이메일 인증정보는 사용자 이름과 비밀번호를 함께 입력하거나 모두 비워 둔다', () => {
   const draft = {
-    ...config.emptyChannelDraft('email'), name: '알림', smtpHost: 'smtp.example.com',
-    fromEmail: 'sender@example.com', toEmail: 'viewer@example.com'
+    ...config.emptyChannelDraft('email'), smtp_host: 'smtp.example.com',
+    from_email: 'sender@example.com', to_email: 'viewer@example.com'
   };
   for (const [username, password, expected] of [
     ['', '', true], ['user', '', false], ['', 'secret', false],
@@ -42,14 +51,15 @@ test('이메일 인증정보는 사용자 이름과 비밀번호를 함께 입�
   ]) {
     assert.equal(config.channelDraftIsComplete('email', { ...draft, username, password }), expected);
   }
+  assert.equal(config.channelDraftIsComplete('email', { ...draft, smtp_port: '' }), false);
 });
 
 test('알림 추가는 제공자 기본값 밖의 입력이 있을 때만 닫기 전에 묻는다', () => {
   assert.equal(config.channelDraftTouched('discord', config.emptyChannelDraft('discord')), false, '제공자만 고른 폼은 잃는 입력이 없다');
   assert.equal(config.channelDraftTouched('email', config.emptyChannelDraft('email')), false, '기본 포트와 보안 방식은 입력이 아니다');
-  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhookUrl: '   ' }), false);
-  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhookUrl: 'https://discord.com/api/webhooks/1' }), true);
-  assert.equal(config.channelDraftTouched('email', { ...config.emptyChannelDraft('email'), smtpPort: '465' }), true);
+  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhook_url: '   ' }), false);
+  assert.equal(config.channelDraftTouched('discord', { ...config.emptyChannelDraft('discord'), webhook_url: 'https://discord.com/api/webhooks/1' }), true);
+  assert.equal(config.channelDraftTouched('email', { ...config.emptyChannelDraft('email'), smtp_port: '465' }), true);
 });
 
 test('알림 일정 draft와 payload 변환은 서버 응답과 원본 배열을 변경하지 않는다', () => {
