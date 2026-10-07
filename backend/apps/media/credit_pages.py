@@ -10,8 +10,6 @@ from apps.providers.credits import credit_groups, credit_matches, provider_credi
 CreditCollection = Literal["characters", "performers"]
 # Characters and performers per page of what the server holds. A provider page has the provider's size.
 STORED_PAGE = 50
-# No work has this many AniList pages (25 characters each); a later page is not asked for.
-MAX_PROVIDER_PAGE = 40
 
 
 class CreditPageError(ValueError):
@@ -48,7 +46,7 @@ def credit_page(
         if not from_provider:
             raise CreditPageError("Invalid cursor")
         page = _number(cursor[1:])
-        if not 1 <= page <= MAX_PROVIDER_PAGE:
+        if page < 1:
             raise CreditPageError("Invalid cursor")
         connection = providers_search.fetch_provider_characters(provider_key, provider_id, media_type, page)
         value = provider_credits(provider_key, media_type, {"characters": connection}) if connection else None
