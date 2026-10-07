@@ -232,7 +232,7 @@ export function DetailScreen({
               credits={credits}
               onOpenRelated={openRelated}
               preferences={preferences}
-              source={{ kind: "library", mediaId: item.id }}
+              source={{ kind: "library", mediaId: item.id, work: item.source }}
             />
           )}
         </div>

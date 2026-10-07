@@ -134,6 +134,17 @@ div.characterItem:hover {
   font-size: var(--font-size-label);
 }
 
+.characterMoreItem strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.characterMoreItem svg {
+  width: 12px;
+  color: var(--icon-muted);
+}
+
 /* The whole list: a search field over cards that scroll inside a fixed height, like the list picker. */
 .dialogPanel.creditListDialog {
   display: flex;

@@ -14,17 +14,18 @@ import type { UserPreferences } from "../../types/preferences";
 import { characterSectionLabels, creditCountLabel, creditPageCards, type CreditCard } from "./characterPresentation";
 import { CreditCardItem, CreditCardSkeleton, CreditDetailBody, useCreditDetail } from "./CreditDetail";
 
+/** The work at its provider. */
+export type WorkSource = { provider: string; url: string };
+
 /** Where a work's whole list is read from: the stored credits of a library work, or a catalog work's details. */
 export type CreditListSource =
-  | { kind: "library"; mediaId: number }
+  | { kind: "library"; mediaId: number; work: WorkSource }
   | { kind: "catalog"; result: Pick<SearchResult, "source" | "media_type"> };
 
 /** What the dialog opens on: a rail's whole list, or one card's detail with no list behind it. */
 export type CreditDialogOpening = { kind: CreditCard["kind"]; list: true } | { kind: CreditCard["kind"]; list: false; card: CreditCard };
 
 const SEARCH_DELAY_MS = 300;
-// A list another request is reading now is read once more after this long.
-const COLLECTING_RETRY_MS = 2000;
 
 const collectionOf = (kind: CreditCard["kind"]): CreditCollection => kind === "character" ? "characters" : "performers";
 
@@ -56,21 +57,19 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
         setCard(selected);
       }}
       preferences={preferences}
-      previewCoverage={preview.coverage}
       source={source}
     />
     {card && <FadeScroll className="creditDetailScroll" contentKey={detailQuery.status} frameClassName="creditDetailFrame">{detail}</FadeScroll>}
   </DialogFrame>;
 }
 
-function CreditList({ collection, hidden, kind, onSelect, preferences, previewCoverage, source }: {
+function CreditList({ collection, hidden, kind, onSelect, preferences, source }: {
   collection: CreditCollection;
   /** The detail step covers the list; it stays mounted so its scroll, search and pages are kept. */
   hidden: boolean;
   kind: CreditCard["kind"];
   onSelect: (card: CreditCard) => void;
   preferences: UserPreferences;
-  previewCoverage: string;
   source: CreditListSource;
 }) {
   const queryClient = useQueryClient();
@@ -98,7 +97,6 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
   });
   const pages = list.data?.pages ?? [];
   const cards = creditPageCards(kind, pages, preferences.show_voice_actor_info);
-  const state = pages[0]?.state;
   const searching = list.isPlaceholderData;
 
   // A 400 means the list changed since the last page, so it is read again from its start.
@@ -109,21 +107,6 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
   }, [listChanged, queryClient, queryKey]);
 
   const { refetch } = list;
-  const retried = useRef(false);
-  useEffect(() => {
-    if (state !== "collecting" || retried.current) return;
-    retried.current = true;
-    const timer = window.setTimeout(() => void refetch(), COLLECTING_RETRY_MS);
-    return () => window.clearTimeout(timer);
-  }, [refetch, state]);
-
-  // Opening a library work's list may have read the rest of it, so the rail's count is read again.
-  const libraryMediaId = source.kind === "library" ? source.mediaId : null;
-  const readWhole = libraryMediaId !== null && previewCoverage !== "complete" && state === "complete";
-  useEffect(() => {
-    if (readWhole && libraryMediaId !== null) void queryClient.invalidateQueries({ queryKey: queryKeys.library.item(libraryMediaId) });
-  }, [libraryMediaId, queryClient, readWhole]);
-
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -166,11 +149,10 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
       aria-label={`${labels.itemLabel} 이름 검색`}
       className="formControl"
       onChange={(event) => setInput(event.target.value)}
-      placeholder={state === "collecting" || state === "limited" ? "지금까지 받은 목록에서 이름 검색" : "이름 검색"}
+      placeholder="이름 검색"
       type="search"
       value={input}
     />
-    {state === "limited" && <Notice>{source.kind === "catalog" ? "라이브러리에 추가하면 전체를 볼 수 있어요." : "제공처에서 받아 온 만큼만 보여요."}</Notice>}
     <FadeScroll className="creditListScroll" contentKey={cards.length} frameClassName="creditListFrame" scrollRef={scrollRef}>
       {list.error && !listChanged && !pages.length
         ? <div className="creditListError"><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>다시 시도</ActionButton></div>
@@ -184,7 +166,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
                 onSelect(opened);
               }} />
             </div>)}
-          {!firstLoad && (isFetchingNextPage || state === "collecting") && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
+          {!firstLoad && isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
         </div>}
       {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? "찾는 이름이 없습니다." : `${labels.itemLabel} 정보가 없습니다.`}</Notice>}
       {isFetchNextPageError && !listChanged && <div className="creditListError"><Notice state="error">{list.error?.message || "목록을 더 불러오지 못했습니다"}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>다시 불러오기</ActionButton></div>}

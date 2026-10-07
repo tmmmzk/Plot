@@ -43,7 +43,7 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
   assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), '6명+');
 });
 
-const ui = { ActionButton: 'button', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };
+const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };
 const dialogFrame = { DialogFrame: (props) => React.createElement('section', { role: 'dialog', 'aria-label': props.title, 'data-stage': props.stage },
   props.onBack ? React.createElement('button', { className: 'dialogBack', onClick: props.onBack }) : null, props.children) };
 
@@ -82,15 +82,17 @@ function component(detail, pages = [{ items: [], next: null, state: 'complete' }
   });
   return loadSource('src/features/detail/CharacterSection.tsx', {}, {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    '@fortawesome/free-solid-svg-icons': { faArrowUpRightFromSquare: {} },
     '../../components/dialog/DialogPresence': { DialogPresence: (props) => props.children },
     '../../components/ui': ui,
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../components/scroll/DragScrollRail': { DragScrollRail: (props) => React.createElement('div', {}, props.heading, props.actions, props.children) },
     './characterPresentation': presentation,
     './CreditDetail': creditDetail,
     './CreditDialog': creditDialog
   }).CharacterSection;
 }
-const library = { kind: 'library', mediaId: 1 };
+const library = { kind: 'library', mediaId: 1, work: { provider: 'tmdb', url: 'https://www.themoviedb.org/tv/1' } };
 // The cards that open a detail, not the rail's "전체 보기" buttons.
 const cardButtons = (root) => root.findAll((node) => node.type === 'button' && node.props.className === 'characterItem');
 const renderedText = (renderer) => JSON.stringify(renderer.toJSON());
@@ -219,5 +221,18 @@ test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고,
   await act(async () => renderer.root.findByProps({ className: 'dialogBack' }).props.onClick());
   assert.equal(dialog().props['data-stage'], 'list');
   assert.equal(renderer.root.findByProps({ className: 'creditListBody' }).props.hidden, false);
+  await act(async () => renderer.unmount());
+});
+
+test('AniList 작품의 전체 보기는 창 대신 성우까지 나오는 AniList 캐릭터 탭으로 연결한다', async () => {
+  const credits = cast([person('1', ['First'])]);
+  credits.performers.total = 60;
+  const source = { kind: 'library', mediaId: 1, work: { provider: 'anilist', url: 'https://anilist.co/anime/1' } };
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, source, onOpenRelated() {}, preferences: definitions.defaultPreferences })); });
+  // Only the card itself still opens a detail; nothing opens a list.
+  assert.equal(renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'characterItem').length, 0);
+  const links = renderer.root.findAll((node) => node.type === 'a' && node.props.href);
+  assert.deepEqual(links.map((node) => node.props.href), ['https://anilist.co/anime/1/characters', 'https://anilist.co/anime/1/characters']);
   await act(async () => renderer.unmount());
 });
