@@ -38,7 +38,7 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
   const detailQuery = useCreditDetail(card);
   const labels = characterSectionLabels(opening.kind);
   const preview = opening.kind === "character" ? credits.characters : credits.performers;
-  const title = card ? detailQuery.data?.name || card.entity.name : `${labels.heading} ${creditCountLabel(preview)}`;
+  const title = card ? detailQuery.data?.name || card.entity.name : [labels.heading, creditCountLabel(preview)].filter(Boolean).join(" ");
   const detail = card && <CreditDetailBody card={card} detailQuery={detailQuery} onOpenRelated={onOpenRelated} preferences={preferences} />;
   if (!opening.list) {
     return <DialogFrame className="characterDetailDialog" onClose={onClose} title={title}>{detail}</DialogFrame>;

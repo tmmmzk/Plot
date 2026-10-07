@@ -38,9 +38,10 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
   assert.equal(characterCreditPresentation(cards[1], false).tertiary, '8화 출연');
   assert.equal(tmdbDepartmentLabel('Acting'), '연기');
   assert.equal(creditCountLabel({ total: 14, coverage: 'complete' }), '14명');
-  assert.equal(creditCountLabel({ total: 25, coverage: 'partial' }), '25명+');
+  // Short of the whole list the count is left out; the provider may have any number more.
+  assert.equal(creditCountLabel({ total: 25, coverage: 'partial' }), null);
   // Credits stored before coverage was recorded, such as AniList's old six, may have more too.
-  assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), '6명+');
+  assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), null);
 });
 
 const ui = { ActionButton: 'button', ActionLink: 'a', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };

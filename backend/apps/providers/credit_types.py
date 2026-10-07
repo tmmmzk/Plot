@@ -118,9 +118,8 @@ class CatalogCreditsOut(CreditValue):
     performers: PerformerCreditsOut
 
 
-# complete: the whole list. collecting: the server is reading the rest from the provider. limited: the
-# server holds part of the list and will not read more.
-CreditListState = Literal["complete", "collecting", "limited"]
+# complete: the whole list. limited: the server holds part of the list and will not read more.
+CreditListState = Literal["complete", "limited"]
 
 
 class CharacterCreditPageOut(CreditValue):

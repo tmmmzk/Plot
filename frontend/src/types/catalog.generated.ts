@@ -228,7 +228,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "complete" | "collecting" | "limited";
+            state: "complete" | "limited";
         };
         /** CharacterCreditsOut */
         CharacterCreditsOut: {
@@ -703,7 +703,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "complete" | "collecting" | "limited";
+            state: "complete" | "limited";
         };
         /** PerformerCreditsOut */
         PerformerCreditsOut: {

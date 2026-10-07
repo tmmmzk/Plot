@@ -33,9 +33,8 @@ A work's detail carries only the first twelve characters and performers with the
 list is read page by page from `/items/{id}/credits/{characters|performers}` (a library work's stored
 credits) or `/catalog/credits/{characters|performers}` (a catalog work's details). Callers send the
 returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
-read again from its start. `state` is `complete`, `limited` (the server holds only part and will not
-read more) or `collecting` (another request is reading the rest of an AniList list now). The first
-opening of a library AniList list that holds only its first page reads the rest before it answers.
+read again from its start. `state` is `complete` or `limited`: the server holds only part and never
+reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
 as an old link that turns into that address.

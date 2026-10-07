@@ -760,7 +760,6 @@
           "state": {
             "enum": [
               "complete",
-              "collecting",
               "limited"
             ],
             "title": "State",
@@ -2353,7 +2352,6 @@
           "state": {
             "enum": [
               "complete",
-              "collecting",
               "limited"
             ],
             "title": "State",
