@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from apps.media.credits import set_credits, stored_credits
 from apps.media.models import MediaItem
 from apps.media.rate_limits import enforce_search_rate_limit
-from apps.providers.adapters.anilist import fetch_anilist_character_pages
+from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_character_pages
 from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.models import ProviderConfig
 from apps.providers.types import ProviderSearchError, ProviderThrottledError
@@ -33,18 +33,19 @@ PAGES_PER_REQUEST = 5
 MAX_REQUESTS_PER_WORK = 4
 RETRY_DELAY = timedelta(hours=1)
 MAX_RETRY_DELAY = timedelta(days=1)
-# Shared by every reader: after a 429 nobody asks AniList for characters until it allows it.
+# Shared by every reader: after a 429 or a 403 nobody asks AniList for characters until it allows it.
 THROTTLE_KEY = "anilist-characters-throttled-until"
 # Keeps the lock key apart from other advisory locks the app may take.
 LOCK_NAMESPACE = 0x43484152
 
 
-def holds_part(media: MediaItem) -> bool:
-    """Whether AniList may have characters this work does not store yet."""
+def holds_first_page_only(media: MediaItem) -> bool:
+    """Whether the work stores no more than the details' first page while AniList has more. A list read
+    to the ceiling also stays partial, but holds more, so it is not read again on every opening."""
     if media.primary_provider != PROVIDER:
         return False
     source = (stored_credits(media.metadata or {}) or {}).get("character_participations") or {}
-    return source.get("coverage") != "complete"
+    return source.get("coverage") != "complete" and len(source.get("items") or []) <= ANILIST_CHARACTERS_PER_PAGE
 
 
 def _read_characters(media: MediaItem, provider: ProviderConfig) -> dict:
@@ -75,14 +76,14 @@ def _read_characters(media: MediaItem, provider: ProviderConfig) -> dict:
 
 def _store(media: MediaItem, credits: dict) -> MediaItem | None:
     """The work with the whole list stored, or None when a refresh wrote while it was being read."""
-    stored = MediaItem.objects.select_for_update().get(pk=media.pk)
-    if stored.updated_at != media.updated_at:
+    # Lock the row and compare its revision only: when it is unchanged, `media` already holds what is stored.
+    if MediaItem.objects.select_for_update().filter(pk=media.pk).values_list("updated_at", flat=True).get() != media.updated_at:
         return None
-    stored.metadata = set_credits(stored.metadata or {}, credits)
-    stored.characters_retry_at = None
-    stored.characters_read_failures = 0
-    stored.save(update_fields=["metadata", "characters_retry_at", "characters_read_failures", "updated_at"])
-    return stored
+    media.metadata = set_credits(media.metadata or {}, credits)
+    media.characters_retry_at = None
+    media.characters_read_failures = 0
+    media.save(update_fields=["metadata", "characters_retry_at", "characters_read_failures", "updated_at"])
+    return media
 
 
 def _postpone(media: MediaItem) -> None:
@@ -110,18 +111,13 @@ class CharacterRead:
 
 
 def read_whole_list(media: MediaItem, user_id: int) -> CharacterRead:
-    """The work, with its whole AniList character list stored if it held only part of it."""
-    if not holds_part(media) or _throttled():
+    """The work, with its whole AniList character list stored if it held only the first page."""
+    if not holds_first_page_only(media):
         return CharacterRead(media)
-    if media.characters_retry_at and media.characters_retry_at > timezone.now():
+    if (media.characters_retry_at and media.characters_retry_at > timezone.now()) or _throttled():
         return CharacterRead(media)
     provider = ProviderConfig.objects.filter(provider_key=PROVIDER, enabled=True, capabilities__contains=["details"]).first()
     if provider is None:
-        return CharacterRead(media)
-    try:
-        # Reading the provider counts toward the same limit as search.
-        enforce_search_rate_limit(user_id)
-    except HttpError:
         return CharacterRead(media)
     with transaction.atomic():
         with connection.cursor() as db:
@@ -130,18 +126,25 @@ def read_whole_list(media: MediaItem, user_id: int) -> CharacterRead:
                 return CharacterRead(media, reading=True)
         # A request that held the lock just before may have stored the whole list already.
         media = MediaItem.objects.get(pk=media.pk)
-        if not holds_part(media):
+        if not holds_first_page_only(media):
+            return CharacterRead(media)
+        try:
+            # Only a read that goes to AniList counts toward the same limit as search.
+            enforce_search_rate_limit(user_id)
+        except HttpError:
             return CharacterRead(media)
         try:
             credits = provider_credits(PROVIDER, media.media_type, {"characters": _read_characters(media, provider)})
         except ProviderThrottledError as exc:
+            # Not this work's failure: AniList is closed to everyone for a while.
+            logger.warning("AniList asked to wait: media=%s seconds=%.0f", media.pk, exc.retry_at - timezone.now().timestamp())
             try:
                 cache.set(THROTTLE_KEY, exc.retry_at, timeout=max(int(exc.retry_at - timezone.now().timestamp()), 1))
             except Exception:
                 pass
             return CharacterRead(media)
         except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
-            # A failure, an outage or a broken answer is never mistaken for the end of the list.
+            # A failure or a broken answer is never mistaken for the end of the list.
             logger.warning("AniList character pages failed: media=%s error=%s", media.pk, type(exc).__name__)
             _postpone(media)
             return CharacterRead(media)

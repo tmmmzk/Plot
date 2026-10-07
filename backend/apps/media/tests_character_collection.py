@@ -128,9 +128,10 @@ class WholeListTests(ReadTestCase):
         fake = FakeAniList(900)
         page = self.open(longest, fake)
         self.assertEqual((len(fake.calls), len(self.names(longest)), self.coverage(longest)), (4, 500, "partial"))
-        # Read to its ceiling, the list is limited; opening it again reads AniList again only after a refresh
-        # or a failure's wait, not on every opening.
+        # Read to its ceiling, the list is limited, and opening it again does not read it again.
         self.assertEqual(page["state"], "limited")
+        self.assertEqual(self.open(longest, fake)["state"], "limited")
+        self.assertEqual(len(fake.calls), 4)
 
     def test_characters_are_joined_only_by_id(self):
         media = self.work("24")
@@ -196,16 +197,24 @@ class FailedReadTests(ReadTestCase):
             self.open(second, FakeAniList(80))
         self.assertEqual(self.coverage(second), "complete")
 
-    def test_a_refused_or_switched_off_provider_reads_nothing(self):
-        media = self.work("33")
-        refused = FakeAniList(80, answer=lambda request: response(403, None))
+    def test_a_refusal_or_an_outage_closes_anilist_to_every_reader_for_a_while(self):
+        media, other = self.work("33"), self.work("34")
+        outage = {"data": None, "errors": [{"message": "The AniList API has been temporarily disabled due to severe stability issues.", "status": 403}]}
+        refused = FakeAniList(80, answer=lambda request: response(403, outage))
         self.assertEqual(self.open(media, refused)["state"], "limited")
+        self.open(other, refused)
+        self.assertEqual(len(refused.calls), 1)
         media.refresh_from_db()
-        self.assertEqual(media.characters_read_failures, 1)
-        other = self.work("34")
+        self.assertEqual((media.characters_read_failures, media.characters_retry_at), (0, None))
+        with patch("apps.media.character_collection.timezone.now", return_value=timezone.now() + timedelta(minutes=11)):
+            self.open(other, FakeAniList(80))
+        self.assertEqual(self.coverage(other), "complete")
+
+    def test_a_switched_off_provider_reads_nothing(self):
+        media = self.work("38")
         ProviderConfig.objects.filter(provider_key="anilist").update(enabled=False)
         fake = FakeAniList(80)
-        self.open(other, fake)
+        self.open(media, fake)
         self.assertEqual(fake.calls, [])
 
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
@@ -231,25 +240,36 @@ class FailedReadTests(ReadTestCase):
 
 
 class ConcurrentReadTests(ReadTestCase):
+    @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     def test_a_list_being_read_by_another_request_answers_from_what_is_stored(self):
         media = self.work("40")
         fake = FakeAniList(80)
         # Another request holds the work's lock; an advisory lock needs no committed row.
         other = connection.copy()
-        try:
-            with other.cursor() as db:
-                db.execute("BEGIN")
-                db.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, media.pk])
-                page = self.open(media, fake)
-                db.execute("ROLLBACK")
-        finally:
-            other.close()
-        self.assertEqual((len(page["items"]), page["state"]), (25, "collecting"))
-        self.assertEqual(fake.calls, [])
-        self.assertEqual(self.open(media, fake)["state"], "complete")
+        with patch("apps.media.rate_limits.timezone.now", return_value=timezone.now().replace(second=30)):
+            try:
+                with other.cursor() as db:
+                    db.execute("BEGIN")
+                    db.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, media.pk])
+                    page = self.open(media, fake)
+                    db.execute("ROLLBACK")
+            finally:
+                other.close()
+            self.assertEqual((len(page["items"]), page["state"]), (25, "collecting"))
+            self.assertEqual(fake.calls, [])
+            # Waiting on another reader did not use up the one read this minute allows.
+            self.assertEqual(self.open(media, fake)["state"], "complete")
 
 
 class CharacterPagesAdapterTests(SimpleTestCase):
+    def test_a_far_reset_waits_no_longer_than_ten_minutes(self):
+        from apps.providers.adapters.anilist import _retry_at
+        now = timezone.now().timestamp()
+        far = response(429, None, {"X-RateLimit-Reset": str(int(now + 86_400))})
+        self.assertAlmostEqual(_retry_at(far), now + 600, delta=2)
+        self.assertAlmostEqual(_retry_at(response(429, None, {"Retry-After": "30"})), now + 30, delta=2)
+        self.assertAlmostEqual(_retry_at(response(429, None)), now + 60, delta=2)
+
     def test_a_page_missing_from_the_answer_fails_the_request(self):
         provider = ProviderConfig(provider_key="anilist", settings={})
         fake = FakeAniList(80, answer=lambda request: response(200, {"data": {"Media": {"p1": orbit_characters(1, 25, True), "p2": None}}}))

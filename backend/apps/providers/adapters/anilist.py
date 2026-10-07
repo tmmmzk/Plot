@@ -304,17 +304,24 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
     return payload.get("data", {}).get("Media") or {}
 
 
+# The longest anyone waits on AniList's word; a wrong or far reset must not stop reads for long.
+MAX_WAIT_SECONDS = 600
+
+
 def _retry_at(response: Any) -> float:
-    """When AniList allows the next request after a 429; a minute when it does not say."""
+    """When AniList allows the next request: its reset or Retry-After after a 429, otherwise (a 403, an
+    outage or a block in front of it) the longest wait."""
     now = time.time()
-    try:
-        return max(float(response.headers["X-RateLimit-Reset"]), now)
-    except (KeyError, TypeError, ValueError):
-        pass
-    try:
-        return now + max(float(response.headers["Retry-After"]), 0)
-    except (KeyError, TypeError, ValueError):
-        return now + 60
+    wait = MAX_WAIT_SECONDS
+    if response.status_code == 429:
+        try:
+            wait = float(response.headers["X-RateLimit-Reset"]) - now
+        except (KeyError, TypeError, ValueError):
+            try:
+                wait = float(response.headers["Retry-After"])
+            except (KeyError, TypeError, ValueError):
+                wait = 60
+    return now + min(max(wait, 0), MAX_WAIT_SECONDS)
 
 
 def fetch_anilist_character_pages(
@@ -340,7 +347,8 @@ def fetch_anilist_character_pages(
             "https://graphql.anilist.co",
             json={"query": graph_query, "variables": {"id": anilist_id, "type": anilist_type, "perPage": ANILIST_CHARACTERS_PER_PAGE}},
         )
-        if response.status_code == 429:
+        # Too many requests, an outage or a block: AniList as a whole is closed, not this work.
+        if response.status_code in (403, 429):
             raise ProviderThrottledError("AniList asked to wait", _retry_at(response))
         payload = anilist_payload(response, "AniList 캐릭터 목록을 불러오지 못했습니다")
     media = (payload.get("data") or {}).get("Media")
