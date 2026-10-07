@@ -346,6 +346,32 @@ class CreditsMigrationTests(TransactionTestCase):
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
 
+    def test_anilist_credits_without_ids_are_queued_for_a_detail_refresh(self):
+        previous = ("media", "0050_clean_stored_tmdb_titles")
+        current = ("media", "0051_refresh_unlinked_anilist_credits")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        OldMediaItem = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
+        later = timezone.now() + timezone.timedelta(days=90)
+
+        def credits(ref):
+            character = {"ref": ref, "name": "Mira Tsukishiro", "native_name": None, "image_url": None, "external_url": None}
+            return {"catalog": {"credits": {"character_participations": {"items": [{"character": character, "participation_role": "MAIN", "source_role": "MAIN"}]}}}}
+
+        unlinked = OldMediaItem.objects.create(title="Harbor Lights", slug="harbor-lights", media_type="anime", primary_provider="anilist", primary_provider_id="500", metadata=credits(None), detail_refresh_due_at=later)
+        linked_ref = {"provider": "anilist", "entity_type": "character", "provider_id": "900"}
+        linked = OldMediaItem.objects.create(title="Quiet Orbit", slug="quiet-orbit", media_type="anime", primary_provider="anilist", primary_provider_id="501", metadata=credits(linked_ref), detail_refresh_due_at=later)
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            CurrentMediaItem = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
+            self.assertLessEqual(CurrentMediaItem.objects.get(pk=unlinked.pk).detail_refresh_due_at, timezone.now())
+            migrated = CurrentMediaItem.objects.get(pk=linked.pk)
+            self.assertEqual((migrated.detail_refresh_due_at, migrated.updated_at), (later, linked.updated_at))
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
     def test_rollback_restores_legacy_only_credits_for_the_previous_release(self):
         executor = MigrationExecutor(connection)
         executor.migrate([self.migrate_from])
