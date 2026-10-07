@@ -9,6 +9,8 @@ const { loadSource } = require('./load-source.cjs');
 const keys = loadSource('src/lib/queryKeys.ts');
 const { additionSeed } = loadSource('src/api/library.ts', {}, { './client': { apiFetch() {} } });
 
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+
 function loadDialog(library) {
   const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
   return loadSource('src/features/tracking/TrackingDialogs.tsx', {}, {
@@ -26,7 +28,7 @@ function loadDialog(library) {
       OverflowText: ({ children }) => React.createElement('span', null, children),
     },
     '../../lib/mediaByline': loadSource('src/lib/mediaByline.ts'),
-    '../../lib/mediaDefinitions': { getMediaTypeLabel: (type) => type, mediaTypes: [] },
+    '../../lib/mediaDefinitions': { getMediaTypeLabel: (type) => type, mediaTypes: [], statusLabels: definitions.statusLabels, statusOrder: definitions.statusOrder },
     '../../lib/queryKeys': keys,
     '../../lib/trackingCache': { applyItemChange: async () => {}, applyTrackingChange: async () => {} },
   });

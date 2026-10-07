@@ -1,18 +1,7 @@
-import {
-  faBars,
-  faCalendarDays,
-  faChartSimple,
-  faClockRotateLeft,
-  faCompass,
-  faGear,
-  faHouse,
-  faListUl,
-  faMagnifyingGlass,
-  faXmark
-} from "@fortawesome/free-solid-svg-icons";
+import { faBars, faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { SidebarProfile } from "./AppChrome";
+import { SidebarProfile, isNavigationActive, primaryNavigation, tvSeriesNavigation, utilityNavigation } from "./AppChrome";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { mediaTypes } from "../../lib/mediaDefinitions";
 import type { Screen } from "../../app/routing";
@@ -315,23 +304,17 @@ export function MobileChrome({
             </header>
             <nav aria-label="라이브러리 분류" className="mobileLibraryNavigation">
               <div className="mobileLibraryNavigationPrimary">
-                <button aria-current={screen.kind === "home" ? "page" : undefined} onClick={() => navigate({ kind: "home" })} type="button">
-                  <FontAwesomeIcon icon={faHouse} />
-                  <span>홈</span>
-                </button>
-                <button aria-current={screen.kind === "discover" ? "page" : undefined} onClick={() => navigate({ kind: "discover", mediaType: "movie" })} type="button">
-                  <FontAwesomeIcon icon={faCompass} />
-                  <span>둘러보기</span>
-                </button>
+                {primaryNavigation.map((item) => (
+                  <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                    <FontAwesomeIcon icon={item.icon} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
               </div>
               {mediaTypes.map((type) => (
                 <div className="mobileLibraryNavigationGroup" key={type.value}>
                   <button
-                    aria-current={
-                      (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === type.value
-                        ? "page"
-                        : undefined
-                    }
+                    aria-current={isNavigationActive({ kind: "category", mediaType: type.value }, screen) ? "page" : undefined}
                     onClick={() => navigate({ kind: "category", mediaType: type.value })}
                     type="button"
                   >
@@ -341,13 +324,13 @@ export function MobileChrome({
                   </button>
                   {type.value === "tv" && (
                     <button
-                      aria-current={screen.kind === "tv-series" ? "page" : undefined}
+                      aria-current={isNavigationActive(tvSeriesNavigation.target, screen) ? "page" : undefined}
                       className="mobileLibraryNavigationSubItem"
-                      onClick={() => navigate({ kind: "tv-series" })}
+                      onClick={() => navigate(tvSeriesNavigation.target)}
                       type="button"
                     >
                       <span aria-hidden="true" className="mobileLibraryBranch" />
-                      <span>TV 시리즈</span>
+                      <span>{tvSeriesNavigation.label}</span>
                       <strong>{counts.tv ?? 0}</strong>
                     </button>
                   )}
@@ -355,26 +338,12 @@ export function MobileChrome({
               ))}
             </nav>
             <nav aria-label="기타 화면" className="mobileUtilityNavigation">
-              <button aria-current={screen.kind === "lists" ? "page" : undefined} onClick={() => navigate({ kind: "lists" })} type="button">
-                <FontAwesomeIcon icon={faListUl} />
-                <span>리스트</span>
-              </button>
-              <button aria-current={screen.kind === "calendar" ? "page" : undefined} onClick={() => navigate({ kind: "calendar" })} type="button">
-                <FontAwesomeIcon icon={faCalendarDays} />
-                <span>캘린더</span>
-              </button>
-              <button aria-current={screen.kind === "timeline" ? "page" : undefined} onClick={() => navigate({ kind: "timeline" })} type="button">
-                <FontAwesomeIcon icon={faClockRotateLeft} />
-                <span>타임라인</span>
-              </button>
-              <button aria-current={screen.kind === "stats" ? "page" : undefined} onClick={() => navigate({ kind: "stats" })} type="button">
-                <FontAwesomeIcon icon={faChartSimple} />
-                <span>통계</span>
-              </button>
-              <button aria-current={screen.kind === "settings" ? "page" : undefined} onClick={() => navigate({ kind: "settings", tab: "account" })} type="button">
-                <FontAwesomeIcon icon={faGear} />
-                <span>설정</span>
-              </button>
+              {utilityNavigation.map((item) => (
+                <button aria-current={isNavigationActive(item.target, screen) ? "page" : undefined} key={item.label} onClick={() => navigate(item.target)} type="button">
+                  <FontAwesomeIcon icon={item.icon} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
             </nav>
           </aside>
         </>

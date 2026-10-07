@@ -12,10 +12,8 @@ import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, FormField, Notice, OverflowText } from "../../components/ui";
 import { getMediaByline } from "../../lib/mediaByline";
-import { getMediaTypeLabel, mediaTypes } from "../../lib/mediaDefinitions";
+import { getMediaTypeLabel, mediaTypes, statusLabels, statusOrder, type TrackingStatus } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-
-type TrackingStatus = "planned" | "in_progress" | "completed" | "paused" | "dropped";
 
 export type TVSeasonTrackingOption = {
   nextPlaythrough: number;
@@ -23,14 +21,6 @@ export type TVSeasonTrackingOption = {
   title: string;
   total: number | null;
 };
-
-const statuses: Array<{ value: TrackingStatus; label: string }> = [
-  { value: "in_progress", label: "진행 중" },
-  { value: "planned", label: "계획됨" },
-  { value: "completed", label: "완료" },
-  { value: "paused", label: "중단" },
-  { value: "dropped", label: "그만둠" }
-];
 
 type TrackingDraft = {
   libraryCategory: LibraryClassification["effective"] | "";
@@ -377,7 +367,7 @@ function TrackingForm({
         }</FormField>
         <FormField className="trackingStatusField" label="상태">{(controlId) =>
           <select className="formControl" id={controlId} value={draft.status} onChange={(event) => changeStatus(event.target.value as TrackingStatus)}>
-            {statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {statusOrder.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
           </select>
         }
         </FormField>

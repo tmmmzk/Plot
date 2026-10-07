@@ -10,9 +10,10 @@ import {
   faHouse,
   faListUl,
   faMagnifyingGlass,
-  faUser
+  faUser,
+  type IconDefinition
 } from "@fortawesome/free-solid-svg-icons";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { logout } from "../../api/auth";
@@ -21,6 +22,27 @@ import { completeAuthTransition } from "../../lib/authSession";
 import type { Navigate, Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import { LoadingSpinner, OverflowText } from "../ui";
+
+// The screens the desktop sidebar and the mobile menu both link to, in the order they show them.
+type NavigationItem = { label: string; icon: IconDefinition; target: Screen };
+export const primaryNavigation: NavigationItem[] = [
+  { label: "홈", icon: faHouse, target: { kind: "home" } },
+  { label: "둘러보기", icon: faCompass, target: { kind: "discover", mediaType: "movie" } }
+];
+export const utilityNavigation: NavigationItem[] = [
+  { label: "리스트", icon: faListUl, target: { kind: "lists" } },
+  { label: "캘린더", icon: faCalendarDays, target: { kind: "calendar" } },
+  { label: "타임라인", icon: faClockRotateLeft, target: { kind: "timeline" } },
+  { label: "통계", icon: faChartSimple, target: { kind: "stats" } },
+  { label: "설정", icon: faGear, target: { kind: "settings", tab: "account" } }
+];
+export const tvSeriesNavigation: { label: string; target: Screen } = { label: "TV 시리즈", target: { kind: "tv-series" } };
+
+// Whether a menu item stands for the screen shown; a work's detail stays under its category.
+export function isNavigationActive(target: Screen, screen: Screen) {
+  if (target.kind === "category") return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  return screen.kind === target.kind;
+}
 
 export function SidebarProfile({ avatar, username }: { avatar: string; username: string }) {
   const [menuMounted, setMenuMounted] = useState(false);
@@ -111,57 +133,62 @@ export function DesktopSidebar({
 
       <nav className="sidebarNav" aria-label="라이브러리">
         <div className="sidebarPrimaryNav">
-          <button className={screen.kind === "home" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "home" })} type="button">
-            <span className="navLabel"><FontAwesomeIcon icon={faHouse} />홈</span>
-          </button>
-          <button className={screen.kind === "discover" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "discover", mediaType: "movie" })} type="button">
-            <span className="navLabel"><FontAwesomeIcon icon={faCompass} />둘러보기</span>
-          </button>
+          {primaryNavigation.map((item) => (
+            <SidebarItem item={item} key={item.label} onNavigate={onNavigate} screen={screen}>
+              <span className="navLabel"><FontAwesomeIcon icon={item.icon} />{item.label}</span>
+            </SidebarItem>
+          ))}
         </div>
         <div className="categoryNav">
           {mediaTypes.map((type) => (
             <div className={type.value === "tv" ? "categoryNavGroup" : undefined} key={type.value}>
-              <button
-                className={screen.kind === "category" && screen.mediaType === type.value ? "navItem active" : "navItem"}
-                onClick={() => onNavigate({ kind: "category", mediaType: type.value })}
-                type="button"
-              >
+              <SidebarItem item={{ target: { kind: "category", mediaType: type.value } }} onNavigate={onNavigate} screen={screen}>
                 <span className="navLabel"><FontAwesomeIcon icon={type.icon} /><span>{type.label}</span></span>
                 <span className="navCount">{counts[type.value] ?? 0}</span>
-              </button>
+              </SidebarItem>
               {type.value === "tv" && (
-                <button
-                  className={screen.kind === "tv-series" ? "navItem navSubItem active" : "navItem navSubItem"}
-                  onClick={() => onNavigate({ kind: "tv-series" })}
-                  type="button"
-                >
-                  <span className="navLabel"><span className="navBranch" aria-hidden="true" /><span>TV 시리즈</span></span>
+                <SidebarItem className="navSubItem" item={tvSeriesNavigation} onNavigate={onNavigate} screen={screen}>
+                  <span className="navLabel"><span className="navBranch" aria-hidden="true" /><span>{tvSeriesNavigation.label}</span></span>
                   <span className="navCount">{counts.tv ?? 0}</span>
-                </button>
+                </SidebarItem>
               )}
             </div>
           ))}
         </div>
       </nav>
       <nav className="sidebarUtilityNav" aria-label="계정 및 설정">
-        <button aria-label="리스트" className={screen.kind === "lists" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "lists" })} type="button">
-          <span className="navLabel"><FontAwesomeIcon icon={faListUl} /><span className="utilityNavText">리스트</span></span>
-        </button>
-        <button aria-label="일정 캘린더" className={screen.kind === "calendar" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "calendar" })} type="button">
-          <span className="navLabel"><FontAwesomeIcon icon={faCalendarDays} /><span className="utilityNavText">캘린더</span></span>
-        </button>
-        <button aria-label="타임라인" className={screen.kind === "timeline" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "timeline" })} type="button">
-          <span className="navLabel"><FontAwesomeIcon icon={faClockRotateLeft} /><span className="utilityNavText">타임라인</span></span>
-        </button>
-        <button aria-label="통계" className={screen.kind === "stats" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "stats" })} type="button">
-          <span className="navLabel"><FontAwesomeIcon icon={faChartSimple} /><span className="utilityNavText">통계</span></span>
-        </button>
-        <button aria-label="설정" className={screen.kind === "settings" ? "navItem active" : "navItem"} onClick={() => onNavigate({ kind: "settings", tab: "account" })} type="button">
-          <span className="navLabel"><FontAwesomeIcon icon={faGear} /><span className="utilityNavText">설정</span></span>
-        </button>
+        {utilityNavigation.map((item) => (
+          <SidebarItem item={item} key={item.label} label={item.label} onNavigate={onNavigate} screen={screen}>
+            <span className="navLabel"><FontAwesomeIcon icon={item.icon} /><span className="utilityNavText">{item.label}</span></span>
+          </SidebarItem>
+        ))}
         <SidebarProfile avatar={avatar} username={username} />
       </nav>
     </aside>
+  );
+}
+
+// A sidebar button that marks, and tells screen readers, which screen is shown.
+function SidebarItem({ children, className, item, label, onNavigate, screen }: {
+  children: ReactNode;
+  className?: string;
+  item: { target: Screen };
+  // The utility items collapse to their icons, so they keep their names for screen readers.
+  label?: string;
+  onNavigate: Navigate;
+  screen: Screen;
+}) {
+  const active = isNavigationActive(item.target, screen);
+  return (
+    <button
+      aria-current={active ? "page" : undefined}
+      aria-label={label}
+      className={["navItem", className, active && "active"].filter(Boolean).join(" ")}
+      onClick={() => onNavigate(item.target)}
+      type="button"
+    >
+      {children}
+    </button>
   );
 }
 
