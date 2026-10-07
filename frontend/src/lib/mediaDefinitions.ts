@@ -57,8 +57,8 @@ export function emptyContributors(availability: CatalogContributors["people"]["a
 export const emptyCatalog: Catalog = {
   publication: null,
   credits: {
-    character_participations: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" },
-    performances: { items: [], coverage: "unknown", language_filter: null, availability: "not_requested" }
+    characters: { items: [], total: 0, coverage: "unknown", availability: "not_requested" },
+    performers: { items: [], total: 0, coverage: "unknown", availability: "not_requested" }
   },
   contributors: emptyContributors("not_requested")
 };

@@ -361,16 +361,16 @@
       "CatalogCreditsOut": {
         "additionalProperties": false,
         "properties": {
-          "character_participations": {
-            "$ref": "#/components/schemas/CharacterCollectionOut"
+          "characters": {
+            "$ref": "#/components/schemas/CharacterCreditsOut"
           },
-          "performances": {
-            "$ref": "#/components/schemas/PerformanceCollectionOut"
+          "performers": {
+            "$ref": "#/components/schemas/PerformerCreditsOut"
           }
         },
         "required": [
-          "character_participations",
-          "performances"
+          "characters",
+          "performers"
         ],
         "title": "CatalogCreditsOut",
         "type": "object"
@@ -692,7 +692,51 @@
         "title": "CharacterAppearanceOut",
         "type": "object"
       },
-      "CharacterCollectionOut": {
+      "CharacterCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CreditEntity"
+          },
+          "participation_role": {
+            "enum": [
+              "MAIN",
+              "SUPPORTING",
+              "BACKGROUND",
+              "unknown"
+            ],
+            "title": "Participation Role",
+            "type": "string"
+          },
+          "performances": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceCredit"
+            },
+            "title": "Performances",
+            "type": "array"
+          },
+          "source_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Role"
+          }
+        },
+        "required": [
+          "character",
+          "participation_role",
+          "source_role",
+          "performances"
+        ],
+        "title": "CharacterCredit",
+        "type": "object"
+      },
+      "CharacterCreditsOut": {
         "additionalProperties": false,
         "properties": {
           "availability": {
@@ -715,30 +759,23 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/CharacterParticipation"
+              "$ref": "#/components/schemas/CharacterCredit"
             },
             "title": "Items",
             "type": "array"
           },
-          "language_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language Filter"
+          "total": {
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
           "items",
+          "total",
           "coverage",
-          "language_filter",
           "availability"
         ],
-        "title": "CharacterCollectionOut",
+        "title": "CharacterCreditsOut",
         "type": "object"
       },
       "CharacterDetailOut": {
@@ -885,42 +922,6 @@
           "appearances"
         ],
         "title": "CharacterDetailOut",
-        "type": "object"
-      },
-      "CharacterParticipation": {
-        "additionalProperties": false,
-        "properties": {
-          "character": {
-            "$ref": "#/components/schemas/CreditEntity"
-          },
-          "participation_role": {
-            "enum": [
-              "MAIN",
-              "SUPPORTING",
-              "BACKGROUND",
-              "unknown"
-            ],
-            "title": "Participation Role",
-            "type": "string"
-          },
-          "source_role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Role"
-          }
-        },
-        "required": [
-          "character",
-          "participation_role",
-          "source_role"
-        ],
-        "title": "CharacterParticipation",
         "type": "object"
       },
       "CompanyCollectionOut": {
@@ -2186,55 +2187,6 @@
         "title": "PartialDate",
         "type": "object"
       },
-      "PerformanceCollectionOut": {
-        "additionalProperties": false,
-        "properties": {
-          "availability": {
-            "enum": [
-              "not_requested",
-              "available",
-              "unavailable"
-            ],
-            "title": "Availability",
-            "type": "string"
-          },
-          "coverage": {
-            "enum": [
-              "complete",
-              "partial",
-              "unknown"
-            ],
-            "title": "Coverage",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PerformanceCredit"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "language_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language Filter"
-          }
-        },
-        "required": [
-          "items",
-          "coverage",
-          "language_filter",
-          "availability"
-        ],
-        "title": "PerformanceCollectionOut",
-        "type": "object"
-      },
       "PerformanceCredit": {
         "additionalProperties": false,
         "properties": {
@@ -2315,6 +2267,69 @@
           "episode_count"
         ],
         "title": "PerformanceCredit",
+        "type": "object"
+      },
+      "PerformerCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "performances": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceCredit"
+            },
+            "title": "Performances",
+            "type": "array"
+          },
+          "performer": {
+            "$ref": "#/components/schemas/CreditEntity"
+          }
+        },
+        "required": [
+          "performer",
+          "performances"
+        ],
+        "title": "PerformerCredit",
+        "type": "object"
+      },
+      "PerformerCreditsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "not_requested",
+              "available",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "coverage": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PerformerCredit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "coverage",
+          "availability"
+        ],
+        "title": "PerformerCreditsOut",
         "type": "object"
       },
       "PersonCollectionOut": {
@@ -4433,7 +4448,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
+    "version": "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
   },
   "openapi": "3.1.0",
   "paths": {}

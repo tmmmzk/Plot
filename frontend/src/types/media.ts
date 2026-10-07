@@ -5,7 +5,9 @@ import type { components } from "./catalog.generated";
 
 export type EntityRef = components["schemas"]["EntityRef"];
 export type CreditEntity = components["schemas"]["CreditEntity"];
-export type CharacterParticipation = components["schemas"]["CharacterParticipation"];
+// A character with the performances that play it, and a performer whose performances tie to no listed character.
+export type CharacterCredit = components["schemas"]["CharacterCredit"];
+export type PerformerCredit = components["schemas"]["PerformerCredit"];
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
 export type CatalogContributors = components["schemas"]["CatalogContributorsOut"];

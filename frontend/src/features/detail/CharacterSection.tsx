@@ -13,7 +13,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { CatalogCredits, CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, ItemSummary, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { formatPartialDate } from "../../lib/format";
-import { characterAge, creditCards, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, personAge, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
+import { characterAge, creditCards, creditCountLabel, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, personAge, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
@@ -37,7 +37,8 @@ export function CharacterSection({ credits, mediaProviderId, mediaType, onOpenRe
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
       const labels = characterSectionLabels(kind);
-      return <DragScrollRail key={kind} actions={<span className="sectionCount">{group.length}명</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
+      const count = creditCountLabel(kind === "character" ? credits.characters : credits.performers);
+      return <DragScrollRail key={kind} actions={<span className="sectionCount">{count}</span>} className="characterRail" heading={<h2>{labels.heading}</h2>} headingClassName="detailSectionHeading" itemCount={group.length} label={labels.itemLabel}>
         {group.map((card, index) => {
           const presentation = characterCreditPresentation(card, preferences.show_voice_actor_info);
           const content = <><Portrait imageUrl={card.entity.image_url} label={presentation.primary} /><div>

@@ -47,10 +47,32 @@ class CreditsContractTests(SimpleTestCase):
         credits = provider_credits("anilist", "anime", FIXTURE["raw"])
         public = credits_payload("anilist", "anime", set_credits({}, credits))
         self.assertEqual(public, FIXTURE["catalog"]["credits"])
-        self.assertEqual(public["performances"]["items"][0]["language"], "ja")
-        self.assertEqual(public["character_participations"]["coverage"], "partial")
-        self.assertEqual(len(public["character_participations"]["items"]), 2)
+        # Both voices of the first character come with it; the voices tie to listed characters only.
+        hero = public["characters"]["items"][0]
+        self.assertEqual([credit["performer"]["name"] for credit in hero["performances"]], ["Actor One", "Actor Two"])
+        self.assertEqual(hero["performances"][0]["language"], "ja")
+        self.assertEqual(public["characters"]["coverage"], "partial")
+        self.assertEqual((len(public["characters"]["items"]), public["characters"]["total"]), (2, 2))
+        self.assertEqual(public["performers"]["items"], [])
         CatalogOut.model_validate({"credits": public, "contributors": {kind: {"items": [], "sources": {}, "availability": "unavailable"} for kind in ("people", "companies")}})
+
+    def test_groups_keep_each_persons_roles_together_and_never_join_by_name(self):
+        from apps.providers.credits import credit_groups
+        same = lambda person_id, role: {"performer": {"ref": {"provider": "tmdb", "entity_type": "person", "provider_id": person_id}, "name": "Robin Vale", "native_name": None, "image_url": None, "external_url": None}, "character_ref": None, "character_name": role, "performance_type": "unknown", "language": None, "source_credit_id": role, "episode_count": 8}
+        characters, performers = credit_groups({"character_participations": None, "performances": {"items": [same("1", "Pilot"), same("1", "Navigator"), same("2", "Cook")], "coverage": "complete", "language_filter": None}})
+        self.assertEqual(characters, [])
+        # One person's two roles stay together; a second person of the same name stays apart.
+        self.assertEqual([[credit["character_name"] for credit in item["performances"]] for item in performers], [["Pilot", "Navigator"], ["Cook"]])
+        stored = provider_credits("anilist", "anime", FIXTURE["raw"])
+        characters, performers = credit_groups(stored)
+        self.assertEqual(([len(item["performances"]) for item in characters], performers), ([2, 0], []))
+        # Without IDs nothing is joined by name: the voices tie to no character and to no one else.
+        stored["character_participations"]["items"][0]["character"]["ref"] = None
+        for credit in stored["performances"]["items"]:
+            credit["character_ref"] = None
+            credit["performer"]["ref"] = None
+        characters, performers = credit_groups(stored)
+        self.assertEqual(([len(item["performances"]) for item in characters], len(performers)), ([0, 0], 2))
 
     def test_tmdb_all_received_people_and_roles_have_person_ids_and_unknown_performance_type(self):
         value = provider_credits("tmdb", "tv", tv_raw())
@@ -89,9 +111,9 @@ class CreditsContractTests(SimpleTestCase):
         self.assertEqual(provider_credits("anilist", "anime", raw)["character_participations"]["coverage"], "complete")
         del raw["characters"]["pageInfo"]
         self.assertEqual(provider_credits("anilist", "anime", raw)["character_participations"]["coverage"], "unknown")
-        self.assertEqual(credits_payload("tmdb", "tv", {})["character_participations"]["availability"], "unavailable")
-        self.assertEqual(credits_payload("anilist", "anime", {})["performances"]["availability"], "not_requested")
-        self.assertEqual(credits_payload("igdb", "game", {})["performances"]["availability"], "unavailable")
+        self.assertEqual(credits_payload("tmdb", "tv", {})["characters"]["availability"], "unavailable")
+        self.assertEqual(credits_payload("anilist", "anime", {})["performers"]["availability"], "not_requested")
+        self.assertEqual(credits_payload("igdb", "game", {})["performers"]["availability"], "unavailable")
 
     def test_invalid_entity_kind_and_unsafe_external_link_are_rejected(self):
         value = provider_credits("anilist", "anime", FIXTURE["raw"])
@@ -117,7 +139,7 @@ class CreditsPersistenceTests(TestCase):
     def refresh(self, detail):
         update_media_from_detail(self.media, detail)
         self.media.refresh_from_db()
-        return credits_payload("tmdb", "tv", self.media.metadata)["performances"]
+        return credits_payload("tmdb", "tv", self.media.metadata)["performers"]
 
     def test_missing_or_invalid_refresh_preserves_both_facts_and_last_good_raw(self):
         before = copy.deepcopy(self.media.metadata)
@@ -133,7 +155,7 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(result["availability"], "available")
         self.assertEqual(result["coverage"], "complete")
         self.assertEqual(result["items"], [])
-        self.assertEqual(item_payload(self.entry)["catalog"]["credits"]["performances"]["items"], [])
+        self.assertEqual(item_payload(self.entry)["catalog"]["credits"]["performers"]["items"], [])
 
     def test_refresh_replaces_partial_anilist_lists_as_a_pair(self):
         media = MediaItem.objects.create(title="Anime", primary_provider="anilist", primary_provider_id="200", media_type="anime", metadata=set_credits({"raw": FIXTURE["raw"]}, provider_credits("anilist", "anime", FIXTURE["raw"])))
@@ -165,13 +187,16 @@ class CreditsPersistenceTests(TestCase):
         with patch("apps.providers.credits.provider_credits", side_effect=AssertionError("No raw parser on reads")):
             payload = item_payload(self.entry)
         self.assertNotIn("characters", payload)
-        self.assertEqual(len(payload["catalog"]["credits"]["performances"]["items"]), 28)
+        self.assertEqual(payload["catalog"]["credits"]["performers"]["total"], 14)
 
-    def test_the_work_carries_complete_credits_and_a_record_change_does_not_send_them_again(self):
+    def test_the_work_carries_the_first_performers_and_a_record_change_does_not_send_them_again(self):
         with patch("apps.media.artwork_service.ensure_entry_artwork_point_color", return_value=None):
             detail = self.client.get(f"/api/media/items/{self.media.pk}")
         self.assertEqual(detail.status_code, 200, detail.content)
-        self.assertEqual(len(detail.json()["catalog"]["credits"]["performances"]["items"]), 28)
+        # 28 roles of 14 people: the first 12 people with all their roles, and how many there are.
+        performers = detail.json()["catalog"]["credits"]["performers"]
+        self.assertEqual((len(performers["items"]), performers["total"], performers["coverage"]), (12, 14, "complete"))
+        self.assertEqual(sum(len(item["performances"]) for item in performers["items"]), 24)
         changed = self.client.patch(f"/api/media/trackings/{self.entry.pk}", data=json.dumps({"score": 7}), content_type="application/json")
         self.assertEqual(changed.status_code, 200, changed.content)
         self.assertNotIn("catalog", json.dumps(changed.json()))
@@ -227,8 +252,8 @@ class CreditsPersistenceTests(TestCase):
         with patch("apps.media.library_service.fetch_provider_detail", side_effect=ValueError("provider failure")):
             response = self.client.post("/api/media/library", data=json.dumps(addition_request({"provider_key": "anilist", "provider_id": "301", "media_type": "anime", "title": "Offline anime"})), content_type="application/json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["availability"], "not_requested")
-        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performances"]["items"], [])
+        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performers"]["availability"], "not_requested")
+        self.assertEqual(response.json()["item"]["catalog"]["credits"]["performers"]["items"], [])
 
     def test_add_fetches_again_when_only_the_failed_fetch_placeholder_is_stored(self):
         MediaItem.objects.create(title="Placeholder", media_type="anime", primary_provider="anilist", primary_provider_id="302", metadata=set_credits({}, None))
@@ -309,7 +334,7 @@ class CreditsPersistenceTests(TestCase):
         self.assertFalse(TrackingEvent.objects.exists())
 
     def test_legacy_empty_default_list_stays_not_requested(self):
-        for provider, media_type, keys in (("anilist", "anime", ("character_participations", "performances")), ("tmdb", "tv", ("performances",))):
+        for provider, media_type, keys in (("anilist", "anime", ("characters", "performers")), ("tmdb", "tv", ("performers",))):
             migrated, status = migrate_credits(provider, media_type, {"normalized": {"characters": []}})
             self.assertEqual(status, "preserved")
             public = credits_payload(provider, media_type, migrated)
@@ -324,7 +349,8 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
         self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
         self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
-        self.assertEqual(credits_payload("tmdb", "tv", metadata)["performances"]["availability"], "not_requested")
+        self.assertEqual(credits_payload("tmdb", "tv", metadata)["performers"]["availability"], "not_requested")
+
 
 
 class CreditsMigrationTests(TransactionTestCase):

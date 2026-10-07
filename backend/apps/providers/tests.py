@@ -149,9 +149,9 @@ class ProviderNormalizationTests(SimpleTestCase):
             }]},
         })
 
-        credits = normalized["catalog"]["credits"]
-        self.assertEqual(credits["character_participations"]["items"][0]["character"]["name"], "Hero")
-        voices = credits["performances"]["items"]
+        hero = normalized["catalog"]["credits"]["characters"]["items"][0]
+        self.assertEqual(hero["character"]["name"], "Hero")
+        voices = hero["performances"]
         self.assertEqual([credit["performer"]["name"] for credit in voices], ["Actor One", "Actor Two"])
         self.assertEqual(voices[0]["performer"]["native_name"], "声優一")
         self.assertEqual(voices[0]["performer"]["external_url"], "https://anilist.co/staff/20")
@@ -193,7 +193,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 18)
         self.assertEqual(normalized["catalog"]["screen"]["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         self.assertEqual(creator_names(normalized), ["Creator"])
-        credit = normalized["catalog"]["credits"]["performances"]["items"][0]
+        credit = normalized["catalog"]["credits"]["performers"]["items"][0]["performances"][0]
         self.assertEqual(credit["character_name"], "Lead")
         self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
         self.assertIsNone(credit["character_ref"])

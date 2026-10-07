@@ -1,33 +1,21 @@
-import type { CatalogCredits, CharacterParticipation, CreditEntity, EntityRef, PartialDate, PerformanceCredit } from "../../types/media";
+import type { CatalogCredits, CharacterCredit, CreditEntity, PartialDate, PerformanceCredit } from "../../types/media";
 
 export type CreditCard = {
   kind: "character" | "person";
   entity: CreditEntity;
-  participation?: CharacterParticipation;
+  participation?: CharacterCredit;
   performances: PerformanceCredit[];
 };
 
-export function sameEntity(left: EntityRef | null, right: EntityRef | null) {
-  return !!left && !!right && left.provider === right.provider && left.entity_type === right.entity_type && left.provider_id === right.provider_id;
-}
-
+// The server ties voices to their characters and a person's roles together; a card shows one of each.
 export function creditCards(credits: CatalogCredits, showVoiceActorInfo = true): CreditCard[] {
-  const linked = new Set<PerformanceCredit>();
-  const cards: CreditCard[] = credits.character_participations.items.map((participation) => {
-    const performances = credits.performances.items.filter((credit) => sameEntity(credit.character_ref, participation.character.ref));
-    performances.forEach((credit) => linked.add(credit));
-    return { kind: "character", entity: participation.character, participation, performances };
-  });
-  for (const credit of credits.performances.items) {
-    if (linked.has(credit)) continue;
+  const characters = credits.characters.items.map((item): CreditCard => ({ kind: "character", entity: item.character, participation: item, performances: item.performances }));
+  const people = credits.performers.items.flatMap((item): CreditCard[] => {
     // Voice actors without a matched character are still voice credits, so the hide setting applies.
-    if (!showVoiceActorInfo && credit.performance_type === "voice") continue;
-    // Anonymous entities cannot be merged by name: two people may have the same name.
-    const card = credit.performer.ref ? cards.find((item) => item.kind === "person" && sameEntity(item.entity.ref, credit.performer.ref)) : undefined;
-    if (card) card.performances.push(credit);
-    else cards.push({ kind: "person", entity: credit.performer, performances: [credit] });
-  }
-  return cards;
+    const performances = showVoiceActorInfo ? item.performances : item.performances.filter((credit) => credit.performance_type !== "voice");
+    return performances.length ? [{ kind: "person", entity: item.performer, performances }] : [];
+  });
+  return [...characters, ...people];
 }
 
 const roleLabels: Record<string, string> = { MAIN: "주연", SUPPORTING: "조연", BACKGROUND: "단역", unknown: "" };
@@ -37,6 +25,11 @@ const departmentLabels: Record<string, string> = {
 };
 export function characterRoleLabel(role: string) { return roleLabels[role] ?? role; }
 export function tmdbDepartmentLabel(department: string) { return departmentLabels[department] ?? department; }
+export function hasCredits(credits: CatalogCredits) { return credits.characters.total + credits.performers.total > 0; }
+// How many the work has. The response carries only the first few; with partial coverage the provider has more.
+export function creditCountLabel(collection: { total: number; coverage: string }) {
+  return `${collection.total}명${collection.coverage === "partial" ? "+" : ""}`;
+}
 export function characterSectionLabels(kind: CreditCard["kind"]) {
   return kind === "character"
     ? { heading: "캐릭터", itemLabel: "캐릭터", loadingLabel: "캐릭터 상세 정보 로딩 중" }
