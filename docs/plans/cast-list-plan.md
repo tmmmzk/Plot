@@ -48,13 +48,15 @@
 - 계약 표식 `credits-2`, OpenAPI 스냅샷·생성 타입을 함께 올린다. 상세 캐시는 제공처 원본을 담고 있어 키를 올리지 않는다(올리면 AniList를 다시 부른다).
 - AniList 검색 질의는 결과마다 캐릭터 6명과 성우를 받아 왔지만 검색 결과는 카드 미리보기만 쓴다. 이 조회를 뺀다.
 
-**1단계 구현 상태:** 상세 응답은 `characters`·`performers` 묶음마다 앞쪽 12개와 `total`·`coverage`·`availability`. 전체 목록은 `GET /api/media/items/{id}/credits/{characters|performers}`(저장된 출연 정보)와 `GET /api/media/catalog/credits/{characters|performers}`(상세 캐시)이고, `cursor`는 `o<offset>`(서버가 가진 목록, 50개씩)과 `p<page>`(AniList 페이지, 25개씩)다. `query`는 서버가 가진 전체에서 찾고, AniList 캐릭터 목록이 일부만 있으면 400이다. AniList 다음 페이지는 저장된 첫 페이지와 ID로 겹침을 거르고, 페이지마다 30일 캐시한다. 브레이킹 배드 상세 응답 179KB → 15.5KB.
+**1단계 구현 상태:** 상세 응답은 `characters`·`performers` 묶음마다 앞쪽 12개와 `total`·`coverage`·`availability`. 전체 목록은 `GET /api/media/items/{id}/credits/{characters|performers}`(저장된 출연 정보)와 `GET /api/media/catalog/credits/{characters|performers}`(상세 캐시)이고, `cursor`는 `o<offset>`(서버가 가진 목록, 50개씩)과 `p<page>`(AniList 페이지, 25개씩)다. `query`는 서버가 가진 전체에서 찾고, AniList 캐릭터 목록이 일부만 있으면 400이다. AniList 다음 페이지는 저장된 첫 페이지와 ID로 겹침을 거르고, 페이지마다 30일 캐시한다. AniList 페이지 요청(`p`)은 검색·둘러보기와 같은 사용자별 요청 제한(분당 30회)을 받는다. 다음 표는 AniList의 `hasNextPage`로만 정하고, 페이지 번호 상한이나 서명은 두지 않는다(로그인한 소수 사용자용 앱이라 요청 제한으로 충분하고, 상한은 서버가 준 표를 스스로 거절하는 문제를 만들었다). 브레이킹 배드 상세 응답 179KB → 15.5KB.
 
 ### 2단계: 화면
 
 - **레일:** 묶음마다 앞쪽 12장. 12장을 넘으면 끝에 "전체 보기" 카드를 두고, 머리의 인원 수·화살표 옆에도 "전체 보기" 버튼을 둔다. 인원 수는 AniList가 끝까지 받기 전이면 "25명+"처럼 표시한다.
 - **전체 보기 창:** 연 레일의 묶음을 격자로 보여 주고, 창 안 스크롤 끝에 닿으면 다음 페이지를 불러온다(`useInfiniteQuery` + 끝 감지). 검색칸을 두고, AniList는 "불러온 캐릭터 중에서 찾기"로 범위를 밝힌다. 모바일은 창이 화면을 채운다. 다음 페이지가 실패하면 "다시 불러오기" 버튼만 보인다.
-- 카드 묶기(`creditCards`)는 서버 묶음을 그대로 그리도록 바꾼다.
+- 카드 묶기(`creditCards`)는 서버 묶음을 그대로 그리도록 바꾼다(1단계에서 함).
+- 페이지를 합칠 때 ID로 한 번 더 겹침을 거른다. AniList는 받는 시점에 따라 순서가 바뀌어 같은 캐릭터가 두 페이지에 나올 수 있고, 서버는 저장된 첫 페이지와만 거른다.
+- 다음 표(`o<offset>`)에는 검색어가 들어 있지 않으므로, 다음 페이지를 부를 때 같은 `query`를 함께 보낸다.
 
 ### 3단계: 상세 연결
 
@@ -64,7 +66,7 @@
 
 ### 진행 방식
 
-1 → 2 → 3이 앞 단계에 기대므로 GitHub 스택 PR 세 개로 시험한다. 아래 PR이 squash 머지된 뒤 위 브랜치의 자동 리베이스와 커밋 서명이 어떻게 되는지 함께 확인한다.
+단계마다 PR 하나를 `develop`으로 올리고, 머지된 뒤 다음 단계를 최신 `develop`에서 시작한다. GitHub 스택 PR은 쓰지 않는다.
 
 ## 검증
 
