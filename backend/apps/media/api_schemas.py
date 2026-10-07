@@ -8,9 +8,15 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
-from apps.providers.types import PartialDate, ReleaseCode
+from apps.providers.types import PartialDate, ProgressUnit, ReleaseCode, StructureKind
 from apps.providers.relation_types import RelationCode
+from .models import ReleaseEvent
 from .tracking_schemas import LibraryCategory
+
+
+# A release event's kind and precision, as the model stores them.
+ReleaseKind = Literal[tuple(ReleaseEvent.Kind.values)]
+ReleasePrecision = Literal[tuple(ReleaseEvent.Precision.values)]
 
 
 class SourceOut(Schema):
@@ -92,7 +98,7 @@ class PersonDetailOut(Schema):
 class NextReleaseOut(Schema):
     season_number: int | None
     episode_number: int
-    precision: str
+    precision: ReleasePrecision
     airs_at: datetime
     # The day of a date-only release; null for a timed one, whose day depends on the viewer's time zone.
     release_date: date | None = None
@@ -144,7 +150,7 @@ class MediaItemOut(ItemSummaryOut):
     source: ItemSourceOut
     classification: LibraryClassificationOut
     images: ItemImagesOut
-    progress_unit: str
+    progress_unit: ProgressUnit
     next_release: NextReleaseOut | None
     catalog: CatalogOut
     # True when this request fetched the provider's details again, so records and structure fetched
@@ -176,7 +182,7 @@ class TrackingScopeOut(Schema):
 class RecordProgressOut(Schema):
     value: float
     total: int | None
-    unit: str
+    unit: ProgressUnit
 
 
 class RecordDateOut(Schema):
@@ -284,7 +290,7 @@ class MediaListItemOut(ItemSummaryOut):
     total: int | None
     # Only catalog-only items carry a preview; library items open their detail screen.
     preview: CatalogPreviewOut | None
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class MediaListSummaryOut(Schema):
@@ -296,7 +302,7 @@ class MediaListSummaryOut(Schema):
     cover_focus_y: float
     has_custom_cover: bool
     item_count: int
-    kind: str
+    kind: Literal["manual", "smart"]
 
 
 class MediaListOut(MediaListSummaryOut):
@@ -319,7 +325,7 @@ class SearchResultOut(ItemSummaryOut):
     images: CatalogImagesOut
     total: int | None
     preview: CatalogPreviewOut
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class SearchProblemOut(Schema):
@@ -368,7 +374,7 @@ class CatalogDetailOut(Schema):
     # The card preview of these facts, which a search result carries in their place.
     preview: CatalogPreviewOut
     images: CatalogDetailImagesOut
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class StructureGroupOut(Schema):
@@ -413,7 +419,7 @@ class RelatedMediaOut(ItemSummaryOut):
 
 
 class MediaStructureOut(Schema):
-    kind: str
+    kind: StructureKind
     provider: str
     selected_group: str
     groups: list[StructureGroupOut]
@@ -467,11 +473,11 @@ class ReleaseEventOut(Schema):
     item: LinkedItemOut
     # The provider whose schedule gave the event, which need not be the work's own.
     provider: str
-    kind: str
+    kind: ReleaseKind
     season_number: int | None
     episode_number: int | None
     label: str
-    precision: str
+    precision: ReleasePrecision
     airs_at: datetime
     release_date: date | None = None
 
@@ -529,7 +535,7 @@ class StatsActivityOut(Schema):
 
 class TimelineItemOut(LinkedItemOut):
     classification: LibraryClassificationOut
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class ActivityEpisodeOut(Schema):

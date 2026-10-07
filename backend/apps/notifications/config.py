@@ -129,8 +129,6 @@ def _destination_label(service: str, destination: str) -> str:
     return f"{prefix}{destination[:160 - len(prefix)]}"
 
 
-
-
 def _validate_apprise_service_url(service_url: str) -> None:
     try:
         import apprise

@@ -4,9 +4,10 @@ import re
 from html import unescape
 from typing import Any
 from .classification import classify
+from .types import ProgressUnit
 
 
-PROGRESS_UNITS = {
+PROGRESS_UNITS: dict[str, ProgressUnit] = {
     "movie": "item",
     "tv": "episode",
     "anime": "episode",

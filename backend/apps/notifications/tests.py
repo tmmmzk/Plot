@@ -3,13 +3,15 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.releases import latest_schedule_entries
+from apps.providers.crypto import decrypt_json, encrypt_json
 
 from .config import (
     CHANNEL_CONFIG_KEYS,
@@ -1001,3 +1003,37 @@ class NotificationTests(TestCase):
                 )
         channel.refresh_from_db()
         self.assertTrue(channel.enabled)
+
+
+class LegacyAppriseUrlMigrationTests(TransactionTestCase):
+    migrate_from = ("notifications", "0006_add_apprise_url_provider")
+    migrate_to = ("notifications", "0007_legacy_apprise_urls")
+
+    def test_a_channel_stored_as_one_apprise_url_becomes_an_apprise_url_channel(self):
+        user = get_user_model().objects.create_user(username="legacy-apprise")
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        OldChannel = executor.loader.project_state([self.migrate_from]).apps.get_model("notifications", "NotificationChannel")
+        legacy_url = "matrixs://token@matrix.example.com/%23plot%3Amatrix.example.com"
+        fields = {"server_url": "https://api.day.app", "device_key": "abcdefghijklmnopqrstuvwx"}
+        legacy = OldChannel.objects.create(
+            user_id=user.pk, name="Matrix", provider="matrix", destination_label="Matrix · Apprise",
+            encrypted_config=encrypt_json({"service_url": legacy_url}),
+        )
+        current = OldChannel.objects.create(
+            user_id=user.pk, name="Bark", provider="bark", destination_label="Bark · …qrstuvwx",
+            encrypted_config=encrypt_json(fields),
+        )
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            legacy = NotificationChannel.objects.get(pk=legacy.pk)
+            self.assertEqual(legacy.provider, NotificationChannel.Provider.APPRISE)
+            self.assertEqual(decrypt_json(legacy.encrypted_config), {"service_url": legacy_url})
+            self.assertEqual(legacy.destination_label, "Apprise URL · matrixs")
+            self.assertEqual(build_apprise_url(legacy), legacy_url)
+            current = NotificationChannel.objects.get(pk=current.pk)
+            self.assertEqual((current.provider, decrypt_json(current.encrypted_config)), ("bark", fields))
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

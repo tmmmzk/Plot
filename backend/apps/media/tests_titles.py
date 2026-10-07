@@ -276,6 +276,24 @@ class TitlePersistenceTests(TestCase):
         other = MediaItem.objects.create(media_type="anime", title="'Quoted' - Kept", original_title="Kept", primary_provider="anilist", primary_provider_id="74")
         self.assertEqual(other.title, "'Quoted' - Kept")
 
+    def test_a_stored_tmdb_title_is_not_cleaned_again_on_later_saves(self):
+        # Cleaning takes off one repeated original title or one pair of quotes, so a title keeps whatever
+        # it still has after that, however often the work is saved.
+        movie = MediaItem.objects.create(media_type="movie", title="항구 - Harbor - Harbor", original_title="Harbor", primary_provider="tmdb", primary_provider_id="75")
+        quoted = MediaItem.objects.create(media_type="movie", title="\"'정류장'\"", original_title="Stop", primary_provider="tmdb", primary_provider_id="76")
+        self.assertEqual((movie.title, quoted.title), ("항구 - Harbor", "'정류장'"))
+        for media in (movie, quoted, MediaItem.objects.get(pk=movie.pk), MediaItem.objects.get(pk=quoted.pk)):
+            media.save()
+            media.save(update_fields=["title", "original_title"])
+        movie.refresh_from_db()
+        movie.save()
+        self.assertEqual(MediaItem.objects.get(pk=movie.pk).title, "항구 - Harbor")
+        self.assertEqual(MediaItem.objects.get(pk=quoted.pk).title, "'정류장'")
+        # A title the provider gives again is new input and is cleaned once.
+        movie.title = "부두 - Harbor"
+        movie.save()
+        self.assertEqual(MediaItem.objects.get(pk=movie.pk).title, "부두")
+
 
 class TitlesMigrationTests(TransactionTestCase):
     def test_startup_migrates_title_evidence_and_rollback_restores_previous_titles(self):

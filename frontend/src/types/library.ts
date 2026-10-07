@@ -1,5 +1,4 @@
-import type { NextRelease } from "./releaseSchedules";
-import type { Catalog, ItemSummary, ProgressUnit, RelatedMedia } from "./media";
+import type { Catalog, ItemSummary, RelatedMedia } from "./media";
 import type { components } from "./catalog.generated";
 
 type Schemas = components["schemas"];
@@ -7,17 +6,13 @@ type Schemas = components["schemas"];
 export type LibraryClassification = Schemas["LibraryClassificationOut"];
 
 // A work in the user's library: its facts and what the user set for it, but no records.
-export type MediaItem = Omit<Schemas["MediaItemOut"], "catalog" | "progress_unit" | "next_release"> & {
-  catalog: Catalog; progress_unit: ProgressUnit; next_release: NextRelease | null;
-};
+export type MediaItem = Omit<Schemas["MediaItemOut"], "catalog"> & { catalog: Catalog };
 export type RecordDate = Schemas["RecordDateOut"];
 export type RecordScope = Schemas["TrackingScopeOut"];
 // One record as every response gives it; the records request adds its notes, a library row its work.
-export type TrackingRecord = Omit<Schemas["TrackingRecordOut"], "progress"> & {
-  progress: { value: number; total: number | null; unit: ProgressUnit };
-};
+export type TrackingRecord = Schemas["TrackingRecordOut"];
 // The work a library row belongs to, with what the library screens sort and filter by.
-export type LibraryItem = Omit<Schemas["LibraryItemOut"], "next_release"> & { next_release: NextRelease | null };
+export type LibraryItem = Schemas["LibraryItemOut"];
 // One row of the library list: a record without its notes, and its work.
 export type LibraryRecord = Omit<TrackingRecord, "notes"> & { item: LibraryItem };
 // After a record changes, every record of that work and their library rows; the caller swaps both in.
@@ -31,7 +26,7 @@ export type AddLibraryResult = TrackingChange & { item: MediaItem };
 export type StructureGroup = Schemas["StructureGroupOut"];
 export type StructureItem = Schemas["StructureItemOut"];
 export type EpisodeWatch = Schemas["EpisodeWatchOut"];
-export type MediaStructure = { kind: "none" | "episodes" | "editions" | "series"; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
+export type MediaStructure = { kind: Schemas["MediaStructureOut"]["kind"]; provider: string; selected_group: string; groups: StructureGroup[]; items: StructureItem[]; related: RelatedMedia[] };
 export type ItemStructuresResponse = { results: Array<{ media_id: number; structure?: MediaStructure | null; error: string }> };
 // Omitted fields keep their saved value; inside dates, null clears one.
 export type RecordDateInput = { date: string } | { unknown: true } | null;

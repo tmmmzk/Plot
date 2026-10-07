@@ -134,11 +134,30 @@ class MediaItem(models.Model):
     # Summary columns and facets are derived from these fields.
     DERIVED_FROM = frozenset({"metadata", "primary_provider", "primary_provider_id", "media_type"})
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._remember_titles()
+        return instance
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self._remember_titles()
+
+    def _remember_titles(self):
+        self._stored_titles = (self.__dict__.get("title"), self.__dict__.get("original_title"))
+
     def save(self, *args, **kwargs):
         update_fields = kwargs.get("update_fields")
         # A TMDB title can repeat the original title it translates ("번역 - Original") or come quoted. Every
-        # path that stores a title comes through here, so it is stored clean and read as it is.
-        if self.primary_provider == "tmdb" and (update_fields is None or {"title", "original_title"} & set(update_fields)):
+        # path that stores a title comes through here, so it is stored clean and read as it is. Only a title
+        # or original title that is new is cleaned: cleaning takes off one layer, so cleaning a stored title
+        # again could cut a real part of it.
+        if (
+            self.primary_provider == "tmdb"
+            and (update_fields is None or {"title", "original_title"} & set(update_fields))
+            and (self.title, self.original_title) != getattr(self, "_stored_titles", None)
+        ):
             title = clean_localized_title(self.title, self.original_title)
             if title != self.title:
                 self.title = title
@@ -147,7 +166,9 @@ class MediaItem(models.Model):
         if not self.slug:
             self.slug = next_media_slug(self)
         if update_fields is not None and not self.DERIVED_FROM.intersection(update_fields):
-            return super().save(*args, **kwargs)
+            super().save(*args, **kwargs)
+            self._remember_titles()
+            return
         if not details_current(self.metadata or {}):
             # Every write leaves the overview, screen and game facts at their current version, so reads
             # never interpret raw again (seeded or older stored metadata included).
@@ -165,6 +186,7 @@ class MediaItem(models.Model):
         with transaction.atomic():
             super().save(*args, **kwargs)
             MediaFacet.replace({self.pk: facets})
+        self._remember_titles()
 
 
 class MediaFacet(models.Model):

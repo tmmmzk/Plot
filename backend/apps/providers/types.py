@@ -46,6 +46,10 @@ class PartialDate(BaseModel):
 
 
 ReleaseCode = Literal["ongoing", "finished", "upcoming", "cancelled", "hiatus"]
+# What a work's progress counts (see normalization.PROGRESS_UNITS).
+ProgressUnit = Literal["item", "episode", "chapter", "issue", "hour", "page", "play"]
+# What a work's structure lists: TV episodes, IGDB editions, an AniList series, or nothing.
+StructureKind = Literal["none", "episodes", "editions", "series"]
 
 
 class ReleaseStatus(BaseModel):
