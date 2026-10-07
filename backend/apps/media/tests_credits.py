@@ -1,6 +1,7 @@
 """Credits survive ingestion, concurrent refresh, API projections, backups and backfill."""
 
 import copy
+from datetime import datetime, timezone as dt_timezone
 import io
 import json
 from pathlib import Path
@@ -627,27 +628,31 @@ class CreditPageTests(TestCase):
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     @patch("apps.providers.search.fetch_anilist_characters")
     def test_only_upstream_reads_share_the_search_limit(self, fetch):
-        cache.clear()
-        works = [self.library_work("anilist", str(i), "anime", {"characters": orbit_characters(1, 25, True)}) for i in (813, 814)]
-        urls = [f"/api/media/items/{media.pk}/credits/characters" for media in works]
-        cursors = [self.page(url)["next"] for url in urls]
-        fetch.return_value = orbit_characters(26, 25, True)
-        self.page(urls[0], cursor=cursors[0])
-        self.assertEqual(self.client.get(urls[1], {"cursor": cursors[1]}).status_code, 429)
-        self.assertEqual(fetch.call_count, 1)
-        self.assertEqual(len(self.page(urls[0])["items"]), 50)
+        # The limiter counts per minute; the test stays inside one so the count cannot reset midway.
+        with patch("apps.media.rate_limits.timezone.now", return_value=datetime(2026, 1, 1, 0, 0, 30, tzinfo=dt_timezone.utc)):
+            cache.clear()
+            works = [self.library_work("anilist", str(i), "anime", {"characters": orbit_characters(1, 25, True)}) for i in (813, 814)]
+            urls = [f"/api/media/items/{media.pk}/credits/characters" for media in works]
+            cursors = [self.page(url)["next"] for url in urls]
+            fetch.return_value = orbit_characters(26, 25, True)
+            self.page(urls[0], cursor=cursors[0])
+            self.assertEqual(self.client.get(urls[1], {"cursor": cursors[1]}).status_code, 429)
+            self.assertEqual(fetch.call_count, 1)
+            self.assertEqual(len(self.page(urls[0])["items"]), 50)
 
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     @patch("apps.providers.search.fetch_anilist_detail")
     def test_cold_catalog_details_also_use_the_search_limit(self, detail):
-        cache.clear()
-        detail.return_value = {"characters": orbit_characters(1, 25, True)}
-        params = {"provider_key": "anilist", "provider_id": "901", "media_type": "anime"}
-        self.page("/api/media/catalog/credits/characters", **params)
-        self.page("/api/media/catalog/credits/characters", **params)
-        params["provider_id"] = "902"
-        self.assertEqual(self.client.get("/api/media/catalog/credits/characters", params).status_code, 429)
-        self.assertEqual(detail.call_count, 1)
+        # The limiter counts per minute; the test stays inside one so the count cannot reset midway.
+        with patch("apps.media.rate_limits.timezone.now", return_value=datetime(2026, 1, 1, 0, 0, 30, tzinfo=dt_timezone.utc)):
+            cache.clear()
+            detail.return_value = {"characters": orbit_characters(1, 25, True)}
+            params = {"provider_key": "anilist", "provider_id": "901", "media_type": "anime"}
+            self.page("/api/media/catalog/credits/characters", **params)
+            self.page("/api/media/catalog/credits/characters", **params)
+            params["provider_id"] = "902"
+            self.assertEqual(self.client.get("/api/media/catalog/credits/characters", params).status_code, 429)
+            self.assertEqual(detail.call_count, 1)
 
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
