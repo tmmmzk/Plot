@@ -65,7 +65,9 @@ CHANNEL_CONFIG_KEYS: dict[str, tuple[str, ...]] = {
     Provider.SYNOLOGY_CHAT: ("server_url", "token"),
     Provider.WEBEX: ("access_token", "room_id"),
 }
-# Sent by Plot itself (see sender); every other provider is sent through Apprise.
+# Sent by Plot itself (see sender) so each message carries the work's poster as a thumbnail or attachment,
+# and Discord never parses mentions from titles. Apprise can only attach its own icon or re-upload a
+# downloaded file. Every other provider is sent through Apprise.
 DIRECT_PROVIDERS = frozenset({Provider.DISCORD, Provider.SLACK, Provider.NTFY})
 
 
