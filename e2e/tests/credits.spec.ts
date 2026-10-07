@@ -5,7 +5,8 @@ test("stored character participation joins all received voices and distinguishes
   const entry = await api.entry("바이올렛 에버가든");
   await page.goto(detailPath(entry));
   await expect(page.getByRole("heading", { name: "캐릭터", exact: true })).toBeVisible();
-  // AniList holds more than the stored first page, so the rail also ends with a way into the whole list.
+  // The stored AniList credits are partial. Seeded works have no provider, so the rail ends with the
+  // dialog's way in rather than the AniList link a real AniList work gets.
   const cards = page.locator(".characterRail .characterItem:not(.characterMoreItem)");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("성우: Actor One 외 1명");
