@@ -11,8 +11,8 @@ import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits }
 import { CreditCardItem } from "./CreditDetail";
 import { CreditDialog, type CreditDialogOpening, type CreditListSource } from "./CreditDialog";
 
-/** AniList's terms do not allow keeping its data, so Plot stores only the first page of a work's characters
- * and the whole list is read at AniList. Its characters tab carries the voice actors too. */
+/** Plot stores only the first page of an AniList work's characters, and the whole list is read at AniList
+ * rather than fetched in the app. Its characters tab carries the voice actors too. */
 function anilistCharactersUrl(work: SearchResult["source"]) {
   return work.url ? `${work.url}/characters` : null;
 }
