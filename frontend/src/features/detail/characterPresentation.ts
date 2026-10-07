@@ -46,9 +46,9 @@ export function creditPageCards(kind: CreditCard["kind"], pages: { items: Array<
   return cards;
 }
 
-// The rail shows the first few; the whole list is worth opening when there are more, or more to read.
+// The rail shows the first few; the whole list is worth opening when there are more, or may be more to read.
 export function hasMoreCredits(collection: { items: unknown[]; total: number; coverage: string }) {
-  return collection.total > collection.items.length || collection.coverage === "partial";
+  return collection.total > collection.items.length || collection.coverage !== "complete";
 }
 
 const roleLabels: Record<string, string> = { MAIN: "주연", SUPPORTING: "조연", BACKGROUND: "단역", unknown: "" };
@@ -59,9 +59,10 @@ const departmentLabels: Record<string, string> = {
 export function characterRoleLabel(role: string) { return roleLabels[role] ?? role; }
 export function tmdbDepartmentLabel(department: string) { return departmentLabels[department] ?? department; }
 export function hasCredits(credits: CatalogCredits) { return credits.characters.total + credits.performers.total > 0; }
-// How many the work has. The response carries only the first few; with partial coverage the provider has more.
+// How many the work has. The response carries only the first few. Short of complete coverage the provider
+// may have more: partial says so, and unknown marks credits stored before coverage was recorded.
 export function creditCountLabel(collection: { total: number; coverage: string }) {
-  return `${collection.total}명${collection.coverage === "partial" ? "+" : ""}`;
+  return `${collection.total}명${collection.coverage !== "complete" ? "+" : ""}`;
 }
 export function characterSectionLabels(kind: CreditCard["kind"]) {
   return kind === "character"

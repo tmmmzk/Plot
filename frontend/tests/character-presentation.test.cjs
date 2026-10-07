@@ -39,6 +39,8 @@ test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고,
   assert.equal(tmdbDepartmentLabel('Acting'), '연기');
   assert.equal(creditCountLabel({ total: 14, coverage: 'complete' }), '14명');
   assert.equal(creditCountLabel({ total: 25, coverage: 'partial' }), '25명+');
+  // Credits stored before coverage was recorded, such as AniList's old six, may have more too.
+  assert.equal(creditCountLabel({ total: 6, coverage: 'unknown' }), '6명+');
 });
 
 const ui = { ActionButton: 'button', Notice: 'p', OverflowText: (props) => React.createElement(props.as ?? 'span', {}, props.children) };
@@ -190,6 +192,7 @@ test('전체 목록은 페이지마다 ID로 겹침을 거르고, ID 없는 카�
   assert.equal(hasMoreCredits({ items: [1, 2], total: 2, coverage: 'complete' }), false);
   assert.equal(hasMoreCredits({ items: [1, 2], total: 14, coverage: 'complete' }), true);
   assert.equal(hasMoreCredits({ items: [1, 2], total: 2, coverage: 'partial' }), true);
+  assert.equal(hasMoreCredits({ items: [1, 2], total: 2, coverage: 'unknown' }), true);
 });
 
 test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고, 뒤로 가면 목록으로 돌아온다', async () => {
