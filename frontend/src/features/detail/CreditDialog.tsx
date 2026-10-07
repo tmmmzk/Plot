@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { getCatalogCredits } from "../../api/catalog";
@@ -91,12 +91,15 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
       : getCatalogCredits(source.result, collection, pageParam, query, signal),
     initialPageParam: "",
     getNextPageParam: (page) => page.next ?? undefined,
+    // A new search keeps the cards found so far until its own first page arrives.
+    placeholderData: keepPreviousData,
     staleTime: CLIENT_CACHE_TTL_MS,
     gcTime: MEDIA_GC_TIME_MS
   });
   const pages = list.data?.pages ?? [];
   const cards = creditPageCards(kind, pages, preferences.show_voice_actor_info);
   const state = pages[0]?.state;
+  const searching = list.isPlaceholderData;
 
   // A 400 means the list changed since the last page, so it is read again from its start.
   const listChanged = list.error instanceof ApiError && list.error.status === 400;
@@ -123,19 +126,26 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // The cards of a new search start from the top once they replace the previous ones.
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [query]);
+
   const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = list;
   // Every page shown leaves the end in view or not; a new observer reads it again, so pages whose cards
-  // are all hidden by a setting are followed by the next one.
+  // are all hidden by a setting are followed by the next one. The previous search's pages are only shown
+  // while the new one loads; their cursor belongs to the other search.
   useEffect(() => {
     const root = scrollRef.current;
     const target = sentinelRef.current;
-    if (hidden || !root || !target || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
+    if (hidden || searching || !root || !target || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
     }, { root, rootMargin: "240px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, hidden, isFetchNextPageError, isFetchingNextPage, pages.length]);
+  }, [fetchNextPage, hasNextPage, hidden, isFetchNextPageError, isFetchingNextPage, pages.length, searching]);
 
   // Hidden behind a detail, the list keeps its place and gives focus back to the card that was opened.
   const savedScroll = useRef(0);
@@ -164,7 +174,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
     <FadeScroll className="creditListScroll" contentKey={cards.length} frameClassName="creditListFrame" scrollRef={scrollRef}>
       {list.error && !listChanged && !pages.length
         ? <div className="creditListError"><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>다시 시도</ActionButton></div>
-        : <div aria-busy={firstLoad || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className="creditGrid" role="list">
+        : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className="creditGrid" role="list">
           {firstLoad
             ? Array.from({ length: 8 }, (_, index) => <CreditCardSkeleton key={index} />)
             : cards.map((card, index) => <div key={index} role="listitem">
@@ -176,7 +186,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, previewCo
             </div>)}
           {!firstLoad && (isFetchingNextPage || state === "collecting") && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
         </div>}
-      {!firstLoad && !list.error && !cards.length && !hasNextPage && <Notice>{query ? "찾는 이름이 없습니다." : `${labels.itemLabel} 정보가 없습니다.`}</Notice>}
+      {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? "찾는 이름이 없습니다." : `${labels.itemLabel} 정보가 없습니다.`}</Notice>}
       {isFetchNextPageError && !listChanged && <div className="creditListError"><Notice state="error">{list.error?.message || "목록을 더 불러오지 못했습니다"}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>다시 불러오기</ActionButton></div>}
       <div aria-hidden="true" className="creditListEnd" ref={sentinelRef} />
     </FadeScroll>
