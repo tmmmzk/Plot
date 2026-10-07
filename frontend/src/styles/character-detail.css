@@ -193,6 +193,21 @@ div.characterItem:hover {
   flex: none;
 }
 
+/* The rail's cards sit on a grey band; on the dialog's panel they take the subtle surface, like the
+   detail's voice actors and appearances. */
+.creditGrid .characterItem:hover {
+  background: var(--control-focus);
+}
+
+.creditGrid .characterItem,
+.creditGrid div.characterItem:hover {
+  background: var(--surface-subtle);
+}
+
+.creditGrid .characterItemSkeleton .skeletonBlock {
+  background-color: var(--panel-soft);
+}
+
 .creditListError {
   display: grid;
   gap: var(--space-2);
