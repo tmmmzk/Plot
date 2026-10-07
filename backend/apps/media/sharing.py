@@ -2,7 +2,6 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
-
 from .image_sources import ImageCacheError, ImageSourceError
 from .image_storage import _get_custom_artwork, _get_persistent_image
 from .image_views import _not_found, _serve_image
