@@ -109,6 +109,117 @@ div.characterItem:hover {
   width: min(760px, 100%);
 }
 
+/* The rail's last card opens the whole list. */
+.characterMoreItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex-basis: 140px;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-half);
+  text-align: center;
+}
+
+.characterMoreItem span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+/* The whole list: a search field over cards that scroll inside a fixed height, like the list picker. */
+.dialogPanel.creditListDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(960px, 100%);
+  height: min(800px, calc(100dvh - 48px));
+  overflow: hidden;
+}
+
+.creditListDialog > .dialogHeader {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.creditListBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.creditListBody[hidden] {
+  display: none;
+}
+
+.creditListBody > :not(.creditListFrame) {
+  flex-shrink: 0;
+}
+
+.creditListFrame,
+.creditDetailFrame {
+  flex: 1;
+}
+
+.creditListScroll {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+
+.creditGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+
+.creditGrid > [role="listitem"] {
+  display: grid;
+  min-width: 0;
+}
+
+.creditGrid .characterItem {
+  flex: none;
+}
+
+.creditListError {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.creditListEnd {
+  height: 1px;
+}
+
+.characterItemSkeleton {
+  cursor: default;
+}
+
+.characterItemSkeleton .characterImage {
+  border-radius: var(--radius-control);
+}
+
+.characterItemSkeleton div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.characterItemSkeleton div .skeletonBlock {
+  width: 80%;
+  height: 14px;
+}
+
+.characterItemSkeleton div .skeletonBlock.isShort {
+  width: 50%;
+}
+
+.characterItemSkeleton:hover {
+  background: var(--panel);
+}
+
 .characterDetailContent {
   display: grid;
   gap: var(--space-3);
@@ -434,3 +545,14 @@ div.characterItem:hover {
 
 .characterDetailFactWide { grid-column: 1 / -1; }
 .characterDetailFactWide dd span { display: block; }
+
+@media (max-width: 720px) {
+  .dialogPanel.creditListDialog {
+    height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 22px;
+  }
+
+  .creditGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

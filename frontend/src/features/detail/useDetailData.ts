@@ -40,6 +40,8 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
     queryClient.setQueryData<MediaItem>(queryKeys.library.item(mediaId), (current) => current && { ...current, refreshed: false });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
+    // The refreshed credits are another list; old cursors would only be refused.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
     // Only this work's rows of the library can have changed.
     void refetchLibraryRows(queryClient, mediaId, () => listLibraryRows(mediaId));
   }, [mediaId, queryClient, refreshed]);
@@ -50,6 +52,7 @@ export function useLibraryDetailData(mediaId: number, initialSeason: string | un
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.trackings(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.structuresForMedia(mediaId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.library.structures() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library.credits(mediaId) });
       showToast("작품 정보를 새로고침했습니다");
     },
     onError: (error) => showToast(error.message || "작품 정보를 새로 받아오지 못했습니다", "error")

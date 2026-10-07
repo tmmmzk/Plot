@@ -1,4 +1,4 @@
-import type { CatalogCredits, CharacterCredit, CreditEntity, PartialDate, PerformanceCredit } from "../../types/media";
+import type { CatalogCredits, CharacterCredit, CreditEntity, PartialDate, PerformanceCredit, PerformerCredit } from "../../types/media";
 
 export type CreditCard = {
   kind: "character" | "person";
@@ -7,15 +7,48 @@ export type CreditCard = {
   performances: PerformanceCredit[];
 };
 
-// The server ties voices to their characters and a person's roles together; a card shows one of each.
-export function creditCards(credits: CatalogCredits, showVoiceActorInfo = true): CreditCard[] {
-  const characters = credits.characters.items.map((item): CreditCard => ({ kind: "character", entity: item.character, participation: item, performances: item.performances }));
-  const people = credits.performers.items.flatMap((item): CreditCard[] => {
+function characterCard(item: CharacterCredit): CreditCard {
+  return { kind: "character", entity: item.character, participation: item, performances: item.performances };
+}
+
+function personCards(items: PerformerCredit[], showVoiceActorInfo: boolean): CreditCard[] {
+  return items.flatMap((item): CreditCard[] => {
     // Voice actors without a matched character are still voice credits, so the hide setting applies.
     const performances = showVoiceActorInfo ? item.performances : item.performances.filter((credit) => credit.performance_type !== "voice");
     return performances.length ? [{ kind: "person", entity: item.performer, performances }] : [];
   });
-  return [...characters, ...people];
+}
+
+// The server ties voices to their characters and a person's roles together; a card shows one of each.
+export function creditCards(credits: CatalogCredits, showVoiceActorInfo = true): CreditCard[] {
+  return [...credits.characters.items.map(characterCard), ...personCards(credits.performers.items, showVoiceActorInfo)];
+}
+
+// The cards of a whole list read page by page. A list that changed between pages could repeat someone,
+// so a card is shown once per ID; one without an ID is always kept, since two can share a name.
+export function creditPageCards(kind: CreditCard["kind"], pages: { items: Array<CharacterCredit | PerformerCredit> }[], showVoiceActorInfo = true): CreditCard[] {
+  const seen = new Set<string>();
+  const cards: CreditCard[] = [];
+  for (const page of pages) {
+    const pageCards = kind === "character"
+      ? (page.items as CharacterCredit[]).map(characterCard)
+      : personCards(page.items as PerformerCredit[], showVoiceActorInfo);
+    for (const card of pageCards) {
+      const ref = card.entity.ref;
+      const key = ref && `${ref.provider}:${ref.entity_type}:${ref.provider_id}`;
+      if (key) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      cards.push(card);
+    }
+  }
+  return cards;
+}
+
+// The rail shows the first few; the whole list is worth opening when there are more, or more to read.
+export function hasMoreCredits(collection: { items: unknown[]; total: number; coverage: string }) {
+  return collection.total > collection.items.length || collection.coverage === "partial";
 }
 
 const roleLabels: Record<string, string> = { MAIN: "주연", SUPPORTING: "조연", BACKGROUND: "단역", unknown: "" };
