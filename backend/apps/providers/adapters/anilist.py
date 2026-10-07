@@ -14,6 +14,27 @@ from .. import http_client, parsing, types
 from ..models import ProviderConfig
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
+# AniList's largest page of a work's characters (a larger perPage is cut to it). The details carry the first page.
+ANILIST_CHARACTERS_PER_PAGE = 25
+CHARACTER_FIELDS = """
+          pageInfo { hasNextPage }
+          edges {
+            role
+            node {
+              id
+              name { userPreferred full native }
+              siteUrl
+              image { large medium }
+            }
+            voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+              id
+              name { userPreferred full native }
+              siteUrl
+              image { large medium }
+              languageV2
+            }
+          }
+"""
 
 
 def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
@@ -224,7 +245,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         return {}
 
     graph_query = """
-    query ($id: Int, $type: MediaType) {
+    query ($id: Int, $type: MediaType, $charactersPerPage: Int) {
       Media(id: $id, type: $type) {
         id
         type
@@ -261,25 +282,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
             }
           }
         }
-        characters(sort: [ROLE, RELEVANCE], perPage: 6) {
-          pageInfo { hasNextPage }
-          edges {
-            role
-            node {
-              id
-              name { userPreferred full native }
-              siteUrl
-              image { large medium }
-            }
-            voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
-              id
-              name { userPreferred full native }
-              siteUrl
-              image { large medium }
-              languageV2
-            }
-          }
-        }
+        characters(sort: [ROLE, RELEVANCE], perPage: $charactersPerPage) {""" + CHARACTER_FIELDS + """}
       }
     }
     """
@@ -291,8 +294,10 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
                 "variables": {
                     "id": anilist_id,
                     "type": anilist_type,
+                    "charactersPerPage": ANILIST_CHARACTERS_PER_PAGE,
                 },
             },
         )
         payload = anilist_payload(response, "AniList 상세 정보를 불러오지 못했습니다")
     return payload.get("data", {}).get("Media") or {}
+
