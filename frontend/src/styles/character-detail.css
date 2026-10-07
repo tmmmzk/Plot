@@ -109,6 +109,15 @@ div.characterItem:hover {
   width: min(760px, 100%);
 }
 
+/* Section headings size their buttons as icon buttons; this one has a label, like the activity button. */
+.detailSectionHeading .creditListButton {
+  width: auto;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* The rail's last card opens the whole list. */
 .characterMoreItem {
   display: grid;

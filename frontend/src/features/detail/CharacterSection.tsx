@@ -31,7 +31,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
         key={kind}
         actions={<>
           <span className="sectionCount">{creditCountLabel(collection)}</span>
-          {more && <ActionButton aria-haspopup="dialog" size="compact" onClick={openList}>전체 보기</ActionButton>}
+          {more && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
         </>}
         className="characterRail"
         heading={<h2>{labels.heading}</h2>}
