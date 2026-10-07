@@ -86,25 +86,6 @@ def search_anilist(
           seasonYear
           source
           studios(isMain: true) { nodes { name } }
-          characters(sort: [ROLE, RELEVANCE], perPage: 6) {
-          pageInfo { hasNextPage }
-            edges {
-              role
-              node {
-                id
-                name { userPreferred full native }
-                siteUrl
-                image { large medium }
-              }
-              voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
-                id
-                name { userPreferred full native }
-                siteUrl
-                image { large medium }
-                languageV2
-              }
-            }
-          }
         }
       }
     }
