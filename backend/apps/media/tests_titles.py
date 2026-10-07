@@ -334,3 +334,27 @@ class TitlesMigrationTests(TransactionTestCase):
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
 
+
+    def test_startup_cleans_tmdb_titles_stored_before_titles_were_cleaned_on_save(self):
+        previous = ("media", "0049_media_external_url")
+        current = ("media", "0050_clean_stored_tmdb_titles")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        OldMedia = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
+        cases = [
+            (OldMedia.objects.create(title="밤의 항구 - Night Harbor", original_title="Night Harbor", slug="stored-repeat", media_type="movie", primary_provider="tmdb", primary_provider_id="80"), "밤의 항구"),
+            (OldMedia.objects.create(title="'새벽 정류장'", original_title="", slug="stored-quoted", media_type="tv", primary_provider="tmdb", primary_provider_id="81"), "새벽 정류장"),
+            (OldMedia.objects.create(title="항구 - Harbor", original_title="Harbor", slug="stored-clean", media_type="movie", primary_provider="tmdb", primary_provider_id="82"), "항구"),
+            (OldMedia.objects.create(title="부두", original_title="Pier", slug="stored-kept", media_type="movie", primary_provider="tmdb", primary_provider_id="83"), "부두"),
+            (OldMedia.objects.create(title="'Quoted' - Kept", original_title="Kept", slug="stored-other", media_type="anime", primary_provider="anilist", primary_provider_id="84"), "'Quoted' - Kept"),
+        ]
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
+            for old, expected in cases:
+                migrated = CurrentMedia.objects.get(pk=old.pk)
+                self.assertEqual((migrated.title, migrated.updated_at), (expected, old.updated_at))
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
