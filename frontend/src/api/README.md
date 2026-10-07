@@ -28,6 +28,14 @@ rows; callers swap both into their caches instead of fetching the library again.
 recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its
 deletion (`DELETE /episode-watches/{id}`), answers the same way with the season's watch list
 (`season_number`, `watches`), since finishing a season also fills in its unrecorded episodes. Image, category and refresh requests answer with the work and its library rows.
+
+A work's detail carries only the first twelve characters and performers with their totals. The whole
+list is read page by page from `/items/{id}/credits/{characters|performers}` (a library work's stored
+credits) or `/catalog/credits/{characters|performers}` (a catalog work's details). Callers send the
+returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
+read again from its start. `state` is `complete`, `limited` (the server holds only part and will not
+read more) or `collecting` (another request is reading the rest of an AniList list now). The first
+opening of a library AniList list that holds only its first page reads the rest before it answers.
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
 as an old link that turns into that address.
