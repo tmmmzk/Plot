@@ -5,16 +5,16 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, ActionLink } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
-import type { CatalogCredits, ItemSummary } from "../../types/media";
+import type { CatalogCredits, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits } from "./characterPresentation";
 import { CreditCardItem } from "./CreditDetail";
-import { CreditDialog, type CreditDialogOpening, type CreditListSource, type WorkSource } from "./CreditDialog";
+import { CreditDialog, type CreditDialogOpening, type CreditListSource } from "./CreditDialog";
 
-/** AniList pages its lists and Plot keeps only their first page, so a whole AniList list is read at AniList.
- * Its characters tab carries the voice actors too; its staff tab is the production staff. */
-function externalListUrl(work: WorkSource) {
-  return work.provider === "anilist" ? `${work.url}/characters` : null;
+/** AniList's terms do not allow keeping its data, so Plot stores only the first page of a work's characters
+ * and the whole list is read at AniList. Its characters tab carries the voice actors too. */
+function anilistCharactersUrl(work: SearchResult["source"]) {
+  return work.url ? `${work.url}/characters` : null;
 }
 
 export function CharacterSection({ credits, onOpenRelated, preferences, source }: {
@@ -36,19 +36,22 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       const collection = kind === "character" ? credits.characters : credits.performers;
       const more = hasMoreCredits(collection);
       const openList = () => setOpening({ kind, list: true });
-      const externalUrl = more ? externalListUrl(work) : null;
+      // An AniList work never opens the dialog, whose list would read AniList for the rest.
+      const atAniList = work.provider === "anilist";
+      const externalUrl = more && atAniList ? anilistCharactersUrl(work) : null;
+      const opensList = more && !atAniList;
       return <DragScrollRail
         key={kind}
         actions={<>
           <span className="sectionCount">{creditCountLabel(collection)}</span>
           {externalUrl
             ? <ActionLink className="creditListButton" href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
-            : more && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
+            : opensList && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
         </>}
         className="characterRail"
         heading={<h2>{labels.heading}</h2>}
         headingClassName="detailSectionHeading"
-        itemCount={group.length + (more ? 1 : 0)}
+        itemCount={group.length + (externalUrl || opensList ? 1 : 0)}
         label={labels.itemLabel}
       >
         {group.map((card, index) => <CreditCardItem card={card} key={index} preferences={preferences} onOpen={(opened) => setOpening({ kind, list: false, card: opened })} />)}
@@ -57,7 +60,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
             <strong>전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></strong>
             <span>AniList</span>
           </a>
-          : more && <button aria-haspopup="dialog" className="characterItem characterMoreItem" onClick={openList} type="button">
+          : opensList && <button aria-haspopup="dialog" className="characterItem characterMoreItem" onClick={openList} type="button">
             <strong>전체 보기</strong>
             <span>{creditCountLabel(collection)}</span>
           </button>}

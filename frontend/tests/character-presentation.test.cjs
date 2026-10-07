@@ -52,7 +52,7 @@ function component(detail, pages = [{ items: [], next: null, state: 'complete' }
   const reactQuery = {
     useQuery: () => ({ data: detail, isLoading: false, error: null, status: 'success' }),
     useInfiniteQuery: () => ({ data: { pages }, isPending: false, error: null, hasNextPage: false, isFetchingNextPage: false, isFetchNextPageError: false, fetchNextPage() {}, refetch() {} }),
-    useQueryClient: () => ({ invalidateQueries() {}, resetQueries() {} })
+    useQueryClient: () => ({ resetQueries() {} })
   };
   const creditDetail = loadSource('src/features/detail/CreditDetail.tsx', {}, {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
@@ -76,7 +76,7 @@ function component(detail, pages = [{ items: [], next: null, state: 'complete' }
     '../../components/scroll/FadeScroll': { FadeScroll: (props) => React.createElement('div', {}, props.children) },
     '../../components/ui': ui,
     '../../lib/cache': { CLIENT_CACHE_TTL_MS: 1000, MEDIA_GC_TIME_MS: 1000 },
-    '../../lib/queryKeys': { queryKeys: { library: { credits: (...parts) => parts, item: (...parts) => parts }, providers: { catalogCredits: (...parts) => parts } } },
+    '../../lib/queryKeys': { queryKeys: { library: { credits: (...parts) => parts }, providers: { catalogCredits: (...parts) => parts } } },
     './characterPresentation': presentation,
     './CreditDetail': creditDetail
   });
@@ -234,5 +234,12 @@ test('AniList 작품의 전체 보기는 창 대신 성우까지 나오는 AniLi
   assert.equal(renderer.root.findAll((node) => node.type === 'button' && node.props['aria-haspopup'] === 'dialog' && node.props.className !== 'characterItem').length, 0);
   const links = renderer.root.findAll((node) => node.type === 'a' && node.props.href);
   assert.deepEqual(links.map((node) => node.props.href), ['https://anilist.co/anime/1/characters', 'https://anilist.co/anime/1/characters']);
+  await act(async () => renderer.unmount());
+
+  // Without its AniList address the work still never opens the dialog; only the count is shown.
+  const unlinked = { ...source, work: { ...source.work, url: '' } };
+  await act(async () => { renderer = create(React.createElement(component(null), { credits, source: unlinked, onOpenRelated() {}, preferences: definitions.defaultPreferences })); });
+  assert.equal(renderer.root.findAll((node) => node.props.className?.includes?.('creditListButton') || node.props.className?.includes?.('characterMoreItem')).length, 0);
+  assert.match(renderedText(renderer), /60명/);
   await act(async () => renderer.unmount());
 });

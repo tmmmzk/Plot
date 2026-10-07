@@ -14,12 +14,9 @@ import type { UserPreferences } from "../../types/preferences";
 import { characterSectionLabels, creditCountLabel, creditPageCards, type CreditCard } from "./characterPresentation";
 import { CreditCardItem, CreditCardSkeleton, CreditDetailBody, useCreditDetail } from "./CreditDetail";
 
-/** The work at its provider. */
-export type WorkSource = { provider: string; url: string };
-
 /** Where a work's whole list is read from: the stored credits of a library work, or a catalog work's details. */
 export type CreditListSource =
-  | { kind: "library"; mediaId: number; work: WorkSource }
+  | { kind: "library"; mediaId: number; work: SearchResult["source"] }
   | { kind: "catalog"; result: Pick<SearchResult, "source" | "media_type"> };
 
 /** What the dialog opens on: a rail's whole list, or one card's detail with no list behind it. */
