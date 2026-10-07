@@ -432,6 +432,13 @@ class CreditPageTests(TestCase):
         for credits, options in ((reordered, {}), (stored, {"query": "Harbor"})):
             with self.subTest(options=options), self.assertRaises(CreditPageError):
                 read(credits, cursor=cursor, **options)
+        # A refresh that changes who a search finds, without changing anyone's place, also starts it again.
+        found = read(stored, query="Harbor Actor")
+        renamed = copy.deepcopy(stored)
+        renamed["performances"]["items"][0]["performer"]["name"] = "Bay Actor 1"
+        with self.assertRaises(CreditPageError):
+            read(renamed, cursor=found["next"], query="Harbor Actor")
+        self.assertEqual(read(stored, cursor=found["next"], query="Harbor Actor")["items"][0]["performer"]["name"], "Harbor Actor 51")
         with self.assertRaises(CreditPageError):
             credit_page("tmdb", "701", "tv", stored, "characters", cursor=cursor, before_fetch=lambda: None)
         with self.assertRaises(CreditPageError):

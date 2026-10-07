@@ -159,7 +159,10 @@ def credit_page(
     query = query.strip()
     if provider_key == "anilist" and collection == "characters" and source.get("coverage") == "partial":
         return _anilist_page(provider_key, provider_id, media_type, groups, cursor, query, before_fetch)
-    # The list as the server holds it now; a cursor given for another version of it is refused.
+    if query:
+        groups = [item for item in groups if credit_matches(item, query)]
+    # The list being paged, searched or not, as the server holds it now; a cursor given for another
+    # version of it is refused.
     context = _context(provider_key, provider_id, media_type, collection, [_identity(item) for item in groups], query)
     offset = 0
     if cursor:
@@ -167,8 +170,6 @@ def credit_page(
         if len(values) != 1:
             raise CreditPageError("Invalid cursor")
         offset = _offset(values[0])
-    if query:
-        groups = [item for item in groups if credit_matches(item, query)]
     if offset > len(groups):
         raise CreditPageError("Invalid cursor")
     items = groups[offset:offset + PAGE_SIZE]
