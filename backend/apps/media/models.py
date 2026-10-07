@@ -105,6 +105,9 @@ class MediaItem(models.Model):
     page_count = models.PositiveIntegerField(null=True, blank=True)
     # When the worker should fetch the provider details again (null: never).
     detail_refresh_due_at = models.DateTimeField(null=True, blank=True)
+    # After a failed read of the rest of the characters, when anyone may ask the provider again (null: now).
+    characters_retry_at = models.DateTimeField(null=True, blank=True)
+    characters_read_failures = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
