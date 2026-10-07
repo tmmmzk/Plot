@@ -218,6 +218,18 @@ export interface components {
             /** Source Role */
             source_role: string | null;
         };
+        /** CharacterCreditPageOut */
+        CharacterCreditPageOut: {
+            /** Items */
+            items: components["schemas"]["CharacterCredit"][];
+            /** Next */
+            next: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "complete" | "collecting" | "limited";
+        };
         /** CharacterCreditsOut */
         CharacterCreditsOut: {
             /**
@@ -680,6 +692,18 @@ export interface components {
             /** Performances */
             performances: components["schemas"]["PerformanceCredit"][];
             performer: components["schemas"]["CreditEntity"];
+        };
+        /** PerformerCreditPageOut */
+        PerformerCreditPageOut: {
+            /** Items */
+            items: components["schemas"]["PerformerCredit"][];
+            /** Next */
+            next: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "complete" | "collecting" | "limited";
         };
         /** PerformerCreditsOut */
         PerformerCreditsOut: {

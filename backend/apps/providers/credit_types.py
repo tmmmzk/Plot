@@ -118,6 +118,24 @@ class CatalogCreditsOut(CreditValue):
     performers: PerformerCreditsOut
 
 
+# complete: the whole list. collecting: the server is reading the rest from the provider. limited: the
+# server holds part of the list and will not read more.
+CreditListState = Literal["complete", "collecting", "limited"]
+
+
+class CharacterCreditPageOut(CreditValue):
+    items: list[CharacterCredit]
+    # Passed back to read the next page; null after the last one.
+    next: str | None
+    state: CreditListState
+
+
+class PerformerCreditPageOut(CreditValue):
+    items: list[PerformerCredit]
+    next: str | None
+    state: CreditListState
+
+
 PersonRole = Literal[
     "director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor",
     "creative_other", "translator", "supervisor", "other",

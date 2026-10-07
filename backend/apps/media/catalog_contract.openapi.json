@@ -736,6 +736,45 @@
         "title": "CharacterCredit",
         "type": "object"
       },
+      "CharacterCreditPageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterCredit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "collecting",
+              "limited"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "state"
+        ],
+        "title": "CharacterCreditPageOut",
+        "type": "object"
+      },
       "CharacterCreditsOut": {
         "additionalProperties": false,
         "properties": {
@@ -2288,6 +2327,45 @@
           "performances"
         ],
         "title": "PerformerCredit",
+        "type": "object"
+      },
+      "PerformerCreditPageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PerformerCredit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "collecting",
+              "limited"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "state"
+        ],
+        "title": "PerformerCreditPageOut",
         "type": "object"
       },
       "PerformerCreditsOut": {

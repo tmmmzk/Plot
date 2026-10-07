@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -352,6 +353,127 @@ class CreditsPersistenceTests(TestCase):
         self.assertEqual(credits_payload("tmdb", "tv", metadata)["performers"]["availability"], "not_requested")
 
 
+
+
+def harbor_cast(count):
+    """A long-running series with one role per person, the leads first."""
+    return {"aggregate_credits": {"cast": [
+        {"id": number, "name": f"Harbor Actor {number}", "profile_path": None, "roles": [
+            {"character": "Dock Captain" if number == 37 else f"Sailor {number}", "credit_id": f"harbor-{number}", "episode_count": 100 - number},
+        ]} for number in range(1, count + 1)
+    ]}}
+
+
+def orbit_characters(first, count, has_next):
+    """One AniList page of a space crew, each with a voice."""
+    return {"pageInfo": {"hasNextPage": has_next}, "edges": [
+        {"role": "MAIN" if number < 3 else "SUPPORTING",
+         "node": {"id": number, "name": {"full": f"Crew {number}"}, "siteUrl": f"https://anilist.co/character/{number}"},
+         "voiceActors": [{"id": 1000 + number, "name": {"full": f"Voice {number}"}, "languageV2": "Japanese"}]}
+        for number in range(first, first + count)
+    ]}
+
+
+class CreditPageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="credits-reader")
+        self.client.force_login(self.user)
+        for provider, media_types in (("anilist", ["anime", "manga"]), ("tmdb", ["movie", "tv"])):
+            ProviderConfig.objects.update_or_create(provider_key=provider, defaults={"display_name": provider, "media_types": media_types, "capabilities": ["details", "search"], "enabled": True})
+
+    def library_work(self, provider, provider_id, media_type, raw):
+        media = MediaItem.objects.create(title=f"Work {provider_id}", primary_provider=provider, primary_provider_id=provider_id, media_type=media_type, metadata=set_credits({"raw": raw}, provider_credits(provider, media_type, raw)))
+        TrackingEntry.objects.create(user=self.user, media=media)
+        return media
+
+    def page(self, url, **params):
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def test_stored_performers_are_read_fifty_at_a_time_and_searched_in_full(self):
+        media = self.library_work("tmdb", "700", "tv", harbor_cast(60))
+        detail = self.client.get(f"/api/media/items/{media.pk}").json()["catalog"]["credits"]["performers"]
+        self.assertEqual((len(detail["items"]), detail["total"]), (12, 60))
+        url = f"/api/media/items/{media.pk}/credits/performers"
+        first = self.page(url)
+        self.assertEqual((len(first["items"]), first["state"]), (50, "complete"))
+        self.assertEqual(first["items"][0]["performer"]["name"], "Harbor Actor 1")
+        rest = self.page(url, cursor=first["next"])
+        self.assertEqual(([item["performer"]["name"] for item in rest["items"]][0], len(rest["items"]), rest["next"]), ("Harbor Actor 51", 10, None))
+        # A search covers every stored person, not only the first page, and matches the role too.
+        found = self.page(url, query="dock captain")
+        self.assertEqual(([item["performer"]["name"] for item in found["items"]], found["next"]), (["Harbor Actor 37"], None))
+        # A cursor is the server's own: a made-up position, or one carried to another search, is refused.
+        for cursor in ("o50", "x1", "p2", first["next"] + "x"):
+            with self.subTest(cursor=cursor):
+                self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"cursor": first["next"], "query": "Harbor"}).status_code, 400)
+        # A refresh that changes the cast between two pages makes the list start again rather than skip
+        # or repeat someone.
+        media.metadata = set_credits(media.metadata, provider_credits("tmdb", "tv", {"aggregate_credits": {"cast": [
+            {"id": 999, "name": "Harbor Newcomer", "profile_path": None, "roles": [{"character": "Pilot", "credit_id": "new", "episode_count": 120}]},
+            *harbor_cast(60)["aggregate_credits"]["cast"],
+        ]}}))
+        media.save(update_fields=["metadata"])
+        self.assertEqual(self.client.get(url, {"cursor": first["next"]}).status_code, 400)
+        again = self.page(url)
+        self.assertEqual(again["items"][0]["performer"]["name"], "Harbor Newcomer")
+        self.assertEqual(self.page(url, cursor=again["next"])["items"][0]["performer"]["name"], "Harbor Actor 50")
+
+    def test_a_cursor_goes_on_only_in_the_list_it_was_given_for(self):
+        from apps.media.credit_pages import CreditPageError, credit_page
+        stored = provider_credits("tmdb", "tv", harbor_cast(60))
+        read = lambda credits, **options: credit_page("tmdb", "701", "tv", credits, "performers", **options)
+        cursor = read(stored)["next"]
+        self.assertEqual(read(stored, cursor=cursor)["items"][0]["performer"]["name"], "Harbor Actor 51")
+        reordered = copy.deepcopy(stored)
+        reordered["performances"]["items"].reverse()
+        for credits, options in ((reordered, {}), (stored, {"query": "Harbor"})):
+            with self.subTest(options=options), self.assertRaises(CreditPageError):
+                read(credits, cursor=cursor, **options)
+        # A refresh that changes who a search finds, without changing anyone's place, also starts it again.
+        found = read(stored, query="Harbor Actor")
+        renamed = copy.deepcopy(stored)
+        renamed["performances"]["items"][0]["performer"]["name"] = "Bay Actor 1"
+        with self.assertRaises(CreditPageError):
+            read(renamed, cursor=found["next"], query="Harbor Actor")
+        self.assertEqual(read(stored, cursor=found["next"], query="Harbor Actor")["items"][0]["performer"]["name"], "Harbor Actor 51")
+        with self.assertRaises(CreditPageError):
+            credit_page("tmdb", "701", "tv", stored, "characters", cursor=cursor)
+        with self.assertRaises(CreditPageError):
+            credit_page("tmdb", "702", "tv", stored, "performers", cursor=cursor)
+
+    @patch("apps.providers.http_client.client", side_effect=AssertionError("no provider call"))
+    def test_anilist_lists_hold_only_what_is_stored(self, client):
+        partial = self.library_work("anilist", "800", "anime", {"characters": orbit_characters(1, 25, True)})
+        whole = self.library_work("anilist", "801", "anime", {"characters": orbit_characters(1, 30, False)})
+        first = self.page(f"/api/media/items/{partial.pk}/credits/characters")
+        # The provider has more, but a list request never asks it; the server says it holds only part.
+        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "limited"))
+        self.assertEqual(first["items"][0]["performances"][0]["performer"]["name"], "Voice 1")
+        found = self.page(f"/api/media/items/{partial.pk}/credits/characters", query="Crew 2")
+        self.assertEqual([item["character"]["name"] for item in found["items"]], ["Crew 2"] + [f"Crew {i}" for i in range(20, 26)])
+        whole_page = self.page(f"/api/media/items/{whole.pk}/credits/characters")
+        self.assertEqual((len(whole_page["items"]), whole_page["state"]), (30, "complete"))
+        client.assert_not_called()
+
+    @patch("apps.providers.search.fetch_anilist_detail")
+    def test_catalog_lists_read_the_details_the_screen_showed(self, detail):
+        cache.clear()
+        detail.return_value = {"characters": orbit_characters(1, 25, True)}
+        params = {"provider_key": "anilist", "provider_id": "900", "media_type": "anime"}
+        first = self.page("/api/media/catalog/credits/characters", **params)
+        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "limited"))
+        self.page("/api/media/catalog/credits/characters", **params)
+        self.assertEqual(self.page("/api/media/catalog/credits/performers", **params)["items"], [])
+        # The details are cached, as the catalog screen reads them.
+        self.assertEqual(detail.call_count, 1)
+
+    def test_a_work_outside_the_users_library_has_no_list(self):
+        media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
+        TrackingEntry.objects.filter(media=media).delete()
+        self.assertEqual(self.client.get(f"/api/media/items/{media.pk}/credits/performers").status_code, 404)
 
 class CreditsMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0037_release_event_date_matches_precision")
