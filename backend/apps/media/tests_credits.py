@@ -408,78 +408,163 @@ class CreditPageTests(TestCase):
                 self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
 
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_anilist_characters_past_the_stored_page_are_read_by_the_server_and_kept_for_everyone(self, fetch):
+    def test_anilist_pages_are_read_only_at_the_known_end_and_shared(self, fetch):
         cache.clear()
         media = self.library_work("anilist", "800", "anime", {"characters": orbit_characters(1, 25, True)})
         url = f"/api/media/items/{media.pk}/credits/characters"
         fetch.side_effect = lambda provider, provider_id, media_type, page: {2: orbit_characters(26, 25, True), 3: orbit_characters(51, 10, False)}[page]
-        # The client asks for the list by position only; the server reads AniList's next page itself.
         first = self.page(url)
-        self.assertEqual((len(first["items"]), first["next"]), (50, "o50"))
-        self.assertEqual(first["items"][25]["character"]["name"], "Crew 26")
-        self.assertEqual(first["items"][25]["performances"][0]["performer"]["name"], "Voice 26")
-        self.assertEqual([call.args[3] for call in fetch.call_args_list], [2])
-        rest = self.page(url, cursor=first["next"])
-        self.assertEqual(([item["character"]["name"] for item in rest["items"]][0], len(rest["items"]), rest["next"]), ("Crew 51", 10, None))
-        # What was read is kept: reading the list again, or searching it, asks AniList nothing.
-        self.page(url)
+        self.assertEqual(len(first["items"]), 25)
+        fetch.assert_not_called()
+        second = self.page(url, cursor=first["next"])
+        self.assertEqual((len(second["items"]), second["items"][0]["character"]["name"]), (25, "Crew 26"))
+        self.assertEqual(second["items"][0]["performances"][0]["performer"]["name"], "Voice 26")
+        rest = self.page(url, cursor=second["next"])
+        self.assertEqual((len(rest["items"]), rest["next"]), (10, None))
+        other = get_user_model().objects.create_user(username="other-credit-reader")
+        TrackingEntry.objects.create(user=other, media=media)
+        self.client.force_login(other)
+        cached = self.page(url)
+        self.assertEqual(len(cached["items"]), 50)
+        self.assertEqual(len(self.page(url, cursor=cached["next"])["items"]), 10)
         found = self.page(url, query="Crew 53")
         self.assertEqual([item["character"]["name"] for item in found["items"]], ["Crew 53"])
         self.assertEqual([call.args[3] for call in fetch.call_args_list], [2, 3])
-        for cursor in ("p2", "o-1", "x"):
-            with self.subTest(cursor=cursor):
-                self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
 
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_an_older_anilist_work_reads_page_one_again_without_repeating_its_stored_characters(self, fetch):
+    def test_old_first_page_and_duplicate_only_page_each_read_at_most_once(self, fetch):
         cache.clear()
         media = self.library_work("anilist", "801", "anime", {"characters": orbit_characters(1, 6, True)})
-        fetch.side_effect = lambda provider, provider_id, media_type, page: {1: orbit_characters(1, 25, True), 2: orbit_characters(26, 25, False)}[page]
-        first = self.page(f"/api/media/items/{media.pk}/credits/characters")
-        names = [item["character"]["name"] for item in first["items"]]
-        self.assertEqual((names[:7], len(names), len(set(names)), first["next"]), (["Crew 1", "Crew 2", "Crew 3", "Crew 4", "Crew 5", "Crew 6", "Crew 7"], 50, 50, None))
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        fetch.side_effect = lambda provider, provider_id, media_type, page: {
+            1: orbit_characters(1, 25, True), 2: orbit_characters(1, 25, True), 3: orbit_characters(26, 5, False),
+        }[page]
+        first = self.page(url)
+        second = self.page(url, cursor=first["next"])
+        self.assertEqual((len(second["items"]), fetch.call_count), (19, 1))
+        duplicates = self.page(url, cursor=second["next"])
+        self.assertEqual((duplicates["items"], fetch.call_count), ([], 2))
+        self.assertNotEqual(duplicates["next"], second["next"])
+        replay = self.page(url, cursor=second["next"])
+        self.assertEqual(replay, duplicates)
+        self.assertEqual(fetch.call_count, 2)
+        last = self.page(url, cursor=duplicates["next"])
+        self.assertEqual((len(last["items"]), last["next"], fetch.call_count), (5, None, 3))
+        names = [item["character"]["name"] for page in (first, second, last) for item in page["items"]]
+        self.assertEqual(names, [f"Crew {i}" for i in range(1, 31)])
 
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_a_position_past_the_characters_read_so_far_asks_anilist_nothing(self, fetch):
+    def test_invalid_foreign_and_expired_cursors_never_fetch(self, fetch):
         cache.clear()
         media = self.library_work("anilist", "806", "anime", {"characters": orbit_characters(1, 25, True)})
+        other = self.library_work("anilist", "807", "anime", {"characters": orbit_characters(1, 25, True)})
         url = f"/api/media/items/{media.pk}/credits/characters"
-        self.assertEqual(self.client.get(url, {"cursor": "o1000"}).status_code, 400)
+        cursor = self.page(url)["next"]
+        for invalid in ("o1000", "o25", "p2", "o-1", "x", "o" + "9" * 5000, cursor + "x"):
+            with self.subTest(cursor=invalid[:20]):
+                self.assertEqual(self.client.get(url, {"cursor": invalid}).status_code, 400)
+        self.assertEqual(self.client.get(f"/api/media/items/{other.pk}/credits/characters", {"cursor": cursor}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"cursor": cursor, "query": "Crew"}).status_code, 400)
+        cache.clear()
+        self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
+        restarted = self.page(url)
+        self.assertNotEqual(restarted["next"], cursor)
         fetch.assert_not_called()
-        # The end of the list is where it goes on.
-        fetch.return_value = orbit_characters(26, 25, False)
-        self.assertEqual(self.page(url, cursor="o25")["items"][0]["character"]["name"], "Crew 26")
 
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_a_changed_first_page_reads_the_rest_again(self, fetch):
+    def test_a_refreshed_first_page_invalidates_the_cursor_and_tail(self, fetch):
         cache.clear()
-        media = self.library_work("anilist", "807", "anime", {"characters": orbit_characters(1, 25, True)})
+        media = self.library_work("anilist", "808", "anime", {"characters": orbit_characters(1, 25, True)})
         url = f"/api/media/items/{media.pk}/credits/characters"
+        old_cursor = self.page(url)["next"]
         fetch.return_value = orbit_characters(26, 25, False)
-        self.page(url)
-        # A refresh moved Crew 26 up to the first page and Crew 25 to the second.
+        self.page(url, cursor=old_cursor)
         changed = orbit_characters(1, 26, True)
         del changed["edges"][24]
         media.metadata = set_credits(media.metadata, provider_credits("anilist", "anime", {"characters": changed}))
         media.save(update_fields=["metadata"])
+        self.assertEqual(self.client.get(url, {"cursor": old_cursor}).status_code, 400)
         fetch.return_value = {"pageInfo": {"hasNextPage": False}, "edges": orbit_characters(25, 1, False)["edges"] + orbit_characters(27, 24, False)["edges"]}
-        names = [item["character"]["name"] for item in self.page(url)["items"]]
+        first = self.page(url)
+        rest = self.page(url, cursor=first["next"])
+        names = [item["character"]["name"] for item in first["items"] + rest["items"]]
         self.assertEqual(fetch.call_count, 2)
         self.assertEqual((len(names), len(set(names)), "Crew 25" in names, names.count("Crew 26")), (50, 50, True, 1))
+        # A voice/name refresh also invalidates old continuations, even with unchanged character IDs.
+        changed["edges"][0]["voiceActors"][0]["name"]["full"] = "Updated Voice"
+        media.metadata = set_credits(media.metadata, provider_credits("anilist", "anime", {"characters": changed}))
+        media.save(update_fields=["metadata"])
+        self.assertEqual(self.client.get(url, {"cursor": first["next"]}).status_code, 400)
 
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_one_request_reads_a_page_while_another_waits_for_it(self, fetch):
+    def test_disabled_provider_and_bad_responses_do_not_complete_the_list(self, fetch):
         cache.clear()
-        media = self.library_work("anilist", "803", "anime", {"characters": orbit_characters(1, 25, True)})
-        fetch.return_value = orbit_characters(26, 25, False)
-        # Another request holds the lock and does not finish: this one asks AniList nothing and ends
-        # where the list is known, so the client asks again from there.
-        with patch("apps.media.credit_pages._read_lock", return_value=False), patch("apps.media.credit_pages.time.sleep"):
-            waiting = self.page(f"/api/media/items/{media.pk}/credits/characters")
+        media = self.library_work("anilist", "809", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        cursor = self.page(url)["next"]
+        for config in ({"enabled": False}, {"enabled": True, "capabilities": ["search"]}):
+            ProviderConfig.objects.filter(provider_key="anilist").update(**config)
+            self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 503)
         fetch.assert_not_called()
-        self.assertEqual((len(waiting["items"]), waiting["next"]), (25, "o25"))
-        rest = self.page(f"/api/media/items/{media.pk}/credits/characters", cursor=waiting["next"])
-        self.assertEqual((rest["items"][0]["character"]["name"], len(rest["items"]), rest["next"]), ("Crew 26", 25, None))
+        ProviderConfig.objects.filter(provider_key="anilist").update(enabled=True, capabilities=["details", "search"])
+        for raw in ({}, {"edges": []}, {"edges": [], "pageInfo": {"hasNextPage": "false"}}):
+            fetch.return_value = raw
+            self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 503)
+        fetch.return_value = orbit_characters(26, 1, False)
+        recovered = self.page(url, cursor=cursor)
+        self.assertEqual((len(recovered["items"]), recovered["next"]), (1, None))
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_empty_final_page_is_cached_but_transport_failure_is_retryable(self, fetch):
+        import httpx
+        cache.clear()
+        media = self.library_work("anilist", "810", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        cursor = self.page(url)["next"]
+        fetch.side_effect = httpx.ReadTimeout("upstream timeout")
+        self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 502)
+        fetch.side_effect = None
+        fetch.return_value = orbit_characters(26, 0, False)
+        self.assertEqual(self.page(url, cursor=cursor), {"items": [], "next": None})
+        self.assertIsNone(self.page(url)["next"])
+        self.assertEqual(fetch.call_count, 2)
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_cache_outage_does_not_fetch_and_failed_write_does_not_issue_cursor(self, fetch):
+        from apps.media.credit_pages import credit_page
+        from apps.media.credits import stored_credits
+        from apps.providers.types import ProviderUnavailableError
+        cache.clear()
+        media = self.library_work("anilist", "811", "anime", {"characters": orbit_characters(1, 25, True)})
+        def page(cursor=""):
+            return credit_page("anilist", "811", "anime", stored_credits(media.metadata), "characters", cursor=cursor, before_fetch=lambda: None)
+        cursor = page()["next"]
+        with patch("apps.media.credit_pages.cache.get", side_effect=ConnectionError):
+            with self.assertRaises(ProviderUnavailableError):
+                page(cursor)
+        fetch.assert_not_called()
+        fetch.return_value = orbit_characters(26, 1, False)
+        with patch("apps.media.credit_pages.cache.set", side_effect=ConnectionError):
+            with self.assertRaises(ProviderUnavailableError):
+                page(cursor)
+        self.assertEqual(len(page(cursor)["items"]), 1)
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_search_is_paginated_without_upstream_calls(self, fetch):
+        cache.clear()
+        media = self.library_work("anilist", "812", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        partial = self.page(url, query="Crew")
+        self.assertEqual((len(partial["items"]), partial["next"]), (25, None))
+        fetch.assert_not_called()
+        fetch.side_effect = [orbit_characters(26, 25, True), orbit_characters(51, 25, True)]
+        first = self.page(url)
+        second = self.page(url, cursor=first["next"])
+        self.page(url, cursor=second["next"])
+        result = self.page(url, query="Crew")
+        self.assertEqual(len(result["items"]), 50)
+        rest = self.page(url, query="Crew", cursor=result["next"])
+        self.assertEqual((len(rest["items"]), rest["next"], fetch.call_count), (25, None, 2))
 
     @patch("apps.providers.search.fetch_anilist_characters")
     @patch("apps.providers.search.fetch_anilist_detail")
@@ -489,28 +574,86 @@ class CreditPageTests(TestCase):
         fetch.return_value = orbit_characters(26, 3, False)
         params = {"provider_key": "anilist", "provider_id": "900", "media_type": "anime"}
         first = self.page("/api/media/catalog/credits/characters", **params)
-        self.assertEqual((len(first["items"]), first["items"][-1]["character"]["name"], first["next"]), (28, "Crew 28", None))
-        self.assertEqual(detail.call_count, 1)
-        performers = self.page("/api/media/catalog/credits/performers", **params)
-        self.assertEqual(performers, {"items": [], "next": None})
+        self.assertEqual((len(first["items"]), detail.call_count, fetch.call_count), (25, 1, 0))
+        rest = self.page("/api/media/catalog/credits/characters", cursor=first["next"], **params)
+        self.assertEqual((len(rest["items"]), rest["next"], detail.call_count, fetch.call_count), (3, None, 1, 1))
+        self.assertEqual(self.page("/api/media/catalog/credits/performers", **params), {"items": [], "next": None})
 
     @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
     @patch("apps.providers.search.fetch_anilist_characters")
-    def test_reading_more_from_anilist_shares_the_search_limit(self, fetch):
+    def test_only_upstream_reads_share_the_search_limit(self, fetch):
         cache.clear()
-        first_work = self.library_work("anilist", "804", "anime", {"characters": orbit_characters(1, 25, True)})
-        second_work = self.library_work("anilist", "805", "anime", {"characters": orbit_characters(1, 25, True)})
+        works = [self.library_work("anilist", str(i), "anime", {"characters": orbit_characters(1, 25, True)}) for i in (813, 814)]
+        urls = [f"/api/media/items/{media.pk}/credits/characters" for media in works]
+        cursors = [self.page(url)["next"] for url in urls]
         fetch.return_value = orbit_characters(26, 25, True)
-        self.assertEqual(self.client.get(f"/api/media/items/{first_work.pk}/credits/characters").status_code, 200)
-        self.assertEqual(self.client.get(f"/api/media/items/{second_work.pk}/credits/characters").status_code, 429)
+        self.page(urls[0], cursor=cursors[0])
+        self.assertEqual(self.client.get(urls[1], {"cursor": cursors[1]}).status_code, 429)
         self.assertEqual(fetch.call_count, 1)
-        # A list the server already holds asks no provider, so it is not limited.
-        self.assertEqual(self.client.get(f"/api/media/items/{first_work.pk}/credits/characters").status_code, 200)
+        self.assertEqual(len(self.page(urls[0])["items"]), 50)
+
+    @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=1)
+    @patch("apps.providers.search.fetch_anilist_detail")
+    def test_cold_catalog_details_also_use_the_search_limit(self, detail):
+        cache.clear()
+        detail.return_value = {"characters": orbit_characters(1, 25, True)}
+        params = {"provider_key": "anilist", "provider_id": "901", "media_type": "anime"}
+        self.page("/api/media/catalog/credits/characters", **params)
+        self.page("/api/media/catalog/credits/characters", **params)
+        params["provider_id"] = "902"
+        self.assertEqual(self.client.get("/api/media/catalog/credits/characters", params).status_code, 429)
+        self.assertEqual(detail.call_count, 1)
 
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
         TrackingEntry.objects.filter(media=media).delete()
         self.assertEqual(self.client.get(f"/api/media/items/{media.pk}/credits/performers").status_code, 404)
+
+class CreditPageConcurrencyTests(TransactionTestCase):
+    def test_concurrent_read_does_not_duplicate_fetch_and_lock_is_released(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        from django.db import close_old_connections
+
+        from apps.media.credit_pages import credit_page
+        from apps.providers.types import ProviderUnavailableError
+
+        cache.clear()
+        ProviderConfig.objects.update_or_create(provider_key="anilist", defaults={
+            "display_name": "AniList", "enabled": True, "media_types": ["anime"], "capabilities": ["details"],
+        })
+        stored = provider_credits("anilist", "anime", {"characters": orbit_characters(1, 25, True)})
+        def page(cursor=""):
+            return credit_page("anilist", "880", "anime", stored, "characters", cursor=cursor, before_fetch=lambda: None)
+        cursor = page()["next"]
+        started, release = Event(), Event()
+        def fetch(*args):
+            started.set()
+            if not release.wait(5):
+                raise AssertionError("Concurrent test did not release the upstream call")
+            return orbit_characters(26, 1, False)
+        def read():
+            close_old_connections()
+            try:
+                return page(cursor)
+            finally:
+                close_old_connections()
+        with patch("apps.providers.search.fetch_anilist_characters", side_effect=fetch) as upstream:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(read)
+                try:
+                    self.assertTrue(started.wait(5))
+                    with self.assertRaises(ProviderUnavailableError):
+                        page(cursor)
+                    self.assertEqual(upstream.call_count, 1)
+                    self.assertEqual(len(page()["items"]), 25)
+                finally:
+                    release.set()
+                self.assertEqual(len(pending.result(timeout=5)["items"]), 1)
+            self.assertEqual(page(cursor), {"items": page()["items"][25:], "next": None})
+            self.assertEqual(upstream.call_count, 1)
+
 
 class CreditsMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0037_release_event_date_matches_precision")

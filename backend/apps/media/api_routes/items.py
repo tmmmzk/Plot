@@ -27,7 +27,7 @@ from apps.providers.credits import CreditsParseError
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.structure import empty_structure
-from apps.providers.types import ProviderSearchError
+from apps.providers.types import ProviderSearchError, ProviderUnavailableError
 
 from . import router
 
@@ -115,6 +115,8 @@ def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: 
             # Asking the provider for more counts toward the same limit as search.
             before_fetch=lambda: enforce_search_rate_limit(user.id),
         )
+    except ProviderUnavailableError as exc:
+        raise HttpError(503, "출연 목록을 지금 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.") from exc
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError) as exc:

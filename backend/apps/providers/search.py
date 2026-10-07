@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -32,6 +33,7 @@ from apps.providers.types import (
     ProviderSearchProblem,
     ProviderSearchResult,
     ProviderSearchResults,
+    ProviderUnavailableError,
 )
 
 from .cache_policy import detail_cache_ttl
@@ -258,6 +260,7 @@ def fetch_provider_detail(
     media_type: str,
     *,
     force: bool = False,
+    before_fetch: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
     if not provider or not provider.enabled or "details" not in provider.capabilities:
@@ -277,6 +280,8 @@ def fetch_provider_detail(
         cached = cache_get(key)
         if isinstance(cached, dict):
             return cached
+    if before_fetch is not None:
+        before_fetch()
     if provider.provider_key == "anilist":
         detail = fetch_anilist_detail(provider, provider_id, media_type)
     elif provider.provider_key == "tmdb":
@@ -306,5 +311,10 @@ def fetch_provider_characters(provider_key: str, provider_id: str, media_type: s
     """A later page of a work's characters (the details hold the first). The full list keeps what it reads."""
     provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
     if not provider or not provider.enabled or "details" not in provider.capabilities or provider.provider_key != "anilist":
-        return {}
-    return fetch_anilist_characters(provider, provider_id, media_type, page)
+        raise ProviderUnavailableError("AniList characters are unavailable")
+    value = fetch_anilist_characters(provider, provider_id, media_type, page)
+    # Missing or malformed data is not proof that the collection ended.
+    info = value.get("pageInfo") if isinstance(value, dict) else None
+    if not isinstance(info, dict) or type(info.get("hasNextPage")) is not bool or not isinstance(value.get("edges"), list):
+        raise ProviderUnavailableError("AniList returned an incomplete character page")
+    return value

@@ -38,6 +38,7 @@ from apps.providers.publication import MISSING, PUBLICATION_TYPES, publication_y
 from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
+    ProviderUnavailableError,
     SearchCacheError,
     SearchCacheRateLimitError,
 )
@@ -162,13 +163,17 @@ def catalog_credit_page(user, provider_key: str, provider_id: str, media_type: s
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
     try:
         # The catalog screen showed the credits of these cached details, so the list goes on from them.
-        raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
+        raw = providers_search.fetch_provider_detail(
+            provider_key, provider_id, media_type, before_fetch=lambda: enforce_search_rate_limit(user.id),
+        )
         stored = provider_credits(provider_key, media_type, raw)
         return credit_page(
             provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query,
             # Asking the provider for more counts toward the same limit as search.
             before_fetch=lambda: enforce_search_rate_limit(user.id),
         )
+    except ProviderUnavailableError as exc:
+        raise HttpError(503, "출연 목록을 지금 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.") from exc
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
     except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
