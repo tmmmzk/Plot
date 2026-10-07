@@ -5,6 +5,7 @@ from typing import Any
 
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from ninja import Router, Schema
 from ninja.errors import HttpError
@@ -294,9 +295,7 @@ def create_default_rule(channel: NotificationChannel) -> NotificationRule:
 
 @router.get("/channels", response=list[NotificationChannelOut], auth=django_auth)
 def list_notification_channels(request):
-    channels = NotificationChannel.objects.filter(user=request.user).prefetch_related("rules")
-    for channel in channels:
-        channel.rule_count = len(channel.rules.all())
+    channels = NotificationChannel.objects.filter(user=request.user).annotate(rule_count=Count("rules"))
     return [channel_payload(channel) for channel in channels]
 
 

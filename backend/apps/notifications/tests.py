@@ -25,7 +25,7 @@ from .models import (
     NotificationRule,
     ReleaseNotificationDelivery,
 )
-from .sender import send_apprise_url, send_notification
+from .sender import DIRECT_SENDERS, send_apprise_url, send_notification
 
 
 class NotificationTests(TestCase):
@@ -899,6 +899,7 @@ class NotificationTests(TestCase):
                 validate_channel_config(provider, config)
 
     def test_direct_providers_keep_only_their_config_keys(self):
+        self.assertEqual(set(DIRECT_SENDERS), DIRECT_PROVIDERS)
         for provider, config in (
             (
                 NotificationChannel.Provider.DISCORD,
@@ -911,7 +912,6 @@ class NotificationTests(TestCase):
             ),
         ):
             with self.subTest(provider=provider):
-                self.assertIn(provider, DIRECT_PROVIDERS)
                 normalized, _label = validate_channel_config(provider, config)
                 self.assertEqual(set(normalized), set(CHANNEL_CONFIG_KEYS[provider]))
 

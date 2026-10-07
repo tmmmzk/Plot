@@ -8,8 +8,8 @@ export type NotificationChannel = {
   destination_label: string; rule_count: number;
   last_tested_at: string | null; last_test_success: boolean | null; last_error: string; created_at: string; updated_at: string;
 };
-export type NotificationChannelCreate = { name: string; provider: NotificationProvider; enabled: boolean; config: Record<string, string | number> };
-export type NotificationChannelPatch = Partial<Omit<NotificationChannelCreate, "config">> & { config?: Record<string, string | number> };
+export type NotificationChannelCreate = { name: string; provider: NotificationProvider; enabled: boolean; config: Record<string, string> };
+export type NotificationChannelPatch = Partial<Omit<NotificationChannelCreate, "config">> & { config?: Record<string, string> };
 export type NotificationRule = {
   id: number; name: string; channel_id: number; channel_name: string; enabled: boolean;
   delivery_mode: NotificationDeliveryMode; delivery_mode_label: string; lead_minutes: number;

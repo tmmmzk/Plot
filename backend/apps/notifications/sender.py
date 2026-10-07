@@ -18,12 +18,9 @@ def send_notification(
     image_url: str = "",
 ) -> tuple[bool, str]:
     try:
-        if channel.provider == NotificationChannel.Provider.DISCORD:
-            return send_discord_webhook(channel, title=title, body=body, image_url=image_url)
-        if channel.provider == NotificationChannel.Provider.SLACK:
-            return send_slack_webhook(channel, title=title, body=body, image_url=image_url)
-        if channel.provider == NotificationChannel.Provider.NTFY:
-            return send_ntfy_notification(channel, title=title, body=body, image_url=image_url)
+        direct_sender = DIRECT_SENDERS.get(channel.provider)
+        if direct_sender:
+            return direct_sender(channel, title=title, body=body, image_url=image_url)
         target_url = build_apprise_url(channel)
         return send_apprise_url(target_url, title=title, body=body)
     except NotificationConfigurationError as exc:
@@ -118,6 +115,14 @@ def send_ntfy_notification(
     if 200 <= response.status_code < 300:
         return True, ""
     return False, "ntfy가 알림 전송을 거부했습니다"
+
+
+# The providers in config.DIRECT_PROVIDERS, each with its own sender.
+DIRECT_SENDERS = {
+    NotificationChannel.Provider.DISCORD: send_discord_webhook,
+    NotificationChannel.Provider.SLACK: send_slack_webhook,
+    NotificationChannel.Provider.NTFY: send_ntfy_notification,
+}
 
 
 def send_apprise_url(target_url: str, *, title: str, body: str) -> tuple[bool, str]:
