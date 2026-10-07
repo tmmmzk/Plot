@@ -1,5 +1,6 @@
 """Pages of a work's characters and performers for the full list; a work's response carries the first few."""
 
+import hashlib
 import time
 from collections.abc import Callable
 from typing import Any, Literal
@@ -25,8 +26,11 @@ class CreditPageError(ValueError):
     """A cursor the list cannot take."""
 
 
-def _more_key(provider_key: str, provider_id: str, media_type: str, start: int) -> str:
-    return cache_key("credit-characters", "v1", provider_key, provider_id, media_type, str(start))
+def _more_key(provider_key: str, provider_id: str, media_type: str, held: list[dict]) -> str:
+    """The kept list goes on from this first page only: when a refresh changes it, the rest is read again."""
+    first_page = "|".join(str((item["character"]["ref"] or {}).get("provider_id") or item["character"]["name"]) for item in held)
+    fingerprint = hashlib.sha256(first_page.encode()).hexdigest()[:16]
+    return cache_key("credit-characters", "v2", provider_key, provider_id, media_type, fingerprint)
 
 
 def _read_lock(key: str) -> bool:
@@ -49,6 +53,7 @@ def _anilist_characters(
     provider_id: str,
     media_type: str,
     held: list[dict],
+    offset: int,
     wanted: int,
     before_fetch: Callable[[], None],
 ) -> tuple[list[dict], bool]:
@@ -59,9 +64,11 @@ def _anilist_characters(
     page comes next: what it read is kept for every viewer, and one request at a time reads a page while
     the others wait for it, so a page is fetched once however many people scroll.
     """
-    start = len(held) // ANILIST_CHARACTERS_PER_PAGE + 1
-    key = _more_key(provider_key, provider_id, media_type, start)
-    state = cache_get(key) or {"items": [], "next_page": start}
+    key = _more_key(provider_key, provider_id, media_type, held)
+    state = cache_get(key) or {"items": [], "next_page": len(held) // ANILIST_CHARACTERS_PER_PAGE + 1}
+    # The list goes on from its end only. A position past it would make one request read page after page.
+    if offset > len(held) + len(state["items"]):
+        raise CreditPageError("Beyond the characters read so far")
     while len(held) + len(state["items"]) < wanted and state["next_page"]:
         if not _read_lock(key):
             # Another request is reading the next page; use it once it is there.
@@ -120,7 +127,7 @@ def credit_page(
     if provider_key == "anilist" and collection == "characters" and source.get("coverage") == "partial":
         # A search looks through the characters read so far and asks AniList for none.
         groups, complete = _anilist_characters(
-            provider_key, provider_id, media_type, groups, 0 if query else offset + PAGE_SIZE, before_fetch,
+            provider_key, provider_id, media_type, groups, 0 if query else offset, 0 if query else offset + PAGE_SIZE, before_fetch,
         )
     if query:
         groups = [item for item in groups if credit_matches(item, query)]

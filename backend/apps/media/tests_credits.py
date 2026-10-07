@@ -440,6 +440,34 @@ class CreditPageTests(TestCase):
         self.assertEqual((names[:7], len(names), len(set(names)), first["next"]), (["Crew 1", "Crew 2", "Crew 3", "Crew 4", "Crew 5", "Crew 6", "Crew 7"], 50, 50, None))
 
     @patch("apps.providers.search.fetch_anilist_characters")
+    def test_a_position_past_the_characters_read_so_far_asks_anilist_nothing(self, fetch):
+        cache.clear()
+        media = self.library_work("anilist", "806", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        self.assertEqual(self.client.get(url, {"cursor": "o1000"}).status_code, 400)
+        fetch.assert_not_called()
+        # The end of the list is where it goes on.
+        fetch.return_value = orbit_characters(26, 25, False)
+        self.assertEqual(self.page(url, cursor="o25")["items"][0]["character"]["name"], "Crew 26")
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_a_changed_first_page_reads_the_rest_again(self, fetch):
+        cache.clear()
+        media = self.library_work("anilist", "807", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        fetch.return_value = orbit_characters(26, 25, False)
+        self.page(url)
+        # A refresh moved Crew 26 up to the first page and Crew 25 to the second.
+        changed = orbit_characters(1, 26, True)
+        del changed["edges"][24]
+        media.metadata = set_credits(media.metadata, provider_credits("anilist", "anime", {"characters": changed}))
+        media.save(update_fields=["metadata"])
+        fetch.return_value = {"pageInfo": {"hasNextPage": False}, "edges": orbit_characters(25, 1, False)["edges"] + orbit_characters(27, 24, False)["edges"]}
+        names = [item["character"]["name"] for item in self.page(url)["items"]]
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual((len(names), len(set(names)), "Crew 25" in names, names.count("Crew 26")), (50, 50, True, 1))
+
+    @patch("apps.providers.search.fetch_anilist_characters")
     def test_one_request_reads_a_page_while_another_waits_for_it(self, fetch):
         cache.clear()
         media = self.library_work("anilist", "803", "anime", {"characters": orbit_characters(1, 25, True)})
