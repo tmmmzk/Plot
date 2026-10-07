@@ -14,6 +14,28 @@ from .. import http_client, parsing, types
 from ..models import ProviderConfig
 
 ANILIST_OUTAGE_MESSAGE = "서비스 안정성 문제로 API가 일시 중단되었습니다. 복구 후 다시 시도해 주세요."
+# AniList's largest page of a work's characters. The details carry the first page; the rest are read one
+# page at a time only when someone scrolls the full list.
+ANILIST_CHARACTERS_PER_PAGE = 25
+CHARACTER_FIELDS = """
+          pageInfo { hasNextPage }
+          edges {
+            role
+            node {
+              id
+              name { userPreferred full native }
+              siteUrl
+              image { large medium }
+            }
+            voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+              id
+              name { userPreferred full native }
+              siteUrl
+              image { large medium }
+              languageV2
+            }
+          }
+"""
 
 
 def anilist_payload(response: Any, fallback_message: str) -> dict[str, Any]:
@@ -224,7 +246,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         return {}
 
     graph_query = """
-    query ($id: Int, $type: MediaType) {
+    query ($id: Int, $type: MediaType, $charactersPerPage: Int) {
       Media(id: $id, type: $type) {
         id
         type
@@ -261,25 +283,7 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
             }
           }
         }
-        characters(sort: [ROLE, RELEVANCE], perPage: 6) {
-          pageInfo { hasNextPage }
-          edges {
-            role
-            node {
-              id
-              name { userPreferred full native }
-              siteUrl
-              image { large medium }
-            }
-            voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
-              id
-              name { userPreferred full native }
-              siteUrl
-              image { large medium }
-              languageV2
-            }
-          }
-        }
+        characters(sort: [ROLE, RELEVANCE], perPage: $charactersPerPage) {""" + CHARACTER_FIELDS + """}
       }
     }
     """
@@ -291,8 +295,37 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
                 "variables": {
                     "id": anilist_id,
                     "type": anilist_type,
+                    "charactersPerPage": ANILIST_CHARACTERS_PER_PAGE,
                 },
             },
         )
         payload = anilist_payload(response, "AniList 상세 정보를 불러오지 못했습니다")
     return payload.get("data", {}).get("Media") or {}
+
+
+def fetch_anilist_characters(provider: ProviderConfig, provider_id: str, media_type: str, page: int) -> dict[str, Any]:
+    """One page of a work's characters, as the details give the first one."""
+    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
+    if not anilist_type or page < 1:
+        return {}
+    try:
+        anilist_id = int(provider_id)
+    except (TypeError, ValueError):
+        return {}
+    graph_query = """
+    query ($id: Int, $type: MediaType, $page: Int, $perPage: Int) {
+      Media(id: $id, type: $type) {
+        characters(sort: [ROLE, RELEVANCE], page: $page, perPage: $perPage) {""" + CHARACTER_FIELDS + """}
+      }
+    }
+    """
+    with http_client.client(provider) as http:
+        response = http.post(
+            "https://graphql.anilist.co",
+            json={
+                "query": graph_query,
+                "variables": {"id": anilist_id, "type": anilist_type, "page": page, "perPage": ANILIST_CHARACTERS_PER_PAGE},
+            },
+        )
+        payload = anilist_payload(response, "AniList 캐릭터 목록을 불러오지 못했습니다")
+    return ((payload.get("data") or {}).get("Media") or {}).get("characters") or {}

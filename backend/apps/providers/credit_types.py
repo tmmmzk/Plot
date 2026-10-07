@@ -118,6 +118,17 @@ class CatalogCreditsOut(CreditValue):
     performers: PerformerCreditsOut
 
 
+class CharacterCreditPageOut(CreditValue):
+    items: list[CharacterCredit]
+    # Passed back to read the next page; null after the last one.
+    next: str | None
+
+
+class PerformerCreditPageOut(CreditValue):
+    items: list[PerformerCredit]
+    next: str | None
+
+
 PersonRole = Literal[
     "director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor",
     "creative_other", "translator", "supervisor", "other",

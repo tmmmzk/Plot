@@ -186,6 +186,16 @@ def public_credits(provider: str, media_type: str, stored: dict | None) -> dict:
     return result
 
 
+def credit_matches(group: dict, query: str) -> bool:
+    """A character or performer whose name, or a name in its performances, contains the query."""
+    needle = query.casefold()
+    entity = group.get("character") or group["performer"]
+    names = [entity["name"], entity.get("native_name") or ""]
+    for credit in group["performances"]:
+        names += [credit["performer"]["name"], credit["performer"].get("native_name") or "", credit.get("character_name") or ""]
+    return any(needle in name.casefold() for name in names if name)
+
+
 def response_credits(provider: str, media_type: str, raw: dict) -> dict:
     try:
         stored = provider_credits(provider, media_type, raw)

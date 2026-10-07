@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 from django.conf import settings
 
-from apps.providers.adapters.anilist import fetch_anilist_detail, search_anilist
+from apps.providers.adapters.anilist import fetch_anilist_characters, fetch_anilist_detail, search_anilist
 from apps.providers.adapters.igdb import fetch_igdb_detail, search_igdb
 from apps.providers.adapters.kakao_books import fetch_kakao_detail, search_kakao_books
 from apps.providers.adapters.national_library import (
@@ -300,3 +300,19 @@ def fetch_provider_detail(
             detail_cache_ttl(provider.provider_key, media_type, detail),
         )
     return detail
+
+
+def fetch_provider_characters(provider_key: str, provider_id: str, media_type: str, page: int) -> dict[str, Any]:
+    """A later page of a work's characters (the details hold the first). Each page is fetched once and kept
+    as long as character details are, so scrolling a list again asks the provider nothing."""
+    provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
+    if not provider or not provider.enabled or "details" not in provider.capabilities or provider.provider_key != "anilist":
+        return {}
+    key = cache_key("provider-characters", "v1", provider.provider_key, provider.updated_at.isoformat(), provider_id, media_type, str(page))
+    cached = cache_get(key)
+    if isinstance(cached, dict):
+        return cached
+    characters = fetch_anilist_characters(provider, provider_id, media_type, page)
+    if characters:
+        cache_set(key, characters, max(3_600, int(getattr(settings, "PLOT_CHARACTER_DETAIL_CACHE_SECONDS", 2_592_000))))
+    return characters

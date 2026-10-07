@@ -5,12 +5,15 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from ninja.errors import HttpError
+from pydantic import ValidationError
 
 import apps.providers.search as providers_search
 from apps.media import metadata
 from apps.media.api_schemas import ItemChangeOut, ItemStructuresOut, MediaItemOut, MediaStructureOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
 from apps.media.contract import catalog_auth
+from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
+from apps.media.credits import stored_credits
 from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
 from apps.media.image_sources import public_image_payload
@@ -18,6 +21,8 @@ from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
 from apps.media.structures import STRUCTURE_SHAPE, fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
+from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError
 from apps.providers.identity import supports_details
 from apps.providers.models import ProviderConfig
 from apps.providers.structure import empty_structure
@@ -98,6 +103,29 @@ def media_item_structure(request, media_id: int, group: str = ""):
         return structure_payload(entry.media, group)
     except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
         raise HttpError(502, "작품의 시리즈 정보를 불러오지 못했습니다") from exc
+
+
+def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
+    media = item_entry(user, media_id).media
+    try:
+        return credit_page(
+            media.primary_provider, media.primary_provider_id, media.media_type,
+            stored_credits(media.metadata or {}), collection, cursor=cursor, query=query,
+        )
+    except CreditPageError as exc:
+        raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError) as exc:
+        raise HttpError(502, "출연 목록을 더 불러오지 못했습니다") from exc
+
+
+@router.get("/items/{media_id}/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
+def media_item_characters(request, media_id: int, cursor: str = "", query: str = ""):
+    return item_credit_page(request.user, media_id, "characters", cursor, query)
+
+
+@router.get("/items/{media_id}/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
+def media_item_performers(request, media_id: int, cursor: str = "", query: str = ""):
+    return item_credit_page(request.user, media_id, "performers", cursor, query)
 
 
 def refresh_item(user, media_id: int) -> TrackingEntry:

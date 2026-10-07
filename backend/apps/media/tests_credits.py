@@ -353,6 +353,106 @@ class CreditsPersistenceTests(TestCase):
 
 
 
+def harbor_cast(count):
+    """A long-running series with one role per person, the leads first."""
+    return {"aggregate_credits": {"cast": [
+        {"id": number, "name": f"Harbor Actor {number}", "profile_path": None, "roles": [
+            {"character": "Dock Captain" if number == 37 else f"Sailor {number}", "credit_id": f"harbor-{number}", "episode_count": 100 - number},
+        ]} for number in range(1, count + 1)
+    ]}}
+
+
+def orbit_characters(first, count, has_next):
+    """One AniList page of a space crew, each with a voice."""
+    return {"pageInfo": {"hasNextPage": has_next}, "edges": [
+        {"role": "MAIN" if number < 3 else "SUPPORTING",
+         "node": {"id": number, "name": {"full": f"Crew {number}"}, "siteUrl": f"https://anilist.co/character/{number}"},
+         "voiceActors": [{"id": 1000 + number, "name": {"full": f"Voice {number}"}, "languageV2": "Japanese"}]}
+        for number in range(first, first + count)
+    ]}
+
+
+class CreditPageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="credits-reader")
+        self.client.force_login(self.user)
+        for provider, media_types in (("anilist", ["anime", "manga"]), ("tmdb", ["movie", "tv"])):
+            ProviderConfig.objects.update_or_create(provider_key=provider, defaults={"display_name": provider, "media_types": media_types, "capabilities": ["details", "search"], "enabled": True})
+
+    def library_work(self, provider, provider_id, media_type, raw):
+        media = MediaItem.objects.create(title=f"Work {provider_id}", primary_provider=provider, primary_provider_id=provider_id, media_type=media_type, metadata=set_credits({"raw": raw}, provider_credits(provider, media_type, raw)))
+        TrackingEntry.objects.create(user=self.user, media=media)
+        return media
+
+    def page(self, url, **params):
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def test_stored_performers_are_read_fifty_at_a_time_and_searched_in_full(self):
+        media = self.library_work("tmdb", "700", "tv", harbor_cast(60))
+        detail = self.client.get(f"/api/media/items/{media.pk}").json()["catalog"]["credits"]["performers"]
+        self.assertEqual((len(detail["items"]), detail["total"]), (12, 60))
+        url = f"/api/media/items/{media.pk}/credits/performers"
+        first = self.page(url)
+        self.assertEqual((len(first["items"]), first["next"]), (50, "o50"))
+        self.assertEqual(first["items"][0]["performer"]["name"], "Harbor Actor 1")
+        rest = self.page(url, cursor=first["next"])
+        self.assertEqual(([item["performer"]["name"] for item in rest["items"]][0], len(rest["items"]), rest["next"]), ("Harbor Actor 51", 10, None))
+        # A search covers every stored person, not only the first page, and matches the role too.
+        found = self.page(url, query="dock captain")
+        self.assertEqual(([item["performer"]["name"] for item in found["items"]], found["next"]), (["Harbor Actor 37"], None))
+        for cursor in ("x1", "o-1", "p2"):
+            with self.subTest(cursor=cursor):
+                self.assertEqual(self.client.get(url, {"cursor": cursor}).status_code, 400)
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_anilist_characters_after_the_stored_page_are_read_one_provider_page_at_a_time(self, fetch):
+        media = self.library_work("anilist", "800", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        first = self.page(url)
+        self.assertEqual((len(first["items"]), first["next"]), (25, "p2"))
+        fetch.assert_not_called()
+        fetch.return_value = orbit_characters(26, 10, False)
+        second = self.page(url, cursor="p2")
+        self.assertEqual(second["items"][0]["character"]["name"], "Crew 26")
+        self.assertEqual(second["items"][0]["performances"][0]["performer"]["name"], "Voice 26")
+        self.assertEqual(second["next"], None)
+        self.assertEqual(fetch.call_args.args[1:], ("800", "anime", 2))
+        # The page is kept, so scrolling the list again asks AniList nothing.
+        self.page(url, cursor="p2")
+        self.assertEqual(fetch.call_count, 1)
+        # AniList cannot search its characters, so the list is searched among those already read.
+        self.assertEqual(self.client.get(url, {"query": "Crew"}).status_code, 400)
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_an_older_anilist_work_reads_page_one_again_without_repeating_its_stored_characters(self, fetch):
+        media = self.library_work("anilist", "801", "anime", {"characters": orbit_characters(1, 6, True)})
+        first = self.page(f"/api/media/items/{media.pk}/credits/characters")
+        self.assertEqual((len(first["items"]), first["next"]), (6, "p1"))
+        fetch.return_value = orbit_characters(1, 25, True)
+        again = self.page(f"/api/media/items/{media.pk}/credits/characters", cursor="p1")
+        self.assertEqual(([item["character"]["name"] for item in again["items"]][:2], len(again["items"]), again["next"]), (["Crew 7", "Crew 8"], 19, "p2"))
+
+    @patch("apps.providers.search.fetch_anilist_characters")
+    @patch("apps.providers.search.fetch_anilist_detail")
+    def test_catalog_lists_go_on_from_the_cached_details(self, detail, fetch):
+        detail.return_value = {"characters": orbit_characters(1, 25, True)}
+        fetch.return_value = orbit_characters(26, 3, False)
+        params = {"provider_key": "anilist", "provider_id": "900", "media_type": "anime"}
+        first = self.page("/api/media/catalog/credits/characters", **params)
+        self.assertEqual((len(first["items"]), first["next"]), (25, "p2"))
+        second = self.page("/api/media/catalog/credits/characters", **params, cursor="p2")
+        self.assertEqual(([item["character"]["name"] for item in second["items"]], second["next"]), (["Crew 26", "Crew 27", "Crew 28"], None))
+        self.assertEqual(detail.call_count, 1)
+        performers = self.page("/api/media/catalog/credits/performers", **params)
+        self.assertEqual(performers, {"items": [], "next": None})
+
+    def test_a_work_outside_the_users_library_has_no_list(self):
+        media = self.library_work("tmdb", "701", "tv", harbor_cast(3))
+        TrackingEntry.objects.filter(media=media).delete()
+        self.assertEqual(self.client.get(f"/api/media/items/{media.pk}/credits/performers").status_code, 404)
+
 class CreditsMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0037_release_event_date_matches_precision")
     migrate_to = ("media", "0038_backfill_credits")

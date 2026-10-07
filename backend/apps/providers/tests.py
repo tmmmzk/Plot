@@ -960,6 +960,25 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("startDateGreater", request["variables"])
 
     @patch("apps.providers.http_client.client")
+    def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):
+        from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_characters, fetch_anilist_detail, search_anilist
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient(
+            {"data": {"Media": {"id": 5}}},
+            {"data": {"Media": {"characters": {"pageInfo": {"hasNextPage": False}, "edges": []}}}},
+            {"data": {"Page": {"media": []}}},
+        )
+        fetch_anilist_detail(provider, "5", "anime")
+        page = fetch_anilist_characters(provider, "5", "anime", 3)
+        search_anilist(provider, "orbit", ["anime"])
+        detail, more, search = (call[2]["json"] for call in client.return_value.calls)
+        self.assertEqual((ANILIST_CHARACTERS_PER_PAGE, detail["variables"]["charactersPerPage"]), (25, 25))
+        self.assertEqual((more["variables"]["page"], more["variables"]["perPage"]), (3, 25))
+        self.assertEqual(page, {"pageInfo": {"hasNextPage": False}, "edges": []})
+        # Search results show only their cards, so they ask AniList for no characters.
+        self.assertNotIn("characters", search["query"])
+
+    @patch("apps.providers.http_client.client")
     def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
         client.return_value = StubClient(
