@@ -149,9 +149,9 @@ class ProviderNormalizationTests(SimpleTestCase):
             }]},
         })
 
-        credits = normalized["catalog"]["credits"]
-        self.assertEqual(credits["character_participations"]["items"][0]["character"]["name"], "Hero")
-        voices = credits["performances"]["items"]
+        hero = normalized["catalog"]["credits"]["characters"]["items"][0]
+        self.assertEqual(hero["character"]["name"], "Hero")
+        voices = hero["performances"]
         self.assertEqual([credit["performer"]["name"] for credit in voices], ["Actor One", "Actor Two"])
         self.assertEqual(voices[0]["performer"]["native_name"], "声優一")
         self.assertEqual(voices[0]["performer"]["external_url"], "https://anilist.co/staff/20")
@@ -193,7 +193,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 18)
         self.assertEqual(normalized["catalog"]["screen"]["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         self.assertEqual(creator_names(normalized), ["Creator"])
-        credit = normalized["catalog"]["credits"]["performances"]["items"][0]
+        credit = normalized["catalog"]["credits"]["performers"]["items"][0]["performances"][0]
         self.assertEqual(credit["character_name"], "Lead")
         self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
         self.assertIsNone(credit["character_ref"])
@@ -958,6 +958,18 @@ class ProviderAdapterTests(TestCase):
         request = client.return_value.calls[0][2]["json"]
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
+
+    @patch("apps.providers.http_client.client")
+    def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):
+        from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_detail, search_anilist
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({"data": {"Media": {"id": 5}}}, {"data": {"Page": {"media": []}}})
+        fetch_anilist_detail(provider, "5", "anime")
+        search_anilist(provider, "orbit", ["anime"])
+        detail, search = (call[2]["json"] for call in client.return_value.calls)
+        self.assertEqual((ANILIST_CHARACTERS_PER_PAGE, detail["variables"]["charactersPerPage"]), (25, 25))
+        # Search results show only their cards, so they ask AniList for no characters.
+        self.assertNotIn("characters", search["query"])
 
     @patch("apps.providers.http_client.client")
     def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):

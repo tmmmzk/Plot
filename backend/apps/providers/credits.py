@@ -135,17 +135,65 @@ def provider_credits(provider: str, media_type: str, raw: dict) -> dict | None:
     return StoredCredits.model_validate(value).model_dump() if value is not None else None
 
 
+# How many characters and performers a work's response carries; the rest are read page by page.
+CREDIT_PREVIEW = 12
+
+
+def ref_key(ref: dict | None) -> tuple | None:
+    return (ref["provider"], ref["entity_type"], ref["provider_id"]) if ref else None
+
+
+def credit_groups(stored: dict | None) -> tuple[list[dict], list[dict]]:
+    """Characters with the performances that play them, and the other performances by performer.
+
+    Entities without an ID are never joined by name: two people or characters can share one.
+    """
+    stored = stored if isinstance(stored, dict) else {}
+    participations = (stored.get("character_participations") or {}).get("items") or []
+    characters = [{**participation, "performances": []} for participation in participations]
+    by_character = {ref_key(item["character"]["ref"]): item for item in characters if item["character"]["ref"]}
+    performers: list[dict] = []
+    by_performer: dict[tuple, dict] = {}
+    for credit in (stored.get("performances") or {}).get("items") or []:
+        character = by_character.get(ref_key(credit["character_ref"])) if credit["character_ref"] else None
+        if character is not None:
+            character["performances"].append(credit)
+            continue
+        key = ref_key(credit["performer"]["ref"])
+        group = by_performer.get(key) if key else None
+        if group is None:
+            group = {"performer": credit["performer"], "performances": []}
+            performers.append(group)
+            if key:
+                by_performer[key] = group
+        group["performances"].append(credit)
+    return characters, performers
+
+
 def public_credits(provider: str, media_type: str, stored: dict | None) -> dict:
     supported = provider in {"anilist", "tmdb"} and media_type in ({"anime", "manga"} if provider == "anilist" else {"movie", "tv"})
+    characters, performers = credit_groups(stored)
     result = {}
-    for key in ("character_participations", "performances"):
-        collection = stored.get(key) if isinstance(stored, dict) else None
-        can_request = supported and (key == "performances" or provider == "anilist")
+    for key, source, groups in (("characters", "character_participations", characters), ("performers", "performances", performers)):
+        collection = stored.get(source) if isinstance(stored, dict) else None
+        can_request = supported and (source == "performances" or provider == "anilist")
         result[key] = {
-            **(collection or {"items": [], "coverage": "unknown", "language_filter": None}),
+            "items": groups[:CREDIT_PREVIEW],
+            "total": len(groups),
+            "coverage": collection["coverage"] if collection else "unknown",
             "availability": "available" if collection is not None else "not_requested" if can_request else "unavailable",
         }
     return result
+
+
+def credit_matches(group: dict, query: str) -> bool:
+    """A character or performer whose name, or a name in its performances, contains the query."""
+    needle = query.casefold()
+    entity = group.get("character") or group["performer"]
+    names = [entity["name"], entity.get("native_name") or ""]
+    for credit in group["performances"]:
+        names += [credit["performer"]["name"], credit["performer"].get("native_name") or "", credit.get("character_name") or ""]
+    return any(needle in name.casefold() for name in names if name)
 
 
 def response_credits(provider: str, media_type: str, raw: dict) -> dict:

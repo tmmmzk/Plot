@@ -1,5 +1,6 @@
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
+import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faArrowUpRightFromSquare, faListUl, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ export function CatalogDetailScreen({
       ? { context_category: result.context_category || enrichedResult.classification?.automatic } : {})
   });
   const hasTimeToBeat = result.media_type === "game" && hasGameTimeToBeat(game);
-  const hasOverviewContent = hasTimeToBeat || (credits.character_participations.items.length || credits.performances.items.length) > 0;
+  const hasOverviewContent = hasTimeToBeat || hasCredits(credits);
 
   if (detailQuery.isLoading) {
     return <DetailSkeleton variant="catalog" />;
@@ -108,7 +109,7 @@ export function CatalogDetailScreen({
         {hasOverviewContent && (
           <div className="detailPrimary catalogDetailPrimary">
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
-            {!!(credits.character_participations.items.length || credits.performances.items.length) && (
+            {hasCredits(credits) && (
               <CharacterSection
                 credits={credits}
                 mediaProviderId={result.source.id}

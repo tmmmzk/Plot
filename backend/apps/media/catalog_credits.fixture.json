@@ -49,7 +49,7 @@
   },
   "catalog": {
     "credits": {
-      "character_participations": {
+      "characters": {
         "items": [
           {
             "character": {
@@ -64,7 +64,55 @@
               "external_url": "https://anilist.co/character/10"
             },
             "participation_role": "MAIN",
-            "source_role": "MAIN"
+            "source_role": "MAIN",
+            "performances": [
+              {
+                "performer": {
+                  "ref": {
+                    "provider": "anilist",
+                    "entity_type": "person",
+                    "provider_id": "20"
+                  },
+                  "name": "Actor One",
+                  "native_name": "声優一",
+                  "image_url": null,
+                  "external_url": "https://anilist.co/staff/20"
+                },
+                "character_ref": {
+                  "provider": "anilist",
+                  "entity_type": "character",
+                  "provider_id": "10"
+                },
+                "character_name": "Hero",
+                "performance_type": "voice",
+                "language": "ja",
+                "source_credit_id": null,
+                "episode_count": null
+              },
+              {
+                "performer": {
+                  "ref": {
+                    "provider": "anilist",
+                    "entity_type": "person",
+                    "provider_id": "21"
+                  },
+                  "name": "Actor Two",
+                  "native_name": null,
+                  "image_url": null,
+                  "external_url": "https://anilist.co/staff/21"
+                },
+                "character_ref": {
+                  "provider": "anilist",
+                  "entity_type": "character",
+                  "provider_id": "10"
+                },
+                "character_name": "Hero",
+                "performance_type": "voice",
+                "language": "ja",
+                "source_credit_id": null,
+                "episode_count": null
+              }
+            ]
           },
           {
             "character": {
@@ -79,64 +127,18 @@
               "external_url": "https://anilist.co/character/11"
             },
             "participation_role": "SUPPORTING",
-            "source_role": "SUPPORTING"
+            "source_role": "SUPPORTING",
+            "performances": []
           }
         ],
+        "total": 2,
         "coverage": "partial",
-        "language_filter": null,
         "availability": "available"
       },
-      "performances": {
-        "items": [
-          {
-            "performer": {
-              "ref": {
-                "provider": "anilist",
-                "entity_type": "person",
-                "provider_id": "20"
-              },
-              "name": "Actor One",
-              "native_name": "声優一",
-              "image_url": null,
-              "external_url": "https://anilist.co/staff/20"
-            },
-            "character_ref": {
-              "provider": "anilist",
-              "entity_type": "character",
-              "provider_id": "10"
-            },
-            "character_name": "Hero",
-            "performance_type": "voice",
-            "language": "ja",
-            "source_credit_id": null,
-            "episode_count": null
-          },
-          {
-            "performer": {
-              "ref": {
-                "provider": "anilist",
-                "entity_type": "person",
-                "provider_id": "21"
-              },
-              "name": "Actor Two",
-              "native_name": null,
-              "image_url": null,
-              "external_url": "https://anilist.co/staff/21"
-            },
-            "character_ref": {
-              "provider": "anilist",
-              "entity_type": "character",
-              "provider_id": "10"
-            },
-            "character_name": "Hero",
-            "performance_type": "voice",
-            "language": "ja",
-            "source_credit_id": null,
-            "episode_count": null
-          }
-        ],
+      "performers": {
+        "items": [],
+        "total": 0,
         "coverage": "partial",
-        "language_filter": "ja",
         "availability": "available"
       }
     }
