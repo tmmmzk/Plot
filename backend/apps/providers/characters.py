@@ -70,7 +70,7 @@ def _image(value: Any) -> str:
 def _date(value: str, precision: str) -> dict[str, str] | None:
     """A date as far as the provider gave it, or None when it is no calendar date."""
     try:
-        return PartialDate(value=value, precision=precision).model_dump(exclude={"basis"})
+        return PartialDate(value=value, precision=precision).model_dump()
     except ValueError:
         return None
 
