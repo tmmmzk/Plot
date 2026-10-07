@@ -959,6 +959,11 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
 
+    def test_every_provider_request_names_the_app(self):
+        from apps.providers import http_client
+        with http_client.client(self.provider("anilist", ["anime"])) as client:
+            self.assertEqual(client.headers["User-Agent"], "Plot/1.0")
+
     @patch("apps.providers.http_client.client")
     def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):
         from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_detail, search_anilist
