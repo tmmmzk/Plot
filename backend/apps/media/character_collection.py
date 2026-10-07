@@ -1,28 +1,29 @@
-"""The worker reads the rest of a work's AniList characters once someone has opened the whole list.
+"""The rest of a work's AniList characters, read when someone first opens its whole list.
 
-A list request only leaves a mark and answers from what is stored; reading from AniList happens here,
-one work at a time, so no request can make the server call AniList, and two readers never call it for
-the same work. The whole list is read again from its first page and stored in one write, so a first page
-read on another day is never joined to a later tail.
+The details store only the first page. Opening the list of a work that holds part of it reads every page
+at once, from the first, and stores them in one write, so later readers only read what is stored and a
+first page read on another day is never joined to a later tail. One request per work reads at a time,
+and a failure waits before anyone asks AniList again.
 """
 
 import logging
-import time
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
 import httpx
-from django.db import transaction
+from django.core.cache import cache
+from django.db import connection, transaction
 from django.utils import timezone
+from ninja.errors import HttpError
 from pydantic import ValidationError
 
 from apps.media.credits import set_credits, stored_credits
-from apps.media.models import MediaItem, TrackingEntry
+from apps.media.models import MediaItem
+from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers.adapters.anilist import fetch_anilist_character_pages
 from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.models import ProviderConfig
-from apps.providers.types import ProviderSearchError, ProviderThrottledError, ProviderUnavailableError
+from apps.providers.types import ProviderSearchError, ProviderThrottledError
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +31,12 @@ PROVIDER = "anilist"
 PAGES_PER_REQUEST = 5
 # 20 pages, about 500 characters; longer lists stay limited to them.
 MAX_REQUESTS_PER_WORK = 4
-REQUEST_GAP_SECONDS = 3.0
 RETRY_DELAY = timedelta(hours=1)
 MAX_RETRY_DELAY = timedelta(days=1)
+# Shared by every reader: after a 429 nobody asks AniList for characters until it allows it.
+THROTTLE_KEY = "anilist-characters-throttled-until"
+# Keeps the lock key apart from other advisory locks the app may take.
+LOCK_NAMESPACE = 0x43484152
 
 
 def holds_part(media: MediaItem) -> bool:
@@ -43,41 +47,12 @@ def holds_part(media: MediaItem) -> bool:
     return source.get("coverage") != "complete"
 
 
-def request_collection(media: MediaItem) -> bool:
-    """Leave the mark for the worker on the first opening of a work's partial list. Returns whether the
-    rest is still to be read. Opening it again changes nothing."""
-    if not holds_part(media):
-        return False
-    now = timezone.now()
-    # A queryset update leaves updated_at alone, so a detail refresh in progress does not conflict.
-    if MediaItem.objects.filter(pk=media.pk, characters_requested_at__isnull=True).update(
-        characters_requested_at=now, characters_collect_due_at=now,
-    ):
-        return True
-    return MediaItem.objects.filter(pk=media.pk, characters_collect_due_at__isnull=False).exists()
-
-
-def queue_after_refresh(media: MediaItem, metadata: dict) -> list[str]:
-    """A refresh stores only the first page again; read the rest once more for a list someone wanted.
-    Returns the fields it set, for the caller's save."""
-    if not media.characters_requested_at or media.primary_provider != PROVIDER:
-        return []
-    source = (stored_credits(metadata) or {}).get("character_participations") or {}
-    if source.get("coverage") == "complete":
-        return []
-    media.characters_collect_due_at = timezone.now()
-    media.characters_collect_failures = 0
-    return ["characters_collect_due_at", "characters_collect_failures"]
-
-
-def _read_characters(media: MediaItem, provider: ProviderConfig, sleep: Callable[[float], None]) -> dict:
+def _read_characters(media: MediaItem, provider: ProviderConfig) -> dict:
     """The work's characters from the first page on, as one AniList page would carry them all."""
     edges: list[dict] = []
     seen: set[int] = set()
     has_next, first_page = True, 1
-    for request in range(MAX_REQUESTS_PER_WORK):
-        if request:
-            sleep(REQUEST_GAP_SECONDS)
+    for _ in range(MAX_REQUESTS_PER_WORK):
         pages = fetch_anilist_character_pages(provider, media.primary_provider_id, media.media_type, first_page, PAGES_PER_REQUEST)
         for page in pages:
             for edge in page["edges"]:
@@ -98,84 +73,78 @@ def _read_characters(media: MediaItem, provider: ProviderConfig, sleep: Callable
     return {"pageInfo": {"hasNextPage": has_next}, "edges": edges}
 
 
-def _store(media: MediaItem, credits: dict) -> bool:
-    with transaction.atomic():
-        stored = MediaItem.objects.select_for_update().get(pk=media.pk)
-        if stored.updated_at != media.updated_at:
-            # A refresh wrote while the list was being read; read it again on the next pass.
-            return False
-        stored.metadata = set_credits(stored.metadata or {}, credits)
-        stored.characters_collect_due_at = None
-        stored.characters_collect_failures = 0
-        stored.save(update_fields=["metadata", "characters_collect_due_at", "characters_collect_failures", "updated_at"])
-    return True
+def _store(media: MediaItem, credits: dict) -> MediaItem | None:
+    """The work with the whole list stored, or None when a refresh wrote while it was being read."""
+    stored = MediaItem.objects.select_for_update().get(pk=media.pk)
+    if stored.updated_at != media.updated_at:
+        return None
+    stored.metadata = set_credits(stored.metadata or {}, credits)
+    stored.characters_retry_at = None
+    stored.characters_read_failures = 0
+    stored.save(update_fields=["metadata", "characters_retry_at", "characters_read_failures", "updated_at"])
+    return stored
 
 
 def _postpone(media: MediaItem) -> None:
-    delay = min(RETRY_DELAY * 2 ** min(media.characters_collect_failures, 16), MAX_RETRY_DELAY)
+    delay = min(RETRY_DELAY * 2 ** min(media.characters_read_failures, 16), MAX_RETRY_DELAY)
+    # A queryset update leaves updated_at alone, so a refresh in progress does not conflict.
     MediaItem.objects.filter(pk=media.pk).update(
-        characters_collect_due_at=timezone.now() + delay,
-        characters_collect_failures=min(media.characters_collect_failures + 1, 32_767),
+        characters_retry_at=timezone.now() + delay,
+        characters_read_failures=min(media.characters_read_failures + 1, 32_767),
     )
+
+
+def _throttled() -> bool:
+    try:
+        until = cache.get(THROTTLE_KEY)
+    except Exception:
+        return False
+    return isinstance(until, (int, float)) and until > timezone.now().timestamp()
 
 
 @dataclass
-class CollectionResult:
-    collected: int = 0
-    failed: int = 0
-    deferred: int = 0
-    # Unix time before which AniList must not be asked again; None when it did not ask to wait.
-    throttled_until: float | None = None
+class CharacterRead:
+    media: MediaItem
+    # Another request is reading this work's list now; read it again shortly.
+    reading: bool = False
 
 
-def collect_due_characters(limit: int, sleep: Callable[[float], None] = time.sleep) -> CollectionResult:
-    """Read the rest of the characters for up to `limit` works whose list someone opened, oldest mark first."""
-    result = CollectionResult()
+def read_whole_list(media: MediaItem, user_id: int) -> CharacterRead:
+    """The work, with its whole AniList character list stored if it held only part of it."""
+    if not holds_part(media) or _throttled():
+        return CharacterRead(media)
+    if media.characters_retry_at and media.characters_retry_at > timezone.now():
+        return CharacterRead(media)
     provider = ProviderConfig.objects.filter(provider_key=PROVIDER, enabled=True, capabilities__contains=["details"]).first()
     if provider is None:
-        # The marks wait until AniList is switched on again.
-        return result
-    library = TrackingEntry.objects.values("media_id")
-    due = list(
-        MediaItem.objects.filter(id__in=library, primary_provider=PROVIDER, characters_collect_due_at__lte=timezone.now())
-        .order_by("characters_collect_due_at", "id")[:limit]
-    )
-    for index, media in enumerate(due):
+        return CharacterRead(media)
+    try:
+        # Reading the provider counts toward the same limit as search.
+        enforce_search_rate_limit(user_id)
+    except HttpError:
+        return CharacterRead(media)
+    with transaction.atomic():
+        with connection.cursor() as db:
+            db.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, media.pk])
+            if not db.fetchone()[0]:
+                return CharacterRead(media, reading=True)
+        # A request that held the lock just before may have stored the whole list already.
+        media = MediaItem.objects.get(pk=media.pk)
         if not holds_part(media):
-            MediaItem.objects.filter(pk=media.pk).update(characters_collect_due_at=None, characters_collect_failures=0)
-            continue
-        if index:
-            sleep(REQUEST_GAP_SECONDS)
+            return CharacterRead(media)
         try:
-            credits = provider_credits(PROVIDER, media.media_type, {"characters": _read_characters(media, provider, sleep)})
+            credits = provider_credits(PROVIDER, media.media_type, {"characters": _read_characters(media, provider)})
         except ProviderThrottledError as exc:
-            # The mark stays; nothing more is asked of AniList until it allows it.
-            result.throttled_until = exc.retry_at
-            return result
-        except ProviderUnavailableError as exc:
-            # An outage or a broken answer: stop this pass rather than ask again for each work.
-            logger.warning("AniList character pages unavailable: media=%s error=%s", media.pk, exc)
-            _postpone(media)
-            result.failed += 1
-            return result
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 403:
-                # Turned away: stop this pass rather than ask again for each work.
-                logger.warning("AniList refused character pages: media=%s", media.pk)
-                _postpone(media)
-                result.failed += 1
-                return result
-            logger.warning("AniList character pages failed: media=%s status=%s", media.pk, exc.response.status_code)
-            _postpone(media)
-            result.failed += 1
-            continue
+            try:
+                cache.set(THROTTLE_KEY, exc.retry_at, timeout=max(int(exc.retry_at - timezone.now().timestamp()), 1))
+            except Exception:
+                pass
+            return CharacterRead(media)
         except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+            # A failure, an outage or a broken answer is never mistaken for the end of the list.
             logger.warning("AniList character pages failed: media=%s error=%s", media.pk, type(exc).__name__)
             _postpone(media)
-            result.failed += 1
-            continue
-        if _store(media, credits):
-            result.collected += 1
-        else:
-            result.deferred += 1
-    return result
+            return CharacterRead(media)
+        stored = _store(media, credits)
+    # A refresh that wrote meanwhile is kept; the next opening reads the list again.
+    return CharacterRead(stored or MediaItem.objects.get(pk=media.pk))

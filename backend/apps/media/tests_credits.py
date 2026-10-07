@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
@@ -444,19 +445,20 @@ class CreditPageTests(TestCase):
         with self.assertRaises(CreditPageError):
             credit_page("tmdb", "702", "tv", stored, "performers", cursor=cursor)
 
-    @patch("apps.providers.http_client.client", side_effect=AssertionError("no provider call"))
+    @patch("apps.providers.http_client.client", side_effect=httpx.ConnectError("offline"))
     def test_anilist_lists_hold_only_what_is_stored(self, client):
         partial = self.library_work("anilist", "800", "anime", {"characters": orbit_characters(1, 25, True)})
         whole = self.library_work("anilist", "801", "anime", {"characters": orbit_characters(1, 30, False)})
         first = self.page(f"/api/media/items/{partial.pk}/credits/characters")
-        # The provider has more, but a list request never asks it; the worker reads the rest.
-        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "collecting"))
+        # With AniList unreachable the list answers from what is stored, which is only part of it.
+        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "limited"))
         self.assertEqual(first["items"][0]["performances"][0]["performer"]["name"], "Voice 1")
         found = self.page(f"/api/media/items/{partial.pk}/credits/characters", query="Crew 2")
         self.assertEqual([item["character"]["name"] for item in found["items"]], ["Crew 2"] + [f"Crew {i}" for i in range(20, 26)])
         whole_page = self.page(f"/api/media/items/{whole.pk}/credits/characters")
         self.assertEqual((len(whole_page["items"]), whole_page["state"]), (30, "complete"))
-        client.assert_not_called()
+        # Only the partial list tried AniList, once; the failure waits before anyone asks again.
+        self.assertEqual(client.call_count, 1)
 
     @patch("apps.providers.search.fetch_anilist_detail")
     def test_catalog_lists_read_the_details_the_screen_showed(self, detail):
