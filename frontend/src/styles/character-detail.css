@@ -139,7 +139,7 @@ div.characterItem:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: min(960px, 100%);
+  width: min(760px, 100%);
   height: min(800px, calc(100dvh - 48px));
   overflow: hidden;
 }
