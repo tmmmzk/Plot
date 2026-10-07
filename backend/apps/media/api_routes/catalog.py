@@ -158,8 +158,11 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
     }
 
 
-def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, collection: CreditCollection, cursor: str, query: str) -> dict:
+def catalog_credit_page(user, provider_key: str, provider_id: str, media_type: str, collection: CreditCollection, cursor: str, query: str) -> dict:
     provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
+    if cursor.startswith("p"):
+        # A provider page may be fetched, so it counts toward the same limit as search.
+        enforce_search_rate_limit(user.id)
     try:
         # The catalog screen showed the credits of these cached details, so the list goes on from them.
         raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
@@ -173,12 +176,12 @@ def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, co
 
 @router.get("/catalog/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
 def catalog_characters(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
-    return catalog_credit_page(provider_key, provider_id, media_type, "characters", cursor, query)
+    return catalog_credit_page(request.user, provider_key, provider_id, media_type, "characters", cursor, query)
 
 
 @router.get("/catalog/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
 def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
-    return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query)
+    return catalog_credit_page(request.user, provider_key, provider_id, media_type, "performers", cursor, query)
 
 
 @router.get("/catalog/structure", response=MediaStructureOut, auth=catalog_auth)

@@ -7,10 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
+from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from ninja.errors import HttpError
 from plot.test_client import addition_request, media_seed
@@ -447,6 +448,22 @@ class CreditPageTests(TestCase):
         self.assertEqual(detail.call_count, 1)
         performers = self.page("/api/media/catalog/credits/performers", **params)
         self.assertEqual(performers, {"items": [], "next": None})
+
+    @override_settings(PLOT_SEARCH_REQUESTS_PER_MINUTE=2)
+    @patch("apps.providers.search.fetch_anilist_characters")
+    def test_anilist_pages_share_the_search_limit_and_never_ask_past_the_last_possible_page(self, fetch):
+        cache.clear()
+        media = self.library_work("anilist", "802", "anime", {"characters": orbit_characters(1, 25, True)})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        # Every request that may reach AniList counts, the refused one too.
+        self.assertEqual(self.client.get(url, {"cursor": "p41"}).status_code, 400)
+        fetch.assert_not_called()
+        fetch.return_value = orbit_characters(26, 25, True)
+        self.assertEqual(self.client.get(url, {"cursor": "p2"}).status_code, 200)
+        self.assertEqual(self.client.get(url, {"cursor": "p3"}).status_code, 429)
+        self.assertEqual(fetch.call_count, 1)
+        # A list the server holds asks no provider, so it is not limited.
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_a_work_outside_the_users_library_has_no_list(self):
         media = self.library_work("tmdb", "701", "tv", harbor_cast(3))

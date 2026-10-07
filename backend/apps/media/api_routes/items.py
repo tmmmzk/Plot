@@ -18,6 +18,7 @@ from apps.media.locking import lock_tracking_entry
 from apps.media.metadata import update_media_from_detail
 from apps.media.image_sources import public_image_payload
 from apps.media.models import MediaItem, MediaStructureSnapshot, TrackingEntry
+from apps.media.rate_limits import enforce_search_rate_limit
 from apps.media.serializers import anchor_entry, item_change_payload, item_payload, structure_payload
 from apps.media.structures import STRUCTURE_SHAPE, fetch_structure, store_structure_snapshot
 from apps.media.tracking_schemas import ItemPatchIn
@@ -107,6 +108,9 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
     media = item_entry(user, media_id).media
+    if cursor.startswith("p"):
+        # A provider page may be fetched, so it counts toward the same limit as search.
+        enforce_search_rate_limit(user.id)
     try:
         return credit_page(
             media.primary_provider, media.primary_provider_id, media.media_type,
