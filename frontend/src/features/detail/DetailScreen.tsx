@@ -230,10 +230,9 @@ export function DetailScreen({
           {hasCredits(credits) && (
             <CharacterSection
               credits={credits}
-              mediaProviderId={item.source.id}
-              mediaType={item.media_type}
               onOpenRelated={openRelated}
               preferences={preferences}
+              source={{ kind: "library", mediaId: item.id, work: item.source }}
             />
           )}
         </div>

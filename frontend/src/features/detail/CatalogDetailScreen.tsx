@@ -112,10 +112,9 @@ export function CatalogDetailScreen({
             {hasCredits(credits) && (
               <CharacterSection
                 credits={credits}
-                mediaProviderId={result.source.id}
-                mediaType={result.media_type}
                 onOpenRelated={openRelated}
                 preferences={preferences}
+                source={{ kind: "catalog", result }}
               />
             )}
           </div>

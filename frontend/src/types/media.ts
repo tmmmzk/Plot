@@ -10,6 +10,11 @@ export type CharacterCredit = components["schemas"]["CharacterCredit"];
 export type PerformerCredit = components["schemas"]["PerformerCredit"];
 export type PerformanceCredit = components["schemas"]["PerformanceCredit"];
 export type CatalogCredits = components["schemas"]["CatalogCreditsOut"];
+// One page of a work's whole character or performer list; `next` goes back unchanged as the cursor.
+export type CharacterCreditPage = components["schemas"]["CharacterCreditPageOut"];
+export type PerformerCreditPage = components["schemas"]["PerformerCreditPageOut"];
+export type CreditPage = CharacterCreditPage | PerformerCreditPage;
+export type CreditCollection = "characters" | "performers";
 export type CatalogContributors = components["schemas"]["CatalogContributorsOut"];
 export type PersonContribution = components["schemas"]["PersonContribution"];
 export type CompanyContribution = components["schemas"]["CompanyContribution"];
