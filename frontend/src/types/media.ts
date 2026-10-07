@@ -28,7 +28,7 @@ export type CreditDetail = CharacterDetail | PersonDetail;
 export type Overview = components["schemas"]["OverviewFacts"];
 export type ReleaseStatus = components["schemas"]["ReleaseStatus"];
 export type ReleaseCode = NonNullable<ReleaseStatus["code"]>;
-export type ProgressUnit = "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+export type ProgressUnit = components["schemas"]["MediaItemOut"]["progress_unit"];
 
 // Every response that points at a work names it this way; the work response holds the same fields.
 export type ItemSummary = Pick<components["schemas"]["RelatedMediaOut"], "title" | "original_title" | "media_type" | "release_year" | "source" | "images">;
@@ -47,7 +47,7 @@ export type SearchResult = Omit<ItemSummary, "media_type" | "images"> & {
   preview: CatalogPreview;
   progress_unit: ProgressUnit;
 };
-export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog" | "progress_unit"> & CatalogFacts;
+export type CatalogDetail = Omit<components["schemas"]["CatalogDetailOut"], "catalog"> & CatalogFacts;
 export type SearchProblem = { provider_key: string; provider_name: string; message: string };
 export type SearchResponse = { pagination: { page: number; total_pages: number | null; has_next: boolean }; results: SearchResult[]; problems: SearchProblem[] };
 export type DiscoverSection = { key: string; title: string; items: SearchResult[] };

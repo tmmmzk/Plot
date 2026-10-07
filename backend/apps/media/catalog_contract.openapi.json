@@ -419,6 +419,15 @@
             "$ref": "#/components/schemas/CatalogPreviewOut"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -1773,6 +1782,15 @@
             "title": "Original Title"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -1859,6 +1877,15 @@
             ]
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -1976,6 +2003,12 @@
             "type": "array"
           },
           "kind": {
+            "enum": [
+              "none",
+              "episodes",
+              "editions",
+              "series"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -2018,6 +2051,10 @@
             "type": "integer"
           },
           "precision": {
+            "enum": [
+              "datetime",
+              "date"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -3034,6 +3071,15 @@
             "title": "Total"
           },
           "unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Unit",
             "type": "string"
           },
@@ -3194,6 +3240,10 @@
             "$ref": "#/components/schemas/LinkedItemOut"
           },
           "kind": {
+            "enum": [
+              "episode",
+              "release"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -3202,6 +3252,10 @@
             "type": "string"
           },
           "precision": {
+            "enum": [
+              "datetime",
+              "date"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -3450,6 +3504,15 @@
             "$ref": "#/components/schemas/CatalogPreviewOut"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -3898,6 +3961,15 @@
             "title": "Original Title"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },

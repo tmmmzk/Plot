@@ -141,8 +141,11 @@ export interface components {
             /** Original Title */
             original_title: string | null;
             preview: components["schemas"]["CatalogPreviewOut"];
-            /** Progress Unit */
-            progress_unit: string;
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /** Release Year */
             release_year?: number | null;
         };
@@ -517,8 +520,11 @@ export interface components {
             next_release: components["schemas"]["NextReleaseOut"] | null;
             /** Original Title */
             original_title: string | null;
-            /** Progress Unit */
-            progress_unit: string;
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /**
              * Refreshed
              * @default false
@@ -543,8 +549,11 @@ export interface components {
             /** Original Title */
             original_title: string | null;
             preview: components["schemas"]["CatalogPreviewOut"] | null;
-            /** Progress Unit */
-            progress_unit: string;
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /** Release Year */
             release_year: number | null;
             /** Slug */
@@ -582,8 +591,11 @@ export interface components {
             groups: components["schemas"]["StructureGroupOut"][];
             /** Items */
             items: components["schemas"]["StructureItemOut"][];
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "episodes" | "editions" | "series";
             /** Provider */
             provider: string;
             /** Related */
@@ -600,8 +612,11 @@ export interface components {
             airs_at: string;
             /** Episode Number */
             episode_number: number;
-            /** Precision */
-            precision: string;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "datetime" | "date";
             /** Release Date */
             release_date?: string | null;
             /** Season Number */
@@ -864,8 +879,11 @@ export interface components {
         RecordProgressOut: {
             /** Total */
             total: number | null;
-            /** Unit */
-            unit: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /** Value */
             value: number;
         };
@@ -910,12 +928,18 @@ export interface components {
             /** Id */
             id: number;
             item: components["schemas"]["LinkedItemOut"];
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "episode" | "release";
             /** Label */
             label: string;
-            /** Precision */
-            precision: string;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "datetime" | "date";
             /** Provider */
             provider: string;
             /** Release Date */
@@ -972,8 +996,11 @@ export interface components {
             /** Original Title */
             original_title: string | null;
             preview: components["schemas"]["CatalogPreviewOut"];
-            /** Progress Unit */
-            progress_unit: string;
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /** Release Year */
             release_year: number | null;
             source: components["schemas"]["SourceOut"];
@@ -1109,8 +1136,11 @@ export interface components {
             media_type: string;
             /** Original Title */
             original_title: string | null;
-            /** Progress Unit */
-            progress_unit: string;
+            /**
+             * Progress Unit
+             * @enum {string}
+             */
+            progress_unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
             /** Release Year */
             release_year: number | null;
             /** Slug */
