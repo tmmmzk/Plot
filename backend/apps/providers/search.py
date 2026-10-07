@@ -303,16 +303,8 @@ def fetch_provider_detail(
 
 
 def fetch_provider_characters(provider_key: str, provider_id: str, media_type: str, page: int) -> dict[str, Any]:
-    """A later page of a work's characters (the details hold the first). Each page is fetched once and kept
-    as long as character details are, so scrolling a list again asks the provider nothing."""
+    """A later page of a work's characters (the details hold the first). The full list keeps what it reads."""
     provider = ProviderConfig.objects.filter(provider_key=provider_key).first()
     if not provider or not provider.enabled or "details" not in provider.capabilities or provider.provider_key != "anilist":
         return {}
-    key = cache_key("provider-characters", "v1", provider.provider_key, provider.updated_at.isoformat(), provider_id, media_type, str(page))
-    cached = cache_get(key)
-    if isinstance(cached, dict):
-        return cached
-    characters = fetch_anilist_characters(provider, provider_id, media_type, page)
-    if characters:
-        cache_set(key, characters, max(3_600, int(getattr(settings, "PLOT_CHARACTER_DETAIL_CACHE_SECONDS", 2_592_000))))
-    return characters
+    return fetch_anilist_characters(provider, provider_id, media_type, page)

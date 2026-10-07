@@ -108,13 +108,12 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
     media = item_entry(user, media_id).media
-    if cursor.startswith("p"):
-        # A provider page may be fetched, so it counts toward the same limit as search.
-        enforce_search_rate_limit(user.id)
     try:
         return credit_page(
             media.primary_provider, media.primary_provider_id, media.media_type,
             stored_credits(media.metadata or {}), collection, cursor=cursor, query=query,
+            # Asking the provider for more counts toward the same limit as search.
+            before_fetch=lambda: enforce_search_rate_limit(user.id),
         )
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
