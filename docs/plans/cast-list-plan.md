@@ -1,6 +1,6 @@
 # 출연진 목록 정리 계획
 
-작성일: 2026-10-07. 기준 커밋: develop `170058a`(v0.17.0 뒤). 상태: 1단계 A(PR #116)·B(PR #117) 병합, 2단계 구현 끝(`feat/credits-list-dialog`, 리뷰 중), 3단계(인물 상세 연결) 남음. AniList 뒷부분을 앱에서 받는 대신 [전체 보기를 AniList 링크로 바꿨고](#anilist-전체-보기), 1단계 B의 서버 쪽은 2단계 병합 뒤 별도 PR로 걷어낸다. 첫 구현(PR #115)은 머지하지 않고 닫았다([기록](#pr-115-기록)).
+작성일: 2026-10-07. 기준 커밋: develop `170058a`(v0.17.0 뒤). 상태: 1단계 A(PR #116)·B(PR #117)·2단계(PR #118) 병합, 1단계 B 걷어내기 구현 끝(`refactor/remove-anilist-credit-reads`), 3단계(인물 상세 연결) 남음. AniList 뒷부분을 앱에서 받는 대신 [전체 보기를 AniList 링크로 바꾸고](#anilist-전체-보기) 1단계 B의 서버 쪽을 걷어냈다. 첫 구현(PR #115)은 머지하지 않고 닫았다([기록](#pr-115-기록)).
 
 작품 상세의 캐릭터·출연진 목록을 TMDB와 AniList 함께 정리하고, 이어서 인물 상세 연결까지 한다. 저장 계약(`catalog.credits`의 `character_participations`·`performances`)과 백업 형식은 바꾸지 않는다. 응답 모양만 계약 표식을 올려 바꾼다.
 
@@ -62,7 +62,7 @@
 
 ### 1단계 B: 처음 열 때 한 번에 받기
 
-병합했지만 [AniList 전체 보기](#anilist-전체-보기)를 링크로 바꾸면서 걷어낸다. 아래는 당시 설계다.
+병합했지만 [AniList 전체 보기](#anilist-전체-보기)를 링크로 바꾸면서 걷어냈다. 아래는 당시 설계다.
 
 - **방식:** 라이브러리 AniList 작품이 첫 페이지(25명) 이하만 저장하고 AniList에 더 있을 때 전체 목록을 열면, 그 요청이 1페이지부터 끝까지 받아 `catalog.credits`에 저장하고 전체 목록을 바로 준다. 이후 페이지·검색·다른 사용자는 저장된 것만 읽는다. worker를 쓰지 않는다(처음엔 worker로 넘겼으나 주기 60초 때문에 1분 넘게 기다려 바꿨다).
 - **받기:** 1–5페이지를 별칭 다섯 개 요청 하나로 받고, 마지막 별칭에 `hasNextPage`가 있으면 6–10페이지로 이어 간다. 작품당 최대 4번(20페이지, 약 500명). 100명 안팎인 보통 작품은 요청 1번, 1–2초다. 1페이지도 다시 받아 목록 전체를 같은 시점 기준으로 만들므로, 저장된 첫 페이지와 나중에 받은 뒷부분을 잇지 않는다. 겹침은 ID로만 거른다.
@@ -114,16 +114,18 @@
 - 문제는 그 한 기능에 붙은 것들이다. 작품별 잠금, `collecting` 상태와 화면의 다시 읽기, 실패 간격 필드(`0052`), 429·403 처리와 공유 캐시, 사용자별 요청 제한, 받는 사이 새로고침과의 충돌 처리, 처음 열 때 1–2초 대기. PR #115에서 문제가 쌓였던 지점이 구조만 바뀐 채 남아 있다.
 - AniList 약관이 막는 hoarding은 대량 수집이라 작품 하나의 목록 저장이 바로 걸리지는 않는다. 다만 받은 전체를 `catalog.credits`에 계속 쌓는 쪽이라 불안 요소의 하나다.
 - AniList를 서버에서 받는 다른 구현(Jellyfin·Emby AniList 플러그인, Anify, Seanime, Ryot)은 모두 첫 페이지(25명)까지만 받고 뒤는 보여 주지 않는다. Yamtrack은 TMDB 출연진도 30명 뒤는 TMDB 링크로 넘긴다.
-- 그래서 AniList 작품의 전체 보기(머리 버튼과 레일 끝 카드)는 창 대신 AniList 캐릭터 탭(`siteUrl/characters`, 성우도 여기 있다)을 새 탭으로 연다. 레일 카드를 누르면 뜨는 상세 창은 그대로이고, 전체 보기 창은 TMDB만 쓴다. AniList 주소가 없는 작품은 전체 보기를 두지 않는다(창으로 열면 서버가 AniList를 부른다).
+- 그래서 AniList 작품의 전체 보기(머리 버튼과 레일 끝 카드)는 창 대신 AniList 캐릭터 탭(`siteUrl/characters`, 성우도 여기 있다)을 새 탭으로 연다. 레일 카드를 누르면 뜨는 상세 창은 그대로이고, 전체 보기 창은 TMDB만 쓴다. AniList 주소가 없는 작품은 전체 보기를 두지 않는다(창에는 저장된 첫 페이지뿐이다).
 - 잃는 것: AniList 작품은 25명 뒤를 앱 안에서 검색하거나 상세로 열 수 없다. 옛 6명 작품은 정기 새로고침 전까지 레일이 "6명+"다.
-- 화면에서 `collecting` 다시 읽기와 레일 인원 수 갱신을 뺐다. 서버 쪽은 다음 PR에서 걷어내고, 그 전에는 릴리즈하지 않는다.
+- 화면에서 `collecting` 다시 읽기와 레일 인원 수 갱신을 뺐다(PR #118).
 
-**걷어낼 범위(다음 PR):**
+**걷어낸 것(1단계 B 걷어내기):**
 
-- `character_collection.py`와 `tests_character_collection.py`, 저장된 목록 주소에서 AniList를 받으러 가는 경로(`items.py`).
-- 목록 상태 `collecting`. `state`는 `complete`·`limited`만 남는다. OpenAPI 스냅샷·생성 타입·API 안내([api/README.md](../../frontend/src/api/README.md))를 함께 고친다.
-- `MediaItem.characters_retry_at`·`characters_read_failures`. `0052`는 개발 DB에 적용돼 있어 지우지 않고 필드를 빼는 마이그레이션을 새로 둔다(운영은 아직 `0044`).
-- 제공처 공용 클라이언트의 User-Agent(`Plot/1.0`)는 남긴다. 모든 제공처 요청에 쓰이고, 파이썬 기본값은 AniList 앞단에서 403을 받는다.
+- `character_collection.py`와 `tests_character_collection.py`, 저장된 목록 주소에서 AniList를 받으러 가는 경로(`items.py`). 저장된 목록 주소는 다시 저장된 것만 읽는다.
+- AniList 어댑터의 묶음 요청(`fetch_anilist_character_pages`)과 429·403 대기 계산, 이것만 쓰던 `ProviderThrottledError`.
+- 목록 상태 `collecting`. `state`는 `complete`·`limited`만 남는다. OpenAPI 스냅샷·생성 타입·API 안내([api/README.md](../../frontend/src/api/README.md))를 함께 고쳤다. `collecting`은 릴리즈된 적이 없어 계약 표식(`credits-2`)은 그대로다.
+- `MediaItem.characters_retry_at`·`characters_read_failures`. `0052`는 개발 DB에 적용돼 있어 지우지 않고 필드를 빼는 `0053`을 새로 뒀다(운영은 아직 `0044`라 둘 다 함께 적용된다).
+- 제공처 공용 클라이언트의 User-Agent(`Plot/1.0`)는 남겼다. 모든 제공처 요청에 쓰이고, 파이썬 기본값은 AniList 앞단에서 403을 받는다.
+- 확인: 백엔드 669개(받기 테스트 파일 몫만큼 줄었다), `makemigrations --check`·`export_catalog_contract --check`, 프론트 202개·생성 타입 검사.
 
 ### 3단계: 인물 상세 연결
 

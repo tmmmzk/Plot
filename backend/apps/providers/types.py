@@ -16,14 +16,6 @@ class ProviderUnavailableError(ProviderSearchError):
     pass
 
 
-class ProviderThrottledError(ProviderUnavailableError):
-    """The provider asked to be left alone until `retry_at` (a Unix time)."""
-
-    def __init__(self, message: str, retry_at: float):
-        super().__init__(message)
-        self.retry_at = retry_at
-
-
 class SearchCacheError(Exception):
     pass
 

@@ -36,7 +36,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       const collection = kind === "character" ? credits.characters : credits.performers;
       const more = hasMoreCredits(collection);
       const openList = () => setOpening({ kind, list: true });
-      // An AniList work never opens the dialog, whose list would read AniList for the rest.
+      // An AniList work never opens the dialog, which holds only the stored first page of its list.
       const atAniList = work.provider === "anilist";
       const externalUrl = more && atAniList ? anilistCharactersUrl(work) : null;
       const opensList = more && !atAniList;
