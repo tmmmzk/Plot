@@ -76,11 +76,8 @@ updates:
     cooldown:
       semver-minor-days: 7
       semver-patch-days: 3
+    # Security updates stay one PR per package: a grouped pip security update timed out without opening a PR.
     groups:
-      backend-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
       backend-non-major:
         applies-to: version-updates
         patterns:

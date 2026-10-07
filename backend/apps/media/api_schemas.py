@@ -8,9 +8,15 @@ CalendarDate = date
 
 from apps.providers.credit_types import CatalogOut, EntityRef
 from apps.providers.detail_types import Rating, Runtime
-from apps.providers.publication_types import PublicationDate, ReleaseCode
+from apps.providers.types import PartialDate, ProgressUnit, ReleaseCode, StructureKind
 from apps.providers.relation_types import RelationCode
+from .models import ReleaseEvent
 from .tracking_schemas import LibraryCategory
+
+
+# A release event's kind and precision, as the model stores them.
+ReleaseKind = Literal[tuple(ReleaseEvent.Kind.values)]
+ReleasePrecision = Literal[tuple(ReleaseEvent.Precision.values)]
 
 
 class SourceOut(Schema):
@@ -56,7 +62,6 @@ class CharacterAlternativeNameOut(Schema):
 
 # Detail responses describe one entity. Its role in the current work is a credit the client already has.
 class CharacterDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["character"]
     ref: EntityRef
     name: str
@@ -65,7 +70,8 @@ class CharacterDetailOut(Schema):
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
+    birth_date: PartialDate | None
+    # The provider's own wording ("17", "17-18", "Teens"), not a number.
     age: str | None
     height: str | None
     blood_type: str | None
@@ -74,16 +80,15 @@ class CharacterDetailOut(Schema):
 
 
 class PersonDetailOut(Schema):
-    provider_key: str
     entity_type: Literal["person"]
     ref: EntityRef
     name: str
     image_url: str | None
     description: str | None
     gender: str | None
-    birth_date: str | None
-    death_date: str | None
-    age: str | None
+    # A person's age depends on the day it is read, so the screen works it out from these.
+    birth_date: PartialDate | None
+    death_date: PartialDate | None
     home_town: str | None
     occupations: list[str]
     external_url: str | None
@@ -93,7 +98,7 @@ class PersonDetailOut(Schema):
 class NextReleaseOut(Schema):
     season_number: int | None
     episode_number: int
-    precision: str
+    precision: ReleasePrecision
     airs_at: datetime
     # The day of a date-only release; null for a timed one, whose day depends on the viewer's time zone.
     release_date: date | None = None
@@ -145,7 +150,7 @@ class MediaItemOut(ItemSummaryOut):
     source: ItemSourceOut
     classification: LibraryClassificationOut
     images: ItemImagesOut
-    progress_unit: str
+    progress_unit: ProgressUnit
     next_release: NextReleaseOut | None
     catalog: CatalogOut
     # True when this request fetched the provider's details again, so records and structure fetched
@@ -177,7 +182,7 @@ class TrackingScopeOut(Schema):
 class RecordProgressOut(Schema):
     value: float
     total: int | None
-    unit: str
+    unit: ProgressUnit
 
 
 class RecordDateOut(Schema):
@@ -285,7 +290,7 @@ class MediaListItemOut(ItemSummaryOut):
     total: int | None
     # Only catalog-only items carry a preview; library items open their detail screen.
     preview: CatalogPreviewOut | None
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class MediaListSummaryOut(Schema):
@@ -297,7 +302,7 @@ class MediaListSummaryOut(Schema):
     cover_focus_y: float
     has_custom_cover: bool
     item_count: int
-    kind: str
+    kind: Literal["manual", "smart"]
 
 
 class MediaListOut(MediaListSummaryOut):
@@ -320,7 +325,7 @@ class SearchResultOut(ItemSummaryOut):
     images: CatalogImagesOut
     total: int | None
     preview: CatalogPreviewOut
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class SearchProblemOut(Schema):
@@ -369,7 +374,7 @@ class CatalogDetailOut(Schema):
     # The card preview of these facts, which a search result carries in their place.
     preview: CatalogPreviewOut
     images: CatalogDetailImagesOut
-    progress_unit: str
+    progress_unit: ProgressUnit
 
 
 class StructureGroupOut(Schema):
@@ -382,9 +387,9 @@ class StructureGroupOut(Schema):
     description: str = ""
     # Worked out from the episodes' air dates once the season is opened, so a code alone.
     status: ReleaseCode | None = None
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     # Only for a season whose episodes have all aired.
-    ended_at: PublicationDate | None = None
+    ended_at: PartialDate | None = None
     rating: Rating | None = None
     # A season's average episode runtime.
     runtime: Runtime | None = None
@@ -401,7 +406,7 @@ class StructureItemOut(Schema):
     publishers: list[str] = []
     pages: int | None = None
     description: str
-    released_at: PublicationDate | None = None
+    released_at: PartialDate | None = None
     image_url: str
     external_url: str
     duration_minutes: int | None
@@ -414,7 +419,7 @@ class RelatedMediaOut(ItemSummaryOut):
 
 
 class MediaStructureOut(Schema):
-    kind: str
+    kind: StructureKind
     provider: str
     selected_group: str
     groups: list[StructureGroupOut]
@@ -457,21 +462,22 @@ class AddLibraryOut(TrackingChangeOut):
     item: MediaItemOut
 
 
+class LinkedItemOut(ItemSummaryOut):
+    """A library work: its summary and the ID and slug its screen is found by."""
+    id: int
+    slug: str
+
+
 class ReleaseEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    slug: str
-    title: str
-    media_type: str
-    status: str
-    poster_url: str
-    source: str
-    kind: str
+    item: LinkedItemOut
+    # The provider whose schedule gave the event, which need not be the work's own.
+    provider: str
+    kind: ReleaseKind
     season_number: int | None
     episode_number: int | None
     label: str
-    precision: str
+    precision: ReleasePrecision
     airs_at: datetime
     release_date: date | None = None
 
@@ -490,13 +496,26 @@ class ReleaseScheduleRefreshOut(Schema):
     refreshed_at: datetime
 
 
+class ActivityChangeOut(Schema):
+    """A recorded field's value before and after the change; for notes, only whether there were any."""
+    before: bool | int | float | str | None
+    after: bool | int | float | str | None
+
+
+class ActivityRecordOut(Schema):
+    """The record an activity belongs to, as its scope names it."""
+    id: int
+    playthrough: int
+    season_number: int | None
+    season: SeasonInfoOut | None
+
+
 class TrackingEventOut(Schema):
     id: int
-    entry_id: int
-    media_id: int
-    playthrough: int
     kind: str
-    payload: dict[str, Any]
+    record: ActivityRecordOut
+    # None for a record's creation, which changed no field.
+    change: ActivityChangeOut | None
     occurred_at: datetime
 
 
@@ -514,27 +533,32 @@ class StatsActivityOut(Schema):
     days: list[StatsActivityDayOut]
 
 
+class TimelineItemOut(LinkedItemOut):
+    classification: LibraryClassificationOut
+    progress_unit: ProgressUnit
+
+
+class ActivityEpisodeOut(Schema):
+    number: int
+    title: str
+
+
 class TimelineRecordOut(Schema):
     id: str
     activity_key: str
     kind: str
-    entry_id: int
-    media_id: int
-    title: str
-    media_type: str
-    classification: LibraryClassificationOut
-    poster_url: str
-    playthrough: int
-    season_number: int | None
-    episode_number: int | None
-    episode_title: str
-    progress_unit: str
-    payload: dict[str, Any]
+    item_id: int
+    record: ActivityRecordOut
+    # The episode a watch was of; other activities have none.
+    episode: ActivityEpisodeOut | None
+    change: ActivityChangeOut | None
     occurred_on: date
     occurred_at: datetime | None
 
 
 class TimelineOut(Schema):
+    # Each work once; its activities name it by ID.
+    items: list[TimelineItemOut]
     records: list[TimelineRecordOut]
 
 

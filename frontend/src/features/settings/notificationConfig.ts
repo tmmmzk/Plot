@@ -1,41 +1,26 @@
 import type { NotificationChannelCreate, NotificationProvider } from "../../types/notifications";
 
-export type ChannelDraft = {
-  name: string;
-  webhookUrl: string;
-  botToken: string;
-  chatId: string;
-  serverUrl: string;
-  topic: string;
-  accessToken: string;
-  appToken: string;
-  userKey: string;
-  smtpHost: string;
-  smtpPort: string;
-  security: string;
-  username: string;
-  password: string;
-  fromEmail: string;
-  toEmail: string;
-  target: string;
-  eventName: string;
-  roomId: string;
-  serviceUrl: string;
-};
+/** Connection input keyed by the server's config keys (`CHANNEL_CONFIG_KEYS` in notifications/config.py). */
+export type ChannelDraft = Record<string, string>;
 
 export type ConnectionField = {
-  draftKey: keyof ChannelDraft;
-  configKey: string;
+  key: string;
   label: string;
   placeholder?: string;
-  type?: "text" | "url" | "password";
+  type?: "text" | "url" | "password" | "email" | "number";
+  autoComplete?: string;
+  min?: number;
+  max?: number;
   optional?: boolean;
+  options?: Array<[string, string]>;
 };
 
 export type ProviderConnectionConfiguration = {
   rows: ConnectionField[][];
-  setupUrl?: string;
-  defaults?: Partial<ChannelDraft>;
+  setupUrl: string;
+  defaults?: ChannelDraft;
+  /** Fields that are optional together: fill both or leave both empty. */
+  requiredTogether?: [string, string];
 };
 
 export const providerOptions: Array<[NotificationProvider, string]> = [
@@ -48,99 +33,100 @@ export const providerOptions: Array<[NotificationProvider, string]> = [
   ["webex", "Webex"], ["email", "이메일"], ["apprise", "Apprise URL"]
 ];
 
-const single = (draftKey: keyof ChannelDraft, configKey: string, label: string, setupUrl: string, options: Partial<ConnectionField> = {}): ProviderConnectionConfiguration => ({
-  rows: [[{ draftKey, configKey, label, ...options }]], setupUrl
+const single = (key: string, label: string, setupUrl: string, options: Partial<ConnectionField> = {}): ProviderConnectionConfiguration => ({
+  rows: [[{ key, label, ...options }]], setupUrl
 });
 
-export const providerConnectionConfigurations: Partial<Record<NotificationProvider, ProviderConnectionConfiguration>> = {
-  discord: single("webhookUrl", "webhook_url", "Discord 웹훅 주소", "https://appriseit.com/services/discord/", { placeholder: "https://discord.com/api/webhooks/…", type: "password" }),
+export const providerConnectionConfigurations: Record<NotificationProvider, ProviderConnectionConfiguration> = {
+  discord: single("webhook_url", "Discord 웹훅 주소", "https://appriseit.com/services/discord/", { placeholder: "https://discord.com/api/webhooks/…", type: "password" }),
   telegram: { rows: [[
-    { draftKey: "botToken", configKey: "bot_token", label: "봇 토큰", placeholder: "BotFather에서 받은 토큰", type: "password" },
-    { draftKey: "chatId", configKey: "chat_id", label: "채팅 ID", placeholder: "예: -1001234567890" }
+    { key: "bot_token", label: "봇 토큰", placeholder: "BotFather에서 받은 토큰", type: "password" },
+    { key: "chat_id", label: "채팅 ID", placeholder: "예: -1001234567890" }
   ]], setupUrl: "https://appriseit.com/services/telegram/" },
-  slack: single("webhookUrl", "webhook_url", "Slack 웹훅 주소", "https://appriseit.com/services/slack/", { placeholder: "https://hooks.slack.com/services/…", type: "password" }),
-  "google-chat": single("webhookUrl", "webhook_url", "Google Chat 웹훅 주소", "https://appriseit.com/services/googlechat/", { placeholder: "https://chat.googleapis.com/v1/spaces/…", type: "password" }),
-  mattermost: single("webhookUrl", "webhook_url", "Mattermost 웹훅 주소", "https://appriseit.com/services/mattermost/", { placeholder: "https://mattermost.example.com/hooks/…", type: "password" }),
-  ntfy: { defaults: { serverUrl: "https://ntfy.sh" }, rows: [
-    [{ draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://ntfy.sh", type: "url" }, { draftKey: "topic", configKey: "topic", label: "토픽", placeholder: "예: plot_updates" }],
-    [{ draftKey: "accessToken", configKey: "token", label: "액세스 토큰 (선택)", type: "password", optional: true }]
+  slack: single("webhook_url", "Slack 웹훅 주소", "https://appriseit.com/services/slack/", { placeholder: "https://hooks.slack.com/services/…", type: "password" }),
+  "google-chat": single("webhook_url", "Google Chat 웹훅 주소", "https://appriseit.com/services/googlechat/", { placeholder: "https://chat.googleapis.com/v1/spaces/…", type: "password" }),
+  mattermost: single("webhook_url", "Mattermost 웹훅 주소", "https://appriseit.com/services/mattermost/", { placeholder: "https://mattermost.example.com/hooks/…", type: "password" }),
+  ntfy: { defaults: { server_url: "https://ntfy.sh" }, rows: [
+    [{ key: "server_url", label: "서버 주소", placeholder: "https://ntfy.sh", type: "url" }, { key: "topic", label: "토픽", placeholder: "예: plot_updates" }],
+    [{ key: "token", label: "액세스 토큰 (선택)", type: "password", optional: true }]
   ], setupUrl: "https://appriseit.com/services/ntfy/" },
   gotify: { rows: [[
-    { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://gotify.example.com", type: "url" },
-    { draftKey: "accessToken", configKey: "token", label: "애플리케이션 토큰", type: "password" }
+    { key: "server_url", label: "서버 주소", placeholder: "https://gotify.example.com", type: "url" },
+    { key: "token", label: "애플리케이션 토큰", type: "password" }
   ]], setupUrl: "https://appriseit.com/services/gotify/" },
   pushover: { rows: [[
-    { draftKey: "userKey", configKey: "user_key", label: "사용자/그룹 키", type: "password" },
-    { draftKey: "appToken", configKey: "app_token", label: "애플리케이션 토큰", type: "password" }
+    { key: "user_key", label: "사용자/그룹 키", type: "password" },
+    { key: "app_token", label: "애플리케이션 토큰", type: "password" }
   ]], setupUrl: "https://appriseit.com/services/pushover/" },
-  pushbullet: single("accessToken", "token", "액세스 토큰", "https://appriseit.com/services/pushbullet/", { type: "password" }),
+  pushbullet: single("token", "액세스 토큰", "https://appriseit.com/services/pushbullet/", { type: "password" }),
   "apprise-api": { rows: [[
-    { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://notify.example.com", type: "url" },
-    { draftKey: "accessToken", configKey: "token", label: "설정 키", type: "password" }
+    { key: "server_url", label: "서버 주소", placeholder: "https://notify.example.com", type: "url" },
+    { key: "token", label: "설정 키", type: "password" }
   ]], setupUrl: "https://appriseit.com/services/apprise_api/" },
-  apprise: single("serviceUrl", "service_url", "Apprise URL", "https://appriseit.com/services/", { placeholder: "예: discord://…", type: "text" }),
-  bark: { defaults: { serverUrl: "https://api.day.app" }, rows: [[
-    { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://api.day.app", type: "url" },
-    { draftKey: "accessToken", configKey: "device_key", label: "기기 키", type: "password" }
+  apprise: single("service_url", "Apprise URL", "https://appriseit.com/services/", { placeholder: "예: discord://…", type: "text" }),
+  bark: { defaults: { server_url: "https://api.day.app" }, rows: [[
+    { key: "server_url", label: "서버 주소", placeholder: "https://api.day.app", type: "url" },
+    { key: "device_key", label: "기기 키", type: "password" }
   ]], setupUrl: "https://appriseit.com/services/bark/" },
-  chanify: single("accessToken", "token", "토큰", "https://appriseit.com/services/chanify/", { type: "password" }),
-  guilded: single("webhookUrl", "webhook_url", "웹훅 주소", "https://appriseit.com/services/guilded/", { placeholder: "https://media.guilded.gg/webhooks/…", type: "password" }),
+  chanify: single("token", "토큰", "https://appriseit.com/services/chanify/", { type: "password" }),
+  guilded: single("webhook_url", "웹훅 주소", "https://appriseit.com/services/guilded/", { placeholder: "https://media.guilded.gg/webhooks/…", type: "password" }),
   "home-assistant": { rows: [
-    [{ draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://home.example.com", type: "url" }, { draftKey: "accessToken", configKey: "access_token", label: "장기 액세스 토큰", type: "password" }],
-    [{ draftKey: "target", configKey: "target", label: "전송 대상 (선택)", placeholder: "예: mobile_app_phone", optional: true }]
+    [{ key: "server_url", label: "서버 주소", placeholder: "https://home.example.com", type: "url" }, { key: "access_token", label: "장기 액세스 토큰", type: "password" }],
+    [{ key: "target", label: "전송 대상 (선택)", placeholder: "예: mobile_app_phone", optional: true }]
   ], setupUrl: "https://appriseit.com/services/homeassistant/" },
   ifttt: { rows: [[
-    { draftKey: "accessToken", configKey: "webhook_key", label: "웹훅 키", type: "password" },
-    { draftKey: "eventName", configKey: "event", label: "이벤트 이름", placeholder: "예: plot_release" }
+    { key: "webhook_key", label: "웹훅 키", type: "password" },
+    { key: "event", label: "이벤트 이름", placeholder: "예: plot_release" }
   ]], setupUrl: "https://appriseit.com/services/ifttt/" },
   matrix: { rows: [
-    [{ draftKey: "serverUrl", configKey: "server_url", label: "홈서버 주소", placeholder: "https://matrix.example.com", type: "url" }, { draftKey: "accessToken", configKey: "access_token", label: "액세스 토큰", type: "password" }],
-    [{ draftKey: "roomId", configKey: "room", label: "룸 ID 또는 별칭", placeholder: "예: #plot:matrix.example.com" }]
+    [{ key: "server_url", label: "홈서버 주소", placeholder: "https://matrix.example.com", type: "url" }, { key: "access_token", label: "액세스 토큰", type: "password" }],
+    [{ key: "room", label: "룸 ID 또는 별칭", placeholder: "예: #plot:matrix.example.com" }]
   ], setupUrl: "https://appriseit.com/services/matrix/" },
-  "rocket-chat": single("webhookUrl", "webhook_url", "수신 웹훅 주소", "https://appriseit.com/services/rocketchat/", { placeholder: "https://chat.example.com/hooks/…", type: "password" }),
+  "rocket-chat": single("webhook_url", "수신 웹훅 주소", "https://appriseit.com/services/rocketchat/", { placeholder: "https://chat.example.com/hooks/…", type: "password" }),
   "synology-chat": { rows: [[
-    { draftKey: "serverUrl", configKey: "server_url", label: "서버 주소", placeholder: "https://chat.example.com", type: "url" },
-    { draftKey: "accessToken", configKey: "token", label: "수신 웹훅 토큰", type: "password" }
+    { key: "server_url", label: "서버 주소", placeholder: "https://chat.example.com", type: "url" },
+    { key: "token", label: "수신 웹훅 토큰", type: "password" }
   ]], setupUrl: "https://appriseit.com/services/synology_chat/" },
   webex: { rows: [[
-    { draftKey: "accessToken", configKey: "access_token", label: "봇 액세스 토큰", type: "password" },
-    { draftKey: "roomId", configKey: "room_id", label: "룸 ID" }
-  ]], setupUrl: "https://appriseit.com/services/wxteams/" }
+    { key: "access_token", label: "봇 액세스 토큰", type: "password" },
+    { key: "room_id", label: "룸 ID" }
+  ]], setupUrl: "https://appriseit.com/services/wxteams/" },
+  email: { defaults: { smtp_port: "587", security: "starttls" }, requiredTogether: ["username", "password"], rows: [
+    [
+      { key: "smtp_host", label: "SMTP 서버", placeholder: "smtp.example.com" },
+      { key: "smtp_port", label: "포트", type: "number", min: 1, max: 65535 },
+      { key: "security", label: "보안", options: [["starttls", "STARTTLS"], ["ssl", "SSL/TLS"], ["none", "사용 안 함"]] }
+    ],
+    [
+      { key: "username", label: "사용자 이름", autoComplete: "username", optional: true },
+      { key: "password", label: "비밀번호", type: "password", optional: true }
+    ],
+    [{ key: "from_email", label: "보내는 이메일", type: "email" }, { key: "to_email", label: "받는 이메일", type: "email" }]
+  ], setupUrl: "https://appriseit.com/services/email/" }
 };
 
+const connectionFields = (provider: NotificationProvider) => providerConnectionConfigurations[provider].rows.flat();
+
 export function emptyChannelDraft(provider: NotificationProvider = "discord"): ChannelDraft {
-  const draft: ChannelDraft = {
-    name: providerOptions.find(([value]) => value === provider)?.[1] ?? "알림",
-    webhookUrl: "", botToken: "", chatId: "", serverUrl: "", topic: "", accessToken: "",
-    appToken: "", userKey: "", smtpHost: "", smtpPort: "587", security: "starttls",
-    username: "", password: "", fromEmail: "", toEmail: "", target: "", eventName: "",
-    roomId: "", serviceUrl: ""
-  };
-  return { ...draft, ...providerConnectionConfigurations[provider]?.defaults };
+  const draft = Object.fromEntries(connectionFields(provider).map((field) => [field.key, ""]));
+  return { ...draft, ...providerConnectionConfigurations[provider].defaults };
 }
 
 /** Whether anything was typed beyond the provider's defaults; picking a provider alone is not input. */
 export function channelDraftTouched(provider: NotificationProvider, draft: ChannelDraft) {
   const empty = emptyChannelDraft(provider);
-  return (Object.keys(empty) as Array<keyof ChannelDraft>).some((key) => draft[key].trim() !== empty[key].trim());
+  return Object.keys(empty).some((key) => draft[key].trim() !== empty[key].trim());
 }
 
 export function channelDraftIsComplete(provider: NotificationProvider, draft: ChannelDraft) {
-  if (!draft.name.trim()) return false;
-  const connection = providerConnectionConfigurations[provider];
-  if (connection) return connection.rows.flat().every((field) => field.optional || Boolean(draft[field.draftKey].trim()));
-  return Boolean(draft.smtpHost.trim() && draft.smtpPort.trim() && draft.fromEmail.trim() && draft.toEmail.trim()
-    && Boolean(draft.username.trim()) === Boolean(draft.password.trim()));
+  const together = providerConnectionConfigurations[provider].requiredTogether;
+  if (together && Boolean(draft[together[0]].trim()) !== Boolean(draft[together[1]].trim())) return false;
+  return connectionFields(provider).every((field) => field.optional || Boolean(draft[field.key].trim()));
 }
 
+/** The channel name is not asked for; it is the provider's name. */
 export function channelPayload(provider: NotificationProvider, draft: ChannelDraft): NotificationChannelCreate {
-  const connection = providerConnectionConfigurations[provider];
-  const config = connection
-    ? Object.fromEntries(connection.rows.flat().map((field) => [field.configKey, draft[field.draftKey].trim()]))
-    : {
-        smtp_host: draft.smtpHost.trim(), smtp_port: Number(draft.smtpPort), security: draft.security,
-        username: draft.username.trim(), password: draft.password,
-        from_email: draft.fromEmail.trim(), to_email: draft.toEmail.trim()
-      };
-  return { name: draft.name.trim(), provider, enabled: true, config };
+  const name = providerOptions.find(([value]) => value === provider)?.[1] ?? "알림";
+  const config = Object.fromEntries(connectionFields(provider).map((field) => [field.key, draft[field.key].trim()]));
+  return { name, provider, enabled: true, config };
 }

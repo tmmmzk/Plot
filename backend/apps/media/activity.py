@@ -8,11 +8,9 @@ from typing import Any
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from apps.providers.normalization import clean_localized_title
-
-from .image_sources import custom_artwork_image_url, media_image_url, season_image_url
+from .image_sources import custom_artwork_image_url, media_image_url
 from .media_summary import media_summary
-from .tracking_contract import classification_payload
+from .tracking_contract import activity_change, activity_record, classification_payload, stored_item_summary
 from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .tracking import first_int
 
@@ -244,56 +242,39 @@ def _structure_snapshots(candidates: list[ActivityCandidate]) -> dict[tuple[int,
     }
 
 
-def _entry_summaries(user_id: int, candidates: list[ActivityCandidate]) -> dict[int, dict[str, Any]]:
-    entries = {candidate.entry_id: candidate.entry for candidate in candidates}
-    media_ids = {entry.media_id for entry in entries.values()}
+def _items(user_id: int, candidates: list[ActivityCandidate]) -> list[dict[str, Any]]:
+    """Each work the activities belong to, once."""
+    entries: dict[int, TrackingEntry] = {}
+    for candidate in candidates:
+        entries.setdefault(candidate.entry.media_id, candidate.entry)
     artworks = {
         artwork.media_id: artwork
-        for artwork in UserMediaArtwork.objects.filter(user_id=user_id, media_id__in=media_ids)
+        for artwork in UserMediaArtwork.objects.filter(user_id=user_id, media_id__in=entries)
     }
-    summaries: dict[int, dict[str, Any]] = {}
-    for entry in entries.values():
-        metadata = media_summary(entry.media)
-        artwork = artworks.get(entry.media_id)
-        poster_url = media_image_url(entry.media_id, "poster", entry.media.poster_url)
+    items = []
+    for media_id, entry in entries.items():
+        media = entry.media
+        poster_url = media_image_url(media_id, "poster", media.poster_url)
+        artwork = artworks.get(media_id)
         if artwork is not None and artwork.poster_revision:
-            poster_url = custom_artwork_image_url(entry.media_id, "poster", artwork.poster_revision) or poster_url
-        summaries[entry.id] = {
-            "title": (
-                clean_localized_title(entry.media.title, entry.media.original_title)
-                if entry.media.primary_provider == "tmdb"
-                else entry.media.title
-            ),
-            "media_type": entry.media.media_type,
-            "classification": classification_payload(entry.media, entry.library_category),
-            "poster_url": season_image_url(entry.media_id, entry.season_number, entry.season_poster_url) or poster_url,
-            "progress_unit": metadata["progress_unit"],
-        }
-    return summaries
+            poster_url = custom_artwork_image_url(media_id, "poster", artwork.poster_revision) or poster_url
+        items.append({
+            **stored_item_summary(media, poster_url),
+            "id": media_id,
+            "slug": media.slug,
+            # The category is the work's, so any of its records gives it.
+            "classification": classification_payload(media, entry.library_category),
+            "progress_unit": media_summary(media)["progress_unit"],
+        })
+    return items
 
 
-def _event_display_payload(event: TrackingEvent) -> dict[str, Any]:
-    if event.kind == "created":
-        return {}
-    payload = event.payload if isinstance(event.payload, dict) else {}
-    if event.kind == "notes_changed":
-        return {"from": bool(payload.get("from")), "to": bool(payload.get("to"))}
-    return {"from": payload.get("from"), "to": payload.get("to")}
-
-
-def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) -> dict[str, Any]:
+def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
     local_occurred_at = timezone.localtime(candidate.occurred_at)
     common = {
         "activity_key": candidate.activity_key,
-        "entry_id": candidate.entry_id,
-        "media_id": candidate.entry.media_id,
-        "title": summary["title"],
-        "media_type": summary["media_type"],
-        "classification": summary["classification"],
-        "poster_url": summary["poster_url"],
-        "playthrough": candidate.entry.playthrough,
-        "season_number": candidate.entry.season_number,
-        "progress_unit": summary["progress_unit"],
+        "item_id": candidate.entry.media_id,
+        "record": activity_record(candidate.entry),
     }
     if candidate.source == "episode":
         watch = candidate.value
@@ -309,26 +290,20 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
             **common,
             "id": f"episode-{watch.id}",
             "kind": "episode",
-            "episode_number": watch.episode_number,
-            "episode_title": str(metadata.get("title") or ""),
-            "payload": {},
+            "episode": {"number": watch.episode_number, "title": str(metadata.get("title") or "")},
+            "change": None,
             "occurred_on": local_occurred_at.date(),
             "occurred_at": watch.watched_at,
         }
     if candidate.source == "event":
         event = candidate.value
         assert isinstance(event, TrackingEvent)
-        payload = event.payload if isinstance(event.payload, dict) else {}
-        episode_number = None
-        if event.kind == "progress_changed" and summary["progress_unit"] == "episode":
-            episode_number = first_int(payload.get("to"))
         return {
             **common,
             "id": f"activity-{event.id}",
             "kind": event.kind,
-            "episode_number": episode_number,
-            "episode_title": "",
-            "payload": _event_display_payload(event),
+            "episode": None,
+            "change": activity_change(event.kind, event.payload),
             "occurred_on": local_occurred_at.date(),
             "occurred_at": event.occurred_at,
         }
@@ -336,9 +311,8 @@ def _record(candidate: ActivityCandidate, summary: dict[str, Any], snapshots) ->
         **common,
         "id": f"completion-{candidate.entry_id}",
         "kind": "completed",
-        "episode_number": None,
-        "episode_title": "",
-        "payload": {},
+        "episode": None,
+        "change": None,
         "occurred_on": candidate.entry.finished_on,
         "occurred_at": None,
     }
@@ -353,10 +327,10 @@ def timeline_records(user) -> dict[str, Any]:
         *_completion_candidates(completion_entries),
     ]
     candidates.sort(key=lambda candidate: candidate.sort_key, reverse=True)
-    summaries = _entry_summaries(user.id, candidates)
     snapshots = _structure_snapshots(candidates)
     return {
-        "records": [_record(candidate, summaries[candidate.entry_id], snapshots) for candidate in candidates],
+        "items": _items(user.id, candidates),
+        "records": [_record(candidate, snapshots) for candidate in candidates],
     }
 
 

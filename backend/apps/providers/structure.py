@@ -12,7 +12,7 @@ from apps.providers.adapters.tmdb import _tmdb_auth
 from apps.providers.cache import cache_get, cache_key, cache_set
 from apps.providers.http_client import client
 from apps.providers.search import fetch_provider_detail
-from apps.providers.types import ProviderSearchError, item_summary
+from apps.providers.types import ProviderSearchError, StructureKind, item_summary
 
 from .detail_types import MAX_RUNTIME_MINUTES
 from .adapters.anilist import anilist_payload
@@ -26,7 +26,7 @@ IGDB_RELATION_FIELDS: dict[str, RelationCode] = {
 }
 
 
-def empty_structure(provider_key: str, kind: str = "none") -> dict[str, Any]:
+def empty_structure(provider_key: str, kind: StructureKind = "none") -> dict[str, Any]:
     return {
         "kind": kind,
         "provider": provider_key,

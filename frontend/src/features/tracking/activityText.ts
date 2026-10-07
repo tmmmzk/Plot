@@ -5,12 +5,12 @@ import type { TrackingEvent } from "../../types/library";
 import type { ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
-type ActivityEvent = Pick<TrackingEvent, "kind" | "payload">;
+type ActivityEvent = Pick<TrackingEvent, "kind" | "change">;
 type ActivityItem = { media_type: string; progress_unit?: ProgressUnit };
 
 export function activityEventText(event: ActivityEvent, item: ActivityItem) {
-  const from = event.payload.from;
-  const to = event.payload.to;
+  const from = event.change?.before;
+  const to = event.change?.after;
   if (event.kind === "created") return "기록을 추가했어요";
   if (event.kind === "score_changed") {
     if (to === null || to === "") return "별점을 삭제했어요";

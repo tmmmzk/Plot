@@ -43,7 +43,7 @@ export function LibraryDetailAside({
   loading: boolean;
   preferences: UserPreferences;
 }) {
-  const detailRows = getDetailRows(facts, { includeAverageScore: false });
+  const detailRows = getDetailRows(facts, preferences, { includeAverageScore: false });
   const provider = item.source.provider;
 
   return (

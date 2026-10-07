@@ -1,6 +1,117 @@
 {
   "components": {
     "schemas": {
+      "ActivityChangeOut": {
+        "description": "A recorded field's value before and after the change; for notes, only whether there were any.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "ActivityChangeOut",
+        "type": "object"
+      },
+      "ActivityEpisodeOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "title"
+        ],
+        "title": "ActivityEpisodeOut",
+        "type": "object"
+      },
+      "ActivityRecordOut": {
+        "description": "The record an activity belongs to, as its scope names it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeasonInfoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "id",
+          "playthrough",
+          "season_number",
+          "season"
+        ],
+        "title": "ActivityRecordOut",
+        "type": "object"
+      },
       "AddLibraryItemIn": {
         "description": "A work for the library and its first record.",
         "properties": {
@@ -308,6 +419,15 @@
             "$ref": "#/components/schemas/CatalogPreviewOut"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -651,13 +771,12 @@
           "birth_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Birth Date"
+            ]
           },
           "blood_type": {
             "anyOf": [
@@ -745,16 +864,11 @@
             ],
             "title": "Native Name"
           },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
           "ref": {
             "$ref": "#/components/schemas/EntityRef"
           }
         },
         "required": [
-          "provider_key",
           "entity_type",
           "ref",
           "name",
@@ -1171,7 +1285,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -1565,6 +1679,67 @@
         "title": "LibraryRecordOut",
         "type": "object"
       },
+      "LinkedItemOut": {
+        "description": "A library work: its summary and the ID and slug its screen is found by.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug"
+        ],
+        "title": "LinkedItemOut",
+        "type": "object"
+      },
       "MediaItemOut": {
         "description": "A work in the user's library: its facts and what the user set for it, but no records.",
         "properties": {
@@ -1607,6 +1782,15 @@
             "title": "Original Title"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -1693,6 +1877,15 @@
             ]
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -1810,6 +2003,12 @@
             "type": "array"
           },
           "kind": {
+            "enum": [
+              "none",
+              "episodes",
+              "editions",
+              "series"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -1852,6 +2051,10 @@
             "type": "integer"
           },
           "precision": {
+            "enum": [
+              "datetime",
+              "date"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -1942,6 +2145,45 @@
           "source_material"
         ],
         "title": "OverviewFacts",
+        "type": "object"
+      },
+      "PartialDate": {
+        "additionalProperties": false,
+        "description": "A date known as far as its source tells it: a publication's, a season's, or a person's birthday,\nwhich may have no year (ISO `--MM-DD`).",
+        "properties": {
+          "basis": {
+            "default": "reported",
+            "enum": [
+              "reported",
+              "scheduled",
+              "legacy"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "year",
+              "month",
+              "day",
+              "month_day",
+              "text"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "precision"
+        ],
+        "title": "PartialDate",
         "type": "object"
       },
       "PerformanceCollectionOut": {
@@ -2193,17 +2435,6 @@
       },
       "PersonDetailOut": {
         "properties": {
-          "age": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Age"
-          },
           "appearances": {
             "items": {
               "$ref": "#/components/schemas/CharacterAppearanceOut"
@@ -2214,24 +2445,22 @@
           "birth_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Birth Date"
+            ]
           },
           "death_date": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Death Date"
+            ]
           },
           "description": {
             "anyOf": [
@@ -2304,16 +2533,11 @@
             "title": "Occupations",
             "type": "array"
           },
-          "provider_key": {
-            "title": "Provider Key",
-            "type": "string"
-          },
           "ref": {
             "$ref": "#/components/schemas/EntityRef"
           }
         },
         "required": [
-          "provider_key",
           "entity_type",
           "ref",
           "name",
@@ -2322,7 +2546,6 @@
           "gender",
           "birth_date",
           "death_date",
-          "age",
           "home_town",
           "occupations",
           "external_url",
@@ -2414,7 +2637,7 @@
           "first_published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2424,7 +2647,7 @@
           "last_published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2484,43 +2707,6 @@
           }
         },
         "title": "Publication",
-        "type": "object"
-      },
-      "PublicationDate": {
-        "additionalProperties": false,
-        "properties": {
-          "basis": {
-            "default": "reported",
-            "enum": [
-              "reported",
-              "scheduled",
-              "legacy"
-            ],
-            "title": "Basis",
-            "type": "string"
-          },
-          "precision": {
-            "enum": [
-              "year",
-              "month",
-              "day",
-              "text"
-            ],
-            "title": "Precision",
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value",
-          "precision"
-        ],
-        "title": "PublicationDate",
         "type": "object"
       },
       "PublicationEdition": {
@@ -2608,7 +2794,7 @@
           "published_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -2885,6 +3071,15 @@
             "title": "Total"
           },
           "unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Unit",
             "type": "string"
           },
@@ -3019,9 +3214,96 @@
         "title": "RelatedMediaOut",
         "type": "object"
       },
+      "ReleaseEventOut": {
+        "properties": {
+          "airs_at": {
+            "format": "date-time",
+            "title": "Airs At",
+            "type": "string"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item": {
+            "$ref": "#/components/schemas/LinkedItemOut"
+          },
+          "kind": {
+            "enum": [
+              "episode",
+              "release"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "datetime",
+              "date"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "id",
+          "item",
+          "provider",
+          "kind",
+          "season_number",
+          "episode_number",
+          "label",
+          "precision",
+          "airs_at"
+        ],
+        "title": "ReleaseEventOut",
+        "type": "object"
+      },
       "ReleaseStatus": {
         "additionalProperties": false,
-        "description": "Where a work's release stands. The provider's own wording is kept; a wording no code covers has a\nnull code. Shared by screen works and serialized publications.",
+        "description": "Where a work's release stands. The provider's own wording is kept; a wording no code covers has a\nnull code. Shared by screen works, games and serialized publications.",
         "properties": {
           "code": {
             "anyOf": [
@@ -3107,7 +3389,7 @@
           "ended_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3154,7 +3436,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3222,6 +3504,15 @@
             "$ref": "#/components/schemas/CatalogPreviewOut"
           },
           "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
             "title": "Progress Unit",
             "type": "string"
           },
@@ -3362,7 +3653,7 @@
           "ended_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3412,7 +3703,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3525,7 +3816,7 @@
           "released_at": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicationDate"
+                "$ref": "#/components/schemas/PartialDate"
               },
               {
                 "type": "null"
@@ -3642,20 +3933,47 @@
         "title": "TimeToBeat",
         "type": "object"
       },
-      "TimelineRecordOut": {
+      "TimelineItemOut": {
         "properties": {
-          "activity_key": {
-            "title": "Activity Key",
-            "type": "string"
-          },
           "classification": {
             "$ref": "#/components/schemas/LibraryClassificationOut"
           },
-          "entry_id": {
-            "title": "Entry Id",
+          "id": {
+            "title": "Id",
             "type": "integer"
           },
-          "episode_number": {
+          "images": {
+            "$ref": "#/components/schemas/SummaryImagesOut"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "progress_unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
+            "title": "Progress Unit",
+            "type": "string"
+          },
+          "release_year": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3664,26 +3982,95 @@
                 "type": "null"
               }
             ],
-            "title": "Episode Number"
+            "title": "Release Year"
           },
-          "episode_title": {
-            "title": "Episode Title",
+          "slug": {
+            "title": "Slug",
             "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "original_title",
+          "media_type",
+          "release_year",
+          "source",
+          "images",
+          "id",
+          "slug",
+          "classification",
+          "progress_unit"
+        ],
+        "title": "TimelineItemOut",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineRecordOut"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "records"
+        ],
+        "title": "TimelineOut",
+        "type": "object"
+      },
+      "TimelineRecordOut": {
+        "properties": {
+          "activity_key": {
+            "title": "Activity Key",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityEpisodeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
             "type": "string"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "media_id": {
-            "title": "Media Id",
+          "item_id": {
+            "title": "Item Id",
             "type": "integer"
           },
-          "media_type": {
-            "title": "Media Type",
+          "kind": {
+            "title": "Kind",
             "type": "string"
           },
           "occurred_at": {
@@ -3703,55 +4090,18 @@
             "title": "Occurred On",
             "type": "string"
           },
-          "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
-          },
-          "playthrough": {
-            "title": "Playthrough",
-            "type": "integer"
-          },
-          "poster_url": {
-            "title": "Poster Url",
-            "type": "string"
-          },
-          "progress_unit": {
-            "title": "Progress Unit",
-            "type": "string"
-          },
-          "season_number": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Season Number"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
+          "record": {
+            "$ref": "#/components/schemas/ActivityRecordOut"
           }
         },
         "required": [
           "id",
           "activity_key",
           "kind",
-          "entry_id",
-          "media_id",
-          "title",
-          "media_type",
-          "classification",
-          "poster_url",
-          "playthrough",
-          "season_number",
-          "episode_number",
-          "episode_title",
-          "progress_unit",
-          "payload",
+          "item_id",
+          "record",
+          "episode",
+          "change",
           "occurred_on",
           "occurred_at"
         ],
@@ -3850,6 +4200,45 @@
           }
         },
         "title": "TrackingCreateIn",
+        "type": "object"
+      },
+      "TrackingEventOut": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ActivityRecordOut"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "record",
+          "change",
+          "occurred_at"
+        ],
+        "title": "TrackingEventOut",
         "type": "object"
       },
       "TrackingPatchIn": {
@@ -4044,7 +4433,7 @@
   },
   "info": {
     "title": "Plot catalog contract",
-    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1"
+    "version": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1"
   },
   "openapi": "3.1.0",
   "paths": {}

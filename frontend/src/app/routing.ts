@@ -78,6 +78,16 @@ export function detailScreenForItem(
   };
 }
 
+// A season record opens its season on the work's screen.
+export function detailScreenForRecord(
+  item: Pick<LibraryRecord["item"], "media_type" | "slug">,
+  seasonNumber: number | null
+): Extract<Screen, { kind: "detail" }> {
+  return item.media_type === "tv" && seasonNumber !== null
+    ? { ...detailScreenForItem(item), season: String(seasonNumber) }
+    : detailScreenForItem(item);
+}
+
 type FlatResult = Partial<Record<"provider_key" | "provider_id" | "provider_name" | "external_url" | "poster_url" | "backdrop_url", string>>
   & { year?: number | null };
 

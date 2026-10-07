@@ -17,9 +17,11 @@ from apps.media.models import (
 )
 from apps.media.release_dates import release_day, upcoming_release_q
 from apps.media.structures import get_or_refresh_structure
-from apps.media.tracking_contract import classification_payload, season_scope_map, tracking_scope_payload
+from apps.media.tracking_contract import (
+    activity_change, activity_record, classification_payload, season_scope_map, stored_item_summary, tracking_scope_payload,
+)
 from apps.media.tracking import activity_value, first_int
-from apps.providers.normalization import PROGRESS_UNITS, canonical_total, clean_localized_title, normalize_metadata
+from apps.providers.normalization import PROGRESS_UNITS, canonical_total, normalize_metadata
 from apps.providers.classification import classification_out, classify
 from apps.providers.contributors import is_creative
 from apps.providers.identity import supports_details
@@ -188,11 +190,7 @@ def item_payload(entry: TrackingEntry, artwork=_ARTWORK_UNSET, *, refreshed: boo
         "id": media.id,
         "slug": media.slug,
         "media_type": media.media_type,
-        "title": (
-            clean_localized_title(media.title, media.original_title)
-            if media.primary_provider == "tmdb"
-            else media.title
-        ),
+        "title": media.title,
         "original_title": media.original_title or None,
         "release_year": media.release_year,
         "source": {
@@ -323,16 +321,7 @@ def library_record_payload(
     """A row of the library list: the record, without notes, and its work."""
     media = entry.media
     metadata = source_metadata if source_metadata is not None else media_summary(media)
-    summary = item_summary(
-        provider=media.primary_provider,
-        provider_id=media.primary_provider_id,
-        url=media.external_url,
-        title=clean_localized_title(media.title, media.original_title) if media.primary_provider == "tmdb" else media.title,
-        original_title=media.original_title or None,
-        media_type=media.media_type,
-        release_year=media.release_year,
-        poster_url=_resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0],
-    )
+    summary = stored_item_summary(media, _resolved_artwork(entry, metadata, _entry_artwork(entry, artwork))[0])
     return {
         **tracking_record_payload(entry, seasons, notes=False),
         "item": {
@@ -381,14 +370,8 @@ def release_event_payload(event: ReleaseEvent, entry: TrackingEntry, artwork=_AR
     poster_url, _, _ = _resolved_artwork(entry, media_summary(media), artwork)
     return {
         "id": event.id,
-        "entry_id": entry.id,
-        "media_id": media.id,
-        "slug": media.slug,
-        "title": media.title,
-        "media_type": media.media_type,
-        "status": entry.status,
-        "poster_url": poster_url,
-        "source": event.source,
+        "item": {**stored_item_summary(media, poster_url), "id": media.id, "slug": media.slug},
+        "provider": event.source,
         "kind": event.kind,
         "season_number": event.season_number,
         "episode_number": event.episode_number,
@@ -430,11 +413,9 @@ def _deduplicate_release_events(events: list[ReleaseEvent]) -> list[ReleaseEvent
 def tracking_event_payload(event: TrackingEvent) -> dict[str, Any]:
     return {
         "id": event.id,
-        "entry_id": event.entry_id,
-        "media_id": event.entry.media_id,
-        "playthrough": event.entry.playthrough,
         "kind": event.kind,
-        "payload": event.payload,
+        "record": activity_record(event.entry),
+        "change": activity_change(event.kind, event.payload),
         "occurred_at": event.occurred_at,
     }
 

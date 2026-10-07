@@ -8,11 +8,12 @@ from django.test import SimpleTestCase, TestCase
 from plot.test_client import CatalogClient as Client
 
 from apps.media.image_sources import IMAGE_PROXY_PREFIX, public_image_payload
-from apps.media.serializers import catalog_result_payload
+from apps.media.serializers import catalog_result_payload, release_event_payload
 from apps.media.structures import STRUCTURE_SHAPE, get_or_refresh_structure, structure_revision
+from apps.media.tracking import record_created_event
 from apps.providers.types import ProviderSearchResult
 
-from .models import MediaItem, MediaList, MediaListItem, MediaStructureSnapshot, TrackingEntry
+from .models import MediaItem, MediaList, MediaListItem, MediaStructureSnapshot, ReleaseEvent, TrackingEntry
 
 SUMMARY_KEYS = {"title", "original_title", "media_type", "release_year", "source", "images"}
 FLAT_KEYS = {"provider_key", "provider_name", "provider_id", "external_url", "poster_url", "backdrop_url", "year", "media_id"}
@@ -147,3 +148,38 @@ class LibraryRecordShapeTests(TestCase):
         self.assertTrue(SUMMARY_KEYS <= row["item"].keys())
         self.assertEqual((row["item"]["id"], row["item"]["slug"]), (media.id, "recorded"))
         self.assertEqual(row["item"]["source"], {"provider": "tmdb", "id": "3", "url": "https://www.themoviedb.org/movie/3"})
+
+
+class ResponseTitleTests(TestCase):
+    def test_every_response_names_a_stored_tmdb_work_by_the_same_title(self):
+        user = get_user_model().objects.create_user(username="title-user", password="test-password")
+        client = Client()
+        client.force_login(user)
+        # A TMDB title arriving with the original title it repeats is stored clean, so responses read it as is.
+        series = MediaItem.objects.create(
+            media_type="movie", title="밤의 항구 - Night Harbor", original_title="Night Harbor", slug="night-harbor",
+            primary_provider="tmdb", primary_provider_id="70",
+        )
+        listed = MediaItem.objects.create(
+            media_type="movie", title="새벽 정류장 - Dawn Stop", original_title="Dawn Stop", slug="dawn-stop",
+            primary_provider="tmdb", primary_provider_id="71",
+        )
+        entry = TrackingEntry.objects.create(user=user, media=series, status="in_progress")
+        record_created_event(entry)
+        media_list = MediaList.objects.create(user=user, title="함께 볼 작품")
+        MediaListItem.objects.create(media_list=media_list, media=series, position=0)
+        MediaListItem.objects.create(media_list=media_list, media=listed, position=1)
+        event = ReleaseEvent.objects.create(
+            media=series, source="tmdb", source_event_id="night-harbor-1", episode_number=1, airs_at="2026-10-09T13:00:00Z",
+        )
+
+        titles = {
+            "library": client.get("/api/media/library").json()[0]["item"]["title"],
+            "work": client.get(f"/api/media/items/{series.id}").json()["title"],
+            "timeline": client.get("/api/media/timeline").json()["items"][0]["title"],
+            "calendar": release_event_payload(event, entry)["item"]["title"],
+        }
+        self.assertEqual(set(titles.values()), {"밤의 항구"}, titles)
+        # A list names its library works and its catalog-only works alike.
+        items = client.get(f"/api/media/lists/{media_list.id}").json()["items"]
+        self.assertEqual([item["title"] for item in items], ["밤의 항구", "새벽 정류장"])

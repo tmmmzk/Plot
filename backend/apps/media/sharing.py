@@ -2,8 +2,6 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
-from apps.providers.normalization import clean_localized_title
-
 from .image_sources import ImageCacheError, ImageSourceError
 from .image_storage import _get_custom_artwork, _get_persistent_image
 from .image_views import _not_found, _serve_image
@@ -54,11 +52,7 @@ def shared_list_detail(request, token):
         entry = entry_by_media.get(media.id)
         items.append(
             {
-                "title": (
-                    clean_localized_title(media.title, media.original_title)
-                    if media.primary_provider == "tmdb"
-                    else media.title
-                ),
+                "title": media.title,
                 "media_type": media.media_type,
                 "release_year": media.release_year,
                 # The work summary's names, without its source: the shared page opens no works.

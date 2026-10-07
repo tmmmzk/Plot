@@ -1,39 +1,14 @@
 """Publication facts describe a work and its selected edition, never a tracking record."""
 
-import re
-from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .types import PartialDate, ReleaseCode, ReleaseStatus
+
 
 class PublicationValue(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-
-
-class PublicationDate(PublicationValue):
-    value: str = Field(min_length=1, max_length=512)
-    precision: Literal["year", "month", "day", "text"]
-    basis: Literal["reported", "scheduled", "legacy"] = "reported"
-
-    @model_validator(mode="after")
-    def valid_calendar(self):
-        patterns = {"year": r"\d{4}", "month": r"\d{4}-\d{2}", "day": r"\d{4}-\d{2}-\d{2}"}
-        if self.precision != "text":
-            if not re.fullmatch(patterns[self.precision], self.value):
-                raise ValueError("Invalid publication date precision")
-            date.fromisoformat(self.value + {"year": "-01-01", "month": "-01", "day": ""}[self.precision])
-        return self
-
-
-ReleaseCode = Literal["ongoing", "finished", "upcoming", "cancelled", "hiatus"]
-
-
-class ReleaseStatus(PublicationValue):
-    """Where a work's release stands. The provider's own wording is kept; a wording no code covers has a
-    null code. Shared by screen works and serialized publications."""
-    code: ReleaseCode | None
-    source_text: str = Field(min_length=1, max_length=80)
 
 
 class PublicationQuantity(PublicationValue):
@@ -46,7 +21,7 @@ class PublicationEdition(PublicationValue):
     id: str | None = None
     title: str | None = None
     subtitle: str | None = None
-    published_at: PublicationDate | None = None
+    published_at: PartialDate | None = None
     languages: list[str] = Field(default_factory=list)
     isbns: list[str] = Field(default_factory=list)
     publishers: list[str] = Field(default_factory=list)
@@ -74,8 +49,8 @@ class PublicationEdition(PublicationValue):
 
 class Publication(PublicationValue):
     work_id: str | None = None
-    first_published_at: PublicationDate | None = None
-    last_published_at: PublicationDate | None = None
+    first_published_at: PartialDate | None = None
+    last_published_at: PartialDate | None = None
     chapters: PublicationQuantity | None = None
     volumes: PublicationQuantity | None = None
     estimated_pages: PublicationQuantity | None = None

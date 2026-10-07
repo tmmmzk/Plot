@@ -4,7 +4,7 @@ import logging
 
 import httpx
 
-from .config import NotificationConfigurationError, build_apprise_url, validate_channel_config
+from .config import NotificationConfigurationError, build_apprise_url, channel_config
 from .models import NotificationChannel
 
 logger = logging.getLogger(__name__)
@@ -18,12 +18,9 @@ def send_notification(
     image_url: str = "",
 ) -> tuple[bool, str]:
     try:
-        if channel.provider == NotificationChannel.Provider.DISCORD:
-            return send_discord_webhook(channel, title=title, body=body, image_url=image_url)
-        if channel.provider == NotificationChannel.Provider.SLACK:
-            return send_slack_webhook(channel, title=title, body=body, image_url=image_url)
-        if channel.provider == NotificationChannel.Provider.NTFY:
-            return send_ntfy_notification(channel, title=title, body=body, image_url=image_url)
+        direct_sender = DIRECT_SENDERS.get(channel.provider)
+        if direct_sender:
+            return direct_sender(channel, title=title, body=body, image_url=image_url)
         target_url = build_apprise_url(channel)
         return send_apprise_url(target_url, title=title, body=body)
     except NotificationConfigurationError as exc:
@@ -40,7 +37,7 @@ def send_discord_webhook(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     embed = {
         "title": title[:256],
         "description": body[:4_096],
@@ -70,7 +67,7 @@ def send_slack_webhook(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     section = {
         "type": "section",
         "text": {"type": "mrkdwn", "text": _slack_markdown(body)[:3_000]},
@@ -104,7 +101,7 @@ def send_ntfy_notification(
     body: str,
     image_url: str = "",
 ) -> tuple[bool, str]:
-    config, _label = validate_channel_config(channel.provider, channel.get_config())
+    config = channel_config(channel)
     payload = {
         "topic": config["topic"],
         "title": title,
@@ -118,6 +115,14 @@ def send_ntfy_notification(
     if 200 <= response.status_code < 300:
         return True, ""
     return False, "ntfy가 알림 전송을 거부했습니다"
+
+
+# The providers in config.DIRECT_PROVIDERS, each with its own sender.
+DIRECT_SENDERS = {
+    NotificationChannel.Provider.DISCORD: send_discord_webhook,
+    NotificationChannel.Provider.SLACK: send_slack_webhook,
+    NotificationChannel.Provider.NTFY: send_ntfy_notification,
+}
 
 
 def send_apprise_url(target_url: str, *, title: str, body: str) -> tuple[bool, str]:

@@ -261,6 +261,39 @@ class TitlePersistenceTests(TestCase):
         self.assertEqual((entry.progress, entry.total, entry.notes), (20, 300, "Keep notes"))
         self.assertFalse(TrackingEvent.objects.exists())
 
+    def test_a_tmdb_title_is_stored_without_the_original_title_it_repeats(self):
+        movie = MediaItem.objects.create(
+            media_type="movie", title="'밤의 항구' - Night Harbor", original_title="Night Harbor", primary_provider="tmdb", primary_provider_id="72",
+        )
+        self.assertEqual((movie.title, MediaItem.objects.get(pk=movie.pk).title), ("밤의 항구", "밤의 항구"))
+        # The original title can come later, as a refresh fills it in; saving it cleans the title too.
+        later = MediaItem.objects.create(media_type="movie", title="새벽 정류장 - Dawn Stop", primary_provider="tmdb", primary_provider_id="73")
+        self.assertEqual(later.title, "새벽 정류장 - Dawn Stop")
+        later.original_title = "Dawn Stop"
+        later.save(update_fields=["original_title"])
+        self.assertEqual(MediaItem.objects.get(pk=later.pk).title, "새벽 정류장")
+        # Other providers keep their titles as they are.
+        other = MediaItem.objects.create(media_type="anime", title="'Quoted' - Kept", original_title="Kept", primary_provider="anilist", primary_provider_id="74")
+        self.assertEqual(other.title, "'Quoted' - Kept")
+
+    def test_a_stored_tmdb_title_is_not_cleaned_again_on_later_saves(self):
+        # Cleaning takes off one repeated original title or one pair of quotes, so a title keeps whatever
+        # it still has after that, however often the work is saved.
+        movie = MediaItem.objects.create(media_type="movie", title="항구 - Harbor - Harbor", original_title="Harbor", primary_provider="tmdb", primary_provider_id="75")
+        quoted = MediaItem.objects.create(media_type="movie", title="\"'정류장'\"", original_title="Stop", primary_provider="tmdb", primary_provider_id="76")
+        self.assertEqual((movie.title, quoted.title), ("항구 - Harbor", "'정류장'"))
+        for media in (movie, quoted, MediaItem.objects.get(pk=movie.pk), MediaItem.objects.get(pk=quoted.pk)):
+            media.save()
+            media.save(update_fields=["title", "original_title"])
+        movie.refresh_from_db()
+        movie.save()
+        self.assertEqual(MediaItem.objects.get(pk=movie.pk).title, "항구 - Harbor")
+        self.assertEqual(MediaItem.objects.get(pk=quoted.pk).title, "'정류장'")
+        # A title the provider gives again is new input and is cleaned once.
+        movie.title = "부두 - Harbor"
+        movie.save()
+        self.assertEqual(MediaItem.objects.get(pk=movie.pk).title, "부두")
+
 
 class TitlesMigrationTests(TransactionTestCase):
     def test_startup_migrates_title_evidence_and_rollback_restores_previous_titles(self):
@@ -297,6 +330,31 @@ class TitlesMigrationTests(TransactionTestCase):
                 restored = OldMedia.objects.get(pk=old.pk)
                 self.assertEqual(restored.original_title, old.original_title)
                 self.assertEqual(restored.updated_at, old.updated_at)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+    def test_startup_cleans_tmdb_titles_stored_before_titles_were_cleaned_on_save(self):
+        previous = ("media", "0049_media_external_url")
+        current = ("media", "0050_clean_stored_tmdb_titles")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        OldMedia = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
+        cases = [
+            (OldMedia.objects.create(title="밤의 항구 - Night Harbor", original_title="Night Harbor", slug="stored-repeat", media_type="movie", primary_provider="tmdb", primary_provider_id="80"), "밤의 항구"),
+            (OldMedia.objects.create(title="'새벽 정류장'", original_title="", slug="stored-quoted", media_type="tv", primary_provider="tmdb", primary_provider_id="81"), "새벽 정류장"),
+            (OldMedia.objects.create(title="항구 - Harbor", original_title="Harbor", slug="stored-clean", media_type="movie", primary_provider="tmdb", primary_provider_id="82"), "항구"),
+            (OldMedia.objects.create(title="부두", original_title="Pier", slug="stored-kept", media_type="movie", primary_provider="tmdb", primary_provider_id="83"), "부두"),
+            (OldMedia.objects.create(title="'Quoted' - Kept", original_title="Kept", slug="stored-other", media_type="anime", primary_provider="anilist", primary_provider_id="84"), "'Quoted' - Kept"),
+        ]
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            CurrentMedia = executor.loader.project_state([current]).apps.get_model("media", "MediaItem")
+            for old, expected in cases:
+                migrated = CurrentMedia.objects.get(pk=old.pk)
+                self.assertEqual((migrated.title, migrated.updated_at), (expected, old.updated_at))
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
