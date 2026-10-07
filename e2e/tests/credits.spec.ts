@@ -11,7 +11,9 @@ test("stored character participation joins all received voices and distinguishes
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("성우: Actor One 외 1명");
   await expect(cards.nth(1)).toContainText("조연");
-  await expect(page.locator(".characterRail .characterMoreItem")).toContainText("2명+");
+  // Short of the whole list no count is shown, since the provider may have any number more.
+  await expect(page.locator(".characterRail .characterMoreItem")).toHaveText("전체 보기");
+  await expect(page.locator(".charactersSection .sectionCount")).toHaveCount(0);
 });
 
 test("the person rail keeps every role and clearly marks series-level counts", async ({ page, api }) => {

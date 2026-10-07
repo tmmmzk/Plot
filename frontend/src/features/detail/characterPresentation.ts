@@ -59,10 +59,10 @@ const departmentLabels: Record<string, string> = {
 export function characterRoleLabel(role: string) { return roleLabels[role] ?? role; }
 export function tmdbDepartmentLabel(department: string) { return departmentLabels[department] ?? department; }
 export function hasCredits(credits: CatalogCredits) { return credits.characters.total + credits.performers.total > 0; }
-// How many the work has. The response carries only the first few. Short of complete coverage the provider
-// may have more: partial says so, and unknown marks credits stored before coverage was recorded.
+// How many the work has, when the server holds the whole list. Short of complete coverage (partial, or
+// unknown for credits stored before coverage was recorded) the provider may have more, so no count is shown.
 export function creditCountLabel(collection: { total: number; coverage: string }) {
-  return `${collection.total}명${collection.coverage !== "complete" ? "+" : ""}`;
+  return collection.coverage === "complete" ? `${collection.total}명` : null;
 }
 export function characterSectionLabels(kind: CreditCard["kind"]) {
   return kind === "character"

@@ -40,10 +40,11 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       const atAniList = work.provider === "anilist";
       const externalUrl = more && atAniList ? anilistCharactersUrl(work) : null;
       const opensList = more && !atAniList;
+      const count = creditCountLabel(collection);
       return <DragScrollRail
         key={kind}
         actions={<>
-          <span className="sectionCount">{creditCountLabel(collection)}</span>
+          {count && <span className="sectionCount">{count}</span>}
           {externalUrl
             ? <ActionLink className="creditListButton" href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
             : opensList && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
@@ -62,7 +63,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
           </a>
           : opensList && <button aria-haspopup="dialog" className="characterItem characterMoreItem" onClick={openList} type="button">
             <strong>전체 보기</strong>
-            <span>{creditCountLabel(collection)}</span>
+            {count && <span>{count}</span>}
           </button>}
       </DragScrollRail>;
     })}
