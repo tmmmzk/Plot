@@ -454,6 +454,22 @@ class CreditPageTests(TestCase):
         self.assertEqual(names, [f"Crew {i}" for i in range(1, 31)])
 
     @patch("apps.providers.search.fetch_anilist_characters")
+    def test_characters_without_an_id_are_never_joined_by_name(self, fetch):
+        cache.clear()
+        nameless = lambda: {"role": "BACKGROUND", "node": {"name": {"full": "Harbor Guard"}}, "voiceActors": []}
+        first_page = orbit_characters(1, 24, True)
+        first_page["edges"].append(nameless())
+        media = self.library_work("anilist", "808", "anime", {"characters": first_page})
+        url = f"/api/media/items/{media.pk}/credits/characters"
+        # The next page repeats Crew 24 by its ID and has another, different guard of the same name.
+        fetch.return_value = {"pageInfo": {"hasNextPage": False}, "edges": orbit_characters(24, 2, False)["edges"] + [nameless()]}
+        first = self.page(url)
+        second = self.page(url, cursor=first["next"])
+        self.assertEqual([item["character"]["name"] for item in second["items"]], ["Crew 25", "Harbor Guard"])
+        names = [item["character"]["name"] for page in (first, second) for item in page["items"]]
+        self.assertEqual((names.count("Harbor Guard"), names.count("Crew 24")), (2, 1))
+
+    @patch("apps.providers.search.fetch_anilist_characters")
     def test_invalid_foreign_and_expired_cursors_never_fetch(self, fetch):
         cache.clear()
         media = self.library_work("anilist", "806", "anime", {"characters": orbit_characters(1, 25, True)})

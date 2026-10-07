@@ -79,12 +79,15 @@ def _anilist_page(
                 before_fetch()
                 raw = providers_search.fetch_provider_characters(provider_key, provider_id, media_type, expected_page)
                 value = provider_credits(provider_key, media_type, {"characters": raw})
-                seen = {ref_key(item["character"]["ref"]) or item["character"]["name"] for item in groups}
+                # Only an ID tells a character read twice; one without an ID is kept, since two characters
+                # can share a name.
+                seen = {ref_key(item["character"]["ref"]) for item in groups if item["character"]["ref"]}
                 read = []
                 for item in credit_groups(value)[0]:
-                    identity = ref_key(item["character"]["ref"]) or item["character"]["name"]
-                    if identity not in seen:
-                        seen.add(identity)
+                    identity = ref_key(item["character"]["ref"])
+                    if identity is None or identity not in seen:
+                        if identity is not None:
+                            seen.add(identity)
                         read.append(item)
                 state = {**state, "items": state["items"] + read,
                          "next_page": expected_page + 1 if raw["pageInfo"]["hasNextPage"] else None}
