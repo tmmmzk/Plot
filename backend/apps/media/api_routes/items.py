@@ -10,6 +10,7 @@ import apps.providers.search as providers_search
 from apps.media import metadata
 from apps.media.api_schemas import ItemChangeOut, ItemStructuresOut, MediaItemOut, MediaStructureOut
 from apps.media.artwork_service import ensure_entry_artwork_point_color
+from apps.media.character_collection import request_collection
 from apps.media.contract import catalog_auth
 from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
 from apps.media.credits import stored_credits
@@ -106,10 +107,12 @@ def media_item_structure(request, media_id: int, group: str = ""):
 
 def item_credit_page(user, media_id: int, collection: CreditCollection, cursor: str, query: str) -> dict:
     media = item_entry(user, media_id).media
+    # The worker reads the rest of a partial AniList list; this request answers from what is stored.
+    collecting = request_collection(media)
     try:
         return credit_page(
             media.primary_provider, media.primary_provider_id, media.media_type,
-            stored_credits(media.metadata or {}), collection, cursor=cursor, query=query,
+            stored_credits(media.metadata or {}), collection, cursor=cursor, query=query, collecting=collecting,
         )
     except CreditPageError as exc:
         raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc

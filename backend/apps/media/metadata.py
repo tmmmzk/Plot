@@ -8,6 +8,7 @@ import httpx
 from django.db import transaction
 from django.utils import timezone
 
+from apps.media.character_collection import queue_after_refresh
 from apps.media.contributors import ingest_contributors
 from apps.media.details import backdrop_source, ingest_details, released_year, unowned_normalized
 from apps.media.credits import ingest_credits
@@ -125,6 +126,8 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         poster_url = candidate if candidate.startswith(("http://", "https://")) else ""
 
     update_fields = ["metadata", "updated_at"]
+    if credits_valid:
+        update_fields.extend(queue_after_refresh(media, metadata))
     if poster_url:
         if poster_url != media.poster_url:
             media.poster_point_color = ""

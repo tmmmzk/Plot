@@ -39,7 +39,7 @@ class WorkerTests(SimpleTestCase):
     def test_media_summaries_are_resynced_a_little_each_pass_until_they_finish(self, close_connections):
         self.assertEqual(
             [task.name for task in build_tasks()],
-            ["release schedules", "release notifications", "media details", "media summaries"],
+            ["release schedules", "release notifications", "media details", "anilist characters", "media summaries"],
         )
         batches = Mock(side_effect=[(2, 200), RuntimeError("connection lost"), (1, 350), (0, None)])
         # Each reading moves six seconds, so one batch fits in the ten-second budget of a pass.

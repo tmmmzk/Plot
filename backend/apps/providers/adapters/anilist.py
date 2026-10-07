@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from apps.providers.titles import original_title
@@ -7,6 +8,7 @@ from apps.providers.titles import original_title
 from apps.providers.types import (
     ProviderSearchError,
     ProviderSearchResult,
+    ProviderThrottledError,
     ProviderUnavailableError,
 )
 
@@ -301,3 +303,52 @@ def fetch_anilist_detail(provider: ProviderConfig, provider_id: str, media_type:
         payload = anilist_payload(response, "AniList 상세 정보를 불러오지 못했습니다")
     return payload.get("data", {}).get("Media") or {}
 
+
+def _retry_at(response: Any) -> float:
+    """When AniList allows the next request after a 429; a minute when it does not say."""
+    now = time.time()
+    try:
+        return max(float(response.headers["X-RateLimit-Reset"]), now)
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        return now + max(float(response.headers["Retry-After"]), 0)
+    except (KeyError, TypeError, ValueError):
+        return now + 60
+
+
+def fetch_anilist_character_pages(
+    provider: ProviderConfig, provider_id: str, media_type: str, first_page: int, count: int,
+) -> list[dict[str, Any]]:
+    """`count` pages of a work's characters from `first_page`, in one request.
+
+    AniList counts a request, not the pages in it. A page after the last comes back empty. Any error or
+    missing page fails the whole request, so a caller never mistakes a broken answer for the end.
+    """
+    anilist_type = {"anime": "ANIME", "manga": "MANGA"}.get(media_type)
+    anilist_id = int(provider_id)
+    if not anilist_type or first_page < 1 or count < 1:
+        raise ValueError("Invalid character pages")
+    pages = range(first_page, first_page + count)
+    aliases = "".join(
+        f"\n        p{page}: characters(sort: [ROLE, RELEVANCE], page: {page}, perPage: $perPage) {{{CHARACTER_FIELDS}}}"
+        for page in pages
+    )
+    graph_query = "query ($id: Int, $type: MediaType, $perPage: Int) {\n      Media(id: $id, type: $type) {" + aliases + "\n      }\n    }"
+    with http_client.client(provider) as http:
+        response = http.post(
+            "https://graphql.anilist.co",
+            json={"query": graph_query, "variables": {"id": anilist_id, "type": anilist_type, "perPage": ANILIST_CHARACTERS_PER_PAGE}},
+        )
+        if response.status_code == 429:
+            raise ProviderThrottledError("AniList asked to wait", _retry_at(response))
+        payload = anilist_payload(response, "AniList 캐릭터 목록을 불러오지 못했습니다")
+    media = (payload.get("data") or {}).get("Media")
+    result = []
+    for page in pages:
+        value = media.get(f"p{page}") if isinstance(media, dict) else None
+        info = value.get("pageInfo") if isinstance(value, dict) else None
+        if not isinstance(info, dict) or type(info.get("hasNextPage")) is not bool or not isinstance(value.get("edges"), list):
+            raise ProviderUnavailableError("AniList returned an incomplete character page")
+        result.append(value)
+    return result

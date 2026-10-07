@@ -46,9 +46,10 @@ def _read_offset(cursor: str, context: str) -> int:
     return offset
 
 
-def _list_state(source: dict) -> str:
-    """Whether the list is whole. `collecting` is for a list the server is still reading from the provider."""
-    return "complete" if source.get("coverage") == "complete" else "limited"
+def _list_state(source: dict, collecting: bool) -> str:
+    if source.get("coverage") == "complete":
+        return "complete"
+    return "collecting" if collecting else "limited"
 
 
 def credit_page(
@@ -60,10 +61,11 @@ def credit_page(
     *,
     cursor: str = "",
     query: str = "",
+    collecting: bool = False,
 ) -> dict[str, Any]:
     """A page of at most 50 groups from the credits the server holds. Clients return `next` unchanged and
     keep the same query; a 400 means the list changed or the cursor is not one, and the list is read
-    again from its start."""
+    again from its start. `collecting` says the server is still reading the rest from the provider."""
     characters, performers = credit_groups(stored)
     groups = characters if collection == "characters" else performers
     source = (stored or {}).get("character_participations" if collection == "characters" else "performances") or {}
@@ -77,4 +79,4 @@ def credit_page(
     items = groups[offset:offset + PAGE_SIZE]
     end = offset + len(items)
     next_cursor = signing.Signer(salt=CURSOR_SALT).sign_object([context, end]) if end < len(groups) else None
-    return {"items": public_image_payload(items), "next": next_cursor, "state": _list_state(source)}
+    return {"items": public_image_payload(items), "next": next_cursor, "state": _list_state(source, collecting)}

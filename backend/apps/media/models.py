@@ -105,6 +105,12 @@ class MediaItem(models.Model):
     page_count = models.PositiveIntegerField(null=True, blank=True)
     # When the worker should fetch the provider details again (null: never).
     detail_refresh_due_at = models.DateTimeField(null=True, blank=True)
+    # Someone opened the whole character list while the provider had more than is stored. The worker then
+    # reads the rest, and reads it again whenever a refresh puts back only the first page.
+    characters_requested_at = models.DateTimeField(null=True, blank=True)
+    # When the worker should read the rest of the characters (null: nothing to read).
+    characters_collect_due_at = models.DateTimeField(null=True, blank=True)
+    characters_collect_failures = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -115,6 +121,7 @@ class MediaItem(models.Model):
             models.Index(fields=["media_type", "title"]),
             models.Index(fields=["primary_provider", "primary_provider_id"]),
             models.Index(fields=["detail_refresh_due_at"], name="media_detail_refresh_due_idx"),
+            models.Index(fields=["characters_collect_due_at"], name="media_characters_due_idx"),
         ]
         constraints = [
             models.UniqueConstraint(

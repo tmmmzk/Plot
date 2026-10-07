@@ -449,8 +449,8 @@ class CreditPageTests(TestCase):
         partial = self.library_work("anilist", "800", "anime", {"characters": orbit_characters(1, 25, True)})
         whole = self.library_work("anilist", "801", "anime", {"characters": orbit_characters(1, 30, False)})
         first = self.page(f"/api/media/items/{partial.pk}/credits/characters")
-        # The provider has more, but a list request never asks it; the server says it holds only part.
-        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "limited"))
+        # The provider has more, but a list request never asks it; the worker reads the rest.
+        self.assertEqual((len(first["items"]), first["next"], first["state"]), (25, None, "collecting"))
         self.assertEqual(first["items"][0]["performances"][0]["performer"]["name"], "Voice 1")
         found = self.page(f"/api/media/items/{partial.pk}/credits/characters", query="Crew 2")
         self.assertEqual([item["character"]["name"] for item in found["items"]], ["Crew 2"] + [f"Crew {i}" for i in range(20, 26)])

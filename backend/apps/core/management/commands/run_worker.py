@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 from django.utils import timezone
 
+from apps.media.character_collection import collect_due_characters
 from apps.media.metadata import refresh_due_media_details
 from apps.media.releases import refresh_stale_release_schedules
 from apps.media.summary_sync import sync_media_summary_batch
@@ -22,6 +23,8 @@ DETAIL_REFRESH_BATCH = 5
 # group starts, so a long refresh leaves room for the notification task after it.
 SCHEDULE_REFRESH_BATCH = 20
 SCHEDULE_REFRESH_SECONDS = 120
+# Works whose AniList characters are read per pass, each in a few requests a few seconds apart.
+CHARACTER_COLLECTION_BATCH = 3
 # Seconds of summary batches per pass after a start; the next batch waits for the next pass.
 SUMMARY_RESYNC_SECONDS = 10
 # A task that prints nothing still gets a line when it takes this long.
@@ -67,6 +70,25 @@ def refresh_media_details() -> str:
     return f"refreshed_media={refreshed}" if refreshed else ""
 
 
+class CharacterCollection:
+    """Reads the rest of the AniList characters someone asked for, and waits as long as AniList asks."""
+
+    def __init__(self, clock: Callable[[], float] = time.time):
+        self.clock = clock
+        self.throttled_until = 0.0
+
+    def __call__(self) -> str:
+        if self.clock() < self.throttled_until:
+            return ""
+        result = collect_due_characters(CHARACTER_COLLECTION_BATCH)
+        if result.throttled_until is not None:
+            self.throttled_until = result.throttled_until
+        if not (result.collected or result.failed or result.deferred or result.throttled_until):
+            return ""
+        line = f"collected={result.collected} failed={result.failed} deferred={result.deferred}"
+        return line + (" throttled" if result.throttled_until else "")
+
+
 class SummaryResync:
     """Brings stored summaries up to the code that just started, a few batches per pass.
 
@@ -101,6 +123,7 @@ def build_tasks(summary_budget: float = SUMMARY_RESYNC_SECONDS) -> tuple[WorkerT
         WorkerTask("release schedules", refresh_release_schedules),
         WorkerTask("release notifications", send_release_notifications),
         WorkerTask("media details", refresh_media_details),
+        WorkerTask("anilist characters", CharacterCollection()),
         # After the other work of each pass, so it cannot hold up a notification check.
         WorkerTask("media summaries", summaries, finished=lambda: summaries.finished),
     )
