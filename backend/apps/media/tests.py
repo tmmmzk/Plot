@@ -1451,7 +1451,7 @@ class MediaApiTests(TestCase):
         response = self.client.get(f"/api/media/items/{media.id}")
 
         self.assertEqual(response.status_code, 200)
-        credits = response.json()["catalog"]["credits"]["performances"]["items"]
+        credits = response.json()["catalog"]["credits"]["characters"]["items"][0]["performances"]
         self.assertEqual([credit["performer"]["name"] for credit in credits], ["Actor One", "Actor Two"])
         self.assertEqual(credits[0]["performer"]["native_name"], "声優一")
         self.assertEqual(credits[0]["performer"]["external_url"], "https://anilist.co/staff/20")
