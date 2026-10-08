@@ -8,11 +8,11 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from pydantic import ValidationError
 
 from apps.media.details import (
-    backdrop_source, details_payload, downgrade_details, downgrade_game_status, ingest_details, migrate_details, stored_details,
+    backdrop_source, details_payload, ingest_details, migrate_details, stored_details,
 )
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
-from apps.media.publication import downgrade_publication, migrate_publication, migrate_publication_structure
+from apps.media.publication import migrate_publication, migrate_publication_structure
 from apps.media.serializers import public_catalog
 from apps.providers.cache_policy import release_state
 from apps.providers.details import response_details
@@ -84,14 +84,12 @@ class RemainingFieldConversionTests(SimpleTestCase):
 
         self.assertEqual(status("Early Access"), {"code": "ongoing", "source_text": "Early Access"})
         self.assertEqual(status("Delisted"), {"code": None, "source_text": "Delisted"})
-        # Version 2 kept the wording alone: it reads as the same code, and a rollback returns the wording.
+        # Version 2 kept the wording alone; it reads as the same code.
         game = {"received": ["status"], "platforms": [], "version_title": None, "time_to_beat": None, "game_type": None, "status": "Released", "released_at": None}
         stored = {"contract_versions": {"screen": 2, "game": 2, "overview": 1}, "catalog": {"screen": None, "game": game, "overview": None}}
-        upgraded, _ = migrate_details("igdb", "game", stored)
+        upgraded = migrate_details("igdb", "game", stored)
         self.assertEqual(upgraded["contract_versions"]["game"], 3)
         self.assertEqual(upgraded["catalog"]["game"]["status"], {"code": "finished", "source_text": "Released"})
-        restored = downgrade_game_status(upgraded)
-        self.assertEqual((restored["contract_versions"]["game"], restored["catalog"]["game"]["status"]), (2, "Released"))
 
     def test_responses_give_the_facts_without_what_the_server_keeps_for_itself(self):
         tmdb = response_details("tmdb", "tv", {"genres": [{"name": "Action & Adventure"}, {"name": "드라마"}], "backdrop_path": "/b.jpg", "status": "Ended"})
@@ -141,7 +139,6 @@ class RemainingFieldConversionTests(SimpleTestCase):
         self.assertEqual([item["original_title"] for item in converted["related"]], ["ヴァイオレット・エヴァーガーデン 外伝", None, "확인된 원제"])
         self.assertFalse(any("subtitle" in item for item in converted["related"]))
         self.assertEqual(migration.convert(converted), converted)
-        self.assertEqual(migration.restore(converted)["related"][0]["subtitle"], "ヴァイオレット・エヴァーガーデン 外伝")
         # IGDB's was the edition's name.
         igdb = migration.convert({**anilist, "provider": "igdb", "related": [{**work, "source": {"id": "4", "url": ""}, "subtitle": "Gold Edition", "original_title": None}]})
         self.assertEqual((igdb["related"][0]["version_title"], igdb["related"][0]["original_title"]), ("Gold Edition", None))
@@ -153,8 +150,6 @@ class RemainingFieldConversionTests(SimpleTestCase):
         books = {"kind": "editions", "provider": "open-library", "selected_group": "", "groups": [], "items": [edition, {**edition, "subtitle": "Press"}], "related": []}
         converted = migration.convert(books)
         self.assertEqual([(item["publishers"], item["pages"]) for item in converted["items"]], [(["Press", "Other Press"], 240), (["Press"], None)])
-        self.assertEqual(migration.restore(converted)["items"], books["items"])
-        self.assertEqual(migration.restore(tv)["items"][0]["subtitle"], "S01E02")
 
     def test_publication_backfill_leaves_editions_already_in_the_response_shape(self):
         current = {"kind": "editions", "items": [{"id": "/books/OL2M", "released_at": None, "publishers": [], "pages": None}]}
@@ -202,18 +197,13 @@ class RemainingFieldStorageTests(TestCase):
             "raw": {"status": "FINISHED", "episodes": 13},
             "normalized": {"description": "옛 소개", "season": "FALL", "season_year": 2019},
         }
-        upgraded, status = migrate_details("anilist", "anime", stored)
+        upgraded = migrate_details("anilist", "anime", stored)
         screen, overview = upgraded["catalog"]["screen"], upgraded["catalog"]["overview"]
-        self.assertEqual(status, "preserved")
         self.assertEqual((screen["runtime"]["minutes"], screen["episode_count"], screen["status"]["code"]), (24, 13, "finished"))
         self.assertEqual((screen["broadcast_season"], overview["description"]), ({"quarter": "FALL", "year": 2019}, "옛 소개"))
         self.assertEqual(upgraded["contract_versions"], {"screen": 2, "game": 3, "overview": 1})
         self.assertNotIn("description", upgraded["normalized"])
-        self.assertEqual(migrate_details("anilist", "anime", upgraded), (upgraded, "current"))
-        rolled_back = downgrade_details("anilist", "anime", upgraded)
-        self.assertEqual(rolled_back["contract_versions"], {"screen": 1, "game": 1})
-        self.assertEqual(set(rolled_back["catalog"]["screen"]), {"received", "runtime", "original_language"})
-        self.assertEqual((rolled_back["normalized"]["description"], rolled_back["normalized"]["episode_count"]), ("옛 소개", 13))
+        self.assertEqual(migrate_details("anilist", "anime", upgraded), upgraded)
 
     def test_manga_serialization_moves_to_the_publication(self):
         stored = {
@@ -221,15 +211,10 @@ class RemainingFieldStorageTests(TestCase):
             "catalog": {"publication": {"chapters": {"value": 120, "unit": "chapter", "basis": "reported"}}},
             "raw": {"status": "RELEASING", "format": "MANGA"},
         }
-        _, upgraded, status = migrate_publication("anilist", "manga", "9", None, stored)
+        _, upgraded = migrate_publication("anilist", "manga", "9", None, stored)
         publication = upgraded["catalog"]["publication"]
-        self.assertEqual(status, "converted")
         self.assertEqual((publication["status"], publication["work_format"]), ({"code": "ongoing", "source_text": "RELEASING"}, "MANGA"))
         self.assertEqual(normalized_metadata("anilist", "manga", upgraded)["media_status"], "RELEASING")
-        restored = downgrade_publication(upgraded)
-        self.assertEqual(restored["contract_versions"]["publication"], 1)
-        self.assertNotIn("status", restored["catalog"]["publication"])
-        self.assertEqual(restored["normalized"], {"media_status": "RELEASING", "media_format": "MANGA"})
 
     def test_an_unreadable_tmdb_status_leaves_the_end_date_alone(self):
         ended = ingest_details({}, "tmdb", "tv", {"status": "Ended", "last_air_date": "2013-09-29"})
@@ -243,7 +228,7 @@ class RemainingFieldStorageTests(TestCase):
             stored_details(stored)
 
     def test_old_korean_anilist_genres_return_to_anilist_names(self):
-        migrated, _ = migrate_details("anilist", "anime", {"normalized": {"genres": ["드라마", "직접 붙인 장르"]}})
+        migrated = migrate_details("anilist", "anime", {"normalized": {"genres": ["드라마", "직접 붙인 장르"]}})
         self.assertEqual(migrated["catalog"]["overview"]["genres"], ["Drama", "직접 붙인 장르"])
         self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["Drama", "직접 붙인 장르"])
         self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", migrated)[1] if kind == "genre"}, {"드라마", "직접 붙인 장르"})
@@ -253,7 +238,7 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual(details_payload("tmdb", "tv", old)["overview"]["received"], [])
         self.assertEqual(normalized_metadata("tmdb", "tv", old)["description"], "")
         self.assertEqual(backdrop_source("tmdb", "tv", old), "")
-        converted, _ = migrate_details("tmdb", "tv", old)
+        converted = migrate_details("tmdb", "tv", old)
         self.assertEqual(normalized_metadata("tmdb", "tv", converted)["description"], "옛 소개")
         self.assertEqual(backdrop_source("tmdb", "tv", converted), "https://images.example.com/old.jpg")
         stored = ingest_details({}, "tmdb", "tv", {"backdrop_path": "/spring.jpg"})
@@ -261,18 +246,16 @@ class RemainingFieldStorageTests(TestCase):
 
     def test_old_manga_status_becomes_the_publication_status(self):
         stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "FINISHED"}}
-        _, upgraded, status = migrate_publication("anilist", "manga", "9", None, stored)
-        self.assertEqual((status, upgraded["catalog"]["publication"]["status"]["code"]), ("preserved", "finished"))
+        _, upgraded = migrate_publication("anilist", "manga", "9", None, stored)
+        self.assertEqual(upgraded["catalog"]["publication"]["status"]["code"], "finished")
 
     def test_manga_status_survives_the_screen_and_game_conversion_running_first(self):
         # 0044 and save() convert these facts before the publication, so they must not drop its old fields.
         stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "HIATUS", "media_format": "MANGA"}}
-        metadata, _ = migrate_details("anilist", "manga", stored)
-        _, upgraded, _ = migrate_publication("anilist", "manga", "9", None, metadata)
+        metadata = migrate_details("anilist", "manga", stored)
+        _, upgraded = migrate_publication("anilist", "manga", "9", None, metadata)
         self.assertEqual(upgraded["catalog"]["publication"]["status"]["code"], "hiatus")
         self.assertEqual(upgraded["catalog"]["publication"]["work_format"], "MANGA")
-        # Rolling back a publication made only to hold them gives the null back.
-        self.assertIsNone(downgrade_publication(upgraded)["catalog"]["publication"])
 
     def test_an_out_of_range_igdb_date_is_skipped_not_fatal(self):
         game = response_details("igdb", "game", {"first_release_date": 10**20, "game_type": {"type": "Main Game"}})["game"]
@@ -285,11 +268,11 @@ class RemainingFieldStorageTests(TestCase):
             "catalog": {"screen": None, "game": {"received": ["platforms", "version_title"], "platforms": ["PC", "PlayStation 5"], "version_title": "Definitive", "time_to_beat": None}},
             "raw": {"platforms": [{"name": "PC"}], "version_title": None, "game_type": {"type": "Main Game"}},
         }
-        game = migrate_details("igdb", "game", stored)[0]["catalog"]["game"]
+        game = migrate_details("igdb", "game", stored)["catalog"]["game"]
         self.assertEqual((game["platforms"], game["version_title"], game["game_type"]), (["PC", "PlayStation 5"], "Definitive", "Main Game"))
         # A field the earlier version had not received stays so, even when raw has it.
         emptied = {**stored, "catalog": {"screen": None, "game": {"received": ["platforms"], "platforms": [], "version_title": None, "time_to_beat": None}}}
-        game = migrate_details("igdb", "game", {**emptied, "raw": {"platforms": [{"name": "PC"}], "version_title": "Old"}})[0]["catalog"]["game"]
+        game = migrate_details("igdb", "game", {**emptied, "raw": {"platforms": [{"name": "PC"}], "version_title": "Old"}})["catalog"]["game"]
         self.assertEqual((game["platforms"], game["version_title"], game["received"]), ([], None, ["platforms"]))
 
     def test_a_response_without_a_description_or_with_bad_genres_keeps_them(self):
@@ -324,7 +307,7 @@ class RemainingFieldMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
 
-    def test_display_lines_move_only_for_version_one_titles(self):
+    def test_display_lines_go_only_for_version_one_titles(self):
         MediaItem = self.migrate("0046_structure_values").get_model("media", "MediaItem")
         moved = MediaItem.objects.create(title="책", slug="title-v1", media_type="book", primary_provider="yes24", primary_provider_id="1",
                                          metadata={"contract_versions": {"titles": 1}, "display_subtitle": "한강 저"})
@@ -332,13 +315,11 @@ class RemainingFieldMigrationTests(TransactionTestCase):
                                              metadata={"display_subtitle": "原題", "raw": {"title": {"native": "原題"}}})
         MediaItem = self.migrate("0047_drop_subtitles").get_model("media", "MediaItem")
         moved, untouched = MediaItem.objects.get(pk=moved.pk), MediaItem.objects.get(pk=untouched.pk)
-        self.assertEqual((moved.metadata["contract_versions"]["titles"], moved.metadata["legacy"]), (2, {"display_subtitle": "한강 저"}))
+        self.assertEqual(moved.metadata, {"contract_versions": {"titles": 2}})
         # Its original title column is set when its details are fetched next, so the migration leaves it.
         self.assertEqual((untouched.metadata, untouched.original_title), ({"display_subtitle": "原題", "raw": {"title": {"native": "原題"}}}, ""))
-        MediaItem = self.migrate("0046_structure_values").get_model("media", "MediaItem")
-        self.assertEqual(MediaItem.objects.get(pk=moved.pk).metadata, {"contract_versions": {"titles": 1}, "display_subtitle": "한강 저"})
 
-    def test_stored_works_move_to_the_facts_and_back(self):
+    def test_stored_works_move_to_the_facts(self):
         MediaItem = self.migrate("0043_relation_codes").get_model("media", "MediaItem")
         raw = {"status": "Returning Series", "first_air_date": "2022-02-17", "last_air_date": "2025-03-20", "vote_average": 0, "overview": "다시 돌아오는 이야기"}
         series = MediaItem.objects.create(
@@ -355,8 +336,3 @@ class RemainingFieldMigrationTests(TransactionTestCase):
         self.assertEqual((moved.media_status, moved.release_status, moved.release_date), ("Returning Series", "ongoing", "2022-02-17"))
         self.assertNotIn("end_date", moved.metadata["normalized"])
 
-        MediaItem = self.migrate("0043_relation_codes").get_model("media", "MediaItem")
-        back = MediaItem.objects.get(pk=series.pk)
-        self.assertEqual(back.metadata["contract_versions"], {"screen": 1, "game": 1, "publication": 1})
-        self.assertNotIn("overview", back.metadata["catalog"])
-        self.assertEqual((back.metadata["normalized"]["media_status"], back.metadata["normalized"]["description"]), ("Returning Series", "다시 돌아오는 이야기"))

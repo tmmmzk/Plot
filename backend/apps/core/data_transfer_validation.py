@@ -233,15 +233,16 @@ def validate_backup_document(payload: Any) -> BackupDocument:
         metadata = _mapping(item.get("metadata", {}), "작품 부가 정보")
         original_title = _string(item.get("original_title"), "원제", maximum=255)
         try:
-            metadata, _ = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
-            metadata, _ = migrate_contributors(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
-            metadata, _ = migrate_details(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
-            original_title, metadata, _ = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
-            release_year, metadata, _ = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
+            metadata = migrate_credits(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            metadata = migrate_contributors(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            metadata = migrate_details(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), metadata)
+            original_title, metadata = migrate_titles(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), original_title, metadata)
+            release_year, metadata = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
         except (ValueError, ValidationError) as exc:
             raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
-        # An older backup's flat fields are facts now; nothing reads them after the conversions above.
-        metadata = {key: value for key, value in metadata.items() if key != "normalized"}
+        # An older backup's flat fields are facts now, and its rollback copies have no reader; nothing reads
+        # either after the conversions above.
+        metadata = {key: value for key, value in metadata.items() if key not in {"normalized", "legacy"}}
         converted_media.append({**item, "original_title": original_title, "release_year": release_year, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()

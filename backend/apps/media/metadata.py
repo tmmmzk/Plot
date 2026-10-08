@@ -56,7 +56,7 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
     _lock_media_revision(media.pk, media.updated_at)
     previous_total = provider_total(media)
     previous_backdrop_url = backdrop_source(media.primary_provider, media.media_type, media.metadata or {})
-    original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
+    original_title, metadata = migrate_titles(media.primary_provider, media.media_type, media.original_title, media.metadata or {})
     original_title, metadata = ingest_titles(media.primary_provider, media.media_type, original_title, metadata, detail)
     metadata, credits_valid = ingest_credits(metadata, media.primary_provider, media.media_type, detail)
     metadata = ingest_contributors(metadata, media.primary_provider, media.media_type, detail)

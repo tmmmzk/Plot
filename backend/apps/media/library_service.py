@@ -124,11 +124,11 @@ def upsert_media_from_add_payload(payload: MediaSeed, *, trusted_detail: dict | 
     # a work or edition date, and subsequent adds cannot reseed a cleared year.
     next_release_year = media.release_year
     existing_metadata = media.metadata or {}
-    next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
+    next_original_title, existing_metadata = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     if not created:
         # A stored work saved before the contracts takes its old fields as facts.
-        existing_metadata, _ = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
-        existing_metadata, _ = migrate_details(payload.provider_key, payload.media_type, existing_metadata)
+        existing_metadata = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
+        existing_metadata = migrate_details(payload.provider_key, payload.media_type, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
     effective_raw = raw if created or not existing_raw else existing_raw
     next_metadata = {

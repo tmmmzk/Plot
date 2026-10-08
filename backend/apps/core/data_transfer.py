@@ -71,11 +71,11 @@ def export_user_data(user) -> dict[str, Any]:
     media_payload = []
     for media_id in sorted(media_items):
         media = media_items[media_id]
-        metadata, _ = migrate_credits(media.primary_provider, media.media_type, media.metadata or {})
-        metadata, _ = migrate_contributors(media.primary_provider, media.media_type, metadata)
-        metadata, _ = migrate_details(media.primary_provider, media.media_type, metadata)
-        original_title, metadata, _ = migrate_titles(media.primary_provider, media.media_type, media.original_title, metadata)
-        release_year, metadata, _ = migrate_publication(media.primary_provider, media.media_type, media.primary_provider_id, media.release_year, metadata)
+        metadata = migrate_credits(media.primary_provider, media.media_type, media.metadata or {})
+        metadata = migrate_contributors(media.primary_provider, media.media_type, metadata)
+        metadata = migrate_details(media.primary_provider, media.media_type, metadata)
+        original_title, metadata = migrate_titles(media.primary_provider, media.media_type, media.original_title, metadata)
+        release_year, metadata = migrate_publication(media.primary_provider, media.media_type, media.primary_provider_id, media.release_year, metadata)
         media_payload.append(
             {
                 "ref": media_refs[media_id],

@@ -335,7 +335,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
         saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
         for source in [raw, {}]:
-            metadata, _ = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
+            metadata = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
             self.assertEqual(creator_names({"catalog": {"contributors": contributors_payload("national-library-korea", "book", metadata)}}), ["Tatsuki Fujimoto"])
         self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
         self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
@@ -415,7 +415,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         from apps.media.contributors import contributors_payload, migrate_contributors
 
         def migrated(raw):
-            metadata, _ = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
+            metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
             return contributors_payload("yes24", "book", metadata)
 
         people = migrated({})["people"]

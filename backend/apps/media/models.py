@@ -172,7 +172,7 @@ class MediaItem(models.Model):
         if not details_current(self.metadata or {}):
             # Every write leaves the overview, screen and game facts at their current version, so reads
             # never interpret raw again (seeded or older stored metadata included).
-            self.metadata, _ = migrate_details(self.primary_provider, self.media_type, self.metadata or {})
+            self.metadata = migrate_details(self.primary_provider, self.media_type, self.metadata or {})
             if update_fields is not None:
                 kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "metadata"]))
                 update_fields = kwargs["update_fields"]
