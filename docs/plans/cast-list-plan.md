@@ -1,6 +1,6 @@
 # 출연진 목록 정리 계획
 
-작성일: 2026-10-07. 기준 커밋: develop `170058a`(v0.17.0 뒤). 상태: 1단계 A(PR #116)·B(PR #117)·2단계(PR #118) 병합, 1단계 B 걷어내기 구현 끝(`refactor/remove-anilist-credit-reads`), 3단계(인물 상세 연결) 남음. AniList 뒷부분을 앱에서 받는 대신 [전체 보기를 AniList 링크로 바꾸고](#anilist-전체-보기) 1단계 B의 서버 쪽을 걷어냈다. 첫 구현(PR #115)은 머지하지 않고 닫았다([기록](#pr-115-기록)).
+작성일: 2026-10-07. 기준 커밋: develop `170058a`(v0.17.0 뒤). 상태: 1단계 A(PR #116)·B(PR #117)·2단계(PR #118)·1단계 B 걷어내기(PR #119) 병합, 전체 보기 창의 상세 모양과 제목 정리(PR #120) 병합, 3단계(인물 상세 연결) 남음. AniList 뒷부분을 앱에서 받는 대신 [전체 보기를 AniList 링크로 바꾸고](#anilist-전체-보기) 1단계 B의 서버 쪽을 걷어냈다. 첫 구현(PR #115)은 머지하지 않고 닫았다([기록](#pr-115-기록)).
 
 작품 상세의 캐릭터·출연진 목록을 TMDB와 AniList 함께 정리하고, 이어서 인물 상세 연결까지 한다. 저장 계약(`catalog.credits`의 `character_participations`·`performances`)과 백업 형식은 바꾸지 않는다. 응답 모양만 계약 표식을 올려 바꾼다.
 
@@ -124,7 +124,7 @@
 - `character_collection.py`와 `tests_character_collection.py`, 저장된 목록 주소에서 AniList를 받으러 가는 경로(`items.py`). 저장된 목록 주소는 다시 저장된 것만 읽는다.
 - AniList 어댑터의 묶음 요청(`fetch_anilist_character_pages`)과 429·403 대기 계산, 이것만 쓰던 `ProviderThrottledError`.
 - 목록 상태 `collecting`. `state`는 `complete`·`limited`만 남는다. OpenAPI 스냅샷·생성 타입·API 안내([api/README.md](../../frontend/src/api/README.md))를 함께 고쳤다. `collecting`은 릴리즈된 적이 없어 계약 표식(`credits-2`)은 그대로다.
-- `MediaItem.characters_retry_at`·`characters_read_failures`. `0052`는 개발 DB에 적용돼 있어 지우지 않고 필드를 빼는 `0053`을 새로 뒀다(운영은 아직 `0044`라 둘 다 함께 적용된다).
+- `MediaItem.characters_retry_at`·`characters_read_failures`. `0052`는 개발 DB에 적용돼 있어 지우지 않고 필드를 빼는 `0053`을 새로 뒀다.
 - 제공처 공용 클라이언트의 User-Agent(`Plot/1.0`)는 남겼다. 모든 제공처 요청에 쓰이고, 파이썬 기본값은 AniList 앞단에서 403을 받는다.
 - 확인: 백엔드 669개(받기 테스트 파일 몫만큼 줄었다), `makemigrations --check`·`export_catalog_contract --check`, 프론트 202개·생성 타입 검사.
 
@@ -173,5 +173,5 @@
 ## 별도로 남은 일
 
 - `TransactionTestCase`가 마이그레이션이 만든 제공처 설정을 지워 `--keepdb`·병렬 실행에서 캘린더 테스트가 깨지는 문제([todo](../todo.md)).
-- 계약 표식이 서버·화면·E2E 세 곳에 따로 있는 문제.
+- 계약 표식이 서버·화면·E2E·문서·테스트 7곳에 따로 있는 문제([todo](../todo.md#버려진-코드와-계약-표식)).
 - 제공처 원본과 출연 정보가 DB에 이중으로 저장되는 크기 문제.
