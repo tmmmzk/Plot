@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.media.contributors import ingest_contributors
-from apps.media.details import backdrop_source, ingest_details, released_year, unowned_normalized
+from apps.media.details import backdrop_source, ingest_details, released_year
 from apps.media.credits import ingest_credits
 from apps.media.media_summary import detail_refresh_due_at, normalized_metadata
 from apps.media.models import MediaItem, TrackingEntry
@@ -19,7 +19,7 @@ from apps.providers.publication import PUBLICATION_TYPES
 from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.providers import search as provider_search
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import first_int, normalize_metadata
+from apps.providers.normalization import first_int
 from apps.providers.types import ProviderSearchError
 
 logger = logging.getLogger(__name__)
@@ -86,8 +86,6 @@ def update_media_from_detail(media: MediaItem, detail: dict[str, Any]) -> None:
         metadata.pop("detail_refresh_failed_at", None)
         metadata.pop("detail_refresh_failures", None)
     metadata["external_url"] = metadata.get("external_url") or detail.get("siteUrl") or detail.get("url") or ""
-    normalized = normalize_metadata(media.primary_provider, media.media_type, merged_raw, include_credits=False, include_publication=False)
-    metadata["normalized"] = unowned_normalized(media.primary_provider, media.media_type, normalized)
 
     poster_url = ""
     title = ""

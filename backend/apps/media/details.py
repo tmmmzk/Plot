@@ -11,7 +11,6 @@ from apps.providers.details import (
     merge_details, public_details,
 )
 from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, SCORE_SCALES, first_float, first_int, language_code, string_list
-from apps.media.publication import publication_owned_fields
 from apps.providers.publication import publication_date, release_status
 
 DOMAINS = ("screen", "game", "overview")
@@ -40,13 +39,6 @@ def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
     if supported["overview"]:
         fields += ("description", "backdrop_url", "genres", "average_score", "score_scale", "source")
     return tuple(dict.fromkeys(fields))
-
-
-def unowned_normalized(provider: str, media_type: str, normalized: dict) -> dict:
-    """Old normalized fields minus the ones these and the publication contracts own, for writers that
-    still keep the rest."""
-    owned = {*_owned_fields(provider, media_type), *publication_owned_fields(provider, media_type)}
-    return {key: value for key, value in normalized.items() if key not in owned}
 
 
 def released_year(metadata: dict) -> int | None:
@@ -112,26 +104,33 @@ def ingest_details(metadata: dict, provider: str, media_type: str, detail: dict)
 
 
 def details_payload(provider: str, media_type: str, metadata: dict) -> dict:
-    """Stored facts for contracted domains; a work without a contract (legacy jikan, naver, manual
-    entries) shows its old normalized fields as legacy facts."""
+    """Stored facts. A domain the provider has no contract for (legacy jikan, naver, manual entries) holds
+    the facts its old fields were turned into, as they were stored."""
     supported = details_supported(provider, media_type)
-    payload = public_details(provider, media_type, stored_details(metadata))
-    if supported["overview"]:
-        # A provider with these contracts; a domain its work type lacks is simply None.
-        return payload
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
-    return {domain: payload[domain] if supported[domain] else legacy[domain] for domain in DOMAINS}
+    stored = stored_details(metadata)
+    payload = public_details(provider, media_type, stored)
+    return {domain: payload[domain] if supported[domain] else stored[domain] for domain in DOMAINS}
 
 
 def backdrop_source(provider: str, media_type: str, metadata: dict) -> str:
     """The provider backdrop the flat field shows, without building the rest of the response."""
     overview = details_payload(provider, media_type, metadata)["overview"]
-    if overview is not None and "backdrop_url" in overview["received"]:
-        return overview["backdrop_url"] or ""
+    return (overview["backdrop_url"] or "") if overview is not None and "backdrop_url" in overview["received"] else ""
+
+
+def adopt_legacy_details(provider: str, media_type: str, metadata: dict) -> dict:
+    """A current work whose domain has no contract and holds nothing yet takes its old normalized fields as
+    facts, as a first conversion now does, so nothing needs to read normalized afterwards. Without old
+    fields the domain still holds an empty fact, as the detail showed before."""
+    stored = stored_details(metadata)
+    supported = details_supported(provider, media_type)
+    if all(supported.values()):
+        return metadata
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    return str(normalized.get("backdrop_url") or "")
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
+    adopted = {domain: legacy[domain] for domain in DOMAINS if not supported[domain] and stored[domain] is None and legacy[domain] is not None}
+    return set_details(metadata, {**stored, **adopted}) if adopted else metadata
 
 
 def _legacy_date(value) -> dict | None:
@@ -230,8 +229,7 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
     """
     validate_contract_versions(metadata)
     if details_current(metadata):
-        stored_details(metadata)
-        return metadata, "current"
+        return adopt_legacy_details(provider, media_type, metadata), "current"
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
@@ -243,7 +241,8 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
     for domain in DOMAINS:
         patch = patches[domain]
         if patch is None:
-            value[domain] = None
+            # No contract: the old fields, if any, are the facts.
+            value[domain] = legacy[domain]
             continue
         kept = stored[domain]
         held = set(catalog[domain]) - {"received"} if kept is not None else set()
