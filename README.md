@@ -188,15 +188,9 @@ docker compose start
 
 백엔드 컨테이너가 시작될 때 데이터베이스 마이그레이션과 정적 파일 수집을 자동으로 수행합니다. `docker compose down -v`는 PostgreSQL 볼륨까지 삭제하므로 데이터를 지우려는 경우가 아니면 사용하지 마세요.
 
-캐릭터·출연(`credits-1`), 원제(`titles-1`), 출판 정보(`publication-1`)는 투두 1–3번을 함께 첫 배포하며 backend 시작 시 데이터 마이그레이션으로 기존 작품을 이행합니다. 원제는 명시적인 제공처 원제 필드에서만 읽고, 기존 저자·플랫폼·판본 부제 등은 표시 부제와 `legacy.original_title`로 보존합니다. 출판 정보는 작품과 선택 판본을 구분한 `catalog.publication`에서 읽습니다. 판매 상태·물리 사양을 작품 상태·판사항과 섞지 않으며, 검색의 페이지 중앙값은 추정값으로만 표시합니다. 구 worker가 이행 중에 옛 형식을 쓰지 않도록 frontend·worker·backend를 멈추고 DB 스냅샷을 남긴 뒤 같은 태그의 세 서비스를 함께 교체합니다. 이행 결과는 `python manage.py backfill_credits --dry-run`, `python manage.py backfill_titles --dry-run`, `python manage.py backfill_publication --dry-run`이 모두 `current`인지로 확인합니다. 일반 업데이트 명령 전에 [점검·이행·복구 절차](docs/plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 확인하세요.
+API 입력·응답이 바뀌는 릴리스는 frontend·worker·backend를 같은 버전으로 함께 교체하며, 열어 둔 화면은 새로고침 안내에 따라 다시 불러오면 됩니다. 데이터 이행이 있는 릴리스는 업데이트 전에 [데이터를 백업](#데이터-백업과-복원)하세요.
 
-사용자 기록·분류 계약(`tracking-1`)은 새 데이터 마이그레이션 없이 기존 기록을 사용합니다. 현재 회차는 `playthrough`, 자동·지정·최종 분류는 `classification`, TV 기록의 시즌 범위는 `tracking_scope`로 제공합니다. 옛 `repeats`는 DB·이력·백업에 보존합니다. API 입력·응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체하고, 기존에 열어 둔 화면은 계약 불일치 안내에 따라 새로고침합니다. [기록·분류 구현 계획](docs/plans/tracking-classification-implementation-plan.md)에서 보존 규칙과 검증 결과를 확인할 수 있습니다.
-
-사람·회사 역할(`contributors-1`)과 영상·게임 상세(`screen-1`, `game-1`)는 backend 시작 시 `0041`·`0042` 데이터 마이그레이션으로 기존 작품을 외부 조회 없이 이행합니다. 이 마이그레이션은 해당 도메인이 만드는 요약 컬럼(runtime·language)과 필터 값(creator·studio·publisher·platform·language)만 바꾸고 기록과 작품 수정 시각은 보존합니다. API 입력·응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다. 이행 결과는 `python manage.py backfill_contributors --dry-run`, `python manage.py backfill_screen_game --dry-run`이 모두 `current`인지로 확인합니다. [사람·회사 역할과 영상·게임 상세 계획](docs/plans/contributors-details-implementation-plan.md)에서 규칙과 검증 결과를 확인할 수 있습니다.
-
-연관 작품 관계 코드(`relations-1`)는 backend 시작 시 `0043` 데이터 마이그레이션이 저장된 작품 구성의 관계 문구를 코드로 바꿉니다. ISBN 없이 추가된 Kakao·국립중앙도서관 도서는 제공처 상세 조회가 ISBN만 받으므로 더 이상 자동 갱신·새로고침하지 않으며, worker가 시작할 때 다시 계산하는 요약 정보에서 갱신 예정 시각도 사라집니다. API 응답이 함께 바뀌므로 frontend와 backend를 같은 버전으로 교체합니다.
-
-작품 설명·장르·평점·원작과 영상·게임의 형식·상태·방영 분기·화수·날짜, 만화 연재 상태는 backend 시작 시 `0044` 데이터 마이그레이션이 저장된 원본에서 `catalog.overview`·`screen`·`game`·`publication`으로 옮기고 요약 컬럼·필터 값을 다시 계산합니다. 외부 조회는 하지 않으며 기록과 작품 수정 시각은 보존합니다. 이행 결과는 `python manage.py backfill_screen_game --dry-run`, `python manage.py backfill_publication --dry-run`이 모두 `current`인지로 확인합니다.
+ISBN 없이 추가된 Kakao·국립중앙도서관 도서는 제공처 상세 조회가 ISBN만 받으므로 자동 갱신·새로고침하지 않습니다.
 
 PostgreSQL은 16 계열, Redis는 7.4 계열 태그를 사용하므로 `docker compose pull`시 각 계열의 최신 이미지를 받습니다. 서비스·볼륨·환경 변수 구성이 바뀐 릴리스에서만 먼저 `git pull --ff-only`로 Compose 파일을 갱신합니다. PostgreSQL·Redis의 상위 버전 계열 업그레이드는 백업 후 수동으로 진행합니다.
 

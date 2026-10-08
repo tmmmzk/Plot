@@ -2,7 +2,7 @@
 
 갱신일: 2026-10-03. 상태: PR #82·#83으로 구현·검증하고 v0.12.0으로 릴리즈한 계약.
 
-현재 저장·API·화면·백업의 출판 규칙을 정리한다. [구현·검증 기록](../plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록)은 상위 계획에 합쳤다. 사람·회사 역할과 영상·게임 상세는 [5번 계획](../plans/contributors-details-implementation-plan.md)을 따른다.
+현재 저장·API·화면·백업의 출판 규칙을 정리한다. 구현·검증 기록은 PR #82·#83에 있다.
 
 ## 계약 범위
 
@@ -80,8 +80,6 @@
 기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 명령은 목록 캐시를 별도로 검사한다. `0046_structure_values`부터 저장 구조는 판본·회차 날짜를 날짜 객체 `released_at` 하나로 둔다.
 
 이행 시 canonical publication에서 요약·언어 facet을 재계산한다. 저장된 판본과 slug/ID·사용자 기록·메모·날짜·이력은 보존한다. 반복 이행은 저장값이 바뀌지 않아야 한다. 역방향 마이그레이션에서는 옛 필드·연도·요약을 복원한다.
-
-운영 이행·복구는 [공통 절차](../plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 따른다. 구현 당시 격리 검증 결과와 운영 실행 결과는 구분한다.
 
 ## 화면 표시
 

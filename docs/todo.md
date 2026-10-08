@@ -27,20 +27,7 @@
 
 ## 작품 필드 정리
 
-[작품 데이터 계약 구현 계획](plans/catalog-contract-implementation-plan.md)의 8개 묶음을 v0.17.0까지 모두 끝냈다. 각 묶음에서 저장·API·화면·백업·기존 데이터 이행과 옛 필드의 우회 해석 제거까지 했다. 결정과 검증은 각 세부 문서에 둔다.
-
-| 번호 | 묶음 | 상태 | 세부 문서 |
-| --- | --- | --- | --- |
-| 1 | 캐릭터·출연 관계 | PR #80, v0.12.0 | [계약·검증](plans/catalog-contract-implementation-plan.md#첫-묶음의-구현-상태) |
-| 2 | 제목·원제·표시 부제 | PR #81, v0.12.0 | [계약·검증](plans/catalog-contract-implementation-plan.md#원제-분리의-구현-상태) |
-| 3 | 출판 정보 | PR #82·#83, v0.12.0 | [현재 계약](reference/catalog-publication.md), [검증 기록](plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록) |
-| 4 | 사용자 기록·회차·분류 | PR #84·#85, v0.13.0 | [계약·검증](plans/tracking-classification-implementation-plan.md) |
-| 5 | 사람·회사 역할과 영상·게임 상세 | PR #86·#87, v0.14.0 | [계약·검증](plans/contributors-details-implementation-plan.md) |
-| 6 | 식별자·작품 관계·조회 가능 여부 | PR #90, v0.15.0 | [구현 상태](plans/catalog-contract-implementation-plan.md#식별자관계조회-가능-여부의-구현-상태) |
-| 7 | 남은 작품 필드와 종류별 응답 | PR #91·#95, v0.15.0 | [계획](plans/remaining-fields-implementation-plan.md) |
-| 8 | 작품·기록 응답 분리와 최종 대조 | 8a–8b-4(PR #97–#102) v0.16.0, 8c·8d(PR #104·#105) v0.17.0 | [계획](plans/item-record-split-implementation-plan.md) |
-
-새로운 정보 수집·제공처 간 자동 매칭·범용 변환 프레임워크는 포함하지 않았다. 미리보기 전용 조회처럼 추가 구조가 필요한 작업은 실제 응답 크기와 사용 경로를 확인한 뒤 결정한다.
+작품 데이터 계약 1–8번(출연·원제·출판·기록과 분류·사람과 회사 역할·영상과 게임 상세·식별자와 관계·남은 필드·작품과 기록 응답 분리)은 v0.12.0–v0.17.0에서 끝냈다(PR #80–#105). 결정과 검증은 각 PR에 있다.
 
 ## 그 밖의 작업
 
