@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from typing import Any
 
@@ -21,6 +22,7 @@ from apps.providers.adapters.open_library import (
 )
 from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb, search_tmdb
 from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
+from apps.providers import http_client
 from apps.providers.cache import (
     SHARED_SEARCH_CACHE_NAMESPACE,
     cache_get,
@@ -47,9 +49,11 @@ from .search_sources import (
 TMDB_POPULAR_CACHE_SECONDS = 3_600
 TMDB_POPULAR_STALE_SECONDS = 604_800
 # Providers are separate services, so a search asks them at once and answers with what arrived by this many
-# seconds. Each request has its own timeout and TMDB retries, so one provider alone could outlast the
-# screen's 30 seconds; a provider still answering is reported and finishes into the cache for the next search.
+# seconds. Each request has its own timeout and TMDB retries, so one provider alone could outlast the screen's
+# 30 seconds. The deadline is passed down to every provider request, so none outlives the answer.
 SEARCH_DEADLINE_SECONDS = 10
+# Lets a call cut off at the deadline report itself before the answer is put together.
+SEARCH_DEADLINE_GRACE_SECONDS = 1
 LATE_PROVIDER_MESSAGE = "응답이 늦어 이번 검색 결과에서 빠졌습니다"
 
 
@@ -87,6 +91,7 @@ def search_enabled_providers(
     # Each provider's place in the answer: page bounds already known, or a search running in the pool.
     asked: list[tuple[ProviderConfig, list[str], list[dict[str, Any]] | Future]] = []
     pool: ThreadPoolExecutor | None = None
+    deadline = time.monotonic() + SEARCH_DEADLINE_SECONDS
     for provider in providers:
         if "search" not in provider.capabilities:
             continue
@@ -121,11 +126,12 @@ def search_enabled_providers(
                 asked.append((provider, categories, bounds))
                 continue
         pool = pool or ThreadPoolExecutor(max_workers=len(providers), thread_name_prefix="provider-search")
-        asked.append((provider, categories, pool.submit(_search_in_thread, provider, query, target_types, cache_namespace, page)))
+        asked.append((provider, categories, pool.submit(_search_in_thread, provider, query, target_types, cache_namespace, page, deadline)))
 
     if pool is not None:
-        wait([future for _, _, future in asked if isinstance(future, Future)], timeout=SEARCH_DEADLINE_SECONDS)
-        # Late searches keep running; their results go to the cache, not to this answer.
+        waiting = [future for _, _, future in asked if isinstance(future, Future)]
+        wait(waiting, timeout=max(deadline - time.monotonic(), 0) + SEARCH_DEADLINE_GRACE_SECONDS)
+        # Requests are cut off at the deadline, so only a response still trickling in can be left running.
         pool.shutdown(wait=False)
 
     for provider, categories, answer in asked:
@@ -168,10 +174,16 @@ def search_enabled_providers(
 
 
 def _search_in_thread(
-    provider: ProviderConfig, query: str, media_types: list[str], cache_namespace: str, page: int,
+    provider: ProviderConfig, query: str, media_types: list[str], cache_namespace: str, page: int, deadline: float,
 ) -> ProviderSearchResults:
     try:
-        return search_provider_cached(provider, query, media_types, cache_namespace=cache_namespace, page=page)
+        with http_client.deadline(deadline):
+            return search_provider_cached(provider, query, media_types, cache_namespace=cache_namespace, page=page)
+    except (ProviderSearchError, httpx.HTTPError) as exc:
+        # Adapters word a timed-out request in their own ways; past the deadline it is simply late.
+        if time.monotonic() >= deadline:
+            raise ProviderSearchError(LATE_PROVIDER_MESSAGE) from exc
+        raise
     finally:
         # A database connection this thread happened to open is its own; the request's stays open.
         connections.close_all()

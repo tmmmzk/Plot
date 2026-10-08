@@ -7,6 +7,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from apps.core.models import get_user_preferences
+import httpx
+
+from apps.providers import http_client
 from apps.providers.search import LATE_PROVIDER_MESSAGE, search_enabled_providers
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
@@ -193,6 +196,7 @@ class SearchSourceTests(TestCase):
         self.assertEqual(problems, [])
 
     @patch("apps.providers.search.SEARCH_DEADLINE_SECONDS", 0.2)
+    @patch("apps.providers.search.SEARCH_DEADLINE_GRACE_SECONDS", 0.1)
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
     def test_a_late_provider_is_reported_and_the_rest_answer_by_the_deadline(self, search, credentials):
@@ -208,5 +212,35 @@ class SearchSourceTests(TestCase):
             self.assertLess(time.monotonic() - started, 1)
         finally:
             released.set()
+        self.assertEqual([item.provider_key for item in results.results], ["yes24"])
+        self.assertEqual([(problem.provider_key, problem.message) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE)])
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_each_provider_call_carries_the_search_deadline(self, search, credentials):
+        deadlines = []
+        def note_deadline(provider, query, media_types, **kwargs):
+            deadlines.append(http_client._deadline.get())
+            return self.answer(provider)
+        search.side_effect = note_deadline
+        started = time.monotonic()
+        search_enabled_providers("test", "manga", search_sources=self.manga_sources())
+        self.assertEqual(len(deadlines), 2)
+        for deadline in deadlines:
+            self.assertAlmostEqual(deadline - started, 10, delta=1)
+        # The deadline belongs to the provider calls, not to the request that asked for them.
+        self.assertIsNone(http_client._deadline.get())
+
+    @patch("apps.providers.search.SEARCH_DEADLINE_SECONDS", 0.1)
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_a_request_cut_off_at_the_deadline_is_reported_as_late(self, search, credentials):
+        def cut_off(provider, query, media_types, **kwargs):
+            if provider.provider_key == "anilist":
+                time.sleep(0.2)
+                raise httpx.ReadTimeout("cut off at the deadline")
+            return self.answer(provider)
+        search.side_effect = cut_off
+        results, problems, _ = search_enabled_providers("test", "manga", search_sources=self.manga_sources())
         self.assertEqual([item.provider_key for item in results.results], ["yes24"])
         self.assertEqual([(problem.provider_key, problem.message) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE)])
