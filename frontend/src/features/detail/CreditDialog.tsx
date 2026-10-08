@@ -43,7 +43,9 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
   if (!opening.list) {
     return <DialogFrame className="characterDetailDialog" onClose={onClose} title={title}>{detail}</DialogFrame>;
   }
-  return <DialogFrame className="creditListDialog" onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
+  // The list keeps a fixed height so searching and reading on do not resize it; a detail is drawn as when
+  // a rail card opens it.
+  return <DialogFrame className={card ? "characterDetailDialog" : "creditListDialog"} onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
     <CreditList
       collection={collectionOf(opening.kind)}
       hidden={!!card}
@@ -56,7 +58,7 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
       preferences={preferences}
       source={source}
     />
-    {card && <FadeScroll className="creditDetailScroll" contentKey={detailQuery.status} frameClassName="creditDetailFrame">{detail}</FadeScroll>}
+    {detail}
   </DialogFrame>;
 }
 
