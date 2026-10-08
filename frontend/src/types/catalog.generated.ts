@@ -996,7 +996,7 @@ export interface components {
              * Basis
              * @enum {string}
              */
-            basis: "reported" | "sample" | "average" | "legacy";
+            basis: "reported" | "sample" | "legacy";
             /** Minutes */
             minutes: number;
             /**

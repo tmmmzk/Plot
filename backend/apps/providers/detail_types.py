@@ -19,8 +19,9 @@ MAX_RUNTIME_MINUTES = 10_000
 class Runtime(DetailValue):
     minutes: int = Field(ge=1, le=MAX_RUNTIME_MINUTES)
     scope: Literal["work", "episode"]
-    # sample: one episode's runtime; average: a season's episodes; legacy: moved from old metadata.
-    basis: Literal["reported", "sample", "average", "legacy"]
+    # reported: the provider's own runtime, or for a season the one all its episodes share; sample: one
+    # episode's runtime; legacy: moved from old metadata.
+    basis: Literal["reported", "sample", "legacy"]
 
 
 class BroadcastSeason(DetailValue):

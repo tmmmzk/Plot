@@ -37,6 +37,13 @@ def empty_structure(provider_key: str, kind: StructureKind = "none") -> dict[str
     }
 
 
+def season_runtime(episodes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The runtime every episode with one shares. Episodes of different lengths have no one runtime, and an
+    episode without one (not aired yet) says nothing against the others."""
+    runtimes = {item["duration_minutes"] for item in episodes if 0 < (item.get("duration_minutes") or 0) <= MAX_RUNTIME_MINUTES}
+    return {"minutes": runtimes.pop(), "scope": "episode", "basis": "reported"} if len(runtimes) == 1 else None
+
+
 def fetch_provider_structure(
     provider_key: str,
     provider_id: str,
@@ -53,8 +60,8 @@ def fetch_provider_structure(
     key = cache_key(
         "provider-structure",
         # v9: dates, statuses, ratings and sources are objects; v10: no display subtitles;
-        # v11: related works are work summaries.
-        "v11",
+        # v11: related works are work summaries; v12: a season's runtime only when its episodes agree.
+        "v12",
         provider.provider_key,
         provider.updated_at.isoformat(),
         provider_id,
@@ -203,7 +210,6 @@ def fetch_tmdb_structure(
             )
 
         episode_dates = sorted(item["released_at"]["value"] for item in items if item["released_at"] and item["released_at"]["precision"] == "day")
-        episode_runtimes = [item["duration_minutes"] for item in items if 0 < (item.get("duration_minutes") or 0) <= MAX_RUNTIME_MINUTES]
         expected_count = _int_or_none(season_detail.get("episode_count")) or len(items)
         today = date.today().isoformat()
         known_released = [value for value in episode_dates if value <= today]
@@ -226,7 +232,7 @@ def fetch_tmdb_structure(
                 ended_at=_date(episode_dates[-1]) if episode_dates and season_status == "finished" else None,
                 status=season_status,
                 rating=_rating(season_detail.get("vote_average")) or item["rating"],
-                runtime={"minutes": round(sum(episode_runtimes) / len(episode_runtimes)), "scope": "episode", "basis": "average"} if episode_runtimes else None,
+                runtime=season_runtime(items),
             )
             break
 
