@@ -12,7 +12,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.core.api_common import require_csrf
-from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.models import ReleaseEvent, TrackingEntry
 
 from .config import NotificationConfigurationError, validate_channel_config
 from .models import NotificationChannel, NotificationRule
@@ -20,7 +20,6 @@ from .sender import send_test_notification
 
 router = Router(tags=["notifications"])
 MAX_NOTIFICATION_CHANNELS = 10
-MAX_NOTIFICATION_RULES = 30
 MAX_EXCLUDED_MEDIA = 500
 TEST_NOTIFICATION_COOLDOWN_SECONDS = 10
 SUPPORTED_MEDIA_TYPES = {"movie", "tv", "anime", "manga", "game", "book"}
@@ -39,13 +38,6 @@ class NotificationChannelCreateIn(Schema):
     config: dict[str, Any]
 
 
-class NotificationChannelPatchIn(Schema):
-    name: str | None = None
-    provider: str | None = None
-    enabled: bool | None = None
-    config: dict[str, Any] | None = None
-
-
 class NotificationChannelOut(Schema):
     id: int
     name: str
@@ -59,22 +51,6 @@ class NotificationChannelOut(Schema):
     last_error: str
     created_at: datetime
     updated_at: datetime
-
-
-class NotificationRuleCreateIn(Schema):
-    name: str
-    channel_id: int
-    enabled: bool = True
-    delivery_mode: str = NotificationRule.DeliveryMode.BEFORE
-    lead_minutes: int = 60
-    include_date_only: bool = True
-    date_only_time: time = time(9, 0)
-    digest_time: time = time(9, 0)
-    digest_days_ahead: int = 0
-    media_types: list[str] = ["movie", "tv", "anime", "manga", "game", "book"]
-    event_kinds: list[str] = ["episode", "release"]
-    tracking_statuses: list[str] = ["planned", "in_progress"]
-    excluded_media_ids: list[int] = []
 
 
 class NotificationRulePatchIn(Schema):
@@ -274,16 +250,6 @@ def user_channel(request, channel_id: int) -> NotificationChannel:
     return channel
 
 
-def user_rule(request, rule_id: int) -> NotificationRule:
-    rule = NotificationRule.objects.select_related("channel").filter(
-        pk=rule_id,
-        channel__user=request.user,
-    ).first()
-    if rule is None:
-        raise HttpError(404, "알림 규칙을 찾을 수 없습니다")
-    return rule
-
-
 def create_default_rule(channel: NotificationChannel) -> NotificationRule:
     return NotificationRule.objects.create(
         channel=channel,
@@ -321,63 +287,6 @@ def create_notification_channel(request, payload: NotificationChannelCreateIn):
         channel.save()
         create_default_rule(channel)
     channel.rule_count = 1
-    return channel_payload(channel)
-
-
-@router.patch("/channels/{channel_id}", response=NotificationChannelOut, auth=django_auth)
-def update_notification_channel(request, channel_id: int, payload: NotificationChannelPatchIn):
-    require_csrf(request)
-    channel = user_channel(request, channel_id)
-    payload_data = payload.dict(exclude_unset=True)
-    update_fields: list[str] = []
-    # Only real changes are stored, so saving the same settings leaves `updated_at` (see delivery) alone.
-    if "name" in payload_data:
-        name = _name(payload_data["name"], label="알림 채널 이름")
-        if name != channel.name:
-            channel.name = name
-            update_fields.append("name")
-    if "enabled" in payload_data:
-        if not isinstance(payload_data["enabled"], bool):
-            raise HttpError(400, "알림 채널 활성화 값이 올바르지 않습니다")
-        if payload_data["enabled"] != channel.enabled:
-            channel.enabled = payload_data["enabled"]
-            update_fields.append("enabled")
-
-    provider = _provider(payload_data.get("provider", channel.provider))
-    config_changed = "config" in payload_data or provider != channel.provider
-    if config_changed:
-        if "config" in payload_data and payload_data["config"] is None:
-            raise HttpError(400, "알림 연결 정보가 올바르지 않습니다")
-        current_config = channel.get_config() if provider == channel.provider else None
-        try:
-            config, destination_label = validate_channel_config(
-                provider,
-                payload_data.get("config") or {},
-                current=current_config,
-            )
-        except NotificationConfigurationError as exc:
-            raise HttpError(400, str(exc)) from exc
-        # The stored config is encrypted afresh on every save, so compare what it decrypts to.
-        config_changed = provider != channel.provider or config != current_config
-    if config_changed:
-        channel.provider = provider
-        channel.destination_label = destination_label
-        channel.set_config(config)
-        channel.last_tested_at = None
-        channel.last_test_success = None
-        channel.last_error = ""
-        update_fields.extend(
-            [
-                "provider",
-                "destination_label",
-                "encrypted_config",
-                "last_tested_at",
-                "last_test_success",
-                "last_error",
-            ]
-        )
-    if update_fields:
-        channel.save(update_fields=[*dict.fromkeys(update_fields), "updated_at"])
     return channel_payload(channel)
 
 
@@ -492,36 +401,3 @@ def _update_rule(rule: NotificationRule, values: dict[str, Any], *, user) -> Non
         rule.save(update_fields=[*changed, "updated_at"])
     if excluded_changed:
         rule.excluded_media.set(excluded_ids)
-
-
-@router.post("/rules", response=NotificationRuleOut, auth=django_auth)
-def create_notification_rule(request, payload: NotificationRuleCreateIn):
-    require_csrf(request)
-    if NotificationRule.objects.filter(channel__user=request.user).count() >= MAX_NOTIFICATION_RULES:
-        raise HttpError(400, f"알림 규칙은 최대 {MAX_NOTIFICATION_RULES}개까지 만들 수 있습니다")
-    values = payload.dict()
-    rule = NotificationRule()
-    update_fields, excluded_ids = _apply_rule_values(rule, values, user=request.user)
-    if not rule.channel_id:
-        raise HttpError(400, "알림 채널을 선택해 주세요")
-    with transaction.atomic():
-        rule.save(force_insert=True)
-        if excluded_ids is not None:
-            rule.excluded_media.set(excluded_ids)
-    return rule_payload(rule)
-
-
-@router.patch("/rules/{rule_id}", response=NotificationRuleOut, auth=django_auth)
-def update_notification_rule(request, rule_id: int, payload: NotificationRulePatchIn):
-    require_csrf(request)
-    rule = user_rule(request, rule_id)
-    with transaction.atomic():
-        _update_rule(rule, payload.dict(exclude_unset=True), user=request.user)
-    return rule_payload(rule)
-
-
-@router.delete("/rules/{rule_id}", response=DeleteOut, auth=django_auth)
-def delete_notification_rule(request, rule_id: int):
-    require_csrf(request)
-    user_rule(request, rule_id).delete()
-    return {"ok": True}
