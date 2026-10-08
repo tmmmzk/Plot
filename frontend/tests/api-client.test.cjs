@@ -1,12 +1,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { loadSource } = require('./load-source.cjs');
+
+const snapshot = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_contract.openapi.json'), 'utf8'));
 
 function loadClient(fetch, cookie = '') {
   return loadSource('src/api/client.ts', {
     AbortController, Error, FormData, Headers, document: { cookie }, fetch,
     window: { clearTimeout, setTimeout }
-  });
+  }, { '../types/catalog.generated': loadSource('src/types/catalog.generated.ts') });
 }
 
 test('API 오류는 구조화된 필드 검증 메시지를 같은 형식으로 전달한다', async () => {
@@ -36,7 +39,8 @@ test('새 계약 표식을 조회와 저장에 보내고 계약 오류를 다른
     });
   }
   assert.equal(requests.length, 2);
-  for (const request of requests) assert.equal(request.headers.get('X-Plot-Catalog-Contract'), 'credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1');
+  // The marker comes from the generated types, which carry the server's contract snapshot version.
+  for (const request of requests) assert.equal(request.headers.get('X-Plot-Catalog-Contract'), snapshot.info.version);
   const conflict = loadClient(async () => new Response(JSON.stringify({ detail: '작품이 변경되었습니다' }), { status: 409 }));
   await assert.rejects(conflict.apiFetch('/api/test'), error => error.code === undefined);
 });

@@ -5,7 +5,6 @@ const React = require('react');
 const { act, create } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 const fixture = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_credits.fixture.json'), 'utf8'));
-const contract = JSON.parse(fs.readFileSync(require.resolve('../../backend/apps/media/catalog_contract.openapi.json'), 'utf8'));
 const presentation = loadSource('src/features/detail/characterPresentation.ts');
 const { creditCards, creditCountLabel, characterCreditPresentation, performanceRoleLines, tmdbDepartmentLabel } = presentation;
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
@@ -25,7 +24,6 @@ test('API fixture의 캐릭터와 성우 참조를 연결하고, 성우 표시 �
   assert.equal(characterCreditPresentation(cards[0]).tertiary, '성우: Actor One 외 1명');
   assert.equal(characterCreditPresentation(cards[0], false).tertiary, '');
   assert.equal(cards[0].performances[0].language, 'ja');
-  assert.equal(contract.info.version, 'credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1');
 });
 
 test('서버가 묶은 사람마다 카드 하나에 모든 배역을 보이고, 인원은 서버가 아는 수로 센다', () => {
