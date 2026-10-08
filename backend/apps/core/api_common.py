@@ -1,5 +1,3 @@
-from typing import Any
-
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -12,34 +10,6 @@ from apps.providers.search_sources import resolved_search_sources
 from .models import UserPreferences
 
 User = get_user_model()
-
-HOME_SECTION_KEYS = {
-    "in_progress", "planned", "recent", "completed", "highly_rated",
-    "movie", "tv", "anime", "manga", "game", "book",
-}
-
-
-def validate_home_sections(value: Any) -> list[dict[str, int | str]]:
-    if not isinstance(value, list) or len(value) > 12:
-        raise HttpError(400, "Invalid home sections")
-    sections: list[dict[str, int | str]] = []
-    seen: set[str] = set()
-    for item in value:
-        if not isinstance(item, dict):
-            raise HttpError(400, "Invalid home section")
-        key = str(item.get("key") or "")
-        if key not in HOME_SECTION_KEYS or key in seen:
-            raise HttpError(400, "Invalid or duplicate home section")
-        try:
-            limit = int(item.get("limit", 12))
-        except (TypeError, ValueError) as exc:
-            raise HttpError(400, "Invalid home section limit") from exc
-        if not 1 <= limit <= 30:
-            raise HttpError(400, "Home section limit must be between 1 and 30")
-        seen.add(key)
-        sections.append({"key": key, "limit": limit})
-    return sections
-
 
 def user_payload(user) -> dict:
     return {

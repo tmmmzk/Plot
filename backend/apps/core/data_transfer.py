@@ -16,6 +16,7 @@ from apps.media.models import (
 )
 
 from .data_transfer_validation import DATA_EXPORT_FORMAT, DATA_EXPORT_VERSION
+from .home_sections import exported_home_sections
 from .models import get_user_preferences
 
 PREFERENCE_FIELDS = (
@@ -23,7 +24,7 @@ PREFERENCE_FIELDS = (
     "locale", "set_finished_on_complete", "set_started_on_progress",
     "complete_all_tv_seasons", "library_grouping", "duplicate_display",
     "library_sort", "related_link_behavior", "show_voice_actor_info",
-    "avatar_data_url", "home_sections",
+    "avatar_data_url",
 )
 
 def _date_value(value) -> str | None:
@@ -168,7 +169,14 @@ def export_user_data(user) -> dict[str, Any]:
         "format": DATA_EXPORT_FORMAT,
         "version": DATA_EXPORT_VERSION,
         "exported_at": timezone.now().isoformat(),
-        "preferences": {field: getattr(preferences, field) for field in PREFERENCE_FIELDS},
+        "preferences": {
+            **{field: getattr(preferences, field) for field in PREFERENCE_FIELDS},
+            # Lists get new IDs when restored, so list sections name them by backup ID.
+            "home_sections": exported_home_sections(
+                preferences.home_sections,
+                {media_list.id: str(media_list.backup_id) for media_list in media_lists},
+            ),
+        },
         "media": media_payload,
         "trackings": tracking_payload,
         "lists": list_payload,

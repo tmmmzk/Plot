@@ -1,8 +1,10 @@
+from django.db import transaction
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.providers.search_sources import validate_search_sources
-from ..api_common import preferences_payload, require_csrf, validate_home_sections
+from ..api_common import preferences_payload, require_csrf
+from ..home_sections import validate_home_sections
 from ..api_schemas import PreferencesOut, PreferencesPatchIn
 from ..models import UserPreferences, get_user_preferences
 from ..profile_images import validate_avatar_data_url
@@ -15,6 +17,7 @@ def preferences(request):
 
 
 @router.patch("/auth/preferences", response=PreferencesOut, auth=django_auth, operation_id="apps_core_api_update_preferences")
+@transaction.atomic
 def update_preferences(request, payload: PreferencesPatchIn):
     require_csrf(request)
     preferences = get_user_preferences(request.user)
@@ -34,7 +37,7 @@ def update_preferences(request, payload: PreferencesPatchIn):
         if field in payload_data and payload_data[field] not in allowed:
             raise HttpError(400, f"Invalid {field}")
     if "home_sections" in payload_data:
-        payload_data["home_sections"] = validate_home_sections(payload_data["home_sections"])
+        payload_data["home_sections"] = validate_home_sections(payload_data["home_sections"], request.user)
     if "search_sources" in payload_data:
         payload_data["search_sources"] = {
             **preferences.search_sources,
