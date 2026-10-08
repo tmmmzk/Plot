@@ -2,7 +2,9 @@
 
 export const accounts = {
   reader: { email: "reader@e2e.test" },
-  other: { email: "other@e2e.test" }
+  other: { email: "other@e2e.test" },
+  /** Tracks nothing; its one list holds a work it does not track. */
+  empty: { email: "empty@e2e.test" }
 } as const;
 
 export type AccountName = keyof typeof accounts;
@@ -31,6 +33,9 @@ export const works = {
   /** Only the other account tracks it, and it is the only manga, so the sidebar counts differ too. */
   othersOnly: "안녕 에리"
 } as const;
+
+/** The empty account's seeded list and the work in it. */
+export const emptyAccountList = { title: "나중에 볼 것", work: works.editable } as const;
 
 export const readerWorks = [
   works.editable, works.series, works.seasons, works.deletable, works.reread, works.reading, works.game,
