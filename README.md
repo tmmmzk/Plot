@@ -276,6 +276,10 @@ git push origin v1.0.0
 
 태그 워크플로는 AMD64·ARM64 이미지를 빌드해 GitHub Container Registry에 멀티 아키텍처 이미지로 게시하고 GitHub Release를 생성합니다. Compose는 기본적으로 `latest`를 사용하며, 특정 릴리스로 고정하려면 `.env`의 `PLOT_IMAGE_TAG`를 `0.5.2`처럼 설정합니다.
 
+## 라이선스
+
+Plot은 [GNU Affero General Public License v3.0](LICENSE)에 따라 배포됩니다.
+
 ## 서드파티 고지
 
 폰트의 저작권·라이선스 고지는 앱의 `설정 > 정보`에서 확인할 수 있습니다.
