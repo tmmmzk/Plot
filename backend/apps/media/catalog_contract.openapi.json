@@ -3435,7 +3435,6 @@
             "enum": [
               "reported",
               "sample",
-              "average",
               "legacy"
             ],
             "title": "Basis",

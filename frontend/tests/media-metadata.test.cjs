@@ -58,10 +58,10 @@ test('people and companies are listed under their own roles', () => {
   assert.equal(movie['원작'], 'Novelist');
   assert.equal(movie['제작사'], 'Studio Films');
   const tv = rowsFor('tmdb', 'tv');
-  assert.equal(tv['크리에이터'], 'Show Creator');
+  assert.equal(tv['기획'], 'Show Creator');
   assert.equal(tv['제작사'], 'Prod Co');
   assert.equal(tv['방송사'], 'Network TV');
-  assert.equal(rowsFor('anilist', 'anime')['애니메이션 제작'], 'MAPPA');
+  assert.equal(rowsFor('anilist', 'anime')['스튜디오'], 'MAPPA');
   const game = rowsFor('igdb', 'game');
   assert.equal(game['개발사'], 'Self Publisher');
   assert.equal(game['배급사'], 'Self Publisher, Publisher Inc');
@@ -82,15 +82,17 @@ test('a creator with an extra role is listed once', () => {
   assert.equal(rows['기타 참여'], '이기획 (기획)');
 });
 
-test('runtime rows name their scope and basis, and screen languages are original languages', () => {
+test('runtime rows name an episode runtime in the value and leave out one sampled episode', () => {
   const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }, preferences));
   const film = rows('movie', { runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
-  assert.equal(film['러닝 타임'], '141분');
-  assert.ok(film['원어']);
-  assert.equal(film['언어'], undefined);
+  assert.equal(film['러닝타임'], '141분');
+  assert.ok(film['언어']);
+  const season = rows('tv', { runtime: { minutes: 24, scope: 'episode', basis: 'reported' }, original_language: null });
+  assert.equal(season['러닝타임'], '회당 24분');
+  assert.equal(season['언어'], undefined);
+  // One episode's runtime may not be the others', so the series shows none.
   const series = rows('tv', { runtime: { minutes: 56, scope: 'episode', basis: 'sample' }, original_language: null });
-  assert.equal(series['회당 러닝 타임'], '56분 (일부 회차 기준)');
-  assert.equal(series['원어'], undefined);
+  assert.equal(series['러닝타임'], undefined);
 });
 
 test('game rows read platforms and version from the game facts', () => {

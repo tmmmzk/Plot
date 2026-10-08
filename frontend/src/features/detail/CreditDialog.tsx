@@ -9,9 +9,9 @@ import { FadeScroll } from "../../components/scroll/FadeScroll";
 import { ActionButton, Notice } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS, MEDIA_GC_TIME_MS } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
-import type { CatalogCredits, CreditCollection, ItemSummary, SearchResult } from "../../types/media";
+import type { CreditCollection, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { characterSectionLabels, creditCountLabel, creditPageCards, type CreditCard } from "./characterPresentation";
+import { characterSectionLabels, creditPageCards, type CreditCard } from "./characterPresentation";
 import { CreditCardItem, CreditCardSkeleton, CreditDetailBody, useCreditDetail } from "./CreditDetail";
 
 /** Where a work's whole list is read from: the stored credits of a library work, or a catalog work's details. */
@@ -26,8 +26,7 @@ const SEARCH_DELAY_MS = 300;
 
 const collectionOf = (kind: CreditCard["kind"]): CreditCollection => kind === "character" ? "characters" : "performers";
 
-export function CreditDialog({ credits, onClose, onOpenRelated, opening, preferences, source }: {
-  credits: CatalogCredits;
+export function CreditDialog({ onClose, onOpenRelated, opening, preferences, source }: {
   onClose: () => void;
   onOpenRelated: (work: ItemSummary) => void;
   opening: CreditDialogOpening;
@@ -37,13 +36,14 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
   const [card, setCard] = useState<CreditCard | null>(opening.list ? null : opening.card);
   const detailQuery = useCreditDetail(card);
   const labels = characterSectionLabels(opening.kind);
-  const preview = opening.kind === "character" ? credits.characters : credits.performers;
-  const title = card ? detailQuery.data?.name || card.entity.name : [labels.heading, creditCountLabel(preview)].filter(Boolean).join(" ");
+  const title = card ? detailQuery.data?.name || card.entity.name : labels.heading;
   const detail = card && <CreditDetailBody card={card} detailQuery={detailQuery} onOpenRelated={onOpenRelated} preferences={preferences} />;
   if (!opening.list) {
     return <DialogFrame className="characterDetailDialog" onClose={onClose} title={title}>{detail}</DialogFrame>;
   }
-  return <DialogFrame className="creditListDialog" onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
+  // The list keeps a fixed height so searching and reading on do not resize it; a detail is drawn as when
+  // a rail card opens it.
+  return <DialogFrame className={card ? "characterDetailDialog" : "creditListDialog"} onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
     <CreditList
       collection={collectionOf(opening.kind)}
       hidden={!!card}
@@ -56,7 +56,7 @@ export function CreditDialog({ credits, onClose, onOpenRelated, opening, prefere
       preferences={preferences}
       source={source}
     />
-    {card && <FadeScroll className="creditDetailScroll" contentKey={detailQuery.status} frameClassName="creditDetailFrame">{detail}</FadeScroll>}
+    {detail}
   </DialogFrame>;
 }
 

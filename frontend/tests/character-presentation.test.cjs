@@ -211,7 +211,7 @@ test('전체 보기에서 카드를 누르면 같은 창이 상세로 바뀌고,
   assert.equal(openers.length, 2);
   await act(async () => openers[0].props.onClick());
   const dialog = () => renderer.root.findByProps({ role: 'dialog' });
-  assert.equal(dialog().props['aria-label'], '출연진 60명');
+  assert.equal(dialog().props['aria-label'], '출연진');
   assert.equal(dialog().props['data-stage'], 'list');
   assert.equal(cardButtons(dialog()).length, 3);
   await act(async () => cardButtons(dialog())[2].props.onClick({ currentTarget: null }));

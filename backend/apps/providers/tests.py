@@ -1465,6 +1465,13 @@ class ProviderAdapterTests(TestCase):
         kakao_result = search_kakao_books(kakao, "Book").results[0]
         self.assertEqual(kakao_result.raw["publisher"], "Press")
 
+    def test_a_season_has_a_runtime_only_when_its_episodes_agree(self):
+        from apps.providers.structure import season_runtime
+        episode = lambda minutes: {"duration_minutes": minutes}
+        self.assertEqual(season_runtime([episode(24), episode(24), episode(None)]), {"minutes": 24, "scope": "episode", "basis": "reported"})
+        self.assertIsNone(season_runtime([episode(48), episode(59)]))
+        self.assertIsNone(season_runtime([episode(None), episode(0)]))
+
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")
     def test_tmdb_structure_returns_seasons_and_real_episodes(self, client, fetch_detail):
@@ -1507,7 +1514,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
         self.assertEqual(selected["rating"], {"value": 8.4, "scale": 10})
-        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
+        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         # One of two episodes has aired.
         self.assertEqual((selected["status"], selected["ended_at"]), ("ongoing", None))
         self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})

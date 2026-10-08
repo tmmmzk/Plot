@@ -67,6 +67,6 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
           </button>}
       </DragScrollRail>;
     })}
-    <DialogPresence>{opening && <CreditDialog credits={credits} onClose={() => setOpening(null)} onOpenRelated={onOpenRelated} opening={opening} preferences={preferences} source={source} />}</DialogPresence>
+    <DialogPresence>{opening && <CreditDialog onClose={() => setOpening(null)} onOpenRelated={onOpenRelated} opening={opening} preferences={preferences} source={source} />}</DialogPresence>
   </section>;
 }

@@ -178,8 +178,7 @@ div.characterItem:hover {
   flex-shrink: 0;
 }
 
-.creditListFrame,
-.creditDetailFrame {
+.creditListFrame {
   flex: 1;
 }
 
