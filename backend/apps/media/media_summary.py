@@ -14,7 +14,7 @@ from apps.media.publication import stored_publication
 from apps.providers.publication import PUBLICATION_TYPES, publication_projection
 from apps.providers.cache_policy import metadata_refresh_ttl, release_state
 from apps.providers.classification import classify
-from apps.providers.contributors import COMPANY_SOURCES, PEOPLE_SOURCES, contributor_names
+from apps.providers.contributors import contributor_names
 from apps.providers.identity import supports_details
 from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, PROGRESS_UNITS, SCORE_SCALES, first_float, first_int, normalize_metadata
 
@@ -92,13 +92,11 @@ GENRE_PROVIDERS = {"anilist", "tmdb", "igdb"}
 def normalized_metadata(provider_key: str, media_type: str, stored: Any) -> dict[str, Any]:
     """The flat fields responses, summaries and filters read, projected from the stored facts.
 
-    Stored raw is not read again here, except for the classification. A field no contract represents
-    (an AniList original language) keeps its old normalized value.
+    Stored raw is not read again here, except for the classification.
     """
     stored = stored if isinstance(stored, dict) else {}
     raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else {}
-    normalized = stored.get("normalized") if isinstance(stored.get("normalized"), dict) else {}
-    result = normalize_metadata(provider_key, media_type, {}, normalized, include_credits=False, include_publication=False)
+    result = normalize_metadata(provider_key, media_type, {}, {}, include_credits=False, include_publication=False)
     result.update(classify(provider_key, media_type, raw))
     publication = stored_publication(stored)
     if media_type in PUBLICATION_TYPES:
@@ -119,8 +117,7 @@ def _date_value(value: dict | None) -> str:
 
 
 def _fact_fields(provider_key: str, media_type: str, details: dict, publication: dict | None) -> dict[str, Any]:
-    """Received facts replace the old fields; a field never received keeps the old normalized value,
-    which conversion empties once it moves the field."""
+    """The flat fields the received facts fill; a field never received stays empty."""
     fields: dict[str, Any] = {}
     screen, game, overview = details["screen"], details["game"], details["overview"]
     if overview is not None:
@@ -244,11 +241,9 @@ def _facets(provider_key: str, media_type: str, metadata: dict[str, Any], stored
     people = (contributors.get("people") or {}).get("items", [])
     companies = (contributors.get("companies") or {}).get("items", [])
     edition = (catalog.get("publication") or {}).get("edition") or {}
+    # A work without a contributor contract (legacy jikan, manual entries) holds the names its old lists
+    # were turned into.
     names = contributor_names(people, companies)
-    if (provider_key, media_type) not in PEOPLE_SOURCES and (provider_key, media_type) not in COMPANY_SOURCES:
-        # No contributor contract (legacy jikan, manual entries): their old name lists stay the source.
-        normalized = stored.get("normalized") if isinstance(stored, dict) and isinstance(stored.get("normalized"), dict) else {}
-        names = {key: _labels(normalized.get(key)) for key in names}
     values = {
         "genre": _genres(provider_key, metadata.get("genres")),
         "studio": names["studios"],

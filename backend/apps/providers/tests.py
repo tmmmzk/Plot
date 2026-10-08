@@ -335,7 +335,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         raw = {"author": "저자: Tatsuki Fujimoto ;역자: 김시내"}
         saved = {"creators": ["저자: Tatsuki Fujimoto ;역자: 김시내"]}
         for source in [raw, {}]:
-            metadata, _ = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
+            metadata = migrate_contributors("national-library-korea", "book", {"raw": source, "normalized": dict(saved)})
             self.assertEqual(creator_names({"catalog": {"contributors": contributors_payload("national-library-korea", "book", metadata)}}), ["Tatsuki Fujimoto"])
         self.assertEqual(raw["author"], "저자: Tatsuki Fujimoto ;역자: 김시내")
         self.assertEqual(saved["creators"], ["저자: Tatsuki Fujimoto ;역자: 김시내"])
@@ -415,7 +415,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         from apps.media.contributors import contributors_payload, migrate_contributors
 
         def migrated(raw):
-            metadata, _ = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
+            metadata = migrate_contributors("yes24", "book", {"raw": raw, "normalized": {"creators": ["후지모토 타츠키 글", "그림"]}})
             return contributors_payload("yes24", "book", metadata)
 
         people = migrated({})["people"]
@@ -963,6 +963,24 @@ class ProviderAdapterTests(TestCase):
         from apps.providers import http_client
         with http_client.client(self.provider("anilist", ["anime"])) as client:
             self.assertEqual(client.headers["User-Agent"], "Plot/1.0")
+
+    def test_provider_requests_get_no_more_time_than_their_deadline_leaves(self):
+        import time
+        from apps.providers import http_client
+        provider = self.provider("anilist", ["anime"])
+        with http_client.client(provider) as client:
+            self.assertEqual(client.event_hooks["request"], [])
+        with http_client.deadline(time.monotonic() + 2), http_client.client(provider) as client:
+            request = client.build_request("GET", "https://graphql.anilist.co")
+            for hook in client.event_hooks["request"]:
+                hook(request)
+            # The provider's 8 seconds give way to the 2 left.
+            self.assertTrue(all(0 < value <= 2 for value in request.extensions["timeout"].values()))
+        with http_client.deadline(time.monotonic() - 1), http_client.client(provider) as client:
+            request = client.build_request("GET", "https://graphql.anilist.co")
+            with self.assertRaises(http_client.DeadlineExceeded):
+                for hook in client.event_hooks["request"]:
+                    hook(request)
 
     @patch("apps.providers.http_client.client")
     def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):

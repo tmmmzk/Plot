@@ -1,25 +1,23 @@
-"""Contributor roles survive ingestion, partial responses, filters, backups and backfill."""
+"""Contributor roles survive ingestion, partial responses, filters, backups and the startup migration."""
 
 import copy
-import io
 import json
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from plot.test_client import media_seed
-from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from apps.core.data_transfer import export_user_data, import_user_data
-from apps.media.contributors import contributors_payload, ingest_contributors, migrate_contributors, restore_contributors, set_contributors
+from apps.media.contributors import contributors_payload, ingest_contributors, migrate_contributors
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import derived_values
 from apps.media.metadata import update_media_from_detail
-from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
+from apps.media.models import MediaItem, TrackingEntry
 from apps.providers.contributors import (
     CREATIVE_ROLES, NATIONAL_LIBRARY_ROLE_CODES, YES24_ROLE_CODES, contributors_patch, merge_contributors, response_contributors,
 )
@@ -110,30 +108,28 @@ class ContributorsContractTests(SimpleTestCase):
 
 class ContributorsMigrationRulesTests(SimpleTestCase):
     def test_legacy_names_move_only_with_a_certain_role_and_give_way_to_real_fields(self):
-        movie, status = migrate_contributors("tmdb", "movie", {"normalized": {"creators": ["Old Director"], "studios": ["Old Studio"], "title": "Kept"}})
-        self.assertEqual(status, "preserved")
+        movie = migrate_contributors("tmdb", "movie", {"normalized": {"creators": ["Old Director"], "studios": ["Old Studio"], "title": "Kept"}})
         public = contributors_payload("tmdb", "movie", movie)
         self.assertEqual([(item["person"]["name"], item["roles"], item["source"]) for item in public["people"]["items"]], [("Old Director", ["director"], "credits.crew")])
         self.assertEqual(public["companies"]["sources"], {"production_companies": "unknown"})
         self.assertEqual(movie["normalized"], {"title": "Kept"})
         self.assertNotIn("legacy", movie)
-        self.assertEqual(migrate_contributors("tmdb", "movie", movie), (movie, "current"))
+        self.assertEqual(migrate_contributors("tmdb", "movie", movie), movie)
         refreshed = ingest_contributors(movie, "tmdb", "movie", {"credits": {"crew": [{"id": 1, "name": "New Director", "job": "Director"}]}})
         self.assertEqual(names(contributors_payload("tmdb", "movie", refreshed)["people"]), ["New Director"])
         self.assertEqual(names(contributors_payload("tmdb", "movie", refreshed)["companies"]), ["Old Studio"])
 
-        game, _ = migrate_contributors("igdb", "game", {"normalized": {"studios": ["Dev"], "publishers": ["Dev", "Pub"]}})
+        game = migrate_contributors("igdb", "game", {"normalized": {"studios": ["Dev"], "publishers": ["Dev", "Pub"]}})
         self.assertEqual([(item["name"], item["roles"]) for item in game["catalog"]["contributors"]["companies"]["items"]], [("Dev", ["developer", "publisher"]), ("Pub", ["publisher"])])
 
     def test_legacy_names_are_replaced_only_by_the_field_they_came_from(self):
-        tv, _ = migrate_contributors("tmdb", "tv", {"normalized": {"studios": ["Old Production"]}})
+        tv = migrate_contributors("tmdb", "tv", {"normalized": {"studios": ["Old Production"]}})
         refreshed = ingest_contributors(tv, "tmdb", "tv", {"networks": [{"id": 5, "name": "Network TV"}]})
         companies = contributors_payload("tmdb", "tv", refreshed)["companies"]
         self.assertEqual([(item["name"], item["roles"]) for item in companies["items"]], [("Old Production", ["production"]), ("Network TV", ["network"])])
         self.assertEqual(companies["sources"], {"production_companies": "unknown", "networks": "complete"})
         # A backfill whose raw has only networks keeps the production companies from old metadata.
-        mixed, status = migrate_contributors("tmdb", "tv", {"raw": {"networks": [{"id": 5, "name": "Network TV"}]}, "normalized": {"studios": ["Old Production"]}})
-        self.assertEqual(status, "preserved")
+        mixed = migrate_contributors("tmdb", "tv", {"raw": {"networks": [{"id": 5, "name": "Network TV"}]}, "normalized": {"studios": ["Old Production"]}})
         self.assertEqual(names(contributors_payload("tmdb", "tv", mixed)["companies"]), ["Old Production", "Network TV"])
         replaced = ingest_contributors(mixed, "tmdb", "tv", {"production_companies": [{"id": 6, "name": "New Prod"}]})
         self.assertEqual(names(contributors_payload("tmdb", "tv", replaced)["companies"]), ["New Prod", "Network TV"])
@@ -147,27 +143,16 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
                 self.assertEqual(names(merge_contributors(provider, "book", stored, contributors_patch(provider, "book", {key: ["김철수 글"]}))["people"]), ["김철수"])
 
     def test_empty_legacy_defaults_stay_not_requested_and_raw_wins(self):
-        migrated, status = migrate_contributors("tmdb", "tv", {"normalized": {"creators": [], "studios": []}})
-        self.assertEqual(status, "converted")
+        migrated = migrate_contributors("tmdb", "tv", {"normalized": {"creators": [], "studios": []}})
         self.assertEqual(contributors_payload("tmdb", "tv", migrated)["people"]["availability"], "not_requested")
-        migrated, _ = migrate_contributors("tmdb", "tv", {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Stale"]}})
+        migrated = migrate_contributors("tmdb", "tv", {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Stale"]}})
         self.assertEqual(names(contributors_payload("tmdb", "tv", migrated)["people"]), ["Show Creator"])
 
-    def test_unsupported_providers_keep_their_old_lists_and_filters(self):
-        migrated, _ = migrate_contributors("jikan", "anime", {"normalized": {"creators": ["Someone"], "studios": ["Studio"]}})
-        self.assertEqual(migrated["normalized"], {"creators": ["Someone"], "studios": ["Studio"]})
+    def test_a_provider_without_a_contributor_contract_has_no_contributor_filters(self):
+        # Its old name lists come from no provider field the contract could hold, so they are not filters.
+        migrated = migrate_contributors("jikan", "anime", {"normalized": {"creators": ["Someone"], "studios": ["Studio"]}})
         _, facets = derived_values("jikan", "sample-id", "anime", migrated)
-        self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, {("creator", "Someone"), ("studio", "Studio")})
-        self.assertEqual(restore_contributors("jikan", "anime", migrated)["normalized"], migrated["normalized"])
-
-    def test_rollback_translates_the_current_contributors(self):
-        metadata = ingest_contributors({}, "tmdb", "movie", FIXTURE[0]["raw"])
-        restored = restore_contributors("tmdb", "movie", metadata)
-        self.assertEqual(restore_contributors("tmdb", "movie", {**metadata, "normalized": None}), restored)
-        # The previous release listed film directors only.
-        self.assertEqual(restored, {"normalized": {"creators": ["Director One"], "studios": ["Studio Films"]}})
-        game = restore_contributors("igdb", "game", ingest_contributors({}, "igdb", "game", FIXTURE[3]["raw"]))
-        self.assertEqual(game["normalized"], {"studios": ["Self Publisher"], "publishers": ["Self Publisher", "Publisher Inc"]})
+        self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, set())
 
 
 class ContributorsPersistenceTests(TestCase):
@@ -215,7 +200,7 @@ class ContributorsPersistenceTests(TestCase):
         self.assertEqual(contributors_payload("igdb", "game", offline.metadata)["companies"]["availability"], "not_requested")
         self.assertFalse(offline.facets.filter(kind="studio").exists())
         # The client raw stays unread later too: export does not convert it into facts.
-        self.assertEqual(migrate_contributors("igdb", "game", offline.metadata)[1], "current")
+        self.assertEqual(migrate_contributors("igdb", "game", offline.metadata), offline.metadata)
 
     def test_adding_a_stored_work_without_the_contract_converts_its_names(self):
         legacy = MediaItem.objects.create(title="Old", media_type="tv", primary_provider="tmdb", primary_provider_id="300", metadata={"normalized": {"creators": ["Old Creator"], "studios": ["Old Prod"]}})
@@ -242,33 +227,12 @@ class ContributorsPersistenceTests(TestCase):
         self.assertEqual(names(contributors_payload("tmdb", "tv", restored.metadata)["people"], "creator"), ["Old Creator"])
         self.assertEqual(set(restored.facets.filter(kind="creator").values_list("key", flat=True)), {"Old Creator"})
 
-    def test_backfill_dry_run_apply_and_repeat_preserve_records(self):
-        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400", metadata={"raw": FIXTURE[1]["raw"]})
-        entry = TrackingEntry.objects.create(user=self.other, media=legacy, progress=3, notes="Keep")
-        call_command("backfill_contributors", stdout=io.StringIO())
-        legacy.refresh_from_db()
-        self.assertNotIn("contributors", legacy.metadata.get("contract_versions", {}))
-        out = io.StringIO()
-        call_command("backfill_contributors", apply=True, batch=1, stdout=out)
-        self.assertIn("converted=1", out.getvalue())
-        legacy.refresh_from_db()
-        self.assertEqual(set(legacy.facets.filter(kind="studio").values_list("key", flat=True)), {"Prod Co"})
-        before = copy.deepcopy(legacy.metadata)
-        out = io.StringIO()
-        call_command("backfill_contributors", apply=True, stdout=out)
-        self.assertIn("converted=0", out.getvalue())
-        legacy.refresh_from_db()
-        entry.refresh_from_db()
-        self.assertEqual(legacy.metadata, before)
-        self.assertEqual((entry.progress, entry.notes), (3, "Keep"))
-        self.assertFalse(TrackingEvent.objects.exists())
-
 
 class ContributorsDataMigrationTests(TransactionTestCase):
     migrate_from = ("media", "0040_backfill_publication")
     migrate_to = ("media", "0041_backfill_contributors")
 
-    def test_startup_converts_and_rollback_keeps_changes_made_after_it(self):
+    def test_startup_converts_names_and_rebuilds_only_contributor_facets(self):
         executor = MigrationExecutor(connection)
         executor.migrate([self.migrate_from])
         state = executor.loader.project_state([self.migrate_from]).apps
@@ -291,45 +255,8 @@ class ContributorsDataMigrationTests(TransactionTestCase):
             facets = set(NewFacet.objects.filter(media_id=media.pk).values_list("kind", "key"))
             # Only contributor facets are rebuilt; other facets stay as they were.
             self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "Prod Co"), ("genre", "Kept genre")})
-            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
-
-            # A refresh after the backfill: new production company and a changed summary column.
-            refreshed = ingest_contributors(migrated.metadata, "tmdb", "tv", {"production_companies": [{"id": 6, "name": "New Prod"}]})
-            NewMediaItem.objects.filter(pk=media.pk).update(metadata=refreshed, media_status="Ended")
-            NewFacet.objects.filter(media_id=media.pk, kind="studio").update(key="New Prod")
-
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_from])
-            state = executor.loader.project_state([self.migrate_from]).apps
-            restored = state.get_model("media", "MediaItem").objects.get(pk=media.pk)
-            self.assertEqual(restored.metadata["normalized"], {"creators": ["Show Creator"], "studios": ["New Prod"], "title": "Kept"})
-            self.assertNotIn("contributors", restored.metadata.get("catalog", {}))
-            self.assertEqual(restored.media_status, "Ended")
-            facets = set(state.get_model("media", "MediaFacet").objects.filter(media_id=media.pk).values_list("kind", "key"))
-            self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "New Prod"), ("genre", "Kept genre")})
-            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-    def test_rollback_drops_new_only_creators_of_media_added_after_the_backfill(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([self.migrate_to])
-        state = executor.loader.project_state([self.migrate_to]).apps
-        NewMediaItem, NewFacet = state.get_model("media", "MediaItem"), state.get_model("media", "MediaFacet")
-        raw = FIXTURE[0]["raw"]
-        metadata = ingest_contributors({"raw": raw}, "tmdb", "movie", raw)
-        media = NewMediaItem.objects.create(title="Added later", slug="added-later", media_type="movie", primary_provider="tmdb", primary_provider_id="600", metadata=metadata)
-        _, facets = derived_values("tmdb", "sample-id", "movie", metadata)
-        NewFacet.objects.bulk_create([NewFacet(media_id=media.pk, kind=kind, key=key) for kind, key in facets])
-        self.assertIn(("creator", "Novelist"), facets)
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_from])
-            state = executor.loader.project_state([self.migrate_from]).apps
-            restored = set(state.get_model("media", "MediaFacet").objects.filter(media_id=media.pk).values_list("kind", "key"))
-            self.assertEqual({pair for pair in restored if pair[0] in {"creator", "studio"}}, {("creator", "Director One"), ("studio", "Studio Films")})
-            self.assertNotIn("contributors", state.get_model("media", "MediaItem").objects.get(pk=media.pk).metadata.get("catalog", {}))
+            # A provider without a contributor contract has no names to filter by.
+            self.assertEqual(jikan_facets(state), set())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

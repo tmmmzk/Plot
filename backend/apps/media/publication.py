@@ -33,14 +33,6 @@ def _owned_fields(provider: str) -> tuple[str, ...]:
     return fields
 
 
-def publication_owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
-    """Old normalized fields the publication contract represents for this work."""
-    if media_type not in PUBLICATION_TYPES:
-        return ()
-    # Version 2 added AniList's serialization status and work format.
-    return _owned_fields(provider) + (("media_format", "media_status") if provider == "anilist" else ())
-
-
 def set_publication(metadata: dict, value: dict | None, *, pending: bool = False) -> dict:
     validate_contract_versions(metadata)
     result = copy.deepcopy(metadata)
@@ -76,7 +68,7 @@ def ingest_publication(
     omits the date, but let an explicit date replacement or clear supersede it.
     """
     if metadata.get("contract_versions", {}).get("publication") == 1:
-        metadata, _ = _upgrade_v1(provider, media_type, provider_id, metadata)
+        metadata = _upgrade_v1(provider, media_type, provider_id, metadata)
     current = stored_publication(metadata)
     previous_edition = (current or {}).get("edition") or {}
     patch = publication_patch(
@@ -172,52 +164,40 @@ def _legacy_value(provider: str, normalized: dict, value: dict | None) -> dict |
     return Publication.model_validate(value).model_dump() if value else None
 
 
-def migrate_publication(provider: str, media_type: str, provider_id: str, release_year: int | None, metadata: dict) -> tuple[int | None, dict, str]:
+def migrate_publication(provider: str, media_type: str, provider_id: str, release_year: int | None, metadata: dict) -> tuple[int | None, dict]:
     validate_contract_versions(metadata)
     if "publication_pending" in metadata and type(metadata["publication_pending"]) is not bool:
         raise ValueError("Invalid publication enrichment state")
     version = metadata.get("contract_versions", {}).get("publication")
     if version == PUBLICATION_VERSION:
         stored_publication(metadata)
-        return release_year, metadata, "current"
+        return release_year, metadata
     if version == 1:
-        result, used_legacy = _upgrade_v1(provider, media_type, provider_id, metadata)
-        return release_year, result, "preserved" if used_legacy else "converted"
+        return release_year, _upgrade_v1(provider, media_type, provider_id, metadata)
     if media_type not in PUBLICATION_TYPES:
-        return release_year, set_publication(metadata, None), "converted"
+        return release_year, set_publication(metadata, None)
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     patch = publication_patch(provider, media_type, raw, provider_id)
     value = _legacy_value(provider, normalized, patch)
-    legacy_fields = None
-    if isinstance(metadata.get("normalized"), dict):
-        legacy_fields = {key: normalized[key] for key in _owned_fields(provider) if key in normalized}
-    snapshot = {"release_year": release_year, "normalized": legacy_fields}
-    legacy = metadata.get("legacy", {})
-    if not isinstance(legacy, dict) or ("publication" in legacy and legacy["publication"] != snapshot):
-        raise ValueError("Conflicting legacy publication metadata")
     result = set_publication(metadata, value, pending=_waits_for_details(provider, provider_id, value))
-    result["legacy"] = {**legacy, "publication": snapshot}
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider):
             result["normalized"].pop(key, None)
     year = publication_year_patch(value, patch)
-    return release_year if year is MISSING else year, result, "preserved" if snapshot["normalized"] else "converted"
+    return release_year if year is MISSING else year, result
 
 
-def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict) -> tuple[dict, bool]:
-    """Add the version 2 fields from the stored raw, else from the old normalized status and format.
-    Also says whether an old normalized value was used."""
+def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict) -> dict:
+    """Add the version 2 fields from the stored raw, else from the old normalized status and format."""
     value = stored_publication(metadata)
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     patch = publication_patch(provider, media_type, raw, provider_id) or {}
     extra = {key: patch[key] for key in V2_FIELDS if key in patch}
-    used_legacy = False
     if provider == "anilist" and media_type in PUBLICATION_TYPES:
         legacy = {"status": release_status(normalized.get("media_status")), "work_format": provider_code(normalized.get("media_format"))}
         legacy = {key: item for key, item in legacy.items() if item not in (None, MISSING) and key not in extra}
-        used_legacy = bool(legacy)
         extra = {**legacy, **extra}
     if extra:
         value = {**(value or {}), **extra}
@@ -225,39 +205,4 @@ def _upgrade_v1(provider: str, media_type: str, provider_id: str, metadata: dict
     if extra and isinstance(result.get("normalized"), dict):
         for key in ("media_status", "media_format"):
             result["normalized"].pop(key, None)
-    return result, used_legacy
-
-
-def downgrade_publication(metadata: dict) -> dict:
-    """Undo 0044: the version 2 fields go back to the old normalized status and format."""
-    if metadata.get("contract_versions", {}).get("publication") != PUBLICATION_VERSION:
-        return metadata
-    result = copy.deepcopy(metadata)
-    value = (result.get("catalog") or {}).get("publication")
-    if isinstance(value, dict):
-        status, work_format = value.pop("status", None), value.pop("work_format", None)
-        restored = {key: item for key, item in (("media_status", (status or {}).get("source_text")), ("media_format", work_format)) if item}
-        if restored:
-            result["normalized"] = {**(result.get("normalized") or {}), **restored}
-        if not any(value.values()):
-            # The upgrade made it only to hold those two fields.
-            result["catalog"]["publication"] = None
-    result["contract_versions"]["publication"] = 1
     return result
-
-
-def restore_publication(metadata: dict, release_year: int | None) -> tuple[int | None, dict]:
-    result = copy.deepcopy(metadata)
-    legacy = result.get("legacy", {})
-    snapshot = legacy.pop("publication", None) if isinstance(legacy, dict) else None
-    if snapshot is not None:
-        release_year = snapshot["release_year"]
-        if snapshot["normalized"] is not None:
-            result["normalized"] = {**result.get("normalized", {}), **snapshot["normalized"]}
-    result.get("catalog", {}).pop("publication", None)
-    result.get("contract_versions", {}).pop("publication", None)
-    result.pop("publication_pending", None)
-    for key in ("legacy", "catalog", "contract_versions"):
-        if result.get(key) == {}:
-            result.pop(key)
-    return release_year, result

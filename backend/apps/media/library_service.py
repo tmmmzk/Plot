@@ -8,7 +8,7 @@ from ninja.errors import HttpError
 
 from apps.media.contributors import contributors_collected, ingest_contributors, migrate_contributors, set_contributors
 from apps.media.credits import credits_collected, ingest_credits, set_credits
-from apps.media.details import ingest_details, migrate_details, set_details, unowned_normalized
+from apps.media.details import ingest_details, migrate_details, set_details
 from apps.media.image_sources import (
     ImageSourceError,
     is_proxy_image_url,
@@ -24,7 +24,6 @@ from apps.media.tracking_totals import provider_total, reconcile_entry_totals
 from apps.media.tracking_schemas import MediaSeed
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH, supports_details
 from apps.providers.models import ProviderConfig
-from apps.providers.normalization import normalize_metadata
 from apps.providers.search import fetch_provider_detail
 from apps.providers.types import ProviderSearchError
 
@@ -104,9 +103,6 @@ def upsert_media_from_add_payload(payload: MediaSeed, *, trusted_detail: dict | 
     _, values = validate_add_payload(payload)
     # A new work's raw is the server's details, as a refresh keeps it; the client sends only seeds.
     raw = dict(trusted_detail or {})
-    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
-        payload.provider_key, payload.media_type, raw, include_credits=False, include_publication=False,
-    ))
     media, created = MediaItem.objects.select_for_update().get_or_create(
         primary_provider=payload.provider_key,
         primary_provider_id=values["provider_id"],
@@ -120,7 +116,6 @@ def upsert_media_from_add_payload(payload: MediaSeed, *, trusted_detail: dict | 
                 "original_title_pending": payload.provider_key in {"anilist", "tmdb"},
                 "external_url": values["external_url"],
                 "raw": raw,
-                "normalized": normalized,
             },
         },
     )
@@ -129,24 +124,17 @@ def upsert_media_from_add_payload(payload: MediaSeed, *, trusted_detail: dict | 
     # a work or edition date, and subsequent adds cannot reseed a cleared year.
     next_release_year = media.release_year
     existing_metadata = media.metadata or {}
-    next_original_title, existing_metadata, _ = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
+    next_original_title, existing_metadata = migrate_titles(payload.provider_key, payload.media_type, media.original_title, existing_metadata)
     if not created:
-        # Convert a stored work's old fields before normalized is rebuilt without them.
-        existing_metadata, _ = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
-        existing_metadata, _ = migrate_details(payload.provider_key, payload.media_type, existing_metadata)
+        # A stored work saved before the contracts takes its old fields as facts.
+        existing_metadata = migrate_contributors(payload.provider_key, payload.media_type, existing_metadata)
+        existing_metadata = migrate_details(payload.provider_key, payload.media_type, existing_metadata)
     existing_raw = existing_metadata.get("raw") if isinstance(existing_metadata.get("raw"), dict) else {}
-    existing_normalized = (
-        existing_metadata.get("normalized") if isinstance(existing_metadata.get("normalized"), dict) else {}
-    )
     effective_raw = raw if created or not existing_raw else existing_raw
-    normalized = unowned_normalized(payload.provider_key, payload.media_type, normalize_metadata(
-        payload.provider_key, payload.media_type, effective_raw, existing_normalized, include_credits=False, include_publication=False,
-    ))
     next_metadata = {
-        **existing_metadata,
+        **{key: value for key, value in existing_metadata.items() if key != "normalized"},
         "external_url": existing_metadata.get("external_url") or values["external_url"],
         "raw": effective_raw,
-        "normalized": normalized,
     }
     if created or media.updated_at == observed_updated_at:
         next_original_title, next_metadata = ingest_titles(payload.provider_key, payload.media_type, next_original_title, next_metadata, trusted_detail or {})

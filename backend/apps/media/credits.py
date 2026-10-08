@@ -1,4 +1,4 @@
-"""Store, migrate and restore the credits domain without touching user tracking data."""
+"""Store and migrate the credits domain without touching user tracking data."""
 
 import copy
 import logging
@@ -94,27 +94,21 @@ def _legacy_credits(provider: str, media_type: str, old: Any) -> dict:
     }).model_dump()
 
 
-def migrate_credits(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
-    """The only reader of legacy normalized credits; used by backfill and versioned backups."""
+def migrate_credits(provider: str, media_type: str, metadata: dict) -> dict:
+    """The only reader of legacy normalized credits; used by migrations and versioned backups."""
     versions = metadata.get("contract_versions", {})
     validate_contract_versions(metadata)
     if "credits" in versions:
         value = StoredCredits.model_validate(stored_credits(metadata)).model_dump()
-        return set_credits(metadata, value), "current"
+        return set_credits(metadata, value)
     raw = metadata.get("raw")
     try:
         value = provider_credits(provider, media_type, raw if isinstance(raw, dict) else {})
     except (CreditsParseError, ValidationError):
         value = None
     if value is not None:
-        return set_credits(metadata, value), "converted"
+        return set_credits(metadata, value)
     normalized = metadata.get("normalized")
     old = normalized.get("characters") if isinstance(normalized, dict) else None
     value = _legacy_credits(provider, media_type, old)
-    result = set_credits(metadata, value)
-    if old is not None:
-        legacy = result.get("legacy", {})
-        if not isinstance(legacy, dict):
-            raise ValueError("Invalid legacy metadata")
-        result["legacy"] = {**legacy, "credits": copy.deepcopy(old)}
-    return result, "preserved"
+    return set_credits(metadata, value)

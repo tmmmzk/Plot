@@ -1,13 +1,11 @@
 """Title meaning survives ingestion, updates, API outputs, migration and old backups."""
 
 import copy
-import io
 import json
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
 from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
@@ -20,8 +18,8 @@ from apps.core.data_transfer_validation import validate_backup_document
 from apps.media.credits import migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, needs_detail_enrichment, update_media_from_detail
-from apps.media.models import MediaItem, MediaList, TrackingEntry, TrackingEvent
-from apps.media.titles import downgrade_titles, migrate_titles
+from apps.media.models import MediaItem, MediaList, TrackingEntry
+from apps.media.titles import migrate_titles
 from apps.providers.models import ProviderConfig
 from apps.providers.titles import original_title, original_title_source
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
@@ -45,35 +43,24 @@ class TitlePolicyTests(SimpleTestCase):
             self.assertEqual(original_title_source("anilist", "anime", raw), (None, False))
         self.assertEqual(original_title("anilist", "manga", {"title": {"native": " 原題 "}}), "原題")
 
-    def test_legacy_text_is_preserved_and_each_domain_accepts_the_other_version(self):
+    def test_unverified_text_is_dropped_and_each_domain_accepts_the_other_version(self):
         before = {"raw": {"author": "Writer"}, "unrelated": {"kept": True}}
-        original, metadata, status = migrate_titles("yes24", "book", "Writer", before)
-        self.assertEqual((original, status), ("", "preserved"))
-        # The old display line is no longer shown; it stays in legacy for a rollback.
-        self.assertEqual(metadata["legacy"], {"original_title": "Writer", "display_subtitle": "Writer"})
+        original, metadata = migrate_titles("yes24", "book", "Writer", before)
+        # The old column held a display line, not an original title the provider gave.
+        self.assertEqual(original, "")
         self.assertNotIn("display_subtitle", metadata)
         self.assertEqual(before, {"raw": {"author": "Writer"}, "unrelated": {"kept": True}})
-        metadata, _ = migrate_credits("yes24", "book", metadata)
+        metadata = migrate_credits("yes24", "book", metadata)
         self.assertEqual(metadata["contract_versions"], {"titles": 2, "credits": 1})
-        self.assertEqual(migrate_titles("yes24", "book", original, metadata), (original, metadata, "current"))
+        self.assertEqual(migrate_titles("yes24", "book", original, metadata), (original, metadata))
         for provider in ("", "manual"):
             self.assertEqual(migrate_titles(provider, "book", "Manual original", {})[0], "Manual original")
 
-    def test_version_one_moves_the_display_line_to_legacy_and_back(self):
+    def test_version_one_drops_the_display_line(self):
         stored = {"contract_versions": {"titles": 1}, "display_subtitle": "Writer", "raw": {}}
-        original, metadata, status = migrate_titles("yes24", "book", "", stored)
-        self.assertEqual((original, status, metadata["contract_versions"]["titles"]), ("", "converted", 2))
-        self.assertEqual((metadata["legacy"], "display_subtitle" in metadata), ({"display_subtitle": "Writer"}, False))
-        self.assertEqual(downgrade_titles(metadata), stored)
-        # An empty line leaves nothing behind.
-        _, empty, _ = migrate_titles("anilist", "anime", "原題", {"contract_versions": {"titles": 1}, "display_subtitle": ""})
-        self.assertNotIn("legacy", empty)
+        self.assertEqual(migrate_titles("yes24", "book", "", stored), ("", {"contract_versions": {"titles": 2}, "raw": {}}))
 
-    def test_conflicting_legacy_text_and_invalid_pending_state_are_rejected(self):
-        metadata = {"legacy": {"original_title": "First legacy value"}}
-        with self.assertRaises(ValueError):
-            migrate_titles("yes24", "book", "Different legacy value", metadata)
-        self.assertEqual(metadata["legacy"]["original_title"], "First legacy value")
+    def test_invalid_pending_state_is_rejected(self):
         with self.assertRaises(ValueError):
             migrate_titles("anilist", "anime", "", {"contract_versions": {"titles": 1}, "original_title_pending": "false"})
 
@@ -195,12 +182,11 @@ class TitlePersistenceTests(TestCase):
         self.assertEqual(response.status_code, 409)
         fetch.assert_not_called()
 
-    def test_backup_export_and_older_versions_preserve_unverified_text_without_overwriting_shared_media(self):
+    def test_backup_export_and_older_versions_drop_unverified_text_without_overwriting_shared_media(self):
         media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", primary_provider_id="24", original_title="Writer", metadata={"raw": {"author": "Writer"}})
         TrackingEntry.objects.create(user=self.user, media=media)
         document = export_user_data(self.user)
         self.assertEqual(document["media"][0]["original_title"], "")
-        self.assertEqual(document["media"][0]["metadata"]["legacy"]["original_title"], "Writer")
         media.refresh_from_db()
         self.assertEqual(media.original_title, "Writer")  # Export is read-only.
         ProviderConfig.objects.filter(provider_key="yes24").update(enabled=False)
@@ -209,12 +195,13 @@ class TitlePersistenceTests(TestCase):
             old["version"] = version
             old["media"][0].update(primary_provider_id=f"restored-{version}", slug=f"restored-{version}", original_title="Writer")
             old["media"][0]["metadata"]["contract_versions"].pop("titles")
+            # Older releases kept the replaced values for rolling a migration back; nothing reads them now.
+            old["media"][0]["metadata"]["legacy"] = {"original_title": "Writer"}
             with patch("apps.providers.search.fetch_provider_detail", side_effect=AssertionError("No provider calls on restore")):
                 import_user_data(self.other, old, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
             restored = MediaItem.objects.get(primary_provider_id=f"restored-{version}")
             self.assertEqual(restored.original_title, "")
-            legacy = restored.metadata["legacy"]
-            self.assertEqual((legacy["original_title"], legacy["display_subtitle"]), ("Writer", "Writer"))
+            self.assertNotIn("legacy", restored.metadata)
         import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
         media.refresh_from_db()
         self.assertEqual(media.original_title, "Writer")
@@ -237,29 +224,7 @@ class TitlePersistenceTests(TestCase):
         import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
         restored = MediaItem.objects.get(primary_provider_id="restored-27")
         self.assertEqual(restored.original_title, "原題")
-        self.assertEqual((restored.metadata["legacy"]["display_subtitle"], restored.metadata["contract_versions"]["titles"]), ("Display", 2))
-
-    def test_backfill_is_dry_by_default_idempotent_and_does_not_edit_timestamps_or_tracking(self):
-        media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="yes24", primary_provider_id="25", original_title="Writer", metadata={"raw": {"author": "Writer"}, "normalized": {"page_count": 300}})
-        entry = TrackingEntry.objects.create(user=self.user, media=media, progress=20, total=300, notes="Keep notes")
-        before = (media.slug, media.updated_at, entry.updated_at)
-        out = io.StringIO()
-        with patch("apps.providers.search.fetch_provider_detail", side_effect=AssertionError("No external calls")):
-            call_command("backfill_titles", stdout=out)
-            media.refresh_from_db()
-            self.assertEqual(media.original_title, "Writer")
-            self.assertIn("unverified=1", out.getvalue())
-            call_command("backfill_titles", apply=True, batch=1, stdout=io.StringIO())
-            media.refresh_from_db()
-            stored = copy.deepcopy(media.metadata)
-            call_command("backfill_titles", apply=True, stdout=io.StringIO())
-        media.refresh_from_db()
-        entry.refresh_from_db()
-        self.assertEqual(media.original_title, "")
-        self.assertEqual(media.metadata, stored)
-        self.assertEqual((media.slug, media.updated_at, entry.updated_at), before)
-        self.assertEqual((entry.progress, entry.total, entry.notes), (20, 300, "Keep notes"))
-        self.assertFalse(TrackingEvent.objects.exists())
+        self.assertEqual(("display_subtitle" in restored.metadata, restored.metadata["contract_versions"]["titles"]), (False, 2))
 
     def test_a_tmdb_title_is_stored_without_the_original_title_it_repeats(self):
         movie = MediaItem.objects.create(
@@ -296,7 +261,7 @@ class TitlePersistenceTests(TestCase):
 
 
 class TitlesMigrationTests(TransactionTestCase):
-    def test_startup_migrates_title_evidence_and_rollback_restores_previous_titles(self):
+    def test_startup_migrates_title_evidence(self):
         previous = ("media", "0038_backfill_credits")
         current = ("media", "0039_backfill_titles")
         executor = MigrationExecutor(connection)
@@ -321,15 +286,7 @@ class TitlesMigrationTests(TransactionTestCase):
                 migrated = CurrentMedia.objects.get(pk=old.pk)
                 self.assertEqual(migrated.original_title, expected)
                 self.assertEqual(migrated.updated_at, old.updated_at)
-                # The migration reads titles with the current code, which keeps the old display line in legacy.
-                self.assertEqual(migrated.metadata.get("legacy", {}).get("display_subtitle", ""), old.original_title)
                 self.assertEqual(migrated.metadata["contract_versions"], {"credits": 1, "titles": 2})
-            executor = MigrationExecutor(connection)
-            executor.migrate([previous])
-            for old, _ in cases:
-                restored = OldMedia.objects.get(pk=old.pk)
-                self.assertEqual(restored.original_title, old.original_title)
-                self.assertEqual(restored.updated_at, old.updated_at)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

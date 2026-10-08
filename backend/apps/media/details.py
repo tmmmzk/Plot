@@ -1,4 +1,4 @@
-"""Store, migrate and restore overview, screen and game facts without touching user tracking data."""
+"""Store and migrate overview, screen and game facts without touching user tracking data."""
 
 import copy
 import math
@@ -11,17 +11,11 @@ from apps.providers.details import (
     merge_details, public_details,
 )
 from apps.providers.normalization import ANILIST_GENRE_LABELS_KO, SCORE_SCALES, first_float, first_int, language_code, string_list
-from apps.media.publication import publication_owned_fields
 from apps.providers.publication import publication_date, release_status
 
 DOMAINS = ("screen", "game", "overview")
 SCREEN_MEDIA = {"movie", "tv", "anime"}
 TIME_TO_BEAT_FIELDS = ("hastily", "normally", "completely")
-# Fields each domain had at version 1; a later version adds the rest as not yet received.
-V1_FIELDS = {
-    "screen": ("runtime", "original_language"),
-    "game": ("platforms", "version_title", "time_to_beat"),
-}
 # The old normalizer stored AniList genres in Korean; the facts keep AniList's own names.
 ANILIST_GENRES = {label: genre for genre, label in ANILIST_GENRE_LABELS_KO.items()}
 
@@ -40,13 +34,6 @@ def _owned_fields(provider: str, media_type: str) -> tuple[str, ...]:
     if supported["overview"]:
         fields += ("description", "backdrop_url", "genres", "average_score", "score_scale", "source")
     return tuple(dict.fromkeys(fields))
-
-
-def unowned_normalized(provider: str, media_type: str, normalized: dict) -> dict:
-    """Old normalized fields minus the ones these and the publication contracts own, for writers that
-    still keep the rest."""
-    owned = {*_owned_fields(provider, media_type), *publication_owned_fields(provider, media_type)}
-    return {key: value for key, value in normalized.items() if key not in owned}
 
 
 def released_year(metadata: dict) -> int | None:
@@ -107,31 +94,38 @@ def ingest_details(metadata: dict, provider: str, media_type: str, detail: dict)
     """Merge the fields this response carries; other fields and failed fields stay."""
     if not details_current(metadata):
         # Media saved before these contracts keep what their stored raw already proved.
-        metadata, _ = migrate_details(provider, media_type, metadata)
+        metadata = migrate_details(provider, media_type, metadata)
     return set_details(metadata, merge_details(provider, media_type, stored_details(metadata), detail))
 
 
 def details_payload(provider: str, media_type: str, metadata: dict) -> dict:
-    """Stored facts for contracted domains; a work without a contract (legacy jikan, naver, manual
-    entries) shows its old normalized fields as legacy facts."""
+    """Stored facts. A domain the provider has no contract for (legacy jikan, naver, manual entries) holds
+    the facts its old fields were turned into, as they were stored."""
     supported = details_supported(provider, media_type)
-    payload = public_details(provider, media_type, stored_details(metadata))
-    if supported["overview"]:
-        # A provider with these contracts; a domain its work type lacks is simply None.
-        return payload
-    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
-    normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
-    return {domain: payload[domain] if supported[domain] else legacy[domain] for domain in DOMAINS}
+    stored = stored_details(metadata)
+    payload = public_details(provider, media_type, stored)
+    return {domain: payload[domain] if supported[domain] else stored[domain] for domain in DOMAINS}
 
 
 def backdrop_source(provider: str, media_type: str, metadata: dict) -> str:
     """The provider backdrop the flat field shows, without building the rest of the response."""
     overview = details_payload(provider, media_type, metadata)["overview"]
-    if overview is not None and "backdrop_url" in overview["received"]:
-        return overview["backdrop_url"] or ""
+    return (overview["backdrop_url"] or "") if overview is not None and "backdrop_url" in overview["received"] else ""
+
+
+def adopt_legacy_details(provider: str, media_type: str, metadata: dict) -> dict:
+    """A current work whose domain has no contract and holds nothing yet takes its old normalized fields as
+    facts, as a first conversion now does, so nothing needs to read normalized afterwards. Without old
+    fields the domain still holds an empty fact, as the detail showed before."""
+    stored = stored_details(metadata)
+    supported = details_supported(provider, media_type)
+    if all(supported.values()):
+        return metadata
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
-    return str(normalized.get("backdrop_url") or "")
+    raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
+    legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
+    adopted = {domain: legacy[domain] for domain in DOMAINS if not supported[domain] and stored[domain] is None and legacy[domain] is not None}
+    return set_details(metadata, {**stored, **adopted}) if adopted else metadata
 
 
 def _legacy_date(value) -> dict | None:
@@ -220,8 +214,8 @@ def _valid_fields(value: dict) -> dict:
     }
 
 
-def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
-    """The only reader of the old normalized fields these domains own; used by backfill and backups.
+def migrate_details(provider: str, media_type: str, metadata: dict) -> dict:
+    """The only reader of the old normalized fields these domains own; used by migrations and backups.
 
     A domain stored at an earlier version keeps every field it already had exactly as stored, received or
     not: the server confirmed those, and raw may still be the search result a work was added from. Only
@@ -230,8 +224,7 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
     """
     validate_contract_versions(metadata)
     if details_current(metadata):
-        stored_details(metadata)
-        return metadata, "current"
+        return adopt_legacy_details(provider, media_type, metadata)
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     legacy = _valid_fields(_legacy_value(provider, media_type, raw, normalized))
@@ -239,139 +232,20 @@ def migrate_details(provider: str, media_type: str, metadata: dict) -> tuple[dic
     catalog = metadata.get("catalog") if isinstance(metadata.get("catalog"), dict) else {}
     patches = detail_patches(provider, media_type, raw)
     value = {}
-    used_legacy = False
     for domain in DOMAINS:
         patch = patches[domain]
         if patch is None:
-            value[domain] = None
+            # No contract: the old fields, if any, are the facts.
+            value[domain] = legacy[domain]
             continue
         kept = stored[domain]
         held = set(catalog[domain]) - {"received"} if kept is not None else set()
         old = {field: legacy[domain][field] for field in legacy[domain]["received"] if field not in held}
         patch = {field: item for field, item in patch.items() if field not in held}
-        used_legacy = used_legacy or any(field not in patch for field in old)
         base = apply_fields(MODELS[domain], kept, old, provider=provider)
         value[domain] = apply_fields(MODELS[domain], base, patch, provider=provider)
     result = set_details(metadata, value)
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider, media_type):
             result["normalized"].pop(key, None)
-    # Preserved: some fact still comes from an old normalized value, not from raw or the stored facts.
-    return result, "preserved" if used_legacy else "converted"
-
-
-def previous_fields(provider: str, media_type: str, metadata: dict, *, version: int = 1) -> dict:
-    """The old normalized fields for the current facts, so a rollback keeps later refreshes.
-
-    Version 1 gives the fields the first screen and game contract replaced; version 2 also the ones the
-    later fields replaced.
-    """
-    stored = stored_details(metadata)
-    screen, game, overview = stored["screen"], stored["game"], stored["overview"]
-    fields: dict = {}
-    if screen is not None:
-        if "runtime" in screen["received"]:
-            fields["duration_minutes"] = (screen["runtime"] or {}).get("minutes")
-        if "original_language" in screen["received"]:
-            fields["language"] = screen["original_language"] or ""
-    if game is not None:
-        if "platforms" in game["received"]:
-            fields["platforms"] = game["platforms"]
-        if "version_title" in game["received"]:
-            fields["edition_title"] = game["version_title"] or ""
-        if "time_to_beat" in game["received"]:
-            times = game["time_to_beat"] or {}
-            for key in TIME_TO_BEAT_FIELDS:
-                seconds = times.get(f"{key}_seconds")
-                fields[f"time_to_beat_{key}_hours"] = round(seconds / 3600, 1) if seconds is not None else None
-            fields["time_to_beat_count"] = times.get("sample_count")
-    if version < 2:
-        return fields
-    if screen is not None:
-        received = screen["received"]
-        if "format" in received:
-            fields["media_format"] = screen["format"] or ""
-        if "status" in received:
-            fields["media_status"] = (screen["status"] or {}).get("source_text", "")
-        if "broadcast_season" in received:
-            season = screen["broadcast_season"] or {}
-            fields["season"], fields["season_year"] = season.get("quarter", ""), season.get("year")
-        if "episode_count" in received:
-            fields["episode_count"] = screen["episode_count"]
-        if "released_at" in received:
-            fields["release_date"] = (screen["released_at"] or {}).get("value", "")
-        if "ended_at" in received:
-            fields["end_date"] = (screen["ended_at"] or {}).get("value", "")
-    if game is not None:
-        received = game["received"]
-        if "game_type" in received:
-            fields["media_format"] = game["game_type"] or ""
-        if "status" in received:
-            fields["media_status"] = (game["status"] or {}).get("source_text", "")
-        if "released_at" in received:
-            fields["release_date"] = (game["released_at"] or {}).get("value", "")
-    if overview is not None:
-        received = overview["received"]
-        if "description" in received:
-            fields["description"] = overview["description"] or ""
-        if "genres" in received:
-            fields["genres"] = overview["genres"]
-        if "rating" in received:
-            rating = overview["rating"]
-            fields["average_score"] = rating["value"] if rating else None
-        if "source_material" in received:
-            fields["source"] = overview["source_material"] or ""
-        if "backdrop_url" in received:
-            fields["backdrop_url"] = overview["backdrop_url"] or ""
-    return fields
-
-
-def restore_details(provider: str, media_type: str, metadata: dict) -> dict:
-    """Undo the first screen and game contract (0042): the facts go back to old normalized fields."""
-    result = copy.deepcopy(metadata)
-    if any(isinstance(result.get("contract_versions"), dict) and domain in result["contract_versions"] for domain in DOMAINS):
-        normalized = result.get("normalized") if isinstance(result.get("normalized"), dict) else {}
-        result["normalized"] = {**normalized, **previous_fields(provider, media_type, result)}
-    for key in ("catalog", "contract_versions"):
-        if isinstance(result.get(key), dict):
-            for domain in DOMAINS:
-                result[key].pop(domain, None)
-    for key in ("catalog", "contract_versions"):
-        if result.get(key) == {}:
-            result.pop(key)
-    return result
-
-
-def downgrade_details(provider: str, media_type: str, metadata: dict) -> dict:
-    """Undo 0044: screen and game keep their version 1 fields, the overview leaves, and the later
-    fields go back to old normalized fields."""
-    versions = metadata.get("contract_versions") if isinstance(metadata.get("contract_versions"), dict) else {}
-    if versions.get("screen") != 2:
-        return metadata
-    result = copy.deepcopy(metadata)
-    normalized = result.get("normalized") if isinstance(result.get("normalized"), dict) else {}
-    result["normalized"] = {**normalized, **previous_fields(provider, media_type, result, version=2)}
-    stored = stored_details(result)
-    for domain, fields in V1_FIELDS.items():
-        value = stored[domain]
-        if value is not None:
-            kept = {field: value[field] for field in fields}
-            result["catalog"][domain] = {"received": [field for field in value["received"] if field in fields], **kept}
-    result["catalog"].pop("overview", None)
-    result["contract_versions"].pop("overview", None)
-    result["contract_versions"].update(screen=1, game=1)
-    return result
-
-
-
-def downgrade_game_status(metadata: dict) -> dict:
-    """Undo 0045: a game's status goes back to IGDB's status name."""
-    versions = metadata.get("contract_versions") if isinstance(metadata.get("contract_versions"), dict) else {}
-    if versions.get("game") != 3:
-        return metadata
-    result = copy.deepcopy(metadata)
-    game = result["catalog"].get("game")
-    if game is not None:
-        game["status"] = (game.get("status") or {}).get("source_text")
-    result["contract_versions"]["game"] = 2
     return result

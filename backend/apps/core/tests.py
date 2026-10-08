@@ -146,7 +146,6 @@ class UserSettingsApiTests(TestCase):
                     "characters": [{"name": "Unused"}],
                     "media_status": "RELEASED",
                     "release_date": "2024-01-02",
-                    "duration_minutes": 45,
                     "progress_unit": "page",
                 }
             },
@@ -160,7 +159,6 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(payload["user"]["id"], self.user.id)
         self.assertEqual(payload["preferences"]["locale"], "ja-JP")
         self.assertEqual(payload["library"][0]["id"], entry.id)
-        self.assertEqual(payload["library"][0]["item"]["duration_minutes"], 45)
         self.assertEqual(payload["library"][0]["progress"]["unit"], "page")
         self.assertNotIn("description", payload["library"][0])
         self.assertNotIn("characters", payload["library"][0])
