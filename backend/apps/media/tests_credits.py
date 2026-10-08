@@ -23,6 +23,7 @@ from apps.media.credits import credits_payload, migrate_credits, set_credits
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.metadata import MediaDetailConflict, update_media_from_detail
 from apps.media.models import MediaItem, TrackingEntry, TrackingEvent
+from apps.media.summary_sync import sync_media_summaries
 from apps.media.serializers import item_payload
 from apps.providers.credit_types import CatalogOut, StoredCredits
 from apps.providers.credits import CreditsParseError, provider_credits
@@ -516,6 +517,45 @@ class CreditsMigrationTests(TransactionTestCase):
             self.assertLessEqual(CurrentMediaItem.objects.get(pk=unlinked.pk).detail_refresh_due_at, timezone.now())
             migrated = CurrentMediaItem.objects.get(pk=linked.pk)
             self.assertEqual((migrated.detail_refresh_due_at, migrated.updated_at), (later, linked.updated_at))
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_old_anilist_characters_stay_queued_after_the_summary_resync(self):
+        previous = ("media", "0054_season_runtimes_from_agreeing_episodes")
+        current = ("media", "0055_refetch_old_anilist_characters")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        OldMediaItem = executor.loader.project_state([previous]).apps.get_model("media", "MediaItem")
+        refreshed_at = timezone.now().isoformat()
+        later = timezone.now() + timezone.timedelta(days=180)
+
+        def work(slug, characters, coverage, linked=True):
+            items = [
+                {"character": {"ref": {"provider": "anilist", "entity_type": "character", "provider_id": str(number)} if linked else None,
+                               "name": f"Crew {number}", "native_name": None, "image_url": None, "external_url": None},
+                 "participation_role": "SUPPORTING", "source_role": "SUPPORTING"}
+                for number in range(characters)
+            ]
+            metadata = {"detail_refreshed_at": refreshed_at, "catalog": {"credits": {"character_participations": {"items": items, "coverage": coverage}}}}
+            return OldMediaItem.objects.create(title=slug, slug=slug, media_type="anime", primary_provider="anilist", primary_provider_id=slug, metadata=metadata, detail_refresh_due_at=later)
+
+        queued = [work("without-ids", 6, "unknown", linked=False), work("first-six", 6, "partial"), work("six-before-coverage", 6, "unknown")]
+        kept = [work("first-page", 25, "partial"), work("whole-short-list", 4, "complete")]
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            # The worker works summaries out again after a release; the queued works must stay due.
+            sync_media_summaries()
+            for media in queued:
+                media = MediaItem.objects.get(pk=media.pk)
+                self.assertNotIn("detail_refreshed_at", media.metadata)
+                self.assertLessEqual(media.detail_refresh_due_at, timezone.now())
+            for media in kept:
+                stored = MediaItem.objects.get(pk=media.pk)
+                self.assertEqual(stored.metadata["detail_refreshed_at"], refreshed_at)
+                self.assertGreater(stored.detail_refresh_due_at, timezone.now())
+                self.assertEqual(stored.updated_at, media.updated_at)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
