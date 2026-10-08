@@ -9,7 +9,6 @@ export type NotificationChannel = {
   last_tested_at: string | null; last_test_success: boolean | null; last_error: string; created_at: string; updated_at: string;
 };
 export type NotificationChannelCreate = { name: string; provider: NotificationProvider; enabled: boolean; config: Record<string, string> };
-export type NotificationChannelPatch = Partial<Omit<NotificationChannelCreate, "config">> & { config?: Record<string, string> };
 export type NotificationRule = {
   id: number; name: string; channel_id: number; channel_name: string; enabled: boolean;
   delivery_mode: NotificationDeliveryMode; delivery_mode_label: string; lead_minutes: number;
@@ -17,5 +16,5 @@ export type NotificationRule = {
   media_types: NotificationMediaType[]; event_kinds: NotificationEventKind[];
   tracking_statuses: NotificationTrackingStatus[]; excluded_media_ids: number[]; created_at: string; updated_at: string;
 };
-export type NotificationRuleCreate = Omit<NotificationRule, "id" | "channel_name" | "delivery_mode_label" | "created_at" | "updated_at">;
-export type NotificationRulePatch = Partial<Omit<NotificationRuleCreate, "channel_id">> & { channel_id?: number };
+// Sent with a channel's on/off switch (`/channels/{id}/enabled`), the one way a rule is changed.
+export type NotificationRulePatch = Partial<Omit<NotificationRule, "id" | "channel_id" | "channel_name" | "delivery_mode_label" | "created_at" | "updated_at">>;

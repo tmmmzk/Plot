@@ -126,8 +126,8 @@ class NotificationTests(TestCase):
         self.client.force_login(other)
 
         list_response = self.client.get("/api/notifications/channels")
-        update_response = self.client.patch(
-            f"/api/notifications/channels/{channel.id}",
+        update_response = self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
             data={"enabled": False},
             content_type="application/json",
         )
@@ -135,33 +135,6 @@ class NotificationTests(TestCase):
         self.assertEqual(list_response.status_code, 200)
         self.assertEqual(list_response.json(), [])
         self.assertEqual(update_response.status_code, 404)
-
-    def test_telegram_patch_preserves_hidden_bot_token(self):
-        config, label = validate_channel_config(
-            NotificationChannel.Provider.TELEGRAM,
-            {"bot_token": "123456789:abcdefghijklmnopqrstuvwxyz", "chat_id": "-100123456789"},
-        )
-        channel = NotificationChannel(
-            user=self.user,
-            name="Telegram",
-            provider=NotificationChannel.Provider.TELEGRAM,
-            destination_label=label,
-        )
-        channel.set_config(config)
-        channel.save()
-        self.client.force_login(self.user)
-
-        response = self.client.patch(
-            f"/api/notifications/channels/{channel.id}",
-            data={"config": {"bot_token": "", "chat_id": "-100987654321"}},
-            content_type="application/json",
-        )
-
-        self.assertEqual(response.status_code, 200)
-        channel.refresh_from_db()
-        self.assertEqual(channel.get_config()["bot_token"], "123456789:abcdefghijklmnopqrstuvwxyz")
-        self.assertEqual(channel.get_config()["chat_id"], "-100987654321")
-        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", response.content.decode())
 
     @patch("apps.notifications.api.send_test_notification", return_value=(True, ""))
     def test_channel_test_api_records_result(self, send_test):
@@ -191,13 +164,19 @@ class NotificationTests(TestCase):
             primary_provider="tmdb",
             primary_provider_id="551",
         )
+        rule = channel.rules.get()
         self.client.force_login(self.user)
 
-        response = self.client.post(
-            "/api/notifications/rules",
-            data={
+        def patch_rule(values):
+            return self.client.post(
+                f"/api/notifications/channels/{channel.id}/enabled",
+                data={"enabled": True, "rule_id": rule.id, "rule_patch": values},
+                content_type="application/json",
+            )
+
+        response = patch_rule(
+            {
                 "name": "영화 요약",
-                "channel_id": channel.id,
                 "delivery_mode": "daily_digest",
                 "digest_time": "08:30",
                 "digest_days_ahead": 1,
@@ -205,28 +184,17 @@ class NotificationTests(TestCase):
                 "event_kinds": ["release"],
                 "tracking_statuses": ["planned"],
                 "excluded_media_ids": [excluded.id],
-            },
-            content_type="application/json",
+            }
         )
-        invalid = self.client.post(
-            "/api/notifications/rules",
-            data={
-                "name": "잘못된 규칙",
-                "channel_id": channel.id,
-                "media_types": ["comic"],
-                "event_kinds": ["release"],
-                "tracking_statuses": ["planned"],
-                "excluded_media_ids": [other_media.id],
-            },
-            content_type="application/json",
-        )
+        invalid_type = patch_rule({"media_types": ["comic"]})
+        others_media = patch_rule({"excluded_media_ids": [other_media.id]})
 
         self.assertEqual(response.status_code, 200)
-        payload = response.json()
+        payload = response.json()["rule"]
         self.assertEqual(payload["delivery_mode"], "daily_digest")
         self.assertEqual(payload["digest_time"], "08:30")
         self.assertEqual(payload["excluded_media_ids"], [excluded.id])
-        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual((invalid_type.status_code, others_media.status_code), (400, 400))
 
     @patch("apps.notifications.delivery.send_notification", return_value=(True, ""))
     def test_due_release_is_sent_once(self, send):
@@ -644,20 +612,20 @@ class NotificationTests(TestCase):
                 data={"enabled": True, "rule_id": rule.id, "rule_patch": {"lead_minutes": 60}},
                 content_type="application/json",
             ),
-            self.client.patch(
-                f"/api/notifications/channels/{channel.id}", data={"name": "Discord"}, content_type="application/json",
-            ),
-            self.client.patch(
-                f"/api/notifications/rules/{rule.id}",
-                data={"lead_minutes": 60, "excluded_media_ids": [self.media.id]}, content_type="application/json",
+            self.client.post(
+                f"/api/notifications/channels/{channel.id}/enabled",
+                data={"enabled": True, "rule_id": rule.id, "rule_patch": {"lead_minutes": 60, "excluded_media_ids": [self.media.id]}},
+                content_type="application/json",
             ),
         ]
-        self.assertEqual([response.status_code for response in same], [200, 200, 200])
+        self.assertEqual([response.status_code for response in same], [200, 200])
         self.assertEqual(change_times(), (settled_at, settled_at))
 
         # Unexcluding a work widens the rule, so it counts as a change even with nothing else sent.
-        self.client.patch(
-            f"/api/notifications/rules/{rule.id}", data={"excluded_media_ids": []}, content_type="application/json",
+        self.client.post(
+            f"/api/notifications/channels/{channel.id}/enabled",
+            data={"enabled": True, "rule_id": rule.id, "rule_patch": {"excluded_media_ids": []}},
+            content_type="application/json",
         )
         channel_changed, rule_changed = change_times()
         self.assertEqual(channel_changed, settled_at)

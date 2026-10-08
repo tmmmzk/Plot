@@ -450,19 +450,14 @@ def _apprise_url(provider: str, config: dict[str, Any]) -> str:
     raise NotificationConfigurationError("지원하지 않는 알림 제공자입니다")
 
 
-def validate_channel_config(
-    provider: str,
-    config: dict[str, Any],
-    *,
-    current: dict[str, Any] | None = None,
-) -> tuple[dict[str, Any], str]:
-    """Check connection input before it is stored. Blank values keep the matching `current` value."""
+def validate_channel_config(provider: str, config: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Check connection input before it is stored. Blank values are left out."""
     if provider not in CHANNEL_CONFIG_KEYS:
         raise NotificationConfigurationError("지원하지 않는 알림 제공자입니다")
     if not isinstance(config, dict) or set(config) - set(CHANNEL_CONFIG_KEYS[provider]):
         raise NotificationConfigurationError("알림 연결 정보가 올바르지 않습니다")
     updates = {key: value for key, value in config.items() if value is not None and value != ""}
-    normalized, label = _normalize(provider, {**(current or {}), **updates})
+    normalized, label = _normalize(provider, updates)
     if provider not in DIRECT_PROVIDERS:
         _validate_apprise_service_url(_apprise_url(provider, normalized))
     return normalized, label
