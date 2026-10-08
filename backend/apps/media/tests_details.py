@@ -341,6 +341,15 @@ class NormalizedRemovalMigrationTests(TransactionTestCase):
                                            metadata={**set_details({}, {}), "normalized": {"description": "옛 소개", "progress_unit": "page"}})
         show = OldMediaItem.objects.create(title="Show", slug="tmdb-show", media_type="tv", primary_provider="tmdb", primary_provider_id="11",
                                            metadata={**ingest_details({}, "tmdb", "tv", {"overview": "소개"}), "normalized": {"progress_unit": "episode"}})
+        # Values no longer read that an older release had put in a summary column and filters.
+        OldFacet = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaFacet")
+        anime = OldMediaItem.objects.create(title="Anime", slug="anilist-anime", media_type="anime", primary_provider="anilist", primary_provider_id="12",
+                                            metadata={**set_details({}, {}), "normalized": {"language": "ja"}})
+        jikan = OldMediaItem.objects.create(title="Jikan", slug="jikan-anime", media_type="anime", primary_provider="jikan", primary_provider_id="13",
+                                            metadata={**set_details({}, {}), "normalized": {"studios": ["Old Studio"]}})
+        OldMediaItem.objects.filter(pk=anime.pk).update(language="ja")
+        OldFacet.objects.create(media_id=anime.pk, kind="language", key="ja")
+        OldFacet.objects.create(media_id=jikan.pk, kind="studio", key="Old Studio")
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([self.migrate_to])
@@ -351,6 +360,9 @@ class NormalizedRemovalMigrationTests(TransactionTestCase):
             self.assertEqual(details_payload("naver-books", "book", migrated_book.metadata)["overview"]["description"], "옛 소개")
             self.assertEqual(details_payload("tmdb", "tv", migrated_show.metadata)["overview"]["description"], "소개")
             self.assertEqual((migrated_book.updated_at, migrated_show.updated_at), (book.updated_at, show.updated_at))
+            NewFacet = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaFacet")
+            self.assertEqual(NewMediaItem.objects.get(pk=anime.pk).language, "")
+            self.assertFalse(NewFacet.objects.filter(media_id__in=[anime.pk, jikan.pk]).exists())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
