@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import time
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from typing import Any
 
 import httpx
 from django.conf import settings
+from django.db import connections
 
 from apps.providers.adapters.anilist import fetch_anilist_detail, search_anilist
 from apps.providers.adapters.igdb import fetch_igdb_detail, search_igdb
@@ -19,6 +22,7 @@ from apps.providers.adapters.open_library import (
 )
 from apps.providers.adapters.tmdb import fetch_tmdb_detail, popular_tmdb, search_tmdb
 from apps.providers.adapters.yes24 import fetch_yes24_detail, search_yes24_books
+from apps.providers import http_client
 from apps.providers.cache import (
     SHARED_SEARCH_CACHE_NAMESPACE,
     cache_get,
@@ -44,6 +48,13 @@ from .search_sources import (
 
 TMDB_POPULAR_CACHE_SECONDS = 3_600
 TMDB_POPULAR_STALE_SECONDS = 604_800
+# Providers are separate services, so a search asks them at once and answers with what arrived by this many
+# seconds. Each request has its own timeout and TMDB retries, so one provider alone could outlast the screen's
+# 30 seconds. The deadline is passed down to every provider request, so none outlives the answer.
+SEARCH_DEADLINE_SECONDS = 10
+# Lets a call cut off at the deadline report itself before the answer is put together.
+SEARCH_DEADLINE_GRACE_SECONDS = 1
+LATE_PROVIDER_MESSAGE = "응답이 늦어 이번 검색 결과에서 빠졌습니다"
 
 
 def search_enabled_providers(
@@ -77,6 +88,10 @@ def search_enabled_providers(
             )
         )
 
+    # Each provider's place in the answer: page bounds already known, or a search running in the pool.
+    asked: list[tuple[ProviderConfig, list[str], list[dict[str, Any]] | Future]] = []
+    pool: ThreadPoolExecutor | None = None
+    deadline = time.monotonic() + SEARCH_DEADLINE_SECONDS
     for provider in providers:
         if "search" not in provider.capabilities:
             continue
@@ -103,21 +118,31 @@ def search_enabled_providers(
         if missing_required_credentials(provider):
             continue
 
+        # Bounds are an optimization: a cold cache must not trigger page 1.
+        if page > 1:
+            first = cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
+            bounds = first["pagination"] if first is not None else []
+            if bounds and all(info["total_pages"] is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
+                asked.append((provider, categories, bounds))
+                continue
+        pool = pool or ThreadPoolExecutor(max_workers=len(providers), thread_name_prefix="provider-search")
+        asked.append((provider, categories, pool.submit(_search_in_thread, provider, query, target_types, cache_namespace, page, deadline)))
+
+    if pool is not None:
+        waiting = [future for _, _, future in asked if isinstance(future, Future)]
+        wait(waiting, timeout=max(deadline - time.monotonic(), 0) + SEARCH_DEADLINE_GRACE_SECONDS)
+        # Requests are cut off at the deadline, so only a response still trickling in can be left running.
+        pool.shutdown(wait=False)
+
+    for provider, categories, answer in asked:
+        if not isinstance(answer, Future):
+            results.pagination.extend(answer)
+            continue
+        if not answer.done():
+            problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, LATE_PROVIDER_MESSAGE))
+            continue
         try:
-            # Bounds are an optimization: a cold cache must not trigger page 1.
-            if page > 1:
-                first = cache_get(_search_cache_key(provider, query, target_types, cache_namespace, 1))
-                bounds = first["pagination"] if first is not None else []
-                if bounds and all(info["total_pages"] is not None for info in bounds) and page > max(info["total_pages"] for info in bounds):
-                    results.pagination.extend(bounds)
-                    continue
-            provider_results = search_provider_cached(
-                provider,
-                query,
-                target_types,
-                cache_namespace=cache_namespace,
-                page=page,
-            )
+            provider_results = answer.result()
             if provider_results.has_more:
                 results.has_more = True
             results.pagination.extend(provider_results.pagination)
@@ -146,6 +171,22 @@ def search_enabled_providers(
             problems.append(ProviderSearchProblem(provider.provider_key, provider.display_name, "공급자 검색 응답을 읽지 못했습니다. 다시 시도해 주세요."))
 
     return results, problems, results.has_more
+
+
+def _search_in_thread(
+    provider: ProviderConfig, query: str, media_types: list[str], cache_namespace: str, page: int, deadline: float,
+) -> ProviderSearchResults:
+    try:
+        with http_client.deadline(deadline):
+            return search_provider_cached(provider, query, media_types, cache_namespace=cache_namespace, page=page)
+    except (ProviderSearchError, httpx.HTTPError) as exc:
+        # Adapters word a timed-out request in their own ways; past the deadline it is simply late.
+        if time.monotonic() >= deadline:
+            raise ProviderSearchError(LATE_PROVIDER_MESSAGE) from exc
+        raise
+    finally:
+        # A database connection this thread happened to open is its own; the request's stays open.
+        connections.close_all()
 
 
 def search_provider(
