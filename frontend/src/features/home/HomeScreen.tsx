@@ -10,9 +10,12 @@ import { getHomeSectionItems } from "../../lib/librarySelectors";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
 import { LibraryEmptyState } from "../library/LibraryEmptyState";
-import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
+import type { HomeSectionKey, HomeSectionPreference, UserPreferences } from "../../types/preferences";
 import type { LibraryRecord } from "../../types/library";
+import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
+import { HomeListSection } from "./HomeListSection";
+import { homeSectionId, isListSection } from "./homeSections";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 
@@ -21,10 +24,12 @@ const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 export function HomeScreen({
   library,
   loading,
+  onOpenCatalog,
   onOpenDiscover,
   onOpenDetail,
+  onOpenWork,
   preferences
-}: {
+}: ListItemOpeners & {
   library: LibraryRecord[];
   loading: boolean;
   onOpenDiscover: () => void;
@@ -38,7 +43,9 @@ export function HomeScreen({
   const sectionItems = useMemo(() => {
     const result = new Map<HomeSectionKey, LibraryRecord[]>();
 
+    // Built-in sections keep each card in place as records change; a list section shows the list's own order.
     sections.forEach((section) => {
+      if (isListSection(section)) return;
       const sortedItems = getHomeSectionItems(library, section);
       const itemById = new Map(sortedItems.map((item) => [item.id, item]));
       const stableIds = (sectionOrderRef.current.get(section.key) ?? []).filter((id) => itemById.has(id));
@@ -78,10 +85,20 @@ export function HomeScreen({
         title="홈"
       />
       {loading && sections.slice(0, 2).map((section, index) => (
-        <PosterShelfSkeleton announce={index === 0} count={7} key={section.key} layout="rail" quickProgress title={getHomeSectionLabel(section.key)} />
+        <PosterShelfSkeleton
+          announce={index === 0}
+          count={7}
+          key={homeSectionId(section)}
+          layout="rail"
+          quickProgress={!isListSection(section)}
+          title={isListSection(section) ? undefined : getHomeSectionLabel(section.key)}
+        />
       ))}
       {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
-      {!loading && !!library.length && sections.map((section) => (
+      {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
+      {!loading && sections.filter((section) => library.length || isListSection(section)).map((section: HomeSectionPreference) => isListSection(section) ? (
+        <HomeListSection key={homeSectionId(section)} section={section} onOpenCatalog={onOpenCatalog} onOpenWork={onOpenWork} />
+      ) : (
         <PosterShelf
           emptyLabel="항목이 없습니다"
           items={(sectionItems.get(section.key) ?? []).slice(0, section.limit)}

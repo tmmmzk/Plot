@@ -4,16 +4,20 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { arrayMove, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS as DndCss } from "@dnd-kit/utilities";
 import { faImage, faGripVertical, faPlus, faRotateLeft, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
 import { ArtworkCropStage } from "../../components/artwork/ArtworkCropStage";
 import { useObjectUrl } from "../../components/artwork/imageProcessing";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
+import { listMediaLists } from "../../api/lists";
 import { artworkSelectionError } from "../../lib/artwork";
 import { clampNumber } from "../../lib/format";
 import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefinitions";
-import type { HomeSectionKey, HomeSectionPreference } from "../../types/preferences";
+import { queryKeys } from "../../lib/queryKeys";
+import type { HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { homeSectionId, isListSection, newHomeSection, sameHomeSections } from "./homeSections";
 
 export type HomeBackgroundUpdate =
   | { kind: "keep" }
@@ -24,11 +28,6 @@ export type HomeLayoutUpdate = {
   background: HomeBackgroundUpdate;
   sections: HomeSectionPreference[];
 };
-
-function sameSections(left: HomeSectionPreference[], right: HomeSectionPreference[]) {
-  return left.length === right.length
-    && left.every((section, index) => section.key === right[index]?.key && section.limit === right[index]?.limit);
-}
 
 export default function HomeLayoutDialog({
   backgroundUrl,
@@ -57,19 +56,24 @@ export default function HomeLayoutDialog({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-  const available = homeSectionOptions.filter((option) => !sections.some((section) => section.key === option.key));
-  const [nextKey, setNextKey] = useState<HomeSectionKey | "">(available[0]?.key ?? "");
-
-  useEffect(() => {
-    if (nextKey && available.some((option) => option.key === nextKey)) return;
-    setNextKey(available[0]?.key ?? "");
-  }, [available, nextKey]);
+  const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
+  const listTitles = new Map((listsQuery.data ?? []).map((list) => [list.id, list.title]));
+  const sectionLabel = (section: HomeSectionPreference) => isListSection(section)
+    ? listTitles.get(section.list_id) ?? "리스트"
+    : getHomeSectionLabel(section.key);
+  const shownIds = new Set(sections.map(homeSectionId));
+  const availableBuiltins = homeSectionOptions.filter((option) => !shownIds.has(option.key));
+  const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(`list:${list.id}`));
+  const available = [...availableBuiltins.map((option) => option.key), ...availableLists.map((list) => `list:${list.id}`)];
+  const [chosenId, setChosenId] = useState("");
+  // Once added, a choice leaves the menu, and the next one still offered takes its place.
+  const nextId = available.includes(chosenId) ? chosenId : available[0] ?? "";
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (busy || !over || active.id === over.id) return;
     setSections((current) => {
-      const source = current.findIndex((item) => item.key === active.id);
-      const target = current.findIndex((item) => item.key === over.id);
+      const source = current.findIndex((item) => homeSectionId(item) === active.id);
+      const target = current.findIndex((item) => homeSectionId(item) === over.id);
       return source < 0 || target < 0 ? current : arrayMove(current, source, target);
     });
   };
@@ -87,7 +91,7 @@ export default function HomeLayoutDialog({
   const previewUrl = backgroundUpdate.kind === "replace"
     ? replacementPreviewUrl
     : backgroundUpdate.kind === "remove" ? "" : backgroundUrl;
-  const changed = backgroundUpdate.kind !== "keep" || !sameSections(sections, initialSections);
+  const changed = backgroundUpdate.kind !== "keep" || !sameHomeSections(sections, initialSections);
 
   return (
     <DialogFrame
@@ -168,25 +172,32 @@ export default function HomeLayoutDialog({
           <section className="homeSectionsEditor">
             <div className="homeLayoutSectionHeading"><h2>홈 섹션</h2></div>
             <DndContext collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} sensors={sensors} onDragEnd={handleDragEnd}>
-              <SortableContext items={sections.map((section) => section.key)} strategy={verticalListSortingStrategy}>
+              <SortableContext items={sections.map(homeSectionId)} strategy={verticalListSortingStrategy}>
                 <div className="homeLayoutRows">
                   {sections.map((section) => (
                     <SortableHomeSection
-                      key={section.key}
+                      key={homeSectionId(section)}
                       disabled={busy}
+                      label={sectionLabel(section)}
                       section={section}
-                      onLimitChange={(limit) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, limit } : item))}
-                      onRemove={() => setSections((current) => current.filter((item) => item.key !== section.key))}
+                      onLimitChange={(limit) => setSections((current) => current.map((item) => homeSectionId(item) === homeSectionId(section) ? { ...item, limit } : item))}
+                      onRemove={() => setSections((current) => current.filter((item) => homeSectionId(item) !== homeSectionId(section)))}
                     />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
             <div className="homeLayoutAdd">
-              <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={busy || !available.length} onChange={(event) => setNextKey(event.target.value as HomeSectionKey)} value={nextKey}>
-                {available.length ? available.map((option) => <option key={option.key} value={option.key}>{option.label}</option>) : <option>추가할 섹션 없음</option>}
+              <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={busy || !available.length} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
+                {!available.length && <option>추가할 섹션 없음</option>}
+                {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+                {!!availableLists.length && (
+                  <optgroup label="리스트">
+                    {availableLists.map((list) => <option key={list.id} value={`list:${list.id}`}>{list.title}</option>)}
+                  </optgroup>
+                )}
               </select></label>
-              <ActionButton disabled={busy || !nextKey} onClick={() => nextKey && setSections((current) => [...current, { key: nextKey, limit: 12 }])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
+              <ActionButton disabled={busy || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
             </div>
           </section>
           {error && <Notice state="error">{error}</Notice>}
@@ -201,16 +212,18 @@ export default function HomeLayoutDialog({
 
 function SortableHomeSection({
   disabled,
+  label,
   onLimitChange,
   onRemove,
   section
 }: {
   disabled: boolean;
+  label: string;
   onLimitChange: (limit: number) => void;
   onRemove: () => void;
   section: HomeSectionPreference;
 }) {
-  const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: section.key, disabled });
+  const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: homeSectionId(section), disabled });
   return (
     <article
       className={`homeLayoutRow${isDragging ? " dragging" : ""}`}
@@ -222,15 +235,15 @@ function SortableHomeSection({
         {...listeners}
         className="homeLayoutHandle"
         disabled={disabled}
-        label={`${getHomeSectionLabel(section.key)} 순서 이동`}
+        label={`${label} 순서 이동`}
         title="순서 변경"
       >
         <FontAwesomeIcon icon={faGripVertical} />
       </IconButton>
-      <strong>{getHomeSectionLabel(section.key)}</strong>
+      <strong>{label}</strong>
       <label className="homeLayoutLimit">
         <input
-          aria-label={`${getHomeSectionLabel(section.key)} 표시 개수`}
+          aria-label={`${label} 표시 개수`}
           disabled={disabled}
           max={30}
           min={1}
