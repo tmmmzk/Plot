@@ -26,7 +26,6 @@ class ProviderOut(Schema):
 
 class ProviderPatchIn(Schema):
     enabled: bool | None = None
-    priority: int | None = None
     settings: dict[str, Any] | None = None
     credentials: dict[str, Any] | None = None
     clear_credentials: bool = False
@@ -116,8 +115,6 @@ def update_provider(request, provider_key: str, payload: ProviderPatchIn):
     provider = get_provider(provider_key)
     if payload.enabled is not None:
         provider.enabled = payload.enabled
-    if payload.priority is not None:
-        provider.priority = min(max(payload.priority, 0), 10_000)
     if payload.settings is not None:
         provider.settings = validate_config(payload.settings, "settings")
     if payload.clear_credentials:
