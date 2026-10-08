@@ -35,24 +35,27 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
   </>;
 }
 
+/** A work in a list: its poster, title, category and year. The home shows lists with the same card. */
+export function ListPosterCard({ item, onOpen, role }: { item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
+  const typeLabel = getMediaTypeLabel(item.classification.effective);
+  const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
+  return <article className="posterCardSlot" role={role}>
+    <PosterButton
+      onOpen={onOpen}
+      placeholder={typeLabel}
+      posterUrl={item.images.poster.url}
+      title={item.title}
+    />
+    <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={summary}>{summary}</OverflowText></div>
+  </article>;
+}
+
 function ListPosterGrid({ items, onOpenItem }: {
   items: MediaListItem[];
   onOpenItem: (item: MediaListItem) => void;
 }) {
   return <div className="posterGrid" role="list">
-    {items.map((item) => {
-      const typeLabel = getMediaTypeLabel(item.classification.effective);
-      const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
-      return <article className="posterCardSlot" key={item.id} role="listitem">
-        <PosterButton
-          onOpen={() => onOpenItem(item)}
-          placeholder={typeLabel}
-          posterUrl={item.images.poster.url}
-          title={item.title}
-        />
-        <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={summary}>{summary}</OverflowText></div>
-      </article>;
-    })}
+    {items.map((item) => <ListPosterCard item={item} key={item.id} onOpen={() => onOpenItem(item)} role="listitem" />)}
   </div>;
 }
 

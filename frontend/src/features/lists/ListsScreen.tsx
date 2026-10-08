@@ -18,7 +18,7 @@ import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
-import type { MediaList, MediaListItem, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
+import type { MediaList, MediaListKind, MediaListWrite, SmartListRulesPatch, SmartListSort } from "../../types/lists";
 import type { SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { AddListItemsDialog } from "./ListItemsEditors";
@@ -26,6 +26,7 @@ import { type ListCoverUpdate } from "./listMetadataChanges";
 import { ListMetadataDialog } from "./ListMetadataDialog";
 import { ListDetailView, ListIndexView } from "./ListViews";
 import { ListShareDialog } from "./ListShareDialog";
+import { type ListItemOpeners, openListItem } from "./openListItem";
 import { SmartListRulesDialog } from "./SmartListRulesDialog";
 
 type ListSaveStep = "details" | "cover";
@@ -42,9 +43,8 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
   listId?: number;
   loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
-  onOpenCatalog: (result: SearchResult) => void;
-  // A library work's detail screen, which finds the work by its type and slug.
-  onOpenWork: (work: Pick<MediaListItem, "media_type" | "slug">) => void;
+  onOpenCatalog: ListItemOpeners["onOpenCatalog"];
+  onOpenWork: ListItemOpeners["onOpenWork"];
   preferences: UserPreferences;
   startEditingRules?: boolean;
 }) {
@@ -272,10 +272,7 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
         onEditRules={() => { rulesMutation.reset(); setDialog({ kind: "rules" }); }}
         onManage={() => { manageMutation.reset(); setManaging(true); }}
         onNavigateBack={() => onNavigate()}
-        // The server previews only works outside the library, so a work without a preview is in it.
-        onOpenItem={({ preview, classification, ...item }) => preview
-          ? onOpenCatalog({ ...item, preview, classification: { automatic: classification.automatic } })
-          : onOpenWork(item)}
+        onOpenItem={(item) => openListItem(item, { onOpenCatalog, onOpenWork })}
         onSaveItems={(mediaIds) => manageMutation.mutate({ targetListId: selectedList.id, mediaIds })}
         onShare={() => setDialog({ kind: "share" })}
         onSortChange={(sort) => sortMutation.mutate({ listId: selectedList.id, sort })}
