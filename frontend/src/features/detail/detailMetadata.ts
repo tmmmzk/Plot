@@ -39,10 +39,11 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
+// One episode's runtime says little about the others, so it is kept for the stats but not shown.
 function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
   const runtime = screen?.runtime;
-  if (!runtime) return ["러닝타임", ""];
-  const basis = runtime.basis === "sample" ? " (일부 회차 기준)" : runtime.basis === "average" ? " (시즌 평균)" : "";
+  if (!runtime || runtime.basis === "sample") return ["러닝타임", ""];
+  const basis = runtime.basis === "average" ? " (시즌 평균)" : "";
   return ["러닝타임", `${runtime.scope === "episode" ? "회당 " : ""}${runtime.minutes}분${basis}`];
 }
 

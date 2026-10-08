@@ -82,14 +82,17 @@ test('a creator with an extra role is listed once', () => {
   assert.equal(rows['기타 참여'], '이기획 (기획)');
 });
 
-test('runtime rows name an episode runtime in the value, and screen languages are languages', () => {
+test('runtime rows name an episode runtime in the value and leave out one sampled episode', () => {
   const rows = (mediaType, screen) => Object.fromEntries(getDetailRows({ ...unloaded, media_type: mediaType, provider: 'tmdb', catalog: { ...definitions.emptyCatalog, screen } }, preferences));
   const film = rows('movie', { runtime: { minutes: 141, scope: 'work', basis: 'reported' }, original_language: 'ko' });
   assert.equal(film['러닝타임'], '141분');
   assert.ok(film['언어']);
+  const season = rows('tv', { runtime: { minutes: 24, scope: 'episode', basis: 'reported' }, original_language: null });
+  assert.equal(season['러닝타임'], '회당 24분');
+  assert.equal(season['언어'], undefined);
+  // One episode's runtime may not be the others', so the series shows none.
   const series = rows('tv', { runtime: { minutes: 56, scope: 'episode', basis: 'sample' }, original_language: null });
-  assert.equal(series['러닝타임'], '회당 56분 (일부 회차 기준)');
-  assert.equal(series['언어'], undefined);
+  assert.equal(series['러닝타임'], undefined);
 });
 
 test('game rows read platforms and version from the game facts', () => {
