@@ -8,7 +8,7 @@ import { getMediaTypeLabel, getReleaseStatusLabel, getSeasonLabel, mediaFormatLa
 const creativeRoles = new Set<string>(["director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor", "creative_other"]);
 
 const personRoleLabels: Record<PersonContribution["roles"][number], string> = {
-  director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "크리에이터", author: "저",
+  director: "감독", screenplay: "각본", writer: "글", original_creator: "원작", creator: "기획", author: "저",
   artist: "그림", editor: "엮음", creative_other: "제작", translator: "번역", supervisor: "감수", other: "기타"
 };
 
@@ -39,11 +39,11 @@ function otherContributors(contributors: CatalogContributors) {
     .join(", ");
 }
 
+// One episode's runtime says little about the others, so it is kept for the stats but not shown.
 function runtimeRow(screen: ScreenDetails | null | undefined): [string, string] {
   const runtime = screen?.runtime;
-  if (!runtime) return ["러닝 타임", ""];
-  const basis = runtime.basis === "sample" ? " (일부 회차 기준)" : runtime.basis === "average" ? " (시즌 평균)" : "";
-  return [runtime.scope === "episode" ? "회당 러닝 타임" : "러닝 타임", `${runtime.minutes}분${basis}`];
+  if (!runtime || runtime.basis === "sample") return ["러닝타임", ""];
+  return ["러닝타임", `${runtime.scope === "episode" ? "회당 " : ""}${runtime.minutes}분`];
 }
 
 export function getCatalogDetailRows(result: SearchResult & { catalog: Catalog }, preferences: UserPreferences) {
@@ -101,7 +101,7 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
   else if (item.media_type === "movie") rows = [
     ["개봉일", releaseDate(screen?.released_at, item.release_year, preferences)], ["감독", peopleWith(contributors, ["director"])],
     ["각본", peopleWith(contributors, ["screenplay", "writer"])], ["원작", peopleWith(contributors, ["original_creator"])], ["상태", getReleaseStatusLabel(screen?.status, "movie")],
-    runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["원어", formatLanguage(screen?.original_language ?? "")],
+    runtimeRow(screen), ["제작사", companiesWith(contributors, ["production"])], ["언어", formatLanguage(screen?.original_language ?? "")],
     ratingRow(overview, includeAverageScore)
   ];
   else {
@@ -112,9 +112,9 @@ export function getDetailRows(item: DetailRowsSource, preferences: UserPreferenc
       ["시즌", item.season_title || (season ? `${season.year ?? ""} ${getSeasonLabel(season.quarter)}`.trim() : "")],
       ["방영 상태", getReleaseStatusLabel(screen?.status, "broadcast")], formatRow(screen?.format), ["원작", source ? sourceLabels[source] ?? source : ""],
       ["에피소드", screen?.episode_count != null ? `${screen.episode_count}` : item.media_type === "tv" || item.media_type === "anime" ? item.total !== null ? `${item.total}` : "" : ""],
-      runtimeRow(screen), ["애니메이션 제작", companiesWith(contributors, ["animation_studio"])],
-      ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["크리에이터", peopleWith(contributors, ["creator"])],
-      ["원어", formatLanguage(screen?.original_language ?? "")], ratingRow(overview, includeAverageScore)
+      runtimeRow(screen), ["스튜디오", companiesWith(contributors, ["animation_studio"])],
+      ["제작사", companiesWith(contributors, ["production"])], ["방송사", companiesWith(contributors, ["network"])], ["기획", peopleWith(contributors, ["creator"])],
+      ["언어", formatLanguage(screen?.original_language ?? "")], ratingRow(overview, includeAverageScore)
     ];
   }
   return [...common, ...rows].filter(([, value]) => value);

@@ -1,4 +1,5 @@
 import { CharacterSection } from "./CharacterSection";
+import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faArrowLeft, faImages, faListUl, faPenToSquare, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
@@ -226,13 +227,12 @@ export function DetailScreen({
           />
 
           {hasTimeToBeat && <GameTimeToBeatSection game={item.catalog.game} />}
-          {!!(credits.character_participations.items.length || credits.performances.items.length) && (
+          {hasCredits(credits) && (
             <CharacterSection
               credits={credits}
-              mediaProviderId={item.source.id}
-              mediaType={item.media_type}
               onOpenRelated={openRelated}
               preferences={preferences}
+              source={{ kind: "library", mediaId: item.id, work: item.source }}
             />
           )}
         </div>

@@ -31,6 +31,10 @@
   color: var(--text);
 }
 
+a.actionButton {
+  text-decoration: none;
+}
+
 .actionButton[data-variant="primary"] {
   background: var(--text);
   color: var(--panel);

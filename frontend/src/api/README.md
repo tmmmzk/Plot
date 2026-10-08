@@ -15,7 +15,9 @@ from `backend`, then `npm run catalog:types` from `frontend`. CI checks both the
 snapshot (`export_catalog_contract --check`) and generated types
 (`npm run catalog:check`). Do not edit the generated file directly.
 
-The common request client sends `X-Plot-Catalog-Contract: credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1`. Changed
+The common request client sends `X-Plot-Catalog-Contract`, the server's `CATALOG_CONTRACT`
+(`backend/apps/media/contract.py`) as the snapshot carries it; `npm run catalog:types` writes it into the
+generated types and the browser tests read it from the snapshot. Changed
 catalog and library responses require it. A missing or different value returns
 409 with `code: contract_mismatch` and a refresh notice before reads or writes; `/api/bootstrap`, which
 carries the library rows, checks it too. Other 409 responses keep their own error messages.
@@ -28,6 +30,13 @@ rows; callers swap both into their caches instead of fetching the library again.
 recorded on the series record (`POST /trackings/{id}/seasons/{n}/episode-watches`) and, like its
 deletion (`DELETE /episode-watches/{id}`), answers the same way with the season's watch list
 (`season_number`, `watches`), since finishing a season also fills in its unrecorded episodes. Image, category and refresh requests answer with the work and its library rows.
+
+A work's detail carries only the first twelve characters and performers with their totals. The whole
+list is read page by page from `/items/{id}/credits/{characters|performers}` (a library work's stored
+credits) or `/catalog/credits/{characters|performers}` (a catalog work's details). Callers send the
+returned `next` back unchanged as `cursor`, with the same `query`; a 400 means the list changed and is
+read again from its start. `state` is `complete` or `limited`: the server holds only part and never
+reads more, as with an AniList work, which keeps its first page and links its whole list at AniList.
 `GET /items/structures?ids=` gives several works' stored season lists at once, for the TV series
 screen. A work's detail screen is addressed by its type and slug; `/library/entry/{id}` remains only
 as an old link that turns into that address.

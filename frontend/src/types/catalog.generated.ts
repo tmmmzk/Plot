@@ -121,8 +121,8 @@ export interface components {
         };
         /** CatalogCreditsOut */
         CatalogCreditsOut: {
-            character_participations: components["schemas"]["CharacterCollectionOut"];
-            performances: components["schemas"]["PerformanceCollectionOut"];
+            characters: components["schemas"]["CharacterCreditsOut"];
+            performers: components["schemas"]["PerformerCreditsOut"];
         };
         /** CatalogDetailImagesOut */
         CatalogDetailImagesOut: {
@@ -205,8 +205,33 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** CharacterCollectionOut */
-        CharacterCollectionOut: {
+        /** CharacterCredit */
+        CharacterCredit: {
+            character: components["schemas"]["CreditEntity"];
+            /**
+             * Participation Role
+             * @enum {string}
+             */
+            participation_role: "MAIN" | "SUPPORTING" | "BACKGROUND" | "unknown";
+            /** Performances */
+            performances: components["schemas"]["PerformanceCredit"][];
+            /** Source Role */
+            source_role: string | null;
+        };
+        /** CharacterCreditPageOut */
+        CharacterCreditPageOut: {
+            /** Items */
+            items: components["schemas"]["CharacterCredit"][];
+            /** Next */
+            next: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "complete" | "limited";
+        };
+        /** CharacterCreditsOut */
+        CharacterCreditsOut: {
             /**
              * Availability
              * @enum {string}
@@ -218,9 +243,9 @@ export interface components {
              */
             coverage: "complete" | "partial" | "unknown";
             /** Items */
-            items: components["schemas"]["CharacterParticipation"][];
-            /** Language Filter */
-            language_filter: string | null;
+            items: components["schemas"]["CharacterCredit"][];
+            /** Total */
+            total: number;
         };
         /** CharacterDetailOut */
         CharacterDetailOut: {
@@ -253,17 +278,6 @@ export interface components {
             /** Native Name */
             native_name: string | null;
             ref: components["schemas"]["EntityRef"];
-        };
-        /** CharacterParticipation */
-        CharacterParticipation: {
-            character: components["schemas"]["CreditEntity"];
-            /**
-             * Participation Role
-             * @enum {string}
-             */
-            participation_role: "MAIN" | "SUPPORTING" | "BACKGROUND" | "unknown";
-            /** Source Role */
-            source_role: string | null;
         };
         /** CompanyCollectionOut */
         CompanyCollectionOut: {
@@ -655,23 +669,6 @@ export interface components {
             /** Value */
             value: string;
         };
-        /** PerformanceCollectionOut */
-        PerformanceCollectionOut: {
-            /**
-             * Availability
-             * @enum {string}
-             */
-            availability: "not_requested" | "available" | "unavailable";
-            /**
-             * Coverage
-             * @enum {string}
-             */
-            coverage: "complete" | "partial" | "unknown";
-            /** Items */
-            items: components["schemas"]["PerformanceCredit"][];
-            /** Language Filter */
-            language_filter: string | null;
-        };
         /** PerformanceCredit */
         PerformanceCredit: {
             /** Character Name */
@@ -689,6 +686,41 @@ export interface components {
             performer: components["schemas"]["CreditEntity"];
             /** Source Credit Id */
             source_credit_id: string | null;
+        };
+        /** PerformerCredit */
+        PerformerCredit: {
+            /** Performances */
+            performances: components["schemas"]["PerformanceCredit"][];
+            performer: components["schemas"]["CreditEntity"];
+        };
+        /** PerformerCreditPageOut */
+        PerformerCreditPageOut: {
+            /** Items */
+            items: components["schemas"]["PerformerCredit"][];
+            /** Next */
+            next: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "complete" | "limited";
+        };
+        /** PerformerCreditsOut */
+        PerformerCreditsOut: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "not_requested" | "available" | "unavailable";
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "complete" | "partial" | "unknown";
+            /** Items */
+            items: components["schemas"]["PerformerCredit"][];
+            /** Total */
+            total: number;
         };
         /** PersonCollectionOut */
         PersonCollectionOut: {
@@ -964,7 +996,7 @@ export interface components {
              * Basis
              * @enum {string}
              */
-            basis: "reported" | "sample" | "average" | "legacy";
+            basis: "reported" | "sample" | "legacy";
             /** Minutes */
             minutes: number;
             /**
@@ -1291,3 +1323,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
+
+/** Sent as `X-Plot-Catalog-Contract`; the server refuses requests made for another contract. */
+export const CATALOG_CONTRACT = "credits-2,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1";

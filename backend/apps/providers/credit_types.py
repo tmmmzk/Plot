@@ -82,21 +82,59 @@ class StoredCredits(CreditValue):
     performances: PerformanceCollection | None
 
 
-class CharacterCollectionOut(CharacterCollection):
-    availability: Literal["not_requested", "available", "unavailable"]
+Coverage = Literal["complete", "partial", "unknown"]
+Availability = Literal["not_requested", "available", "unavailable"]
 
 
-class PerformanceCollectionOut(PerformanceCollection):
-    availability: Literal["not_requested", "available", "unavailable"]
+# Responses give credits by who they are about: a character with the performances that play it, and a
+# performer with the performances that tie to no listed character. A page never splits either one.
+class CharacterCredit(CharacterParticipation):
+    performances: list[PerformanceCredit]
+
+
+class PerformerCredit(CreditValue):
+    performer: CreditEntity
+    performances: list[PerformanceCredit]
+
+
+class CharacterCreditsOut(CreditValue):
+    # The first characters only; the rest are read page by page.
+    items: list[CharacterCredit]
+    # How many the server holds; with partial coverage the provider has more.
+    total: int
+    coverage: Coverage
+    availability: Availability
+
+
+class PerformerCreditsOut(CreditValue):
+    items: list[PerformerCredit]
+    total: int
+    coverage: Coverage
+    availability: Availability
 
 
 class CatalogCreditsOut(CreditValue):
-    character_participations: CharacterCollectionOut
-    performances: PerformanceCollectionOut
+    characters: CharacterCreditsOut
+    performers: PerformerCreditsOut
 
 
-Coverage = Literal["complete", "partial", "unknown"]
-Availability = Literal["not_requested", "available", "unavailable"]
+# complete: the whole list. limited: the server holds part of the list and will not read more.
+CreditListState = Literal["complete", "limited"]
+
+
+class CharacterCreditPageOut(CreditValue):
+    items: list[CharacterCredit]
+    # Passed back to read the next page; null after the last one.
+    next: str | None
+    state: CreditListState
+
+
+class PerformerCreditPageOut(CreditValue):
+    items: list[PerformerCredit]
+    next: str | None
+    state: CreditListState
+
+
 PersonRole = Literal[
     "director", "screenplay", "writer", "original_creator", "creator", "author", "artist", "editor",
     "creative_other", "translator", "supervisor", "other",

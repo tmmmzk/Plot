@@ -1,4 +1,4 @@
-export { ActionButton } from "./ActionButton";
+export { ActionButton, ActionLink } from "./ActionButton";
 export { CopyableLinkField } from "./CopyableLinkField";
 export { FormField } from "./FormField";
 export { IconButton } from "./IconButton";

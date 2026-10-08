@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 import unicodedata
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
@@ -67,10 +66,6 @@ def year_from_timestamp(value: int | None) -> int | None:
     if not value:
         return None
     return datetime.fromtimestamp(value, tz=timezone.utc).year
-
-
-def strip_html(value: str) -> str:
-    return re.sub(r"<[^>]*>", "", value)
 
 
 def escape_apicalypse(value: str) -> str:

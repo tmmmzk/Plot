@@ -68,6 +68,7 @@ test('카탈로그 헤더는 저자나 판본 문구를 원제로 표시하지 �
     '../../components/dialog/DialogPresence': { DialogPresence: ({ children }) => children },
     '../../lib/mediaDefinitions': definitions,
     './detailModels': { createCatalogDetailModel },
+    './characterPresentation': loadSource('src/features/detail/characterPresentation.ts'),
     './useDetailData': { useCatalogDetailData: () => ({ detailQuery: { data: detail }, structureQuery: {} }) },
     './MediaOverview': { MediaHero: ({ originalTitle }) => React.createElement('header', null, originalTitle) }
   });

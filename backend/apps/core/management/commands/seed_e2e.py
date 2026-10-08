@@ -149,9 +149,11 @@ def seed_work(user, work: dict) -> None:
         fixture = json.loads((Path(__file__).resolve().parents[3] / "media/catalog_credits.fixture.json").read_text())
         credits = provider_credits("anilist", "anime", fixture["raw"])
     elif work["title"] == "체르노빌":
+        # More people than the rail shows and than one page of the whole list holds.
         credits = provider_credits("tmdb", "tv", {"aggregate_credits": {"cast": [
             {"id": 1, "name": "Ada Park", "roles": [{"character": "연구원", "credit_id": "ada-a", "episode_count": 5}, {"character": "의사", "credit_id": "ada-b", "episode_count": 2}]},
             {"id": 2, "name": "Noah Kim", "roles": [{"character": "기자", "credit_id": "noah", "episode_count": 3}]},
+            *({"id": 100 + number, "name": f"Crew {number}", "roles": [{"character": f"작업자 {number}", "credit_id": f"crew-{number}", "episode_count": 1}]} for number in range(3, 61)),
         ]}})
     if credits is not None:
         metadata = set_credits(media.metadata or {}, credits)

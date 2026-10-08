@@ -11,10 +11,9 @@ class ProviderConfigAdmin(admin.ModelAdmin):
         "enabled",
         "priority",
         "credentials_configured",
-        "last_health_status",
     )
-    list_filter = ("enabled", "last_health_status")
+    list_filter = ("enabled",)
     search_fields = ("display_name", "provider_key")
-    readonly_fields = ("created_at", "updated_at", "last_health_checked_at")
+    readonly_fields = ("created_at", "updated_at")
     ordering = ("priority", "display_name")
 

@@ -1,5 +1,6 @@
 import httpx
 from ninja.errors import HttpError
+from pydantic import ValidationError
 from ninja.security import django_auth
 
 import apps.media.image_storage as media_images
@@ -7,6 +8,7 @@ import apps.providers.characters as providers_characters
 import apps.providers.search as providers_search
 import apps.providers.structure as providers_structure
 from apps.media.contract import catalog_auth
+from apps.media.credit_pages import CreditCollection, CreditPageError, credit_page
 from apps.media.serializers import catalog_backdrop_url, catalog_facts, catalog_preview, catalog_result_payload
 from apps.providers.classification import classification_out
 from apps.core.models import get_user_preferences
@@ -26,6 +28,8 @@ from apps.media.rate_limits import enforce_search_rate_limit
 from apps.providers import cache as provider_cache
 from apps.providers.cache import search_cache_namespace
 from apps.providers.characters import CharacterDetailNotFound
+from apps.providers.credit_types import CharacterCreditPageOut, PerformerCreditPageOut
+from apps.providers.credits import CreditsParseError, provider_credits
 from apps.providers.identity import MAX_PROVIDER_ID_LENGTH
 from apps.providers.models import ProviderConfig
 from apps.providers.normalization import normalize_metadata
@@ -153,6 +157,30 @@ def catalog_detail(request, provider_key: str, provider_id: str, media_type: str
         },
     }
 
+
+
+def catalog_credit_page(provider_key: str, provider_id: str, media_type: str, collection: CreditCollection, cursor: str, query: str) -> dict:
+    provider_id = _catalog_provider_id(provider_key, provider_id, media_type)
+    try:
+        # The same details the catalog screen showed, read the same way.
+        raw = providers_search.fetch_provider_detail(provider_key, provider_id, media_type)
+        stored = provider_credits(provider_key, media_type, raw)
+    except (ProviderSearchError, httpx.HTTPError, CreditsParseError, ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(502, "출연 목록을 불러오지 못했습니다") from exc
+    try:
+        return credit_page(provider_key, provider_id, media_type, stored, collection, cursor=cursor, query=query)
+    except CreditPageError as exc:
+        raise HttpError(400, "출연 목록을 이어서 불러올 수 없습니다") from exc
+
+
+@router.get("/catalog/credits/characters", response=CharacterCreditPageOut, auth=catalog_auth)
+def catalog_characters(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
+    return catalog_credit_page(provider_key, provider_id, media_type, "characters", cursor, query)
+
+
+@router.get("/catalog/credits/performers", response=PerformerCreditPageOut, auth=catalog_auth)
+def catalog_performers(request, provider_key: str, provider_id: str, media_type: str, cursor: str = "", query: str = ""):
+    return catalog_credit_page(provider_key, provider_id, media_type, "performers", cursor, query)
 
 @router.get("/catalog/structure", response=MediaStructureOut, auth=catalog_auth)
 def catalog_structure(request, provider_key: str, provider_id: str, media_type: str, group: str = ""):

@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import { authFile } from "./tests/data";
+
+// The server's contract snapshot; compose.yml mounts it at the same path beside /e2e in the runner.
+const contract = JSON.parse(readFileSync(new URL("../backend/apps/media/catalog_contract.openapi.json", import.meta.url), "utf8"));
 
 // ./run.sh points this at the stack's frontend; the default is the port compose.yml publishes.
 const baseURL = process.env.PLOT_E2E_BASE_URL ?? "http://localhost:18080";
@@ -16,7 +21,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL,
-    extraHTTPHeaders: { "X-Plot-Catalog-Contract": "credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1" },
+    extraHTTPHeaders: { "X-Plot-Catalog-Contract": contract.info.version },
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
     reducedMotion: "reduce",

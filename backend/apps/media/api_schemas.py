@@ -391,7 +391,7 @@ class StructureGroupOut(Schema):
     # Only for a season whose episodes have all aired.
     ended_at: PartialDate | None = None
     rating: Rating | None = None
-    # A season's average episode runtime.
+    # The runtime all the season's episodes share; none when they differ.
     runtime: Runtime | None = None
 
 

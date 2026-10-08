@@ -2,7 +2,7 @@
 
 갱신일: 2026-10-03. 상태: PR #82·#83으로 구현·검증하고 v0.12.0으로 릴리즈한 계약.
 
-현재 저장·API·화면·백업의 출판 규칙을 정리한다. [구현·검증 기록](../plans/catalog-contract-implementation-plan.md#출판-정보-검증-기록)은 상위 계획에 합쳤다. 사람·회사 역할과 영상·게임 상세는 [5번 계획](../plans/contributors-details-implementation-plan.md)을 따른다.
+현재 저장·API·화면·백업의 출판 규칙을 정리한다. 구현·검증 기록은 PR #82·#83에 있다.
 
 ## 계약 범위
 
@@ -30,7 +30,7 @@
 
 출판 전용의 옛 공개 필드와 화면의 우회 해석은 새 계약으로 교체한다. 다른 매체도 사용하는 날짜·상태·형식·이름 요약은 의미가 맞는 투영으로 유지한다. 판매 상태와 물리 사양을 작품 상태/형식에 다시 넣지 않는다. 정상 저장 작품 조회는 저장된 publication만 읽는다. 구 raw/normalized의 변환은 이행과 옛 백업 복원에서 수행한다.
 
-현재 공개 요청 표식은 `credits-1,titles-2,publication-2,tracking-1,contributors-1,screen-3,game-3,relations-1,overview-2,items-1,structure-1,classification-1,summary-1,watches-1,library-1,preview-1,activity-1,people-1`이다. [서버 계약](../../backend/apps/media/contract.py), [프론트 API 안내](../../frontend/src/api/README.md), E2E 설정·OpenAPI snapshot·생성 타입을 함께 맞춘다. 새 도메인의 미지 버전·틀린 타입은 백업에서 거부한다. 최상위 백업 버전 2와 구 version 1/2 복원은 유지한다.
+공개 요청 표식은 [서버 계약](../../backend/apps/media/contract.py)의 `CATALOG_CONTRACT` 하나다. OpenAPI snapshot에 담기고, 화면은 생성 타입으로, E2E는 snapshot에서 읽는다([프론트 API 안내](../../frontend/src/api/README.md)). 새 도메인의 미지 버전·틀린 타입은 백업에서 거부한다. 최상위 백업 버전 2와 구 version 1/2 복원은 유지한다.
 
 ## 제공처별 근거
 
@@ -80,8 +80,6 @@
 기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 명령은 목록 캐시를 별도로 검사한다. `0046_structure_values`부터 저장 구조는 판본·회차 날짜를 날짜 객체 `released_at` 하나로 둔다.
 
 이행 시 canonical publication에서 요약·언어 facet을 재계산한다. 저장된 판본과 slug/ID·사용자 기록·메모·날짜·이력은 보존한다. 반복 이행은 저장값이 바뀌지 않아야 한다. 역방향 마이그레이션에서는 옛 필드·연도·요약을 복원한다.
-
-운영 이행·복구는 [공통 절차](../plans/catalog-contract-implementation-plan.md#각-기능-릴리스의-배포와-복구)를 따른다. 구현 당시 격리 검증 결과와 운영 실행 결과는 구분한다.
 
 ## 화면 표시
 

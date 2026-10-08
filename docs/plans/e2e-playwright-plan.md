@@ -1,6 +1,6 @@
 # 브라우저 흐름 검증 현황과 후속 계획
 
-작성일: 2026-09-29. 상태 갱신: 2026-10-02. Playwright 기반과 주요 기록·캘린더·출연 흐름은 구현했다. 실행 방법과 테스트 작성 규칙은 [e2e/README.md](../../e2e/README.md)에 있다.
+작성일: 2026-09-29. 상태 갱신: 2026-10-07. Playwright 기반과 주요 기록·캘린더·출연 흐름은 구현했다. 실행 방법과 테스트 작성 규칙은 [e2e/README.md](../../e2e/README.md)에 있다.
 
 [기술 부채 조사](technical-debt-audit.md) D04의 최소 검증은 테스트 로더(#67)와 실제 스택의 핵심 4개 흐름으로 완료했다. 종일 일정(D02, #78·#79)의 브라우저 회귀 검증도 연결했다. 현재 남은 범위는 [후속 검증](#후속-검증)과 [UI 정리](structure-audit.md#통합-실행-순서)다.
 
@@ -16,7 +16,7 @@
 | 빠른 +/−와 완료 자동 처리 | [progress.spec.ts](../../e2e/tests/progress.spec.ts) |
 | TV 에피소드 시청과 화면 반영 | [tv-episodes.spec.ts](../../e2e/tests/tv-episodes.spec.ts) |
 | 캘린더·ICS·다음 일정의 날짜와 중단 처리 | [calendar.spec.ts](../../e2e/tests/calendar.spec.ts) |
-| 다중 성우·동명이인·다중 배역·시리즈 범위 | [credits.spec.ts](../../e2e/tests/credits.spec.ts) |
+| 다중 성우·동명이인·다중 배역·시리즈 범위, 출연진 레일 12장·전체 보기·이어 받기·검색·창 안 상세 | [credits.spec.ts](../../e2e/tests/credits.spec.ts) |
 
 이 표는 구현한 검증 경로를 나타낸다. 순수 규칙·상태 통합 검증은 [프론트 테스트](../../frontend/README.md)와 백엔드 테스트가 맡고, 실제 DOM·이동·캐시 반영은 Playwright가 맡는다. 아래 구현 기록의 테스트 수·재현 결과는 각 작업 당시의 결과다.
 

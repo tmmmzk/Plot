@@ -1,5 +1,5 @@
 import type { MediaStructure } from "../types/library";
-import type { CatalogDetail, CreditDetail, CreditEntity, DiscoverMediaType, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
+import type { CatalogDetail, CreditCollection, CreditDetail, CreditEntity, CreditPage, DiscoverMediaType, DiscoverResponse, MediaType, SearchResponse, SearchResult } from "../types/media";
 import { apiFetch } from "./client";
 
 export function searchMedia(query: string, mediaType: MediaType | "", signal?: AbortSignal, page = 1): Promise<SearchResponse> {
@@ -28,4 +28,9 @@ export function getCatalogStructure(result: Pick<SearchResult, "source" | "media
   const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type });
   if (group) params.set("group", group);
   return apiFetch(`/api/media/catalog/structure?${params.toString()}`, { signal });
+}
+export function getCatalogCredits(result: Pick<SearchResult, "source" | "media_type">, collection: CreditCollection, cursor: string, query: string, signal?: AbortSignal): Promise<CreditPage> {
+  const params = new URLSearchParams({ provider_key: result.source.provider, provider_id: result.source.id, media_type: result.media_type });
+  if (cursor) params.set("cursor", cursor); if (query) params.set("query", query);
+  return apiFetch(`/api/media/catalog/credits/${collection}?${params.toString()}`, { signal });
 }

@@ -149,9 +149,9 @@ class ProviderNormalizationTests(SimpleTestCase):
             }]},
         })
 
-        credits = normalized["catalog"]["credits"]
-        self.assertEqual(credits["character_participations"]["items"][0]["character"]["name"], "Hero")
-        voices = credits["performances"]["items"]
+        hero = normalized["catalog"]["credits"]["characters"]["items"][0]
+        self.assertEqual(hero["character"]["name"], "Hero")
+        voices = hero["performances"]
         self.assertEqual([credit["performer"]["name"] for credit in voices], ["Actor One", "Actor Two"])
         self.assertEqual(voices[0]["performer"]["native_name"], "声優一")
         self.assertEqual(voices[0]["performer"]["external_url"], "https://anilist.co/staff/20")
@@ -193,7 +193,7 @@ class ProviderNormalizationTests(SimpleTestCase):
         self.assertEqual(normalized["episode_count"], 18)
         self.assertEqual(normalized["catalog"]["screen"]["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         self.assertEqual(creator_names(normalized), ["Creator"])
-        credit = normalized["catalog"]["credits"]["performances"]["items"][0]
+        credit = normalized["catalog"]["credits"]["performers"]["items"][0]["performances"][0]
         self.assertEqual(credit["character_name"], "Lead")
         self.assertEqual(credit["performer"]["ref"]["provider_id"], "10")
         self.assertIsNone(credit["character_ref"])
@@ -959,6 +959,23 @@ class ProviderAdapterTests(TestCase):
         self.assertNotIn("status", request["variables"])
         self.assertNotIn("startDateGreater", request["variables"])
 
+    def test_every_provider_request_names_the_app(self):
+        from apps.providers import http_client
+        with http_client.client(self.provider("anilist", ["anime"])) as client:
+            self.assertEqual(client.headers["User-Agent"], "Plot/1.0")
+
+    @patch("apps.providers.http_client.client")
+    def test_anilist_details_carry_one_full_page_of_characters_and_search_asks_for_none(self, client):
+        from apps.providers.adapters.anilist import ANILIST_CHARACTERS_PER_PAGE, fetch_anilist_detail, search_anilist
+        provider = self.provider("anilist", ["anime", "manga"])
+        client.return_value = StubClient({"data": {"Media": {"id": 5}}}, {"data": {"Page": {"media": []}}})
+        fetch_anilist_detail(provider, "5", "anime")
+        search_anilist(provider, "orbit", ["anime"])
+        detail, search = (call[2]["json"] for call in client.return_value.calls)
+        self.assertEqual((ANILIST_CHARACTERS_PER_PAGE, detail["variables"]["charactersPerPage"]), (25, 25))
+        # Search results show only their cards, so they ask AniList for no characters.
+        self.assertNotIn("characters", search["query"])
+
     @patch("apps.providers.http_client.client")
     def test_igdb_discover_preserves_popscore_rank_and_excludes_addons(self, client):
         provider = self.provider("igdb", ["game"], {"client_id": "client", "access_token": "token"})
@@ -1448,6 +1465,13 @@ class ProviderAdapterTests(TestCase):
         kakao_result = search_kakao_books(kakao, "Book").results[0]
         self.assertEqual(kakao_result.raw["publisher"], "Press")
 
+    def test_a_season_has_a_runtime_only_when_its_episodes_agree(self):
+        from apps.providers.structure import season_runtime
+        episode = lambda minutes: {"duration_minutes": minutes}
+        self.assertEqual(season_runtime([episode(24), episode(24), episode(None)]), {"minutes": 24, "scope": "episode", "basis": "reported"})
+        self.assertIsNone(season_runtime([episode(48), episode(59)]))
+        self.assertIsNone(season_runtime([episode(None), episode(0)]))
+
     @patch("apps.providers.structure.fetch_provider_detail")
     @patch("apps.providers.structure.client")
     def test_tmdb_structure_returns_seasons_and_real_episodes(self, client, fetch_detail):
@@ -1490,7 +1514,7 @@ class ProviderAdapterTests(TestCase):
         self.assertEqual(selected["title"], "두 번째 시즌")
         self.assertEqual(selected["description"], "한국어 시리즈 줄거리")
         self.assertEqual(selected["rating"], {"value": 8.4, "scale": 10})
-        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "average"})
+        self.assertEqual(selected["runtime"], {"minutes": 52, "scope": "episode", "basis": "reported"})
         # One of two episodes has aired.
         self.assertEqual((selected["status"], selected["ended_at"]), ("ongoing", None))
         self.assertEqual(structure["items"][0]["released_at"], {"value": "2024-01-01", "precision": "day", "basis": "reported"})
@@ -1645,7 +1669,6 @@ class ProviderApiSecurityTests(TestCase):
 
     def test_credentials_are_merged_without_being_returned_and_can_be_cleared(self):
         self.provider.set_credentials({"api_key": "old", "access_token": "keep"})
-        self.provider.last_health_status = ProviderConfig.HealthStatus.HEALTHY
         self.provider.save()
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
@@ -1662,7 +1685,6 @@ class ProviderApiSecurityTests(TestCase):
         self.assertNotIn("credentials", updated.json())
         self.provider.refresh_from_db()
         self.assertEqual(self.provider.get_credentials(), {"api_key": "new", "access_token": "keep"})
-        self.assertEqual(self.provider.last_health_status, ProviderConfig.HealthStatus.UNKNOWN)
 
         cleared = client.patch(
             "/api/providers/open-library",

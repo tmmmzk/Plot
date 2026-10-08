@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 
 import { LoadingSpinner } from "./LoadingSpinner";
 
@@ -34,5 +34,21 @@ export function ActionButton({
       {loading && <LoadingSpinner className="actionButtonLoadingSpinner" />}
       <span className="actionButtonContent">{loading && loadingLabel !== undefined ? loadingLabel : children}</span>
     </button>
+  );
+}
+
+/** A link that looks like an ActionButton, for pages outside the app; it opens in a new tab. */
+export function ActionLink({
+  children,
+  className = "",
+  size = "default",
+  variant = "secondary",
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; size?: ActionButtonSize; variant?: ActionButtonProps["variant"] }) {
+  const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
+  return (
+    <a className={classes} data-variant={variant} rel="noreferrer" target="_blank" {...props}>
+      <span className="actionButtonContent">{children}</span>
+    </a>
   );
 }
