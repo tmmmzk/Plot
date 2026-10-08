@@ -1,11 +1,13 @@
 import json
+import threading
+import time
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from apps.core.models import get_user_preferences
-from apps.providers.search import search_enabled_providers
+from apps.providers.search import LATE_PROVIDER_MESSAGE, search_enabled_providers
 from apps.providers.types import ProviderSearchResult, ProviderSearchResults
 
 from .models import ProviderConfig
@@ -142,7 +144,8 @@ class SearchSourceTests(TestCase):
         )
 
         self.assertEqual([item.provider_key for item in results.results], ["yes24", "anilist"])
-        self.assertEqual([call.args[0].provider_key for call in search.call_args_list], ["yes24", "anilist"])
+        # Providers are asked at once, so only the answer, not the calls, follows the priority.
+        self.assertCountEqual([call.args[0].provider_key for call in search.call_args_list], ["yes24", "anilist"])
 
     @patch("apps.providers.search.missing_required_credentials", return_value="")
     @patch("apps.providers.search.search_provider_cached")
@@ -156,3 +159,54 @@ class SearchSourceTests(TestCase):
         results, _, _ = search_enabled_providers("test", "movie", search_sources=selections)
         self.assertEqual(results.results, [])
         search.assert_not_called()
+
+    def manga_sources(self):
+        ProviderConfig.objects.update_or_create(
+            provider_key="yes24",
+            defaults={"display_name": "YES24", "enabled": True, "media_types": ["book"], "capabilities": ["search"]},
+        )
+        return {"manga": ["yes24", "anilist"]}
+
+    @staticmethod
+    def answer(provider):
+        media_type = "book" if provider.provider_key == "yes24" else "manga"
+        return ProviderSearchResults([ProviderSearchResult(provider.provider_key, provider.display_name, "1", media_type, "Harbor Lights")])
+
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_providers_are_asked_at_once_and_answer_in_priority_order(self, search, credentials):
+        # Each provider waits for the other, which only works when both are asked at the same time.
+        both_asked = threading.Barrier(2, timeout=5)
+        finished = []
+        def meet_then_answer(provider, query, media_types, **kwargs):
+            both_asked.wait()
+            # The first in priority answers last.
+            if provider.provider_key == "yes24":
+                while not finished:
+                    time.sleep(0.01)
+            finished.append(provider.provider_key)
+            return self.answer(provider)
+        search.side_effect = meet_then_answer
+        results, problems, _ = search_enabled_providers("test", "manga", search_sources=self.manga_sources())
+        self.assertEqual(finished, ["anilist", "yes24"])
+        self.assertEqual([item.provider_key for item in results.results], ["yes24", "anilist"])
+        self.assertEqual(problems, [])
+
+    @patch("apps.providers.search.SEARCH_DEADLINE_SECONDS", 0.2)
+    @patch("apps.providers.search.missing_required_credentials", return_value="")
+    @patch("apps.providers.search.search_provider_cached")
+    def test_a_late_provider_is_reported_and_the_rest_answer_by_the_deadline(self, search, credentials):
+        released = threading.Event()
+        def late_anilist(provider, query, media_types, **kwargs):
+            if provider.provider_key == "anilist":
+                released.wait(5)
+            return self.answer(provider)
+        search.side_effect = late_anilist
+        try:
+            started = time.monotonic()
+            results, problems, _ = search_enabled_providers("test", "manga", search_sources=self.manga_sources())
+            self.assertLess(time.monotonic() - started, 1)
+        finally:
+            released.set()
+        self.assertEqual([item.provider_key for item in results.results], ["yes24"])
+        self.assertEqual([(problem.provider_key, problem.message) for problem in problems], [("anilist", LATE_PROVIDER_MESSAGE)])
