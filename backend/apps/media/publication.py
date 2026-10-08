@@ -68,7 +68,7 @@ def ingest_publication(
     omits the date, but let an explicit date replacement or clear supersede it.
     """
     if metadata.get("contract_versions", {}).get("publication") == 1:
-        metadata, _ = _upgrade_v1(provider, media_type, provider_id, metadata)
+        metadata = _upgrade_v1(provider, media_type, provider_id, metadata)
     current = stored_publication(metadata)
     previous_edition = (current or {}).get("edition") or {}
     patch = publication_patch(

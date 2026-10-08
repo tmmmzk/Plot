@@ -12,7 +12,7 @@ from apps.media.details import (
 )
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
-from apps.media.publication import migrate_publication, migrate_publication_structure
+from apps.media.publication import ingest_publication, migrate_publication, migrate_publication_structure
 from apps.media.serializers import public_catalog
 from apps.providers.cache_policy import release_state
 from apps.providers.details import response_details
@@ -215,6 +215,17 @@ class RemainingFieldStorageTests(TestCase):
         publication = upgraded["catalog"]["publication"]
         self.assertEqual((publication["status"], publication["work_format"]), ({"code": "ongoing", "source_text": "RELEASING"}, "MANGA"))
         self.assertEqual(normalized_metadata("anilist", "manga", upgraded)["media_status"], "RELEASING")
+
+    def test_a_refresh_upgrades_a_version_one_publication_before_applying_the_response(self):
+        stored = {
+            "contract_versions": {"publication": 1},
+            "catalog": {"publication": {"chapters": {"value": 120, "unit": "chapter", "basis": "reported"}}},
+            "raw": {"status": "RELEASING", "format": "MANGA"},
+        }
+        _, refreshed = ingest_publication(stored, "anilist", "manga", {"status": "FINISHED", "chapters": 140}, "9", release_year=None)
+        publication = refreshed["catalog"]["publication"]
+        self.assertEqual(refreshed["contract_versions"]["publication"], 2)
+        self.assertEqual((publication["status"]["code"], publication["work_format"], publication["chapters"]["value"]), ("finished", "MANGA", 140))
 
     def test_an_unreadable_tmdb_status_leaves_the_end_date_alone(self):
         ended = ingest_details({}, "tmdb", "tv", {"status": "Ended", "last_air_date": "2013-09-29"})
