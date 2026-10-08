@@ -6,6 +6,8 @@ from django.utils import timezone
 # lists the two apart, and neither opens its detail. Only AniList can give the IDs, so such works are put at
 # the front of the detail refresh queue; the worker fetches them again and the stored due time goes back to
 # its usual schedule. Rolling back leaves the due time as it is.
+# The due time is worked out from `detail_refreshed_at`, and the worker's summary resync put it back on the
+# usual schedule, so this did not hold; 0055 queues these works again by removing that fact.
 
 
 def _unlinked(metadata):
