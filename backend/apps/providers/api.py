@@ -1,15 +1,11 @@
 import json
-from datetime import datetime
 from typing import Any
 
-import httpx
 from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from apps.providers.credentials import missing_required_credentials
-from apps.providers.search import search_provider
-from apps.providers.types import ProviderSearchError
 
 from .models import ProviderConfig
 from .registry import BUILTIN_PROVIDERS
@@ -23,14 +19,9 @@ class ProviderOut(Schema):
     provider_key: str
     display_name: str
     enabled: bool
-    priority: int
     media_types: list[str]
-    capabilities: list[str]
     settings: dict[str, Any]
     credentials_configured: bool
-    last_health_status: str
-    last_health_message: str
-    last_health_checked_at: datetime | None
 
 
 class ProviderPatchIn(Schema):
@@ -63,14 +54,9 @@ def provider_payload(provider: ProviderConfig) -> dict:
         "provider_key": provider.provider_key,
         "display_name": provider.display_name,
         "enabled": provider.enabled,
-        "priority": provider.priority,
         "media_types": provider.media_types,
-        "capabilities": provider.capabilities,
         "settings": provider.settings,
         "credentials_configured": provider.credentials_configured,
-        "last_health_status": provider.last_health_status,
-        "last_health_message": provider.last_health_message,
-        "last_health_checked_at": provider.last_health_checked_at,
     }
 
 
@@ -128,57 +114,18 @@ def search_source_options(request):
 def update_provider(request, provider_key: str, payload: ProviderPatchIn):
     require_staff(request)
     provider = get_provider(provider_key)
-    configuration_changed = False
-
     if payload.enabled is not None:
-        configuration_changed = configuration_changed or provider.enabled != payload.enabled
         provider.enabled = payload.enabled
     if payload.priority is not None:
-        priority = min(max(payload.priority, 0), 10_000)
-        provider.priority = priority
+        provider.priority = min(max(payload.priority, 0), 10_000)
     if payload.settings is not None:
-        settings = validate_config(payload.settings, "settings")
-        configuration_changed = configuration_changed or provider.settings != settings
-        provider.settings = settings
+        provider.settings = validate_config(payload.settings, "settings")
     if payload.clear_credentials:
-        configuration_changed = configuration_changed or provider.credentials_configured
         provider.set_credentials({})
     elif payload.credentials is not None:
         credentials = validate_config(payload.credentials, "credentials")
         updates = {key: value for key, value in credentials.items() if value not in (None, "")}
         if updates:
             provider.set_credentials({**provider.get_credentials(), **updates})
-            configuration_changed = True
-
-    if not provider.enabled:
-        provider.mark_health(ProviderConfig.HealthStatus.DISABLED, "Provider is disabled")
-    elif configuration_changed:
-        provider.last_health_status = ProviderConfig.HealthStatus.UNKNOWN
-        provider.last_health_message = ""
-        provider.last_health_checked_at = None
-
     provider.save()
-    return provider_payload(provider)
-
-
-@router.post("/{provider_key}/healthcheck", response=ProviderOut, auth=django_auth)
-def healthcheck_provider(request, provider_key: str):
-    require_staff(request)
-    provider = get_provider(provider_key)
-    if not provider.enabled:
-        provider.mark_health(ProviderConfig.HealthStatus.DISABLED, "Provider is disabled")
-    else:
-        missing_credentials = missing_required_credentials(provider)
-        if missing_credentials:
-            provider.mark_health(ProviderConfig.HealthStatus.UNHEALTHY, missing_credentials)
-        else:
-            try:
-                media_type = next(iter(provider.media_types), "")
-                if not media_type:
-                    raise ProviderSearchError("Provider has no media types")
-                search_provider(provider, "test", [media_type])
-                provider.mark_health(ProviderConfig.HealthStatus.HEALTHY, "Connection verified")
-            except (ProviderSearchError, httpx.HTTPError, ValueError, TypeError) as exc:
-                provider.mark_health(ProviderConfig.HealthStatus.UNHEALTHY, f"Connection failed: {exc.__class__.__name__}")
-    provider.save(update_fields=["last_health_status", "last_health_message", "last_health_checked_at"])
     return provider_payload(provider)

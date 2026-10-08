@@ -1669,7 +1669,6 @@ class ProviderApiSecurityTests(TestCase):
 
     def test_credentials_are_merged_without_being_returned_and_can_be_cleared(self):
         self.provider.set_credentials({"api_key": "old", "access_token": "keep"})
-        self.provider.last_health_status = ProviderConfig.HealthStatus.HEALTHY
         self.provider.save()
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
@@ -1686,7 +1685,6 @@ class ProviderApiSecurityTests(TestCase):
         self.assertNotIn("credentials", updated.json())
         self.provider.refresh_from_db()
         self.assertEqual(self.provider.get_credentials(), {"api_key": "new", "access_token": "keep"})
-        self.assertEqual(self.provider.last_health_status, ProviderConfig.HealthStatus.UNKNOWN)
 
         cleared = client.patch(
             "/api/providers/open-library",
