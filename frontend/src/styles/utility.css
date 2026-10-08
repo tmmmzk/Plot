@@ -152,16 +152,14 @@
   gap: 18px;
 }
 
-.settingsSectionHeading,
-.providerHeading {
+.settingsSectionHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
-.settingsSectionHeading h2,
-.providerHeading h2 {
+.settingsSectionHeading h2 {
   margin: 0;
   color: var(--text);
   font-size: 18px;
