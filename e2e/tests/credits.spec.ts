@@ -36,7 +36,7 @@ test("the whole cast is read page by page, searched, and opens a detail in the s
   const entry = await api.entry("체르노빌");
   await page.goto(detailPath(entry));
   await page.locator(".charactersSection").getByRole("button", { name: "전체 보기", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "출연진 60명" });
+  const dialog = page.getByRole("dialog", { name: "출연진", exact: true });
   const cards = dialog.locator(".creditGrid .characterItem:not(.characterItemSkeleton)");
   await expect(cards).toHaveCount(50);
   // Reaching the end of the list reads the next page.
