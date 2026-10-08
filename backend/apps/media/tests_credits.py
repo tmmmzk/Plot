@@ -1,14 +1,12 @@
-"""Credits survive ingestion, concurrent refresh, API projections, backups and backfill."""
+"""Credits survive ingestion, concurrent refresh, API projections, backups and the startup migration."""
 
 import copy
-import io
 import json
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as BareClient, SimpleTestCase, TestCase, TransactionTestCase
@@ -312,45 +310,19 @@ class CreditsPersistenceTests(TestCase):
                 import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
             self.assertEqual((MediaItem.objects.count(), TrackingEntry.objects.count()), before)
 
-    def test_backfill_dry_run_apply_and_resume_preserve_records_and_do_not_generate_events(self):
-        legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400")
-        # Saving converts stored metadata, so the old form is written past save() as a row from before.
-        MediaItem._base_manager.filter(pk=legacy.pk).update(metadata={"raw": tv_raw()})
-        legacy.refresh_from_db()
-        legacy_entry = TrackingEntry.objects.create(user=self.other, media=legacy, progress=3, total=12, repeats=7, playthrough=2, notes="Keep")
-        old_stamp = legacy.updated_at
-        out = io.StringIO()
-        call_command("backfill_credits", stdout=out)
-        legacy.refresh_from_db()
-        self.assertEqual(legacy.updated_at, old_stamp)
-        self.assertNotIn("catalog", legacy.metadata)
-        call_command("backfill_credits", apply=True, batch=1, stdout=io.StringIO())
-        legacy.refresh_from_db()
-        stamp = legacy.updated_at
-        self.assertEqual(len(legacy.metadata["catalog"]["credits"]["performances"]["items"]), 28)
-        call_command("backfill_credits", apply=True, stdout=io.StringIO())
-        legacy.refresh_from_db()
-        legacy_entry.refresh_from_db()
-        self.assertEqual(legacy.updated_at, stamp)
-        self.assertEqual((legacy_entry.progress, legacy_entry.repeats, legacy_entry.playthrough, legacy_entry.notes), (3, 7, 2, "Keep"))
-        self.assertFalse(TrackingEvent.objects.exists())
-
     def test_legacy_empty_default_list_stays_not_requested(self):
         for provider, media_type, keys in (("anilist", "anime", ("characters", "performers")), ("tmdb", "tv", ("performers",))):
-            migrated, status = migrate_credits(provider, media_type, {"normalized": {"characters": []}})
-            self.assertEqual(status, "preserved")
+            migrated = migrate_credits(provider, media_type, {"normalized": {"characters": []}})
             public = credits_payload(provider, media_type, migrated)
             for key in keys:
                 self.assertEqual(public[key]["availability"], "not_requested")
 
     def test_legacy_without_raw_is_preserved_with_unknown_coverage_and_not_used_on_normal_reads(self):
         metadata = {"normalized": {"characters": [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]}}
-        migrated, status = migrate_credits("tmdb", "tv", metadata)
-        self.assertEqual(status, "preserved")
+        migrated = migrate_credits("tmdb", "tv", metadata)
         self.assertEqual(migrated["catalog"]["credits"]["performances"]["coverage"], "unknown")
         self.assertEqual(migrated["catalog"]["credits"]["performances"]["items"][0]["performer"]["ref"]["entity_type"], "person")
-        self.assertEqual(migrated["legacy"]["credits"], metadata["normalized"]["characters"])
-        self.assertEqual(migrate_credits("tmdb", "tv", migrated)[0], migrated)
+        self.assertEqual(migrate_credits("tmdb", "tv", migrated), migrated)
         self.assertEqual(credits_payload("tmdb", "tv", metadata)["performers"]["availability"], "not_requested")
 
 
@@ -556,24 +528,6 @@ class CreditsMigrationTests(TransactionTestCase):
                 self.assertEqual(stored.metadata["detail_refreshed_at"], refreshed_at)
                 self.assertGreater(stored.detail_refresh_due_at, timezone.now())
                 self.assertEqual(stored.updated_at, media.updated_at)
-        finally:
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
-
-    def test_rollback_restores_legacy_only_credits_for_the_previous_release(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([self.migrate_from])
-        OldMediaItem = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem")
-        characters = [{"provider_id": "50", "name": "Role", "role": "CAST", "voice_actor_name": "Actor", "image_url": ""}]
-        before = {"normalized": {"title": "Kept", "characters": characters}}
-        media = OldMediaItem.objects.create(title="Legacy", slug="legacy-only", media_type="tv", primary_provider="tmdb", primary_provider_id="401", metadata=before)
-        try:
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_to])
-            executor = MigrationExecutor(connection)
-            executor.migrate([self.migrate_from])
-            restored = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem").objects.get(pk=media.pk)
-            self.assertEqual(restored.metadata, before)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

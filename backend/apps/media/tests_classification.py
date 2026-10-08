@@ -255,6 +255,5 @@ class ClassificationTests(TestCase):
                 self.assertEqual(creator_names(response.json()["item"]), [expected] if expected else [])
                 media.refresh_from_db()
                 self.assertEqual(media.original_title, "")
-                self.assertEqual(media.metadata["legacy"]["original_title"], "기존 저자")
                 if "AUTHOR" in detail:
                     self.assertEqual(media.metadata["raw"]["AUTHOR"], detail["AUTHOR"])

@@ -34,7 +34,7 @@ def anilist_media(provider_id: str, **raw) -> MediaItem:
             "duration": 24,
             "startDate": {"year": 2024, "month": 4, "day": 5},
             **raw,
-        }})[0],
+        }}),
     )
 
 

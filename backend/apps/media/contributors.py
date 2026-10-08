@@ -1,10 +1,10 @@
-"""Store, migrate and restore people and company roles without touching user tracking data."""
+"""Store and migrate people and company roles without touching user tracking data."""
 
 import copy
 
 from apps.media.contract import validate_contract_versions
 from apps.providers.contributors import (
-    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, ContributorsParseError, contributor_names, contributors_patch,
+    COMPANY_SOURCES, CONTRIBUTORS_VERSION, PEOPLE_SOURCES, ContributorsParseError, contributors_patch,
     merge_contributors, national_library_people, person_entity, public_contributors, yes24_people,
 )
 from apps.providers.credit_types import StoredContributors
@@ -59,7 +59,7 @@ def ingest_contributors(metadata: dict, provider: str, media_type: str, detail: 
     """Merge the provider fields this response carries; other fields and failed fields stay."""
     if metadata.get("contract_versions", {}).get("contributors") != CONTRIBUTORS_VERSION:
         # Media saved before this contract keeps what its stored raw already proved.
-        metadata, _ = migrate_contributors(provider, media_type, metadata)
+        metadata = migrate_contributors(provider, media_type, metadata)
     patch = contributors_patch(provider, media_type, detail)
     current = stored_contributors(metadata)
     if not patch["people"] and not patch["companies"]:
@@ -119,12 +119,12 @@ def _legacy_patch(provider: str, media_type: str, normalized: dict) -> dict:
     return patch
 
 
-def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tuple[dict, str]:
-    """The only reader of legacy normalized creators/studios; used by backfill and versioned backups."""
+def migrate_contributors(provider: str, media_type: str, metadata: dict) -> dict:
+    """The only reader of legacy normalized creators/studios; used by migrations and versioned backups."""
     validate_contract_versions(metadata)
     if metadata.get("contract_versions", {}).get("contributors") == CONTRIBUTORS_VERSION:
         stored_contributors(metadata)
-        return metadata, "current"
+        return metadata
     raw = metadata.get("raw") if isinstance(metadata.get("raw"), dict) else {}
     normalized = metadata.get("normalized") if isinstance(metadata.get("normalized"), dict) else {}
     # Raw fields win field by field; a field the raw cannot supply keeps the old names.
@@ -134,34 +134,4 @@ def migrate_contributors(provider: str, media_type: str, metadata: dict) -> tupl
     if isinstance(result.get("normalized"), dict):
         for key in _owned_fields(provider, media_type):
             result["normalized"].pop(key, None)
-    used_legacy = any(collection and "unknown" in collection["sources"].values() for collection in value.values())
-    return result, "preserved" if used_legacy else "converted"
-
-
-def previous_names(provider: str, media_type: str, metadata: dict) -> dict[str, list[str]]:
-    """The old creators/studios/publishers lists for the current contributors.
-
-    The previous release derived these from the same provider fields; only its TMDB film creators were
-    directors alone.
-    """
-    stored = stored_contributors(metadata) or EMPTY
-    people = (stored["people"] or {}).get("items", [])
-    companies = (stored["companies"] or {}).get("items", [])
-    if (provider, media_type) == ("tmdb", "movie"):
-        people = [person for person in people if "director" in person["roles"]]
-    names = contributor_names(people, companies)
-    return {key: names[key] for key in _owned_fields(provider, media_type)}
-
-
-def restore_contributors(provider: str, media_type: str, metadata: dict) -> dict:
-    """Translate the current contributors back to the old name lists, so later refreshes survive a rollback."""
-    result = copy.deepcopy(metadata)
-    if result.get("contract_versions", {}).get("contributors") == CONTRIBUTORS_VERSION:
-        normalized = result.get("normalized") if isinstance(result.get("normalized"), dict) else {}
-        result["normalized"] = {**normalized, **previous_names(provider, media_type, result)}
-    result.get("catalog", {}).pop("contributors", None)
-    result.get("contract_versions", {}).pop("contributors", None)
-    for key in ("catalog", "contract_versions"):
-        if result.get(key) == {}:
-            result.pop(key)
     return result

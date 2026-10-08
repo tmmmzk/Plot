@@ -1444,7 +1444,7 @@ class MediaApiTests(TestCase):
             },
         )
         from apps.media.credits import migrate_credits
-        media.metadata, _ = migrate_credits("anilist", "anime", media.metadata)
+        media.metadata = migrate_credits("anilist", "anime", media.metadata)
         media.save(update_fields=["metadata", "updated_at"])
         TrackingEntry.objects.create(user=self.user, media=media, status="planned")
 

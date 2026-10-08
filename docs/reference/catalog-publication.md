@@ -65,7 +65,7 @@
 
 `release_year`는 출판 날짜의 요약 또는 검색/옛 데이터의 대체 연도다. 신규 작품만 요청의 검색 연도로 초기화하고, 기존 작품을 다시 추가할 때는 비워진 연도를 검색 값으로 되살리지 않는다. 대체 연도를 작품 최초 출간일이나 판본 출간일로 승격하지 않으며, 날짜가 없는 상세 화면에서는 '출간 연도'로 표시한다. 상세 응답의 year 누락과 명시적 null도 구분해 화면에서 검색 연도를 유지할지 지울지 결정한다.
 
-기존 요약 language 컬럼에만 의존하지 않고 기존 facet 테이블로 판본의 모든 언어를 검색한다. 조건 이름과 범위 문법은 유지한다. 기존 기록의 total·progress는 backfill에서 변경하지 않는다. 이후 정상 상세 갱신은 기존 사용자 지정 총량 보호 규칙을 따른다.
+기존 요약 language 컬럼에만 의존하지 않고 기존 facet 테이블로 판본의 모든 언어를 검색한다. 조건 이름과 범위 문법은 유지한다. 기존 기록의 total·progress는 이행에서 변경하지 않는다. 이후 정상 상세 갱신은 기존 사용자 지정 총량 보호 규칙을 따른다.
 
 상세 미리보기에도 저장 시 사용하는 출판 갱신 규칙을 적용한다. 저장된 작품이 있으면 선택 판본과 부분 응답을 병합한 결과를 반환하며 DB에는 쓰지 않는다. 프론트에서도 다른 판본의 ID·ISBN·쪽수를 섞지 않으며, 표시한 판본의 쪽수로 추가 시 총량을 계산한다.
 
@@ -75,11 +75,11 @@
 
 ## 데이터 이행과 복구
 
-`0040_backfill_publication` 데이터 마이그레이션과 `backfill_publication` 명령을 사용한다. 기본은 dry-run, apply/batch를 지원하며 converted/preserved/current/conflict/error/pending/structures를 보고한다. 외부 조회·tracking 이벤트·작품 timestamp 갱신은 하지 않는다. 옛 정규화 필드와 연도 중 변환에 영향을 받는 값은 legacy에 보존하며, 빈 값도 복원한다. 서로 충돌하는 기존 legacy와 미지의 도메인 버전은 거부한다.
+`0040_backfill_publication` 데이터 마이그레이션이 서버 시작 때 변환한다. 외부 조회·tracking 이벤트·작품 timestamp 갱신은 하지 않는다. 미지의 도메인 버전은 거부한다. 옛 백업도 복원할 때 같은 함수(`migrate_publication`)로 변환한다.
 
-기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 명령은 목록 캐시를 별도로 검사한다. `0046_structure_values`부터 저장 구조는 판본·회차 날짜를 날짜 객체 `released_at` 하나로 둔다.
+기존 Open Library 판본 목록 캐시의 `release_date`에서도 정밀도를 보존한 `publication_date`를 만든다. 원래 문자열·캐시 revision·refreshed_at은 유지하므로 외부 재조회 없이 새 날짜 표시를 사용한다. publication이 이미 현재 버전이어도 목록 캐시는 따로 변환한다. `0046_structure_values`부터 저장 구조는 판본·회차 날짜를 날짜 객체 `released_at` 하나로 둔다.
 
-이행 시 canonical publication에서 요약·언어 facet을 재계산한다. 저장된 판본과 slug/ID·사용자 기록·메모·날짜·이력은 보존한다. 반복 이행은 저장값이 바뀌지 않아야 한다. 역방향 마이그레이션에서는 옛 필드·연도·요약을 복원한다.
+이행 시 canonical publication에서 요약·언어 facet을 재계산한다. 저장된 판본과 slug/ID·사용자 기록·메모·날짜·이력은 보존한다. 반복 이행은 저장값이 바뀌지 않아야 한다. 마이그레이션 되돌리기는 지원하지 않으며, 업데이트 전에 떠 둔 DB 덤프로 복구한다.
 
 ## 화면 표시
 
