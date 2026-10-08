@@ -153,12 +153,11 @@ class ContributorsMigrationRulesTests(SimpleTestCase):
         migrated, _ = migrate_contributors("tmdb", "tv", {"raw": FIXTURE[1]["raw"], "normalized": {"creators": ["Stale"]}})
         self.assertEqual(names(contributors_payload("tmdb", "tv", migrated)["people"]), ["Show Creator"])
 
-    def test_unsupported_providers_keep_their_old_lists_and_filters(self):
+    def test_a_provider_without_a_contributor_contract_has_no_contributor_filters(self):
+        # Its old name lists come from no provider field the contract could hold, so they are not filters.
         migrated, _ = migrate_contributors("jikan", "anime", {"normalized": {"creators": ["Someone"], "studios": ["Studio"]}})
-        self.assertEqual(migrated["normalized"], {"creators": ["Someone"], "studios": ["Studio"]})
         _, facets = derived_values("jikan", "sample-id", "anime", migrated)
-        self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, {("creator", "Someone"), ("studio", "Studio")})
-        self.assertEqual(restore_contributors("jikan", "anime", migrated)["normalized"], migrated["normalized"])
+        self.assertEqual({pair for pair in facets if pair[0] in {"creator", "studio"}}, set())
 
     def test_rollback_translates_the_current_contributors(self):
         metadata = ingest_contributors({}, "tmdb", "movie", FIXTURE[0]["raw"])
@@ -291,7 +290,8 @@ class ContributorsDataMigrationTests(TransactionTestCase):
             facets = set(NewFacet.objects.filter(media_id=media.pk).values_list("kind", "key"))
             # Only contributor facets are rebuilt; other facets stay as they were.
             self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "Prod Co"), ("genre", "Kept genre")})
-            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
+            # A provider without a contributor contract has no names to filter by.
+            self.assertEqual(jikan_facets(state), set())
 
             # A refresh after the backfill: new production company and a changed summary column.
             refreshed = ingest_contributors(migrated.metadata, "tmdb", "tv", {"production_companies": [{"id": 6, "name": "New Prod"}]})
@@ -307,7 +307,7 @@ class ContributorsDataMigrationTests(TransactionTestCase):
             self.assertEqual(restored.media_status, "Ended")
             facets = set(state.get_model("media", "MediaFacet").objects.filter(media_id=media.pk).values_list("kind", "key"))
             self.assertEqual(facets, {("creator", "Show Creator"), ("studio", "New Prod"), ("genre", "Kept genre")})
-            self.assertEqual(jikan_facets(state), {("studio", "Old Studio")})
+            self.assertEqual(jikan_facets(state), set())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

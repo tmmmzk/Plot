@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from apps.media.details import (
     backdrop_source, details_payload, downgrade_details, downgrade_game_status, ingest_details, migrate_details, stored_details,
-    unowned_normalized,
 )
 from apps.media.media_summary import derived_values, normalized_metadata
 from apps.media.models import MediaItem
@@ -249,18 +248,18 @@ class RemainingFieldStorageTests(TestCase):
         self.assertEqual(normalized_metadata("anilist", "anime", migrated)["genres"], ["Drama", "직접 붙인 장르"])
         self.assertEqual({key for kind, key in derived_values("anilist", "1", "anime", migrated)[1] if kind == "genre"}, {"드라마", "직접 붙인 장르"})
 
-    def test_contracted_works_read_no_legacy_facts(self):
-        # Not yet converted: the flat field keeps its old value, but no legacy fact is built on each read.
+    def test_old_flat_fields_show_only_once_converted_into_facts(self):
         old = {"normalized": {"description": "옛 소개", "backdrop_url": "https://images.example.com/old.jpg"}}
         self.assertEqual(details_payload("tmdb", "tv", old)["overview"]["received"], [])
-        self.assertEqual(normalized_metadata("tmdb", "tv", old)["description"], "옛 소개")
-        self.assertEqual(backdrop_source("tmdb", "tv", old), "https://images.example.com/old.jpg")
+        self.assertEqual(normalized_metadata("tmdb", "tv", old)["description"], "")
+        self.assertEqual(backdrop_source("tmdb", "tv", old), "")
+        converted, _ = migrate_details("tmdb", "tv", old)
+        self.assertEqual(normalized_metadata("tmdb", "tv", converted)["description"], "옛 소개")
+        self.assertEqual(backdrop_source("tmdb", "tv", converted), "https://images.example.com/old.jpg")
         stored = ingest_details({}, "tmdb", "tv", {"backdrop_path": "/spring.jpg"})
         self.assertEqual(backdrop_source("tmdb", "tv", stored), "https://image.tmdb.org/t/p/w1280/spring.jpg")
 
-    def test_manga_status_and_format_are_not_written_back_to_old_fields(self):
-        kept = unowned_normalized("anilist", "manga", {"media_status": "RELEASING", "media_format": "MANGA", "progress_unit": "chapter"})
-        self.assertEqual(kept, {"progress_unit": "chapter"})
+    def test_old_manga_status_becomes_the_publication_status(self):
         stored = {"contract_versions": {"publication": 1}, "catalog": {"publication": None}, "raw": {}, "normalized": {"media_status": "FINISHED"}}
         _, upgraded, status = migrate_publication("anilist", "manga", "9", None, stored)
         self.assertEqual((status, upgraded["catalog"]["publication"]["status"]["code"]), ("preserved", "finished"))

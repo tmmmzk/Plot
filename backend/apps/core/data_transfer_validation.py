@@ -240,6 +240,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             release_year, metadata, _ = migrate_publication(str(item.get("primary_provider") or ""), str(item.get("media_type") or ""), str(item.get("primary_provider_id") or ""), item.get("release_year"), metadata)
         except (ValueError, ValidationError) as exc:
             raise HttpError(400, "지원하지 않는 작품 데이터 계약이거나 작품 정보가 올바르지 않습니다") from exc
+        # An older backup's flat fields are facts now; nothing reads them after the conversions above.
+        metadata = {key: value for key, value in metadata.items() if key != "normalized"}
         converted_media.append({**item, "original_title": original_title, "release_year": release_year, "metadata": metadata})
 
     tracking_keys: set[tuple[str, int | None, int]] = set()

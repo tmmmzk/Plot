@@ -14,7 +14,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
 from apps.core.data_transfer import export_user_data, import_user_data
-from apps.media.details import details_payload, ingest_details, migrate_details, restore_details
+from apps.media.details import adopt_legacy_details, details_payload, ingest_details, migrate_details, restore_details, set_details
+from apps.media.media_summary import normalized_metadata
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
 from apps.media.media_summary import derived_values
 from apps.media.models import MediaItem, TrackingEntry
@@ -117,11 +118,23 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         film, _ = migrate_details("tmdb", "movie", {"normalized": {"duration_minutes": 99_999, "language": "en"}})
         self.assertEqual(film["catalog"]["screen"]["received"], ["original_language"])
 
-    def test_anilist_keeps_its_old_language_and_unconverted_works_read_old_values(self):
+    def test_an_old_value_no_contract_holds_is_no_longer_read(self):
+        # AniList never gave an original language; the old normalizer's value has no fact to become.
         anime, _ = migrate_details("anilist", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
-        self.assertEqual(anime["normalized"], {"language": "ja"})
-        self.assertEqual(derived_values("anilist", "sample-id", "anime", anime)[0]["language"], "ja")
-        self.assertEqual(derived_values("tmdb", "sample-id", "tv", {"normalized": {"duration_minutes": 50, "language": "en"}})[0]["duration_minutes"], 50)
+        self.assertEqual(anime["catalog"]["screen"]["runtime"], {"minutes": 24, "scope": "episode", "basis": "legacy"})
+        self.assertEqual(derived_values("anilist", "sample-id", "anime", anime)[0]["language"], "")
+
+    def test_a_current_work_without_a_contract_takes_its_old_fields_as_facts(self):
+        # A naver book stored at the current versions before facts held its old fields.
+        current = {**set_details({}, {}), "normalized": {"description": "옛 소개"}}
+        self.assertEqual(details_payload("naver-books", "book", current)["overview"], None)
+        adopted, status = migrate_details("naver-books", "book", current)
+        self.assertEqual(status, "current")
+        self.assertEqual(details_payload("naver-books", "book", adopted)["overview"]["description"], "옛 소개")
+        self.assertEqual(normalized_metadata("naver-books", "book", adopted)["description"], "옛 소개")
+        # A contracted domain is never filled from old fields once current.
+        tmdb = {**set_details({}, {}), "normalized": {"description": "옛 소개"}}
+        self.assertEqual(adopt_legacy_details("tmdb", "tv", tmdb), tmdb)
 
     def test_rollback_translates_current_facts_and_unsupported_works_keep_old_fields(self):
         metadata = ingest_details({}, "tmdb", "tv", {"episode_run_time": [], "last_episode_to_air": {"runtime": 56}, "original_language": "ko"})
@@ -133,12 +146,14 @@ class DetailsMigrationRulesTests(SimpleTestCase):
         jikan, _ = migrate_details("jikan", "anime", {"normalized": {"duration_minutes": 24, "language": "ja"}})
         self.assertEqual(jikan["normalized"], {"duration_minutes": 24, "language": "ja"})
         self.assertEqual(derived_values("jikan", "sample-id", "anime", jikan)[0]["duration_minutes"], 24)
-        # The detail screen shows those old fields as legacy facts.
+        # A provider without these contracts stores its old fields as legacy facts, which the detail shows.
         legacy = details_payload("jikan", "anime", jikan)["screen"]
         self.assertEqual((legacy["runtime"], legacy["original_language"]), ({"minutes": 24, "scope": "episode", "basis": "legacy"}, "ja"))
-        manual = details_payload("", "game", {"normalized": {"platforms": ["PC"], "edition_title": "GOTY"}})["game"]
+        manual, _ = migrate_details("", "game", {"normalized": {"platforms": ["PC"], "edition_title": "GOTY"}})
+        manual = details_payload("", "game", {key: value for key, value in manual.items() if key != "normalized"})["game"]
         self.assertEqual((manual["platforms"], manual["version_title"]), (["PC"], "GOTY"))
-        book = details_payload("", "book", {"normalized": {"platforms": ["PC"]}})
+        book, _ = migrate_details("", "book", {"normalized": {"platforms": ["PC"]}})
+        book = details_payload("", "book", book)
         self.assertEqual((book["screen"], book["game"], book["overview"]["received"]), (None, None, []))
 
     def test_summary_columns_and_filters_read_the_facts(self):
@@ -184,6 +199,22 @@ class DetailsPersistenceTests(TestCase):
         restored = MediaItem.objects.get(primary_provider_id="restored")
         self.assertEqual(details_payload("tmdb", "tv", restored.metadata)["screen"]["runtime"]["minutes"], 30)
         self.assertEqual(restored.duration_minutes, 30)
+        # The old flat fields are facts now and are not kept.
+        self.assertNotIn("normalized", restored.metadata)
+
+    def test_backup_of_a_work_without_a_contract_keeps_its_old_description(self):
+        # How a naver book looked in a backup from before stored works dropped their old flat fields.
+        metadata = {**set_details({}, {}), "normalized": {"description": "옛 소개"}}
+        media = MediaItem.objects.create(title="Book", media_type="book", primary_provider="naver-books", primary_provider_id="10", metadata=metadata)
+        MediaItem._base_manager.filter(pk=media.pk).update(metadata=metadata)
+        TrackingEntry.objects.create(user=self.user, media=media)
+        document = export_user_data(self.user)
+        document["media"][0].update(primary_provider_id="restored-book", slug="restored-book")
+        document["media"][0]["metadata"] = metadata
+        import_user_data(self.other, document, validate_home_sections=lambda value: value, validate_avatar=lambda value: value)
+        restored = MediaItem.objects.get(primary_provider_id="restored-book")
+        self.assertEqual(details_payload("naver-books", "book", restored.metadata)["overview"]["description"], "옛 소개")
+        self.assertNotIn("normalized", restored.metadata)
 
     def test_backfill_dry_run_apply_and_repeat(self):
         legacy = MediaItem.objects.create(title="Legacy", media_type="tv", primary_provider="tmdb", primary_provider_id="400")
@@ -293,6 +324,45 @@ class SeasonRuntimeMigrationTests(TransactionTestCase):
                 "2": [{"minutes": 24, "scope": "episode", "basis": "reported"}],
                 "": [None, None],
             })
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class NormalizedRemovalMigrationTests(TransactionTestCase):
+    migrate_from = ("media", "0055_refetch_old_anilist_characters")
+    migrate_to = ("media", "0056_remove_normalized_metadata")
+
+    def test_stored_works_drop_old_flat_fields_and_works_without_a_contract_keep_them_as_facts(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        OldMediaItem = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaItem")
+        book = OldMediaItem.objects.create(title="Book", slug="naver-book", media_type="book", primary_provider="naver-books", primary_provider_id="10",
+                                           metadata={**set_details({}, {}), "normalized": {"description": "옛 소개", "progress_unit": "page"}})
+        show = OldMediaItem.objects.create(title="Show", slug="tmdb-show", media_type="tv", primary_provider="tmdb", primary_provider_id="11",
+                                           metadata={**ingest_details({}, "tmdb", "tv", {"overview": "소개"}), "normalized": {"progress_unit": "episode"}})
+        # Values no longer read that an older release had put in a summary column and filters.
+        OldFacet = executor.loader.project_state([self.migrate_from]).apps.get_model("media", "MediaFacet")
+        anime = OldMediaItem.objects.create(title="Anime", slug="anilist-anime", media_type="anime", primary_provider="anilist", primary_provider_id="12",
+                                            metadata={**set_details({}, {}), "normalized": {"language": "ja"}})
+        jikan = OldMediaItem.objects.create(title="Jikan", slug="jikan-anime", media_type="anime", primary_provider="jikan", primary_provider_id="13",
+                                            metadata={**set_details({}, {}), "normalized": {"studios": ["Old Studio"]}})
+        OldMediaItem.objects.filter(pk=anime.pk).update(language="ja")
+        OldFacet.objects.create(media_id=anime.pk, kind="language", key="ja")
+        OldFacet.objects.create(media_id=jikan.pk, kind="studio", key="Old Studio")
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([self.migrate_to])
+            NewMediaItem = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaItem")
+            migrated_book, migrated_show = NewMediaItem.objects.get(pk=book.pk), NewMediaItem.objects.get(pk=show.pk)
+            self.assertNotIn("normalized", migrated_book.metadata)
+            self.assertNotIn("normalized", migrated_show.metadata)
+            self.assertEqual(details_payload("naver-books", "book", migrated_book.metadata)["overview"]["description"], "옛 소개")
+            self.assertEqual(details_payload("tmdb", "tv", migrated_show.metadata)["overview"]["description"], "소개")
+            self.assertEqual((migrated_book.updated_at, migrated_show.updated_at), (book.updated_at, show.updated_at))
+            NewFacet = executor.loader.project_state([self.migrate_to]).apps.get_model("media", "MediaFacet")
+            self.assertEqual(NewMediaItem.objects.get(pk=anime.pk).language, "")
+            self.assertFalse(NewFacet.objects.filter(media_id__in=[anime.pk, jikan.pk]).exists())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
