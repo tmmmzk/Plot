@@ -1,3 +1,5 @@
+import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { SettingsSection } from "../../components/ui";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION?.trim() || "development";
@@ -10,6 +12,13 @@ export function InfoSettings() {
         <div>
           <h2>Plot</h2>
           <p>개인 미디어 기록을 관리하는 오픈소스 미디어 트래커입니다.</p>
+          <span>
+            GNU AGPL v3.0에 따라 배포됩니다.{" "}
+            <a className="settingsHelpLink" href="https://github.com/tmmmzk/Plot" rel="noreferrer" target="_blank">
+              소스 코드
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+            </a>
+          </span>
           <span>{versionLabel}</span>
         </div>
       </SettingsSection>
