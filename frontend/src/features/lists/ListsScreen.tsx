@@ -38,13 +38,11 @@ type ListDialog =
   | { kind: "share" }
   | { kind: "rules" };
 
-export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: {
+export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpenCatalog, onOpenWork, preferences, startEditingRules = false }: ListItemOpeners & {
   library: LibraryRecord[];
   listId?: number;
   loadingLibrary: boolean;
   onNavigate: (listId?: number, options?: { editRules?: boolean }) => void;
-  onOpenCatalog: ListItemOpeners["onOpenCatalog"];
-  onOpenWork: ListItemOpeners["onOpenWork"];
   preferences: UserPreferences;
   startEditingRules?: boolean;
 }) {
