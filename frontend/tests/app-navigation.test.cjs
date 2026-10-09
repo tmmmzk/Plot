@@ -54,20 +54,17 @@ test('app library model keeps screen-specific entry sets consistent', () => {
   assert.deepEqual(model.parentEntries.map(({ id }) => id), [1, 2, 10, 20]);
   assert.deepEqual(model.seasonEntries.map(({ id }) => id), [11]);
   assert.deepEqual(plain(model.library.map(({ id }) => id)), [2, 10, 20]);
-  assert.deepEqual(model.statsEntries.map(({ id }) => id), [1, 2, 11, 20]);
   assert.equal(model.counts.movie, 1);
   assert.equal(model.counts.tv, 2);
 });
 
-test('TV를 애니로 지정해도 시즌은 TV 식별을 유지하고 통계에서 부모를 중복 집계하지 않는다', () => {
+test('TV를 애니로 지정해도 시즌은 TV 식별을 유지한다', () => {
   const classification = { automatic: 'tv', override: 'anime', effective: 'anime' };
   const parent = entry({ id: 10, media_type: 'tv', classification });
   const season = entry({ id: 11, media_type: 'tv', media_id: 10, season_number: 0, parent_entry_id: 10, classification });
   const model = buildAppLibraryModel([parent, season]);
   assert.equal(model.counts.anime, 1);
   assert.equal(model.counts.tv, 0);
-  assert.deepEqual(model.statsEntries.map(({ id }) => id), [11]);
-  assert.equal(model.statsEntries[0].item.media_type, 'tv');
   assert.deepEqual(plain(detailTarget(season.id, undefined, model.entriesById)), {
     kind: 'detail', mediaType: 'tv', slug: 'entry-10', season: '0'
   });

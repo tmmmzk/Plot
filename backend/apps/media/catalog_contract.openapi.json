@@ -3811,6 +3811,149 @@
         "title": "StatsActivityOut",
         "type": "object"
       },
+      "StatsRankedRecordOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "score"
+        ],
+        "title": "StatsRankedRecordOut",
+        "type": "object"
+      },
+      "StatsScoreCountOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "score_point": {
+            "title": "Score Point",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "score_point",
+          "count"
+        ],
+        "title": "StatsScoreCountOut",
+        "type": "object"
+      },
+      "StatsStatusCountOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "status",
+          "count"
+        ],
+        "title": "StatsStatusCountOut",
+        "type": "object"
+      },
+      "StatsSummaryOut": {
+        "properties": {
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "recorded_minutes": {
+            "title": "Recorded Minutes",
+            "type": "number"
+          },
+          "score_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/StatsScoreCountOut"
+            },
+            "title": "Score Distribution",
+            "type": "array"
+          },
+          "score_ranking": {
+            "items": {
+              "$ref": "#/components/schemas/StatsRankedRecordOut"
+            },
+            "title": "Score Ranking",
+            "type": "array"
+          },
+          "status_counts": {
+            "items": {
+              "$ref": "#/components/schemas/StatsStatusCountOut"
+            },
+            "title": "Status Counts",
+            "type": "array"
+          },
+          "work_count": {
+            "title": "Work Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work_count",
+          "completed_count",
+          "average_score",
+          "recorded_minutes",
+          "status_counts",
+          "score_distribution",
+          "score_ranking"
+        ],
+        "title": "StatsSummaryOut",
+        "type": "object"
+      },
       "StructureGroupOut": {
         "description": "A TV season.",
         "properties": {

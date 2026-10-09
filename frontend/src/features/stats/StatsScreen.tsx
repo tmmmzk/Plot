@@ -1,10 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo } from "react";
 
+import { getStatsSummary } from "../../api/activity";
 import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
+import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, PageHeading } from "../../components/ui";
+import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 
@@ -28,66 +32,56 @@ const statsStatusColors: Record<TrackingStatus, string> = {
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
 const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
 
-export function StatsScreen({ library, preferences, trackingEntries }: { library: LibraryRecord[]; preferences: UserPreferences; trackingEntries: LibraryRecord[] }) {
-  const recordedMinutes = useMemo(() => trackingEntries.reduce((sum, item) => sum + recordedMinutesForEntry(item), 0), [trackingEntries]);
-  const { mediaRatio, progressRatio, mediaStatus, scoreDistribution } = useMemo(() => {
-    const mediaCounts = new Map<string, number>();
-    const statusCounts = new Map<string, number>();
-    const mediaStatusCounts = new Map<string, number>();
-    const scoreCounts = new Map<string, number>();
-    const increment = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
-    for (const item of library) {
-      const category = item.item.classification.effective;
-      increment(mediaCounts, category);
-      increment(statusCounts, item.status);
-      increment(mediaStatusCounts, `${category}:${item.status}`);
-      if (item.score !== null) increment(scoreCounts, `${category}:${Math.round(item.score)}`);
-    }
-    return {
-      mediaRatio: mediaTypes
-        .map((type) => ({ key: type.value, name: type.label, value: mediaCounts.get(type.value) ?? 0 }))
-        .filter((entry) => entry.value > 0),
-      progressRatio: statusOrder
-        .map((status) => ({ key: status, name: statusLabels[status], value: statusCounts.get(status) ?? 0 }))
-        .filter((entry) => entry.value > 0),
-      mediaStatus: mediaTypes.map((type) => ({
-        name: type.label,
-        ...Object.fromEntries(statusOrder.map((status) => [status, mediaStatusCounts.get(`${type.value}:${status}`) ?? 0]))
-      })),
-      scoreDistribution: Array.from({ length: 11 }, (_, score) => ({
-        score: String(score),
-        ...Object.fromEntries(mediaTypes.map((type) => [type.value, scoreCounts.get(`${type.value}:${score}`) ?? 0]))
-      }))
-    };
-  }, [library]);
+export function StatsScreen({ entriesById, preferences }: { entriesById: Map<number, LibraryRecord>; preferences: UserPreferences }) {
+  const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
+  const summary = summaryQuery.data;
+  const charts = useMemo(() => summary && chartData(summary), [summary]);
+  // The server ranks the records; the library list has what each one shows.
+  const ranking = useMemo(
+    () => summary?.score_ranking.flatMap(({ id }) => entriesById.get(id) ?? []) ?? [],
+    [entriesById, summary]
+  );
 
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
       <PageHeading title="통계" />
-      <StatsSummaryCards library={library} locale={preferences.locale} recordedMinutes={recordedMinutes} />
-
-      <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
-        <StatsCharts
-          mediaRatio={mediaRatio}
-          mediaSeries={mediaSeries}
-          mediaStatus={mediaStatus}
-          progressRatio={progressRatio}
-          scoreDistribution={scoreDistribution}
-          statusSeries={statusSeries}
-        />
-      </Suspense>
-
-      <ScoreRankingPanel entries={trackingEntries} />
+      {summaryQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="통계 불러오는 중" /></div>}
+      {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
+      {summary && charts && (
+        <>
+          <StatsSummaryCards locale={preferences.locale} summary={summary} />
+          <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
+            <StatsCharts {...charts} mediaSeries={mediaSeries} statusSeries={statusSeries} />
+          </Suspense>
+          <ScoreRankingPanel entries={ranking} />
+        </>
+      )}
     </section>
   );
 }
 
-function recordedMinutesForEntry(row: LibraryRecord) {
-  const { value, unit } = row.progress;
-  const progress = Number.isFinite(value) ? Math.max(value, 0) : 0;
-  if (unit === "hour") return progress * 60;
-  if (unit === "item" || unit === "episode") {
-    return progress * Math.max(row.item.duration_minutes ?? 0, 0);
-  }
-  return 0;
+function chartData({ score_distribution: scores, status_counts: statuses }: StatsSummary) {
+  const count = <T extends { count: number }>(rows: T[], matches: (row: T) => boolean) => (
+    rows.reduce((sum, row) => matches(row) ? sum + row.count : sum, 0)
+  );
+  return {
+    mediaRatio: mediaTypes
+      .map((type) => ({ key: type.value, name: type.label, value: count(statuses, (row) => row.category === type.value) }))
+      .filter((entry) => entry.value > 0),
+    progressRatio: statusOrder
+      .map((status) => ({ key: status, name: statusLabels[status], value: count(statuses, (row) => row.status === status) }))
+      .filter((entry) => entry.value > 0),
+    mediaStatus: mediaTypes.map((type) => ({
+      name: type.label,
+      ...Object.fromEntries(statusOrder.map((status) => [
+        status, count(statuses, (row) => row.category === type.value && row.status === status)
+      ]))
+    })),
+    scoreDistribution: Array.from({ length: 11 }, (_, score) => ({
+      score: String(score),
+      ...Object.fromEntries(mediaTypes.map((type) => [
+        type.value, count(scores, (row) => row.category === type.value && row.score_point === score)
+      ]))
+    }))
+  };
 }

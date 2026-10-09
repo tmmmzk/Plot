@@ -225,7 +225,7 @@ export function ActivityHistoryDialog({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
     }

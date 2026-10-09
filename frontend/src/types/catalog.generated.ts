@@ -1116,6 +1116,54 @@ export interface components {
             /** Total Count */
             total_count: number;
         };
+        /** StatsRankedRecordOut */
+        StatsRankedRecordOut: {
+            /** Id */
+            id: number;
+            /** Score */
+            score: number;
+        };
+        /** StatsScoreCountOut */
+        StatsScoreCountOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Count */
+            count: number;
+            /** Score Point */
+            score_point: number;
+        };
+        /** StatsStatusCountOut */
+        StatsStatusCountOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Count */
+            count: number;
+            /** Status */
+            status: string;
+        };
+        /** StatsSummaryOut */
+        StatsSummaryOut: {
+            /** Average Score */
+            average_score: number | null;
+            /** Completed Count */
+            completed_count: number;
+            /** Recorded Minutes */
+            recorded_minutes: number;
+            /** Score Distribution */
+            score_distribution: components["schemas"]["StatsScoreCountOut"][];
+            /** Score Ranking */
+            score_ranking: components["schemas"]["StatsRankedRecordOut"][];
+            /** Status Counts */
+            status_counts: components["schemas"]["StatsStatusCountOut"][];
+            /** Work Count */
+            work_count: number;
+        };
         /**
          * StructureGroupOut
          * @description A TV season.

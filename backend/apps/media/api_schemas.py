@@ -537,6 +537,38 @@ class StatsActivityOut(Schema):
     days: list[StatsActivityDayOut]
 
 
+class StatsStatusCountOut(Schema):
+    category: LibraryCategory
+    status: str
+    count: int
+
+
+class StatsScoreCountOut(Schema):
+    category: LibraryCategory
+    # The score rounded to a whole point, halves up.
+    score_point: int
+    count: int
+
+
+class StatsRankedRecordOut(Schema):
+    # A library record; the screen draws it from the library list.
+    id: int
+    score: float
+
+
+class StatsSummaryOut(Schema):
+    # Works count once, by their latest record (the library's row); scores by the latest record with one.
+    work_count: int
+    completed_count: int
+    average_score: float | None
+    # Progress times the runtime, or hours for games, over every playthrough and TV season.
+    recorded_minutes: float
+    status_counts: list[StatsStatusCountOut]
+    score_distribution: list[StatsScoreCountOut]
+    # Highest first; ties go to the record changed last.
+    score_ranking: list[StatsRankedRecordOut]
+
+
 class TimelineItemOut(LinkedItemOut):
     classification: LibraryClassificationOut
     progress_unit: ProgressUnit

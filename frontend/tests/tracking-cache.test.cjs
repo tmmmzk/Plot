@@ -11,7 +11,7 @@ const { applyEpisodeWatchChange, applyItemChange, applyTrackingChange, invalidat
 
 test('changes without records invalidate the work, the library and derived data but no other media', async () => {
   const client = new QueryClient();
-  const keys = [['library'], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats-activity'], ['release-events']];
+  const keys = [['library'], ['media-trackings', 10], ['media-events', 10], ['episode-watches', 10, 1], ['stats', 'activity'], ['stats', 'summary'], ['release-events']];
   for (const key of [...keys, ['episode-watches', 20, 1], ['media-item', 10]]) client.setQueryData(key, []);
   await invalidateTrackingQueries(client, 10);
   for (const key of keys) assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));
@@ -75,9 +75,12 @@ test('rows that arrive after a save already updated the list do not put older ro
 test('a work change replaces the work and its library rows', async () => {
   const client = new QueryClient();
   client.setQueryData(['library'], [{ id: 1, item: { id: 10 }, poster_url: 'old' }]);
+  client.setQueryData(['stats', 'summary'], {});
   await applyItemChange(client, { item: { id: 10, title: 'Work' }, library: [{ id: 1, item: { id: 10 }, poster_url: 'new' }] });
   assert.deepEqual(client.getQueryData(['media-item', 10]), { id: 10, title: 'Work' });
   assert.deepEqual(client.getQueryData(['library']), [{ id: 1, item: { id: 10 }, poster_url: 'new' }]);
+  // The stats count works by category, which a work change may set.
+  assert.equal(client.getQueryState(['stats', 'summary']).isInvalidated, true);
   client.clear();
 });
 
@@ -88,7 +91,8 @@ test('a change without records refreshes the active list, records and statistics
   const projections = [
     { key: ['library'], read: () => [{ id: 1, progress: serverProgress }] },
     { key: ['media-trackings', 10], read: () => [{ id: 1, progress: serverProgress }] },
-    { key: ['stats-activity'], read: () => ({ total: serverProgress }) },
+    { key: ['stats', 'activity'], read: () => ({ total: serverProgress }) },
+    { key: ['stats', 'summary'], read: () => ({ work_count: serverProgress }) },
     { key: ['timeline'], read: () => [{ progress: serverProgress }] },
     { key: ['mediaList', 5], read: () => ({ items: [{ progress: serverProgress }] }) },
   ];

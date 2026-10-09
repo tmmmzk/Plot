@@ -37,7 +37,9 @@ export function getLatestEntriesByMedia(entries: LibraryRecord[]) {
   }
   return [...latestByMedia.values()];
 }
-export function getTrackingNumbers(entries: LibraryRecord[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, entry.scope.summary?.playthrough ?? entry.scope.playthrough)); return numbers; }
+// The playthrough a record shows: a TV series record shows its season's.
+export function getTrackingNumber(entry: LibraryRecord) { return entry.scope.summary?.playthrough ?? entry.scope.playthrough; }
+export function getTrackingNumbers(entries: LibraryRecord[]) { const numbers = new Map<number, number>(); entries.forEach((entry) => numbers.set(entry.id, getTrackingNumber(entry))); return numbers; }
 export function getPosterDate(item: LibraryRecord, preferences: UserPreferences) {
   const { started, finished } = item.dates;
   if (item.status === "completed") return finished?.unknown ? "" : formatDate(finished?.date ?? item.updated_at, preferences);

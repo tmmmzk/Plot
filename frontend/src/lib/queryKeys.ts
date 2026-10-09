@@ -85,7 +85,11 @@ export const queryKeys = {
   },
   security: ["security"] as const,
   managedUsers: ["managed-users"] as const,
-  statsActivity: ["stats-activity"] as const,
+  stats: {
+    all: ["stats"] as const,
+    activity: ["stats", "activity"] as const,
+    summary: ["stats", "summary"] as const
+  },
   timeline: ["timeline"] as const,
   releaseEvents: {
     all: ["release-events"] as const,

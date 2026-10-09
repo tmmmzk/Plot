@@ -184,7 +184,7 @@ export function AppScreens({
         />
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
-      {screen.kind === "stats" && <StatsScreen library={model.library} preferences={preferences} trackingEntries={model.statsEntries} />}
+      {screen.kind === "stats" && <StatsScreen entriesById={model.entriesById} preferences={preferences} />}
       {screen.kind === "settings" && (
         <SettingsScreen
           activeTab={screen.tab}

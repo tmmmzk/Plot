@@ -23,7 +23,7 @@ type ActivityCell = {
 };
 
 export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
-  const activityQuery = useQuery({ queryKey: queryKeys.statsActivity, queryFn: getStatsActivity });
+  const activityQuery = useQuery({ queryKey: queryKeys.stats.activity, queryFn: getStatsActivity });
   const weeks = useMemo(
     () => activityQuery.data ? buildWeeks(activityQuery.data, preferences.week_starts_on) : [],
     [activityQuery.data, preferences.week_starts_on]
