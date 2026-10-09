@@ -21,7 +21,7 @@ from apps.providers.types import (
     SearchCacheError,
 )
 
-from .activity import activity_counts_by_day
+from .stats import activity_counts_by_day
 from .models import (
     EpisodeWatch,
     MediaExternalId,

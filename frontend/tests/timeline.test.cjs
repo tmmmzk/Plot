@@ -56,7 +56,10 @@ function renderTimeline(timeline) {
 }
 
 test('타임라인은 활동을 작품 목록의 작품과 묶고 시즌 기록은 시즌 포스터와 시즌 상세로 연다', () => {
-  const view = renderTimeline({ items: [harbor], records: [note, watch(2), watch(1)] });
+  const view = renderTimeline({
+    items: [harbor], records: [note, watch(2), watch(1)],
+    months: [{ month: '2026-10', activity_count: 2, work_count: 1, episode_count: 2 }],
+  });
   const labels = view.buttons.map((button) => button.props['aria-label']);
   assert.deepEqual(labels, ['밤의 항구, 노트를 수정했어요, 상세 보기', '밤의 항구, 시즌 1 1화부터 2화까지 봤어요, 상세 보기']);
   const posters = view.nodes.filter((node) => node.type === 'img').map((node) => node.props.src);

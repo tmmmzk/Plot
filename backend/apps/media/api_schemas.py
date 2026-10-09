@@ -530,6 +530,10 @@ class StatsActivityOut(Schema):
     total_count: int
     active_days: int
     max_count: int
+    # Days in a row with activity up to today, or up to yesterday while today has none yet.
+    current_streak: int
+    # ISO weekday, 1 Monday to 7 Sunday; none without activity.
+    most_active_weekday: int | None
     days: list[StatsActivityDayOut]
 
 
@@ -556,10 +560,20 @@ class TimelineRecordOut(Schema):
     occurred_at: datetime | None
 
 
+class TimelineMonthOut(Schema):
+    # YYYY-MM in the server's zone, as the records' `occurred_on`.
+    month: str
+    activity_count: int
+    work_count: int
+    episode_count: int
+
+
 class TimelineOut(Schema):
     # Each work once; its activities name it by ID.
     items: list[TimelineItemOut]
     records: list[TimelineRecordOut]
+    # Each month with activity, newest first.
+    months: list[TimelineMonthOut]
 
 
 class EpisodeWatchOut(Schema):
