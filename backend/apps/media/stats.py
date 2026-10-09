@@ -1,6 +1,6 @@
-"""Counts the stats screen and the timeline show, made in SQL from the activities `activity.py` defines.
+"""Activity counts, made in SQL from the activities `activity.py` defines.
 
-Only the grouped results come back to Python: a row per day or month, never one per watch or event.
+Only grouped rows come back to Python: one per day or month, never one per watch or event.
 """
 
 from __future__ import annotations
@@ -21,60 +21,46 @@ STATS_ACTIVITY_DAYS = 371
 
 
 class _Row(Func):
-    """A (record, moment) pair to count with DISTINCT: a record's watches saved at the same moment are one activity,
-    as `ActivityCandidate.activity_key` groups them on the timeline."""
+    """A record and a moment, counted with DISTINCT: watches saved together are one activity, as on the timeline
+    (`ActivityCandidate.activity_key`)."""
 
     function = "ROW"
 
 
-def _day_start(day: date) -> datetime:
-    return timezone.make_aware(datetime.combine(day, time.min), timezone.get_current_timezone())
+def _dated_watches(user):
+    return EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False, watched_at_unknown=False)
 
 
-def _within(rows, field: str, start_date: date | None, end_date: date | None):
-    """The rows whose `field` falls on the given days in the server's zone; a missing end is open."""
-    if start_date is not None:
-        rows = rows.filter(**{f"{field}__gte": _day_start(start_date)})
-    if end_date is not None:
-        rows = rows.filter(**{f"{field}__lt": _day_start(end_date + timedelta(days=1))})
-    return rows
+def _within(rows, field: str, start_date: date, end_date: date):
+    """The rows whose `field` falls between the two days, both included, in the server's zone."""
+    zone = timezone.get_current_timezone()
+    start = timezone.make_aware(datetime.combine(start_date, time.min), zone)
+    end = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), zone)
+    return rows.filter(**{f"{field}__gte": start, f"{field}__lt": end})
 
 
-def _dated_watches(user, start_date: date | None, end_date: date | None):
-    watches = EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False, watched_at_unknown=False)
-    return _within(watches, "watched_at", start_date, end_date)
-
-
-def _events(user, start_date: date | None, end_date: date | None):
-    return _within(activity_events(user), "occurred_at", start_date, end_date)
-
-
-def activity_counts_by_day(user, *, start_date: date | None = None, end_date: date | None = None) -> dict[date, int]:
-    """Activities on each day in the server's zone, as the timeline lists them.
-
-    Watches saved at the same moment for the same record are one activity, as the timeline groups them.
-    """
-    counts: Counter[date] = Counter()
+def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:
+    """Activities on each day in the server's zone, as the timeline lists them."""
     watch_days = (
-        _dated_watches(user, start_date, end_date)
-        .annotate(day=TruncDate("watched_at"))
-        .values("day")
+        _within(_dated_watches(user), "watched_at", start_date, end_date)
+        .values(day=TruncDate("watched_at"))
         .annotate(count=Count(_Row(F("entry_id"), F("watched_at")), distinct=True))
         .order_by()
     )
     event_days = (
-        _events(user, start_date, end_date)
-        .annotate(day=TruncDate("occurred_at"))
-        .values("day")
+        _within(activity_events(user), "occurred_at", start_date, end_date)
+        .values(day=TruncDate("occurred_at"))
         .annotate(count=Count("id"))
         .order_by()
     )
     completion_days = (
-        completion_entries(user, start_date=start_date, end_date=end_date)
+        completion_entries(user)
+        .filter(finished_on__range=(start_date, end_date))
         .values(day=F("finished_on"))
         .annotate(count=Count("id"))
         .order_by()
     )
+    counts: Counter[date] = Counter()
     for rows in (watch_days, event_days, completion_days):
         for row in rows:
             counts[row["day"]] += row["count"]
@@ -95,10 +81,9 @@ def _most_active_weekday(counts: dict[date, int]) -> int | None:
     """The ISO weekday (1 Monday – 7 Sunday) with the most activity; a tie goes to the one active most recently."""
     totals: Counter[int] = Counter()
     latest: dict[int, date] = {}
-    for day, count in counts.items():
-        if count > 0:
-            totals[day.isoweekday()] += count
-            latest[day.isoweekday()] = max(day, latest.get(day.isoweekday(), day))
+    for day in sorted(counts):
+        totals[day.isoweekday()] += counts[day]
+        latest[day.isoweekday()] = day
     return max(totals, key=lambda weekday: (totals[weekday], latest[weekday]), default=None)
 
 
@@ -107,13 +92,12 @@ def activity_overview(user) -> dict[str, Any]:
     start_date = end_date - timedelta(days=STATS_ACTIVITY_DAYS - 1)
     counts = activity_counts_by_day(user, start_date=start_date, end_date=end_date)
     days = [start_date + timedelta(days=offset) for offset in range(STATS_ACTIVITY_DAYS)]
-    active = [count for count in counts.values() if count > 0]
     return {
         "start_date": start_date,
         "end_date": end_date,
-        "total_count": sum(active),
-        "active_days": len(active),
-        "max_count": max(active, default=0),
+        "total_count": sum(counts.values()),
+        "active_days": len(counts),
+        "max_count": max(counts.values(), default=0),
         "current_streak": _current_streak(counts, end_date),
         "most_active_weekday": _most_active_weekday(counts),
         "days": [{"date": day, "count": counts.get(day, 0)} for day in days],
@@ -126,13 +110,13 @@ def timeline_months(user) -> list[dict[str, Any]]:
     Each source is grouped by month and work, so a month's works come from the same rows as its activities.
     """
     watches = (
-        _dated_watches(user, None, None)
+        _dated_watches(user)
         .values(month=TruncMonth("watched_at", output_field=DateField()), work=F("entry__media_id"))
         .annotate(activities=Count(_Row(F("entry_id"), F("watched_at")), distinct=True), episodes=Count("id"))
         .order_by()
     )
     events = (
-        _events(user, None, None)
+        activity_events(user)
         .values(month=TruncMonth("occurred_at", output_field=DateField()), work=F("entry__media_id"))
         .annotate(activities=Count("id"))
         .order_by()

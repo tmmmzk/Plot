@@ -56,36 +56,22 @@ class ActivityCandidate:
         return self.entry.id
 
 
-# A JSON number, or a string holding one, as a backup may carry it.
-NUMERIC_TEXT = r"^\s*[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?\s*$"
+# A number as progress is saved, read from a JSON number or a string holding one.
+NUMBER_TEXT = r"^-?[0-9]+(\.[0-9]+)?$"
 
 
-def _completion_q(record: str = "") -> Q:
-    """A record whose finishing day stands for its completion: it has a known date, and no seasons or dated
-    watches that show the viewing themselves. `record` is the lookup from the filtered rows to the record."""
-    record_id = OuterRef(f"{record.removesuffix('__')}_id" if record else "pk")
+def completion_entries(user) -> QuerySet[TrackingEntry]:
+    """Records whose finishing day stands for their completion: a known date, and no seasons or dated watches that
+    show the viewing themselves."""
     return (
-        Q(**{f"{record}finished_on__isnull": False, f"{record}finished_on_unknown": False})
-        & ~Exists(TrackingEntry.objects.filter(parent_entry_id=record_id))
-        & ~Exists(EpisodeWatch.objects.filter(entry_id=record_id, watched_at__isnull=False, watched_at_unknown=False))
+        TrackingEntry.objects.filter(user=user, finished_on__isnull=False, finished_on_unknown=False)
+        .exclude(Exists(TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk"))))
+        .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False, watched_at_unknown=False)))
     )
-
-
-def completion_entries(user, *, start_date: date | None = None, end_date: date | None = None) -> QuerySet[TrackingEntry]:
-    entries = TrackingEntry.objects.filter(_completion_q(), user=user)
-    if start_date is not None:
-        entries = entries.filter(finished_on__gte=start_date)
-    if end_date is not None:
-        entries = entries.filter(finished_on__lte=end_date)
-    return entries
 
 
 def _payload_number(key: str):
-    return Case(
-        When(**{f"payload__{key}__regex": NUMERIC_TEXT}, then=Cast(KT(f"payload__{key}"), FloatField())),
-        default=None,
-        output_field=FloatField(),
-    )
+    return Case(When(**{f"payload__{key}__regex": NUMBER_TEXT}, then=Cast(KT(f"payload__{key}"), FloatField())))
 
 
 def activity_events(user) -> QuerySet[TrackingEvent]:
@@ -96,18 +82,19 @@ def activity_events(user) -> QuerySet[TrackingEvent]:
     watches, so only going back counts, and the season changes its watches made are left to the watches.
     """
     events = TrackingEvent.objects.filter(entry__user=user).annotate(
+        # An event without a source is the user's; the default keeps it through the exclusions below.
         activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()),
-        status_to=Coalesce(KT("payload__to"), Value(""), output_field=TextField()),
         progress_from=_payload_number("from"),
         progress_to=_payload_number("to"),
     )
-    going_back = Q(
-        kind="progress_changed", progress_from__isnull=False, progress_to__isnull=False,
-        progress_to__lt=F("progress_from"),
-    )
+    going_back = Q(kind="progress_changed", progress_to__lt=F("progress_from"))
     tv_season = Q(entry__media__media_type="tv", entry__season_number__isnull=False)
     tv_season_activity = going_back | (~Q(kind="progress_changed") & ~Q(activity_source__in=TV_EPISODE_SOURCES))
-    finished = Q(kind="status_changed", status_to=TrackingEntry.Status.COMPLETED) & _completion_q("entry__")
+    finished = Q(
+        kind="status_changed",
+        payload__contains={"to": TrackingEntry.Status.COMPLETED},
+        entry__in=completion_entries(user),
+    )
     return (
         events.exclude(activity_source__in=AUTOMATED_ACTIVITY_SOURCES)
         .exclude(activity_source__startswith="season_")
