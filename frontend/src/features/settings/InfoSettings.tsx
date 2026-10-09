@@ -78,6 +78,14 @@ export function InfoSettings() {
       </SettingsSection>
       <SettingsSection title="오픈소스 라이선스">
         <div className="aboutCredits">
+          <a href="/licenses/pretendard-OFL-1.1.txt" rel="noreferrer" target="_blank">
+            <span className="aboutCreditLogo">
+              <strong className="aboutCreditName">Pretendard</strong>
+            </span>
+            <span className="aboutCreditCopy">
+              Copyright © 2021 Kil Hyung-jin. SIL Open Font License 1.1에 따라 제공됩니다.
+            </span>
+          </a>
           <a href="/licenses/pretendard-jp-OFL-1.1.txt" rel="noreferrer" target="_blank">
             <span className="aboutCreditLogo">
               <strong className="aboutCreditName">Pretendard JP</strong>

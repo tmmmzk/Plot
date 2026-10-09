@@ -104,7 +104,9 @@
   background: var(--background);
   font-family:
     "Pretendard JP Variable",
+    "Pretendard Variable",
     "Pretendard JP",
+    "Pretendard",
     ui-sans-serif,
     system-ui,
     -apple-system,

@@ -114,6 +114,10 @@ fs.writeFileSync(
 );
 
 fs.copyFileSync(
+  path.join(frontendDirectory, "node_modules", "pretendard", "dist", "LICENSE.txt"),
+  path.join(outputDirectory, "pretendard-OFL-1.1.txt")
+);
+fs.copyFileSync(
   path.join(frontendDirectory, "node_modules", "pretendard-jp", "dist", "LICENSE.txt"),
   path.join(outputDirectory, "pretendard-jp-OFL-1.1.txt")
 );
