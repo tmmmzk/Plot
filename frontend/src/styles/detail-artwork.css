@@ -143,8 +143,7 @@
 }
 
 .artworkCropSurface:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .artworkCropViewport > .loadingSpinner {
@@ -182,11 +181,6 @@
 
 .artworkFocusSelector:disabled {
   cursor: wait;
-}
-
-.artworkFocusSelector:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 3px;
 }
 
 .artworkFocusSelector > img,

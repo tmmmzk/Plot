@@ -129,11 +129,6 @@ button.listCoverCard.hasCover:hover::after {
   opacity: 0.9;
 }
 
-.listCoverCard:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
 .listCoverCopy {
   display: grid;
   gap: 4px;
@@ -370,11 +365,6 @@ button.listCoverCard.hasCover:hover::after {
 
 .listManagePosterDrag:active {
   cursor: grabbing;
-}
-
-.listManagePosterDrag:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .listManageRemove {
@@ -664,8 +654,8 @@ button.listCoverCard.hasCover:hover::after {
 }
 
 .smartListSort:has(select:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .smartListSortLabels {

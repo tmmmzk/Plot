@@ -1,6 +1,6 @@
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { IconButton } from "../ui";
 import { useDragScroll } from "./useDragScroll";
@@ -36,6 +36,14 @@ export function DragScrollRail({
     setEdges((current) => (
       current.left === nextEdges.left && current.right === nextEdges.right ? current : nextEdges
     ));
+  };
+
+  // A browser leaves a partly visible item where it is when it takes focus, and the edge fade can hide
+  // what is left of it, so an item reached by keyboard is scrolled fully into view.
+  const revealFocused = (event: FocusEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (target === event.currentTarget || !target.matches(":focus-visible")) return;
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 
   const moveByItem = (direction: -1 | 1) => {
@@ -80,6 +88,7 @@ export function DragScrollRail({
           {...dragProps}
           aria-label={label}
           className={`dragRail ${className}${dragging ? " dragging" : ""}`}
+          onFocus={revealFocused}
           onScroll={updateEdges}
           ref={railRef}
           role="region"
