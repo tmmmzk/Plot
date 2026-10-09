@@ -108,9 +108,11 @@
   outline-offset: var(--space-half);
 }
 
-/* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward. */
+/* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward, and
+   is scrolled clear of the edge fades. */
 .dragRail :focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
+  scroll-margin-inline: var(--rail-peek);
 }
 
 .dragRail img,
