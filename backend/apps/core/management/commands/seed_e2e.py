@@ -217,7 +217,10 @@ class Command(BaseCommand):
             for email, lists in LISTS.items():
                 user = User.objects.get(username=email)
                 for seeded in lists:
-                    media_list = MediaList.objects.create(user=user, title=seeded["title"])
+                    # Like the works, a list seeded before is kept, so seeding a kept stack again adds nothing.
+                    media_list, created = MediaList.objects.get_or_create(user=user, title=seeded["title"])
+                    if not created:
+                        continue
                     for position, (media_type, title) in enumerate(seeded["works"]):
                         media = MediaItem.objects.get(media_type=media_type, title=title, primary_provider="")
                         MediaListItem.objects.create(media_list=media_list, media=media, position=position)
