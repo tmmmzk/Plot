@@ -180,3 +180,18 @@ class ActivityCountTests(TestCase):
 
         self.assertEqual((activity["current_streak"], activity["most_active_weekday"]), (0, None))
 
+    def test_a_season_going_back_counts_with_progress_written_as_text(self):
+        # A restored backup may hold progress as text; it is read as the number it holds.
+        series = MediaItem.objects.create(media_type="tv", title="백업에서 돌아온 드라마")
+        season = TrackingEntry.objects.create(user=self.user, media=series, season_number=1, progress=5)
+        back = {
+            self.event(season, "progress_changed", self.at(0, hour), source="patch", **{"from": before, "to": after})
+            for hour, (before, after) in enumerate([("1e1", 9), ("+10", "8"), (" 10 ", 7)], start=9)
+        }
+        self.event(season, "progress_changed", self.at(0, 13), source="patch", **{"from": "+7", "to": " 9 "})
+        self.event(season, "progress_changed", self.at(0, 14), source="patch", **{"from": "많이", "to": 2})
+
+        records = self.client.get("/api/media/timeline").json()["records"]
+
+        self.assertEqual({record["id"] for record in records}, {f"activity-{event.id}" for event in back})
+

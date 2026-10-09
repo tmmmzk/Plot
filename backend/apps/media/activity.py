@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any
 
-from django.db.models import Case, Exists, F, FloatField, OuterRef, Q, QuerySet, TextField, Value, When
+from django.db.models import BooleanField, Case, Exists, F, FloatField, Func, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
@@ -56,10 +56,6 @@ class ActivityCandidate:
         return self.entry.id
 
 
-# A number as progress is saved, read from a JSON number or a string holding one.
-NUMBER_TEXT = r"^-?[0-9]+(\.[0-9]+)?$"
-
-
 def completion_entries(user) -> QuerySet[TrackingEntry]:
     """Records whose finishing day stands for their completion: a known date, and no seasons or dated watches that
     show the viewing themselves."""
@@ -71,7 +67,10 @@ def completion_entries(user) -> QuerySet[TrackingEntry]:
 
 
 def _payload_number(key: str):
-    return Case(When(**{f"payload__{key}__regex": NUMBER_TEXT}, then=Cast(KT(f"payload__{key}"), FloatField())))
+    """A payload value as a number, from a JSON number or a string PostgreSQL reads as one; otherwise null."""
+    value = KT(f"payload__{key}")
+    readable = Func(value, Value("float8"), function="pg_input_is_valid", output_field=BooleanField())
+    return Case(When(readable, then=Cast(value, FloatField())))
 
 
 def activity_events(user) -> QuerySet[TrackingEvent]:
