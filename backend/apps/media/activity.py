@@ -56,12 +56,19 @@ class ActivityCandidate:
         return self.entry.id
 
 
+def has_own_seasons() -> Exists:
+    """Whether a series record has seasons: linked ones of the same user and work, as `representative_seasons` reads them."""
+    return Exists(TrackingEntry.objects.filter(
+        parent_entry_id=OuterRef("pk"), season_number__isnull=False, user_id=OuterRef("user_id"), media_id=OuterRef("media_id"),
+    ))
+
+
 def completion_entries(user) -> QuerySet[TrackingEntry]:
     """Records whose finishing day stands for their completion: a known date, and no seasons or dated watches that
     show the viewing themselves."""
     return (
         TrackingEntry.objects.filter(user=user, finished_on__isnull=False, finished_on_unknown=False)
-        .exclude(Exists(TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk"))))
+        .exclude(has_own_seasons())
         .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False, watched_at_unknown=False)))
     )
 

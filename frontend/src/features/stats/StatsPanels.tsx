@@ -3,66 +3,57 @@ import { useId, useMemo, useState } from "react";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { OverflowText } from "../../components/ui";
+import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
+import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
 
 export type StatsSummaryCardsProps = {
-  library: LibraryRecord[];
   locale: UserPreferences["locale"];
-  recordedMinutes: number;
+  summary: StatsSummary;
+};
+
+/** A ranked record: the server's score, and the library row that shows the work. */
+export type ScoredRecord = {
+  record: LibraryRecord;
+  score: number;
 };
 
 export type ScoreRankingPanelProps = {
-  entries: LibraryRecord[];
+  entries: ScoredRecord[];
 };
 
-type RankedLibraryItem = {
-  item: LibraryRecord;
+type RankedRecord = ScoredRecord & {
   rank: number;
   showRank: boolean;
 };
 
 /** Compact completion, score, and time summaries at the top of the stats page. */
-export function StatsSummaryCards({ library, locale, recordedMinutes }: StatsSummaryCardsProps) {
-  const completedCount = library.filter((item) => item.status === "completed").length;
-  const scores = library.flatMap((item) => item.score === null || !Number.isFinite(item.score) ? [] : [item.score]);
-  const averageScore = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
-
+export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
   return (
     <dl aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
-      <SummaryCard label="완료한 항목" secondaryValue={`/ ${library.length}`} value={completedCount.toLocaleString(locale)} />
-      <SummaryCard label="평균 점수" secondaryValue="/ 10" value={averageScore === null ? "-" : averageScore.toFixed(1)} />
+      <SummaryCard label="완료한 항목" secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(locale)} />
+      <SummaryCard label="평균 점수" secondaryValue="/ 10" value={summary.average_score === null ? "-" : summary.average_score.toFixed(1)} />
       {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
-      <SummaryCard label="추정 활동 시간" unit="분" value={Math.round(recordedMinutes).toLocaleString(locale)} />
+      <SummaryCard label="추정 활동 시간" unit="분" value={Math.round(summary.recorded_minutes).toLocaleString(locale)} />
     </dl>
   );
 }
 
-/** A media-type-filterable score ranking. Filtering happens before the ten-item cap. */
+/** The server's score ranking, filterable by media type. Filtering happens before the ten-item cap. */
 export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const headingId = useId();
   const filterId = useId();
   const [selectedMediaType, setSelectedMediaType] = useState(ALL_MEDIA_TYPES);
   const [rankingDialogOpen, setRankingDialogOpen] = useState(false);
-  const scoredItems = useMemo(
-    () => entries.filter((item) => item.score !== null && Number.isFinite(item.score)),
-    [entries]
-  );
-  const availableMediaTypes = useMemo(() => collectMediaTypes(scoredItems), [scoredItems]);
+  const availableMediaTypes = useMemo(() => collectMediaTypes(entries), [entries]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
-    () => scoredItems
-      .filter((row) => mediaType === ALL_MEDIA_TYPES || row.item.classification.effective === mediaType)
-      .sort((left, right) => {
-        const scoreDifference = (right.score ?? 0) - (left.score ?? 0);
-        if (scoreDifference) return scoreDifference;
-        const dateDifference = timestamp(right.updated_at) - timestamp(left.updated_at);
-        return dateDifference || left.item.title.localeCompare(right.item.title, "ko");
-      }),
-    [mediaType, scoredItems]
+    () => entries.filter(({ record }) => mediaType === ALL_MEDIA_TYPES || record.item.classification.effective === mediaType),
+    [entries, mediaType]
   );
   const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
   const rankedItems = useMemo(() => addRanks(ranking), [ranking]);
@@ -140,24 +131,24 @@ function Poster({ item: { item } }: { item: LibraryRecord }) {
   );
 }
 
-function RankingList({ items }: { items: RankedLibraryItem[] }) {
+function RankingList({ items }: { items: RankedRecord[] }) {
   return (
     <ol className="statsPanelsRankingList">
-      {items.map(({ item, rank, showRank }) => (
-        <li className="statsPanelsRankingRow" key={item.id}>
+      {items.map(({ record, rank, score, showRank }) => (
+        <li className="statsPanelsRankingRow" key={record.id}>
           <span aria-label={`${rank}위`} className="statsPanelsRank">
             {showRank ? rank : <span className="srOnly">{rank}위</span>}
           </span>
-          <Poster item={item} />
+          <Poster item={record} />
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
-              <OverflowText as="strong" tooltip={formatTrackingTitle(item)}>{formatTrackingTitle(item)}</OverflowText>
-              {item.scope.playthrough > 1 && <span className="posterSeasonBadge">{item.scope.playthrough}회차</span>}
+              <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
+              {getTrackingNumber(record) > 1 && <span className="posterSeasonBadge">{getTrackingNumber(record)}회차</span>}
             </div>
-            <span>{getMediaTypeLabel(item.item.classification.effective)}</span>
+            <span>{getMediaTypeLabel(record.item.classification.effective)}</span>
           </div>
-          <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
-            {item.score?.toFixed(1)}
+          <b aria-label={`${score.toFixed(1)}점`} className="statsPanelsScore">
+            {score.toFixed(1)}
           </b>
         </li>
       ))}
@@ -165,25 +156,18 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
   );
 }
 
-function addRanks(items: LibraryRecord[]): RankedLibraryItem[] {
+function addRanks(items: ScoredRecord[]): RankedRecord[] {
   let rank = 0;
-  let previousScore: number | null = null;
   return items.map((item, index) => {
-    const showRank = index === 0 || item.score !== previousScore;
+    const showRank = index === 0 || item.score !== items[index - 1].score;
     if (showRank) rank += 1;
-    previousScore = item.score;
-    return { item, rank, showRank };
+    return { ...item, rank, showRank };
   });
 }
 
-function formatTrackingTitle(row: LibraryRecord) {
-  const season = row.item.media_type === "tv" ? row.scope.season_number : null;
-  return season === null ? row.item.title : `${row.item.title} 시즌 ${season}`;
-}
-
-function collectMediaTypes(items: LibraryRecord[]) {
+function collectMediaTypes(items: ScoredRecord[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
-  const available: string[] = [...new Set(items.map((row) => row.item.classification.effective).filter(Boolean))];
+  const available: string[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);
@@ -194,7 +178,3 @@ function collectMediaTypes(items: LibraryRecord[]) {
   });
 }
 
-function timestamp(value: string) {
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? 0 : parsed;
-}

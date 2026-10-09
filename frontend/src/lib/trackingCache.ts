@@ -7,7 +7,7 @@ function invalidateRecordViews(client: QueryClient, mediaId?: number, { watches 
   return Promise.all([
     queryKeys.library.events(mediaId),
     ...(watches ? [queryKeys.library.episodeWatches(mediaId)] : []),
-    queryKeys.statsActivity,
+    queryKeys.stats.all,
     queryKeys.timeline,
     queryKeys.releaseEvents.all,
     queryKeys.lists.all,
@@ -81,8 +81,8 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
     putChanged(client, queryKeys.library.item(change.item.id), () => change.item),
     replaceLibraryRows(client, change.item.id, change.library)
   ]);
-  // Lists, the timeline and the calendar show the work's poster and category.
-  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all]
+  // Lists, the timeline and the calendar show the work's poster and category; the stats count by category.
+  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.summary]
     .map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 

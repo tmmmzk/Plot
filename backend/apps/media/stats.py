@@ -1,6 +1,6 @@
-"""Activity counts, made in SQL from the activities `activity.py` defines.
+"""The numbers the timeline and the stats screen show, counted in SQL.
 
-Only grouped rows come back to Python: one per day or month, never one per watch or event.
+Only grouped rows come back to Python: one per day, month or work, never one per watch or event.
 """
 
 from __future__ import annotations
@@ -9,12 +9,14 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from django.db.models import Count, DateField, F, Func
-from django.db.models.functions import TruncDate, TruncMonth
+from django.db.models import Avg, Case, Count, DateField, F, FloatField, Func, IntegerField, Q, Sum, Value, When
+from django.db.models.functions import Cast, Coalesce, NullIf, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
-from .activity import activity_events, completion_entries
-from .models import EpisodeWatch
+from apps.providers.normalization import PROGRESS_UNITS
+
+from .activity import activity_events, completion_entries, has_own_seasons
+from .models import EpisodeWatch, TrackingEntry
 
 
 STATS_ACTIVITY_DAYS = 371
@@ -144,3 +146,51 @@ def timeline_months(user) -> list[dict[str, Any]]:
         }
         for month in sorted(activities, reverse=True)
     ]
+
+
+def _latest_per_work(records):
+    """Each work's latest record: its highest playthrough, which no two of its records share, as the library shows the work."""
+    latest = records.order_by("media_id", "-playthrough", "-id").distinct("media_id").values("id")
+    return TrackingEntry.objects.filter(id__in=latest)
+
+
+def _category():
+    # The work's category as the library gives it: the record's override, or the work's own.
+    return Coalesce(NullIf("library_category", Value("")), NullIf("media__library_category", Value("")), "media__media_type")
+
+
+def _recorded_minutes(user) -> float:
+    """Progress as time: hours for games, runtimes for what is watched, nothing for what is read.
+
+    Every playthrough counts, and a TV series by its seasons where it has them.
+    """
+    hour_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit == "hour"]
+    runtime_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit in {"item", "episode"}]
+    per_progress = Case(
+        When(media__media_type__in=hour_types, then=Value(60.0)),
+        When(media__media_type__in=runtime_types, then=Coalesce(Cast("media__duration_minutes", FloatField()), Value(0.0))),
+        default=Value(0.0),
+    )
+    tv = Q(media__media_type="tv")
+    records = TrackingEntry.objects.filter(user=user).filter(
+        (tv & (Q(season_number__isnull=False) | ~has_own_seasons())) | (~tv & Q(season_number__isnull=True))
+    )
+    return records.aggregate(total=Sum(Cast("progress", FloatField()) * per_progress))["total"] or 0.0
+
+
+def summary_overview(user) -> dict[str, Any]:
+    """The stats screen's numbers. Works count once, by their latest record; scores by the latest record with one."""
+    works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
+    latest = _latest_per_work(works).annotate(category=_category())
+    scored = _latest_per_work(works.filter(score__isnull=False)).annotate(category=_category())
+    totals = latest.aggregate(work_count=Count("id"), completed_count=Count("id", filter=Q(status=TrackingEntry.Status.COMPLETED)))
+    return {
+        **totals,
+        "average_score": scored.aggregate(average=Avg(Cast("score", FloatField())))["average"],
+        "recorded_minutes": _recorded_minutes(user),
+        "status_counts": list(latest.values("category", "status").annotate(count=Count("id")).order_by()),
+        "score_distribution": list(
+            scored.values("category", score_point=Cast(Round("score"), IntegerField())).annotate(count=Count("id")).order_by()
+        ),
+        "score_ranking": list(scored.order_by("-score", "-updated_at", "-id").values("id", "score")),
+    }
