@@ -295,6 +295,20 @@ class StatsSummaryTests(TestCase):
         self.assertEqual(library, [("game", "planned"), ("manga", "completed"), ("movie", "planned")])
         self.assertEqual(sorted((row["category"], row["status"]) for row in summary["status_counts"]), library)
 
+    def test_a_season_of_another_user_does_not_hide_a_series_record(self):
+        # Old or broken data may link someone else's season to this user's series record; it is not this record's season.
+        series = self.work("tv", "남의 시즌이 붙은 드라마", 30)
+        today = timezone.localdate()
+        parent = self.record(series, status="completed", progress=3, finished_on=today)
+        other = get_user_model().objects.create_user(username="season-owner")
+        TrackingEntry.objects.create(user=other, media=series, parent_entry=parent, season_number=1, progress=10)
+
+        summary = self.client.get("/api/media/stats/summary").json()
+        activity = self.client.get("/api/media/stats/activity").json()
+
+        self.assertEqual(summary["recorded_minutes"], 90)
+        self.assertEqual({day["date"]: day["count"] for day in activity["days"] if day["count"]}, {today.isoformat(): 1})
+
     def test_an_empty_library_has_no_average(self):
         summary = self.client.get("/api/media/stats/summary").json()
 

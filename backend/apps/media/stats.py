@@ -9,13 +9,13 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from django.db.models import Avg, Case, Count, DateField, Exists, F, FloatField, Func, IntegerField, OuterRef, Q, Sum, Value, When
+from django.db.models import Avg, Case, Count, DateField, F, FloatField, Func, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import Cast, Coalesce, NullIf, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
-from .activity import activity_events, completion_entries
+from .activity import activity_events, completion_entries, has_own_seasons
 from .models import EpisodeWatch, TrackingEntry
 
 
@@ -171,10 +171,9 @@ def _recorded_minutes(user) -> float:
         When(media__media_type__in=runtime_types, then=Coalesce(Cast("media__duration_minutes", FloatField()), Value(0.0))),
         default=Value(0.0),
     )
-    has_seasons = Exists(TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk")))
     tv = Q(media__media_type="tv")
     records = TrackingEntry.objects.filter(user=user).filter(
-        (tv & (Q(season_number__isnull=False) | ~has_seasons)) | (~tv & Q(season_number__isnull=True))
+        (tv & (Q(season_number__isnull=False) | ~has_own_seasons())) | (~tv & Q(season_number__isnull=True))
     )
     return records.aggregate(total=Sum(Cast("progress", FloatField()) * per_progress))["total"] or 0.0
 
