@@ -135,11 +135,6 @@
   font-weight: 500;
 }
 
-.statsPanelsFilter select:focus-visible {
-  outline: 2px solid var(--accent, #3a8ccb);
-  outline-offset: 2px;
-}
-
 .statsPanelsRankingList {
   display: grid;
   margin: 0;
@@ -241,11 +236,6 @@
 
 .statsRankingMore:hover:not(:disabled) {
   background: var(--surface-muted);
-}
-
-.statsRankingMore:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .statsRankingDialog {

@@ -322,11 +322,6 @@
   background: var(--surface-muted);
 }
 
-.timelineAction:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .timelinePoster {
   display: grid;
   width: 44px;

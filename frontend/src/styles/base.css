@@ -67,7 +67,9 @@
   --radius-large: 24px;
   --radius-pill: 9999px;
   --radius-circle: 50%;
-  --focus-ring: color-mix(in srgb, var(--accent) 72%, transparent);
+  --focus-ring: var(--accent);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
   --shadow-float: 0 24px 64px rgba(27, 27, 24, 0.14);
   --shadow-soft: 0 10px 34px rgba(27, 27, 24, 0.08);
   --sidebar-width: 244px;
@@ -225,8 +227,9 @@ img {
   color: var(--text);
 }
 
-.posterCard:focus-visible,
-.brandButton:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+/* One keyboard focus ring for the whole app. A control that draws its own (a field's inset line) turns the
+   outline off; one inside a scroller, which clips anything outside its box, draws the ring inward. */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
