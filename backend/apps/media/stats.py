@@ -21,6 +21,9 @@ STATS_ACTIVITY_DAYS = 371
 
 
 class _Row(Func):
+    """A (record, moment) pair to count with DISTINCT: a record's watches saved at the same moment are one activity,
+    as `ActivityCandidate.activity_key` groups them on the timeline."""
+
     function = "ROW"
 
 
@@ -28,22 +31,22 @@ def _day_start(day: date) -> datetime:
     return timezone.make_aware(datetime.combine(day, time.min), timezone.get_current_timezone())
 
 
+def _within(rows, field: str, start_date: date | None, end_date: date | None):
+    """The rows whose `field` falls on the given days in the server's zone; a missing end is open."""
+    if start_date is not None:
+        rows = rows.filter(**{f"{field}__gte": _day_start(start_date)})
+    if end_date is not None:
+        rows = rows.filter(**{f"{field}__lt": _day_start(end_date + timedelta(days=1))})
+    return rows
+
+
 def _dated_watches(user, start_date: date | None, end_date: date | None):
     watches = EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False, watched_at_unknown=False)
-    if start_date is not None:
-        watches = watches.filter(watched_at__gte=_day_start(start_date))
-    if end_date is not None:
-        watches = watches.filter(watched_at__lt=_day_start(end_date + timedelta(days=1)))
-    return watches
+    return _within(watches, "watched_at", start_date, end_date)
 
 
 def _events(user, start_date: date | None, end_date: date | None):
-    events = activity_events(user)
-    if start_date is not None:
-        events = events.filter(occurred_at__gte=_day_start(start_date))
-    if end_date is not None:
-        events = events.filter(occurred_at__lt=_day_start(end_date + timedelta(days=1)))
-    return events
+    return _within(activity_events(user), "occurred_at", start_date, end_date)
 
 
 def activity_counts_by_day(user, *, start_date: date | None = None, end_date: date | None = None) -> dict[date, int]:

@@ -46,6 +46,7 @@ class ActivityCandidate:
 
     @property
     def activity_key(self) -> str:
+        # The stats count watches by the same (record, moment) pair (`stats._Row`).
         if self.source == "episode":
             return f"episode:{self.entry_id}:{self.occurred_at.isoformat()}:{self.entry.playthrough}"
         return f"{self.source}:{self.source_id}"
@@ -62,7 +63,7 @@ NUMERIC_TEXT = r"^\s*[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?\s*$"
 def _completion_q(record: str = "") -> Q:
     """A record whose finishing day stands for its completion: it has a known date, and no seasons or dated
     watches that show the viewing themselves. `record` is the lookup from the filtered rows to the record."""
-    record_id = OuterRef(f"{record}id" if record else "pk")
+    record_id = OuterRef(f"{record.removesuffix('__')}_id" if record else "pk")
     return (
         Q(**{f"{record}finished_on__isnull": False, f"{record}finished_on_unknown": False})
         & ~Exists(TrackingEntry.objects.filter(parent_entry_id=record_id))
