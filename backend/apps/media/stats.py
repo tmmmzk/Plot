@@ -118,37 +118,42 @@ def stats_activity(user) -> dict[str, Any]:
 
 
 def timeline_months(user) -> list[dict[str, Any]]:
-    """Each month with activity, newest first: its activities, the works they were of, and the episodes watched."""
-    activities: Counter[date] = Counter()
-    for day, count in activity_counts_by_day(user).items():
-        activities[day.replace(day=1)] += count
+    """Each month with activity, newest first: its activities, the works they were of, and the episodes watched.
 
-    watches = _dated_watches(user, None, None)
-    episodes = {
-        row["month"]: row["count"]
-        for row in watches.annotate(month=TruncMonth("watched_at", output_field=DateField()))
-        .values("month").annotate(count=Count("id")).order_by()
-    }
-    works: defaultdict[date, set[int]] = defaultdict(set)
-    work_months = (
-        watches.annotate(month=TruncMonth("watched_at", output_field=DateField()))
-        .values_list("month", "entry__media_id").order_by()
-        .union(
-            _events(user, None, None).annotate(month=TruncMonth("occurred_at", output_field=DateField()))
-            .values_list("month", "entry__media_id").order_by(),
-            completion_entries(user).annotate(month=TruncMonth("finished_on")).values_list("month", "media_id").order_by(),
-        )
+    Each source is grouped by month and work, so a month's works come from the same rows as its activities.
+    """
+    watches = (
+        _dated_watches(user, None, None)
+        .values(month=TruncMonth("watched_at", output_field=DateField()), work=F("entry__media_id"))
+        .annotate(activities=Count(_Row(F("entry_id"), F("watched_at")), distinct=True), episodes=Count("id"))
+        .order_by()
     )
-    for month, media_id in work_months:
-        works[month].add(media_id)
-
+    events = (
+        _events(user, None, None)
+        .values(month=TruncMonth("occurred_at", output_field=DateField()), work=F("entry__media_id"))
+        .annotate(activities=Count("id"))
+        .order_by()
+    )
+    completions = (
+        completion_entries(user)
+        .values(month=TruncMonth("finished_on"), work=F("media_id"))
+        .annotate(activities=Count("id"))
+        .order_by()
+    )
+    activities: Counter[date] = Counter()
+    episodes: Counter[date] = Counter()
+    works: defaultdict[date, set[int]] = defaultdict(set)
+    for rows in (watches, events, completions):
+        for row in rows:
+            activities[row["month"]] += row["activities"]
+            episodes[row["month"]] += row.get("episodes", 0)
+            works[row["month"]].add(row["work"])
     return [
         {
             "month": month.strftime("%Y-%m"),
-            "activity_count": count,
+            "activity_count": activities[month],
             "work_count": len(works[month]),
-            "episode_count": episodes.get(month, 0),
+            "episode_count": episodes[month],
         }
-        for month, count in sorted(activities.items(), reverse=True)
-        if count > 0
+        for month in sorted(activities, reverse=True)
     ]

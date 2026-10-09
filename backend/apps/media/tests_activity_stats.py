@@ -116,6 +116,13 @@ class ActivityCountTests(TestCase):
 
     def test_month_headings_count_the_timeline_records_of_each_month(self):
         self.build_scenario()
+        # Just after midnight on the 1st in the server's zone is still the previous month in UTC.
+        first_of_month = self.today.day - 1
+        boundary = TrackingEntry.objects.create(
+            user=self.user, media=MediaItem.objects.create(media_type="anime", title="월초에 본 애니"), progress=1,
+        )
+        EpisodeWatch.objects.create(entry=boundary, episode_number=1, watched_at=self.at(first_of_month, 0, 30))
+        self.event(boundary, "score_changed", self.at(first_of_month, 0, 40), source="patch", **{"from": None, "to": 7})
         long_ago = TrackingEntry.objects.create(
             user=self.user, media=MediaItem.objects.create(media_type="movie", title="예전에 본 영화"),
             status="completed", finished_on=self.today - timedelta(days=400),
