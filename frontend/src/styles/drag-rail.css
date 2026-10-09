@@ -103,6 +103,16 @@
   user-select: none;
 }
 
+/* The rail takes focus for keyboard scrolling; its ring stands clear of the cards it holds. */
+.dragRail:focus-visible {
+  outline-offset: var(--space-half);
+}
+
+/* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward. */
+.dragRail :focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 .dragRail img,
 .dragRail a {
   -webkit-user-drag: none;

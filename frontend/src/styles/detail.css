@@ -625,6 +625,7 @@
 }
 
 .relatedMediaCard > span {
+  position: relative;
   display: block;
   width: 150px;
   height: 225px;
