@@ -69,8 +69,7 @@ test.describe("as an account with an empty library", () => {
   test.use({ storageState: authFile("empty") });
 
   test("a list of works outside the library still shows under the empty library notice", async ({ page, api }) => {
-    const lists = await (await page.request.get("/api/media/lists")).json() as { id: number; title: string }[];
-    const seeded = lists.find((list) => list.title === emptyAccountList.title);
+    const seeded = (await api.lists()).find((list) => list.title === emptyAccountList.title);
     if (!seeded) throw new Error("The empty account has no seeded list; check seed_e2e");
     await api.resetHomeSections([...defaultHomeSections, { key: "list", list_id: seeded.id, limit: 12 }]);
     await page.goto("/");

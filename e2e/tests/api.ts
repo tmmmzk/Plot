@@ -30,6 +30,8 @@ export type ReleaseEvent = {
 
 export type TrackingEvent = { id: number; kind: string; record: { id: number } };
 
+export type ListSummary = { id: number; title: string; kind: "manual" | "smart" };
+
 /** A home section as the preferences store it: a built-in shelf or one of the account's lists. */
 export type HomeSection = { key: string; limit: number } | { key: "list"; list_id: number; limit: number };
 
@@ -167,11 +169,15 @@ export class PlotApi {
     expect(response.status(), await response.text()).toBe(200);
   }
 
-  /** Deletes the account's lists with these titles, which an earlier run or retry may have left. */
-  async deleteLists(titles: string[]) {
+  async lists(): Promise<ListSummary[]> {
     const response = await this.request.get("/api/media/lists");
     expect(response.ok()).toBe(true);
-    for (const list of await response.json() as { id: number; title: string }[]) {
+    return await response.json() as ListSummary[];
+  }
+
+  /** Deletes the account's lists with these titles, which an earlier run or retry may have left. */
+  async deleteLists(titles: string[]) {
+    for (const list of await this.lists()) {
       if (!titles.includes(list.title)) continue;
       const deleted = await this.request.delete(`/api/media/lists/${list.id}`, {
         headers: { "X-CSRFToken": await csrfToken(this.request) }
