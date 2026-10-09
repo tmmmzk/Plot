@@ -30,3 +30,10 @@ test('추가 메뉴의 선택지는 저장할 섹션 모양이 된다', () => {
   assert.equal(sections.isListSection(sections.newHomeSection('list:8')), true);
   assert.equal(sections.isListSection(inProgress), false);
 });
+
+test('섹션이 서버 상한인 12개가 되면 더 추가할 수 없다', () => {
+  const lists = Array.from({ length: 11 }, (_, index) => ({ key: 'list', list_id: index + 1, limit: 12 }));
+  assert.equal(sections.MAX_HOME_SECTIONS, 12);
+  assert.equal(sections.canAddHomeSection([inProgress, ...lists.slice(0, 10)]), true);
+  assert.equal(sections.canAddHomeSection([inProgress, ...lists]), false);
+});

@@ -1,5 +1,13 @@
 import type { HomeSectionPreference, ListHomeSection } from "../../types/preferences";
 
+// The most sections the server keeps (MAX_HOME_SECTIONS in backend/apps/core/home_sections.py). The built-in
+// shelves alone never reached it; with lists the layout can.
+export const MAX_HOME_SECTIONS = 12;
+
+export function canAddHomeSection(sections: HomeSectionPreference[]) {
+  return sections.length < MAX_HOME_SECTIONS;
+}
+
 export function isListSection(section: HomeSectionPreference): section is ListHomeSection {
   return section.key === "list";
 }
