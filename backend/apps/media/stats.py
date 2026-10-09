@@ -99,7 +99,7 @@ def _most_active_weekday(counts: dict[date, int]) -> int | None:
     return max(totals, key=lambda weekday: (totals[weekday], latest[weekday]), default=None)
 
 
-def stats_activity(user) -> dict[str, Any]:
+def activity_overview(user) -> dict[str, Any]:
     end_date = timezone.localdate()
     start_date = end_date - timedelta(days=STATS_ACTIVITY_DAYS - 1)
     counts = activity_counts_by_day(user, start_date=start_date, end_date=end_date)
