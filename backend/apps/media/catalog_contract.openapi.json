@@ -3732,6 +3732,85 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "StatsActivityDayOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "StatsActivityDayOut",
+        "type": "object"
+      },
+      "StatsActivityOut": {
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "current_streak": {
+            "title": "Current Streak",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/StatsActivityDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "max_count": {
+            "title": "Max Count",
+            "type": "integer"
+          },
+          "most_active_weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Active Weekday"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "total_count",
+          "active_days",
+          "max_count",
+          "current_streak",
+          "most_active_weekday",
+          "days"
+        ],
+        "title": "StatsActivityOut",
+        "type": "object"
+      },
       "StructureGroupOut": {
         "description": "A TV season.",
         "properties": {
@@ -4101,6 +4180,34 @@
         "title": "TimelineItemOut",
         "type": "object"
       },
+      "TimelineMonthOut": {
+        "properties": {
+          "activity_count": {
+            "title": "Activity Count",
+            "type": "integer"
+          },
+          "episode_count": {
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "work_count": {
+            "title": "Work Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "activity_count",
+          "work_count",
+          "episode_count"
+        ],
+        "title": "TimelineMonthOut",
+        "type": "object"
+      },
       "TimelineOut": {
         "properties": {
           "items": {
@@ -4108,6 +4215,13 @@
               "$ref": "#/components/schemas/TimelineItemOut"
             },
             "title": "Items",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineMonthOut"
+            },
+            "title": "Months",
             "type": "array"
           },
           "records": {
@@ -4120,7 +4234,8 @@
         },
         "required": [
           "items",
-          "records"
+          "records",
+          "months"
         ],
         "title": "TimelineOut",
         "type": "object"

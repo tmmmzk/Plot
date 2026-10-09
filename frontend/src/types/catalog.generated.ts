@@ -1081,6 +1081,41 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StatsActivityDayOut */
+        StatsActivityDayOut: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** StatsActivityOut */
+        StatsActivityOut: {
+            /** Active Days */
+            active_days: number;
+            /** Current Streak */
+            current_streak: number;
+            /** Days */
+            days: components["schemas"]["StatsActivityDayOut"][];
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Max Count */
+            max_count: number;
+            /** Most Active Weekday */
+            most_active_weekday: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Count */
+            total_count: number;
+        };
         /**
          * StructureGroupOut
          * @description A TV season.
@@ -1181,10 +1216,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TimelineMonthOut */
+        TimelineMonthOut: {
+            /** Activity Count */
+            activity_count: number;
+            /** Episode Count */
+            episode_count: number;
+            /** Month */
+            month: string;
+            /** Work Count */
+            work_count: number;
+        };
         /** TimelineOut */
         TimelineOut: {
             /** Items */
             items: components["schemas"]["TimelineItemOut"][];
+            /** Months */
+            months: components["schemas"]["TimelineMonthOut"][];
             /** Records */
             records: components["schemas"]["TimelineRecordOut"][];
         };
