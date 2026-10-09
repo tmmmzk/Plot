@@ -190,6 +190,9 @@ class ActivityCountTests(TestCase):
         }
         self.event(season, "progress_changed", self.at(0, 13), source="patch", **{"from": "+7", "to": " 9 "})
         self.event(season, "progress_changed", self.at(0, 14), source="patch", **{"from": "많이", "to": 2})
+        # NaN compares with no number, so it is not a step back either way.
+        self.event(season, "progress_changed", self.at(0, 15), source="patch", **{"from": "NaN", "to": 1})
+        self.event(season, "progress_changed", self.at(0, 16), source="patch", **{"from": 5, "to": "nan"})
 
         records = self.client.get("/api/media/timeline").json()["records"]
 

@@ -6,7 +6,7 @@ from typing import Any
 
 from django.db.models import BooleanField, Case, Exists, F, FloatField, Func, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.functions import Cast, Coalesce, NullIf
 from django.utils import timezone
 
 from .image_sources import custom_artwork_image_url, media_image_url
@@ -67,10 +67,13 @@ def completion_entries(user) -> QuerySet[TrackingEntry]:
 
 
 def _payload_number(key: str):
-    """A payload value as a number, from a JSON number or a string PostgreSQL reads as one; otherwise null."""
+    """A payload value as a number, from a JSON number or a string PostgreSQL reads as one; otherwise null.
+
+    NaN is null too: PostgreSQL ranks it above every number, where it compares with none.
+    """
     value = KT(f"payload__{key}")
     readable = Func(value, Value("float8"), function="pg_input_is_valid", output_field=BooleanField())
-    return Case(When(readable, then=Cast(value, FloatField())))
+    return Case(When(readable, then=NullIf(Cast(value, FloatField()), Value(float("nan")))))
 
 
 def activity_events(user) -> QuerySet[TrackingEvent]:
