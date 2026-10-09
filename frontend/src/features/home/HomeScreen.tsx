@@ -10,7 +10,7 @@ import { getHomeSectionItems } from "../../lib/librarySelectors";
 import { defaultPreferences, getHomeSectionLabel } from "../../lib/mediaDefinitions";
 import { PosterShelf } from "../../components/poster/PosterCards";
 import { LibraryEmptyState } from "../library/LibraryEmptyState";
-import type { HomeSectionKey, HomeSectionPreference, UserPreferences } from "../../types/preferences";
+import type { HomeSectionKey, UserPreferences } from "../../types/preferences";
 import type { LibraryRecord } from "../../types/library";
 import type { ListItemOpeners } from "../lists/openListItem";
 import type { HomeLayoutUpdate } from "./HomeLayoutDialog";
@@ -96,7 +96,7 @@ export function HomeScreen({
       ))}
       {!loading && !library.length && <LibraryEmptyState onOpenDiscover={onOpenDiscover} />}
       {/* A list can hold works outside the library, so its section shows even when the library is empty. */}
-      {!loading && sections.filter((section) => library.length || isListSection(section)).map((section: HomeSectionPreference) => isListSection(section) ? (
+      {!loading && sections.filter((section) => library.length || isListSection(section)).map((section) => isListSection(section) ? (
         <HomeListSection key={homeSectionId(section)} section={section} onOpenCatalog={onOpenCatalog} onOpenWork={onOpenWork} />
       ) : (
         <PosterShelf

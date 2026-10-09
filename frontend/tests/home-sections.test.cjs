@@ -25,7 +25,7 @@ test('리스트 섹션끼리 순서만 바꾸거나 하나만 고쳐도 변경�
 });
 
 test('추가 메뉴의 선택지는 저장할 섹션 모양이 된다', () => {
-  assert.deepEqual(plain(sections.newHomeSection('list:8')), { key: 'list', list_id: 8, limit: 12 });
+  assert.deepEqual(plain(sections.newHomeSection(sections.listSectionId(8))), { key: 'list', list_id: 8, limit: 12 });
   assert.deepEqual(plain(sections.newHomeSection('highly_rated')), { key: 'highly_rated', limit: 12 });
   assert.equal(sections.isListSection(sections.newHomeSection('list:8')), true);
   assert.equal(sections.isListSection(inProgress), false);

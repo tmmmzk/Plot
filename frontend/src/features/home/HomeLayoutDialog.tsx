@@ -18,7 +18,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
-import { homeSectionId, isListSection, newHomeSection, sameHomeSections } from "./homeSections";
+import { homeSectionId, isListSection, listSectionId, newHomeSection, sameHomeSections } from "./homeSections";
 
 export type HomeBackgroundUpdate =
   | { kind: "keep" }
@@ -64,13 +64,13 @@ export default function HomeLayoutDialog({
     : getHomeSectionLabel(section.key);
   const shownIds = new Set(sections.map(homeSectionId));
   const availableBuiltins = homeSectionOptions.filter((option) => !shownIds.has(option.key));
-  const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(`list:${list.id}`));
+  const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(listSectionId(list.id)));
   // A select option cannot hold the wand, so smart lists get their own group.
   const listGroups = [
     { label: "리스트", lists: availableLists.filter((list) => list.kind !== "smart") },
     { label: "스마트 리스트", lists: availableLists.filter((list) => list.kind === "smart") }
   ].filter((group) => group.lists.length);
-  const available = [...availableBuiltins.map((option) => option.key), ...availableLists.map((list) => `list:${list.id}`)];
+  const available = [...availableBuiltins.map((option) => option.key), ...availableLists.map((list) => listSectionId(list.id))];
   const [chosenId, setChosenId] = useState("");
   // Once added, a choice leaves the menu, and the next one still offered takes its place.
   const nextId = available.includes(chosenId) ? chosenId : available[0] ?? "";
@@ -200,7 +200,7 @@ export default function HomeLayoutDialog({
                 {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                 {listGroups.map((group) => (
                   <optgroup key={group.label} label={group.label}>
-                    {group.lists.map((list) => <option key={list.id} value={`list:${list.id}`}>{list.title}</option>)}
+                    {group.lists.map((list) => <option key={list.id} value={listSectionId(list.id)}>{list.title}</option>)}
                   </optgroup>
                 ))}
               </select></label>
