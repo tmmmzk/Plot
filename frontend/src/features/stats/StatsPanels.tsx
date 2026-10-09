@@ -16,19 +16,23 @@ export type StatsSummaryCardsProps = {
   summary: StatsSummary;
 };
 
-export type ScoreRankingPanelProps = {
-  entries: LibraryRecord[];
+/** A ranked record: the server's score, and the library row that shows the work. */
+export type ScoredRecord = {
+  record: LibraryRecord;
+  score: number;
 };
 
-type RankedLibraryItem = {
-  item: LibraryRecord;
+export type ScoreRankingPanelProps = {
+  entries: ScoredRecord[];
+};
+
+type RankedRecord = ScoredRecord & {
   rank: number;
   showRank: boolean;
 };
 
 /** Compact completion, score, and time summaries at the top of the stats page. */
 export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
-
   return (
     <dl aria-label="통계 요약" className="statsPanelsSummary statsOverviewSummary">
       <SummaryCard label="완료한 항목" secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(locale)} />
@@ -48,7 +52,7 @@ export function ScoreRankingPanel({ entries }: ScoreRankingPanelProps) {
   const availableMediaTypes = useMemo(() => collectMediaTypes(entries), [entries]);
   const mediaType = availableMediaTypes.includes(selectedMediaType) ? selectedMediaType : ALL_MEDIA_TYPES;
   const sortedRanking = useMemo(
-    () => entries.filter((row) => mediaType === ALL_MEDIA_TYPES || row.item.classification.effective === mediaType),
+    () => entries.filter(({ record }) => mediaType === ALL_MEDIA_TYPES || record.item.classification.effective === mediaType),
     [entries, mediaType]
   );
   const ranking = useMemo(() => sortedRanking.slice(0, 10), [sortedRanking]);
@@ -127,24 +131,24 @@ function Poster({ item: { item } }: { item: LibraryRecord }) {
   );
 }
 
-function RankingList({ items }: { items: RankedLibraryItem[] }) {
+function RankingList({ items }: { items: RankedRecord[] }) {
   return (
     <ol className="statsPanelsRankingList">
-      {items.map(({ item, rank, showRank }) => (
-        <li className="statsPanelsRankingRow" key={item.id}>
+      {items.map(({ record, rank, score, showRank }) => (
+        <li className="statsPanelsRankingRow" key={record.id}>
           <span aria-label={`${rank}위`} className="statsPanelsRank">
             {showRank ? rank : <span className="srOnly">{rank}위</span>}
           </span>
-          <Poster item={item} />
+          <Poster item={record} />
           <div className="statsPanelsRankingCopy">
             <div className="statsPanelsRankingTitle">
-              <OverflowText as="strong" tooltip={item.item.title}>{item.item.title}</OverflowText>
-              {getTrackingNumber(item) > 1 && <span className="posterSeasonBadge">{getTrackingNumber(item)}회차</span>}
+              <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
+              {getTrackingNumber(record) > 1 && <span className="posterSeasonBadge">{getTrackingNumber(record)}회차</span>}
             </div>
-            <span>{getMediaTypeLabel(item.item.classification.effective)}</span>
+            <span>{getMediaTypeLabel(record.item.classification.effective)}</span>
           </div>
-          <b aria-label={`${item.score?.toFixed(1)}점`} className="statsPanelsScore">
-            {item.score?.toFixed(1)}
+          <b aria-label={`${score.toFixed(1)}점`} className="statsPanelsScore">
+            {score.toFixed(1)}
           </b>
         </li>
       ))}
@@ -152,20 +156,18 @@ function RankingList({ items }: { items: RankedLibraryItem[] }) {
   );
 }
 
-function addRanks(items: LibraryRecord[]): RankedLibraryItem[] {
+function addRanks(items: ScoredRecord[]): RankedRecord[] {
   let rank = 0;
-  let previousScore: number | null = null;
   return items.map((item, index) => {
-    const showRank = index === 0 || item.score !== previousScore;
+    const showRank = index === 0 || item.score !== items[index - 1].score;
     if (showRank) rank += 1;
-    previousScore = item.score;
-    return { item, rank, showRank };
+    return { ...item, rank, showRank };
   });
 }
 
-function collectMediaTypes(items: LibraryRecord[]) {
+function collectMediaTypes(items: ScoredRecord[]) {
   const configuredOrder = Object.keys(mediaTypeLabels);
-  const available: string[] = [...new Set(items.map((row) => row.item.classification.effective).filter(Boolean))];
+  const available: string[] = [...new Set(items.map(({ record }) => record.item.classification.effective).filter(Boolean))];
   return available.sort((left, right) => {
     const leftIndex = configuredOrder.indexOf(left);
     const rightIndex = configuredOrder.indexOf(right);

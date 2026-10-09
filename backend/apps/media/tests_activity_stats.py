@@ -115,6 +115,20 @@ class ActivityCountTests(TestCase):
         })
         self.assertEqual((activity["total_count"], activity["active_days"], activity["max_count"]), (11, 4, 4))
 
+    def test_watches_saved_together_are_one_activity_only_within_one_record(self):
+        series = MediaItem.objects.create(media_type="tv", title="함께 본 두 시즌")
+        moment = self.at(0, 21)
+        for season_number in (1, 2):
+            season = TrackingEntry.objects.create(user=self.user, media=series, season_number=season_number)
+            for number in (1, 2):
+                EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=moment)
+
+        activity = self.client.get("/api/media/stats/activity").json()
+        records = self.client.get("/api/media/timeline").json()["records"]
+
+        self.assertEqual(activity["total_count"], 2)
+        self.assertEqual(len({record["activity_key"] for record in records}), 2)
+
     def test_month_headings_count_the_timeline_records_of_each_month(self):
         self.build_scenario()
         # Just after midnight on the 1st in the server's zone is still the previous month in UTC.
@@ -263,6 +277,23 @@ class StatsSummaryTests(TestCase):
             [(row["id"], row["score"]) for row in summary["score_ranking"]],
             [(rescored.id, 9), (played.id, 8.5), (movie_first.id, 8), (first.id, 7), (drawn.id, 5)],
         )
+
+    def test_summary_categories_are_the_library_rows_categories(self):
+        # The record's own choice wins, then the work's automatic category, then its media type.
+        comic = MediaItem.objects.create(media_type="book", title="만화로 나온 책", primary_provider="yes24", primary_provider_id="1",
+                                         metadata={"raw": {"goodsType": "만화"}})
+        self.record(comic, status="completed")
+        pinned = MediaItem.objects.create(media_type="book", title="게임으로 지정한 책", primary_provider="yes24", primary_provider_id="2",
+                                          metadata={"raw": {"goodsType": "만화"}})
+        self.record(pinned, library_category="game")
+        self.record(self.work("movie", "분류가 없는 영화"))
+
+        rows = self.client.get("/api/media/library").json()
+        summary = self.client.get("/api/media/stats/summary").json()
+
+        library = sorted((row["item"]["classification"]["effective"], row["status"]) for row in rows)
+        self.assertEqual(library, [("game", "planned"), ("manga", "completed"), ("movie", "planned")])
+        self.assertEqual(sorted((row["category"], row["status"]) for row in summary["status_counts"]), library)
 
     def test_an_empty_library_has_no_average(self):
         summary = self.client.get("/api/media/stats/summary").json()

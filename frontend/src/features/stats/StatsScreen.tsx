@@ -36,9 +36,12 @@ export function StatsScreen({ entriesById, preferences }: { entriesById: Map<num
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
   const summary = summaryQuery.data;
   const charts = useMemo(() => summary && chartData(summary), [summary]);
-  // The server ranks the records; the library list has what each one shows.
+  // The server ranks the records by its scores; the library list has what each one shows.
   const ranking = useMemo(
-    () => summary?.score_ranking.flatMap(({ id }) => entriesById.get(id) ?? []) ?? [],
+    () => summary?.score_ranking.flatMap(({ id, score }) => {
+      const record = entriesById.get(id);
+      return record ? [{ record, score }] : [];
+    }) ?? [],
     [entriesById, summary]
   );
 

@@ -1,0 +1,88 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
+
+const definitions = loadSource('src/lib/mediaDefinitions.ts');
+// Values made inside the loaded module come from another realm.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const jsx = (type, props) => ({ type, props });
+const runtime = { jsx, jsxs: jsx, Fragment: 'Fragment' };
+const walk = (node, out = []) => {
+  if (Array.isArray(node)) node.forEach((child) => walk(child, out));
+  else if (node && typeof node === 'object') {
+    if (typeof node.type === 'function') walk(node.type(node.props), out);
+    else { out.push(node); walk(node.props?.children, out); }
+  }
+  return out;
+};
+
+const row = (id, title, category, playthrough = 1) => ({
+  id, scope: { playthrough, summary: null }, item: { title, classification: { effective: category }, images: { poster: { url: '' } } },
+});
+
+function panels(selectedMediaType = '__all_media_types__') {
+  let states = [selectedMediaType, false];
+  return loadSource('src/features/stats/StatsPanels.tsx', {}, {
+    react: { useId: () => 'id', useMemo: (factory) => factory(), useState: () => [states.shift(), () => {}] },
+    'react/jsx-runtime': runtime,
+    '../../components/dialog/DialogFrame': { DialogFrame: 'DialogFrame' },
+    '../../components/dialog/DialogPresence': { DialogPresence: 'DialogPresence' },
+    '../../components/ui': { OverflowText: 'span' },
+    '../../lib/librarySelectors': { getTrackingNumber: (entry) => entry.scope.playthrough },
+    '../../lib/mediaDefinitions': definitions,
+  });
+}
+
+test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위는 서버 점수로 그린다', () => {
+  const rescored = row(2, '다시 본 애니', 'anime', 2);
+  const summary = {
+    work_count: 3, completed_count: 1, average_score: 7.5, recorded_minutes: 90.4,
+    status_counts: [
+      { category: 'anime', status: 'completed', count: 1 },
+      { category: 'anime', status: 'planned', count: 1 },
+      { category: 'movie', status: 'planned', count: 1 },
+    ],
+    score_distribution: [{ category: 'anime', score_point: 9, count: 1 }, { category: 'movie', score_point: 6, count: 1 }],
+    // A rewatch without a score yet keeps its earlier score; the library row only shows the work.
+    score_ranking: [{ id: 2, score: 9 }, { id: 404, score: 8 }, { id: 3, score: 6 }],
+  };
+  let charts;
+  const { StatsScreen } = loadSource('src/features/stats/StatsScreen.tsx', {}, {
+    react: { lazy: () => (props) => { charts = props; return null; }, Suspense: ({ children }) => children, useMemo: (factory) => factory() },
+    'react/jsx-runtime': runtime,
+    '@tanstack/react-query': { useQuery: () => ({ data: summary, isLoading: false, error: null }) },
+    '../../api/activity': { getStatsSummary() {} },
+    '../../lib/mediaDefinitions': definitions,
+    '../../lib/queryKeys': { queryKeys: { stats: { summary: ['stats', 'summary'] } } },
+    './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },
+    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
+  });
+  const library = new Map([[2, { ...rescored, score: null }], [3, row(3, '한 번 본 영화', 'movie')]]);
+
+  const nodes = walk(StatsScreen({ entriesById: library, preferences: definitions.defaultPreferences }));
+
+  assert.deepEqual(plain(charts.mediaRatio.map(({ key, value }) => [key, value])), [['movie', 1], ['anime', 2]]);
+  assert.deepEqual(plain(charts.progressRatio.map(({ key, value }) => [key, value])), [['planned', 2], ['completed', 1]]);
+  assert.deepEqual(plain(charts.mediaStatus.find((bar) => bar.name === '애니메이션')), { name: '애니메이션', in_progress: 0, planned: 1, completed: 1, paused: 0, dropped: 0 });
+  assert.equal(charts.scoreDistribution[9].anime, 1);
+  assert.equal(charts.scoreDistribution[6].movie, 1);
+  // A record missing from the library is skipped; the shown score is the server's, not the library row's.
+  const ranking = nodes.find((node) => node.type === 'ScoreRankingPanel').props.entries;
+  assert.deepEqual(plain(ranking.map(({ record, score }) => [record.id, score])), [[2, 9], [3, 6]]);
+});
+
+test('최고 평점은 분야를 거른 뒤 10개로 자르고 같은 점수는 같은 순위로 보인다', () => {
+  const entries = Array.from({ length: 12 }, (_, index) => ({ record: row(index + 1, `작품 ${index + 1}`, index < 11 ? 'anime' : 'movie'), score: index < 2 ? 10 : 9 - index / 10 }));
+  const { ScoreRankingPanel } = panels('anime');
+
+  const nodes = walk(ScoreRankingPanel({ entries }));
+
+  const rows = nodes.filter((node) => node.type === 'li');
+  assert.equal(rows.length, 10);
+  const titles = nodes.filter((node) => node.props?.tooltip).map((node) => node.props.tooltip);
+  assert.equal(titles.length, 10);
+  assert.ok(!titles.includes('작품 12'));
+  const ranks = nodes.filter((node) => node.type === 'span' && node.props.className === 'statsPanelsRank').map((node) => node.props['aria-label']);
+  assert.deepEqual(plain(ranks.slice(0, 3)), ['1위', '1위', '2위']);
+  assert.equal(nodes.find((node) => node.type === 'button').props['aria-label'], '최고 평점 작품 11개 보기');
+});

@@ -149,8 +149,8 @@ def timeline_months(user) -> list[dict[str, Any]]:
 
 
 def _latest_per_work(records):
-    """Each work's latest record: its highest playthrough, as the library shows the work."""
-    latest = records.order_by("media_id", "-playthrough", "-updated_at", "-id").distinct("media_id").values("id")
+    """Each work's latest record: its highest playthrough, which no two of its records share, as the library shows the work."""
+    latest = records.order_by("media_id", "-playthrough", "-id").distinct("media_id").values("id")
     return TrackingEntry.objects.filter(id__in=latest)
 
 
