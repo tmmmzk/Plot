@@ -1,0 +1,52 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { ApiError } from "../../api/client";
+import { getMediaList } from "../../api/lists";
+import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { Notice, PosterShelfSkeleton } from "../../components/ui";
+import { queryKeys } from "../../lib/queryKeys";
+import type { ListHomeSection } from "../../types/preferences";
+import { ListPosterCard } from "../lists/ListViews";
+import { SmartListMark } from "../lists/SmartListMark";
+import { type ListItemOpeners, openListItem } from "../lists/openListItem";
+
+/**
+ * A list on the home, read-only: its first works in the list's own order, opening as they do in the list.
+ * It shares the list screen's cache, so record and list changes reach it the way they reach that screen.
+ */
+export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItemOpeners & { section: ListHomeSection }) {
+  const listQuery = useQuery({
+    queryKey: queryKeys.lists.detail(section.list_id),
+    queryFn: ({ signal }) => getMediaList(section.list_id, signal)
+  });
+
+  if (listQuery.isPending) return <PosterShelfSkeleton announce={false} count={7} layout="rail" />;
+  // Deleted elsewhere: the preferences, refetched, no longer hold the section.
+  if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
+  if (listQuery.isError) {
+    return (
+      <section className="posterShelf">
+        <h2>리스트</h2>
+        <Notice state="error">{listQuery.error.message}</Notice>
+      </section>
+    );
+  }
+
+  const list = listQuery.data;
+  const items = list.items.slice(0, section.limit);
+  // A smart list fills itself, so its works come and go as records change.
+  const heading = <h2>{list.title}{list.kind === "smart" && <SmartListMark />}</h2>;
+  return (
+    <section className="posterShelf">
+      {!items.length && heading}
+      {!items.length && <Notice>항목이 없습니다</Notice>}
+      {!!items.length && (
+        <DragScrollRail className="posterRail" heading={heading} itemCount={items.length} label={list.title}>
+          {items.map((item) => (
+            <ListPosterCard item={item} key={item.id} onOpen={() => openListItem(item, { onOpenCatalog, onOpenWork })} />
+          ))}
+        </DragScrollRail>
+      )}
+    </section>
+  );
+}

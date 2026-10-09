@@ -129,11 +129,6 @@ button.listCoverCard.hasCover:hover::after {
   opacity: 0.9;
 }
 
-.listCoverCard:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
 .listCoverCopy {
   display: grid;
   gap: 4px;
@@ -372,11 +367,6 @@ button.listCoverCard.hasCover:hover::after {
   cursor: grabbing;
 }
 
-.listManagePosterDrag:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
 .listManageRemove {
   position: absolute;
   top: 10px;
@@ -437,6 +427,19 @@ button.listCoverCard.hasCover:hover::after {
 .listCoverCount .plotIcon {
   margin-right: 2px;
   font-size: 11px;
+}
+
+/* Beside a list's name on the home and in its layout, where smart and plain lists sit together. */
+.smartListMark {
+  margin-left: var(--space-1);
+  color: var(--muted);
+}
+
+/* Smaller than the name, but centred where a full-size icon would be: .plotIcon spans -0.125em to
+   0.875em, so a 0.65em icon starts 0.05em above the baseline. */
+.smartListMark .plotIcon {
+  height: 0.65em;
+  vertical-align: 0.05em;
 }
 
 .listKindDescription {
@@ -651,8 +654,8 @@ button.listCoverCard.hasCover:hover::after {
 }
 
 .smartListSort:has(select:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .smartListSortLabels {

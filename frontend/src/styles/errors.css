@@ -151,16 +151,14 @@
   z-index: 6;
   opacity: 1;
   box-shadow: var(--shadow-soft);
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
   transition-delay: 0s, 0s, 0s, var(--motion-control);
 }
 
 .notFoundPosterButton:focus-visible + .notFoundPosterFront {
   --poster-scale: 1.02;
   opacity: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 @media (prefers-reduced-motion: reduce) {

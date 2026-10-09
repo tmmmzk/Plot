@@ -1,6 +1,6 @@
 # 문서
 
-갱신일: 2026-10-08
+갱신일: 2026-10-09
 
 현재 작업과 보류 항목은 [todo.md](todo.md)에서 시작한다. 세부 규칙과 남은 작업의 근거는 아래 문서로 이어진다.
 
@@ -14,15 +14,16 @@
 
 | 문서 | 상태 |
 | --- | --- |
-| [스마트 리스트](plans/smart-lists-plan.md) | 기본 기능·채택한 조건 구현, 홈·공유 공개 범위·추천 템플릿 연결 남음 |
-| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반·주요 기록·캘린더·출연 흐름 구현. 리스트 흐름과 UI 정리 전 모바일·화면 비교 검증 남음 |
-| [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태와 남은 UI·규칙 중복·성능 작업 |
-| [기술 부채 조사](plans/technical-debt-audit.md) | D01–D10의 처리 상태, 검색 시간 예산, 라이브러리 성능 기준선과 후속 측정 범위 |
+| [스마트 리스트](plans/smart-lists-plan.md) | 공유 공개 범위·추천 템플릿 연결과 선택 정리만 남음 |
+| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 기반·주요 기록·캘린더·출연·홈 리스트 섹션 흐름 구현. 리스트 추가·제거·이동과 UI 정리 전 모바일·화면 비교 검증 남음 |
+| [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태, 남은 UI·규칙 중복 작업, 주변 작업 때 정리할 것 |
 
 ## 참고
 
 | 문서 | 내용 |
 | --- | --- |
+| [구조 원칙](reference/structure-principles.md) | 고칠 때의 기준, 지금 유지하는 설계, 정리를 멈출 기준 |
+| [리스트와 스마트 리스트](reference/lists.md) | 조건·결과·정렬·저장 규칙, 조건 편집 화면, 홈 리스트 섹션, 성능 기준 |
 | [공급자 분류와 검색 계약](reference/provider-classification-implementation.md) | 작품 식별, 보관 분류, 공급자별 규칙, 검색 페이지네이션 |
 | [출판 정보 계약](reference/catalog-publication.md) | 작품·선택 판본의 범위, 날짜·수량·언어·ISBN, 추가·갱신·백업·이행 규칙 |
 | [백그라운드 작업](reference/background-tasks.md) | worker 순서·시간 예산, 요약·facet 재계산, 상세 갱신·총량 보호, 일정·알림 재시도 |

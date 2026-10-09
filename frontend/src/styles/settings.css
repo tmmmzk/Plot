@@ -177,7 +177,6 @@
   padding-top: 16px;
 }
 
-
 .passwordChangeForm > .actionButton {
   justify-self: end;
   width: auto;
@@ -250,8 +249,7 @@
 }
 
 .avatarCropSurface:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .avatarCropViewport > .loadingSpinner {
@@ -779,8 +777,7 @@
 }
 
 .authPosterRemove:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .authPosterRemove > span {
@@ -1046,11 +1043,6 @@
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
-}
-
-.authPosterSelectionPile button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .authPosterSelectionCount {

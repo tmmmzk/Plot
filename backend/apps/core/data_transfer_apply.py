@@ -19,6 +19,7 @@ from .data_transfer_validation import (
     _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, backup_tracking_key,
     backup_tracking_values, validate_backup_document,
 )
+from .home_sections import restored_home_sections
 from .models import UserPreferences, get_user_preferences
 
 def _save_original_timestamps(instance, *, created_at=None, updated_at=None) -> None:
@@ -68,8 +69,6 @@ def import_user_data(
     for field in boolean_fields:
         if field in preferences_data:
             preference_updates[field] = _boolean(preferences_data[field], field)
-    if "home_sections" in preferences_data:
-        preference_updates["home_sections"] = validate_home_sections(preferences_data["home_sections"])
     if "search_sources" in preferences_data:
         preference_updates["search_sources"] = validate_search_sources(preferences_data["search_sources"])
     if "avatar_data_url" in preferences_data:
@@ -382,6 +381,13 @@ def import_user_data(
             created_at=_datetime(item.get("created_at"), "리스트 생성 시각"),
             updated_at=_datetime(item.get("updated_at"), "리스트 수정 시각"),
         )
+
+    # List sections name lists by backup ID, so they are read once the lists exist.
+    if "home_sections" in preferences_data:
+        preferences.home_sections = validate_home_sections(
+            restored_home_sections(preferences_data["home_sections"], user)
+        )
+        preferences.save(update_fields=["home_sections", "updated_at"])
 
     return {
         "media_count": len(media_by_ref),

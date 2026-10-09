@@ -30,6 +30,15 @@ export type ReleaseEvent = {
 
 export type TrackingEvent = { id: number; kind: string; record: { id: number } };
 
+export type ListSummary = { id: number; title: string; kind: "manual" | "smart" };
+
+/** A home section as the preferences store it: a built-in shelf or one of the account's lists. */
+export type HomeSection = { key: string; limit: number } | { key: "list"; list_id: number; limit: number };
+
+export const defaultHomeSections: HomeSection[] = [
+  { key: "in_progress", limit: 12 }, { key: "planned", limit: 12 }, { key: "recent", limit: 12 }
+];
+
 /** A record's fields as its save request groups them; omitted ones keep their saved value. */
 type RecordValues = {
   status?: string;
@@ -149,6 +158,43 @@ export class PlotApi {
     const response = await this.request.get(`/api/media/release-events?${new URLSearchParams({ start, end, tz })}`);
     expect(response.ok()).toBe(true);
     return (await response.json() as { events: ReleaseEvent[] }).events;
+  }
+
+  /** Puts the home back to the given sections, list sections included. */
+  async resetHomeSections(sections: HomeSection[]) {
+    const response = await this.request.patch("/api/auth/preferences", {
+      data: { home_sections: sections },
+      headers: { "X-CSRFToken": await csrfToken(this.request) }
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+
+  async lists(): Promise<ListSummary[]> {
+    const response = await this.request.get("/api/media/lists");
+    expect(response.ok()).toBe(true);
+    return await response.json() as ListSummary[];
+  }
+
+  /** Deletes the account's lists with these titles, which an earlier run or retry may have left. */
+  async deleteLists(titles: string[]) {
+    for (const list of await this.lists()) {
+      if (!titles.includes(list.title)) continue;
+      const deleted = await this.request.delete(`/api/media/lists/${list.id}`, {
+        headers: { "X-CSRFToken": await csrfToken(this.request) }
+      });
+      expect(deleted.status(), await deleted.text()).toBe(200);
+    }
+  }
+
+  /** A smart list holding what matches `conditions`, newest change first. */
+  async createSmartList(title: string, conditions: Record<string, unknown>[]): Promise<number> {
+    const headers = { "X-CSRFToken": await csrfToken(this.request) };
+    const created = await this.request.post("/api/media/lists", { data: { title, description: "", kind: "smart" }, headers });
+    expect(created.status(), await created.text()).toBe(200);
+    const { id } = await created.json() as { id: number };
+    const ruled = await this.request.patch(`/api/media/lists/${id}/rules`, { data: { rules: { sort: "recent", conditions } }, headers });
+    expect(ruled.status(), await ruled.text()).toBe(200);
+    return id;
   }
 
   async events(entry: Pick<Entry, "id" | "item">): Promise<TrackingEvent[]> {
