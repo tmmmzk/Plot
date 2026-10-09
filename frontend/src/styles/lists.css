@@ -439,6 +439,19 @@ button.listCoverCard.hasCover:hover::after {
   font-size: 11px;
 }
 
+/* Beside a list's name on the home and in its layout, where smart and plain lists sit together. */
+.smartListMark {
+  margin-left: var(--space-1);
+  color: var(--muted);
+}
+
+/* Smaller than the name, but centred where a full-size icon would be: .plotIcon spans -0.125em to
+   0.875em, so a 0.65em icon starts 0.05em above the baseline. */
+.smartListMark .plotIcon {
+  height: 0.65em;
+  vertical-align: 0.05em;
+}
+
 .listKindDescription {
   margin: -6px 0 0;
 }

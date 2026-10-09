@@ -7,6 +7,7 @@ import { Notice, PosterShelfSkeleton } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
 import { ListPosterCard } from "../lists/ListViews";
+import { SmartListMark } from "../lists/SmartListMark";
 import { type ListItemOpeners, openListItem } from "../lists/openListItem";
 
 /**
@@ -33,12 +34,14 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
 
   const list = listQuery.data;
   const items = list.items.slice(0, section.limit);
+  // A smart list fills itself, so its works come and go as records change.
+  const heading = <h2>{list.title}{list.kind === "smart" && <SmartListMark />}</h2>;
   return (
     <section className="posterShelf">
-      {!items.length && <h2>{list.title}</h2>}
+      {!items.length && heading}
       {!items.length && <Notice>항목이 없습니다</Notice>}
       {!!items.length && (
-        <DragScrollRail className="posterRail" heading={<h2>{list.title}</h2>} itemCount={items.length} label={list.title}>
+        <DragScrollRail className="posterRail" heading={heading} itemCount={items.length} label={list.title}>
           {items.map((item) => (
             <ListPosterCard item={item} key={item.id} onOpen={() => openListItem(item, { onOpenCatalog, onOpenWork })} />
           ))}

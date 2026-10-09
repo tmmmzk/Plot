@@ -17,6 +17,7 @@ import { getHomeSectionLabel, homeSectionOptions } from "../../lib/mediaDefiniti
 import { queryKeys } from "../../lib/queryKeys";
 import type { HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
+import { SmartListMark } from "../lists/SmartListMark";
 import { homeSectionId, isListSection, newHomeSection, sameHomeSections } from "./homeSections";
 
 export type HomeBackgroundUpdate =
@@ -57,13 +58,18 @@ export default function HomeLayoutDialog({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
   const listsQuery = useQuery({ queryKey: queryKeys.lists.all, queryFn: ({ signal }) => listMediaLists(signal) });
-  const listTitles = new Map((listsQuery.data ?? []).map((list) => [list.id, list.title]));
+  const listsById = new Map((listsQuery.data ?? []).map((list) => [list.id, list]));
   const sectionLabel = (section: HomeSectionPreference) => isListSection(section)
-    ? listTitles.get(section.list_id) ?? "리스트"
+    ? listsById.get(section.list_id)?.title ?? "리스트"
     : getHomeSectionLabel(section.key);
   const shownIds = new Set(sections.map(homeSectionId));
   const availableBuiltins = homeSectionOptions.filter((option) => !shownIds.has(option.key));
   const availableLists = (listsQuery.data ?? []).filter((list) => !shownIds.has(`list:${list.id}`));
+  // A select option cannot hold the wand, so smart lists get their own group.
+  const listGroups = [
+    { label: "리스트", lists: availableLists.filter((list) => list.kind !== "smart") },
+    { label: "스마트 리스트", lists: availableLists.filter((list) => list.kind === "smart") }
+  ].filter((group) => group.lists.length);
   const available = [...availableBuiltins.map((option) => option.key), ...availableLists.map((list) => `list:${list.id}`)];
   const [chosenId, setChosenId] = useState("");
   // Once added, a choice leaves the menu, and the next one still offered takes its place.
@@ -180,6 +186,7 @@ export default function HomeLayoutDialog({
                       disabled={busy}
                       label={sectionLabel(section)}
                       section={section}
+                      smart={isListSection(section) && listsById.get(section.list_id)?.kind === "smart"}
                       onLimitChange={(limit) => setSections((current) => current.map((item) => homeSectionId(item) === homeSectionId(section) ? { ...item, limit } : item))}
                       onRemove={() => setSections((current) => current.filter((item) => homeSectionId(item) !== homeSectionId(section)))}
                     />
@@ -191,11 +198,11 @@ export default function HomeLayoutDialog({
               <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={busy || !available.length} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
                 {!available.length && <option>추가할 섹션 없음</option>}
                 {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-                {!!availableLists.length && (
-                  <optgroup label="리스트">
-                    {availableLists.map((list) => <option key={list.id} value={`list:${list.id}`}>{list.title}</option>)}
+                {listGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.lists.map((list) => <option key={list.id} value={`list:${list.id}`}>{list.title}</option>)}
                   </optgroup>
-                )}
+                ))}
               </select></label>
               <ActionButton disabled={busy || !nextId} onClick={() => nextId && setSections((current) => [...current, newHomeSection(nextId)])} type="button"><FontAwesomeIcon icon={faPlus} />추가</ActionButton>
             </div>
@@ -215,13 +222,15 @@ function SortableHomeSection({
   label,
   onLimitChange,
   onRemove,
-  section
+  section,
+  smart
 }: {
   disabled: boolean;
   label: string;
   onLimitChange: (limit: number) => void;
   onRemove: () => void;
   section: HomeSectionPreference;
+  smart: boolean;
 }) {
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: homeSectionId(section), disabled });
   return (
@@ -240,7 +249,7 @@ function SortableHomeSection({
       >
         <FontAwesomeIcon icon={faGripVertical} />
       </IconButton>
-      <strong>{label}</strong>
+      <strong>{label}{smart && <SmartListMark />}</strong>
       <label className="homeLayoutLimit">
         <input
           aria-label={`${label} 표시 개수`}
