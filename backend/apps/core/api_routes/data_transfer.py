@@ -7,7 +7,8 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
-from ..api_common import require_csrf, validate_home_sections
+from ..api_common import require_csrf
+from ..home_sections import validate_home_sections
 from ..api_schemas import DataImportOut
 from ..data_transfer import export_user_data, import_user_data
 from ..profile_images import validate_avatar_data_url
@@ -42,6 +43,6 @@ def import_data(request, file: File[UploadedFile]):
     return import_user_data(
         request.user,
         payload,
-        validate_home_sections=validate_home_sections,
+        validate_home_sections=lambda value: validate_home_sections(value, request.user),
         validate_avatar=validate_avatar_data_url,
     )

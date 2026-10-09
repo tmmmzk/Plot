@@ -1,5 +1,5 @@
 import type { EpisodeWatch, LibraryRecord, TrackingRecord } from "../types/library";
-import type { HomeSectionPreference, UserPreferences } from "../types/preferences";
+import type { BuiltinHomeSection, UserPreferences } from "../types/preferences";
 import { dateTime, formatDate, formatHours } from "./format";
 import { getStatusLabel, mediaTypes, progressUnits } from "./mediaDefinitions";
 import type { ItemSummary, MediaType, ProgressUnit } from "../types/media";
@@ -22,7 +22,7 @@ export function getMediaCounts(library: LibraryRecord[]) {
     return counts;
   }, {});
 }
-export function getHomeSectionItems(library: LibraryRecord[], section: HomeSectionPreference) {
+export function getHomeSectionItems(library: LibraryRecord[], section: BuiltinHomeSection) {
   const byUpdated = (items: LibraryRecord[]) => [...items].sort((a, b) => dateTime(b.updated_at) - dateTime(a.updated_at));
   if (["in_progress", "planned", "completed"].includes(section.key)) return byUpdated(library.filter((item) => item.status === section.key));
   if (section.key === "recent") return byUpdated(library);

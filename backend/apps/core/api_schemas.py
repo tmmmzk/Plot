@@ -1,6 +1,9 @@
-from typing import Any
+from typing import Annotated, Literal
 
 from ninja import Schema
+from pydantic import Field
+
+from .home_sections import HomeSectionKey
 
 
 class UserOut(Schema):
@@ -35,6 +38,20 @@ class PasswordChangeIn(Schema):
     new_password: str
 
 
+class BuiltinHomeSectionSchema(Schema):
+    key: HomeSectionKey
+    limit: int = 12
+
+
+class ListHomeSectionSchema(Schema):
+    key: Literal["list"]
+    list_id: int
+    limit: int = 12
+
+
+HomeSectionSchema = Annotated[BuiltinHomeSectionSchema | ListHomeSectionSchema, Field(discriminator="key")]
+
+
 class PreferencesOut(Schema):
     theme: str
     setup_completed: bool
@@ -53,7 +70,7 @@ class PreferencesOut(Schema):
     show_voice_actor_info: bool
     avatar_data_url: str
     home_background_url: str
-    home_sections: list[dict[str, Any]]
+    home_sections: list[HomeSectionSchema]
 
 
 class PreferencesPatchIn(Schema):
@@ -73,7 +90,7 @@ class PreferencesPatchIn(Schema):
     related_link_behavior: str | None = None
     show_voice_actor_info: bool | None = None
     avatar_data_url: str | None = None
-    home_sections: list[dict[str, Any]] | None = None
+    home_sections: list[HomeSectionSchema] | None = None
 
 
 class DataImportOut(Schema):

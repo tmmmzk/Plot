@@ -20,5 +20,6 @@ export function invalidateListMemberships(client: QueryClient) {
 export function removeMediaList(client: QueryClient, listId: number) {
   client.setQueryData<MediaListSummary[]>(queryKeys.lists.all, (current) => current?.filter((item) => item.id !== listId));
   client.removeQueries({ exact: true, queryKey: queryKeys.lists.detail(listId) });
-  return invalidateListMemberships(client);
+  // The server took the list off the home too.
+  return Promise.all([invalidateListMemberships(client), client.invalidateQueries({ queryKey: queryKeys.preferences })]);
 }

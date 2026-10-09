@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.core.models import get_user_preferences
 from apps.media.credits import set_credits
-from apps.media.models import MediaItem, ReleaseEvent, TrackingEntry
+from apps.media.models import MediaItem, MediaList, MediaListItem, ReleaseEvent, TrackingEntry
 from apps.media.release_dates import date_only_fields
 from apps.media.release_providers.metadata import sync_metadata_release_events
 from apps.providers.credits import provider_credits
@@ -24,7 +24,7 @@ from apps.media.tracking_totals import sync_entry_total
 from apps.providers.models import ProviderConfig
 
 # Accounts the tests sign in as. The password comes from the e2e environment, never from here.
-ACCOUNTS = ("reader@e2e.test", "other@e2e.test")
+ACCOUNTS = ("reader@e2e.test", "other@e2e.test", "empty@e2e.test")
 
 # The works each account tracks, with one record per playthrough in order. Provider fields stay
 # blank: the stack is offline, and a provider ID would make every detail view try (and fail) a
@@ -80,6 +80,14 @@ WORKS = {
     "other@e2e.test": [
         {"media_type": "manga", "title": "안녕 에리", "total": 1, "records": [{"status": "completed", "progress": 1}]},
     ],
+    # Tracks nothing, for screens that must still work with an empty library.
+    "empty@e2e.test": [],
+}
+
+# Manual lists by account, each with the (media type, title) of the works it holds, in order. The works
+# come from WORKS; the empty account's list holds one it does not track.
+LISTS = {
+    "empty@e2e.test": [{"title": "나중에 볼 것", "works": [("movie", "탑건: 매버릭")]}],
 }
 
 
@@ -206,4 +214,14 @@ class Command(BaseCommand):
                 preferences.save(update_fields=["setup_completed"])
                 for work in WORKS[email]:
                     seed_work(user, work)
+            for email, lists in LISTS.items():
+                user = User.objects.get(username=email)
+                for seeded in lists:
+                    # Like the works, a list seeded before is kept, so seeding a kept stack again adds nothing.
+                    media_list, created = MediaList.objects.get_or_create(user=user, title=seeded["title"])
+                    if not created:
+                        continue
+                    for position, (media_type, title) in enumerate(seeded["works"]):
+                        media = MediaItem.objects.get(media_type=media_type, title=title, primary_provider="")
+                        MediaListItem.objects.create(media_list=media_list, media=media, position=position)
         self.stdout.write(self.style.SUCCESS(f"Seeded {len(ACCOUNTS)} accounts for the browser tests"))

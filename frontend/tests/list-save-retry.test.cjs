@@ -181,6 +181,7 @@ test('리스트의 라이브러리 작품은 목록을 받기 전에도 슬러�
     '../../api/lists': new Proxy({}, { get: () => async () => undefined }),
     '../../components/dialog/DialogPresence': { DialogPresence: 'DialogPresence' },
     './ListViews': { ListDetailView: 'ListDetailView', ListIndexView: 'ListIndexView' },
+    './openListItem': loadSource('src/features/lists/openListItem.ts'),
   });
   const opened = [];
   await act(async () => {

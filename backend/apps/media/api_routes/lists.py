@@ -8,6 +8,7 @@ from ninja import File, UploadedFile
 from ninja.errors import HttpError
 from ninja.security import django_auth
 
+from apps.core.home_sections import remove_list_section
 from apps.media.contract import catalog_auth
 from apps.media.artwork_service import _resolved_artwork, user_artwork_map
 from apps.media.library_service import fetch_add_detail, upsert_media_from_add_payload
@@ -487,6 +488,7 @@ def delete_media_list_cover(request, list_id: int):
 def delete_media_list(request, list_id: int):
     media_list = get_object_or_404(MediaList.objects.select_for_update(), id=list_id, user=request.user)
     user_id = media_list.user_id
+    remove_list_section(user_id, list_id)
     media_list.delete()
     transaction.on_commit(lambda: prune_list_cover(user_id, list_id))
     return {"ok": True}

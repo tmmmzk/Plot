@@ -1,7 +1,10 @@
 import type { MediaType } from "./media";
 
 export type HomeSectionKey = "in_progress" | "planned" | "recent" | "completed" | "highly_rated" | "movie" | "tv" | "anime" | "manga" | "game" | "book";
-export type HomeSectionPreference = { key: HomeSectionKey; limit: number };
+export type BuiltinHomeSection = { key: HomeSectionKey; limit: number };
+// One of the user's lists, shown read-only as its own works.
+export type ListHomeSection = { key: "list"; list_id: number; limit: number };
+export type HomeSectionPreference = BuiltinHomeSection | ListHomeSection;
 export type UserPreferences = {
   theme: "system" | "light" | "dark";
   setup_completed: boolean;

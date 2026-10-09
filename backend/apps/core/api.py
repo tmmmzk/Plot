@@ -1,9 +1,7 @@
 """Compatibility facade and composition root for core account API routes."""
 
-from .api_common import (
-    email_is_taken, normalize_email, preferences_payload, require_csrf, user_payload,
-    validate_home_sections,
-)
+from .api_common import email_is_taken, normalize_email, preferences_payload, require_csrf, user_payload
+from .home_sections import validate_home_sections
 from .login_service import (
     clear_failed_logins, client_address, login_attempt_key, login_is_limited,
     record_failed_login, reserve_login_attempt,
