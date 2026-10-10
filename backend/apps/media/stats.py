@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
-from .activity import activity_events, completion_entries, has_own_seasons
+from .activity import activity_events, completion_entries, has_seasons
 from .models import EpisodeWatch, TrackingEntry
 
 
@@ -173,7 +173,7 @@ def _recorded_minutes(user) -> float:
     )
     tv = Q(media__media_type="tv")
     records = TrackingEntry.objects.filter(user=user).filter(
-        (tv & (Q(season_number__isnull=False) | ~has_own_seasons())) | (~tv & Q(season_number__isnull=True))
+        (tv & (Q(season_number__isnull=False) | ~has_seasons())) | (~tv & Q(season_number__isnull=True))
     )
     return records.aggregate(total=Sum(Cast("progress", FloatField()) * per_progress))["total"] or 0.0
 

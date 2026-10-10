@@ -195,26 +195,6 @@ class ActivityCountTests(TestCase):
 
         self.assertEqual((activity["current_streak"], activity["most_active_weekday"]), (0, None))
 
-    def test_a_season_going_back_counts_with_progress_written_as_text(self):
-        # A restored backup may hold progress as text; it is read as the number it holds.
-        series = MediaItem.objects.create(media_type="tv", title="백업에서 돌아온 드라마")
-        season = TrackingEntry.objects.create(user=self.user, media=series, season_number=1, progress=5)
-        back = {
-            self.event(season, "progress_changed", self.at(0, hour), source="patch", **{"from": before, "to": after})
-            for hour, (before, after) in enumerate([("1e1", 9), ("+10", "8"), (" 10 ", 7)], start=9)
-        }
-        self.event(season, "progress_changed", self.at(0, 13), source="patch", **{"from": "+7", "to": " 9 "})
-        self.event(season, "progress_changed", self.at(0, 14), source="patch", **{"from": "많이", "to": 2})
-        # NaN compares with no number, so it is not a step back either way.
-        self.event(season, "progress_changed", self.at(0, 15), source="patch", **{"from": "NaN", "to": 1})
-        self.event(season, "progress_changed", self.at(0, 16), source="patch", **{"from": 5, "to": "nan"})
-
-        records = self.client.get("/api/media/timeline").json()["records"]
-
-        self.assertEqual({record["id"] for record in records}, {f"activity-{event.id}" for event in back})
-
-
-
 class StatsSummaryTests(TestCase):
     """The stats screen counts each work once by its latest record, and scores by the latest record with one."""
 
@@ -294,20 +274,6 @@ class StatsSummaryTests(TestCase):
         library = sorted((row["item"]["classification"]["effective"], row["status"]) for row in rows)
         self.assertEqual(library, [("game", "planned"), ("manga", "completed"), ("movie", "planned")])
         self.assertEqual(sorted((row["category"], row["status"]) for row in summary["status_counts"]), library)
-
-    def test_a_season_of_another_user_does_not_hide_a_series_record(self):
-        # Old or broken data may link someone else's season to this user's series record; it is not this record's season.
-        series = self.work("tv", "남의 시즌이 붙은 드라마", 30)
-        today = timezone.localdate()
-        parent = self.record(series, status="completed", progress=3, finished_on=today)
-        other = get_user_model().objects.create_user(username="season-owner")
-        TrackingEntry.objects.create(user=other, media=series, parent_entry=parent, season_number=1, progress=10)
-
-        summary = self.client.get("/api/media/stats/summary").json()
-        activity = self.client.get("/api/media/stats/activity").json()
-
-        self.assertEqual(summary["recorded_minutes"], 90)
-        self.assertEqual({day["date"]: day["count"] for day in activity["days"] if day["count"]}, {today.isoformat(): 1})
 
     def test_an_empty_library_has_no_average(self):
         summary = self.client.get("/api/media/stats/summary").json()

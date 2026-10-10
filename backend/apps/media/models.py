@@ -470,6 +470,13 @@ class TrackingEntry(models.Model):
                 condition=models.Q(parent_entry__isnull=False),
                 name="unique_tracking_parent_entry",
             ),
+            # What a season's (parent_entry, user, media) points at, so a season keeps its series record's user
+            # and work. Django cannot declare that foreign key; migration 0059 adds it in SQL.
+            models.UniqueConstraint(fields=["id", "user", "media"], name="tracking_entry_owner"),
+            models.CheckConstraint(
+                condition=models.Q(parent_entry__isnull=True) | models.Q(season_number__isnull=False),
+                name="tracking_linked_record_is_season",
+            ),
             models.CheckConstraint(
                 condition=models.Q(playthrough__gte=1),
                 name="tracking_playthrough_gte_1",
@@ -585,6 +592,9 @@ class TrackingEvent(models.Model):
                 name="tracking_event_entry_time",
             )
         ]
+        # The payload is an object whose change values are plain, and a progress change's `from` and `to` are
+        # progress values or null. CHECKs in SQL (`EVENT_PAYLOAD_SHAPE_SQL`, `PROGRESS_CHANGE_VALUES_SQL`,
+        # migration 0059) keep it so, as Django cannot express them.
 
     def __str__(self) -> str:
         return self.kind

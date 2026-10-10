@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -18,11 +19,11 @@ from apps.media.publication import migrate_publication
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
 from apps.media.tracking_state import (
-    MAX_REPEATS,
     normalize_notes,
     normalize_progress,
     normalize_score,
     normalize_total,
+    progress_change_value,
     validate_date_range,
 )
 
@@ -33,6 +34,8 @@ MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
 MAX_MEDIA_LISTS = 10_000
 MAX_MEDIA_LIST_ITEMS = 500
+# The largest value the database's integer columns hold.
+MAX_STORED_INTEGER = 2**31 - 1
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ def _integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
-    if value < minimum:
+    if not minimum <= value <= MAX_STORED_INTEGER:
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return value
 
@@ -175,9 +178,8 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         raise HttpError(400, "기록 상태가 올바르지 않습니다")
     total = _checked("전체 분량", normalize_total, _integer(item.get("total"), "전체 분량", minimum=0, optional=True))
     score = _decimal(item.get("score"), "평점", optional=True)
-    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=1)
-    if repeats > MAX_REPEATS:
-        raise HttpError(400, "반복 횟수 값이 올바르지 않습니다")
+    # Kept only as data: nothing reads it any more, so any count the database holds restores.
+    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=0)
     progress = _decimal(item.get("progress", 0), "진행도")
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         # Same as apply_status_invariants: a completed record has covered its whole total.
@@ -200,6 +202,26 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         "finished_on_unknown": _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태"),
         "notes": _checked("메모", normalize_notes, _string(item.get("notes"), "메모", maximum=1_000_000)),
     }
+
+
+def _plain(value: Any) -> bool:
+    return value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
+
+
+def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
+    """A backup activity event's kind and payload as they can be stored and read.
+
+    A change's values are plain ones, as responses give them; a progress change's are what
+    `progress_change_value` makes of them, as activity queries compare them. Everything else is kept as it is.
+    """
+    event = _mapping(event, "활동 기록")
+    payload = dict(_mapping(event.get("payload", {}), "활동 기록 내용"))
+    kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
+    if kind != "created" and not all(_plain(payload.get(key)) for key in ("from", "to")):
+        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    if kind == "progress_changed":
+        payload.update({key: progress_change_value(payload[key]) for key in ("from", "to") if key in payload})
+    return kind, payload
 
 
 def validate_backup_document(payload: Any) -> BackupDocument:
@@ -270,16 +292,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             _datetime(watch.get("created_at"), "시청 기록 생성 시각")
             _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:
-            event = _mapping(raw_event, "활동 기록")
-            event_payload = _mapping(event.get("payload", {}), "활동 기록 내용")
-            # A change's values are plain ones, as saving a record stores them and responses give them.
-            # Only a record's creation keeps the whole record it started with.
-            if event.get("kind") != "created" and any(
-                value is not None and not isinstance(value, (str, int, float, bool))
-                for value in (event_payload.get("from"), event_payload.get("to"))
-            ):
-                raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
-            _datetime(event.get("occurred_at"), "활동 시각")
+            backup_event(raw_event)
+            _datetime(raw_event.get("occurred_at"), "활동 시각")
 
     for raw_list in media_lists:
         item = _mapping(raw_list, "리스트")

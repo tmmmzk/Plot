@@ -14,6 +14,41 @@ MAX_REPEATS = 10_000
 MAX_NOTES_LENGTH = 20_000
 
 
+def progress_change_value(value):
+    """A progress change's `from` or `to` as stored: a progress value (0 to MAX_PROGRESS) kept as it is, text
+    holding one as its number, and anything else none, as activity queries could not compare it."""
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value if 0 <= value <= MAX_PROGRESS else None
+
+
+def _progress_value_sql(key: str) -> str:
+    number = f"(payload->>'{key}')::numeric BETWEEN 0 AND {MAX_PROGRESS}"
+    return f"CASE coalesce(jsonb_typeof(payload->'{key}'), 'null') WHEN 'number' THEN {number} WHEN 'null' THEN true ELSE false END"
+
+
+# A progress change's `from` and `to` are progress values or null, as the app saves them; activity queries
+# compare them as numbers. The database keeps this as a CHECK (media migration 0059).
+PROGRESS_CHANGE_VALUES_SQL = f"kind <> 'progress_changed' OR (({_progress_value_sql('from')}) AND ({_progress_value_sql('to')}))"
+
+_PLAIN_JSON = "('string', 'number', 'boolean', 'null')"
+# An event's payload is an object, and a change's `from` and `to` are plain values, as responses give them;
+# only a record's creation holds the whole record. A restore holds backups to the same shape, and the
+# database keeps it as a CHECK (media migration 0059).
+EVENT_PAYLOAD_SHAPE_SQL = (
+    "jsonb_typeof(payload) = 'object' AND (kind = 'created' OR ("
+    f"coalesce(jsonb_typeof(payload->'from'), 'null') IN {_PLAIN_JSON} "
+    f"AND coalesce(jsonb_typeof(payload->'to'), 'null') IN {_PLAIN_JSON}))"
+)
+
+
 def first_int(*values) -> int | None:
     for value in values:
         if value in (None, ""):
