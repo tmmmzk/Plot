@@ -67,7 +67,7 @@ def completion_entries(user) -> QuerySet[TrackingEntry]:
     return (
         TrackingEntry.objects.filter(user=user, finished_on__isnull=False)
         .exclude(has_seasons())
-        .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False, watched_at_unknown=False)))
+        .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False)))
     )
 
 
@@ -114,7 +114,6 @@ def _episode_candidates(
     watches = EpisodeWatch.objects.filter(
         entry__user=user,
         watched_at__isnull=False,
-        watched_at_unknown=False,
     ).select_related("entry__media").defer("entry__notes", "entry__media__metadata")
     if start_at is not None:
         watches = watches.filter(watched_at__gte=start_at)

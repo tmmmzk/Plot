@@ -30,7 +30,8 @@ class _Row(Func):
 
 
 def _dated_watches(user):
-    return EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False, watched_at_unknown=False)
+    # A watch with a time is never marked unknown (`episode_watch_date_state_valid`).
+    return EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False)
 
 
 def _within(rows, field: str, start_date: date, end_date: date):
