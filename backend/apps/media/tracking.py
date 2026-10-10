@@ -867,10 +867,11 @@ def _update_library_item(
     previous_status = entry.status
     if "status" in payload_data:
         entry.status = validate_status(payload_data["status"])
-    if "progress" in payload_data:
-        entry.progress = normalize_progress(payload_data["progress"], entry.total)
+    # The total first: progress sent with it is held to the new total, not the one it replaces.
     if "total" in payload_data:
         entry.total = normalize_total(payload_data["total"])
+    if "progress" in payload_data:
+        entry.progress = normalize_progress(payload_data["progress"], entry.total)
     if "score" in payload_data:
         entry.score = normalize_score(payload_data["score"])
     if "started_on" in payload_data:

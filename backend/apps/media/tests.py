@@ -252,6 +252,12 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.record(response)["progress"]["value"], 10)
 
+        # Progress sent with a larger total is held to that total, not the one it replaces.
+        response = self.patch_entry({"progress": {"total": 20, "value": 15}})
+        self.assertEqual(response.status_code, 200)
+        progress = self.record(response)["progress"]
+        self.assertEqual((progress["value"], progress["total"]), (15, 20))
+
         response = self.patch_entry({"status": "completed", "progress": {"total": 24, "value": 5}})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.record(response)["progress"]["value"], 24)
