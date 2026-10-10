@@ -25,6 +25,17 @@ def first_int(*values) -> int | None:
     return None
 
 
+def progress_number(value) -> float | None:
+    """A progress change's value as a finite number. Text holding a number counts; anything else, NaN included, is none."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def validate_status(status: str) -> str:
     allowed = {choice for choice, _ in TrackingEntry.Status.choices}
     if status not in allowed:

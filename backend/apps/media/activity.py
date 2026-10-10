@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any
 
-from django.db.models import BooleanField, Case, Exists, F, FloatField, Func, OuterRef, Q, QuerySet, TextField, Value, When
+from django.db.models import Case, Exists, F, FloatField, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce, NullIf
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 
 from .image_sources import custom_artwork_image_url, media_image_url
@@ -56,11 +56,9 @@ class ActivityCandidate:
         return self.entry.id
 
 
-def has_own_seasons() -> Exists:
-    """Whether a series record has seasons: linked ones of the same user and work, as `representative_seasons` reads them."""
-    return Exists(TrackingEntry.objects.filter(
-        parent_entry_id=OuterRef("pk"), season_number__isnull=False, user_id=OuterRef("user_id"), media_id=OuterRef("media_id"),
-    ))
+def has_seasons() -> Exists:
+    """Whether a series record has seasons."""
+    return Exists(TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk")))
 
 
 def completion_entries(user) -> QuerySet[TrackingEntry]:
@@ -68,19 +66,14 @@ def completion_entries(user) -> QuerySet[TrackingEntry]:
     show the viewing themselves."""
     return (
         TrackingEntry.objects.filter(user=user, finished_on__isnull=False, finished_on_unknown=False)
-        .exclude(has_own_seasons())
+        .exclude(has_seasons())
         .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False, watched_at_unknown=False)))
     )
 
 
-def _payload_number(key: str):
-    """A payload value as a number, from a JSON number or a string PostgreSQL reads as one; otherwise null.
-
-    NaN is null too: PostgreSQL ranks it above every number, where it compares with none.
-    """
-    value = KT(f"payload__{key}")
-    readable = Func(value, Value("float8"), function="pg_input_is_valid", output_field=BooleanField())
-    return Case(When(readable, then=NullIf(Cast(value, FloatField()), Value(float("nan")))))
+def _progress_value(key: str):
+    # A progress change holds numbers or null, as a database CHECK keeps it; other changes hold text and are not cast.
+    return Case(When(kind="progress_changed", then=Cast(KT(f"payload__{key}"), FloatField())))
 
 
 def activity_events(user) -> QuerySet[TrackingEvent]:
@@ -93,8 +86,8 @@ def activity_events(user) -> QuerySet[TrackingEvent]:
     events = TrackingEvent.objects.filter(entry__user=user).annotate(
         # An event without a source is the user's; the default keeps it through the exclusions below.
         activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()),
-        progress_from=_payload_number("from"),
-        progress_to=_payload_number("to"),
+        progress_from=_progress_value("from"),
+        progress_to=_progress_value("to"),
     )
     going_back = Q(kind="progress_changed", progress_to__lt=F("progress_from"))
     tv_season = Q(entry__media__media_type="tv", entry__season_number__isnull=False)

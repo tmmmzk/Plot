@@ -12,6 +12,7 @@ from apps.media.models import (
     TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
+from apps.media.tracking_state import progress_number
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
@@ -248,11 +249,11 @@ def import_user_data(
             event_payload = event.get("payload", {})
             if not isinstance(event_payload, dict):
                 raise HttpError(400, "활동 기록 내용이 올바르지 않습니다")
-            tracking_event = TrackingEvent.objects.create(
-                entry=entry,
-                kind=_string(event.get("kind"), "활동 종류", maximum=80, required=True),
-                payload=event_payload,
-            )
+            kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
+            if kind == "progress_changed":
+                # Progress changes are compared as numbers, so they are stored as the numbers they hold.
+                event_payload = {**event_payload, **{key: progress_number(event_payload[key]) for key in ("from", "to") if key in event_payload}}
+            tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
             occurred_at = _datetime(event.get("occurred_at"), "활동 시각")
             if occurred_at is not None:
                 TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)

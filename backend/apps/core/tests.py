@@ -497,6 +497,23 @@ class UserSettingsApiTests(TestCase):
             with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
                 validate_backup_document(self.backup_with_tracking(events=[{"kind": "score_changed", "payload": {"from": 7, "to": value}}]))
 
+    def test_restored_progress_changes_hold_the_numbers_they_mean(self):
+        # Progress changes are compared as numbers, so a hand-edited backup's text becomes the number it holds or none.
+        events = [
+            {"kind": "progress_changed", "payload": {"from": "1e1", "to": " 12 ", "source": "patch"}},
+            {"kind": "progress_changed", "payload": {"from": "NaN", "to": "많이", "source": "patch"}},
+            {"kind": "progress_changed", "payload": {"from": True, "to": 3}},
+            # The kind is read as stored, without the spaces around it.
+            {"kind": " progress_changed ", "payload": {"from": "+5", "to": "많이"}},
+            {"kind": "status_changed", "payload": {"from": "planned", "to": "completed"}},
+        ]
+        self.import_backup(self.user, self.backup_with_tracking(events=events))
+        self.assertEqual(
+            list(TrackingEvent.objects.filter(entry__user=self.user).order_by("id").values_list("payload", flat=True)),
+            [{"from": 10.0, "to": 12.0, "source": "patch"}, {"from": None, "to": None, "source": "patch"},
+             {"from": None, "to": 3.0}, {"from": 5.0, "to": None}, {"from": "planned", "to": "completed"}],
+        )
+
     def test_restored_tmdb_titles_are_stored_clean(self):
         document = {
             "format": "plot-data-export", "version": 2, "preferences": {},
