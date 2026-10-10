@@ -854,7 +854,7 @@ def _update_library_item(
         attached_season = (
             TrackingEntry.objects.select_for_update()
             .select_related("media")
-            .filter(parent_entry=requested_entry, season_number__isnull=False)
+            .filter(parent_entry=requested_entry)
             .first()
         )
         if attached_season is not None:

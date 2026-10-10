@@ -60,19 +60,16 @@ def representative_seasons(entries: list[TrackingEntry]) -> dict[int, dict]:
         return {}
     return {
         season["parent_entry_id"]: season
-        for season in TrackingEntry.objects.filter(
-            parent_entry_id__in=parents,
-            season_number__isnull=False,
-        ).values("id", "parent_entry_id", "season_number", "playthrough")
+        for season in TrackingEntry.objects.filter(parent_entry_id__in=parents).values("id", "parent_entry_id", "season_number", "playthrough")
     }
 
 
 def season_scope_map(entries: list[TrackingEntry]) -> dict[int, dict]:
-    """Use an already complete collection of a user's records without querying again."""
-    parents = {entry.id for entry in entries if entry.season_number is None}
+    """Use an already complete collection of a user's records without querying again. Only a season is linked
+    to a series record (`tracking_linked_record_is_season`)."""
     return {
         entry.parent_entry_id: {"id": entry.id, "season_number": entry.season_number, "playthrough": entry.playthrough}
-        for entry in entries if entry.season_number is not None and entry.parent_entry_id in parents
+        for entry in entries if entry.parent_entry_id is not None
     }
 
 
