@@ -1,11 +1,22 @@
 from django.db import migrations, models
 
-from apps.media.tracking_state import EVENT_PAYLOAD_SHAPE_SQL, PROGRESS_CHANGE_VALUES_SQL
-
 # A season's (parent_entry, user, media) must name a series record of the same user and work, checked at
 # commit as Django's own foreign keys are, because a restore creates seasons before linking them. A linked
 # record must be a season. An event payload is an object whose change values are plain, and a progress
-# change's `from` and `to` are progress values or null.
+# change's `from` and `to` are progress values or null. The SQL is written out as it stood then; later rule
+# changes come in their own migrations.
+PROGRESS_CHANGE_VALUES_SQL = (
+    "kind <> 'progress_changed' OR ("
+    "(CASE coalesce(jsonb_typeof(payload->'from'), 'null') WHEN 'number' THEN (payload->>'from')::numeric BETWEEN 0 AND 10000000 "
+    "WHEN 'null' THEN true ELSE false END) AND "
+    "(CASE coalesce(jsonb_typeof(payload->'to'), 'null') WHEN 'number' THEN (payload->>'to')::numeric BETWEEN 0 AND 10000000 "
+    "WHEN 'null' THEN true ELSE false END))"
+)
+EVENT_PAYLOAD_SHAPE_SQL = (
+    "jsonb_typeof(payload) = 'object' AND (kind = 'created' OR ("
+    "coalesce(jsonb_typeof(payload->'from'), 'null') IN ('string', 'number', 'boolean', 'null') "
+    "AND coalesce(jsonb_typeof(payload->'to'), 'null') IN ('string', 'number', 'boolean', 'null')))"
+)
 
 
 class Migration(migrations.Migration):

@@ -65,7 +65,7 @@ def completion_entries(user) -> QuerySet[TrackingEntry]:
     """Records whose finishing day stands for their completion: a known date, and no seasons or dated watches that
     show the viewing themselves."""
     return (
-        TrackingEntry.objects.filter(user=user, finished_on__isnull=False, finished_on_unknown=False)
+        TrackingEntry.objects.filter(user=user, finished_on__isnull=False)
         .exclude(has_seasons())
         .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False, watched_at_unknown=False)))
     )

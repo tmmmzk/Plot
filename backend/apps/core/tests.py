@@ -2,7 +2,7 @@ import base64
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone as datetime_timezone
+from datetime import date, datetime, timedelta, timezone as datetime_timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -594,6 +594,15 @@ class UserSettingsApiTests(TestCase):
         self.import_backup(self.user, self.backup_with_tracking(progress=1e27))
         restored.refresh_from_db()
         self.assertEqual(restored.progress, Decimal(10_000_000))
+
+        # A date marked unknown holds no date, as when saving in the app; its order is not checked either.
+        self.import_backup(self.user, self.backup_with_tracking(
+            started_on="2026-09-28", started_on_unknown=True, finished_on="2026-09-01", finished_on_unknown=False,
+        ))
+        restored.refresh_from_db()
+        self.assertEqual(
+            (restored.started_on, restored.started_on_unknown, restored.finished_on), (None, True, date(2026, 9, 1)),
+        )
 
     def test_tv_specials_created_in_the_app_survive_a_backup_round_trip(self):
         media = MediaItem.objects.create(
