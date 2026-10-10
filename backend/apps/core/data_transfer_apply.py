@@ -12,13 +12,12 @@ from apps.media.models import (
     TrackingEntry, TrackingEvent, next_media_slug,
 )
 from apps.media.smart_lists import set_list_kind
-from apps.media.tracking_state import progress_number
 from apps.providers.search_sources import validate_search_sources
 
 from .data_transfer_validation import (
     MAX_CHILD_RECORDS, MAX_MEDIA_LIST_ITEMS, _boolean, _datetime,
     _integer, _list, _list_kind_and_rules, _mapping, _string, _uuid, backup_tracking_key,
-    backup_tracking_values, validate_backup_document,
+    backup_event, backup_tracking_values, validate_backup_document,
 )
 from .home_sections import restored_home_sections
 from .models import UserPreferences, get_user_preferences
@@ -245,16 +244,9 @@ def import_user_data(
             )
             watch_count += 1
         for raw_event in events:
-            event = _mapping(raw_event, "활동 기록")
-            event_payload = event.get("payload", {})
-            if not isinstance(event_payload, dict):
-                raise HttpError(400, "활동 기록 내용이 올바르지 않습니다")
-            kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
-            if kind == "progress_changed":
-                # Progress changes are compared as numbers, so they are stored as the numbers they hold.
-                event_payload = {**event_payload, **{key: progress_number(event_payload[key]) for key in ("from", "to") if key in event_payload}}
+            kind, event_payload = backup_event(raw_event)
             tracking_event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=event_payload)
-            occurred_at = _datetime(event.get("occurred_at"), "활동 시각")
+            occurred_at = _datetime(raw_event.get("occurred_at"), "활동 시각")
             if occurred_at is not None:
                 TrackingEvent.objects.filter(pk=tracking_event.pk).update(occurred_at=occurred_at)
             event_count += 1

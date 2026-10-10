@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -17,7 +18,10 @@ from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
+from apps.media.tracking import ACTIVITY_KIND_BY_FIELD
 from apps.media.tracking_state import (
+    MAX_NOTES_LENGTH,
+    MAX_PROGRESS,
     MAX_REPEATS,
     normalize_notes,
     normalize_progress,
@@ -202,6 +206,78 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _event_number(minimum: int, maximum: int, *, whole: bool = False):
+    def check(value: Any) -> bool:
+        number = isinstance(value, int) or (isinstance(value, float) and not whole and math.isfinite(value))
+        return number and not isinstance(value, bool) and minimum <= value <= maximum
+    return check
+
+
+def _event_date(value: Any) -> bool:
+    return isinstance(value, str) and parse_date(value) is not None
+
+
+# The values a record field takes in activity events, as the app saves them; None stands for no value.
+EVENT_VALUE_RULES = {
+    "status": lambda value: value in TrackingEntry.Status.values,
+    "progress": _event_number(0, MAX_PROGRESS),
+    "total": _event_number(0, MAX_PROGRESS, whole=True),
+    "score": _event_number(0, 10),
+    "repeats": _event_number(1, MAX_REPEATS, whole=True),
+    "playthrough": _event_number(1, 2**31 - 1, whole=True),
+    "started_on": _event_date,
+    "finished_on": _event_date,
+    "started_on_unknown": lambda value: isinstance(value, bool),
+    "finished_on_unknown": lambda value: isinstance(value, bool),
+    "notes": lambda value: isinstance(value, str) and len(value) <= MAX_NOTES_LENGTH,
+}
+FIELD_BY_ACTIVITY_KIND = {kind: field for field, kind in ACTIVITY_KIND_BY_FIELD.items()}
+
+
+def _event_value(field: str, value: Any) -> Any:
+    if value is not None and not EVENT_VALUE_RULES[field](value):
+        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    return value
+
+
+def _plain(value: Any) -> Any:
+    plain = value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
+    if not plain:
+        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    return value
+
+
+def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
+    """A backup activity event's kind and payload, held to the shape the app saves.
+
+    The values the app reads must be what it saves: a field's change holds that field's values before and
+    after, and a record's creation holds the record it started with. Other keys are kept as plain values.
+    """
+    event = _mapping(event, "활동 기록")
+    raw = _mapping(event.get("payload", {}), "활동 기록 내용")
+    payload = {key: _plain(value) for key, value in raw.items() if key not in {"from", "to"}}
+    kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
+    if kind == "created":
+        if raw.get("from") is not None:
+            raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+        if "from" in raw:
+            payload["from"] = None
+        if "to" in raw:
+            record = None if raw["to"] is None else _mapping(raw["to"], "활동 기록 내용")
+            payload["to"] = record and {key: _event_value(key, value) if key in EVENT_VALUE_RULES else _plain(value) for key, value in record.items()}
+        return kind, payload
+    field = FIELD_BY_ACTIVITY_KIND.get(kind)
+    if field is None or payload.get("field", field) != field:
+        raise HttpError(400, "활동 기록 종류가 올바르지 않습니다")
+    for key in ("from", "to"):
+        if key in raw:
+            payload[key] = _event_value(field, raw[key])
+    for key in ("requested_delta", "applied_delta"):
+        if key in payload and not _event_number(-MAX_PROGRESS, MAX_PROGRESS)(payload[key]):
+            raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    return kind, payload
+
+
 def validate_backup_document(payload: Any) -> BackupDocument:
     """Validate file shape and cross-record references before any database write."""
     root = _mapping(payload, "백업 파일")
@@ -270,16 +346,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             _datetime(watch.get("created_at"), "시청 기록 생성 시각")
             _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:
-            event = _mapping(raw_event, "활동 기록")
-            event_payload = _mapping(event.get("payload", {}), "활동 기록 내용")
-            # A change's values are plain ones, as saving a record stores them and responses give them.
-            # Only a record's creation keeps the whole record it started with.
-            if event.get("kind") != "created" and any(
-                value is not None and not isinstance(value, (str, int, float, bool))
-                for value in (event_payload.get("from"), event_payload.get("to"))
-            ):
-                raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
-            _datetime(event.get("occurred_at"), "활동 시각")
+            backup_event(raw_event)
+            _datetime(raw_event.get("occurred_at"), "활동 시각")
 
     for raw_list in media_lists:
         item = _mapping(raw_list, "리스트")

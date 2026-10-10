@@ -592,8 +592,8 @@ class TrackingEvent(models.Model):
                 name="tracking_event_entry_time",
             )
         ]
-        # A progress change holds numbers or null in `from` and `to`, so activity queries can compare them; a
-        # CHECK in SQL (migration 0059) keeps it so, as Django cannot express the JSON value types.
+        # A progress change's `from` and `to` are progress values or null, so activity queries can compare them;
+        # a CHECK in SQL (`PROGRESS_CHANGE_VALUES_SQL`, migration 0059) keeps it so, as Django cannot express it.
 
     def __str__(self) -> str:
         return self.kind

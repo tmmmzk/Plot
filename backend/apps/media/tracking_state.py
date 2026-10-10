@@ -14,6 +14,16 @@ MAX_REPEATS = 10_000
 MAX_NOTES_LENGTH = 20_000
 
 
+def _progress_value_sql(key: str) -> str:
+    number = f"(payload->>'{key}')::numeric BETWEEN 0 AND {MAX_PROGRESS}"
+    return f"CASE coalesce(jsonb_typeof(payload->'{key}'), 'null') WHEN 'number' THEN {number} WHEN 'null' THEN true ELSE false END"
+
+
+# A progress change's `from` and `to` are progress values or null, as the app saves them; activity queries
+# compare them as numbers. The database keeps this as a CHECK (media migration 0059).
+PROGRESS_CHANGE_VALUES_SQL = f"kind <> 'progress_changed' OR (({_progress_value_sql('from')}) AND ({_progress_value_sql('to')}))"
+
+
 def first_int(*values) -> int | None:
     for value in values:
         if value in (None, ""):
@@ -23,17 +33,6 @@ def first_int(*values) -> int | None:
         except (TypeError, ValueError):
             continue
     return None
-
-
-def progress_number(value) -> float | None:
-    """A progress change's value as a finite number. Text holding a number counts; anything else, NaN included, is none."""
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
 
 
 def validate_status(status: str) -> str:

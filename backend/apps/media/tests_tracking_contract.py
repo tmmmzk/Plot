@@ -168,7 +168,7 @@ class TrackingContractTests(TestCase):
         entry = TrackingEntry.objects.create(user=self.user, media=media)
         for payload in ({"from": 1, "to": 2.5}, {"from": None, "to": 3}, {"field": "progress"}):
             TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload=payload)
-        for payload in ({"from": "1", "to": 2}, {"from": 1, "to": True}):
+        for payload in ({"from": "1", "to": 2}, {"from": 1, "to": True}, {"from": -1, "to": 2}, {"from": 1, "to": 10**309}):
             with self.subTest(payload=payload), self.assertRaises(IntegrityError), transaction.atomic():
                 TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload=payload)
         # Other changes keep their own values.
@@ -244,6 +244,10 @@ class StorageRulesMigrationTests(TransactionTestCase):
         stranger = OldEntry.objects.create(user_id=other.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=2), season_number=1)
         unnumbered = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=3), playthrough=4)
         text = OldEvent.objects.create(entry=own, kind="progress_changed", payload={"from": "+10", "to": "NaN", "source": "patch"})
+        # Beyond what a float can hold, written as JSON the way an older restore stored it.
+        huge = OldEvent.objects.create(entry=own, kind="progress_changed", payload={})
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE media_trackingevent SET payload = '{\"from\": 1e400, \"to\": 3}'::jsonb WHERE id = %s", [huge.pk])
         status = OldEvent.objects.create(entry=own, kind="status_changed", payload={"from": "planned", "to": "completed"})
         try:
             executor = MigrationExecutor(connection)
@@ -256,6 +260,7 @@ class StorageRulesMigrationTests(TransactionTestCase):
                 [Entry.objects.get(pk=entry.pk).parent_entry_id for entry in (own, stranger, unnumbered)], [parent.pk, None, None],
             )
             self.assertEqual(Event.objects.get(pk=text.pk).payload, {"from": 10.0, "to": None, "source": "patch"})
+            self.assertEqual(Event.objects.get(pk=huge.pk).payload, {"from": None, "to": 3})
             self.assertEqual(Event.objects.get(pk=status.pk).payload, {"from": "planned", "to": "completed"})
             with self.assertRaises(IntegrityError), transaction.atomic():
                 Entry.objects.filter(pk=stranger.pk).update(parent_entry_id=parent.pk)

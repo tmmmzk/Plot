@@ -1,14 +1,10 @@
 from django.db import migrations, models
 
+from apps.media.tracking_state import PROGRESS_CHANGE_VALUES_SQL
+
 # A season's (parent_entry, user, media) must name a series record of the same user and work, checked at
 # commit as Django's own foreign keys are, because a restore creates seasons before linking them. A linked
-# record must be a season. A progress change's `from` and `to` must be numbers or null.
-
-PROGRESS_VALUE_TYPES = (
-    "kind <> 'progress_changed' OR ("
-    "coalesce(jsonb_typeof(payload->'from'), 'null') IN ('number', 'null') "
-    "AND coalesce(jsonb_typeof(payload->'to'), 'null') IN ('number', 'null'))"
-)
+# record must be a season. A progress change's `from` and `to` must be progress values or null.
 
 
 class Migration(migrations.Migration):
@@ -35,7 +31,7 @@ class Migration(migrations.Migration):
             "ALTER TABLE media_trackingentry DROP CONSTRAINT tracking_season_parent_owner",
         ),
         migrations.RunSQL(
-            f"ALTER TABLE media_trackingevent ADD CONSTRAINT tracking_progress_values_are_numbers CHECK ({PROGRESS_VALUE_TYPES})",
+            f"ALTER TABLE media_trackingevent ADD CONSTRAINT tracking_progress_values_are_numbers CHECK ({PROGRESS_CHANGE_VALUES_SQL})",
             "ALTER TABLE media_trackingevent DROP CONSTRAINT tracking_progress_values_are_numbers",
         ),
     ]

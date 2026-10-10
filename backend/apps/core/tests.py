@@ -497,22 +497,39 @@ class UserSettingsApiTests(TestCase):
             with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
                 validate_backup_document(self.backup_with_tracking(events=[{"kind": "score_changed", "payload": {"from": 7, "to": value}}]))
 
-    def test_restored_progress_changes_hold_the_numbers_they_mean(self):
-        # Progress changes are compared as numbers, so a hand-edited backup's text becomes the number it holds or none.
+    def test_restored_activity_events_keep_the_shape_the_app_saves(self):
         events = [
-            {"kind": "progress_changed", "payload": {"from": "1e1", "to": " 12 ", "source": "patch"}},
-            {"kind": "progress_changed", "payload": {"from": "NaN", "to": "많이", "source": "patch"}},
-            {"kind": "progress_changed", "payload": {"from": True, "to": 3}},
-            # The kind is read as stored, without the spaces around it.
-            {"kind": " progress_changed ", "payload": {"from": "+5", "to": "많이"}},
-            {"kind": "status_changed", "payload": {"from": "planned", "to": "completed"}},
+            {"kind": "created", "payload": {"field": "tracking", "from": None, "source": "create",
+                                            "to": {"status": "planned", "progress": 0.0, "score": None, "playthrough": 1, "cover": "x"}}},
+            {"kind": "progress_changed", "payload": {"field": "progress", "from": 3.0, "to": 4.0, "source": "progress_adjustment",
+                                                     "requested_delta": 1, "applied_delta": 1, "note": "dropped"}},
+            {"kind": "status_changed", "payload": {"from": "planned", "to": "completed", "source": "patch"}},
+            {"kind": "started_on_changed", "payload": {"field": "started_on", "from": None, "to": "2026-10-01", "source": "patch"}},
         ]
         self.import_backup(self.user, self.backup_with_tracking(events=events))
+        # Events the app could have saved come back as they were, other plain keys included.
         self.assertEqual(
-            list(TrackingEvent.objects.filter(entry__user=self.user).order_by("id").values_list("payload", flat=True)),
-            [{"from": 10.0, "to": 12.0, "source": "patch"}, {"from": None, "to": None, "source": "patch"},
-             {"from": None, "to": 3.0}, {"from": 5.0, "to": None}, {"from": "planned", "to": "completed"}],
+            list(TrackingEvent.objects.filter(entry__user=self.user).order_by("id").values_list("kind", "payload")),
+            [(event["kind"], event["payload"]) for event in events],
         )
+
+    def test_backup_activity_events_outside_the_apps_shape_are_refused(self):
+        changed = lambda kind, before, after: {"kind": kind, "payload": {"from": before, "to": after}}
+        for event, message in [
+            (changed("progress_changed", "10", 12), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("progress_changed", 1, 10**309), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("progress_changed", -1, 2), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("score_changed", 7, 11), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("status_changed", "planned", "watching"), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("finished_on_changed", None, "어제"), "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("started_on_unknown_changed", False, "yes"), "활동 기록의 변경 값이 올바르지 않습니다"),
+            ({"kind": "created", "payload": {"from": None, "to": {"progress": "많이"}}}, "활동 기록의 변경 값이 올바르지 않습니다"),
+            ({"kind": "status_changed", "payload": {"from": "planned", "to": "completed", "extra": {"nested": 1}}}, "활동 기록의 변경 값이 올바르지 않습니다"),
+            (changed("rating_changed", 1, 2), "활동 기록 종류가 올바르지 않습니다"),
+            ({"kind": "status_changed", "payload": {"field": "score", "from": "planned", "to": "completed"}}, "활동 기록 종류가 올바르지 않습니다"),
+        ]:
+            with self.subTest(event=event), self.assertRaisesMessage(HttpError, message):
+                validate_backup_document(self.backup_with_tracking(events=[event]))
 
     def test_restored_tmdb_titles_are_stored_clean(self):
         document = {
