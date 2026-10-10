@@ -169,8 +169,9 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     """Tracking fields of a backup record, held to the rules the app applies when saving.
 
     Values the app rejects (score range, date order, total, notes length) are rejected; values it
-    quietly adjusts (completed progress, progress beyond the total, score precision) are adjusted the
-    same way. Automatic dates and activity events are not applied, so a restore keeps the recorded
+    quietly adjusts (completed progress, progress beyond the total, score precision, a date marked
+    unknown) are adjusted the same way. Both hold a record to the database's CHECKs on TrackingEntry.
+    Automatic dates and activity events are not applied, so a restore keeps the recorded
     history as it was.
     """
     status = _string(item.get("status"), "상태", maximum=20, required=True)
@@ -184,8 +185,11 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         # Same as apply_status_invariants: a completed record has covered its whole total.
         progress = Decimal(total)
-    started_on = _date(item.get("started_on"), "시작 날짜")
-    finished_on = _date(item.get("finished_on"), "종료 날짜")
+    started_on_unknown = _boolean(item.get("started_on_unknown", False), "시작 날짜 상태")
+    finished_on_unknown = _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태")
+    # Same as saving a record: a date marked unknown holds no date.
+    started_on = None if started_on_unknown else _date(item.get("started_on"), "시작 날짜")
+    finished_on = None if finished_on_unknown else _date(item.get("finished_on"), "종료 날짜")
     _checked("시작 날짜와 종료 날짜", validate_date_range, started_on, finished_on)
     return {
         "status": status,
@@ -198,8 +202,8 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         "repeats": repeats,
         "started_on": started_on,
         "finished_on": finished_on,
-        "started_on_unknown": _boolean(item.get("started_on_unknown", False), "시작 날짜 상태"),
-        "finished_on_unknown": _boolean(item.get("finished_on_unknown", False), "종료 날짜 상태"),
+        "started_on_unknown": started_on_unknown,
+        "finished_on_unknown": finished_on_unknown,
         "notes": _checked("메모", normalize_notes, _string(item.get("notes"), "메모", maximum=1_000_000)),
     }
 

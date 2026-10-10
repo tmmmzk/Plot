@@ -776,7 +776,7 @@ class MediaApiTests(TestCase):
             primary_provider="tmdb",
             primary_provider_id="next-season-tv",
         )
-        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=16)
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=8)
         season_one = TrackingEntry.objects.create(
             user=self.user,
             media=tv,

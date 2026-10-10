@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.db.models import Case, CharField, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Value, When
-from django.db.models.functions import Coalesce, Least, NullIf
+from django.db.models.functions import Coalesce, NullIf
 from django.utils import timezone
 
 from .media_summary import MAX_COUNT
@@ -299,7 +299,7 @@ def matching_entries(user, rules: dict[str, Any]):
     if "progress" in fields:
         # Same as the library's progress sort: without a total, completed counts as done.
         entries = entries.annotate(progress_percent=Case(
-            When(total__gt=0, then=Least(F("progress") * 100 / F("total"), Value(Decimal(100)))),
+            When(total__gt=0, then=F("progress") * 100 / F("total")),
             When(status=TrackingEntry.Status.COMPLETED, then=Value(Decimal(100))),
             default=Value(Decimal(0)),
             output_field=DecimalField(),

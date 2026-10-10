@@ -7,11 +7,9 @@ from decimal import Decimal
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from .models import TrackingEntry
+from .models import MAX_NOTES_LENGTH, MAX_PROGRESS, TrackingEntry
 
-MAX_PROGRESS = 10_000_000
 MAX_REPEATS = 10_000
-MAX_NOTES_LENGTH = 20_000
 
 
 def progress_change_value(value):

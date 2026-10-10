@@ -2,6 +2,8 @@ import uuid
 
 from django.conf import settings
 from django.db import models, transaction
+from django.db.models.functions import Length
+from django.db.models.lookups import LessThanOrEqual
 from django.utils.text import slugify
 
 from apps.media.details import details_current, migrate_details
@@ -413,13 +415,23 @@ class CalendarSubscription(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+# How far a record's progress and total go, and how long its notes are. The app holds input to these and the
+# database keeps them as CHECKs on TrackingEntry.
+MAX_PROGRESS = 10_000_000
+MAX_NOTES_LENGTH = 20_000
+
+
+class TrackingStatus(models.TextChoices):
+    PLANNED = "planned", "Planned"
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    PAUSED = "paused", "Paused"
+    DROPPED = "dropped", "Dropped"
+
+
 class TrackingEntry(models.Model):
-    class Status(models.TextChoices):
-        PLANNED = "planned", "Planned"
-        IN_PROGRESS = "in_progress", "In progress"
-        COMPLETED = "completed", "Completed"
-        PAUSED = "paused", "Paused"
-        DROPPED = "dropped", "Dropped"
+    # Outside the class so Meta's constraints can name it.
+    Status = TrackingStatus
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="tracking_entries", on_delete=models.CASCADE)
     media = models.ForeignKey(MediaItem, related_name="tracking_entries", on_delete=models.CASCADE)
@@ -447,6 +459,13 @@ class TrackingEntry(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # A series record's own id, and null on a season: what a season's parent_entry points at, so a season is
+    # linked only to a series record.
+    series_key = models.GeneratedField(
+        expression=models.Case(models.When(season_number__isnull=True, then=models.F("id"))),
+        output_field=models.BigIntegerField(),
+        db_persist=True,
+    )
 
     class Meta:
         indexes = [
@@ -470,9 +489,9 @@ class TrackingEntry(models.Model):
                 condition=models.Q(parent_entry__isnull=False),
                 name="unique_tracking_parent_entry",
             ),
-            # What a season's (parent_entry, user, media) points at, so a season keeps its series record's user
-            # and work. Django cannot declare that foreign key; migration 0059 adds it in SQL.
-            models.UniqueConstraint(fields=["id", "user", "media"], name="tracking_entry_owner"),
+            # What a season's (parent_entry, user, media) points at, so a season belongs to a series record of
+            # its own user and work. Django cannot declare that foreign key; migration 0061 adds it in SQL.
+            models.UniqueConstraint(fields=["series_key", "user", "media"], name="tracking_series_owner"),
             models.CheckConstraint(
                 condition=models.Q(parent_entry__isnull=True) | models.Q(season_number__isnull=False),
                 name="tracking_linked_record_is_season",
@@ -480,6 +499,45 @@ class TrackingEntry(models.Model):
             models.CheckConstraint(
                 condition=models.Q(playthrough__gte=1),
                 name="tracking_playthrough_gte_1",
+            ),
+            # The values the app saves (tracking_state), kept by the database too so a backup of any stored
+            # record restores.
+            models.CheckConstraint(condition=models.Q(status__in=TrackingStatus.values), name="tracking_status_valid"),
+            models.CheckConstraint(
+                condition=models.Q(library_category__in=["", *MediaItem.MediaType.values]),
+                name="tracking_library_category_valid",
+            ),
+            models.CheckConstraint(condition=models.Q(score__gte=0, score__lte=10), name="tracking_score_range"),
+            models.CheckConstraint(
+                condition=models.Q(progress__gte=0, progress__lte=MAX_PROGRESS), name="tracking_progress_range",
+            ),
+            models.CheckConstraint(condition=models.Q(total__lte=MAX_PROGRESS), name="tracking_total_range"),
+            # Progress stops at the total, and a completed record has covered all of it.
+            models.CheckConstraint(
+                condition=models.Q(total__isnull=True) | models.Q(progress__lte=models.F("total")),
+                name="tracking_progress_within_total",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=TrackingStatus.COMPLETED) | models.Q(total__isnull=True) | models.Q(progress=models.F("total")),
+                name="tracking_completed_covers_total",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(started_on__isnull=True) | models.Q(finished_on__isnull=True)
+                | models.Q(started_on__lte=models.F("finished_on")),
+                name="tracking_dates_in_order",
+            ),
+            # A date marked unknown holds no date.
+            models.CheckConstraint(
+                condition=models.Q(started_on_unknown=False) | models.Q(started_on__isnull=True),
+                name="tracking_unknown_start_has_no_date",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(finished_on_unknown=False) | models.Q(finished_on__isnull=True),
+                name="tracking_unknown_finish_has_no_date",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(LessThanOrEqual(Length("notes"), MAX_NOTES_LENGTH)),
+                name="tracking_notes_length",
             ),
         ]
 
