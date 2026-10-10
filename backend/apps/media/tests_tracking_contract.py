@@ -171,8 +171,12 @@ class TrackingContractTests(TestCase):
         for payload in ({"from": "1", "to": 2}, {"from": 1, "to": True}, {"from": -1, "to": 2}, {"from": 1, "to": 10**309}):
             with self.subTest(payload=payload), self.assertRaises(IntegrityError), transaction.atomic():
                 TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload=payload)
-        # Other changes keep their own values.
+        # Other changes keep their own plain values; only a record's creation holds a whole record.
         TrackingEvent.objects.create(entry=entry, kind="status_changed", payload={"from": "planned", "to": "completed"})
+        TrackingEvent.objects.create(entry=entry, kind="created", payload={"from": None, "to": {"status": "planned"}})
+        for kind, payload in (("status_changed", {"from": "planned", "to": {"status": "completed"}}), ("notes_changed", ["note"])):
+            with self.subTest(kind=kind), self.assertRaises(IntegrityError), transaction.atomic():
+                TrackingEvent.objects.create(entry=entry, kind=kind, payload=payload)
 
     def test_editing_tv_parent_keeps_distinct_legacy_counts_and_episode_history(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
@@ -249,6 +253,8 @@ class StorageRulesMigrationTests(TransactionTestCase):
         with connection.cursor() as cursor:
             cursor.execute("UPDATE media_trackingevent SET payload = '{\"from\": 1e400, \"to\": 3}'::jsonb WHERE id = %s", [huge.pk])
         status = OldEvent.objects.create(entry=own, kind="status_changed", payload={"from": "planned", "to": "completed"})
+        nested = OldEvent.objects.create(entry=own, kind="score_changed", payload={"from": {"score": 7}, "to": 8, "source": "patch"})
+        listed = OldEvent.objects.create(entry=own, kind="notes_changed", payload=["note"])
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([current])
@@ -262,6 +268,8 @@ class StorageRulesMigrationTests(TransactionTestCase):
             self.assertEqual(Event.objects.get(pk=text.pk).payload, {"from": 10.0, "to": None, "source": "patch"})
             self.assertEqual(Event.objects.get(pk=huge.pk).payload, {"from": None, "to": 3})
             self.assertEqual(Event.objects.get(pk=status.pk).payload, {"from": "planned", "to": "completed"})
+            self.assertEqual(Event.objects.get(pk=nested.pk).payload, {"from": None, "to": 8, "source": "patch"})
+            self.assertEqual(Event.objects.get(pk=listed.pk).payload, {})
             with self.assertRaises(IntegrityError), transaction.atomic():
                 Entry.objects.filter(pk=stranger.pk).update(parent_entry_id=parent.pk)
         finally:

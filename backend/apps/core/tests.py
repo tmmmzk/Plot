@@ -393,13 +393,19 @@ class UserSettingsApiTests(TestCase):
         self.assertEqual(MediaList.objects.filter(user=imported_user, backup_id=media_list.backup_id).count(), 1)
 
     def test_user_data_import_rejects_invalid_or_untrusted_files(self):
-        invalid = SimpleUploadedFile("invalid.json", b"not-json", content_type="application/json")
-        response = self.client.post(
-            "/api/auth/data/import",
-            data={"file": invalid},
-            HTTP_X_CSRFTOKEN=self.csrf,
-        )
-        self.assertEqual(response.status_code, 400)
+        # Not JSON, and JSON Python reads but cannot store or read: NaN, Infinity and an integer too long to read.
+        for name, content in [("invalid", b"not-json"), ("nan", b'{"a": NaN}'), ("infinity", b'{"a": -Infinity}'),
+                              ("long-integer", b'{"a": ' + b"9" * 5000 + b"}"), ("deep", b"[" * 100_000 + b"]" * 100_000),
+                              # A NUL character, which PostgreSQL cannot store, anywhere in the file.
+                              ("nul", b'{"format": "plot-data-export", "media": [{"title": "a\\u0000b"}]}')]:
+            invalid = SimpleUploadedFile(f"{name}.json", content, content_type="application/json")
+            response = self.client.post(
+                "/api/auth/data/import",
+                data={"file": invalid},
+                HTTP_X_CSRFTOKEN=self.csrf,
+            )
+            self.assertEqual(response.status_code, 400, name)
+            self.assertEqual(response.json()["detail"], "올바른 JSON 백업 파일이 아닙니다", name)
 
         wrong_format = SimpleUploadedFile(
             "wrong.json",
@@ -513,23 +519,38 @@ class UserSettingsApiTests(TestCase):
             [(event["kind"], event["payload"]) for event in events],
         )
 
-    def test_backup_activity_events_outside_the_apps_shape_are_refused(self):
-        changed = lambda kind, before, after: {"kind": kind, "payload": {"from": before, "to": after}}
-        for event, message in [
-            (changed("progress_changed", "10", 12), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("progress_changed", 1, 10**309), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("progress_changed", -1, 2), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("score_changed", 7, 11), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("status_changed", "planned", "watching"), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("finished_on_changed", None, "어제"), "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("started_on_unknown_changed", False, "yes"), "활동 기록의 변경 값이 올바르지 않습니다"),
-            ({"kind": "created", "payload": {"from": None, "to": {"progress": "많이"}}}, "활동 기록의 변경 값이 올바르지 않습니다"),
-            ({"kind": "status_changed", "payload": {"from": "planned", "to": "completed", "extra": {"nested": 1}}}, "활동 기록의 변경 값이 올바르지 않습니다"),
-            (changed("rating_changed", 1, 2), "활동 기록 종류가 올바르지 않습니다"),
-            ({"kind": "status_changed", "payload": {"field": "score", "from": "planned", "to": "completed"}}, "활동 기록 종류가 올바르지 않습니다"),
-        ]:
-            with self.subTest(event=event), self.assertRaisesMessage(HttpError, message):
+    def test_restored_progress_changes_hold_values_activity_can_compare(self):
+        values = [("10", 12), (" 7.5 ", 3), (True, -1), (10**309, 5), ("많이", 10_000_001), (None, 2)]
+        events = [{"kind": "progress_changed", "payload": {"from": before, "to": after, "source": "patch"}} for before, after in values]
+        self.import_backup(self.user, self.backup_with_tracking(events=events))
+        # Text holding a progress value becomes that number; anything outside the range is none.
+        self.assertEqual(
+            list(TrackingEvent.objects.filter(entry__user=self.user).order_by("id").values_list("payload", flat=True)),
+            [{"from": before, "to": after, "source": "patch"}
+             for before, after in [(10.0, 12), (7.5, 3), (None, None), (None, 5), (None, None), (None, 2)]],
+        )
+
+    def test_backup_activity_changes_must_be_plain_values_while_other_keys_stay(self):
+        kept = [
+            # Kinds the app no longer writes, and whatever a creation recorded, come back as they were.
+            {"kind": "rating_changed", "payload": {"from": 1, "to": "2", "source": "legacy"}},
+            {"kind": "created", "payload": {"from": None, "to": {"status": "planned", "tags": ["a"], "repeats": 0}}},
+            {"kind": "status_changed", "payload": {"from": "planned", "to": "watching", "context": {"device": "tv"}}},
+        ]
+        self.import_backup(self.user, self.backup_with_tracking(events=kept))
+        self.assertEqual(
+            list(TrackingEvent.objects.filter(entry__user=self.user).order_by("id").values_list("kind", "payload")),
+            [(event["kind"], event["payload"]) for event in kept],
+        )
+        for value in ([8], {"score": 8}, float("nan")):
+            event = {"kind": "score_changed", "payload": {"from": 7, "to": value}}
+            with self.subTest(value=value), self.assertRaisesMessage(HttpError, "활동 기록의 변경 값이 올바르지 않습니다"):
                 validate_backup_document(self.backup_with_tracking(events=[event]))
+
+    def test_backup_records_restore_any_repeat_count_the_database_holds(self):
+        # Nothing reads the old repeat count any more, so a record holding 0 still restores.
+        self.import_backup(self.user, self.backup_with_tracking(repeats=0))
+        self.assertEqual(TrackingEntry.objects.get(user=self.user, media__title="복원할 영화").repeats, 0)
 
     def test_restored_tmdb_titles_are_stored_clean(self):
         document = {
@@ -548,7 +569,9 @@ class UserSettingsApiTests(TestCase):
             ({"score": 99}, "평점 값이 올바르지 않습니다"),
             ({"started_on": "2026-09-28", "finished_on": "2026-09-01"}, "시작 날짜와 종료 날짜 값이 올바르지 않습니다"),
             ({"total": 10_000_001}, "전체 분량 값이 올바르지 않습니다"),
-            ({"repeats": 10_001}, "반복 횟수 값이 올바르지 않습니다"),
+            # Beyond what the database's integer columns hold.
+            ({"repeats": 2**31}, "반복 횟수 값이 올바르지 않습니다"),
+            ({"playthrough": 2**40}, "회차 값이 올바르지 않습니다"),
             ({"notes": "x" * 20_001}, "메모 값이 올바르지 않습니다"),
         ]:
             with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(HttpError, message):

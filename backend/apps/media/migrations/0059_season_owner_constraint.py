@@ -1,10 +1,11 @@
 from django.db import migrations, models
 
-from apps.media.tracking_state import PROGRESS_CHANGE_VALUES_SQL
+from apps.media.tracking_state import EVENT_PAYLOAD_SHAPE_SQL, PROGRESS_CHANGE_VALUES_SQL
 
 # A season's (parent_entry, user, media) must name a series record of the same user and work, checked at
 # commit as Django's own foreign keys are, because a restore creates seasons before linking them. A linked
-# record must be a season. A progress change's `from` and `to` must be progress values or null.
+# record must be a season. An event payload is an object whose change values are plain, and a progress
+# change's `from` and `to` are progress values or null.
 
 
 class Migration(migrations.Migration):
@@ -33,5 +34,9 @@ class Migration(migrations.Migration):
         migrations.RunSQL(
             f"ALTER TABLE media_trackingevent ADD CONSTRAINT tracking_progress_values_are_numbers CHECK ({PROGRESS_CHANGE_VALUES_SQL})",
             "ALTER TABLE media_trackingevent DROP CONSTRAINT tracking_progress_values_are_numbers",
+        ),
+        migrations.RunSQL(
+            f"ALTER TABLE media_trackingevent ADD CONSTRAINT tracking_event_payload_shape CHECK ({EVENT_PAYLOAD_SHAPE_SQL})",
+            "ALTER TABLE media_trackingevent DROP CONSTRAINT tracking_event_payload_shape",
         ),
     ]

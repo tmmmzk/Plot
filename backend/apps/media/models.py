@@ -592,8 +592,9 @@ class TrackingEvent(models.Model):
                 name="tracking_event_entry_time",
             )
         ]
-        # A progress change's `from` and `to` are progress values or null, so activity queries can compare them;
-        # a CHECK in SQL (`PROGRESS_CHANGE_VALUES_SQL`, migration 0059) keeps it so, as Django cannot express it.
+        # The payload is an object whose change values are plain, and a progress change's `from` and `to` are
+        # progress values or null. CHECKs in SQL (`EVENT_PAYLOAD_SHAPE_SQL`, `PROGRESS_CHANGE_VALUES_SQL`,
+        # migration 0059) keep it so, as Django cannot express them.
 
     def __str__(self) -> str:
         return self.kind

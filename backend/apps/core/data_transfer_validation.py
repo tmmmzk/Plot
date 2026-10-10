@@ -18,15 +18,12 @@ from apps.media.titles import migrate_titles
 from apps.media.publication import migrate_publication
 from apps.media.models import TrackingEntry
 from apps.media.smart_lists import SmartListRuleError, validate_rules
-from apps.media.tracking import ACTIVITY_KIND_BY_FIELD
 from apps.media.tracking_state import (
-    MAX_NOTES_LENGTH,
-    MAX_PROGRESS,
-    MAX_REPEATS,
     normalize_notes,
     normalize_progress,
     normalize_score,
     normalize_total,
+    progress_change_value,
     validate_date_range,
 )
 
@@ -37,6 +34,8 @@ MAX_TRACKING_ENTRIES = 100_000
 MAX_CHILD_RECORDS = 250_000
 MAX_MEDIA_LISTS = 10_000
 MAX_MEDIA_LIST_ITEMS = 500
+# The largest value the database's integer columns hold.
+MAX_STORED_INTEGER = 2**31 - 1
 
 
 @dataclass(frozen=True)
@@ -94,7 +93,7 @@ def _integer(value: Any, label: str, *, minimum: int = 0, optional: bool = False
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
-    if value < minimum:
+    if not minimum <= value <= MAX_STORED_INTEGER:
         raise HttpError(400, f"{label} 값이 올바르지 않습니다")
     return value
 
@@ -179,9 +178,8 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
         raise HttpError(400, "기록 상태가 올바르지 않습니다")
     total = _checked("전체 분량", normalize_total, _integer(item.get("total"), "전체 분량", minimum=0, optional=True))
     score = _decimal(item.get("score"), "평점", optional=True)
-    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=1)
-    if repeats > MAX_REPEATS:
-        raise HttpError(400, "반복 횟수 값이 올바르지 않습니다")
+    # Kept only as data: nothing reads it any more, so any count the database holds restores.
+    repeats = _integer(item.get("repeats", 1), "반복 횟수", minimum=0)
     progress = _decimal(item.get("progress", 0), "진행도")
     if status == TrackingEntry.Status.COMPLETED and total is not None:
         # Same as apply_status_invariants: a completed record has covered its whole total.
@@ -206,75 +204,23 @@ def backup_tracking_values(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _event_number(minimum: int, maximum: int, *, whole: bool = False):
-    def check(value: Any) -> bool:
-        number = isinstance(value, int) or (isinstance(value, float) and not whole and math.isfinite(value))
-        return number and not isinstance(value, bool) and minimum <= value <= maximum
-    return check
-
-
-def _event_date(value: Any) -> bool:
-    return isinstance(value, str) and parse_date(value) is not None
-
-
-# The values a record field takes in activity events, as the app saves them; None stands for no value.
-EVENT_VALUE_RULES = {
-    "status": lambda value: value in TrackingEntry.Status.values,
-    "progress": _event_number(0, MAX_PROGRESS),
-    "total": _event_number(0, MAX_PROGRESS, whole=True),
-    "score": _event_number(0, 10),
-    "repeats": _event_number(1, MAX_REPEATS, whole=True),
-    "playthrough": _event_number(1, 2**31 - 1, whole=True),
-    "started_on": _event_date,
-    "finished_on": _event_date,
-    "started_on_unknown": lambda value: isinstance(value, bool),
-    "finished_on_unknown": lambda value: isinstance(value, bool),
-    "notes": lambda value: isinstance(value, str) and len(value) <= MAX_NOTES_LENGTH,
-}
-FIELD_BY_ACTIVITY_KIND = {kind: field for field, kind in ACTIVITY_KIND_BY_FIELD.items()}
-
-
-def _event_value(field: str, value: Any) -> Any:
-    if value is not None and not EVENT_VALUE_RULES[field](value):
-        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
-    return value
-
-
-def _plain(value: Any) -> Any:
-    plain = value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
-    if not plain:
-        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
-    return value
+def _plain(value: Any) -> bool:
+    return value is None or isinstance(value, (str, int, bool)) or (isinstance(value, float) and math.isfinite(value))
 
 
 def backup_event(event: Any) -> tuple[str, dict[str, Any]]:
-    """A backup activity event's kind and payload, held to the shape the app saves.
+    """A backup activity event's kind and payload as they can be stored and read.
 
-    The values the app reads must be what it saves: a field's change holds that field's values before and
-    after, and a record's creation holds the record it started with. Other keys are kept as plain values.
+    A change's values are plain ones, as responses give them; a progress change's are what
+    `progress_change_value` makes of them, as activity queries compare them. Everything else is kept as it is.
     """
     event = _mapping(event, "활동 기록")
-    raw = _mapping(event.get("payload", {}), "활동 기록 내용")
-    payload = {key: _plain(value) for key, value in raw.items() if key not in {"from", "to"}}
+    payload = dict(_mapping(event.get("payload", {}), "활동 기록 내용"))
     kind = _string(event.get("kind"), "활동 종류", maximum=80, required=True)
-    if kind == "created":
-        if raw.get("from") is not None:
-            raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
-        if "from" in raw:
-            payload["from"] = None
-        if "to" in raw:
-            record = None if raw["to"] is None else _mapping(raw["to"], "활동 기록 내용")
-            payload["to"] = record and {key: _event_value(key, value) if key in EVENT_VALUE_RULES else _plain(value) for key, value in record.items()}
-        return kind, payload
-    field = FIELD_BY_ACTIVITY_KIND.get(kind)
-    if field is None or payload.get("field", field) != field:
-        raise HttpError(400, "활동 기록 종류가 올바르지 않습니다")
-    for key in ("from", "to"):
-        if key in raw:
-            payload[key] = _event_value(field, raw[key])
-    for key in ("requested_delta", "applied_delta"):
-        if key in payload and not _event_number(-MAX_PROGRESS, MAX_PROGRESS)(payload[key]):
-            raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    if kind != "created" and not all(_plain(payload.get(key)) for key in ("from", "to")):
+        raise HttpError(400, "활동 기록의 변경 값이 올바르지 않습니다")
+    if kind == "progress_changed":
+        payload.update({key: progress_change_value(payload[key]) for key in ("from", "to") if key in payload})
     return kind, payload
 
 
