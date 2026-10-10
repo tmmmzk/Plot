@@ -117,7 +117,7 @@ PR 두 개로 나눈다.
 | 막을 데이터 | 저장할 때 보장 | 지울 방어 코드 |
 | --- | --- | --- |
 | 다른 사용자나 다른 작품의 작품 기록에 연결된 시즌, 시즌 번호 없이 연결된 기록 | 시즌의 `(parent_entry_id, user_id, media_id)`가 작품 기록의 `(id, user_id, media_id)`를 가리키는 복합 외래 키. 백업 복원이 시즌을 먼저 만들고 작품 기록을 나중에 잇기 때문에 지연 검사(`DEFERRABLE INITIALLY DEFERRED`)로 건다. 연결된 기록은 시즌 번호가 있어야 한다(CHECK) | `representative_seasons`·`season_scope_map`·`has_own_seasons`의 사용자·작품 확인과 그 방어 테스트 |
-| 진행도 이벤트(`progress_changed`)의 `from`·`to`가 진행도가 아닌 값, 객체가 아닌 이벤트 내용, 단순 값이 아닌 변경 값 | 진행도 변경 값은 0~1,000만(`MAX_PROGRESS`) 숫자나 null(CHECK, `PROGRESS_CHANGE_VALUES_SQL`). 이벤트 내용은 객체이고, 생성 이벤트 밖의 `from`·`to`는 단순 값(CHECK, `EVENT_PAYLOAD_SHAPE_SQL`) | `_payload_number`의 `pg_input_is_valid`·NaN 처리와 PostgreSQL 16 의존. 진행도 이벤트면 숫자로 바꾸기만 한다 |
+| 진행도 이벤트(`progress_changed`)의 `from`·`to`가 진행도가 아닌 값, 객체가 아닌 이벤트 내용, 단순 값이 아닌 변경 값 | 진행도 변경 값은 0~1,000만(`MAX_PROGRESS`) 숫자나 null(CHECK). 이벤트 내용은 객체이고, 생성 이벤트 밖의 `from`·`to`는 단순 값(CHECK). 두 CHECK의 SQL은 `0059` 안에 그때 값 그대로 적는다 | `_payload_number`의 `pg_input_is_valid`·NaN 처리와 PostgreSQL 16 의존. 진행도 이벤트면 숫자로 바꾸기만 한다 |
 
 - 이미 저장된 데이터는 어느 설치본에 무엇이 있든 같은 규칙으로 정리한다(`0058`). 지금까지 읽던 방식 그대로 맞춘다. 주인이 다른 시즌 연결과 시즌 번호 없는 연결은 원래 없는 연결로 읽었으니 연결만 끊고, 진행도 값은 숫자 문자열은 그 숫자로, 범위 밖이거나 숫자가 아닌 값은 null로 바꾼다.
 - 제약은 별도 마이그레이션(`0059`)에서 건다. PostgreSQL은 지연 검사를 기다리는 행 변경이 있는 트랜잭션에서 테이블을 바꿀 수 없다.

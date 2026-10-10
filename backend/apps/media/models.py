@@ -593,8 +593,8 @@ class TrackingEvent(models.Model):
             )
         ]
         # The payload is an object whose change values are plain, and a progress change's `from` and `to` are
-        # progress values or null. CHECKs in SQL (`EVENT_PAYLOAD_SHAPE_SQL`, `PROGRESS_CHANGE_VALUES_SQL`,
-        # migration 0059) keep it so, as Django cannot express them.
+        # numbers from 0 to MAX_PROGRESS or null. CHECKs in SQL (migration 0059) keep it so, as Django cannot
+        # express them.
 
     def __str__(self) -> str:
         return self.kind
