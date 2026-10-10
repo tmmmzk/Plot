@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -878,6 +878,27 @@ class MediaApiTests(TestCase):
         self.assertEqual(float(season.progress), 2)
         self.assertEqual(season.status, "in_progress")
         self.assertEqual(next(record for record in deleted.json()["trackings"] if record["id"] == season.id)["progress"]["value"], 2)
+
+    def test_dates_read_from_watches_keep_the_records_dates_in_order(self):
+        tv = MediaItem.objects.create(media_type="tv", title="Backdated TV", primary_provider="tmdb", primary_provider_id="backdated-tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv)
+        path = f"/api/media/trackings/{parent.id}/seasons/1/episode-watches"
+        # A finale dated before the start the user gave leaves the finish empty, and a first watch after the finish
+        # the user gave leaves the start empty; the watch is saved either way.
+        for given, watched_at, empty in (
+            ({"started_on": date(2026, 9, 10)}, "2026-09-01T20:00:00+09:00", "finished_on"),
+            ({"finished_on": date(2026, 9, 1)}, "2026-09-10T20:00:00+09:00", "started_on"),
+        ):
+            with self.subTest(given=sorted(given)):
+                TrackingEntry.objects.filter(parent_entry=parent).delete()
+                season = TrackingEntry.objects.create(
+                    user=self.user, media=tv, parent_entry=parent, season_number=1, status="in_progress", total=1, **given,
+                )
+                response = self.post_json(path, {"episode_number": 1, "provider_episode_id": "ep-1", "watched_at": watched_at})
+                self.assertEqual(response.status_code, 200, response.content)
+                season.refresh_from_db()
+                self.assertEqual((season.status, getattr(season, empty)), ("completed", None))
+                self.assertEqual(season.episode_watches.count(), 1)
 
     @patch("apps.media.structures.fetch_provider_structure")
     def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
