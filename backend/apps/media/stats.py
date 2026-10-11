@@ -14,7 +14,7 @@ from django.db.models import (
     Max, Min, Subquery, Sum, TextField, Value, When,
 )
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce, Greatest, Least, NullIf, Round, TruncDate, TruncMonth
+from django.db.models.functions import Cast, Coalesce, ExtractYear, Greatest, Least, NullIf, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
@@ -290,12 +290,15 @@ def _progress_made(user, start_date: date, end_date: date) -> tuple[dict[str, fl
 def replay_years(user) -> list[int]:
     """The years with anything to look back on, newest first, and always this year."""
     records = TrackingEntry.objects.filter(user=user)
-    years = {timezone.localdate().year}
-    years.update(day.year for day in records.dates("finished_on", "year"))
-    years.update(day.year for day in records.dates("started_on", "year"))
-    years.update(moment.year for moment in _dated_watches(user).datetimes("watched_at", "year"))
-    years.update(moment.year for moment in activity_events(user).datetimes("occurred_at", "year"))
-    return sorted(years, reverse=True)
+    # One query: each source's years, in the server's zone, merged by the database.
+    sources = [
+        records.filter(finished_on__isnull=False).annotate(year=ExtractYear("finished_on")),
+        records.filter(started_on__isnull=False).annotate(year=ExtractYear("started_on")),
+        _dated_watches(user).annotate(year=ExtractYear("watched_at")),
+        activity_events(user).annotate(year=ExtractYear("occurred_at")),
+    ]
+    first, *rest = (rows.order_by().values_list("year", flat=True) for rows in sources)
+    return sorted({timezone.localdate().year, *first.union(*rest)}, reverse=True)
 
 
 def _days_between(start: str, end: str):
