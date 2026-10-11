@@ -141,6 +141,16 @@ test('discover media tabs have stable direct URLs', () => {
   assert.equal(screenFromLocation().kind, 'not-found');
 });
 
+test('Replay has stable direct URLs for the years it can count', () => {
+  const { screenFromUrl, screenPath } = routing;
+
+  assert.deepEqual(plain(screenFromUrl(new URL('http://localhost/stats/replay'))), { kind: 'replay' });
+  assert.deepEqual(plain(screenFromUrl(new URL('http://localhost/stats/replay/9998'))), { kind: 'replay', year: 9998 });
+  // The server counts a year up to the day after it.
+  assert.equal(screenFromUrl(new URL('http://localhost/stats/replay/9999')).kind, 'not-found');
+  assert.equal(screenPath({ kind: 'replay' }), '/stats/replay');
+});
+
 test('unknown and malformed paths render the not-found screen instead of home', () => {
   const window = { history: { state: null }, location: new URL('http://localhost/missing') };
   const { screenFromLocation } = routingWithWindow(window);

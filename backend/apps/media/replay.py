@@ -301,13 +301,15 @@ def _replay_eras(year: ReplayYear, works) -> dict[str, Any]:
     seasons it followed."""
     number = year.number
     dated = works.filter(release_year__isnull=False)
+    # A work whose release now reads as after the year was not old then.
+    released = dated.filter(release_year__lte=number)
     totals = dated.aggregate(
         new_count=Count("id", filter=Q(release_year=number)),
         old_count=Count("id", filter=Q(release_year__lt=number)),
         average_age=Avg(Value(number) - F("release_year"), filter=Q(release_year__lte=number), output_field=FloatField()),
     )
-    oldest = dated.order_by("release_year", "id").values("id", "release_year")[:2]
-    release_years = dated.filter(release_year__lte=number).values("release_year").annotate(count=Count("id")).order_by("release_year")
+    oldest = released.order_by("release_year", "id").values("id", "release_year")[:2]
+    release_years = released.values("release_year").annotate(count=Count("id")).order_by("release_year")
     seasons = (
         works.filter(media_type=MediaItem.MediaType.ANIME, release_year=number).exclude(season="")
         .values("season").annotate(count=Count("id")).order_by()
