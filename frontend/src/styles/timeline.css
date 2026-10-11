@@ -107,7 +107,7 @@
 .timelineActivityMonths {
   display: grid;
   grid-column: 2;
-  grid-template-columns: repeat(53, var(--activity-cell-size));
+  grid-template-columns: repeat(var(--activity-weeks, 53), var(--activity-cell-size));
   gap: var(--activity-cell-gap);
 }
 

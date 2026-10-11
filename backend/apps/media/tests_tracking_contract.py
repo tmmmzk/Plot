@@ -19,6 +19,7 @@ from apps.core.data_transfer import export_user_data, import_user_data
 from .contract import CATALOG_CONTRACT
 from .models import (
     MAX_NOTES_LENGTH, MAX_PROGRESS, EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent,
+    latest_day_on_earth, latest_watch_time,
 )
 from .tracking_contract import representative_seasons
 
@@ -172,6 +173,7 @@ class TrackingContractTests(TestCase):
 
     def test_a_record_holds_only_values_the_app_saves(self):
         media = MediaItem.objects.create(title="Book", media_type="book")
+        ahead = latest_day_on_earth() + timedelta(days=1)
         for values in (
             {"status": "watching"}, {"library_category": "podcast"}, {"score": Decimal("10.5")}, {"score": -1},
             {"progress": -1}, {"progress": MAX_PROGRESS + 1}, {"total": MAX_PROGRESS + 1}, {"progress": 3, "total": 2},
@@ -179,6 +181,7 @@ class TrackingContractTests(TestCase):
             {"started_on": date(2026, 9, 28), "finished_on": date(2026, 9, 1)},
             {"started_on": date(2026, 9, 1), "started_on_unknown": True},
             {"finished_on": date(2026, 9, 1), "finished_on_unknown": True},
+            {"started_on": ahead}, {"finished_on": ahead},
             {"notes": "x" * (MAX_NOTES_LENGTH + 1)},
         ):
             with self.subTest(values=sorted(values)), self.assertRaises(IntegrityError), transaction.atomic():
@@ -192,6 +195,13 @@ class TrackingContractTests(TestCase):
             user=self.user, media=media, playthrough=2, status="completed", score=0, started_on_unknown=True,
             finished_on_unknown=True,
         )
+        # Today wherever it is today, and a watch timed now on a clock a little fast.
+        today_ahead = TrackingEntry.objects.create(
+            user=self.user, media=media, playthrough=3, started_on=latest_day_on_earth(), finished_on=latest_day_on_earth(),
+        )
+        EpisodeWatch.objects.create(entry=today_ahead, episode_number=1, watched_at=timezone.now() + timedelta(minutes=4))
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            EpisodeWatch.objects.create(entry=today_ahead, episode_number=2, watched_at=latest_watch_time() + timedelta(minutes=1))
 
     def test_a_progress_change_holds_numbers_or_nothing(self):
         media = MediaItem.objects.create(title="Book", media_type="book")
@@ -350,6 +360,39 @@ class StorageRulesMigrationTests(TransactionTestCase):
             self.assertEqual((started_on, finished_on, len(notes)), (None, date(2026, 9, 1), MAX_NOTES_LENGTH))
             with self.assertRaises(IntegrityError), transaction.atomic():
                 Entry.objects.filter(pk=nested.pk).update(parent_entry_id=season.pk)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_dates_ahead_of_now_are_tidied_before_they_are_refused(self):
+        previous = ("media", "0061_tracking_value_constraints")
+        current = ("media", "0063_date_bounds_constraints")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        old = executor.loader.project_state([previous]).apps
+        OldMedia, OldEntry, OldWatch = (old.get_model("media", name) for name in ("MediaItem", "TrackingEntry", "EpisodeWatch"))
+        owner = get_user_model().objects.create_user(username="dates-ahead")
+        series = OldMedia.objects.create(title="미리 적은 드라마", slug="dates-ahead-series", media_type="tv")
+        today, ahead = timezone.localdate(), timezone.localdate() + timedelta(days=3)
+        finished_ahead = OldEntry.objects.create(user_id=owner.id, media=series, started_on=today, finished_on=ahead)
+        both_ahead = OldEntry.objects.create(user_id=owner.id, media=series, playthrough=2, started_on=ahead, finished_on=ahead)
+        watched_now = OldWatch.objects.create(entry=finished_ahead, episode_number=1, watched_at=timezone.now())
+        watched_ahead = OldWatch.objects.create(entry=finished_ahead, episode_number=2, watched_at=timezone.now() + timedelta(days=1))
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            new = executor.loader.project_state([current]).apps
+            Entry, Watch = new.get_model("media", "TrackingEntry"), new.get_model("media", "EpisodeWatch")
+
+            def stored(model, row, *fields):
+                return model.objects.values_list(*fields).get(pk=row.pk)
+
+            self.assertEqual(stored(Entry, finished_ahead, "started_on", "finished_on"), (today, None))
+            self.assertEqual(stored(Entry, both_ahead, "started_on", "finished_on"), (None, None))
+            self.assertEqual(stored(Watch, watched_now, "watched_at", "watched_at_unknown"), (watched_now.watched_at, False))
+            self.assertEqual(stored(Watch, watched_ahead, "watched_at", "watched_at_unknown"), (None, True))
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Entry.objects.filter(pk=both_ahead.pk).update(finished_on=ahead)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

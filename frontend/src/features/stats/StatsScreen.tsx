@@ -1,7 +1,10 @@
+import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo } from "react";
 
 import { getStatsSummary } from "../../api/activity";
+import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
+import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
@@ -32,7 +35,11 @@ const statsStatusColors: Record<TrackingStatus, string> = {
 const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
 const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
 
-export function StatsScreen({ entriesById, preferences }: { entriesById: Map<number, LibraryRecord>; preferences: UserPreferences }) {
+export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
+  entriesById: Map<number, LibraryRecord>;
+  onOpenReplay: () => void;
+  preferences: UserPreferences;
+}) {
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
   const summary = summaryQuery.data;
   const charts = useMemo(() => summary && chartData(summary), [summary]);
@@ -48,6 +55,16 @@ export function StatsScreen({ entriesById, preferences }: { entriesById: Map<num
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
       <PageHeading title="통계" />
+      {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
+      Replay screen's title. */}
+      <button className="statsReplayBanner" onClick={onOpenReplay} type="button">
+        <DitherBackdrop colors={plotColors} fade="right" />
+        <strong>{new Date().getFullYear()} Replay</strong>
+        <span>
+          <span className="statsReplayHint">한 해의 기록 돌아보기</span>
+          <FontAwesomeIcon icon={faChevronRight} />
+        </span>
+      </button>
       {summaryQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="통계 불러오는 중" /></div>}
       {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
       {summary && charts && (

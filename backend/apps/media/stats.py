@@ -29,29 +29,31 @@ class _Row(Func):
     function = "ROW"
 
 
-def _dated_watches(user):
+def dated_watches(user):
     # A watch with a time is never marked unknown (`episode_watch_date_state_valid`).
     return EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False)
 
 
-def _within(rows, field: str, start_date: date, end_date: date):
+def day_start(day: date) -> datetime:
+    """The moment the day begins in the server's zone."""
+    return timezone.make_aware(datetime.combine(day, time.min), timezone.get_current_timezone())
+
+
+def within_days(rows, field: str, start_date: date, end_date: date):
     """The rows whose `field` falls between the two days, both included, in the server's zone."""
-    zone = timezone.get_current_timezone()
-    start = timezone.make_aware(datetime.combine(start_date, time.min), zone)
-    end = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), zone)
-    return rows.filter(**{f"{field}__gte": start, f"{field}__lt": end})
+    return rows.filter(**{f"{field}__gte": day_start(start_date), f"{field}__lt": day_start(end_date + timedelta(days=1))})
 
 
 def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:
     """Activities on each day in the server's zone, as the timeline lists them."""
     watch_days = (
-        _within(_dated_watches(user), "watched_at", start_date, end_date)
+        within_days(dated_watches(user), "watched_at", start_date, end_date)
         .values(day=TruncDate("watched_at"))
         .annotate(count=Count(_Row(F("entry_id"), F("watched_at")), distinct=True))
         .order_by()
     )
     event_days = (
-        _within(activity_events(user), "occurred_at", start_date, end_date)
+        within_days(activity_events(user), "occurred_at", start_date, end_date)
         .values(day=TruncDate("occurred_at"))
         .annotate(count=Count("id"))
         .order_by()
@@ -80,7 +82,7 @@ def _current_streak(counts: dict[date, int], today: date) -> int:
     return streak
 
 
-def _most_active_weekday(counts: dict[date, int]) -> int | None:
+def most_active_weekday(counts: dict[date, int]) -> int | None:
     """The ISO weekday (1 Monday – 7 Sunday) with the most activity; a tie goes to the one active most recently."""
     totals: Counter[int] = Counter()
     latest: dict[int, date] = {}
@@ -102,54 +104,65 @@ def activity_overview(user) -> dict[str, Any]:
         "active_days": len(counts),
         "max_count": max(counts.values(), default=0),
         "current_streak": _current_streak(counts, end_date),
-        "most_active_weekday": _most_active_weekday(counts),
+        "most_active_weekday": most_active_weekday(counts),
         "days": [{"date": day, "count": counts.get(day, 0)} for day in days],
     }
 
 
-def timeline_months(user) -> list[dict[str, Any]]:
-    """Each month with activity, newest first: its activities, the works they were of, and the episodes watched.
+def month_counts(user, start_date: date | None = None, end_date: date | None = None):
+    """Each month's activities, each work's share of them, and the episodes watched, between the two days when given.
 
     Each source is grouped by month and work, so a month's works come from the same rows as its activities.
     """
+    watches = dated_watches(user)
+    events = activity_events(user)
+    completions = completion_entries(user)
+    if start_date is not None and end_date is not None:
+        watches = within_days(watches, "watched_at", start_date, end_date)
+        events = within_days(events, "occurred_at", start_date, end_date)
+        completions = completions.filter(finished_on__range=(start_date, end_date))
     watches = (
-        _dated_watches(user)
-        .values(month=TruncMonth("watched_at", output_field=DateField()), work=F("entry__media_id"))
+        watches.values(month=TruncMonth("watched_at", output_field=DateField()), work=F("entry__media_id"))
         .annotate(activities=Count(_Row(F("entry_id"), F("watched_at")), distinct=True), episodes=Count("id"))
         .order_by()
     )
     events = (
-        activity_events(user)
-        .values(month=TruncMonth("occurred_at", output_field=DateField()), work=F("entry__media_id"))
+        events.values(month=TruncMonth("occurred_at", output_field=DateField()), work=F("entry__media_id"))
         .annotate(activities=Count("id"))
         .order_by()
     )
     completions = (
-        completion_entries(user)
-        .values(month=TruncMonth("finished_on"), work=F("media_id"))
+        completions.values(month=TruncMonth("finished_on"), work=F("media_id"))
         .annotate(activities=Count("id"))
         .order_by()
     )
     activities: Counter[date] = Counter()
     episodes: Counter[date] = Counter()
-    works: defaultdict[date, set[int]] = defaultdict(set)
+    works: defaultdict[date, Counter[int]] = defaultdict(Counter)
     for rows in (watches, events, completions):
         for row in rows:
             activities[row["month"]] += row["activities"]
             episodes[row["month"]] += row.get("episodes", 0)
-            works[row["month"]].add(row["work"])
-    return [
-        {
-            "month": month.strftime("%Y-%m"),
-            "activity_count": activities[month],
-            "work_count": len(works[month]),
-            "episode_count": episodes[month],
-        }
-        for month in sorted(activities, reverse=True)
-    ]
+            works[row["month"]][row["work"]] += row["activities"]
+    return activities, works, episodes
 
 
-def _latest_per_work(records):
+def month_row(month: date, activities, works, episodes) -> dict[str, Any]:
+    return {
+        "month": month.strftime("%Y-%m"),
+        "activity_count": activities[month],
+        "work_count": len(works[month]),
+        "episode_count": episodes[month],
+    }
+
+
+def timeline_months(user) -> list[dict[str, Any]]:
+    """Each month with activity, newest first: its activities, the works they were of, and the episodes watched."""
+    activities, works, episodes = month_counts(user)
+    return [month_row(month, activities, works, episodes) for month in sorted(activities, reverse=True)]
+
+
+def latest_per_work(records):
     """Each work's latest record: its highest playthrough, which no two of its records share, as the library shows the work."""
     latest = records.order_by("media_id", "-playthrough", "-id").distinct("media_id").values("id")
     return TrackingEntry.objects.filter(id__in=latest)
@@ -160,18 +173,22 @@ def _category():
     return Coalesce(NullIf("library_category", Value("")), NullIf("media__library_category", Value("")), "media__media_type")
 
 
-def _recorded_minutes(user) -> float:
-    """Progress as time: hours for games, runtimes for what is watched, nothing for what is read.
-
-    Every playthrough counts, and a TV series by its seasons where it has them.
-    """
-    hour_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit == "hour"]
+def minutes_per_progress(media: str = "media", *, games: bool = True):
+    """One unit of progress as time: an hour for games, the runtime for what is watched, nothing for what is read.
+    `games=False` leaves the hours out, for a span of time: they are typed in by hand until they can be synced, often
+    years of playing at once, which would all fall on the day they were typed."""
+    hour_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit == "hour"] if games else []
     runtime_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit in {"item", "episode"}]
-    per_progress = Case(
-        When(media__media_type__in=hour_types, then=Value(60.0)),
-        When(media__media_type__in=runtime_types, then=Coalesce(Cast("media__duration_minutes", FloatField()), Value(0.0))),
+    return Case(
+        When(**{f"{media}__media_type__in": hour_types}, then=Value(60.0)),
+        When(**{f"{media}__media_type__in": runtime_types}, then=Coalesce(Cast(f"{media}__duration_minutes", FloatField()), Value(0.0))),
         default=Value(0.0),
     )
+
+
+def _recorded_minutes(user) -> float:
+    """Progress as time. Every playthrough counts, and a TV series by its seasons where it has them."""
+    per_progress = minutes_per_progress()
     tv = Q(media__media_type="tv")
     records = TrackingEntry.objects.filter(user=user).filter(
         (tv & (Q(season_number__isnull=False) | ~has_seasons())) | (~tv & Q(season_number__isnull=True))
@@ -182,8 +199,8 @@ def _recorded_minutes(user) -> float:
 def summary_overview(user) -> dict[str, Any]:
     """The stats screen's numbers. Works count once, by their latest record; scores by the latest record with one."""
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
-    latest = _latest_per_work(works).annotate(category=_category())
-    scored = _latest_per_work(works.filter(score__isnull=False)).annotate(category=_category())
+    latest = latest_per_work(works).annotate(category=_category())
+    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=_category())
     totals = latest.aggregate(work_count=Count("id"), completed_count=Count("id", filter=Q(status=TrackingEntry.Status.COMPLETED)))
     return {
         **totals,

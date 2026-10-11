@@ -76,19 +76,25 @@ def _progress_value(key: str):
     return Case(When(kind="progress_changed", then=Cast(KT(f"payload__{key}"), FloatField())))
 
 
-def activity_events(user) -> QuerySet[TrackingEvent]:
-    """The user's tracking events the timeline shows as activities; the heatmap and month headings count these.
-
-    Automatic metadata updates and a series record copying its season are not the user's doing. A finished
-    record shows on its finishing day instead of its change to completed. A TV season's progress follows its
-    watches, so only going back counts, and the season changes its watches made are left to the watches.
-    """
-    events = TrackingEvent.objects.filter(entry__user=user).annotate(
+def user_events(user) -> QuerySet[TrackingEvent]:
+    """The tracking events the user made: automatic metadata updates and a series record copying its season are not
+    the user's doing. Each carries its `activity_source`."""
+    return (
+        TrackingEvent.objects.filter(entry__user=user)
         # An event without a source is the user's; the default keeps it through the exclusions below.
-        activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()),
-        progress_from=_progress_value("from"),
-        progress_to=_progress_value("to"),
+        .annotate(activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()))
+        .exclude(activity_source__in=AUTOMATED_ACTIVITY_SOURCES)
+        .exclude(activity_source__startswith="season_")
     )
+
+
+def activity_events(user) -> QuerySet[TrackingEvent]:
+    """The user's events (`user_events`) the timeline shows as activities; the heatmap and month headings count these.
+
+    A finished record shows on its finishing day instead of its change to completed. A TV season's progress follows
+    its watches, so only going back counts, and the season changes its watches made are left to the watches.
+    """
+    events = user_events(user).annotate(progress_from=_progress_value("from"), progress_to=_progress_value("to"))
     going_back = Q(kind="progress_changed", progress_to__lt=F("progress_from"))
     tv_season = Q(entry__media__media_type="tv", entry__season_number__isnull=False)
     tv_season_activity = going_back | (~Q(kind="progress_changed") & ~Q(activity_source__in=TV_EPISODE_SOURCES))
@@ -97,12 +103,7 @@ def activity_events(user) -> QuerySet[TrackingEvent]:
         payload__contains={"to": TrackingEntry.Status.COMPLETED},
         entry__in=completion_entries(user),
     )
-    return (
-        events.exclude(activity_source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .exclude(activity_source__startswith="season_")
-        .exclude(finished)
-        .filter(~tv_season | tv_season_activity)
-    )
+    return events.exclude(finished).filter(~tv_season | tv_season_activity)
 
 
 def _episode_candidates(

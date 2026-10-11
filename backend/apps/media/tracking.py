@@ -39,6 +39,7 @@ from .tracking_state import (
     normalize_total,
     validate_date_range,
     validate_status,
+    validate_watched_at,
 )
 from .tv_tracking import episode_progress_status, released_season_groups, season_groups
 
@@ -378,6 +379,7 @@ def normalize_watched_at(value: datetime | None) -> datetime:
     watched_at = value or timezone.now()
     if timezone.is_naive(watched_at):
         watched_at = timezone.make_aware(watched_at, timezone.get_current_timezone())
+    validate_watched_at(watched_at)
     return watched_at
 
 

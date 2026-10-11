@@ -1,9 +1,11 @@
 import uuid
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models.functions import Length
 from django.db.models.lookups import LessThanOrEqual
+from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.media.details import details_current, migrate_details
@@ -420,6 +422,31 @@ class CalendarSubscription(models.Model):
 MAX_PROGRESS = 10_000_000
 MAX_NOTES_LENGTH = 20_000
 
+# What was done has already happened. A record's day is no later than the newest day on Earth, at UTC+14: the
+# browser picking it may be ahead of the server's zone. A watch's time is no later than now, give or take a
+# device clock running a little fast. Both are read at the statement, after the app checked the same bounds.
+WATCH_CLOCK_LEEWAY = timedelta(minutes=5)
+
+
+def latest_day_on_earth() -> date:
+    return (timezone.now() + timedelta(hours=14)).date()
+
+
+def latest_watch_time() -> datetime:
+    return timezone.now() + WATCH_CLOCK_LEEWAY
+
+
+class LatestDayOnEarth(models.Func):
+    arity = 0
+    template = "((statement_timestamp() AT TIME ZONE 'Etc/GMT-14')::date)"
+    output_field = models.DateField()
+
+
+class LatestWatchTime(models.Func):
+    arity = 0
+    template = f"(statement_timestamp() + interval '{int(WATCH_CLOCK_LEEWAY.total_seconds())} seconds')"
+    output_field = models.DateTimeField()
+
 
 class TrackingStatus(models.TextChoices):
     PLANNED = "planned", "Planned"
@@ -526,6 +553,11 @@ class TrackingEntry(models.Model):
                 | models.Q(started_on__lte=models.F("finished_on")),
                 name="tracking_dates_in_order",
             ),
+            models.CheckConstraint(
+                condition=(models.Q(started_on__isnull=True) | models.Q(started_on__lte=LatestDayOnEarth()))
+                & (models.Q(finished_on__isnull=True) | models.Q(finished_on__lte=LatestDayOnEarth())),
+                name="tracking_dates_not_ahead",
+            ),
             # A date marked unknown holds no date.
             models.CheckConstraint(
                 condition=models.Q(started_on_unknown=False) | models.Q(started_on__isnull=True),
@@ -629,6 +661,10 @@ class EpisodeWatch(models.Model):
                     | models.Q(watched_at_unknown=False, watched_at__isnull=False)
                 ),
                 name="episode_watch_date_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(watched_at__isnull=True) | models.Q(watched_at__lte=LatestWatchTime()),
+                name="episode_watch_time_not_ahead",
             ),
         ]
 

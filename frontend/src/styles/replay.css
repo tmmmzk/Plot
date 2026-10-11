@@ -1,0 +1,970 @@
+/* Replay: a year looked back on, over its posters' colors. Everything drawn on the panels uses Plot's own accent. */
+
+.replayPage {
+  word-break: keep-all;
+}
+
+/* Over the dithered backdrop. */
+.replayPage > :not(.ditherBackdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+/* The page title: the year, turning as NumberFlow, then "Replay". */
+.replayTitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+}
+
+/* The heading of the year */
+
+.replayHero {
+  display: grid;
+  gap: 18px;
+  padding: 56px 4px 12px;
+}
+
+.replayHeroSentence {
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.replayHeroNumbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 10px 0 0;
+}
+
+/* A number with its unit and name, at the top and in the year's numbers alike. */
+.replayHeroNumbers div,
+.replayNumbers div {
+  display: grid;
+  gap: 2px;
+}
+
+.replayHeroNumbers dt,
+.replayNumbers dt {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.replayHeroNumbers dd,
+.replayNumbers dd {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+}
+
+.replayHeroNumbers strong,
+.replayNumbers strong {
+  color: var(--text);
+  font-size: var(--font-size-metric);
+  font-weight: 700;
+}
+
+.replayDelta {
+  color: var(--success-text);
+  font-size: var(--font-size-micro);
+  font-weight: 700;
+}
+
+.replayDelta.isDown {
+  color: var(--muted);
+}
+
+/* Sections, one to a row. */
+
+.replayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.replaySection {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  min-width: 0;
+  padding: 32px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+/* Headings as the stats screen's panels have them. */
+.replaySection h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.replayLead {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.replayLead span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Works */
+
+.replayPoster {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--media-placeholder);
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  aspect-ratio: 2 / 3;
+  cursor: pointer;
+  transition: box-shadow var(--motion-control) var(--ease-ui);
+}
+
+.replayPoster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+/* Hover as the app's poster cards have it: a soft shadow and the image a touch lighter. */
+
+.replayPoster:hover {
+  box-shadow: var(--shadow-soft);
+}
+
+.replayPoster:hover img {
+  opacity: 0.94;
+}
+
+.replayClipped {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replayWorkLine {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.replayWorkLine > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.replayWorkLine strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.replayWorkLine span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+/* The year's works */
+
+.replayTop {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-areas:
+    "poster copy"
+    "runners runners";
+  align-items: end;
+  gap: 24px 22px;
+}
+
+.replayPoster.isFirst {
+  grid-area: poster;
+  width: 100%;
+  border-radius: 12px;
+}
+
+.replayTopCopy {
+  display: grid;
+  grid-area: copy;
+  gap: 6px;
+  min-width: 0;
+}
+
+.replayTopRank,
+.replayRunnerRank {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+}
+
+.replayTopCopy strong {
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.replayTopCopy > span:last-child {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.replayRunnersUp {
+  display: grid;
+  grid-area: runners;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayRunnersUp li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+  column-gap: 14px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+.replayRunnersUp li > .replayPoster {
+  grid-row: span 3;
+  width: 56px;
+}
+
+.replayRunnersUp strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.replayRunnersUp li > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+/* Wide: the first work beside its title, and the runners-up beside both. */
+@media (min-width: 1180px) {
+  .replayTop {
+    grid-template-columns: 128px minmax(220px, 0.9fr) minmax(0, 1.6fr);
+    grid-template-areas: "poster copy runners";
+  }
+
+  .replayRunnersUp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-self: center;
+  }
+}
+
+/* The year as it went */
+
+.replayMonths {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayMonths li {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 40px auto;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 10px;
+}
+
+/* As the stats screen's chart tooltips look. */
+.replayTooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.replayTooltip b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.replayMonths li:first-child .replayTooltip {
+  left: 0;
+  transform: none;
+}
+
+.replayMonths li:last-child .replayTooltip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.replayMonthPoster {
+  display: grid;
+  width: 100%;
+  max-width: 76px;
+  justify-self: center;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  aspect-ratio: 2 / 3;
+}
+
+.replayMonthPoster .replayPoster {
+  width: 100%;
+}
+
+.replayMonthBar {
+  align-self: end;
+  min-block-size: 3px;
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0.28;
+  transition: opacity var(--motion-hover) var(--ease-ui);
+}
+
+.replayMonths li:hover .replayMonthBar,
+.replayMonths li:focus-visible .replayMonthBar {
+  opacity: 0.6;
+}
+
+.replayMonths li.isBusiest .replayMonthBar {
+  opacity: 1;
+}
+
+.replayMonthLabel {
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+  text-align: center;
+}
+
+.replayMonths li.isBusiest .replayMonthLabel {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Months of this year still to come. */
+.replayMonths li.isAhead .replayMonthPoster {
+  border: 1px dashed var(--line);
+  background: transparent;
+}
+
+.replayFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 20px 32px;
+  margin: 0;
+}
+
+.replayFacts > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The small headings over a part of a section. */
+.replayFacts dt,
+.replayScores figcaption,
+.replayRecordBody > span:first-child,
+.replayTasteList h3,
+.replayFirsts h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.replayFacts dd {
+  margin: 0;
+}
+
+/* New releases against older works, as one long bar split between them. */
+.replaySplit {
+  display: flex;
+  overflow: hidden;
+  height: 34px;
+  border-radius: 10px;
+  gap: 2px;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.replaySplit span {
+  display: flex;
+  flex-basis: 0;
+  align-items: center;
+  min-width: 64px;
+  padding: 0 12px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.replaySplit span:first-child:not(:last-child) {
+  background: var(--accent-fill);
+  color: var(--text-inverse);
+}
+
+.replayFactWorks {
+  display: grid;
+  gap: 10px;
+}
+
+/* The headline with the split of new and older works on its right. */
+.replayErasHead {
+  display: grid;
+  align-items: center;
+  gap: 20px 40px;
+}
+
+@media (min-width: 700px) {
+  .replayErasHead {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* The four broadcast seasons as tiles in their own colors: faint for a season the year did not follow, full for one it did. */
+.replaySeasons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.replaySeasons span {
+  --season: var(--accent);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--season) 7%, var(--panel));
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+}
+
+.replaySeasons .isWinter { --season: #4f86c6; }
+.replaySeasons .isSpring { --season: #d9729a; }
+.replaySeasons .isSummer { --season: #3f9a5c; }
+.replaySeasons .isFall { --season: #d07a2c; }
+
+.replaySeasons strong {
+  color: var(--icon-muted);
+  font-size: var(--font-size-card-title);
+  font-weight: 700;
+}
+
+.replaySeasons .isSeen {
+  background: color-mix(in srgb, var(--season) 22%, var(--panel));
+  color: color-mix(in srgb, var(--season) 70%, var(--text));
+}
+
+.replaySeasons .isSeen strong {
+  color: color-mix(in srgb, var(--season) 80%, var(--text));
+}
+
+/* The year's records: each one's posters as a small tilted pile beside what it is and its number. */
+
+.replayRecords {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 36px 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayRecords li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.replayRecordBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.replayRecordValue {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.replayRecordValue strong {
+  color: var(--text);
+  font-size: var(--font-size-metric);
+  font-weight: 700;
+}
+
+.replayRecordValue strong i {
+  margin: 0 4px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-style: normal;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.replayRecordTitle {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+/* As the sign-in poster picker piles its posters: each a little over the last, tilted by its work. The pile keeps to
+   the side of its text and is only as wide as its posters, so a lone poster leaves no gap on either side; under the
+   pointer it spreads away from the text so each poster can be reached. A poster itself only lightens, it does not
+   come forward. */
+.replayPile {
+  --pile-gap: 22px;
+  position: relative;
+  width: calc(56px + (var(--pile-count) - 1) * 22px);
+  height: 88px;
+}
+
+.replayPile:hover,
+.replayPile:focus-within {
+  --pile-gap: 32px;
+}
+
+.replayPile > span {
+  position: absolute;
+  top: 0;
+  right: calc((var(--pile-count) - 1 - var(--pile-slot)) * var(--pile-gap));
+  z-index: var(--pile-slot);
+  transition: right var(--motion-control) var(--ease-ui);
+}
+
+.replayPile .replayPoster {
+  width: 56px;
+  border-radius: 6px;
+  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
+  transform: rotate(var(--pile-tilt, 0deg));
+}
+
+.replayPile .replayPoster:hover {
+  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
+}
+
+/* Me against everyone: two dots on a line from 0 to 10 for each work, and the user's spread of scores. */
+
+/* The headline and the user's spread of scores share a row on a wide screen; the works compared run under them, two
+   to a row where the section has room for them. */
+.replayVersusHead {
+  display: grid;
+  align-items: start;
+  gap: 20px 40px;
+}
+
+@media (min-width: 961px) {
+  .replayVersusHead {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  }
+}
+
+.replayGaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 14px 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each work as its poster, its title over the line of the two scores, and the scores as numbers. */
+.replayGaps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 16px;
+}
+
+.replayGapBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.replayGapBody strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.replayGapTrack {
+  position: relative;
+  height: 14px;
+}
+
+/* The line from 0 to 10 and the stretch between the two scores, both with round ends. */
+.replayGapTrack::before,
+.replayGapSpan {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  transform: translateY(-50%);
+}
+
+.replayGapTrack::before {
+  inset-inline: 0;
+  background: var(--surface-muted);
+  content: "";
+}
+
+.replayGapSpan {
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.replayGapAll,
+.replayGapMe {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.replayGapAll {
+  left: var(--all);
+  border: 2px solid var(--icon-muted);
+  background: var(--panel);
+}
+
+.replayGapMe {
+  left: var(--me);
+  background: var(--accent);
+}
+
+.replayGapNumbers {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.replayGapNumbers b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.replayScores {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.replayBars {
+  min-width: 0;
+}
+
+.replayLegend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.replayLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replayLegend span::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  content: "";
+}
+
+.replayLegend .isMe::before {
+  background: var(--accent);
+}
+
+.replayLegend .isAll::before {
+  box-sizing: border-box;
+  border: 2px solid var(--icon-muted);
+}
+
+/* Taste: each kind's five most shared, side by side. */
+
+.replayTaste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 24px 32px;
+}
+
+.replayTasteList {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.replayTasteList ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: taste;
+}
+
+.replayTasteList li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--font-size-body);
+  counter-increment: taste;
+}
+
+.replayTasteList li::before {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  content: counter(taste);
+}
+
+.replayTasteList li:first-child {
+  font-size: var(--font-size-card-title);
+  font-weight: 700;
+}
+
+.replayTasteList li > span:last-child {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.replayFirsts {
+  display: grid;
+  gap: 10px;
+}
+
+.replayFirsts dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.replayFirsts div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  font-size: var(--font-size-body);
+}
+
+.replayFirsts dt {
+  color: var(--muted);
+}
+
+.replayFirsts dd {
+  margin: 0;
+}
+
+/* The year in numbers, and its days in its own color. */
+
+.replayNumbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 20px;
+  margin: 0;
+}
+
+.replayNumbers dt {
+  grid-row: 2;
+}
+
+.replayHeatmap {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.replayHeatmapFacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.replayHeatmapFacts span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+/* The weeks fill the panel; useHeatmapCells sets the cell size when the panel's width changes. */
+.replayHeatmap .timelineActivityGraph {
+  --activity-cell-size: var(--replay-cell, 12px);
+}
+
+.replayPage .timelineActivityCell.level1 { background: color-mix(in srgb, var(--accent) 25%, var(--surface-subtle)); }
+.replayPage .timelineActivityCell.level2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface-subtle)); }
+.replayPage .timelineActivityCell.level3 { background: color-mix(in srgb, var(--accent) 75%, var(--surface-subtle)); }
+.replayPage .timelineActivityCell.level4 { background: var(--accent); }
+
+/* What carries on */
+
+.replayClosing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 961px) {
+  .replayClosing.hasLists {
+    grid-template-columns: minmax(0, 2.4fr) minmax(200px, 1fr);
+  }
+}
+
+.replayGoing {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.replayGoing ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayGoing li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.replayGoing .replayPoster {
+  width: 100%;
+}
+
+.replayGoing li > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.replayListsMade {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.replayListsMade ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayListsMade li {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.replayListsMade > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+/* The stats screen's phone layout: tighter panels. */
+@media (max-width: 720px) {
+  .replayHero {
+    padding-top: 40px;
+  }
+
+  .replayHeroNumbers {
+    gap: 12px 24px;
+  }
+
+  .replaySection {
+    gap: 22px;
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+
+  .replayLead {
+    font-size: var(--font-size-heading);
+  }
+
+  .replayTop {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 18px 16px;
+  }
+
+  .replayRunnersUp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .replayMonths {
+    grid-template-columns: none;
+    grid-auto-columns: 52px;
+    grid-auto-flow: column;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .replayHeroSentence {
+    font-size: 24px;
+  }
+}

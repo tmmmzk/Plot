@@ -23,6 +23,8 @@ export type Screen =
   | { kind: "calendar"; month?: string; view?: CalendarView }
   | { kind: "timeline" }
   | { kind: "stats" }
+  /** Without a year, this year. */
+  | { kind: "replay"; year?: number }
   | { kind: "settings"; tab: SettingsTab };
 
 const mediaTypes = new Set<MediaType>(["movie", "tv", "anime", "manga", "game", "book", "comic", "boardgame"]);
@@ -212,6 +214,11 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
     if (parts.length === 1) return { kind: "category", mediaType: rootType };
   }
   if (parts[0] === "stats" && parts.length === 1) return { kind: "stats" };
+  if (parts[0] === "stats" && parts[1] === "replay" && parts.length <= 3) {
+    if (parts.length === 2) return { kind: "replay" };
+    const year = positiveInteger(parts[2]);
+    if (year && year <= 9999) return { kind: "replay", year };
+  }
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
   if (parts[0] === "settings" && parts.length <= 2) {
     if (parts.length === 1) return { kind: "settings", tab: "account" };
@@ -241,6 +248,7 @@ export function screenPath(screen: Screen) {
     return `/library/entry/${screen.entryId}`;
   }
   if (screen.kind === "stats") return "/stats";
+  if (screen.kind === "replay") return screen.year ? `/stats/replay/${screen.year}` : "/stats/replay";
   if (screen.kind === "timeline") return "/timeline";
   if (screen.kind === "lists") return screen.listId ? `/lists/${screen.listId}` : "/lists";
   if (screen.kind === "calendar") {

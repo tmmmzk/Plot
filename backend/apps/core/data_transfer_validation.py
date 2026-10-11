@@ -25,6 +25,7 @@ from apps.media.tracking_state import (
     normalize_total,
     progress_change_value,
     validate_date_range,
+    validate_watched_at,
 )
 
 DATA_EXPORT_FORMAT = "plot-data-export"
@@ -293,6 +294,8 @@ def validate_backup_document(payload: Any) -> BackupDocument:
             watched_at = _datetime(watch.get("watched_at"), "시청 시각")
             if watched_at_unknown == (watched_at is not None):
                 raise HttpError(400, "에피소드 시청 날짜 상태가 올바르지 않습니다")
+            if watched_at is not None:
+                _checked("시청 시각", validate_watched_at, watched_at)
             _datetime(watch.get("created_at"), "시청 기록 생성 시각")
             _datetime(watch.get("updated_at"), "시청 기록 수정 시각")
         for raw_event in events:

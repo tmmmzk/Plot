@@ -569,6 +569,11 @@ class StatsSummaryOut(Schema):
     score_ranking: list[StatsRankedRecordOut]
 
 
+class StatsProgressOut(Schema):
+    unit: ProgressUnit
+    amount: float
+
+
 class TimelineItemOut(LinkedItemOut):
     classification: LibraryClassificationOut
     progress_unit: ProgressUnit
@@ -606,6 +611,244 @@ class TimelineOut(Schema):
     records: list[TimelineRecordOut]
     # Each month with activity, newest first.
     months: list[TimelineMonthOut]
+
+
+class StatsReplayActivityOut(Schema):
+    total_count: int
+    active_days: int
+    max_count: int
+    # The most days in a row with activity within the year.
+    longest_streak: int
+    # ISO weekday, 1 Monday to 7 Sunday; none without activity.
+    most_active_weekday: int | None
+    # Every day of the year, January 1 first.
+    days: list[StatsActivityDayOut]
+
+
+class StatsReplayWorkOut(Schema):
+    media_id: int
+    # Its activities in the year: progress, scores and notes changed, watches and the finish.
+    activity_count: int
+
+
+class StatsReplayMonthOut(TimelineMonthOut):
+    # The work the month was spent on most; none in a month without activity.
+    media_id: int | None
+
+
+class StatsReplayDatedWorkOut(Schema):
+    media_id: int
+    date: date
+
+
+class StatsReplaySpanOut(Schema):
+    media_id: int
+    # Counted inclusively: started and finished on the same day is one day.
+    days: int
+
+
+class StatsReplayQuickestOut(StatsReplaySpanOut):
+    amount: float
+    unit: ProgressUnit
+
+
+class StatsReplayWaitOut(Schema):
+    media_id: int
+    # From adding it to Plot as planned to finishing it.
+    days: int
+
+
+class StatsReplayRewatchOut(Schema):
+    media_id: int
+    playthrough: int
+
+
+class StatsReplayRescoreOut(Schema):
+    media_id: int
+    before: float
+    after: float
+
+
+class StatsReplayDayCountOut(Schema):
+    date: date
+    count: int
+
+
+class StatsReplayGameOut(Schema):
+    media_id: int
+    hours: float
+
+
+class StatsReplayBingeOut(Schema):
+    media_id: int
+    date: date
+    episodes: int
+
+
+class StatsReplayHighlightsOut(Schema):
+    """Records of the year worth a card each; a highlight the year has nothing for is none or empty."""
+
+    first_finished: StatsReplayDatedWorkOut | None
+    last_finished: StatsReplayDatedWorkOut | None
+    # The shortest start to finish of a work with more than one part (not a film).
+    quickest: StatsReplayQuickestOut | None
+    longest: StatsReplaySpanOut | None
+    longest_wait: StatsReplayWaitOut | None
+    rewatched: list[StatsReplayRewatchOut]
+    dropped: list[int]
+    # The biggest score change made in the year.
+    change_of_heart: StatsReplayRescoreOut | None
+    busiest_day: StatsReplayDayCountOut | None
+    # YYYY-MM.
+    busiest_month: str | None
+    # The game with the most hours played in the year.
+    longest_game: StatsReplayGameOut | None
+    # The most episodes of one work watched in one day, three or more.
+    binge: StatsReplayBingeOut | None
+
+
+class StatsReplayScoreGapOut(Schema):
+    media_id: int
+    score: float
+    # The provider's average, out of ten as the user's score is.
+    provider_score: float
+
+
+class StatsReplayScoreCountOut(Schema):
+    score_point: int
+    count: int
+
+
+class StatsReplayVersusOut(Schema):
+    """The user's scores of the works finished in the year against their providers' averages."""
+
+    # The user's score minus the provider's, on average; above zero is kinder than everyone else.
+    average_gap: float | None
+    count: int
+    # The works the user differs on most, up to six, widest first.
+    gaps: list[StatsReplayScoreGapOut]
+    # The user's scores of the year's works, rounded to whole points (halves up), lowest first.
+    score_counts: list[StatsReplayScoreCountOut]
+
+
+class StatsReplayOldestOut(Schema):
+    media_id: int
+    release_year: int
+
+
+class StatsReplaySeasonOut(Schema):
+    # WINTER, SPRING, SUMMER or FALL, as AniList names a broadcast season.
+    season: str
+    count: int
+
+
+class StatsReplayReleaseYearOut(Schema):
+    year: int
+    count: int
+
+
+class StatsReplayErasOut(Schema):
+    """When the year's works came out: that year or before it."""
+
+    new_count: int
+    old_count: int
+    # Years between coming out and the year looked back on.
+    average_age: float | None
+    # The two oldest, oldest first.
+    oldest: list[StatsReplayOldestOut]
+    # The works of each release year up to the year looked back on, earliest first.
+    release_years: list[StatsReplayReleaseYearOut]
+    # The year's own release the user got to soonest after it came out; none without one with a whole release date.
+    quickest_new: StatsReplaySpanOut | None
+    # Anime of the year's own broadcast seasons.
+    anime_seasons: list[StatsReplaySeasonOut]
+
+
+class StatsReplayKeyCountOut(Schema):
+    key: str
+    count: int
+
+
+class StatsReplayTasteOut(Schema):
+    """What the year's works share most, five of each at most, as stored for each work; names are kept as the
+    providers give them.
+
+    A game's platforms are where it came out, not where it was played, so they are not counted.
+    """
+
+    genres: list[StatsReplayKeyCountOut]
+    studios: list[StatsReplayKeyCountOut]
+    creators: list[StatsReplayKeyCountOut]
+    # Shared most in the year and never among the works known before it (added, started or finished earlier).
+    new_genres: list[str]
+    new_studios: list[str]
+    new_creators: list[str]
+    # AniList source material codes, such as MANGA or ORIGINAL.
+    sources: list[StatsReplayKeyCountOut]
+    # ISO 639-1 codes.
+    languages: list[StatsReplayKeyCountOut]
+
+
+class StatsReplayColorOut(Schema):
+    # #rrggbb.
+    color: str
+    # From 0.3 to 1: the work's activity in the year, up to twice the top works' median, nudged by its score.
+    weight: float
+
+
+class StatsReplayTotalsOut(Schema):
+    completed_count: int
+    recorded_minutes: float
+    active_days: int
+
+
+class StatsReplayListOut(Schema):
+    id: int
+    title: str
+
+
+class StatsReplayListsOut(Schema):
+    # Lists made in the year, and the first three; titles may repeat.
+    count: int
+    first: list[StatsReplayListOut]
+
+
+class StatsReplayOut(Schema):
+    """A year looked back on: what happened in it, not the library as it is now (that is the summary).
+
+    Works are given by media ID; the screen draws them from the library rows it already has.
+    """
+
+    year: int
+    # The years with anything to look back on, newest first; this year is always one.
+    years: list[int]
+    start_date: date
+    end_date: date
+    # Works with a record finished, or started, in the year; each work once.
+    completed_count: int
+    started_count: int
+    # The progress made in the year: TV seasons by their watches, other records by the changes made to them.
+    progress: list[StatsProgressOut]
+    recorded_minutes: float
+    # Each finished work's latest scored record.
+    average_score: float | None
+    # The year before's headline numbers, to compare with; none before year 2.
+    previous: StatsReplayTotalsOut | None
+    # The works the year was spent on most, by activity.
+    top_works: list[StatsReplayWorkOut]
+    # January to December.
+    months: list[StatsReplayMonthOut]
+    # The top works' poster colors, each once, heaviest first; the months' works fill in below three colors.
+    palette: list[StatsReplayColorOut]
+    highlights: StatsReplayHighlightsOut
+    versus: StatsReplayVersusOut
+    # The works the year touched: anything done with them in it, a finish included.
+    eras: StatsReplayErasOut
+    taste: StatsReplayTasteOut
+    # Works the year spent time on that are still in progress or paused now, most recently changed first; up to eight.
+    still_going: list[int]
+    lists: StatsReplayListsOut
+    activity: StatsReplayActivityOut
 
 
 class EpisodeWatchOut(Schema):
