@@ -469,6 +469,15 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(replay["activity"]["longest_streak"], 0)
         self.assertEqual(replay["years"], [timezone.localdate().year])
 
+    def test_the_quickest_new_release_counts_only_days_within_the_year(self):
+        # Wished for in the year it came out, started only the next: that year got to it never, not 310 days on.
+        wished = self.work("anime", "해를 넘겨 본 신작")
+        MediaItem.objects.filter(pk=wished.pk).update(release_year=2025, release_date="2025-03-01")
+        entry = self.record(wished, status="in_progress", progress=1, started_on=date(2026, 1, 5))
+        self.event(entry, "created", date(2025, 3, 2), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+
+        self.assertIsNone(self.client.get("/api/media/stats/replay", {"year": 2025}).json()["eras"]["quickest_new"])
+
     def test_replay_needs_a_year_it_can_count(self):
         for query in ({}, {"year": 0}, {"year": 10000}, {"year": "올해"}):
             with self.subTest(query=query):

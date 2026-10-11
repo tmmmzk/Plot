@@ -233,13 +233,17 @@ def _replay_versus(scored) -> dict[str, Any]:
 
 def _quickest_new_release(user, works, year: int) -> dict[str, Any] | None:
     """The year's own release the user got to soonest: days from its release day to the first day they started or
-    finished it. Only works with a whole release date count; the year's releases are few, so they are compared here."""
+    finished it within the year, as a work added in the year may be started only the next. Only works with a whole
+    release date count; the year's releases are few, so they are compared here."""
+    end = date(year, 12, 31)
     released = dict(
         works.filter(release_year=year, release_date__regex=r"^\d{4}-\d{2}-\d{2}$").values_list("id", "release_date")
     )
     firsts = (
         TrackingEntry.objects.filter(user=user, media_id__in=list(released))
-        .values("media_id").annotate(first=Least(Min("started_on"), Min("finished_on"))).order_by()
+        .values("media_id")
+        .annotate(first=Least(Min("started_on", filter=Q(started_on__lte=end)), Min("finished_on", filter=Q(finished_on__lte=end))))
+        .order_by()
     )
     best = None
     for row in firsts:
