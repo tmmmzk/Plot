@@ -456,7 +456,7 @@
 /* The headline with the split of new and older works on its right. */
 .replayErasHead {
   display: grid;
-  align-items: end;
+  align-items: center;
   gap: 20px 40px;
 }
 
