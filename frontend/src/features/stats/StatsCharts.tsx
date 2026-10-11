@@ -26,7 +26,7 @@ type StatsChartsProps = {
   statusSeries: ChartSeries[];
 };
 
-const chartTooltipStyle = {
+export const chartTooltipStyle = {
   border: "none",
   background: "var(--panel)",
   color: "var(--text)",

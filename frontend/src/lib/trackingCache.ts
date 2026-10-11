@@ -82,7 +82,7 @@ export async function applyItemChange(client: QueryClient, change: ItemChange) {
     replaceLibraryRows(client, change.item.id, change.library)
   ]);
   // Lists, the timeline and the calendar show the work's poster and category; the stats count by category.
-  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.summary]
+  return Promise.all([queryKeys.lists.all, queryKeys.lists.detailRoot, queryKeys.timeline, queryKeys.releaseEvents.all, queryKeys.stats.summary, queryKeys.stats.replayRoot]
     .map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 

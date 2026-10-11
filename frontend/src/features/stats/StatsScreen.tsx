@@ -9,11 +9,15 @@ import { countRows, mediaRatio, mediaSeries, scoreDistribution, statusSeries } f
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 
-export function StatsScreen({ entriesById, preferences }: { entriesById: Map<number, LibraryRecord>; preferences: UserPreferences }) {
+export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
+  entriesById: Map<number, LibraryRecord>;
+  onOpenReplay: () => void;
+  preferences: UserPreferences;
+}) {
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
   const summary = summaryQuery.data;
   const charts = useMemo(() => summary && chartData(summary), [summary]);
@@ -28,7 +32,7 @@ export function StatsScreen({ entriesById, preferences }: { entriesById: Map<num
 
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
-      <PageHeading title="통계" />
+      <PageHeading actions={<ActionButton onClick={onOpenReplay} size="compact">Replay</ActionButton>} title="통계" />
       {summaryQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="통계 불러오는 중" /></div>}
       {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
       {summary && charts && (

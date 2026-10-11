@@ -58,7 +58,7 @@ test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위�
     '../../lib/queryKeys': { queryKeys: { stats: { summary: ['stats', 'summary'] } } },
     './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },
     './statsSeries': series,
-    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
+    '../../components/ui': { ActionButton: 'ActionButton', LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
   });
   const library = new Map([[2, { ...rescored, score: null }], [3, row(3, '한 번 본 영화', 'movie')]]);
 
@@ -88,4 +88,50 @@ test('최고 평점은 분야를 거른 뒤 10개로 자르고 같은 점수는 
   const ranks = nodes.filter((node) => node.type === 'span' && node.props.className === 'statsPanelsRank').map((node) => node.props['aria-label']);
   assert.deepEqual(plain(ranks.slice(0, 3)), ['1위', '1위', '2위']);
   assert.equal(nodes.find((node) => node.type === 'button').props['aria-label'], '최고 평점 작품 11개 보기');
+});
+
+test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 큰 숫자 줄로 꺼낸다', () => {
+  const model = loadSource('src/features/stats/replayModel.ts');
+  const replay = {
+    year: 2025,
+    palette: [{ color: '#aa0000', weight: 1 }, { color: 'not a color', weight: 0.8 }, { color: '#00AA00', weight: 0.4 }],
+    highlights: {
+      quickest: { media_id: 1, days: 1, amount: 12, unit: 'episode' },
+      longest: null,
+      longest_wait: { media_id: 2, days: 365 },
+      change_of_heart: { media_id: 3, before: 9, after: 6 },
+      longest_game: { media_id: 4, hours: 40.25 },
+      rewatched: [{ media_id: 5, playthrough: 2 }],
+      dropped: [],
+    },
+    eras: { release_years: [{ year: 1988, count: 1 }, { year: 2024, count: 2 }, { year: 2025, count: 3 }] },
+  };
+
+  // Too few colors of its own are padded with Plot's at half weight, never repeating one.
+  const palette = plain(model.replayPalette(replay));
+  assert.deepEqual(palette.slice(0, 2), [{ color: '#aa0000', weight: 1 }, { color: '#00AA00', weight: 0.4 }]);
+  assert.deepEqual([palette.length, palette[2].weight], [3, 0.5]);
+  const records = plain(model.replayRecords(replay));
+  assert.deepEqual(records.map((record) => record.key), ['quickest', 'wait', 'heart', 'game', 'rewatched']);
+  assert.deepEqual([records[0].value, records[0].unit, records[0].detail], ['1', '일', '12화']);
+  assert.deepEqual([records[2].value, records[2].sentence], ['9.0→6.0', '다시 생각해 본 작품']);
+  assert.equal(records[3].value, '40.3');
+  // 38 years in columns of two; the year looked back on ends the last one.
+  const columns = plain(model.releaseColumns(replay));
+  assert.equal(columns.length, 19);
+  assert.deepEqual([columns[0], columns.at(-1)], [{ from: 1988, to: 1989, count: 1 }, { from: 2024, to: 2025, count: 5 }]);
+  assert.equal(model.difference(39, 16), '작년보다 +23');
+  assert.equal(model.difference(5, 0), null);
+  assert.equal(model.seasonName('SPRING'), '봄');
+});
+
+test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
+  const model = loadSource('src/features/stats/replayModel.ts');
+  const rows = new Map([[1, row(1, '첫 회차', 'movie')], [2, row(2, '두 번째 회차', 'movie', 2)], [3, row(3, '다른 작품', 'anime')]]);
+  rows.get(1).item.id = 10; rows.get(2).item.id = 10; rows.get(3).item.id = 11;
+
+  const works = model.libraryWorks(rows);
+
+  assert.equal(works.get(10).item.title, '두 번째 회차');
+  assert.equal(works.get(11).item.title, '다른 작품');
 });

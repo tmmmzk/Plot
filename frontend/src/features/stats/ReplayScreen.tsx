@@ -1,0 +1,106 @@
+import NumberFlow from "@number-flow/react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useDeferredValue, useId, useMemo } from "react";
+
+import { getStatsReplay } from "../../api/activity";
+import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
+import { queryKeys } from "../../lib/queryKeys";
+import { libraryWorks, replayRecords } from "./replayModel";
+import {
+  ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
+  TopWorksSection, VersusSection
+} from "./ReplaySections";
+import type { StatsReplay } from "../../types/activity";
+import type { LibraryRecord } from "../../types/library";
+import type { ProgressUnit } from "../../types/media";
+import type { UserPreferences } from "../../types/preferences";
+import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+
+// What the progress made in a year reads as, by its unit. Comics and board games are on their way out and are not shown.
+const progressLabels: Partial<Record<ProgressUnit, { label: string; unit: string }>> = {
+  item: { label: "본 영화", unit: "편" },
+  episode: { label: "본 에피소드", unit: "화" },
+  chapter: { label: "읽은 챕터", unit: "화" },
+  page: { label: "읽은 페이지", unit: "쪽" },
+  hour: { label: "플레이 시간", unit: "시간" }
+};
+
+/** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
+export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
+  entriesById: Map<number, LibraryRecord>;
+  onChangeYear: (year: number) => void;
+  onOpenWork: (row: LibraryRecord) => void;
+  preferences: UserPreferences;
+  year: number;
+}) {
+  const yearId = useId();
+  const replayQuery = useQuery({ queryKey: queryKeys.stats.replay(year), queryFn: () => getStatsReplay(year), placeholderData: keepPreviousData });
+  // Another year's page is drawn in the background, so the year's number turns without waiting for it.
+  const replay = useDeferredValue(replayQuery.data);
+  const { locale } = preferences;
+  const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
+  const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: onOpenWork }), [library, onOpenWork]);
+  const view = useMemo(() => replay && viewModel(replay, locale), [replay, locale]);
+  const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
+
+  return (
+    <section className="pageScreen utilityPage statsPage replayPage">
+      <PageHeading
+        actions={(
+          <label className="statsPanelsFilter" htmlFor={yearId}>
+            <span className="srOnly">연도</span>
+            <select aria-label="연도" id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
+              {years.map((option) => <option key={option} value={option}>{option}년</option>)}
+            </select>
+          </label>
+        )}
+        title={(
+          <span aria-label={`${year} Replay`} className="replayTitle">
+            <NumberFlow
+              format={{ useGrouping: false }}
+              opacityTiming={numberFlowOpacityTiming}
+              spinTiming={numberFlowTransformTiming}
+              transformTiming={numberFlowTransformTiming}
+              value={year}
+            />
+            <span aria-hidden="true">Replay</span>
+          </span>
+        )}
+      />
+      {replayQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="Replay 불러오는 중" /></div>}
+      {replayQuery.error && <Notice state="error">{replayQuery.error.message}</Notice>}
+      {replay && view && (
+        <>
+          <ReplayHero locale={locale} replay={replay} />
+          <div className="replayGrid">
+            <TopWorksSection replay={replay} works={works} />
+            <MonthsSection formatDay={view.formatDay} replay={replay} works={works} />
+            <RecordsSection records={view.records} works={works} />
+            <VersusSection replay={replay} works={works} />
+            <ErasSection replay={replay} works={works} />
+            <TasteSection replay={replay} />
+            <NumbersSection cards={view.progress} locale={locale} preferences={preferences} replay={replay} />
+            <ClosingSection replay={replay} works={works} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function viewModel(replay: StatsReplay, locale: UserPreferences["locale"]) {
+  const dayFormatter = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" });
+  const minutes = Math.round(replay.recorded_minutes);
+  return {
+    formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
+    records: replayRecords(replay),
+    progress: [
+      // Progress times runtime, and some runtimes come from one episode, so this is an estimate.
+      ...(minutes ? [{ amount: minutes, label: "추정 활동 시간", unit: "분" }] : []),
+      ...replay.progress.flatMap(({ amount, unit }) => {
+        const label = progressLabels[unit];
+        return label ? [{ amount, ...label }] : [];
+      })
+    ]
+  };
+}

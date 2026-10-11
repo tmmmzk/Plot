@@ -88,7 +88,9 @@ export const queryKeys = {
   stats: {
     all: ["stats"] as const,
     activity: ["stats", "activity"] as const,
-    summary: ["stats", "summary"] as const
+    summary: ["stats", "summary"] as const,
+    replayRoot: ["stats", "replay"] as const,
+    replay: (year: number) => ["stats", "replay", year] as const
   },
   timeline: ["timeline"] as const,
   releaseEvents: {

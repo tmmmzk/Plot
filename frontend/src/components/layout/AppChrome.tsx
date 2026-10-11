@@ -38,9 +38,10 @@ export const utilityNavigation: NavigationItem[] = [
 ];
 export const tvSeriesNavigation: { label: string; target: Screen } = { label: "TV 시리즈", target: { kind: "tv-series" } };
 
-// Whether a menu item stands for the screen shown; a work's detail stays under its category.
+// Whether a menu item stands for the screen shown; a work's detail stays under its category, and Replay under stats.
 export function isNavigationActive(target: Screen, screen: Screen) {
   if (target.kind === "category") return (screen.kind === "category" || screen.kind === "detail") && screen.mediaType === target.mediaType;
+  if (target.kind === "stats") return screen.kind === "stats" || screen.kind === "replay";
   return screen.kind === target.kind;
 }
 
