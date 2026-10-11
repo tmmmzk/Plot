@@ -55,7 +55,7 @@ export function replayRecords(replay: StatsReplay): ReplayRecord[] {
     records.push({ key: "rewatched", value: String(highlights.rewatched.length), unit: "편", sentence: "다시 본 작품", mediaIds: highlights.rewatched.map((work) => work.media_id) });
   }
   if (highlights.dropped.length) {
-    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: "편", sentence: "여기까지만 본 작품", mediaIds: highlights.dropped });
+    records.push({ key: "dropped", value: String(highlights.dropped.length), unit: "편", sentence: "보다가 그만둔 작품", mediaIds: highlights.dropped });
   }
   return records;
 }
