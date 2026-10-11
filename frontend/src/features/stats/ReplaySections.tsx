@@ -89,7 +89,7 @@ function PosterPile({ mediaIds, works }: { mediaIds: number[]; works: ReplayWork
   const rows = mediaIds.flatMap((id) => works.get(id) ?? []).slice(0, 3);
   if (!rows.length) return null;
   return (
-    <div className="replayPile">
+    <div className="replayPile" style={{ "--pile-count": rows.length } as CSSProperties}>
       {rows.map((row, slot) => (
         <span key={row.item.id} style={{ "--pile-slot": slot, "--pile-tilt": `${((row.item.id * 7) % 13 - 6) * 0.35}deg` } as CSSProperties}>
           <WorkPoster row={row} titled={rows.length === 1} works={works} />

@@ -448,9 +448,9 @@
 
 .replayRecords li {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
 }
 
@@ -488,8 +488,9 @@
   font-weight: 600;
 }
 
-/* As the sign-in poster picker piles its posters: each a little over the last, tilted by its work. Under the pointer
-   the pile spreads out so each poster can be reached; a poster itself only lightens, it does not come forward. */
+/* As the sign-in poster picker piles its posters: each a little over the last, tilted by its work. The pile keeps to
+   the side of its text, so a lone poster sits right by it; under the pointer it spreads away from the text so each
+   poster can be reached. A poster itself only lightens, it does not come forward. */
 .replayPile {
   --pile-gap: 22px;
   position: relative;
@@ -498,15 +499,15 @@
 
 .replayPile:hover,
 .replayPile:focus-within {
-  --pile-gap: 38px;
+  --pile-gap: 32px;
 }
 
 .replayPile > span {
   position: absolute;
   top: 0;
-  left: calc(var(--pile-slot) * var(--pile-gap));
+  right: calc((var(--pile-count) - 1 - var(--pile-slot)) * var(--pile-gap));
   z-index: var(--pile-slot);
-  transition: left var(--motion-control) var(--ease-ui);
+  transition: right var(--motion-control) var(--ease-ui);
 }
 
 .replayPile .replayPoster {
