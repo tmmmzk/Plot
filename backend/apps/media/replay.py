@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
-from .activity import AUTOMATED_ACTIVITY_SOURCES, activity_events, has_seasons
+from .activity import activity_events, has_seasons, user_events
 from .artwork_service import stored_media_point_color
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .stats import (
@@ -38,18 +38,8 @@ def _longest_streak(counts: dict[date, int]) -> int:
     return longest
 
 
-def _user_events():
-    """Events the user made: not metadata updates, and not a series record copying its season."""
-    return (
-        TrackingEvent.objects
-        .annotate(change_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()))
-        .exclude(change_source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .exclude(change_source__startswith="season_")
-    )
-
-
-def _user_progress_changes():
-    return _user_events().filter(kind="progress_changed")
+def _user_progress_changes(user):
+    return user_events(user).filter(kind="progress_changed")
 
 
 def _progress_step():
@@ -73,7 +63,7 @@ def _records_made(user, start_date: date, end_date: date):
     Progress added with a record that is not finished, or finished on a day nobody knows, was made before Plot
     knew of it and is left out. TV seasons count their watches instead.
     """
-    changes = _user_progress_changes().filter(entry_id=OuterRef("pk"))
+    changes = _user_progress_changes(user).filter(entry_id=OuterRef("pk"))
     change_in_range = Subquery(
         within_days(changes, "occurred_at", start_date, end_date)
         .values("entry_id")
@@ -143,7 +133,7 @@ def _replay_binge(user, start_date: date, end_date: date) -> dict[str, Any] | No
     )
     progressed = (
         within_days(
-            _user_progress_changes().filter(entry__user=user, entry__media__media_type=MediaItem.MediaType.ANIME, change_source="progress_adjustment"),
+            _user_progress_changes(user).filter(entry__media__media_type=MediaItem.MediaType.ANIME, activity_source="progress_adjustment"),
             "occurred_at", start_date, end_date,
         )
         .annotate(step=Greatest(_progress_step(), Value(0.0)))
@@ -183,7 +173,7 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
         finished.filter(playthrough__gt=1).values("media_id").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
         .order_by("last", "media_id").values("media_id", "playthrough")
     )
-    in_year = within_days(_user_events().filter(entry__user=user), "occurred_at", start_date, end_date)
+    in_year = within_days(user_events(user), "occurred_at", start_date, end_date)
     dropped = (
         in_year.filter(kind="status_changed", payload__to=TrackingEntry.Status.DROPPED)
         .values_list("entry__media_id", flat=True).distinct()
