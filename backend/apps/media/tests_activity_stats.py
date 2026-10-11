@@ -81,12 +81,13 @@ class ActivityCountTests(TestCase):
         undated = MediaItem.objects.create(media_type="movie", title="날짜를 모르는 영화")
         TrackingEntry.objects.create(user=self.user, media=undated, status="completed", finished_on_unknown=True)
 
+        # Today's first moment, so a watch is never ahead of now whenever the tests run.
         others = TrackingEntry.objects.create(user=self.other_user, media=book, progress=1)
-        self.event(others, "progress_changed", self.at(0, 12), source="patch", **{"from": 0, "to": 1})
+        self.event(others, "progress_changed", self.at(0, 0), source="patch", **{"from": 0, "to": 1})
         EpisodeWatch.objects.create(
             entry=TrackingEntry.objects.create(user=self.other_user, media=series, season_number=1),
             episode_number=1,
-            watched_at=self.at(0, 12),
+            watched_at=self.at(0, 0),
         )
         return {
             "hidden": {f"activity-{event.id}" for event in hidden},
