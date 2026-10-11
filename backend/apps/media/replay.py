@@ -6,6 +6,7 @@ Only grouped rows come back to Python, and the year's own releases, which are fe
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
@@ -19,13 +20,54 @@ from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
-from .activity import activity_events, has_seasons, user_events
+from .activity import has_seasons, user_events
 from .artwork_service import stored_media_point_color
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .stats import (
     activity_counts_by_day, dated_watches, latest_per_work, minutes_per_progress, month_counts, month_row, most_active_weekday,
     within_days,
 )
+
+
+def _sources(user) -> dict[str, tuple[Any, str]]:
+    """What a year is made of, each with the field that dates it: records finished and started, watches, the events the
+    user made (`user_events`) and lists made. `ReplayYear` reads each within its days, and `replay_years` lists the
+    years they fall in, so a year with anything to show can be chosen."""
+    records = TrackingEntry.objects.filter(user=user)
+    return {
+        "finished": (records, "finished_on"),
+        "started": (records, "started_on"),
+        "watches": (dated_watches(user), "watched_at"),
+        "events": (user_events(user), "occurred_at"),
+        "lists": (MediaList.objects.filter(user=user), "created_at"),
+    }
+
+
+@dataclass(frozen=True)
+class ReplayYear:
+    """One user's year. Every number Replay gives takes its rows from here, so each counts the same days."""
+
+    user: Any
+    number: int
+
+    @property
+    def start(self) -> date:
+        return date(self.number, 1, 1)
+
+    @property
+    def end(self) -> date:
+        return date(self.number, 12, 31)
+
+    @property
+    def previous(self) -> ReplayYear | None:
+        return ReplayYear(self.user, self.number - 1) if self.number > 1 else None
+
+    def rows(self, source: str):
+        """A source's rows dated in the year: a day field by its day, a moment by its day in the server's zone."""
+        rows, field = _sources(self.user)[source]
+        if rows.model._meta.get_field(field).get_internal_type() == "DateField":
+            return rows.filter(**{f"{field}__range": (self.start, self.end)})
+        return within_days(rows, field, self.start, self.end)
 
 
 def _longest_streak(counts: dict[date, int]) -> int:
@@ -36,10 +78,6 @@ def _longest_streak(counts: dict[date, int]) -> int:
         longest = max(longest, streak)
         previous = day
     return longest
-
-
-def _user_progress_changes(user):
-    return user_events(user).filter(kind="progress_changed")
 
 
 def _progress_step():
@@ -55,42 +93,42 @@ def _json_type(key: str):
     return Func(F(f"payload__{key}"), function="jsonb_typeof", output_field=TextField())
 
 
-def _records_made(user, start_date: date, end_date: date):
-    """The records but TV seasons and series with seasons, each with the progress it made between the two days (`made`).
+def _records_made(year: ReplayYear):
+    """The records but TV seasons and series with seasons, each with the progress it made in the year (`made`).
 
-    A record counts the changes the user made to its progress in the range, never below nothing; a record whose
+    A record counts the changes the user made to its progress in the year, never below nothing; a record whose
     progress never changed after it was added (a film added as watched) counts it all on its finishing day.
     Progress added with a record that is not finished, or finished on a day nobody knows, was made before Plot
     knew of it and is left out. TV seasons count their watches instead.
     """
-    changes = _user_progress_changes(user).filter(entry_id=OuterRef("pk"))
-    change_in_range = Subquery(
-        within_days(changes, "occurred_at", start_date, end_date)
+    changes = user_events(year.user).filter(kind="progress_changed", entry_id=OuterRef("pk"))
+    change_in_year = Subquery(
+        year.rows("events").filter(kind="progress_changed", entry_id=OuterRef("pk"))
         .values("entry_id")
         .annotate(net=Sum(_progress_step()))
         .values("net"),
         output_field=FloatField(),
     )
     made = Case(
-        When(Exists(changes), then=Greatest(Coalesce(change_in_range, Value(0.0)), Value(0.0))),
-        When(finished_on__range=(start_date, end_date), then=Cast("progress", FloatField())),
+        When(Exists(changes), then=Greatest(Coalesce(change_in_year, Value(0.0)), Value(0.0))),
+        When(finished_on__range=(year.start, year.end), then=Cast("progress", FloatField())),
         default=Value(0.0),
     )
     tv = Q(media__media_type="tv")
-    return TrackingEntry.objects.filter(user=user).exclude(tv & (Q(season_number__isnull=False) | has_seasons())).annotate(made=made)
+    return TrackingEntry.objects.filter(user=year.user).exclude(tv & (Q(season_number__isnull=False) | has_seasons())).annotate(made=made)
 
 
-def _progress_made(user, start_date: date, end_date: date) -> tuple[dict[str, float], float]:
-    """The progress made between the two days, by unit, and as time: TV seasons by the watches dated in the range,
-    other records as `_records_made` counts them."""
+def _progress_made(year: ReplayYear) -> tuple[dict[str, float], float]:
+    """The progress made in the year, by unit, and as time: TV seasons by the watches dated in it, other records as
+    `_records_made` counts them."""
     watches = (
-        within_days(dated_watches(user), "watched_at", start_date, end_date)
+        year.rows("watches")
         .values(media_type=F("entry__media__media_type"))
         .annotate(amount=Count("id"), minutes=Sum(minutes_per_progress("entry__media", games=False)))
         .order_by()
     )
     records = (
-        _records_made(user, start_date, end_date)
+        _records_made(year)
         .values(media_type=F("media__media_type"))
         .annotate(amount=Sum("made"), minutes=Sum(F("made") * minutes_per_progress(games=False)))
         .order_by()
@@ -105,16 +143,12 @@ def _progress_made(user, start_date: date, end_date: date) -> tuple[dict[str, fl
 
 
 def replay_years(user) -> list[int]:
-    """The years with anything to look back on, newest first, and always this year."""
-    records = TrackingEntry.objects.filter(user=user)
+    """The years with anything to look back on (`_sources`), newest first, and always this year."""
     # One query: each source's years, in the server's zone, merged by the database.
-    sources = [
-        records.filter(finished_on__isnull=False).annotate(year=ExtractYear("finished_on")),
-        records.filter(started_on__isnull=False).annotate(year=ExtractYear("started_on")),
-        dated_watches(user).annotate(year=ExtractYear("watched_at")),
-        activity_events(user).annotate(year=ExtractYear("occurred_at")),
-    ]
-    first, *rest = (rows.order_by().values_list("year", flat=True) for rows in sources)
+    first, *rest = (
+        rows.filter(**{f"{field}__isnull": False}).annotate(year=ExtractYear(field)).order_by().values_list("year", flat=True)
+        for rows, field in _sources(user).values()
+    )
     return sorted({timezone.localdate().year, *first.union(*rest)}, reverse=True)
 
 
@@ -122,20 +156,18 @@ def _days_between(start: str, end: str):
     return ExpressionWrapper(F(end) - F(start), output_field=DurationField())
 
 
-def _replay_binge(user, start_date: date, end_date: date) -> dict[str, Any] | None:
+def _replay_binge(year: ReplayYear) -> dict[str, Any] | None:
     """The most episodes of one work watched in one day: a TV season's watches, or an anime's episodes counted up one
     step at a time that day. A progress typed in at once may be catching up on past viewing, so it does not count.
     Three or more make a binge."""
     watched = (
-        within_days(dated_watches(user), "watched_at", start_date, end_date)
+        year.rows("watches")
         .values(media_id=F("entry__media_id"), day=TruncDate("watched_at")).annotate(episodes=Count("id"))
         .order_by("-episodes", "day").first()
     )
     progressed = (
-        within_days(
-            _user_progress_changes(user).filter(entry__media__media_type=MediaItem.MediaType.ANIME, activity_source="progress_adjustment"),
-            "occurred_at", start_date, end_date,
-        )
+        year.rows("events")
+        .filter(kind="progress_changed", entry__media__media_type=MediaItem.MediaType.ANIME, activity_source="progress_adjustment")
         .annotate(step=Greatest(_progress_step(), Value(0.0)))
         .values(media_id=F("entry__media_id"), day=TruncDate("occurred_at")).annotate(episodes=Sum("step"))
         .order_by("-episodes", "day").first()
@@ -146,10 +178,10 @@ def _replay_binge(user, start_date: date, end_date: date) -> dict[str, Any] | No
     return {"media_id": best["media_id"], "date": best["day"], "episodes": int(best["episodes"])}
 
 
-def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date, int], months) -> dict[str, Any]:
+def _replay_highlights(year: ReplayYear, counts: dict[date, int], months) -> dict[str, Any]:
     """The year's records worth a card: its first and last finish, the quickest and the longest, the longest wait,
     rewatches, drops, the biggest change of heart, the busiest day and month, and the game played most."""
-    finished = TrackingEntry.objects.filter(user=user, finished_on__range=(start_date, end_date))
+    finished = year.rows("finished")
     by_finish = finished.order_by("finished_on", "id").values("media_id", "finished_on")
     first, last = by_finish.first(), by_finish.reverse().first()
     dated = finished.filter(started_on__isnull=False).annotate(span=_days_between("started_on", "finished_on"))
@@ -173,10 +205,11 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
         finished.filter(playthrough__gt=1).values("media_id").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
         .order_by("last", "media_id").values("media_id", "playthrough")
     )
-    in_year = within_days(user_events(user), "occurred_at", start_date, end_date)
+    in_year = year.rows("events")
+    # Ordered by the work alone: an event's own ordering would keep a work dropped twice as two rows.
     dropped = (
         in_year.filter(kind="status_changed", payload__to=TrackingEntry.Status.DROPPED)
-        .values_list("entry__media_id", flat=True).distinct()
+        .values_list("entry__media_id", flat=True).order_by("entry__media_id").distinct()
     )
     rescored = (
         in_year.filter(kind="score_changed")
@@ -189,11 +222,11 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
     )
     # A game's hours over all its playthroughs in the year.
     game = (
-        _records_made(user, start_date, end_date).filter(media__media_type="game")
+        _records_made(year).filter(media__media_type="game")
         .values("media_id").annotate(hours=Sum("made")).filter(hours__gt=0)
         .order_by("-hours", "media_id").first()
     )
-    binge = _replay_binge(user, start_date, end_date)
+    binge = _replay_binge(year)
     busiest_day = max(counts, key=lambda day: (counts[day], day), default=None)
     busiest_month = max((month for month in months if months[month]), key=lambda month: (months[month], month), default=None)
     return {
@@ -231,18 +264,17 @@ def _replay_versus(scored) -> dict[str, Any]:
     return {**totals, "gaps": gaps, "score_counts": list(score_counts)}
 
 
-def _quickest_new_release(user, works, year: int) -> dict[str, Any] | None:
+def _quickest_new_release(year: ReplayYear, works) -> dict[str, Any] | None:
     """The year's own release the user got to soonest: days from its release day to the first day they started or
     finished it within the year, as a work added in the year may be started only the next. Only works with a whole
     release date count; the year's releases are few, so they are compared here."""
-    end = date(year, 12, 31)
     released = dict(
-        works.filter(release_year=year, release_date__regex=r"^\d{4}-\d{2}-\d{2}$").values_list("id", "release_date")
+        works.filter(release_year=year.number, release_date__regex=r"^\d{4}-\d{2}-\d{2}$").values_list("id", "release_date")
     )
     firsts = (
-        TrackingEntry.objects.filter(user=user, media_id__in=list(released))
+        TrackingEntry.objects.filter(user=year.user, media_id__in=list(released))
         .values("media_id")
-        .annotate(first=Least(Min("started_on", filter=Q(started_on__lte=end)), Min("finished_on", filter=Q(finished_on__lte=end))))
+        .annotate(first=Least(Min("started_on", filter=Q(started_on__lte=year.end)), Min("finished_on", filter=Q(finished_on__lte=year.end))))
         .order_by()
     )
     best = None
@@ -256,26 +288,27 @@ def _quickest_new_release(user, works, year: int) -> dict[str, Any] | None:
     return best
 
 
-def _replay_eras(user, works, year: int) -> dict[str, Any]:
+def _replay_eras(year: ReplayYear, works) -> dict[str, Any]:
     """How old the year's works were when the user got to them, the year's release they got to soonest, and the anime
     seasons it followed."""
+    number = year.number
     dated = works.filter(release_year__isnull=False)
     totals = dated.aggregate(
-        new_count=Count("id", filter=Q(release_year=year)),
-        old_count=Count("id", filter=Q(release_year__lt=year)),
-        average_age=Avg(Value(year) - F("release_year"), filter=Q(release_year__lte=year), output_field=FloatField()),
+        new_count=Count("id", filter=Q(release_year=number)),
+        old_count=Count("id", filter=Q(release_year__lt=number)),
+        average_age=Avg(Value(number) - F("release_year"), filter=Q(release_year__lte=number), output_field=FloatField()),
     )
     oldest = dated.order_by("release_year", "id").values("id", "release_year")[:2]
-    release_years = dated.filter(release_year__lte=year).values("release_year").annotate(count=Count("id")).order_by("release_year")
+    release_years = dated.filter(release_year__lte=number).values("release_year").annotate(count=Count("id")).order_by("release_year")
     seasons = (
-        works.filter(media_type=MediaItem.MediaType.ANIME, release_year=year).exclude(season="")
+        works.filter(media_type=MediaItem.MediaType.ANIME, release_year=number).exclude(season="")
         .values("season").annotate(count=Count("id")).order_by()
     )
     return {
         **totals,
         "oldest": [{"media_id": row["id"], "release_year": row["release_year"]} for row in oldest],
         "release_years": [{"year": row["release_year"], "count": row["count"]} for row in release_years],
-        "quickest_new": _quickest_new_release(user, works, year),
+        "quickest_new": _quickest_new_release(year, works),
         "anime_seasons": list(seasons),
     }
 
@@ -351,26 +384,31 @@ def _replay_palette(user, top_works: list[tuple[int, int]], month_works: list[in
     return [{"color": color, "weight": weight} for color, weight in sorted(palette.items(), key=lambda item: -item[1])]
 
 
-def _replay_totals(user, start_date: date, end_date: date) -> dict[str, Any]:
-    """The year's headline numbers, to set beside another year's."""
-    _, minutes = _progress_made(user, start_date, end_date)
-    finished = TrackingEntry.objects.filter(user=user, finished_on__range=(start_date, end_date)).values("media_id").distinct()
+def _activity_counts(year: ReplayYear) -> dict[date, int]:
+    return activity_counts_by_day(year.user, start_date=year.start, end_date=year.end)
+
+
+def _completed_count(year: ReplayYear) -> int:
+    return year.rows("finished").values("media_id").distinct().count()
+
+
+def _replay_totals(year: ReplayYear) -> dict[str, Any]:
+    """Another year's headline numbers, counted as the year's own are, to set beside them."""
     return {
-        "completed_count": finished.count(),
-        "recorded_minutes": minutes,
-        "active_days": len(activity_counts_by_day(user, start_date=start_date, end_date=end_date)),
+        "completed_count": _completed_count(year),
+        "recorded_minutes": _progress_made(year)[1],
+        "active_days": len(_activity_counts(year)),
     }
 
 
-def replay_overview(user, year: int) -> dict[str, Any]:
+def replay_overview(user, number: int) -> dict[str, Any]:
     """A year looked back on: what was finished, started and made in it, and when. Works count once each."""
-    start_date, end_date = date(year, 1, 1), date(year, 12, 31)
+    year = ReplayYear(user, number)
+    start_date, end_date = year.start, year.end
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
-    finished_works = TrackingEntry.objects.filter(user=user, finished_on__range=(start_date, end_date)).values("media_id")
-    started_works = TrackingEntry.objects.filter(user=user, started_on__range=(start_date, end_date)).values("media_id")
-    scored = latest_per_work(works.filter(score__isnull=False, media_id__in=finished_works))
-    progress, minutes = _progress_made(user, start_date, end_date)
-    counts = activity_counts_by_day(user, start_date=start_date, end_date=end_date)
+    scored = latest_per_work(works.filter(score__isnull=False, media_id__in=year.rows("finished").values("media_id")))
+    progress, minutes = _progress_made(year)
+    counts = _activity_counts(year)
     activities, month_works, episodes = month_counts(user, start_date, end_date)
     work_activity: Counter[int] = Counter()
     for shares in month_works.values():
@@ -387,9 +425,9 @@ def replay_overview(user, year: int) -> dict[str, Any]:
         .filter(status__in=[TrackingEntry.Status.IN_PROGRESS, TrackingEntry.Status.PAUSED])
         .order_by("-updated_at", "id").values_list("media_id", flat=True)[:8]
     )
-    lists = MediaList.objects.filter(user=user, created_at__date__range=(start_date, end_date)).order_by("created_at", "id")
+    lists = year.rows("lists").order_by("created_at", "id")
     days = [start_date + timedelta(days=offset) for offset in range((end_date - start_date).days + 1)]
-    month_starts = [date(year, month, 1) for month in range(1, 13)]
+    month_starts = [date(number, month, 1) for month in range(1, 13)]
     month_tops = {
         # The work the month was spent on most; ties go to the one added to Plot first.
         month: min(month_works[month], key=lambda work: (-month_works[month][work], work), default=None)
@@ -397,22 +435,22 @@ def replay_overview(user, year: int) -> dict[str, Any]:
     }
     top_works = sorted(work_activity.items(), key=lambda item: (-item[1], item[0]))[:5]
     return {
-        "year": year,
+        "year": number,
         "years": replay_years(user),
         "start_date": start_date,
         "end_date": end_date,
-        "completed_count": finished_works.distinct().count(),
-        "started_count": started_works.distinct().count(),
+        "completed_count": _completed_count(year),
+        "started_count": year.rows("started").values("media_id").distinct().count(),
         "recorded_minutes": minutes,
         "progress": [{"unit": unit, "amount": amount} for unit, amount in sorted(progress.items()) if amount],
         "average_score": scored.aggregate(average=Avg(Cast("score", FloatField())))["average"],
-        "previous": _replay_totals(user, date(year - 1, 1, 1), date(year - 1, 12, 31)) if year > 1 else None,
+        "previous": year.previous and _replay_totals(year.previous),
         "top_works": [{"media_id": work, "activity_count": count} for work, count in top_works],
         "months": [{**month_row(month, activities, month_works, episodes), "media_id": month_tops[month]} for month in month_starts],
         "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work]),
-        "highlights": _replay_highlights(user, start_date, end_date, counts, activities),
+        "highlights": _replay_highlights(year, counts, activities),
         "versus": _replay_versus(scored),
-        "eras": _replay_eras(user, touched, year),
+        "eras": _replay_eras(year, touched),
         "taste": _replay_taste(touched, MediaItem.objects.filter(id__in=earlier)),
         "still_going": list(still_going),
         "lists": {"count": lists.count(), "first": list(lists.values("id", "title")[:3])},

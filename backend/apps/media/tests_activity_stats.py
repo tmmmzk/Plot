@@ -487,6 +487,21 @@ class ReplayTests(StatsRecords, TestCase):
 
         self.assertEqual(lists, {"count": 2, "first": [{"id": made_list.id, "title": "다시 볼 것"} for made_list in made]})
 
+    def test_a_work_dropped_twice_in_the_year_counts_once(self):
+        entry = self.record(self.work("tv", "두 번 하차한 드라마"), status="dropped")
+        for day in (date(2025, 3, 1), date(2025, 9, 1)):
+            self.event(entry, "status_changed", day, **{"from": "in_progress", "to": "dropped", "source": "patch"})
+
+        dropped = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["highlights"]["dropped"]
+
+        self.assertEqual(dropped, [entry.media_id])
+
+    def test_a_year_with_only_a_list_made_can_be_chosen(self):
+        made = MediaList.objects.create(user=self.user, title="그해 만든 리스트")
+        MediaList.objects.filter(pk=made.pk).update(created_at=self.at(date(2023, 6, 1)))
+
+        self.assertIn(2023, self.client.get("/api/media/stats/replay", {"year": 2025}).json()["years"])
+
     def test_replay_needs_a_year_it_can_count(self):
         for query in ({}, {"year": 0}, {"year": 10000}, {"year": "올해"}):
             with self.subTest(query=query):
