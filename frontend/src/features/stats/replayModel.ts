@@ -1,6 +1,7 @@
 import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
+import type { UserPreferences } from "../../types/preferences";
 
 /** One library row for each work, the latest playthrough, to draw a work the server names by media ID. */
 export function libraryWorks(entriesById: Map<number, LibraryRecord>) {
@@ -72,6 +73,26 @@ export function releaseColumns(replay: StatsReplay, slots = 24) {
   const columns = Array.from({ length: Math.ceil(span / width) }, (_, index) => ({ from: first + index * width, count: 0 }));
   for (const row of rows) columns[Math.floor((row.year - first) / width)].count += row.count;
   return columns.map((column) => ({ ...column, to: Math.min(column.from + width - 1, replay.year) }));
+}
+
+/** Minutes as whole hours from an hour up, else as whole minutes. */
+export function replayDuration(minutes: number, locale: UserPreferences["locale"]) {
+  const [value, unit] = minutes >= 60 ? [Math.round(minutes / 60), "시간"] : [Math.round(minutes), "분"];
+  return { value, text: value.toLocaleString(locale), unit };
+}
+
+/** The year in one sentence: the works finished and, when there is any, the time spent; else the days recorded. */
+export function replaySentence(replay: StatsReplay, thisYear: boolean, locale: UserPreferences["locale"]) {
+  const when = thisYear ? "올해" : `${replay.year}년에`;
+  if (replay.completed_count) {
+    // Books and games are not counted as time, so a year of them alone has works finished and no time.
+    const time = replayDuration(replay.recorded_minutes, locale);
+    return time.value
+      ? `${when} ${replay.completed_count}편을 끝내고, ${time.text}${time.unit}을 보냈어요`
+      : `${when} ${replay.completed_count}편을 끝냈어요`;
+  }
+  if (replay.activity.active_days) return `${when} ${replay.activity.active_days}일 동안 기록했어요`;
+  return thisYear ? "올해 남긴 기록이 아직 없어요" : `${replay.year}년에 남긴 기록이 없어요`;
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */

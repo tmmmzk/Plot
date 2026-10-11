@@ -127,6 +127,20 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   assert.deepEqual(plain(model.animeSeasons).map((season) => season.name), ['겨울', '봄', '여름', '가을']);
 });
 
+test('Replay 첫 문장은 시간이 있을 때만 시간을 말한다', () => {
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const year = (completed, minutes, activeDays = 0) => ({
+    year: 2025, completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays },
+  });
+
+  assert.equal(model.replaySentence(year(39, 12_300), true, 'ko-KR'), '올해 39편을 끝내고, 205시간을 보냈어요');
+  assert.equal(model.replaySentence(year(2, 45), false, 'ko-KR'), '2025년에 2편을 끝내고, 45분을 보냈어요');
+  // Only books and games finished: no time to tell.
+  assert.equal(model.replaySentence(year(3, 0.2), true, 'ko-KR'), '올해 3편을 끝냈어요');
+  assert.equal(model.replaySentence(year(0, 0, 4), false, 'ko-KR'), '2025년에 4일 동안 기록했어요');
+  assert.equal(model.replaySentence(year(0, 0), true, 'ko-KR'), '올해 남긴 기록이 아직 없어요');
+});
+
 test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
   const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
   const rows = new Map([[1, row(1, '첫 회차', 'movie')], [2, row(2, '두 번째 회차', 'movie', 2)], [3, row(3, '다른 작품', 'anime')]]);

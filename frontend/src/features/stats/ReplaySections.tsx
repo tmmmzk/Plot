@@ -8,7 +8,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActivityGraph, formatWeekdayName } from "../timeline/ActivityHeatmap";
 import type { ReplayBar } from "./ReplayBars";
-import { animeSeasons, difference, releaseColumns, type ReplayRecord } from "./replayModel";
+import { animeSeasons, difference, releaseColumns, replayDuration, type ReplayRecord, replaySentence } from "./replayModel";
 
 const ReplayBars = lazy(() => import("./ReplayBars"));
 
@@ -99,12 +99,6 @@ function PosterPile({ mediaIds, works }: { mediaIds: number[]; works: ReplayWork
   );
 }
 
-function duration(minutes: number, locale: Locale) {
-  return minutes >= 60
-    ? { value: Math.round(minutes / 60), text: Math.round(minutes / 60).toLocaleString(locale), unit: "시간" }
-    : { value: Math.round(minutes), text: Math.round(minutes).toLocaleString(locale), unit: "분" };
-}
-
 function Delta({ value }: { value: string | null }) {
   if (!value) return null;
   return <span className={`replayDelta${value.includes("-") ? " isDown" : ""}`}>{value}</span>;
@@ -112,16 +106,10 @@ function Delta({ value }: { value: string | null }) {
 
 /** The year in one sentence, and the three numbers it comes to beside last year's. */
 export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsReplay }) {
-  const time = duration(replay.recorded_minutes, locale);
+  const time = replayDuration(replay.recorded_minutes, locale);
   const before = replay.previous;
-  const thisYear = replay.year === new Date().getFullYear();
-  const when = thisYear ? "올해" : `${replay.year}년에`;
-  const sentence = replay.completed_count
-    ? `${when} ${replay.completed_count}편을 끝내고, ${time.text}${time.unit}을 보냈어요`
-    : replay.activity.active_days
-      ? `${when} ${replay.activity.active_days}일 동안 기록했어요`
-      : thisYear ? "올해 남긴 기록이 아직 없어요" : `${replay.year}년에 남긴 기록이 없어요`;
-  const beforeHours = before && duration(before.recorded_minutes, locale);
+  const sentence = replaySentence(replay, replay.year === new Date().getFullYear(), locale);
+  const beforeHours = before && replayDuration(before.recorded_minutes, locale);
   return (
     <section aria-label={`${replay.year} 요약`} className="replayHero">
       <p className="replayHeroSentence">{sentence}</p>
@@ -137,12 +125,14 @@ export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsRe
             <dd><strong>{replay.activity.active_days.toLocaleString(locale)}</strong>일</dd>
             <Delta value={difference(replay.activity.active_days, before?.active_days)} />
           </div>
-          <div>
-            {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
-            <dt>추정 시간</dt>
-            <dd><strong>{time.text}</strong>{time.unit}</dd>
-            {beforeHours && beforeHours.unit === time.unit && <Delta value={difference(time.value, beforeHours.value)} />}
-          </div>
+          {time.value > 0 && (
+            <div>
+              {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
+              <dt>추정 시간</dt>
+              <dd><strong>{time.text}</strong>{time.unit}</dd>
+              {beforeHours && beforeHours.unit === time.unit && <Delta value={difference(time.value, beforeHours.value)} />}
+            </div>
+          )}
         </dl>
       )}
     </section>
