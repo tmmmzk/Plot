@@ -39,18 +39,22 @@
   margin: 10px 0 0;
 }
 
-.replayHeroNumbers div {
+/* A number with its unit and name, at the top and in the year's numbers alike. */
+.replayHeroNumbers div,
+.replayNumbers div {
   display: grid;
   gap: 2px;
 }
 
-.replayHeroNumbers dt {
+.replayHeroNumbers dt,
+.replayNumbers dt {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
 }
 
-.replayHeroNumbers dd {
+.replayHeroNumbers dd,
+.replayNumbers dd {
   display: flex;
   align-items: baseline;
   gap: 3px;
@@ -59,7 +63,8 @@
   font-size: var(--font-size-body);
 }
 
-.replayHeroNumbers strong {
+.replayHeroNumbers strong,
+.replayNumbers strong {
   color: var(--text);
   font-size: var(--font-size-metric);
   font-weight: 700;
@@ -79,12 +84,8 @@
 
 .replayGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
-}
-
-.replayGrid > .replaySection {
-  grid-column: 1 / -1;
 }
 
 .replaySection {
@@ -135,22 +136,17 @@
   font-size: var(--font-size-micro);
   aspect-ratio: 2 / 3;
   cursor: pointer;
+  transition: box-shadow var(--motion-control) var(--ease-ui);
 }
 
 .replayPoster img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
 /* Hover as the app's poster cards have it: a soft shadow and the image a touch lighter. */
-.replayPoster {
-  transition: box-shadow var(--motion-control) var(--ease-ui);
-}
-
-.replayPoster img {
-  transition: opacity var(--motion-hover) var(--ease-ui);
-}
 
 .replayPoster:hover {
   box-shadow: var(--shadow-soft);
@@ -409,7 +405,13 @@
   min-width: 0;
 }
 
-.replayFacts dt {
+/* The small headings over a part of a section. */
+.replayFacts dt,
+.replayScores figcaption,
+.replayRecordBody > span:first-child,
+.replayTasteList h3,
+.replayFirsts h3 {
+  margin: 0;
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 600;
@@ -526,12 +528,6 @@
   display: grid;
   gap: 4px;
   min-width: 0;
-}
-
-.replayRecordBody > span:first-child {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
 }
 
 .replayRecordValue {
@@ -687,12 +683,6 @@
   margin: 0;
 }
 
-.replayScores figcaption {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-}
-
 .replayBars {
   min-width: 0;
 }
@@ -728,8 +718,6 @@
   border: 2px solid var(--icon-muted);
 }
 
-/* Time travel: the works' release years as columns from the oldest to the year. */
-
 /* Taste: each kind's five most shared, side by side. */
 
 .replayTaste {
@@ -743,13 +731,6 @@
   align-content: start;
   gap: 10px;
   min-width: 0;
-}
-
-.replayTasteList h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
 }
 
 .replayTasteList ol {
@@ -793,13 +774,6 @@
   gap: 10px;
 }
 
-.replayFirsts h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-}
-
 .replayFirsts dl {
   display: grid;
   gap: 6px;
@@ -830,31 +804,8 @@
   margin: 0;
 }
 
-.replayNumbers div {
-  display: grid;
-  gap: 2px;
-}
-
 .replayNumbers dt {
   grid-row: 2;
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 500;
-}
-
-.replayNumbers dd {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-body);
-}
-
-.replayNumbers strong {
-  color: var(--text);
-  font-size: var(--font-size-metric);
-  font-weight: 700;
 }
 
 .replayHeatmap {

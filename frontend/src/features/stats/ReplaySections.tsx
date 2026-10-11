@@ -36,9 +36,9 @@ export type ReplayWorks = {
 
 type Locale = UserPreferences["locale"];
 
-export function ReplaySection({ children, className = "", title }: { children: ReactNode; className?: string; title: string }) {
+function ReplaySection({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className={`replaySection ${className}`.trim()}>
+    <section className="replaySection">
       <h2>{title}</h2>
       {children}
     </section>
@@ -157,7 +157,7 @@ export function TopWorksSection({ replay, works }: { replay: StatsReplay; works:
   if (!rows.length) return null;
   const [first, ...rest] = rows;
   return (
-    <ReplaySection className="replayTopSection" title="올해의 작품">
+    <ReplaySection title="올해의 작품">
       <div className="replayTop">
         <WorkPoster className="isFirst" row={first.row} works={works} />
         <div className="replayTopCopy">
@@ -194,7 +194,7 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
   const today = new Date();
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   return (
-    <ReplaySection className="replayMonthsSection" title="한 해의 흐름">
+    <ReplaySection title="한 해의 흐름">
       {busiestRow && (
         <p className="replayLead">
           {Number(busiestRow.month.slice(5))}월에 가장 바빴어요
@@ -287,7 +287,7 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
   const counts = new Map(scores.map((row) => [row.score_point, row.count]));
   const average = Math.round(replay.average_score ?? -1);
   return (
-    <ReplaySection className="replayVersusSection" title="나 vs 모두">
+    <ReplaySection title="나 vs 모두">
       <div className="replayVersusHead">
         <div className="replayLead">
           {headline}
@@ -330,13 +330,14 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
   );
 }
 
-/** When the year's works came out, as dots along the years up to it. */
+/** How old the year's works were: their release years as bars up to the year, the split of new and older works, the
+oldest and the quickest new one, and the anime seasons followed. */
 export function ErasSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
   const { anime_seasons: seasons, average_age: age, new_count: fresh, old_count: old, oldest, quickest_new: quickest } = replay.eras;
   const columns = releaseColumns(replay);
   if (!columns.length) return null;
   return (
-    <ReplaySection className="replayErasSection" title="시간 여행">
+    <ReplaySection title="시간 여행">
       <div className="replayErasHead">
         <p className="replayLead">
           {age !== null ? `평균 ${age.toFixed(1)}년 전 작품을 봤어요` : "작품의 시간"}
@@ -423,7 +424,7 @@ export function TasteSection({ replay }: { replay: StatsReplay }) {
     { label: "감독·작가", keys: newCreators.slice(0, 3) }
   ].filter((first) => first.keys.length > 0);
   return (
-    <ReplaySection className="replayTasteSection" title="취향">
+    <ReplaySection title="취향">
       <div className="replayTaste">
         <TasteList rows={genres} title="장르" />
         <TasteList rows={studios} title="제작사" />
@@ -490,7 +491,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
     activity.most_active_weekday === null ? "" : `${formatWeekdayName(activity.most_active_weekday, locale)}에 가장 많이`
   ].filter(Boolean);
   return (
-    <ReplaySection className="replayNumbersSection" title="숫자로 본 한 해">
+    <ReplaySection title="숫자로 본 한 해">
       {cards.length > 0 && (
         <dl className="replayNumbers">
           {cards.map(({ amount, label, unit }) => (
@@ -522,7 +523,7 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
   const { lists } = replay;
   if (!going.length && !lists.count) return null;
   return (
-    <ReplaySection className="replayClosingSection" title="계속되는 이야기">
+    <ReplaySection title="계속되는 이야기">
       <div className={`replayClosing${lists.count ? " hasLists" : ""}`}>
         {going.length > 0 && (
           <div className="replayGoing">
