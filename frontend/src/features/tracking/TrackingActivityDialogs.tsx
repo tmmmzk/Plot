@@ -225,8 +225,7 @@ export function ActivityHistoryDialog({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
-      // Every stats view counts the activity, Replay included.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
     }

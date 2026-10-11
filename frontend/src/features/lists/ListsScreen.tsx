@@ -13,7 +13,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
-import { cacheMediaList, invalidateListMemberships, invalidateReplayLists, removeMediaList } from "../../lib/listCache";
+import { cacheMediaList, invalidateListMemberships, removeMediaList } from "../../lib/listCache";
 import { workKey } from "../../lib/mediaDefinitions";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
@@ -66,7 +66,6 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     mutationFn: createMediaList,
     onSuccess: (created) => {
       cacheMediaList(queryClient, created);
-      void invalidateReplayLists(queryClient);
       showToast("리스트를 만들었습니다");
     }
   });
@@ -88,13 +87,11 @@ export function ListsScreen({ library, listId, loadingLibrary, onNavigate, onOpe
     onSuccess: ({ value }) => {
       setPartialListSave(undefined);
       cacheMediaList(queryClient, value, false);
-      void invalidateReplayLists(queryClient);
       showToast("리스트를 수정했습니다");
     },
     onError: (error, variables) => {
       if (error instanceof PartialSaveError && error.completedSteps.includes("details")) {
         cacheMediaList(queryClient, error.savedValue, false);
-        void invalidateReplayLists(queryClient);
         setPartialListSave({ id: variables.id, value: error.savedValue, payload: variables.payload });
       }
       return queryClient.invalidateQueries({ queryKey: queryKeys.lists.detail(variables.id) });

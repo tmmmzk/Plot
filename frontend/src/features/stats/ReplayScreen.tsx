@@ -35,7 +35,10 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   year: number;
 }) {
   const yearId = useId();
-  const replayQuery = useQuery({ queryKey: queryKeys.stats.replay(year), queryFn: () => getStatsReplay(year), placeholderData: keepPreviousData });
+  // Replay is made of nearly everything the user keeps, so each visit asks again rather than every change naming it.
+  const replayQuery = useQuery({
+    queryKey: queryKeys.stats.replay(year), queryFn: () => getStatsReplay(year), placeholderData: keepPreviousData, refetchOnMount: "always"
+  });
   // Another year's page is drawn in the background, so the year's number turns without waiting for it.
   const replay = useDeferredValue(replayQuery.data);
   const { locale } = preferences;
