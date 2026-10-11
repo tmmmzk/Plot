@@ -284,40 +284,41 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
   const average = Math.round(replay.average_score ?? -1);
   return (
     <ReplaySection className="replayVersusSection" title="나 vs 모두">
-      <p className="replayLead">{headline}<span>끝낸 작품 {count}편의 내 점수(●)를 제공처 평균 점수(○)와 비교했어요</span></p>
-      <div className="replayVersus">
-        <ul className="replayGaps">
-          {gaps.slice(0, 5).flatMap((work) => {
-            const row = works.get(work.media_id);
-            if (!row) return [];
-            const [low, high] = [Math.min(work.score, work.provider_score), Math.max(work.score, work.provider_score)];
-            return [(
-              <li key={work.media_id}>
-                <WorkLine mediaId={work.media_id} works={works} />
-                <div
-                  aria-label={`나 ${work.score.toFixed(1)}점, 모두 ${work.provider_score.toFixed(1)}점`}
-                  className="replayGapTrack"
-                  role="img"
-                  style={{ "--from": `${low * 10}%`, "--to": `${high * 10}%`, "--me": `${work.score * 10}%`, "--all": `${work.provider_score * 10}%` } as CSSProperties}
-                  title={`나 ${work.score.toFixed(1)} · 모두 ${work.provider_score.toFixed(1)}`}
-                >
-                  <span className="replayGapSpan" />
-                  <span className="replayGapAll" />
-                  <span className="replayGapMe" />
-                </div>
-                <span className="replayGapNumbers"><b>{work.score.toFixed(1)}</b> / {work.provider_score.toFixed(1)}</span>
-              </li>
-            )];
-          })}
-        </ul>
+      <div className="replayVersusHead">
+        <p className="replayLead">{headline}<span>끝낸 작품 {count}편의 내 점수(●)를 제공처 평균 점수(○)와 비교했어요</span></p>
         <figure className="replayScores">
-          <figcaption>내 점수 분포</figcaption>
+          <figcaption>내 점수 분포 · 평균 {replay.average_score?.toFixed(1) ?? "-"}점</figcaption>
           <Bars
             data={Array.from({ length: 11 }, (_, point) => ({ label: String(point), value: counts.get(point) ?? 0, highlight: point === average }))}
+            height={88}
             unit="편"
           />
         </figure>
       </div>
+      <ul className="replayGaps">
+        {gaps.slice(0, 5).flatMap((work) => {
+          const row = works.get(work.media_id);
+          if (!row) return [];
+          const [low, high] = [Math.min(work.score, work.provider_score), Math.max(work.score, work.provider_score)];
+          return [(
+            <li key={work.media_id}>
+              <WorkLine mediaId={work.media_id} works={works} />
+              <div
+                aria-label={`나 ${work.score.toFixed(1)}점, 모두 ${work.provider_score.toFixed(1)}점`}
+                className="replayGapTrack"
+                role="img"
+                style={{ "--from": `${low * 10}%`, "--to": `${high * 10}%`, "--me": `${work.score * 10}%`, "--all": `${work.provider_score * 10}%` } as CSSProperties}
+                title={`나 ${work.score.toFixed(1)} · 모두 ${work.provider_score.toFixed(1)}`}
+              >
+                <span className="replayGapSpan" />
+                <span className="replayGapAll" />
+                <span className="replayGapMe" />
+              </div>
+              <span className="replayGapNumbers"><b>{work.score.toFixed(1)}</b> / {work.provider_score.toFixed(1)}</span>
+            </li>
+          )];
+        })}
+      </ul>
     </ReplaySection>
   );
 }

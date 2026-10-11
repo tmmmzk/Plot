@@ -532,16 +532,17 @@
 
 /* Me against everyone: two dots on a line from 0 to 10 for each work, and the user's spread of scores. */
 
-.replayVersus {
+/* The headline and the user's spread of scores share a row; the works compared run under them. */
+.replayVersusHead {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  align-items: end;
+  gap: 20px 40px;
 }
 
 @media (min-width: 1000px) {
-  .replayVersus {
-    grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
-    align-items: center;
+  .replayVersusHead {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
   }
 }
 
@@ -555,7 +556,7 @@
 
 .replayGaps li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 76px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 76px;
   align-items: center;
   gap: 20px;
 }
