@@ -458,7 +458,7 @@
 
 .replayRecords li {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 136px minmax(0, 1fr);
   align-items: center;
   gap: 20px;
   min-width: 0;
@@ -498,36 +498,36 @@
   font-weight: 600;
 }
 
-/* As the sign-in poster picker piles its posters: each a little over the last, tilted by its work. */
+/* As the sign-in poster picker piles its posters: each a little over the last, tilted by its work. Under the pointer
+   the pile spreads out so each poster can be reached; a poster itself only lightens, it does not come forward. */
 .replayPile {
+  --pile-gap: 22px;
   position: relative;
-  height: 96px;
+  height: 88px;
+}
+
+.replayPile:hover,
+.replayPile:focus-within {
+  --pile-gap: 38px;
 }
 
 .replayPile > span {
   position: absolute;
   top: 0;
-  left: calc(var(--pile-slot) * 26px + (3 - var(--pile-count)) * 13px);
+  left: calc(var(--pile-slot) * var(--pile-gap));
   z-index: var(--pile-slot);
+  transition: left var(--motion-control) var(--ease-ui);
 }
 
 .replayPile .replayPoster {
-  width: 64px;
+  width: 56px;
   border-radius: 6px;
   box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
   transform: rotate(var(--pile-tilt, 0deg));
 }
 
-/* In a pile, the poster under the pointer or focus comes to the front. */
-.replayPile > span:hover,
-.replayPile > span:focus-within {
-  z-index: 10;
-}
-
-.replayTitle {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.25em;
+.replayPile .replayPoster:hover {
+  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.12);
 }
 
 /* Me against everyone: two dots on a line from 0 to 10 for each work, and the user's spread of scores. */
