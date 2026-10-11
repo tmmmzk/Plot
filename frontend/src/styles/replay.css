@@ -10,6 +10,13 @@
   z-index: 1;
 }
 
+/* The page title: the year, turning as NumberFlow, then "Replay". */
+.replayTitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+}
+
 /* The heading of the year */
 
 .replayHero {
