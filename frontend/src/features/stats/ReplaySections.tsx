@@ -264,7 +264,7 @@ export function RecordsSection({ records, works }: { records: ReplayRecord[]; wo
                 <span>{record.sentence}</span>
                 <p className="replayRecordValue">
                   {/* A change of score reads as two numbers; the arrow between them stays small. */}
-                  <strong>{record.value.split("→").flatMap((part, index) => index ? [<i key={index}>→</i>, part] : [part])}</strong>
+                  <strong>{typeof record.value === "string" ? record.value : <>{record.value[0]}<i>→</i>{record.value[1]}</>}</strong>
                   {record.unit}
                 </p>
                 <Clipped as="span" className="replayRecordTitle">{record.detail ? `${named} · ${record.detail}` : named}</Clipped>

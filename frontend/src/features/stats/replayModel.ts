@@ -27,8 +27,8 @@ export function seasonName(season: string) { return seasonNames[season] ?? seaso
 
 const unitWords: Record<string, string> = { episode: "화", chapter: "화", page: "쪽", hour: "시간" };
 
-/** One of the year's records: a big number, what it means, and the works it is about. */
-export type ReplayRecord = { key: string; value: string; unit: string; sentence: string; mediaIds: number[]; detail?: string };
+/** One of the year's records: a big number, or a change from one to another, what it means, and the works it is about. */
+export type ReplayRecord = { key: string; value: string | [string, string]; unit: string; sentence: string; mediaIds: number[]; detail?: string };
 
 /** The records the year has something for, in the order the page tells them. */
 export function replayRecords(replay: StatsReplay): ReplayRecord[] {
@@ -46,7 +46,7 @@ export function replayRecords(replay: StatsReplay): ReplayRecord[] {
   }
   if (highlights.change_of_heart) {
     const { after, before, media_id: mediaId } = highlights.change_of_heart;
-    records.push({ key: "heart", value: `${before.toFixed(1)}→${after.toFixed(1)}`, unit: "점", sentence: after > before ? "다시 보니 더 좋아진 작품" : "다시 생각해 본 작품", mediaIds: [mediaId] });
+    records.push({ key: "heart", value: [before.toFixed(1), after.toFixed(1)], unit: "점", sentence: after > before ? "다시 보니 더 좋아진 작품" : "다시 생각해 본 작품", mediaIds: [mediaId] });
   }
   if (highlights.longest_game) {
     records.push({ key: "game", value: String(Number(highlights.longest_game.hours.toFixed(1))), unit: "시간", sentence: "가장 오래 한 게임", mediaIds: [highlights.longest_game.media_id] });

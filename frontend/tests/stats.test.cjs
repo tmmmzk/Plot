@@ -114,7 +114,7 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   const records = plain(model.replayRecords(replay));
   assert.deepEqual(records.map((record) => record.key), ['quickest', 'wait', 'heart', 'game', 'rewatched']);
   assert.deepEqual([records[0].value, records[0].unit, records[0].detail], ['1', '일', '12화']);
-  assert.deepEqual([records[2].value, records[2].sentence], ['9.0→6.0', '다시 생각해 본 작품']);
+  assert.deepEqual([records[2].value, records[2].sentence], [['9.0', '6.0'], '다시 생각해 본 작품']);
   assert.equal(records[3].value, '40.3');
   // 38 years in columns of two; the year looked back on ends the last one.
   const columns = plain(model.releaseColumns(replay));
