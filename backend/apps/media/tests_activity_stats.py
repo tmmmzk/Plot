@@ -387,9 +387,14 @@ class ReplayTests(StatsRecords, TestCase):
         waited = self.record(wished, status="completed", progress=1, total=1, finished_on=date(2025, 3, 1))
         TrackingEntry.objects.filter(pk=waited.pk).update(created_at=self.at(date(2024, 3, 1)))
         self.event(waited, "created", date(2024, 3, 1), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        # Two playthroughs of one game add up past a longer single one.
         game = work("game", "올해 한 게임")
-        played = self.record(game, status="in_progress", progress=40)
-        self.change(played, date(2025, 6, 2), 0, 40)
+        first_run = self.record(game, status="completed", progress=30, finished_on=date(2025, 4, 11))
+        self.change(first_run, date(2025, 4, 11), 0, 30)
+        played = self.record(game, playthrough=2, status="in_progress", progress=30)
+        self.change(played, date(2025, 6, 2), 0, 30)
+        single = self.record(work("game", "한 번 한 게임"), status="completed", progress=40, finished_on=date(2025, 4, 12))
+        self.change(single, date(2025, 4, 12), 0, 40)
 
         replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
 
@@ -407,7 +412,7 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(highlights["rewatched"], [{"media_id": again.id, "playthrough": 2}])
         self.assertEqual(highlights["dropped"], [quit.id])
         self.assertEqual(highlights["change_of_heart"], {"media_id": binged.id, "before": 9, "after": 6})
-        self.assertEqual(highlights["longest_game"], {"media_id": game.id, "hours": 40})
+        self.assertEqual(highlights["longest_game"], {"media_id": game.id, "hours": 60})
         self.assertEqual(highlights["busiest_month"], "2025-04")
         self.assertEqual(highlights["binge"], {"media_id": binged.id, "date": "2025-04-10", "episodes": 12})
         # Kinder than everyone to the old film, harsher to the anime; works without a provider score are not compared.

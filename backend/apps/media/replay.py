@@ -197,9 +197,11 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
         .filter(change__gt=0)
         .order_by("-change", "-occurred_at").values("before", "after", media_id=F("entry__media_id")).first()
     )
+    # A game's hours over all its playthroughs in the year.
     game = (
-        _records_made(user, start_date, end_date).filter(media__media_type="game", made__gt=0)
-        .order_by("-made", "id").values("media_id", "made").first()
+        _records_made(user, start_date, end_date).filter(media__media_type="game")
+        .values("media_id").annotate(hours=Sum("made")).filter(hours__gt=0)
+        .order_by("-hours", "media_id").first()
     )
     binge = _replay_binge(user, start_date, end_date)
     busiest_day = max(counts, key=lambda day: (counts[day], day), default=None)
@@ -218,7 +220,7 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
         "change_of_heart": rescored and {"media_id": rescored["media_id"], "before": rescored["before"], "after": rescored["after"]},
         "busiest_day": busiest_day and {"date": busiest_day, "count": counts[busiest_day]},
         "busiest_month": busiest_month and busiest_month.strftime("%Y-%m"),
-        "longest_game": game and {"media_id": game["media_id"], "hours": game["made"]},
+        "longest_game": game and {"media_id": game["media_id"], "hours": game["hours"]},
         "binge": binge,
     }
 
