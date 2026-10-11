@@ -802,10 +802,15 @@ class StatsReplayTotalsOut(Schema):
     active_days: int
 
 
+class StatsReplayListOut(Schema):
+    id: int
+    title: str
+
+
 class StatsReplayListsOut(Schema):
-    # Lists made in the year, and the first three's titles.
+    # Lists made in the year, and the first three; titles may repeat.
     count: int
-    titles: list[str]
+    first: list[StatsReplayListOut]
 
 
 class StatsReplayOut(Schema):

@@ -4222,23 +4222,41 @@
         "title": "StatsReplayKeyCountOut",
         "type": "object"
       },
+      "StatsReplayListOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "StatsReplayListOut",
+        "type": "object"
+      },
       "StatsReplayListsOut": {
         "properties": {
           "count": {
             "title": "Count",
             "type": "integer"
           },
-          "titles": {
+          "first": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/StatsReplayListOut"
             },
-            "title": "Titles",
+            "title": "First",
             "type": "array"
           }
         },
         "required": [
           "count",
-          "titles"
+          "first"
         ],
         "title": "StatsReplayListsOut",
         "type": "object"

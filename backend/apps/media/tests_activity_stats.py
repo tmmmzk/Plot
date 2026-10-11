@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .details import ingest_details
-from .models import EpisodeWatch, MediaFacet, MediaItem, TrackingEntry, TrackingEvent, UserMediaArtwork
+from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .replay import _longest_streak
 
 
@@ -432,7 +432,7 @@ class ReplayTests(StatsRecords, TestCase):
         # Nothing known before the year had a genre yet.
         self.assertEqual(replay["taste"]["new_genres"], ["드라마", "판타지"])
         self.assertEqual(sorted(replay["still_going"]), sorted([game.id, caught_up.media_id]))
-        self.assertEqual(replay["lists"], {"count": 0, "titles": []})
+        self.assertEqual(replay["lists"], {"count": 0, "first": []})
 
     def test_the_palette_weighs_the_top_works_by_activity_and_score(self):
         def watched(title, color, activities, score=None, revision="r1"):
@@ -477,6 +477,15 @@ class ReplayTests(StatsRecords, TestCase):
         self.event(entry, "created", date(2025, 3, 2), **{"from": None, "to": {"status": "planned"}, "source": "create"})
 
         self.assertIsNone(self.client.get("/api/media/stats/replay", {"year": 2025}).json()["eras"]["quickest_new"])
+
+    def test_lists_made_in_the_year_keep_their_own_ids(self):
+        # Titles may repeat, so each list is named with its ID.
+        made = [MediaList.objects.create(user=self.user, title="다시 볼 것") for _ in range(2)]
+        MediaList.objects.filter(pk__in=[made_list.pk for made_list in made]).update(created_at=self.at(date(2025, 5, 1)))
+
+        lists = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["lists"]
+
+        self.assertEqual(lists, {"count": 2, "first": [{"id": made_list.id, "title": "다시 볼 것"} for made_list in made]})
 
     def test_replay_needs_a_year_it_can_count(self):
         for query in ({}, {"year": 0}, {"year": 10000}, {"year": "올해"}):

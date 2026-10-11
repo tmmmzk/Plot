@@ -1241,12 +1241,19 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** StatsReplayListOut */
+        StatsReplayListOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
         /** StatsReplayListsOut */
         StatsReplayListsOut: {
             /** Count */
             count: number;
-            /** Titles */
-            titles: string[];
+            /** First */
+            first: components["schemas"]["StatsReplayListOut"][];
         };
         /** StatsReplayMonthOut */
         StatsReplayMonthOut: {

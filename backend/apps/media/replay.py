@@ -415,7 +415,7 @@ def replay_overview(user, year: int) -> dict[str, Any]:
         "eras": _replay_eras(user, touched, year),
         "taste": _replay_taste(touched, MediaItem.objects.filter(id__in=earlier)),
         "still_going": list(still_going),
-        "lists": {"count": lists.count(), "titles": list(lists.values_list("title", flat=True)[:3])},
+        "lists": {"count": lists.count(), "first": list(lists.values("id", "title")[:3])},
         "activity": {
             "total_count": sum(counts.values()),
             "active_days": len(counts),

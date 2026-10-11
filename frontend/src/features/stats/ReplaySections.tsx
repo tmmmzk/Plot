@@ -547,8 +547,8 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
         {lists.count > 0 && (
           <div className="replayListsMade">
             <p className="replayLead">리스트 {lists.count}개를 만들었어요<span>그해 새로 만든 리스트</span></p>
-            <ul>{lists.titles.map((title) => <li key={title}>{title}</li>)}</ul>
-            {lists.count > lists.titles.length && <span>외 {lists.count - lists.titles.length}개</span>}
+            <ul>{lists.first.map((list) => <li key={list.id}>{list.title}</li>)}</ul>
+            {lists.count > lists.first.length && <span>외 {lists.count - lists.first.length}개</span>}
           </div>
         )}
       </div>
