@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 
 import { getStatsActivity } from "../../api/activity";
 import type { StatsActivity } from "../../types/activity";
@@ -85,19 +85,27 @@ function ActivityMetric({ label, unit, value }: { label: string; unit?: string; 
 /** The days a graph shows, and how much happened on each. */
 type ActivityDays = Pick<StatsActivity, "days" | "end_date" | "max_count" | "start_date" | "total_count">;
 
-/** A heatmap of the weeks up to `end_date`; days outside the range are dimmed. */
+/**
+ * A heatmap of the weeks up to `end_date`; days outside the range are dimmed. It shows the last 53 weeks, or with
+ * `wholeRange` every week from `start_date`, as a year looked back on may span 54.
+ */
 export function ActivityGraph({
   activity,
   label,
   locale,
-  weekStartsOn
+  weekStartsOn,
+  wholeRange = false
 }: {
   activity: ActivityDays;
   label: string;
   locale: UserPreferences["locale"];
   weekStartsOn: UserPreferences["week_starts_on"];
+  wholeRange?: boolean;
 }) {
-  const weeks = useMemo(() => buildWeeks(activity, weekStartsOn), [activity, weekStartsOn]);
+  const weeks = useMemo(
+    () => buildWeeks(activity, weekStartsOn, wholeRange ? weeksCovering(activity.start_date, activity.end_date, weekStartsOn) : VISIBLE_WEEKS),
+    [activity, weekStartsOn, wholeRange]
+  );
   const scrollerRef = useRef<HTMLDivElement>(null);
   const monthLabels = buildMonthLabels(weeks, locale);
   const weekdayLabels = buildWeekdayLabels(weekStartsOn, locale);
@@ -119,6 +127,7 @@ export function ActivityGraph({
           aria-label={label}
           className="timelineActivityGraph"
           role="img"
+          style={{ "--activity-weeks": weeks.length } as CSSProperties}
         >
           <div aria-hidden="true" className="timelineActivityMonths">
             {monthLabels.map((label, index) => <span key={index}>{label}</span>)}
@@ -157,11 +166,18 @@ export function ActivityGraph({
   );
 }
 
-function buildWeeks(activity: ActivityDays, weekStartsOn: UserPreferences["week_starts_on"]): ActivityCell[][] {
+/** How many weeks run from the one holding `startDate` to the one holding `endDate`, both included. */
+export function weeksCovering(startDate: string, endDate: string, weekStartsOn: UserPreferences["week_starts_on"]) {
+  const weekStartDay = weekStartDays[weekStartsOn];
+  const span = startOfWeek(parseDate(endDate), weekStartDay).getTime() - startOfWeek(parseDate(startDate), weekStartDay).getTime();
+  return Math.round(span / (7 * DAY_MILLISECONDS)) + 1;
+}
+
+function buildWeeks(activity: ActivityDays, weekStartsOn: UserPreferences["week_starts_on"], weekCount: number): ActivityCell[][] {
   const counts = new Map(activity.days.map((day) => [day.date, day.count]));
   const endDate = parseDate(activity.end_date);
-  const firstWeekStart = addDays(startOfWeek(endDate, weekStartDays[weekStartsOn]), -(VISIBLE_WEEKS - 1) * 7);
-  return Array.from({ length: VISIBLE_WEEKS }, (_, weekIndex) => (
+  const firstWeekStart = addDays(startOfWeek(endDate, weekStartDays[weekStartsOn]), -(weekCount - 1) * 7);
+  return Array.from({ length: weekCount }, (_, weekIndex) => (
     Array.from({ length: 7 }, (_, dayIndex) => {
       const date = addDays(firstWeekStart, weekIndex * 7 + dayIndex);
       const dateKey = dateToKey(date);

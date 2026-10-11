@@ -77,3 +77,16 @@ test('활동 문구는 변경 전후 값만 읽고, 메모는 있었는지만 �
   assert.equal(activityText.activityEventText({ kind: 'notes_changed', change: { before: true, after: false } }, series), '노트를 삭제했어요');
   assert.equal(activityText.activityEventText({ kind: 'score_changed', change: { before: 7, after: 9 } }, series), '별점을 7점에서 9점으로 변경했어요');
 });
+
+test('한 해 히트맵은 주 시작 요일에 따라 53주나 54주를 모두 담는다', () => {
+  const heatmap = loadSource('src/features/timeline/ActivityHeatmap.tsx', {}, {
+    react: require('react'),
+    'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: 'Fragment' },
+    '@tanstack/react-query': { useQuery: () => ({}) },
+  });
+
+  assert.equal(heatmap.weeksCovering('2026-01-01', '2026-12-31', 'sunday'), 53);
+  // 2028 starts on a Saturday and is a leap year: January 1 has a week of its own, December 31 another.
+  assert.equal(heatmap.weeksCovering('2028-01-01', '2028-12-31', 'sunday'), 54);
+  assert.equal(heatmap.weeksCovering('2028-01-01', '2028-12-31', 'monday'), 53);
+});

@@ -6,7 +6,7 @@ import { getMediaTypeLabel, sourceLabels } from "../../lib/mediaDefinitions";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
-import { ActivityGraph, formatWeekdayName } from "../timeline/ActivityHeatmap";
+import { ActivityGraph, formatWeekdayName, weeksCovering } from "../timeline/ActivityHeatmap";
 import type { ReplayBar } from "./ReplayBars";
 import { animeSeasons, difference, releaseColumns, replayDuration, type ReplayRecord, replaySentence } from "./replayModel";
 
@@ -442,11 +442,11 @@ export function TasteSection({ replay }: { replay: StatsReplay }) {
 }
 
 /**
- * The weeks' cell size that fills the panel: 53 columns after the 30px weekday labels and their 8px gap, 3px apart,
- * between 10 and 18px. Set only when the panel's width changes; sizing the cells with a container query made every
- * change on the page recompute all 371 cells' style and layout.
+ * The weeks' cell size that fills the panel: the year's 53 or 54 columns after the 30px weekday labels and their 8px
+ * gap, 3px apart, between 10 and 18px. Set only when the panel's width or the weeks change; sizing the cells with a
+ * container query made every change on the page recompute all the cells' style and layout.
  */
-function useHeatmapCells(shown: boolean) {
+function useHeatmapCells(shown: boolean, weeks: number) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -455,14 +455,14 @@ function useHeatmapCells(shown: boolean) {
     const size = () => {
       if (element.clientWidth === width) return;
       width = element.clientWidth;
-      const cell = Math.floor(Math.min(18, Math.max(10, (width - 38 - 52 * 3) / 53)));
+      const cell = Math.floor(Math.min(18, Math.max(10, (width - 38 - (weeks - 1) * 3) / weeks)));
       element.style.setProperty("--replay-cell", `${cell}px`);
     };
     size();
     const observer = new ResizeObserver(size);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [shown]);
+  }, [shown, weeks]);
   return ref;
 }
 
@@ -474,7 +474,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   replay: StatsReplay;
 }) {
   const { activity } = replay;
-  const heatmapRef = useHeatmapCells(activity.total_count > 0);
+  const heatmapRef = useHeatmapCells(activity.total_count > 0, weeksCovering(replay.start_date, replay.end_date, preferences.week_starts_on));
   // The graph lays out its weeks again only when the days change.
   const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
@@ -503,6 +503,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
             label={`${replay.year}년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
             locale={locale}
             weekStartsOn={preferences.week_starts_on}
+            wholeRange
           />
         </div>
       )}
