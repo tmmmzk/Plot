@@ -225,14 +225,31 @@ def _longest_streak(counts: dict[date, int]) -> int:
     return longest
 
 
-def _user_progress_changes():
-    """Progress changes the user made: not metadata updates, and not a series record copying its season."""
+def _user_events():
+    """Events the user made: not metadata updates, and not a series record copying its season."""
     return (
-        TrackingEvent.objects.filter(kind="progress_changed")
+        TrackingEvent.objects
         .annotate(change_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()))
         .exclude(change_source__in=AUTOMATED_ACTIVITY_SOURCES)
         .exclude(change_source__startswith="season_")
     )
+
+
+def _user_progress_changes():
+    return _user_events().filter(kind="progress_changed")
+
+
+def _progress_step():
+    """How far a progress change moved, a missing end counting as nothing."""
+    return (
+        Coalesce(Cast(KT("payload__to"), FloatField()), Value(0.0))
+        - Coalesce(Cast(KT("payload__from"), FloatField()), Value(0.0))
+    )
+
+
+def _json_type(key: str):
+    """The JSON type of a payload value: "number", "null" and so on."""
+    return Func(F(f"payload__{key}"), function="jsonb_typeof", output_field=TextField())
 
 
 def _records_made(user, start_date: date, end_date: date):
@@ -247,10 +264,7 @@ def _records_made(user, start_date: date, end_date: date):
     change_in_range = Subquery(
         _within(changes, "occurred_at", start_date, end_date)
         .values("entry_id")
-        .annotate(net=Sum(
-            Coalesce(Cast(KT("payload__to"), FloatField()), Value(0.0))
-            - Coalesce(Cast(KT("payload__from"), FloatField()), Value(0.0))
-        ))
+        .annotate(net=Sum(_progress_step()))
         .values("net"),
         output_field=FloatField(),
     )
@@ -319,10 +333,7 @@ def _replay_binge(user, start_date: date, end_date: date) -> dict[str, Any] | No
             _user_progress_changes().filter(entry__user=user, entry__media__media_type=MediaItem.MediaType.ANIME, change_source="progress_adjustment"),
             "occurred_at", start_date, end_date,
         )
-        .annotate(step=Greatest(
-            Coalesce(Cast(KT("payload__to"), FloatField()), Value(0.0)) - Coalesce(Cast(KT("payload__from"), FloatField()), Value(0.0)),
-            Value(0.0),
-        ))
+        .annotate(step=Greatest(_progress_step(), Value(0.0)))
         .values(media_id=F("entry__media_id"), day=TruncDate("occurred_at")).annotate(episodes=Sum("step"))
         .order_by("-episodes", "day").first()
     )
@@ -350,7 +361,7 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
     waited = (
         finished.filter(Exists(added_as_planned))
         .annotate(added_on=TruncDate("created_at"))
-        .annotate(wait=ExpressionWrapper(F("finished_on") - F("added_on"), output_field=DurationField()))
+        .annotate(wait=_days_between("added_on", "finished_on"))
         .filter(wait__gt=timedelta(0))
         .order_by("-wait", "id").values("media_id", "wait").first()
     )
@@ -359,18 +370,14 @@ def _replay_highlights(user, start_date: date, end_date: date, counts: dict[date
         finished.filter(playthrough__gt=1).values("media_id").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
         .order_by("last", "media_id").values("media_id", "playthrough")
     )
-    user_events = TrackingEvent.objects.filter(entry__user=user).annotate(
-        change_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()),
-    ).exclude(change_source__in=AUTOMATED_ACTIVITY_SOURCES).exclude(change_source__startswith="season_")
-    in_year = _within(user_events, "occurred_at", start_date, end_date)
+    in_year = _within(_user_events().filter(entry__user=user), "occurred_at", start_date, end_date)
     dropped = (
         in_year.filter(kind="status_changed", payload__to=TrackingEntry.Status.DROPPED)
         .values_list("entry__media_id", flat=True).distinct()
     )
-    json_type = lambda key: Func(F(f"payload__{key}"), function="jsonb_typeof", output_field=TextField())
     rescored = (
         in_year.filter(kind="score_changed")
-        .annotate(from_type=json_type("from"), to_type=json_type("to"))
+        .annotate(from_type=_json_type("from"), to_type=_json_type("to"))
         .filter(from_type="number", to_type="number")
         .annotate(before=Cast(KT("payload__from"), FloatField()), after=Cast(KT("payload__to"), FloatField()))
         .annotate(change=Func(F("after") - F("before"), function="ABS", output_field=FloatField()))
