@@ -22,8 +22,13 @@ export function replayPalette(replay: StatsReplay): DitherColor[] {
   return colors.length >= 3 ? colors : [...colors, ...fill].slice(0, 3);
 }
 
-const seasonNames: Record<string, string> = { WINTER: "겨울", SPRING: "봄", SUMMER: "여름", FALL: "가을" };
-export function seasonName(season: string) { return seasonNames[season] ?? season; }
+/** The four broadcast seasons in the year's order: the provider's key, its name and the class that colors it. */
+export const animeSeasons = [
+  { key: "WINTER", name: "겨울", className: "isWinter" },
+  { key: "SPRING", name: "봄", className: "isSpring" },
+  { key: "SUMMER", name: "여름", className: "isSummer" },
+  { key: "FALL", name: "가을", className: "isFall" }
+] as const;
 
 const unitWords: Record<string, string> = { episode: "화", chapter: "화", page: "쪽", hour: "시간" };
 

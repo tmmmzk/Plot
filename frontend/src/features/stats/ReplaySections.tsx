@@ -8,7 +8,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActivityGraph, formatWeekdayName } from "../timeline/ActivityHeatmap";
 import type { ReplayBar } from "./ReplayBars";
-import { difference, releaseColumns, type ReplayRecord, seasonName } from "./replayModel";
+import { animeSeasons, difference, releaseColumns, type ReplayRecord } from "./replayModel";
 
 const ReplayBars = lazy(() => import("./ReplayBars"));
 
@@ -378,11 +378,11 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
             <div>
               <dt>{replay.year}년 분기 애니</dt>
               <dd className="replaySeasons">
-                {["WINTER", "SPRING", "SUMMER", "FALL"].map((key) => {
+                {animeSeasons.map(({ className, key, name }) => {
                   const count = seasons.find((season) => season.season === key)?.count ?? 0;
                   return (
-                    <span className={`is${key[0]}${key.slice(1).toLowerCase()}${count ? " isSeen" : ""}`} key={key}>
-                      <strong>{count}</strong>{seasonName(key)}
+                    <span className={count ? `${className} isSeen` : className} key={key}>
+                      <strong>{count}</strong>{name}
                     </span>
                   );
                 })}

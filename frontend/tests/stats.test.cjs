@@ -122,7 +122,7 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   assert.deepEqual([columns[0], columns.at(-1)], [{ from: 1988, to: 1989, count: 1 }, { from: 2024, to: 2025, count: 5 }]);
   assert.equal(model.difference(39, 16), '작년보다 +23');
   assert.equal(model.difference(5, 0), null);
-  assert.equal(model.seasonName('SPRING'), '봄');
+  assert.deepEqual(plain(model.animeSeasons).map((season) => season.name), ['겨울', '봄', '여름', '가을']);
 });
 
 test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
