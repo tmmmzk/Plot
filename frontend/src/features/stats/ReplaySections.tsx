@@ -290,7 +290,7 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
           <figcaption>내 점수 분포 · 평균 {replay.average_score?.toFixed(1) ?? "-"}점</figcaption>
           <Bars
             data={Array.from({ length: 11 }, (_, point) => ({ label: String(point), value: counts.get(point) ?? 0, highlight: point === average }))}
-            height={88}
+            height={64}
             unit="편"
           />
         </figure>
