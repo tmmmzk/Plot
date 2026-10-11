@@ -2,7 +2,8 @@ from ninja import Query
 from ninja.security import django_auth
 
 from ..api_schemas import StatsActivityOut, StatsReplayOut, StatsSummaryOut
-from ..stats import activity_overview, replay_overview, summary_overview
+from ..replay import replay_overview
+from ..stats import activity_overview, summary_overview
 from . import router
 
 

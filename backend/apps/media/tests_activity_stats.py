@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, TrackingEntry, TrackingEvent, UserMediaArtwork
-from .stats import _longest_streak
+from .replay import _longest_streak
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -438,7 +438,7 @@ class ReplayTests(StatsRecords, TestCase):
                 self.change(entry, date(2025, 1, 1) + timedelta(days=index), index, index + 1)
             return media
 
-        with patch("apps.media.stats.stored_media_point_color", side_effect=lambda media, kind, url: media.poster_point_color if media.poster_point_color_revision == "r1" else ""):
+        with patch("apps.media.replay.stored_media_point_color", side_effect=lambda media, kind, url: media.poster_point_color if media.poster_point_color_revision == "r1" else ""):
             # Spent on far more than the rest, so it counts only up to twice their median.
             watched("많이 본 작품", "#AA0000", 40, score=10)
             watched("평점 낮은 작품", "#00aa00", 4, score=2)
