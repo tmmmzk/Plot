@@ -1,13 +1,13 @@
 """Input normalization and state invariants shared by every tracking mutation."""
 
 import math
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from .models import MAX_NOTES_LENGTH, MAX_PROGRESS, TrackingEntry
+from .models import MAX_NOTES_LENGTH, MAX_PROGRESS, TrackingEntry, latest_day_on_earth, latest_watch_time
 
 MAX_REPEATS = 10_000
 
@@ -81,6 +81,13 @@ def normalize_notes(notes: str) -> str:
 def validate_date_range(started_on: date | None, finished_on: date | None) -> None:
     if started_on and finished_on and started_on > finished_on:
         raise HttpError(400, "Start date cannot be after finish date")
+    if any(day and day > latest_day_on_earth() for day in (started_on, finished_on)):
+        raise HttpError(400, "아직 오지 않은 날짜는 기록할 수 없습니다")
+
+
+def validate_watched_at(watched_at: datetime) -> None:
+    if watched_at > latest_watch_time():
+        raise HttpError(400, "아직 오지 않은 시각은 기록할 수 없습니다")
 
 
 def apply_status_invariants(entry: TrackingEntry, previous_status: str | None, preferences) -> None:

@@ -446,7 +446,8 @@ function DateField({ label, locale, onChange, onUnknown, unknown, value }: {
     <div className="trackingDateField">
       <label className="trackingDateLabel" htmlFor={controlId}>{label}</label>
       <div className="trackingDateControl">
-        <input className="formControl" disabled={unknown} id={controlId} lang={locale} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+        {/* What was done has already happened; the server holds the same line. */}
+        <input className="formControl" disabled={unknown} id={controlId} lang={locale} max={localDateValue(new Date())} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
         <label className={unknown ? "unknownDateToggle active" : "unknownDateToggle"} title={`${label} 미상`}>
           <input checked={unknown} onChange={(event) => onUnknown(event.target.checked)} type="checkbox" />
           <span><FontAwesomeIcon icon={faCalendarXmark} />미상</span>

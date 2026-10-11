@@ -119,7 +119,7 @@ class ActivityCountTests(TestCase):
 
     def test_watches_saved_together_are_one_activity_only_within_one_record(self):
         series = MediaItem.objects.create(media_type="tv", title="함께 본 두 시즌")
-        moment = self.at(0, 21)
+        moment = self.at(1, 21)
         for season_number in (1, 2):
             season = TrackingEntry.objects.create(user=self.user, media=series, season_number=season_number)
             for number in (1, 2):

@@ -573,6 +573,12 @@ class UserSettingsApiTests(TestCase):
             ({"repeats": 2**31}, "반복 횟수 값이 올바르지 않습니다"),
             ({"playthrough": 2**40}, "회차 값이 올바르지 않습니다"),
             ({"notes": "x" * 20_001}, "메모 값이 올바르지 않습니다"),
+            # Nothing done is dated ahead of now.
+            ({"finished_on": (timezone.localdate() + timedelta(days=3)).isoformat()}, "시작 날짜와 종료 날짜 값이 올바르지 않습니다"),
+            (
+                {"episode_watches": [{"episode_number": 1, "watched_at": (timezone.now() + timedelta(hours=1)).isoformat()}]},
+                "시청 시각 값이 올바르지 않습니다",
+            ),
         ]:
             with self.subTest(fields=sorted(tracking)), self.assertRaisesMessage(HttpError, message):
                 validate_backup_document(self.backup_with_tracking(**tracking))
