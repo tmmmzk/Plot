@@ -110,7 +110,8 @@ const fieldsOf = (key: string): Field[] => key.split(",").map((entry) => {
 export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const key = colors.map(({ color, weight }) => `${color}:${weight}`).join(",");
-  const paletteRef = useRef<Field[]>(fieldsOf(key));
+  // Filled by the layout effect below, which runs before the backdrop's first frame.
+  const paletteRef = useRef<Field[]>([]);
   const changedRef = useRef<(() => void) | null>(null);
 
   // Another year's colors: the running backdrop blends into them.
@@ -138,6 +139,9 @@ export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
     let shownColors: Field[] | null = null;
     let fromColors: Field[] | null = null;
     let changedAt = 0;
+    // The uniforms' values, filled in place each frame.
+    const fieldColors = new Float32Array(FIELDS * 3);
+    const fields = new Float32Array(FIELDS * 4);
 
     const setUp = () => {
       gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
@@ -187,8 +191,6 @@ export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
       const { height, width } = canvas;
       const seconds = time / 1000;
       const span = Math.max(width, height);
-      const fieldColors: number[] = [];
-      const fields: number[] = [];
       let colors = backdropColors(paletteRef.current, time);
       const start = fromColors;
       if (start) {
@@ -202,13 +204,11 @@ export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
         const phase = (seconds / path.period) * Math.PI * 2 + index * 1.7;
         // Nearer fields follow the pointer a little more than farther ones.
         const lean = 0.03 + index * 0.012;
-        fieldColors.push(...color);
-        fields.push(
-          (path.x + Math.sin(phase) * path.dx + pointer.x * lean) * width,
-          (path.y + Math.cos(phase * 0.8) * path.dy + pointer.y * lean) * height,
-          path.radius * span * (0.8 + 0.3 * weight),
-          alphaFor(color) * (0.55 + 0.45 * weight)
-        );
+        fieldColors.set(color, index * 3);
+        fields[index * 4] = (path.x + Math.sin(phase) * path.dx + pointer.x * lean) * width;
+        fields[index * 4 + 1] = (path.y + Math.cos(phase * 0.8) * path.dy + pointer.y * lean) * height;
+        fields[index * 4 + 2] = path.radius * span * (0.8 + 0.3 * weight);
+        fields[index * 4 + 3] = alphaFor(color) * (0.55 + 0.45 * weight);
       });
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform3fv(uniforms.base, base);
