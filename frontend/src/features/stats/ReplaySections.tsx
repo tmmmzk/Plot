@@ -350,37 +350,42 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
   );
 }
 
-/** Genres sized by how often they came up, and the few facts the year's works say most clearly. */
+/** One kind of what the year's works share, five at most, most first. */
+function TasteList({ rows, title }: { rows: { key: string; count: number }[]; title: string }) {
+  if (!rows.length) return null;
+  return (
+    <div className="replayTasteList">
+      <h3>{title}</h3>
+      <ol>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <Clipped>{row.key}</Clipped>
+            <span>{row.count}편</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** What the year's works share most, by genre, studio, creator and source, and what the year met for the first time. */
 export function TasteSection({ replay }: { replay: StatsReplay }) {
-  const { creators, genres, new_genres: newGenres, sources, studios } = replay.taste;
-  if (!genres.length && !studios.length && !creators.length) return null;
-  const most = Math.max(...genres.map((row) => row.count), 1);
-  // A studio or a creator says something about the year only when the year came back to them.
-  const facts = [
-    studios[0]?.count > 1 && { label: "가장 많이 만난 제작사", value: studios[0].key, count: studios[0].count },
-    creators[0]?.count > 1 && { label: "가장 많이 만난 감독·작가", value: creators[0].key, count: creators[0].count },
-    sources[0] && { label: "가장 많은 원작", value: sourceLabels[sources[0].key] ?? sources[0].key, count: sources[0].count },
-    newGenres.length > 0 && { label: "올해 처음 만난 장르", value: newGenres.slice(0, 3).join(" · "), count: 0 }
-  ].filter((fact): fact is { label: string; value: string; count: number } => Boolean(fact));
+  const { creators, genres, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios } = replay.taste;
+  if (!genres.length && !studios.length && !creators.length && !sources.length) return null;
+  const firsts = [
+    newGenres.length > 0 && `장르 ${newGenres.join(" · ")}`,
+    newStudios.length > 0 && `제작사 ${newStudios.slice(0, 3).join(" · ")}`,
+    newCreators.length > 0 && `감독·작가 ${newCreators.slice(0, 3).join(" · ")}`
+  ].filter((first): first is string => Boolean(first));
   return (
     <ReplaySection className="replayTasteSection" title="취향">
-      {genres.length > 0 && (
-        <p className="replayCloud">
-          {genres.map((row) => (
-            <span key={row.key} style={{ fontSize: `${Math.round(17 + (row.count / most) * 15)}px` }}>{row.key}<small>{row.count}</small></span>
-          ))}
-        </p>
-      )}
-      {facts.length > 0 && (
-        <dl className="replayTasteFacts">
-          {facts.map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd><Clipped as="strong">{fact.value}</Clipped>{fact.count > 0 && <span>{fact.count}편</span>}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <div className="replayTaste">
+        <TasteList rows={genres} title="장르" />
+        <TasteList rows={studios} title="제작사" />
+        <TasteList rows={creators} title="감독·작가" />
+        <TasteList rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" />
+      </div>
+      {firsts.length > 0 && <p className="replayNote">{firsts.join(" / ")}<span>올해 처음 만났어요</span></p>}
     </ReplaySection>
   );
 }

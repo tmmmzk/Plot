@@ -438,7 +438,7 @@ def _replay_eras(works, year: int) -> dict[str, Any]:
     }
 
 
-def _top_keys(rows, field: str, limit: int = 3) -> list[dict[str, Any]]:
+def _top_keys(rows, field: str, limit: int = 5) -> list[dict[str, Any]]:
     """The most shared values of a field, most first, ties by the value."""
     top = rows.values(field).annotate(count=Count("id")).order_by("-count", field)[:limit]
     return [{"key": row[field], "count": row["count"]} for row in top]
@@ -447,7 +447,7 @@ def _top_keys(rows, field: str, limit: int = 3) -> list[dict[str, Any]]:
 def _first_met(facets, earlier, kind: str) -> list[str]:
     """The year's most shared values of a kind that none of the works before it had."""
     before = MediaFacet.objects.filter(media__in=earlier, kind=kind).values("key")
-    return [row["key"] for row in _top_keys(facets.filter(kind=kind).exclude(key__in=before), "key", limit=5)]
+    return [row["key"] for row in _top_keys(facets.filter(kind=kind).exclude(key__in=before), "key")]
 
 
 def _replay_taste(works, earlier) -> dict[str, Any]:
@@ -462,8 +462,8 @@ def _replay_taste(works, earlier) -> dict[str, Any]:
         "genres": _top_keys(facets.filter(kind=MediaFacet.Kind.GENRE), "key"),
         "studios": _top_keys(facets.filter(kind=MediaFacet.Kind.STUDIO), "key"),
         "creators": _top_keys(facets.filter(kind=MediaFacet.Kind.CREATOR), "key"),
-        "sources": _top_keys(works.exclude(source=""), "source", limit=5),
-        "languages": _top_keys(works.exclude(language=""), "language", limit=5),
+        "sources": _top_keys(works.exclude(source=""), "source"),
+        "languages": _top_keys(works.exclude(language=""), "language"),
     }
 
 

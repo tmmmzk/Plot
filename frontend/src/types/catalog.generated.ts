@@ -1382,7 +1382,8 @@ export interface components {
         };
         /**
          * StatsReplayTasteOut
-         * @description What the year's works share most, as stored for each work; names are kept as the providers give them.
+         * @description What the year's works share most, five of each at most, as stored for each work; names are kept as the
+         *     providers give them.
          *
          *     A game's platforms are where it came out, not where it was played, so they are not counted.
          */

@@ -85,7 +85,7 @@
   color: var(--muted);
 }
 
-/* Sections: two columns on wide screens for the pair that shares a row, one otherwise. */
+/* Sections, one to a row. */
 
 .replayGrid {
   display: grid;
@@ -95,16 +95,6 @@
 
 .replayGrid > .replaySection {
   grid-column: 1 / -1;
-}
-
-@media (min-width: 1180px) {
-  .replayGrid > .replayErasSection {
-    grid-column: 1;
-  }
-
-  .replayGrid > .replayTasteSection {
-    grid-column: 2;
-  }
 }
 
 .replaySection {
@@ -638,68 +628,62 @@
 
 /* Time travel: the works' release years as columns from the oldest to the year. */
 
-/* Taste: genres sized by how often they came up. */
+/* Taste: each kind's five most shared, side by side. */
 
-.replayCloud {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-  margin: 0;
-  line-height: 1.2;
-}
-
-.replayCloud span {
-  color: var(--text);
-  font-weight: 700;
-}
-
-
-
-.replayCloud small {
-  margin-left: 2px;
-  color: var(--muted);
-  font-size: var(--font-size-micro);
-  font-weight: 600;
-}
-
-.replayTasteFacts {
+.replayTaste {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: 20px 24px;
-  margin: 0;
+  gap: 24px 32px;
 }
 
-.replayTasteFacts div {
+.replayTasteList {
   display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: 10px;
   min-width: 0;
 }
 
-.replayTasteFacts dt {
+.replayTasteList h3 {
+  margin: 0;
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 600;
 }
 
-.replayTasteFacts dd {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+.replayTasteList ol {
+  display: grid;
+  gap: 8px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: taste;
 }
 
-.replayTasteFacts strong {
-  min-width: 0;
+.replayTasteList li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--font-size-body);
+  counter-increment: taste;
+}
+
+.replayTasteList li::before {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  content: counter(taste);
+}
+
+.replayTasteList li:first-child {
   font-size: 16px;
   font-weight: 700;
 }
 
-.replayTasteFacts dd > span {
-  flex: 0 0 auto;
+.replayTasteList li > span:last-child {
   color: var(--muted);
   font-size: var(--font-size-label);
+  font-weight: 500;
 }
 
 /* The year in numbers, and its days in its own color. */
