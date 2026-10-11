@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 // home background's recipe (backend/apps/media/home_luminance.py): Rec.709 luminance in five levels through a 4x4
 // Bayer matrix, 2px cells, strength 0.8. It moves, leans toward the pointer and changes colors as the landing page's
 // backdrop does: four colors at a time, held and then blended together into the next four. A heavier color shows
-// stronger and larger, and the heaviest come first. The shader itself melts the bottom into the page's color
-// (--background), so no CSS mask has to be composited again each frame.
+// stronger and larger, and the heaviest come first. The shader itself melts the bottom (or a banner's right end) into the
+// page's color (--background, or the box's own --dither-base), so no CSS mask has to be composited again each frame.
 //
 // One canvas and one WebGL context serve a page for as long as it stays: new colors blend in from the ones on show
 // instead of building the context again, which stalled the page. Leaving gives the context back at once; one left for
@@ -27,7 +27,7 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float;
   uniform vec2 size;
-  uniform float fade;
+  uniform vec2 fade;
   uniform vec3 base;
   uniform vec3 colors[${FIELDS}];
   uniform vec4 fields[${FIELDS}];
@@ -38,8 +38,10 @@ const FRAGMENT = `
 
   void main() {
     vec2 cell = vec2(floor(gl_FragCoord.x), size.y - 1.0 - floor(gl_FragCoord.y));
-    // The fields and the dither fade out down the canvas, ending in the page's own color, unless told not to.
-    float shown = 1.0 - fade * smoothstep(0.1, 1.0, cell.y / size.y);
+    // The fields and the dither fade out down the canvas (fade.y) or across it (fade.x), ending in the page's own color.
+    // Across a banner the dots go sooner than the colors, so its end is the plain page well before the edge.
+    float across = 1.0 - fade.x * smoothstep(0.25, 0.9, cell.x / size.x);
+    float shown = across * (1.0 - fade.y * smoothstep(0.1, 1.0, cell.y / size.y));
     vec3 color = base;
     for (int index = 0; index < ${FIELDS}; index++) {
       vec4 field = fields[index];
@@ -52,7 +54,7 @@ const FRAGMENT = `
     vec2 inner = mod(cell, 4.0);
     float threshold = (2.0 * (4.0 * bayer2(mod(inner, 2.0)) + bayer2(floor(inner / 2.0))) + 1.0) * 255.0 / 32.0;
     float upper = scaled - lower * 255.0 > threshold ? 1.0 : 0.0;
-    float residual = shown * 0.8 * ((lower + upper) * 255.0 / 4.0 - value);
+    float residual = shown * across * 0.8 * ((lower + upper) * 255.0 / 4.0 - value);
     gl_FragColor = vec4(clamp((color + residual) / 255.0, 0.0, 1.0), 1.0);
   }
 `;
@@ -111,9 +113,9 @@ const fieldsOf = (key: string): Field[] => key.split(",").map((entry) => {
   return { rgb: rgb(color), weight: Number(weight) || 0.5 };
 });
 
-/** The backdrop over the top of its frame. `fade` melts it into the page's color downward; a small box such as a
-banner sets it off to fill itself evenly. */
-export function DitherBackdrop({ colors, fade = true }: { colors: DitherColor[]; fade?: boolean }) {
+/** The backdrop over the top of its frame, melting into the page's color downward, or toward the right end of a
+banner whose name sits on the left; a box sets --dither-base for a color of its own. */
+export function DitherBackdrop({ colors, fade = "down" }: { colors: DitherColor[]; fade?: "down" | "right" }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const fadeRef = useRef(fade);
   useLayoutEffect(() => {
@@ -179,9 +181,9 @@ export function DitherBackdrop({ colors, fade = true }: { colors: DitherColor[];
       return true;
     };
 
-    // The page's own background color, in either theme.
+    // The color it melts into, in either theme: the box's own where it sets one, else the page's.
     const readTheme = () => {
-      base = rgb(getComputedStyle(root).getPropertyValue("--background") || "#f8f8f7");
+      base = rgb(getComputedStyle(frameElement).getPropertyValue("--dither-base") || getComputedStyle(root).getPropertyValue("--background") || "#f8f8f7");
       strength = root.dataset.theme === "dark" ? STRENGTH.dark : STRENGTH.light;
     };
 
@@ -221,7 +223,7 @@ export function DitherBackdrop({ colors, fade = true }: { colors: DitherColor[];
         fields[index * 4 + 3] = alphaFor(color) * (0.55 + 0.45 * weight);
       });
       gl.uniform2f(uniforms.size, width, height);
-      gl.uniform1f(uniforms.fade, fadeRef.current ? 1 : 0);
+      gl.uniform2f(uniforms.fade, fadeRef.current === "right" ? 1 : 0, fadeRef.current === "down" ? 1 : 0);
       gl.uniform3fv(uniforms.base, base);
       gl.uniform3fv(uniforms.colors, fieldColors);
       gl.uniform4fv(uniforms.fields, fields);

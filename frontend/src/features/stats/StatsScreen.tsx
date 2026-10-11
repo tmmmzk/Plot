@@ -55,9 +55,10 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   return (
     <section className="pageScreen utilityPage statsScreen statsPage">
       <PageHeading title="통계" />
-      {/* Replay's way in: a long box over Plot's dithered colors, named as the Replay screen's title. */}
+      {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
+      Replay screen's title. */}
       <button className="statsReplayBanner" onClick={onOpenReplay} type="button">
-        <DitherBackdrop colors={plotColors} fade={false} />
+        <DitherBackdrop colors={plotColors} fade="right" />
         <strong>{new Date().getFullYear()} Replay</strong>
         <span>
           <span className="statsReplayHint">한 해의 기록 돌아보기</span>

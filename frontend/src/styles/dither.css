@@ -1,6 +1,7 @@
 /* Plot's dithered backdrop (components/dither/DitherBackdrop). It sits at the top of the nearest positioned ancestor
    (the workspace for a page) and scrolls with it; the shader melts its bottom into the page's color, so nothing here
-   masks it. A page sets --dither-height for how far down it reaches, and lifts its own content over it. */
+   masks it. A page sets --dither-height for how far down it reaches, and lifts its own content over it; a box with a
+   background of its own sets --dither-base to melt into that instead. */
 .ditherBackdrop {
   position: absolute;
   inset: 0 0 auto;
