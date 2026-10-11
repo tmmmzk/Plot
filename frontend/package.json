@@ -25,19 +25,19 @@
     "pretendard-jp": "^1.3.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-easy-crop": "^6.2.3",
+    "react-easy-crop": "^6.2.4",
     "recharts": "^3.9.2"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "eslint": "^10.11.0",
+    "eslint": "^10.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "openapi-typescript": "7.13.0",
     "react-test-renderer": "^18.3.1",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.71.0",
-    "vite": "^6.0.7"
+    "typescript-eslint": "^8.71.1",
+    "vite": "^6.4.4"
   }
 }
