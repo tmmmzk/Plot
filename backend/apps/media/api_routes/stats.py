@@ -18,5 +18,6 @@ def stats_summary(request):
 
 
 @router.get("/stats/replay", response=StatsReplayOut, auth=django_auth)
-def stats_replay(request, year: int = Query(..., ge=1, le=9999)):
+def stats_replay(request, year: int = Query(..., ge=1, le=9998)):
+    # A year is counted up to the day after it, which 9999 does not have.
     return replay_overview(request.user, year)

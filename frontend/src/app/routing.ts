@@ -217,7 +217,8 @@ export function screenFromUrl(url: URL, historyState?: unknown): Screen {
   if (parts[0] === "stats" && parts[1] === "replay" && parts.length <= 3) {
     if (parts.length === 2) return { kind: "replay" };
     const year = positiveInteger(parts[2]);
-    if (year && year <= 9999) return { kind: "replay", year };
+    // The server counts a year up to the day after it, which 9999 does not have.
+    if (year && year <= 9998) return { kind: "replay", year };
   }
   if (parts[0] === "timeline" && parts.length === 1) return { kind: "timeline" };
   if (parts[0] === "settings" && parts.length <= 2) {

@@ -515,8 +515,24 @@ class ReplayTests(StatsRecords, TestCase):
 
         self.assertIn(2023, self.client.get("/api/media/stats/replay", {"year": 2025}).json()["years"])
 
+    def test_works_released_after_the_year_are_not_its_oldest(self):
+        def released(title, year):
+            media = self.work("movie", title)
+            MediaItem.objects.filter(pk=media.pk).update(release_year=year)
+            return media
+
+        old = released("그해 본 옛날 영화", 1999)
+        self.record(old, status="completed", progress=1, total=1, finished_on=date(2020, 5, 1))
+        # Its release moved to a later year after it was watched.
+        self.record(released("나중에 공개로 바뀐 영화", 2025), status="completed", progress=1, total=1, finished_on=date(2020, 6, 1))
+
+        eras = self.client.get("/api/media/stats/replay", {"year": 2020}).json()["eras"]
+
+        self.assertEqual(eras["oldest"], [{"media_id": old.id, "release_year": 1999}])
+
     def test_replay_needs_a_year_it_can_count(self):
-        for query in ({}, {"year": 0}, {"year": 10000}, {"year": "올해"}):
+        # The day after 9999 cannot be counted to.
+        for query in ({}, {"year": 0}, {"year": 9999}, {"year": "올해"}):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get("/api/media/stats/replay", query).status_code, 422)
 
