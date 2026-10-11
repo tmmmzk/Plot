@@ -289,7 +289,10 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
   return (
     <ReplaySection className="replayVersusSection" title="나 vs 모두">
       <div className="replayVersusHead">
-        <p className="replayLead">{headline}<span>끝낸 작품 {count}편의 내 점수(●)를 제공처 평균 점수(○)와 비교했어요</span></p>
+        <div className="replayLead">
+          {headline}
+          <p className="replayLegend"><span className="isMe">나</span><span className="isAll">제공처 평균</span></p>
+        </div>
         <figure className="replayScores">
           <figcaption>내 점수 분포 · 평균 {replay.average_score?.toFixed(1) ?? "-"}점</figcaption>
           <Bars

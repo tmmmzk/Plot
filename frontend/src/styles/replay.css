@@ -627,6 +627,37 @@
   min-width: 0;
 }
 
+.replayLegend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.replayLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replayLegend span::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  content: "";
+}
+
+.replayLegend .isMe::before {
+  background: var(--accent);
+}
+
+.replayLegend .isAll::before {
+  box-sizing: border-box;
+  border: 2px solid var(--icon-muted);
+}
+
 /* Time travel: the works' release years as columns from the oldest to the year. */
 
 /* Taste: each kind's five most shared, side by side. */
