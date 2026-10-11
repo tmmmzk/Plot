@@ -298,11 +298,6 @@
   gap: 6px;
   min-width: 0;
   border-radius: 10px;
-  outline: none;
-}
-
-.replayMonths li:focus-visible {
-  box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* As the stats screen's chart tooltips look. */
@@ -318,9 +313,9 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
   pointer-events: none;
   transform: translateX(-50%);
@@ -444,7 +439,7 @@
 }
 
 .replaySplit span:first-child:not(:last-child) {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--text-inverse);
 }
 
@@ -492,7 +487,7 @@
 
 .replaySeasons strong {
   color: var(--icon-muted);
-  font-size: 16px;
+  font-size: var(--font-size-card-title);
   font-weight: 700;
 }
 
@@ -606,7 +601,7 @@
   gap: 20px 40px;
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 961px) {
   .replayVersusHead {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
   }
@@ -759,7 +754,7 @@
 }
 
 .replayTasteList li:first-child {
-  font-size: 16px;
+  font-size: var(--font-size-card-title);
   font-weight: 700;
 }
 
@@ -848,7 +843,7 @@
   gap: 24px;
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 961px) {
   .replayClosing.hasLists {
     grid-template-columns: minmax(0, 2.4fr) minmax(200px, 1fr);
   }
@@ -925,7 +920,7 @@
   }
 
   .replayLead {
-    font-size: 19px;
+    font-size: var(--font-size-heading);
   }
 
   .replayTop {
