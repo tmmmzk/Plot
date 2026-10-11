@@ -24,8 +24,8 @@ from .activity import has_seasons, user_events
 from .artwork_service import stored_media_point_color
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .stats import (
-    activity_counts_by_day, dated_watches, latest_per_work, minutes_per_progress, month_counts, month_row, most_active_weekday,
-    within_days,
+    activity_counts_by_day, dated_watches, day_start, latest_per_work, minutes_per_progress, month_counts, month_row,
+    most_active_weekday, within_days,
 )
 
 
@@ -97,11 +97,19 @@ def _records_made(year: ReplayYear):
     """The records but TV seasons and series with seasons, each with the progress it made in the year (`made`).
 
     A record counts the changes the user made to its progress in the year, never below nothing; a record whose
-    progress never changed after it was added (a film added as watched) counts it all on its finishing day.
-    Progress added with a record that is not finished, or finished on a day nobody knows, was made before Plot
-    knew of it and is left out. TV seasons count their watches instead.
+    progress the user had not changed by the year's end (a film added as watched) counts all it had then on its
+    finishing day. Later edits so leave a past year as it was. Progress added with a record that is not finished,
+    or finished on a day nobody knows, was made before Plot knew of it and is left out. TV seasons count their
+    watches instead.
     """
     changes = user_events(year.user).filter(kind="progress_changed", entry_id=OuterRef("pk"))
+    after_year = day_start(year.end + timedelta(days=1))
+    # The progress at the year's end: where the user's first later change started from, or the progress now.
+    first_later = (
+        changes.filter(occurred_at__gte=after_year).order_by("occurred_at", "id")
+        .annotate(before=Coalesce(Cast(KT("payload__from"), FloatField()), Value(0.0))).values("before")[:1]
+    )
+    at_year_end = Coalesce(Subquery(first_later, output_field=FloatField()), Cast("progress", FloatField()))
     change_in_year = Subquery(
         year.rows("events").filter(kind="progress_changed", entry_id=OuterRef("pk"))
         .values("entry_id")
@@ -110,8 +118,8 @@ def _records_made(year: ReplayYear):
         output_field=FloatField(),
     )
     made = Case(
-        When(Exists(changes), then=Greatest(Coalesce(change_in_year, Value(0.0)), Value(0.0))),
-        When(finished_on__range=(year.start, year.end), then=Cast("progress", FloatField())),
+        When(Exists(changes.filter(occurred_at__lt=after_year)), then=Greatest(Coalesce(change_in_year, Value(0.0)), Value(0.0))),
+        When(finished_on__range=(year.start, year.end), then=at_year_end),
         default=Value(0.0),
     )
     tv = Q(media__media_type="tv")

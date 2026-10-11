@@ -34,12 +34,14 @@ def dated_watches(user):
     return EpisodeWatch.objects.filter(entry__user=user, watched_at__isnull=False)
 
 
+def day_start(day: date) -> datetime:
+    """The moment the day begins in the server's zone."""
+    return timezone.make_aware(datetime.combine(day, time.min), timezone.get_current_timezone())
+
+
 def within_days(rows, field: str, start_date: date, end_date: date):
     """The rows whose `field` falls between the two days, both included, in the server's zone."""
-    zone = timezone.get_current_timezone()
-    start = timezone.make_aware(datetime.combine(start_date, time.min), zone)
-    end = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), zone)
-    return rows.filter(**{f"{field}__gte": start, f"{field}__lt": end})
+    return rows.filter(**{f"{field}__gte": day_start(start_date), f"{field}__lt": day_start(end_date + timedelta(days=1))})
 
 
 def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:

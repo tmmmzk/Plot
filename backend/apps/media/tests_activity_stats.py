@@ -350,6 +350,19 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(len(replay["activity"]["days"]), 365)
         self.assertEqual(replay["years"], sorted({timezone.localdate().year, 2025, 2024}, reverse=True))
 
+    def test_later_edits_leave_a_past_years_progress_as_it_was(self):
+        # Read through in 2024 as added, then corrected down just after the new year began in the server's zone.
+        read = self.record(self.work("book", "다 읽고 고친 책"), status="completed", progress=280, total=280, finished_on=date(2024, 5, 1))
+        event = TrackingEvent.objects.create(entry=read, kind="progress_changed", payload={"from": 300, "to": 280, "source": "patch"})
+        TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=self.at(date(2025, 1, 1), hour=0))
+
+        past = self.client.get("/api/media/stats/replay", {"year": 2024}).json()
+        now = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertEqual(past["progress"], [{"unit": "page", "amount": 300}])
+        # Going back is not progress made.
+        self.assertEqual(now["progress"], [])
+
     def event(self, entry, kind, occurred_on, **payload):
         event = TrackingEvent.objects.create(entry=entry, kind=kind, payload=payload)
         TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=self.at(occurred_on))
