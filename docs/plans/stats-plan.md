@@ -13,7 +13,7 @@
 | 숫자 | 계산하는 곳 | 대상 기록 |
 | --- | --- | --- |
 | 완료한 항목, 평균 점수, 분야·상태 비율, 점수 분포 | 프론트 `StatsScreen`·`StatsPanels` | 작품마다 최신 회차 하나(`library`) |
-| 추정 활동 시간 | 프론트 `recordedMinutesForEntry` | 모든 회차, TV는 시즌마다(`statsEntries`). 진행도 × 러닝타임, 게임은 시간 × 60, 만화·도서는 0 |
+| 추정 활동 시간 | 프론트 `recordedMinutesForEntry` | 모든 회차, TV는 시즌마다(`statsEntries`). 진행도 × 러닝타임. 게임은 손으로 적은 시간이라 동기화가 생길 때까지 빼고, 만화·도서는 0 |
 | 최고 평점 작품 | 프론트 `ScoreRankingPanel` | 모든 회차, TV는 시즌마다 |
 | 히트맵 날짜별 활동 | 서버 `activity_counts_by_day` | 회차·이벤트·완료를 Python으로 한 줄씩 읽어 활동 키로 셈 |
 | 연속 기록, 활동적인 요일 | 프론트 `ActivityHeatmap` | 히트맵 값 |

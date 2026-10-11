@@ -245,8 +245,8 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.assertEqual([MediaItem.objects.get(pk=media.pk).duration_minutes for media in (movie, anime, series, unseasoned)], [120, 24, 50, 30])
         self.assertEqual((summary["work_count"], summary["completed_count"]), (6, 3))
         self.assertEqual(summary["average_score"], 7.5)
-        # Movie 120 + anime 2 × 288 + seasons 14 × 50 + unseasoned 3 × 30 + game 12.5 hours; pages are not time.
-        self.assertEqual(summary["recorded_minutes"], 2236)
+        # Movie 120 + anime 2 × 288 + seasons 14 × 50 + unseasoned 3 × 30; game hours and pages are not counted.
+        self.assertEqual(summary["recorded_minutes"], 1486)
         self.assertCountEqual(
             [(row["category"], row["status"], row["count"]) for row in summary["status_counts"]],
             [("movie", "in_progress", 1), ("anime", "completed", 1), ("tv", "in_progress", 2), ("game", "completed", 1), ("manga", "completed", 1)],
@@ -337,8 +337,8 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(
             {row["unit"]: row["amount"] for row in replay["progress"]}, {"item": 1, "episode": 5, "hour": 10, "page": 300},
         )
-        # Film 120 + anime 3 × 24 + season 2 × 50 + game 10 hours; pages are not time.
-        self.assertEqual(replay["recorded_minutes"], 892)
+        # Film 120 + anime 3 × 24 + season 2 × 50; game hours and pages are not counted.
+        self.assertEqual(replay["recorded_minutes"], 292)
         # The works finished in the year, by their scores now.
         self.assertEqual(replay["average_score"], 8.5)
         self.assertEqual(replay["versus"]["score_counts"], [{"score_point": 8, "count": 1}, {"score_point": 9, "count": 1}])

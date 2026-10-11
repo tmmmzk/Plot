@@ -172,11 +172,10 @@ def _category():
 
 
 def minutes_per_progress(media: str = "media"):
-    """One unit of progress as time: an hour for games, the runtime for what is watched, nothing for what is read."""
-    hour_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit == "hour"]
+    """One unit of progress as time: the runtime for what is watched, nothing for what is read. A game's hours are typed
+    in by hand, idle time and all, until they can be synced, so they are left out too."""
     runtime_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit in {"item", "episode"}]
     return Case(
-        When(**{f"{media}__media_type__in": hour_types}, then=Value(60.0)),
         When(**{f"{media}__media_type__in": runtime_types}, then=Coalesce(Cast(f"{media}__duration_minutes", FloatField()), Value(0.0))),
         default=Value(0.0),
     )
