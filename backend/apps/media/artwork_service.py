@@ -29,7 +29,8 @@ def _entry_artwork(entry: TrackingEntry, artwork):
     return UserMediaArtwork.objects.filter(user_id=entry.user_id, media_id=entry.media_id).first()
 
 
-def _stored_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+def stored_media_point_color(media: MediaItem, kind: str, source_url: str) -> str:
+    """The work's stored color for an image, while it was taken from the image the work has now."""
     try:
         source = unwrap_proxy_image_url(source_url)
     except ImageSourceError:
@@ -49,8 +50,8 @@ def _resolved_artwork(
     poster_url = media_image_url(media.id, "poster", media.poster_url)
     backdrop_source = str(source_metadata.get("backdrop_url") or "")
     backdrop_url = media_image_url(media.id, "backdrop", backdrop_source) if backdrop_source else ""
-    poster_point_color = _stored_media_point_color(media, "poster", media.poster_url)
-    backdrop_point_color = _stored_media_point_color(media, "backdrop", backdrop_source)
+    poster_point_color = stored_media_point_color(media, "poster", media.poster_url)
+    backdrop_point_color = stored_media_point_color(media, "backdrop", backdrop_source)
     custom_poster = False
     custom_backdrop = False
     if artwork is not None:
