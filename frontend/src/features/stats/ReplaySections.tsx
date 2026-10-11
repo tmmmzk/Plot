@@ -374,10 +374,10 @@ export function TasteSection({ replay }: { replay: StatsReplay }) {
   const { creators, genres, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios } = replay.taste;
   if (!genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
-    newGenres.length > 0 && `장르 ${newGenres.join(" · ")}`,
-    newStudios.length > 0 && `제작사 ${newStudios.slice(0, 3).join(" · ")}`,
-    newCreators.length > 0 && `감독·작가 ${newCreators.slice(0, 3).join(" · ")}`
-  ].filter((first): first is string => Boolean(first));
+    { label: "장르", keys: newGenres },
+    { label: "제작사", keys: newStudios.slice(0, 3) },
+    { label: "감독·작가", keys: newCreators.slice(0, 3) }
+  ].filter((first) => first.keys.length > 0);
   return (
     <ReplaySection className="replayTasteSection" title="취향">
       <div className="replayTaste">
@@ -386,7 +386,19 @@ export function TasteSection({ replay }: { replay: StatsReplay }) {
         <TasteList rows={creators} title="감독·작가" />
         <TasteList rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" />
       </div>
-      {firsts.length > 0 && <p className="replayNote">{firsts.join(" / ")}<span>올해 처음 만났어요</span></p>}
+      {firsts.length > 0 && (
+        <div className="replayFirsts">
+          <h3>올해 처음 만났어요</h3>
+          <dl>
+            {firsts.map((first) => (
+              <div key={first.label}>
+                <dt>{first.label}</dt>
+                <dd>{first.keys.join(" · ")}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </ReplaySection>
   );
 }

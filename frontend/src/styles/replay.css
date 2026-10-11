@@ -678,6 +678,39 @@
   font-weight: 500;
 }
 
+.replayFirsts {
+  display: grid;
+  gap: 10px;
+}
+
+.replayFirsts h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.replayFirsts dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.replayFirsts div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  font-size: var(--font-size-body);
+}
+
+.replayFirsts dt {
+  color: var(--muted);
+}
+
+.replayFirsts dd {
+  margin: 0;
+}
+
 /* The year in numbers, and its days in its own color. */
 
 .replayNumbers {
