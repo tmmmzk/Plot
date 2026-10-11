@@ -1,7 +1,30 @@
-/* Replay: a year looked back on. Everything drawn on the panels uses Plot's own accent. */
+/* Replay: a year looked back on, over its posters' colors. Everything drawn on the panels uses Plot's own accent. */
+
+/* The year's colors behind the top of the page (ReplayBackdrop). It sits at the top of the workspace and scrolls with
+   the page; the shader melts its bottom into the page's color, so nothing here masks it. */
+.replayBackdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: 680px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.replayBackdrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
 
 .replayPage {
   word-break: keep-all;
+}
+
+.replayPage > :not(.replayBackdrop) {
+  position: relative;
+  z-index: 1;
 }
 
 /* The heading of the year */

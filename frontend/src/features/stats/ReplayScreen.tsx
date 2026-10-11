@@ -5,7 +5,8 @@ import { useDeferredValue, useId, useMemo } from "react";
 import { getStatsReplay } from "../../api/activity";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import { libraryWorks, replayRecords } from "./replayModel";
+import { ReplayBackdrop } from "./ReplayBackdrop";
+import { libraryWorks, replayPalette, replayRecords } from "./replayModel";
 import {
   ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
   TopWorksSection, VersusSection
@@ -45,6 +46,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
 
   return (
     <section className="pageScreen utilityPage statsPage replayPage">
+      {view && <ReplayBackdrop colors={view.palette} />}
       <PageHeading
         actions={(
           <label className="statsPanelsFilter" htmlFor={yearId}>
@@ -90,9 +92,11 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
 
 function viewModel(replay: StatsReplay, locale: UserPreferences["locale"]) {
   const dayFormatter = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" });
+  const palette = replayPalette(replay);
   const minutes = Math.round(replay.recorded_minutes);
   return {
     formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
+    palette,
     records: replayRecords(replay),
     progress: [
       // Progress times runtime, and some runtimes come from one episode, so this is an estimate.
