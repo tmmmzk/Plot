@@ -754,9 +754,12 @@ class StatsReplayErasOut(Schema):
     old_count: int
     # Years between coming out and the year looked back on.
     average_age: float | None
-    oldest: StatsReplayOldestOut | None
+    # The two oldest, oldest first.
+    oldest: list[StatsReplayOldestOut]
     # The works of each release year up to the year looked back on, earliest first.
     release_years: list[StatsReplayReleaseYearOut]
+    # The year's own release the user got to soonest after it came out; none without one with a whole release date.
+    quickest_new: StatsReplaySpanOut | None
     # Anime of the year's own broadcast seasons.
     anime_seasons: list[StatsReplaySeasonOut]
 

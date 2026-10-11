@@ -11,10 +11,10 @@ from typing import Any
 
 from django.db.models import (
     Avg, Case, Count, DateField, DurationField, Exists, ExpressionWrapper, F, FloatField, Func, IntegerField, OuterRef, Q,
-    Max, Subquery, Sum, TextField, Value, When,
+    Max, Min, Subquery, Sum, TextField, Value, When,
 )
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce, Greatest, NullIf, Round, TruncDate, TruncMonth
+from django.db.models.functions import Cast, Coalesce, Greatest, Least, NullIf, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
@@ -416,15 +416,37 @@ def _replay_versus(scored) -> dict[str, Any]:
     return {**totals, "gaps": gaps, "score_counts": list(score_counts)}
 
 
-def _replay_eras(works, year: int) -> dict[str, Any]:
-    """How old the year's works were when the user got to them, and the anime seasons it followed."""
+def _quickest_new_release(user, works, year: int) -> dict[str, Any] | None:
+    """The year's own release the user got to soonest: days from its release day to the first day they started or
+    finished it. Only works with a whole release date count; the year's releases are few, so they are compared here."""
+    released = dict(
+        works.filter(release_year=year, release_date__regex=r"^\d{4}-\d{2}-\d{2}$").values_list("id", "release_date")
+    )
+    firsts = (
+        TrackingEntry.objects.filter(user=user, media_id__in=list(released))
+        .values("media_id").annotate(first=Least(Min("started_on"), Min("finished_on"))).order_by()
+    )
+    best = None
+    for row in firsts:
+        try:
+            days = (row["first"] - date.fromisoformat(released[row["media_id"]])).days if row["first"] else -1
+        except ValueError:
+            continue
+        if days >= 0 and (best is None or (days, row["media_id"]) < (best["days"], best["media_id"])):
+            best = {"media_id": row["media_id"], "days": days}
+    return best
+
+
+def _replay_eras(user, works, year: int) -> dict[str, Any]:
+    """How old the year's works were when the user got to them, the year's release they got to soonest, and the anime
+    seasons it followed."""
     dated = works.filter(release_year__isnull=False)
     totals = dated.aggregate(
         new_count=Count("id", filter=Q(release_year=year)),
         old_count=Count("id", filter=Q(release_year__lt=year)),
         average_age=Avg(Value(year) - F("release_year"), filter=Q(release_year__lte=year), output_field=FloatField()),
     )
-    oldest = dated.order_by("release_year", "id").values("id", "release_year").first()
+    oldest = dated.order_by("release_year", "id").values("id", "release_year")[:2]
     release_years = dated.filter(release_year__lte=year).values("release_year").annotate(count=Count("id")).order_by("release_year")
     seasons = (
         works.filter(media_type=MediaItem.MediaType.ANIME, release_year=year).exclude(season="")
@@ -432,8 +454,9 @@ def _replay_eras(works, year: int) -> dict[str, Any]:
     )
     return {
         **totals,
-        "oldest": oldest and {"media_id": oldest["id"], "release_year": oldest["release_year"]},
+        "oldest": [{"media_id": row["id"], "release_year": row["release_year"]} for row in oldest],
         "release_years": [{"year": row["release_year"], "count": row["count"]} for row in release_years],
+        "quickest_new": _quickest_new_release(user, works, year),
         "anime_seasons": list(seasons),
     }
 
@@ -570,7 +593,7 @@ def replay_overview(user, year: int) -> dict[str, Any]:
         "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work]),
         "highlights": _replay_highlights(user, start_date, end_date, counts, activities),
         "versus": _replay_versus(scored),
-        "eras": _replay_eras(touched, year),
+        "eras": _replay_eras(user, touched, year),
         "taste": _replay_taste(touched, MediaItem.objects.filter(id__in=earlier)),
         "still_going": list(still_going),
         "lists": {"count": lists.count(), "titles": list(lists.values_list("title", flat=True)[:3])},

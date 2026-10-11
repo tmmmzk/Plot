@@ -114,27 +114,11 @@
   line-height: 1.35;
 }
 
-.replayLead span,
-.replayNote span {
+.replayLead span {
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
 }
-
-.replayNote {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-
-.replayNote span {
-  order: -1;
-  font-size: var(--font-size-label);
-}
-
-
 
 /* Works */
 
@@ -433,6 +417,90 @@
 
 .replayFacts dd {
   margin: 0;
+}
+
+/* New releases against older works, as one long bar split between them. */
+.replaySplit {
+  display: flex;
+  overflow: hidden;
+  height: 34px;
+  border-radius: 10px;
+  gap: 2px;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.replaySplit span {
+  display: flex;
+  flex-basis: 0;
+  align-items: center;
+  min-width: 64px;
+  padding: 0 12px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.replaySplit span:first-child:not(:last-child) {
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+
+.replayFactWorks {
+  display: grid;
+  gap: 10px;
+}
+
+/* The headline with the split of new and older works on its right. */
+.replayErasHead {
+  display: grid;
+  align-items: end;
+  gap: 20px 40px;
+}
+
+@media (min-width: 700px) {
+  .replayErasHead {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* The four broadcast seasons as tiles in their own colors: faint for a season the year did not follow, full for one it did. */
+.replaySeasons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.replaySeasons span {
+  --season: var(--accent);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--season) 7%, var(--panel));
+  color: var(--muted);
+  font-size: var(--font-size-micro);
+}
+
+.replaySeasons .isWinter { --season: #4f86c6; }
+.replaySeasons .isSpring { --season: #d9729a; }
+.replaySeasons .isSummer { --season: #3f9a5c; }
+.replaySeasons .isFall { --season: #d07a2c; }
+
+.replaySeasons strong {
+  color: var(--icon-muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.replaySeasons .isSeen {
+  background: color-mix(in srgb, var(--season) 22%, var(--panel));
+  color: color-mix(in srgb, var(--season) 70%, var(--text));
+}
+
+.replaySeasons .isSeen strong {
+  color: color-mix(in srgb, var(--season) 80%, var(--text));
 }
 
 /* The year's records: each one's posters as a small tilted pile beside what it is and its number. */

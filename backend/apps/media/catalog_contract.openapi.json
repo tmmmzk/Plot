@@ -4014,9 +4014,16 @@
             "type": "integer"
           },
           "oldest": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayOldestOut"
+            },
+            "title": "Oldest",
+            "type": "array"
+          },
+          "quickest_new": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StatsReplayOldestOut"
+                "$ref": "#/components/schemas/StatsReplaySpanOut"
               },
               {
                 "type": "null"
@@ -4037,6 +4044,7 @@
           "average_age",
           "oldest",
           "release_years",
+          "quickest_new",
           "anime_seasons"
         ],
         "title": "StatsReplayErasOut",

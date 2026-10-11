@@ -364,6 +364,7 @@ class ReplayTests(StatsRecords, TestCase):
         old_film = work("movie", "오래된 영화", released=1988, provider_score=7.0, facets=[("genre", "드라마"), ("creator", "감독 갑")])
         self.record(old_film, status="completed", progress=1, total=1, score=10, started_on=date(2025, 1, 4), finished_on=date(2025, 1, 4))
         binged = work("anime", "하루에 본 애니", released=2025, provider_score=8.0, season="SPRING", facets=[("genre", "드라마"), ("studio", "스튜디오 을")])
+        MediaItem.objects.filter(pk=binged.pk).update(release_date="2025-04-10")
         binge = self.record(binged, status="completed", progress=12, total=12, score=6, started_on=date(2025, 4, 10), finished_on=date(2025, 4, 10))
         # Counted up episode by episode in a day, which a typed-in jump would not count as.
         for episode in range(12):
@@ -414,9 +415,12 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual((versus["count"], versus["average_gap"]), (2, 0.5))
         self.assertEqual([(gap["media_id"], gap["score"], gap["provider_score"]) for gap in versus["gaps"]], [(old_film.id, 10, 7), (binged.id, 6, 8)])
         eras = replay["eras"]
-        self.assertEqual((eras["new_count"], eras["old_count"], eras["oldest"]), (1, 6, {"media_id": old_film.id, "release_year": 1988}))
+        self.assertEqual((eras["new_count"], eras["old_count"]), (1, 6))
+        self.assertEqual(eras["oldest"], [{"media_id": old_film.id, "release_year": 1988}, {"media_id": again.id, "release_year": 2010}])
         self.assertEqual(eras["anime_seasons"], [{"season": "SPRING", "count": 1}])
         self.assertEqual([row["year"] for row in eras["release_years"]], [1988, 2010, 2019, 2020, 2024, 2025])
+        # Watched the day it came out.
+        self.assertEqual(eras["quickest_new"], {"media_id": binged.id, "days": 0})
         self.assertEqual([row["count"] for row in eras["release_years"]][-2:], [2, 1])
         self.assertEqual(replay["taste"]["genres"][0], {"key": "드라마", "count": 2})
         self.assertEqual(replay["taste"]["studios"], [{"key": "스튜디오 을", "count": 1}])

@@ -332,15 +332,23 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
 
 /** When the year's works came out, as dots along the years up to it. */
 export function ErasSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
-  const { anime_seasons: seasons, average_age: age, new_count: fresh, oldest } = replay.eras;
+  const { anime_seasons: seasons, average_age: age, new_count: fresh, old_count: old, oldest, quickest_new: quickest } = replay.eras;
   const columns = releaseColumns(replay);
   if (!columns.length) return null;
   return (
     <ReplaySection className="replayErasSection" title="시간 여행">
-      <p className="replayLead">
-        {age !== null ? `평균 ${age.toFixed(1)}년 전 작품을 봤어요` : "작품의 시간"}
-        <span>{fresh ? `${replay.year}년에 나온 신작 ${fresh}편` : `${replay.year}년 신작은 없었어요`}</span>
-      </p>
+      <div className="replayErasHead">
+        <p className="replayLead">
+          {age !== null ? `평균 ${age.toFixed(1)}년 전 작품을 봤어요` : "작품의 시간"}
+          <span>{fresh ? `${replay.year}년에 나온 신작 ${fresh}편` : `${replay.year}년 신작은 없었어요`}</span>
+        </p>
+        {fresh + old > 0 && (
+          <div aria-label={`신작 ${fresh}편, 구작 ${old}편`} className="replaySplit" role="img">
+            {fresh > 0 && <span style={{ flexGrow: fresh }}>신작 {fresh}</span>}
+            {old > 0 && <span style={{ flexGrow: old }}>구작 {old}</span>}
+          </div>
+        )}
+      </div>
       <Bars
         data={columns.map((column) => ({
           label: column.from === column.to ? `${column.from}` : `${column.from}–${String(column.to).slice(2)}`,
@@ -350,9 +358,38 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
         height={110}
         unit="편"
       />
-      {oldest && <WorkLine mediaId={oldest.media_id} works={works}>가장 오래된 작품 · {oldest.release_year}년</WorkLine>}
-      {seasons.length > 0 && (
-        <p className="replayNote">{seasons.map((season) => `${seasonName(season.season)} ${season.count}편`).join(" · ")}<span>{replay.year}년 분기 애니</span></p>
+      {(oldest.length > 0 || quickest || seasons.length > 0) && (
+        <dl className="replayFacts">
+          {oldest.length > 0 && (
+            <div>
+              <dt>가장 오래된 작품</dt>
+              <dd className="replayFactWorks">
+                {oldest.map((work) => <WorkLine key={work.media_id} mediaId={work.media_id} works={works}>{work.release_year}년 작품</WorkLine>)}
+              </dd>
+            </div>
+          )}
+          {quickest && (
+            <div>
+              <dt>가장 빨리 본 신작</dt>
+              <dd><WorkLine mediaId={quickest.media_id} works={works}>{quickest.days ? `공개 ${quickest.days}일 만에 봤어요` : "공개 당일에 봤어요"}</WorkLine></dd>
+            </div>
+          )}
+          {seasons.length > 0 && (
+            <div>
+              <dt>{replay.year}년 분기 애니</dt>
+              <dd className="replaySeasons">
+                {["WINTER", "SPRING", "SUMMER", "FALL"].map((key) => {
+                  const count = seasons.find((season) => season.season === key)?.count ?? 0;
+                  return (
+                    <span className={`is${key[0]}${key.slice(1).toLowerCase()}${count ? " isSeen" : ""}`} key={key}>
+                      <strong>{count}</strong>{seasonName(key)}
+                    </span>
+                  );
+                })}
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
     </ReplaySection>
   );
