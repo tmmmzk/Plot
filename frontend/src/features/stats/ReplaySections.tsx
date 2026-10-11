@@ -262,7 +262,11 @@ export function RecordsSection({ records, works }: { records: ReplayRecord[]; wo
               <PosterPile mediaIds={record.mediaIds} works={works} />
               <div className="replayRecordBody">
                 <span>{record.sentence}</span>
-                <p className="replayRecordValue"><strong>{record.value}</strong>{record.unit}</p>
+                <p className="replayRecordValue">
+                  {/* A change of score reads as two numbers; the arrow between them stays small. */}
+                  <strong>{record.value.split("→").flatMap((part, index) => index ? [<i key={index}>→</i>, part] : [part])}</strong>
+                  {record.unit}
+                </p>
                 <Clipped as="span" className="replayRecordTitle">{record.detail ? `${named} · ${record.detail}` : named}</Clipped>
               </div>
             </li>

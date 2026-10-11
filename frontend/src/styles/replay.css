@@ -483,6 +483,15 @@
   font-weight: 700;
 }
 
+.replayRecordValue strong i {
+  margin: 0 4px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-style: normal;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .replayRecordTitle {
   font-size: var(--font-size-body);
   font-weight: 600;
