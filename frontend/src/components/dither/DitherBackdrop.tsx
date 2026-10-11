@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-// The page background behind Replay: four soft fields of the year's poster colors drift and are dithered with the home
-// background's recipe (backend/apps/media/home_luminance.py): Rec.709 luminance in five levels through a 4x4 Bayer
-// matrix, 2px cells, strength 0.8. It moves, leans toward the pointer and changes colors as the landing page's
-// backdrop does: four colors at a time, held and then blended together into the next four. A heavier color (a work
-// the year was spent on more, see the palette's weights) shows stronger and larger, and the heaviest come first. The
-// shader itself melts the bottom into the page's color, so no CSS mask has to be composited again each frame.
+// Plot's dithered backdrop: four soft fields of the given colors drift over the top of a page and are dithered with the
+// home background's recipe (backend/apps/media/home_luminance.py): Rec.709 luminance in five levels through a 4x4
+// Bayer matrix, 2px cells, strength 0.8. It moves, leans toward the pointer and changes colors as the landing page's
+// backdrop does: four colors at a time, held and then blended together into the next four. A heavier color shows
+// stronger and larger, and the heaviest come first. The shader itself melts the bottom into the page's color
+// (--background), so no CSS mask has to be composited again each frame.
 //
-// A visit keeps one canvas and one WebGL context: another year's colors blend in from the ones on show instead of
-// building the context again, which stalled the page while the new year's numbers turned. Leaving gives the context
-// back at once; one left for the garbage collector keeps its memory, and returning to the page piled them up until
-// the browser started dropping them. Without WebGL the page keeps its plain background.
+// One canvas and one WebGL context serve a page for as long as it stays: new colors blend in from the ones on show
+// instead of building the context again, which stalled the page. Leaving gives the context back at once; one left for
+// the garbage collector keeps its memory, and returning to a page piled them up until the browser started dropping
+// them. Off screen or in a hidden tab it stops, and with reduced motion it draws one still frame. Without WebGL the
+// page keeps its plain background. Place it as the first child of a page; see styles/dither.css.
 
 const CELL = 2;
 const FIELDS = 4;
@@ -98,12 +99,15 @@ export function backdropColors(palette: Field[], time: number): Field[] {
   ));
 }
 
+/** A backdrop color and its weight, from 0.3 to 1. */
+export type DitherColor = { color: string; weight: number };
+
 const fieldsOf = (key: string): Field[] => key.split(",").map((entry) => {
   const [color, weight] = entry.split(":");
   return { rgb: rgb(color), weight: Number(weight) || 0.5 };
 });
 
-export function ReplayBackdrop({ colors }: { colors: { color: string; weight: number }[] }) {
+export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const key = colors.map(({ color, weight }) => `${color}:${weight}`).join(",");
   const paletteRef = useRef<Field[]>(fieldsOf(key));
@@ -299,5 +303,5 @@ export function ReplayBackdrop({ colors }: { colors: { color: string; weight: nu
     };
   }, []);
 
-  return <div aria-hidden="true" className="replayBackdrop" ref={frameRef} />;
+  return <div aria-hidden="true" className="ditherBackdrop" ref={frameRef} />;
 }

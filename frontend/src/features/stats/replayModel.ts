@@ -1,3 +1,4 @@
+import type { DitherColor } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 
@@ -14,10 +15,8 @@ export function libraryWorks(entriesById: Map<number, LibraryRecord>) {
   return works;
 }
 
-export type ReplayColor = { color: string; weight: number };
-
 /** The year's weighted poster colors, padded with Plot's own at half weight to at least three. */
-export function replayPalette(replay: StatsReplay): ReplayColor[] {
+export function replayPalette(replay: StatsReplay): DitherColor[] {
   const colors = replay.palette.filter(({ color }) => /^#[0-9a-f]{6}$/i.test(color));
   const fill = fallbackColors.filter((color) => !colors.some((entry) => entry.color === color)).map((color) => ({ color, weight: 0.5 }));
   return colors.length >= 3 ? colors : [...colors, ...fill].slice(0, 3);

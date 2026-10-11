@@ -3,9 +3,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useId, useMemo } from "react";
 
 import { getStatsReplay } from "../../api/activity";
+import { DitherBackdrop } from "../../components/dither/DitherBackdrop";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import { ReplayBackdrop } from "./ReplayBackdrop";
 import { libraryWorks, replayPalette, replayRecords } from "./replayModel";
 import {
   ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
@@ -46,7 +46,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
 
   return (
     <section className="pageScreen utilityPage statsPage replayPage">
-      {view && <ReplayBackdrop colors={view.palette} />}
+      {view && <DitherBackdrop colors={view.palette} />}
       <PageHeading
         actions={(
           <label className="statsPanelsFilter" htmlFor={yearId}>
