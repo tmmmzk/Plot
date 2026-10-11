@@ -747,6 +747,7 @@ class SharedScheduleRefreshTests(TestCase):
         self.entry = TrackingEntry.objects.create(
             user=self.user, media=self.media, status=TrackingEntry.Status.PLANNED,
         )
+        ProviderConfig.objects.update_or_create(provider_key="anilist", defaults={"enabled": True})
 
     def refresh(self):
         from .releases import refresh_stale_release_schedules
@@ -988,6 +989,7 @@ class ScheduleRefreshLimitTests(TestCase):
 
     @patch("apps.media.release_providers.anilist.fetch_anilist_airing_schedules")
     def test_failed_work_waits_for_a_growing_retry_and_success_resets_it(self, fetch):
+        ProviderConfig.objects.update_or_create(provider_key="anilist", defaults={"enabled": True})
         anime = self.track(MediaItem.MediaType.ANIME, "불러오지 못한 애니", "anilist", "7")
         book = self.book("뒤에 있는 책", refreshed_days_ago=2)
         fetch.side_effect = ReleaseScheduleError("AniList 일정을 불러오지 못했습니다")
