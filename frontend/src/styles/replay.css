@@ -951,6 +951,19 @@
     gap: 14px;
   }
 
+  /* Two records to a row, each its posters over its words, so the six fit about one phone screen. */
+  .replayRecords {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+
+  .replayRecords li {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 12px;
+  }
+
   .replayMonths {
     grid-template-columns: none;
     grid-auto-columns: 52px;
