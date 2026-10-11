@@ -303,23 +303,26 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
         </figure>
       </div>
       <ul className="replayGaps">
-        {gaps.slice(0, 5).flatMap((work) => {
+        {gaps.flatMap((work) => {
           const row = works.get(work.media_id);
           if (!row) return [];
           const [low, high] = [Math.min(work.score, work.provider_score), Math.max(work.score, work.provider_score)];
           return [(
             <li key={work.media_id}>
-              <WorkLine mediaId={work.media_id} works={works} />
-              <div
-                aria-label={`나 ${work.score.toFixed(1)}점, 모두 ${work.provider_score.toFixed(1)}점`}
-                className="replayGapTrack"
-                role="img"
-                style={{ "--from": `${low * 10}%`, "--to": `${high * 10}%`, "--me": `${work.score * 10}%`, "--all": `${work.provider_score * 10}%` } as CSSProperties}
-                title={`나 ${work.score.toFixed(1)} · 모두 ${work.provider_score.toFixed(1)}`}
-              >
-                <span className="replayGapSpan" />
-                <span className="replayGapAll" />
-                <span className="replayGapMe" />
+              <WorkPoster row={row} works={works} />
+              <div className="replayGapBody">
+                <Clipped as="strong">{row.item.title}</Clipped>
+                <div
+                  aria-label={`나 ${work.score.toFixed(1)}점, 모두 ${work.provider_score.toFixed(1)}점`}
+                  className="replayGapTrack"
+                  role="img"
+                  style={{ "--from": `${low * 10}%`, "--to": `${high * 10}%`, "--me": `${work.score * 10}%`, "--all": `${work.provider_score * 10}%` } as CSSProperties}
+                  title={`나 ${work.score.toFixed(1)} · 모두 ${work.provider_score.toFixed(1)}`}
+                >
+                  <span className="replayGapSpan" />
+                  <span className="replayGapAll" />
+                  <span className="replayGapMe" />
+                </div>
               </div>
               <span className="replayGapNumbers"><b>{work.score.toFixed(1)}</b> / {work.provider_score.toFixed(1)}</span>
             </li>

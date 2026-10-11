@@ -593,10 +593,10 @@
 
 /* Me against everyone: two dots on a line from 0 to 10 for each work, and the user's spread of scores. */
 
-/* The headline and the user's spread of scores share a row; the works compared run under them. */
+/* The headline and the user's spread of scores share a row on a wide screen; the works compared run under them, two
+   to a row where the section has room for them. */
 .replayVersusHead {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 20px 40px;
 }
@@ -609,34 +609,57 @@
 
 .replayGaps {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 14px 48px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Each work as its poster, its title over the line of the two scores, and the scores as numbers. */
 .replayGaps li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 76px;
+  grid-template-columns: 40px minmax(0, 1fr) 76px;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+}
+
+.replayGapBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.replayGapBody strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
 }
 
 .replayGapTrack {
   position: relative;
-  height: 20px;
-  background: linear-gradient(var(--surface-muted), var(--surface-muted)) center / 100% 2px no-repeat;
+  height: 14px;
 }
 
+/* The line from 0 to 10 and the stretch between the two scores, both with round ends. */
+.replayGapTrack::before,
 .replayGapSpan {
   position: absolute;
   top: 50%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  transform: translateY(-50%);
+}
+
+.replayGapTrack::before {
+  inset-inline: 0;
+  background: var(--surface-muted);
+  content: "";
+}
+
+.replayGapSpan {
   left: var(--from);
   width: calc(var(--to) - var(--from));
-  height: 4px;
-  border-radius: 2px;
   background: color-mix(in srgb, var(--accent) 28%, transparent);
-  transform: translateY(-50%);
 }
 
 .replayGapAll,
@@ -943,15 +966,5 @@
 
   .replayHeroSentence {
     font-size: 24px;
-  }
-
-  .replayGaps li {
-    grid-template-columns: minmax(0, 1fr) 64px;
-    gap: 8px 12px;
-  }
-
-  .replayGapTrack {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }
