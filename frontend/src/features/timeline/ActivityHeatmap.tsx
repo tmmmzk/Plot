@@ -24,10 +24,6 @@ type ActivityCell = {
 
 export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
   const activityQuery = useQuery({ queryKey: queryKeys.stats.activity, queryFn: getStatsActivity });
-  const weeks = useMemo(
-    () => activityQuery.data ? buildWeeks(activityQuery.data, preferences.week_starts_on) : [],
-    [activityQuery.data, preferences.week_starts_on]
-  );
 
   return (
     <section aria-label="활동 기록" className="timelineActivitySection">
@@ -46,9 +42,9 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
         {activityQuery.data && (
           <ActivityGraph
             activity={activityQuery.data}
+            label={`최근 1년 동안 활동 ${activityQuery.data.total_count}건을 표시한 그래프`}
             locale={preferences.locale}
             weekStartsOn={preferences.week_starts_on}
-            weeks={weeks}
           />
         )}
       </div>
@@ -86,17 +82,22 @@ function ActivityMetric({ label, unit, value }: { label: string; unit?: string; 
   );
 }
 
-function ActivityGraph({
+/** The days a graph shows, and how much happened on each. */
+type ActivityDays = Pick<StatsActivity, "days" | "end_date" | "max_count" | "start_date" | "total_count">;
+
+/** A heatmap of the weeks up to `end_date`; days outside the range are dimmed. */
+export function ActivityGraph({
   activity,
+  label,
   locale,
-  weekStartsOn,
-  weeks
+  weekStartsOn
 }: {
-  activity: StatsActivity;
+  activity: ActivityDays;
+  label: string;
   locale: UserPreferences["locale"];
   weekStartsOn: UserPreferences["week_starts_on"];
-  weeks: ActivityCell[][];
 }) {
+  const weeks = useMemo(() => buildWeeks(activity, weekStartsOn), [activity, weekStartsOn]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const monthLabels = buildMonthLabels(weeks, locale);
   const weekdayLabels = buildWeekdayLabels(weekStartsOn, locale);
@@ -115,7 +116,7 @@ function ActivityGraph({
     <>
       <div className="timelineActivityScroller" ref={scrollerRef}>
         <div
-          aria-label={`최근 1년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
+          aria-label={label}
           className="timelineActivityGraph"
           role="img"
         >
@@ -156,7 +157,7 @@ function ActivityGraph({
   );
 }
 
-function buildWeeks(activity: StatsActivity, weekStartsOn: UserPreferences["week_starts_on"]): ActivityCell[][] {
+function buildWeeks(activity: ActivityDays, weekStartsOn: UserPreferences["week_starts_on"]): ActivityCell[][] {
   const counts = new Map(activity.days.map((day) => [day.date, day.count]));
   const endDate = parseDate(activity.end_date);
   const firstWeekStart = addDays(startOfWeek(endDate, weekStartDays[weekStartsOn]), -(VISIBLE_WEEKS - 1) * 7);
@@ -200,7 +201,7 @@ function activityLevel(count: number, maxCount: number) {
 }
 
 // An ISO weekday, 1 Monday to 7 Sunday; 2024-01-08 was a Monday.
-function formatWeekdayName(isoWeekday: number, locale: UserPreferences["locale"]) {
+export function formatWeekdayName(isoWeekday: number, locale: UserPreferences["locale"]) {
   return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
     .format(new Date(Date.UTC(2024, 0, 7 + isoWeekday)));
 }
