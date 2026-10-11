@@ -27,6 +27,7 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float;
   uniform vec2 size;
+  uniform float fade;
   uniform vec3 base;
   uniform vec3 colors[${FIELDS}];
   uniform vec4 fields[${FIELDS}];
@@ -37,8 +38,8 @@ const FRAGMENT = `
 
   void main() {
     vec2 cell = vec2(floor(gl_FragCoord.x), size.y - 1.0 - floor(gl_FragCoord.y));
-    // The fields and the dither fade out down the canvas, ending in the page's own color.
-    float shown = 1.0 - smoothstep(0.1, 1.0, cell.y / size.y);
+    // The fields and the dither fade out down the canvas, ending in the page's own color, unless told not to.
+    float shown = 1.0 - fade * smoothstep(0.1, 1.0, cell.y / size.y);
     vec3 color = base;
     for (int index = 0; index < ${FIELDS}; index++) {
       vec4 field = fields[index];
@@ -102,13 +103,22 @@ export function backdropColors(palette: Field[], time: number): Field[] {
 /** A backdrop color and its weight, from 0.3 to 1. */
 export type DitherColor = { color: string; weight: number };
 
+/** Plot's own colors, for a backdrop with no posters behind it. */
+export const plotColors: DitherColor[] = ["#0e5381", "#7d9182", "#b7aa91", "#778a9c"].map((color) => ({ color, weight: 0.5 }));
+
 const fieldsOf = (key: string): Field[] => key.split(",").map((entry) => {
   const [color, weight] = entry.split(":");
   return { rgb: rgb(color), weight: Number(weight) || 0.5 };
 });
 
-export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
+/** The backdrop over the top of its frame. `fade` melts it into the page's color downward; a small box such as a
+banner sets it off to fill itself evenly. */
+export function DitherBackdrop({ colors, fade = true }: { colors: DitherColor[]; fade?: boolean }) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const fadeRef = useRef(fade);
+  useLayoutEffect(() => {
+    fadeRef.current = fade;
+  }, [fade]);
   const key = colors.map(({ color, weight }) => `${color}:${weight}`).join(",");
   // Filled by the layout effect below, which runs before the backdrop's first frame.
   const paletteRef = useRef<Field[]>([]);
@@ -165,7 +175,7 @@ export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
       const position = context.getAttribLocation(program, "position");
       context.enableVertexAttribArray(position);
       context.vertexAttribPointer(position, 2, context.FLOAT, false, 0, 0);
-      uniforms = Object.fromEntries(["size", "base", "colors", "fields"].map((name) => [name, context.getUniformLocation(program, name)]));
+      uniforms = Object.fromEntries(["size", "fade", "base", "colors", "fields"].map((name) => [name, context.getUniformLocation(program, name)]));
       return true;
     };
 
@@ -211,6 +221,7 @@ export function DitherBackdrop({ colors }: { colors: DitherColor[] }) {
         fields[index * 4 + 3] = alphaFor(color) * (0.55 + 0.45 * weight);
       });
       gl.uniform2f(uniforms.size, width, height);
+      gl.uniform1f(uniforms.fade, fadeRef.current ? 1 : 0);
       gl.uniform3fv(uniforms.base, base);
       gl.uniform3fv(uniforms.colors, fieldColors);
       gl.uniform4fv(uniforms.fields, fields);

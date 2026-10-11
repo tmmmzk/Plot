@@ -5,6 +5,55 @@
   line-height: 1.4;
 }
 
+/* Replay's way in: a long box of Plot's colors dithered over the page's color, its name on the left. */
+.statsReplayBanner {
+  --dither-height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  overflow: hidden;
+  padding: 0 26px;
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--background);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.statsReplayBanner > :not(.ditherBackdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+.statsReplayBanner > strong {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.statsReplayBanner > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  transition: color var(--motion-hover) var(--ease-ui);
+}
+
+.statsReplayBanner:hover > span {
+  color: var(--text);
+}
+
+@media (max-width: 460px) {
+  .statsReplayHint {
+    display: none;
+  }
+}
+
 .statsPanelsSummary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -16,6 +16,9 @@ const walk = (node, out = []) => {
   return out;
 };
 
+// Plot's own backdrop colors, as DitherBackdrop has them.
+const dither = { plotColors: ['#0e5381', '#7d9182', '#b7aa91', '#778a9c'].map((color) => ({ color, weight: 0.5 })) };
+
 const row = (id, title, category, playthrough = 1) => ({
   id, scope: { playthrough, summary: null }, item: { title, classification: { effective: category }, images: { poster: { url: '' } } },
 });
@@ -55,7 +58,9 @@ test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위�
     '../../lib/mediaDefinitions': definitions,
     '../../lib/queryKeys': { queryKeys: { stats: { summary: ['stats', 'summary'] } } },
     './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },
-    '../../components/ui': { ActionButton: 'ActionButton', LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
+    '../../components/dither/DitherBackdrop': { DitherBackdrop: 'DitherBackdrop', plotColors: [] },
+    '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: 'FontAwesomeIcon' },
+    '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
   });
   const library = new Map([[2, { ...rescored, score: null }], [3, row(3, '한 번 본 영화', 'movie')]]);
 
@@ -88,7 +93,7 @@ test('최고 평점은 분야를 거른 뒤 10개로 자르고 같은 점수는 
 });
 
 test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 큰 숫자 줄로 꺼낸다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts');
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
   const replay = {
     year: 2025,
     palette: [{ color: '#aa0000', weight: 1 }, { color: 'not a color', weight: 0.8 }, { color: '#00AA00', weight: 0.4 }],
@@ -123,7 +128,7 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
 });
 
 test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts');
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
   const rows = new Map([[1, row(1, '첫 회차', 'movie')], [2, row(2, '두 번째 회차', 'movie', 2)], [3, row(3, '다른 작품', 'anime')]]);
   rows.get(1).item.id = 10; rows.get(2).item.id = 10; rows.get(3).item.id = 11;
 

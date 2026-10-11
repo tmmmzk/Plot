@@ -1,9 +1,6 @@
-import type { DitherColor } from "../../components/dither/DitherBackdrop";
+import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
-
-// Plot's own colors, for a year with too few posters to make bands of their own.
-const fallbackColors = ["#0e5381", "#7d9182", "#b7aa91", "#778a9c"];
 
 /** One library row for each work, the latest playthrough, to draw a work the server names by media ID. */
 export function libraryWorks(entriesById: Map<number, LibraryRecord>) {
@@ -18,7 +15,7 @@ export function libraryWorks(entriesById: Map<number, LibraryRecord>) {
 /** The year's weighted poster colors, padded with Plot's own at half weight to at least three. */
 export function replayPalette(replay: StatsReplay): DitherColor[] {
   const colors = replay.palette.filter(({ color }) => /^#[0-9a-f]{6}$/i.test(color));
-  const fill = fallbackColors.filter((color) => !colors.some((entry) => entry.color === color)).map((color) => ({ color, weight: 0.5 }));
+  const fill = plotColors.filter(({ color }) => !colors.some((entry) => entry.color === color));
   return colors.length >= 3 ? colors : [...colors, ...fill].slice(0, 3);
 }
 
