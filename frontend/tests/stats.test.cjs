@@ -16,6 +16,8 @@ const walk = (node, out = []) => {
   return out;
 };
 
+const series = loadSource('src/features/stats/statsSeries.ts', {}, { '../../lib/mediaDefinitions': definitions });
+
 const row = (id, title, category, playthrough = 1) => ({
   id, scope: { playthrough, summary: null }, item: { title, classification: { effective: category }, images: { poster: { url: '' } } },
 });
@@ -55,6 +57,7 @@ test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위�
     '../../lib/mediaDefinitions': definitions,
     '../../lib/queryKeys': { queryKeys: { stats: { summary: ['stats', 'summary'] } } },
     './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },
+    './statsSeries': series,
     '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', PageHeading: 'PageHeading' },
   });
   const library = new Map([[2, { ...rescored, score: null }], [3, row(3, '한 번 본 영화', 'movie')]]);

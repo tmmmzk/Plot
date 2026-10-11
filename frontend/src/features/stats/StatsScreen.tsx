@@ -2,35 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo } from "react";
 
 import { getStatsSummary } from "../../api/activity";
-import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
+import { mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { ScoreRankingPanel, StatsSummaryCards } from "./StatsPanels";
+import { countRows, mediaRatio, mediaSeries, scoreDistribution, statusSeries } from "./statsSeries";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
-
-const statsMediaColors: Record<string, string> = {
-  movie: "#55616d",
-  tv: "#6d7985",
-  anime: "#84909a",
-  manga: "#9ca6ae",
-  game: "#b1b8be",
-  book: "#c7cccf"
-};
-
-const statsStatusColors: Record<TrackingStatus, string> = {
-  planned: "#b7aa91",
-  in_progress: "#778a9c",
-  completed: "#7d9182",
-  paused: "#a4a4a4",
-  dropped: "#a68383"
-};
-
-const mediaSeries = mediaTypes.map((type) => ({ key: type.value, label: type.label, color: statsMediaColors[type.value] }));
-const statusSeries = statusOrder.map((status) => ({ key: status, label: statusLabels[status], color: statsStatusColors[status] }));
 
 export function StatsScreen({ entriesById, preferences }: { entriesById: Map<number, LibraryRecord>; preferences: UserPreferences }) {
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
@@ -64,27 +45,17 @@ export function StatsScreen({ entriesById, preferences }: { entriesById: Map<num
 }
 
 function chartData({ score_distribution: scores, status_counts: statuses }: StatsSummary) {
-  const count = <T extends { count: number }>(rows: T[], matches: (row: T) => boolean) => (
-    rows.reduce((sum, row) => matches(row) ? sum + row.count : sum, 0)
-  );
   return {
-    mediaRatio: mediaTypes
-      .map((type) => ({ key: type.value, name: type.label, value: count(statuses, (row) => row.category === type.value) }))
-      .filter((entry) => entry.value > 0),
+    mediaRatio: mediaRatio(statuses),
     progressRatio: statusOrder
-      .map((status) => ({ key: status, name: statusLabels[status], value: count(statuses, (row) => row.status === status) }))
+      .map((status) => ({ key: status, name: statusLabels[status], value: countRows(statuses, (row) => row.status === status) }))
       .filter((entry) => entry.value > 0),
     mediaStatus: mediaTypes.map((type) => ({
       name: type.label,
       ...Object.fromEntries(statusOrder.map((status) => [
-        status, count(statuses, (row) => row.category === type.value && row.status === status)
+        status, countRows(statuses, (row) => row.category === type.value && row.status === status)
       ]))
     })),
-    scoreDistribution: Array.from({ length: 11 }, (_, score) => ({
-      score: String(score),
-      ...Object.fromEntries(mediaTypes.map((type) => [
-        type.value, count(scores, (row) => row.category === type.value && row.score_point === score)
-      ]))
-    }))
+    scoreDistribution: scoreDistribution(scores)
   };
 }
