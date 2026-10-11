@@ -96,13 +96,13 @@ def _progress_made(user, start_date: date, end_date: date) -> tuple[dict[str, fl
     watches = (
         within_days(dated_watches(user), "watched_at", start_date, end_date)
         .values(media_type=F("entry__media__media_type"))
-        .annotate(amount=Count("id"), minutes=Sum(minutes_per_progress("entry__media")))
+        .annotate(amount=Count("id"), minutes=Sum(minutes_per_progress("entry__media", games=False)))
         .order_by()
     )
     records = (
         _records_made(user, start_date, end_date)
         .values(media_type=F("media__media_type"))
-        .annotate(amount=Sum("made"), minutes=Sum(F("made") * minutes_per_progress()))
+        .annotate(amount=Sum("made"), minutes=Sum(F("made") * minutes_per_progress(games=False)))
         .order_by()
     )
     amounts: Counter[str] = Counter()

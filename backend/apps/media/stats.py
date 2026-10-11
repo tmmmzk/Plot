@@ -171,11 +171,14 @@ def _category():
     return Coalesce(NullIf("library_category", Value("")), NullIf("media__library_category", Value("")), "media__media_type")
 
 
-def minutes_per_progress(media: str = "media"):
-    """One unit of progress as time: the runtime for what is watched, nothing for what is read. A game's hours are typed
-    in by hand, idle time and all, until they can be synced, so they are left out too."""
+def minutes_per_progress(media: str = "media", *, games: bool = True):
+    """One unit of progress as time: an hour for games, the runtime for what is watched, nothing for what is read.
+    `games=False` leaves the hours out, for a span of time: they are typed in by hand until they can be synced, often
+    years of playing at once, which would all fall on the day they were typed."""
+    hour_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit == "hour"] if games else []
     runtime_types = [kind for kind, unit in PROGRESS_UNITS.items() if unit in {"item", "episode"}]
     return Case(
+        When(**{f"{media}__media_type__in": hour_types}, then=Value(60.0)),
         When(**{f"{media}__media_type__in": runtime_types}, then=Coalesce(Cast(f"{media}__duration_minutes", FloatField()), Value(0.0))),
         default=Value(0.0),
     )

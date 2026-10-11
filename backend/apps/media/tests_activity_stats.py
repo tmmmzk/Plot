@@ -245,8 +245,8 @@ class StatsSummaryTests(StatsRecords, TestCase):
         self.assertEqual([MediaItem.objects.get(pk=media.pk).duration_minutes for media in (movie, anime, series, unseasoned)], [120, 24, 50, 30])
         self.assertEqual((summary["work_count"], summary["completed_count"]), (6, 3))
         self.assertEqual(summary["average_score"], 7.5)
-        # Movie 120 + anime 2 × 288 + seasons 14 × 50 + unseasoned 3 × 30; game hours and pages are not counted.
-        self.assertEqual(summary["recorded_minutes"], 1486)
+        # Movie 120 + anime 2 × 288 + seasons 14 × 50 + unseasoned 3 × 30 + game 12.5 hours; pages are not time.
+        self.assertEqual(summary["recorded_minutes"], 2236)
         self.assertCountEqual(
             [(row["category"], row["status"], row["count"]) for row in summary["status_counts"]],
             [("movie", "in_progress", 1), ("anime", "completed", 1), ("tv", "in_progress", 2), ("game", "completed", 1), ("manga", "completed", 1)],
