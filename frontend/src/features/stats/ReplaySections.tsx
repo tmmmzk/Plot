@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, type ReactNode, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, lazy, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Tooltip } from "../../components/ui";
 import type { TooltipTriggerProps } from "../../components/ui/Tooltip";
@@ -481,6 +481,8 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
 }) {
   const { activity } = replay;
   const heatmapRef = useHeatmapCells(activity.total_count > 0);
+  // The graph lays out its weeks again only when the days change.
+  const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
   const facts = [
     `${activity.active_days.toLocaleString(locale)}일 활동`,
@@ -503,7 +505,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
         <div className="replayHeatmap" ref={heatmapRef}>
           <p className="replayHeatmapFacts">{facts.join(" · ")}<span>활동 {activity.total_count.toLocaleString(locale)}건</span></p>
           <ActivityGraph
-            activity={{ ...activity, end_date: replay.end_date, start_date: replay.start_date }}
+            activity={days}
             label={`${replay.year}년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
             locale={locale}
             weekStartsOn={preferences.week_starts_on}
