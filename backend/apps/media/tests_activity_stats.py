@@ -434,6 +434,97 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(response.json()["highlights"]["longest_wait"], {"media_id": film.id, "days": 98})
         self.assertIsNone(response.json()["eras"]["quickest_new"])
 
+    def test_replay_tells_the_work_most_time_went_to_recording_hours_and_categories(self):
+        film = self.work("movie", "짧은 영화", 90)
+        self.record(film, status="completed", progress=1, total=1, score=10, started_on=date(2025, 3, 1), finished_on=date(2025, 3, 1))
+        anime = self.work("anime", "스물네 분짜리 애니", 24)
+        watching = self.record(anime, status="completed", progress=50, total=50, started_on=date(2025, 2, 1), finished_on=date(2025, 3, 10))
+        # A TV series record follows its season; the season is not a work of its own.
+        series = self.work("tv", "한 시간짜리 드라마", 60)
+        parent = self.record(series, status="completed", progress=60, started_on=date(2025, 2, 20), finished_on=date(2025, 3, 5))
+        self.record(series, parent_entry=parent, season_number=1, status="completed", progress=60, finished_on=date(2025, 3, 5))
+        # A book has no length to watch.
+        self.record(self.work("book", "읽은 책"), status="completed", progress=300, started_on=date(2025, 2, 25), finished_on=date(2025, 3, 2))
+        for title in ("작년 영화 하나", "작년 영화 둘"):
+            self.record(self.work("movie", title, 100), status="completed", progress=1, finished_on=date(2024, 6, 1))
+        # Two evenings at nine, the first caught up twice within minutes, and one morning at ten.
+        for moment in (self.at(date(2025, 4, 1)), self.at(date(2025, 4, 1)) + timedelta(minutes=5), self.at(date(2025, 4, 2)), self.at(date(2025, 4, 3), 10)):
+            event = TrackingEvent.objects.create(entry=watching, kind="score_changed", payload={"from": None, "to": 8, "source": "patch"})
+            TrackingEvent.objects.filter(pk=event.pk).update(occurred_at=moment)
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        highlights = replay["highlights"]
+        # Time is the progress made in the year: the anime's fifty episodes. The TV season has no dated watches, so it
+        # has no time in the year, however long the series.
+        self.assertEqual(highlights["most_time"], {"media_id": anime.id, "minutes": 1200, "amount": 50, "unit": "episode"})
+        self.assertEqual(replay["activity"]["hours"], [0] * 10 + [1] + [0] * 10 + [2] + [0] * 2)
+        self.assertEqual(replay["versus"]["perfect"], [film.id])
+        self.assertEqual(replay["taste"]["categories"], [
+            {"key": "movie", "count": 1, "previous_count": 2},
+            {"key": "anime", "count": 1, "previous_count": 0},
+            {"key": "book", "count": 1, "previous_count": 0},
+            {"key": "tv", "count": 1, "previous_count": 0},
+        ])
+        # Films were all of last year and a quarter of this one; the three that rose rose alike, so the first by name.
+        self.assertEqual(replay["taste"]["grown_category"], "anime")
+
+    def test_record_piles_put_the_best_liked_and_the_latest_dropped_first(self):
+        def rewatch(title, finished_on, score=None):
+            media = self.work("movie", title, 100)
+            self.record(media, status="completed", progress=1, total=1, finished_on=date(2023, 1, 1))
+            self.record(media, playthrough=2, status="completed", progress=1, total=1, score=score, finished_on=finished_on)
+            return media
+
+        early_unscored = rewatch("먼저 다시 본 영화", date(2025, 2, 1))
+        liked = rewatch("가장 좋아한 영화", date(2025, 9, 1), score=10)
+        fine = rewatch("괜찮았던 영화", date(2025, 3, 1), score=7)
+        dropped = []
+        for title, day in (("먼저 그만둔 드라마", date(2025, 3, 1)), ("나중에 그만둔 드라마", date(2025, 8, 1))):
+            entry = self.record(self.work("tv", title), status="dropped")
+            self.event(entry, "status_changed", day, **{"from": "in_progress", "to": "dropped", "source": "patch"})
+            dropped.append(entry.media_id)
+
+        highlights = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["highlights"]
+
+        # Highest scored first; one without a score after the scored, by when it was finished.
+        self.assertEqual([row["media_id"] for row in highlights["rewatched"]], [liked.id, fine.id, early_unscored.id])
+        self.assertEqual(highlights["dropped"], [dropped[1], dropped[0]])
+
+    def test_what_is_not_time_spent_or_not_a_change_is_left_out(self):
+        # Only added to the list in the year: activity, but not a work the year was spent on.
+        wished = self.work("movie", "추가만 한 영화")
+        MediaItem.objects.filter(pk=wished.pk).update(release_year=1950)
+        MediaFacet.objects.create(media=wished, kind="genre", key="추가만 한 장르")
+        listed = self.record(wished, status="planned")
+        self.event(listed, "created", date(2025, 2, 1), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        # Ten episodes typed in at once save ten watches at one moment: catching up, not a binge.
+        series = self.work("tv", "한 번에 올린 드라마", 50)
+        parent = self.record(series, status="in_progress")
+        season = self.record(series, parent_entry=parent, season_number=1, status="in_progress", progress=10)
+        for number in range(1, 11):
+            EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=self.at(date(2025, 3, 1)))
+        # Added months before it came out and watched three weeks after: waiting for it, not putting it off.
+        upcoming = self.work("movie", "공개 전에 담은 영화", 100)
+        MediaItem.objects.filter(pk=upcoming.pk).update(release_date="2025-03-20")
+        early = self.record(upcoming, status="completed", progress=1, total=1, finished_on=date(2025, 4, 10))
+        TrackingEntry.objects.filter(pk=early.pk).update(created_at=self.at(date(2025, 1, 2)))
+        self.event(early, "created", date(2025, 1, 2), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        # Half a point is a correction; ten days on the list is not a wait.
+        film = self.work("movie", "고쳐 매긴 영화", 100)
+        scored = self.record(film, status="completed", progress=1, total=1, score=8, finished_on=date(2025, 4, 10))
+        TrackingEntry.objects.filter(pk=scored.pk).update(created_at=self.at(date(2025, 3, 31)))
+        self.event(scored, "created", date(2025, 3, 31), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        self.event(scored, "score_changed", date(2025, 4, 11), **{"from": 7.5, "to": 8, "source": "patch"})
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertNotIn("추가만 한 장르", [row["key"] for row in replay["taste"]["genres"]])
+        self.assertIsNone(replay["eras"]["oldest"])
+        self.assertNotEqual(replay["months"][1]["media_id"], wished.id)
+        highlights = replay["highlights"]
+        self.assertEqual((highlights["binge"], highlights["change_of_heart"], highlights["longest_wait"]), (None, None, None))
+
     def test_later_edits_leave_a_past_years_progress_as_it_was(self):
         # Read through in 2024 as added, then corrected down just after the new year began in the server's zone.
         read = self.record(self.work("book", "다 읽고 고친 책"), status="completed", progress=280, total=280, finished_on=date(2024, 5, 1))
@@ -507,7 +598,8 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(highlights["quickest"], {"media_id": binged.id, "days": 1, "amount": 12, "unit": "episode"})
         self.assertEqual(highlights["longest"], {"media_id": slow.id, "days": 213})
         self.assertEqual(highlights["longest_wait"], {"media_id": wished.id, "days": 365})
-        self.assertEqual(highlights["rewatched"], [{"media_id": again.id, "playthrough": 2}])
+        # First seen in 2023, before this playthrough.
+        self.assertEqual(highlights["rewatched"], [{"media_id": again.id, "playthrough": 2, "first_year": 2023}])
         self.assertEqual(highlights["dropped"], [quit.id])
         self.assertEqual(highlights["change_of_heart"], {"media_id": binged.id, "before": 9, "after": 6})
         self.assertEqual(highlights["longest_game"], {"media_id": game.id, "hours": 60})
@@ -528,6 +620,8 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual([row["count"] for row in eras["release_years"]][-2:], [1, 1])
         self.assertEqual(replay["taste"]["genres"][0], {"key": "드라마", "count": 2})
         self.assertEqual(replay["taste"]["studios"], [{"key": "스튜디오 을", "count": 1}])
+        # The first genre's works, highest scored first: the old film's ten before the anime's six, watched more as it was.
+        self.assertEqual(replay["taste"]["leader_works"], {"genres": [old_film.id, binged.id], "studios": [binged.id], "creators": [old_film.id], "sources": []})
         # Nothing known before the year had a genre yet.
         self.assertEqual(replay["taste"]["new_genres"], ["드라마", "판타지"])
         self.assertEqual(sorted(replay["still_going"]), sorted([game.id, caught_up.media_id]))

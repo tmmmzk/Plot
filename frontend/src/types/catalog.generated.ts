@@ -1139,6 +1139,8 @@ export interface components {
             active_days: number;
             /** Days */
             days: components["schemas"]["StatsActivityDayOut"][];
+            /** Hours */
+            hours: number[];
             /** Longest Streak */
             longest_streak: number;
             /** Max Count */
@@ -1159,6 +1161,15 @@ export interface components {
             episodes: number;
             /** Media Id */
             media_id: number;
+        };
+        /** StatsReplayCategoryOut */
+        StatsReplayCategoryOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Previous Count */
+            previous_count: number;
         };
         /** StatsReplayColorOut */
         StatsReplayColorOut: {
@@ -1229,6 +1240,7 @@ export interface components {
             longest: components["schemas"]["StatsReplaySpanOut"] | null;
             longest_game: components["schemas"]["StatsReplayGameOut"] | null;
             longest_wait: components["schemas"]["StatsReplayWaitOut"] | null;
+            most_time: components["schemas"]["StatsReplayTimeOut"] | null;
             quickest: components["schemas"]["StatsReplayQuickestOut"] | null;
             /** Rewatched */
             rewatched: components["schemas"]["StatsReplayRewatchOut"][];
@@ -1239,6 +1251,21 @@ export interface components {
             count: number;
             /** Key */
             key: string;
+        };
+        /**
+         * StatsReplayLeaderWorksOut
+         * @description The works of the first value of each list, up to three: the user's highest scored first, then the ones the year
+         *     was spent on most. Empty for a list without values.
+         */
+        StatsReplayLeaderWorksOut: {
+            /** Creators */
+            creators: number[];
+            /** Genres */
+            genres: number[];
+            /** Sources */
+            sources: number[];
+            /** Studios */
+            studios: number[];
         };
         /** StatsReplayListOut */
         StatsReplayListOut: {
@@ -1353,6 +1380,8 @@ export interface components {
         };
         /** StatsReplayRewatchOut */
         StatsReplayRewatchOut: {
+            /** First Year */
+            first_year: number | null;
             /** Media Id */
             media_id: number;
             /** Playthrough */
@@ -1396,12 +1425,17 @@ export interface components {
          *     A game's platforms are where it came out, not where it was played, so they are not counted.
          */
         StatsReplayTasteOut: {
+            /** Categories */
+            categories: components["schemas"]["StatsReplayCategoryOut"][];
             /** Creators */
             creators: components["schemas"]["StatsReplayKeyCountOut"][];
             /** Genres */
             genres: components["schemas"]["StatsReplayKeyCountOut"][];
+            /** Grown Category */
+            grown_category: string | null;
             /** Languages */
             languages: components["schemas"]["StatsReplayKeyCountOut"][];
+            leader_works: components["schemas"]["StatsReplayLeaderWorksOut"];
             /** New Creators */
             new_creators: string[];
             /** New Genres */
@@ -1412,6 +1446,20 @@ export interface components {
             sources: components["schemas"]["StatsReplayKeyCountOut"][];
             /** Studios */
             studios: components["schemas"]["StatsReplayKeyCountOut"][];
+        };
+        /** StatsReplayTimeOut */
+        StatsReplayTimeOut: {
+            /** Amount */
+            amount: number;
+            /** Media Id */
+            media_id: number;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
         };
         /** StatsReplayTotalsOut */
         StatsReplayTotalsOut: {
@@ -1433,6 +1481,8 @@ export interface components {
             count: number;
             /** Gaps */
             gaps: components["schemas"]["StatsReplayScoreGapOut"][];
+            /** Perfect */
+            perfect: number[];
             /** Score Counts */
             score_counts: components["schemas"]["StatsReplayScoreCountOut"][];
         };
