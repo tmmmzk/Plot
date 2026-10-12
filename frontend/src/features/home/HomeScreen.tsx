@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { deleteHomeBackground, updatePreferences, uploadHomeBackground } from "../../api/auth";
@@ -21,6 +21,40 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
+// How far down the workspace the home background stays dark enough for white words (`.homeBackground` shades its top
+// 360px and fades the picture out below): a section starting above this line is over the picture.
+const BACKGROUND_TEXT_LINE = 300;
+
+/** Marks the sections that start above `BACKGROUND_TEXT_LINE` in the workspace (`data-over-background`). */
+function markSectionsOverBackground(screen: HTMLElement) {
+  const workspace = screen.closest(".workspace");
+  if (!workspace) return;
+  const top = workspace.getBoundingClientRect().top;
+  for (const section of screen.querySelectorAll<HTMLElement>(":scope > .posterShelf")) {
+    section.toggleAttribute("data-over-background", section.getBoundingClientRect().top - top < BACKGROUND_TEXT_LINE);
+  }
+}
+
+/**
+ * The sections over the background's dark top, by where they are rather than by their order: an empty first section is
+ * short, and the one after it rises over the picture too. Measured after each draw of the page, as sections are
+ * reordered, and whenever its size changes, as a section fills or empties.
+ */
+function useSectionsOverBackground() {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) markSectionsOverBackground(ref.current);
+  });
+  useLayoutEffect(() => {
+    const screen = ref.current;
+    if (!screen) return;
+    const observer = new ResizeObserver(() => markSectionsOverBackground(screen));
+    observer.observe(screen);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
 export function HomeScreen({
   library,
   loading,
@@ -37,6 +71,7 @@ export function HomeScreen({
   preferences: UserPreferences;
 }) {
   const queryClient = useQueryClient();
+  const screenRef = useSectionsOverBackground();
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
@@ -79,7 +114,7 @@ export function HomeScreen({
   });
 
   return (
-    <section className="pageScreen homeScreen">
+    <section className="pageScreen homeScreen" ref={screenRef}>
       <PageHeading
         actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"
