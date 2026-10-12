@@ -1,5 +1,55 @@
 /* Mobile navigation and search chrome. */
 
+@media (max-width: 720px) {
+  :root {
+    --mobile-topbar-height: calc(56px + env(safe-area-inset-top, 0px));
+    --mobile-page-gutter: 20px;
+    --mobile-chrome-background: rgb(var(--chrome-rgb) / 0.86);
+    --mobile-chrome-backdrop: blur(28px) saturate(125%);
+  }
+
+  html {
+    scroll-padding-top: calc(var(--mobile-topbar-height) + 16px);
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    min-width: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobileBrand {
+    justify-self: start;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    text-align: left;
+  }
+
+  .mobileLibraryBranch {
+    justify-self: center;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    border-bottom: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+  }
+
+  .formControl,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 .mobileChrome {
   display: none;
 }
@@ -9,10 +59,8 @@
 }
 
 @media (max-width: 720px) {
-
   .desktopSidebar,
-.desktopSearchChrome,
-.desktopCategoryControls {
+.desktopSearchChrome {
     display: none;
   }
 

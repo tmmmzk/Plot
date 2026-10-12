@@ -1,5 +1,273 @@
 /* Account, security, administration and settings UI. */
 
+@media (max-width: 900px) {
+  .passwordChangeForm > .actionButton {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .passwordChangeForm > .actionButton {
+    grid-column: auto;
+  }
+}
+
+.settingsLayout {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  min-width: 0;
+}
+
+.settingsTabs {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: transparent;
+}
+
+.settingsTabs button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.settingsTabs button:hover {
+  background: rgb(var(--panel-rgb) / 0.62);
+  color: var(--text);
+}
+
+.settingsTabs button.active {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settingsContent,
+.settingsTabPanel {
+  min-width: 0;
+}
+
+.settingsTabPanel {
+  display: grid;
+  gap: 18px;
+}
+
+.settingsRow select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--control);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.settingsRows {
+  display: grid;
+  gap: 4px;
+}
+
+.searchSourceGroups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.searchSourceGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.searchSourceGroup legend {
+  margin-bottom: 12px;
+  padding: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.searchSourceList {
+  padding: 4px 16px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.searchSourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 12px 0;
+}
+
+.searchSourceCopy {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.searchSourceCopy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.searchSourceCopy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.searchSourceGroup > .settingsDescription {
+  margin-top: 10px;
+}
+
+.settingsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 58px;
+}
+
+.settingsRow > strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settingsRow select {
+  width: min(220px, 46%);
+}
+
+.managedUserList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.managedUserRow {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 78px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.managedUserRow.isInactive {
+  background: color-mix(in srgb, var(--surface-subtle) 72%, var(--panel));
+}
+
+.managedUserAvatar {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.managedUserAvatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.managedUserIdentity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.managedUserNameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.managedUserNameLine strong,
+.managedUserIdentity > span,
+.managedUserIdentity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.managedUserNameLine strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.managedUserIdentity > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.managedUserIdentity small {
+  color: color-mix(in srgb, var(--muted) 76%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.managedUserBadge {
+  padding: 4px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.managedUserBadge.role-owner {
+  background: var(--text);
+  color: var(--panel);
+}
+
+.managedUserBadge.role-admin {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent-strong);
+}
+
+.managedUserBadge.state-inactive {
+  background: var(--danger-fill);
+  color: var(--danger-text);
+}
+
+.managedUserProtected {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .settingsReveal {
   display: grid;
   grid-template-rows: 0fr;
@@ -1122,7 +1390,6 @@
 }
 
 @media (max-width: 900px) {
-
   .settingsLayout {
     grid-template-columns: 148px minmax(0, 1fr);
     gap: 16px;
@@ -1307,7 +1574,6 @@
 }
 
 @media (max-width: 720px) {
-
   .settingsTabs::-webkit-scrollbar {
     display: none;
   }

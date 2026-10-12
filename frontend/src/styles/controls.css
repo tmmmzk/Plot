@@ -730,3 +730,46 @@ textarea.formControl {
   background: var(--danger-fill);
   color: var(--danger-text);
 }
+
+.sectionLoading {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 22px;
+}
+
+.screenCodeLoading {
+  display: grid;
+  min-height: calc(100dvh - 96px);
+  place-items: center;
+  color: var(--muted);
+  font-size: 24px;
+}
+
+.settingsSection {
+  display: grid;
+  gap: 18px;
+  padding: 24px 26px;
+  border-radius: var(--radius-large);
+  background: var(--panel);
+}
+
+.settingsSectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settingsSectionHeading h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.settingsSectionHeading > .actionButton {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

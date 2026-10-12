@@ -1,5 +1,21 @@
 /* Shared motion definitions. */
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .loadingSpinnerDelayed,
+  .backgroundRefreshIndicator {
+    animation-delay: 0ms !important;
+  }
+}
+
 /* One snapshot fade owns theme changes; controls must not animate independently. */
 :root.themeChanging,
 :root.themeChanging *,

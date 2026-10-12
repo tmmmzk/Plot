@@ -24,4 +24,8 @@
 
 ## 스타일 소유권
 
-컴포넌트의 기본 규칙과 반응형 규칙은 같은 기능별 CSS 파일에 둔다. `responsive.css`에는 페이지 여백, 모바일 viewport, 공통 입력처럼 여러 기능에 동시에 적용되는 규칙만 둔다. 반복되는 값이 이미 디자인 토큰으로 표현될 때만 `base.css`의 변수를 사용한다.
+- CSS는 그 모양을 그리는 컴포넌트 폴더에 둔다(`features/library/library.css`, `components/poster/poster.css`). 여러 화면이 쓰는 부품은 쓰는 곳이 아니라 그 부품을 그리는 컴포넌트 폴더가 주인이다. 기본 규칙과 반응형 규칙은 같은 파일에 둔다.
+- `src/styles/`에는 디자인 토큰과 초기화(`base.css`), 공용 컨트롤(`controls.css`), 모션(`motion.css`)만 둔다. 반복되는 값이 이미 디자인 토큰으로 표현될 때만 `base.css`의 변수를 사용한다.
+- 전역 CSS는 모두 `src/styles.css`에서 정한 순서로 불러온다. 컴포넌트에서 전역 CSS를 직접 import하지 않는다. Vite는 컴포넌트가 불러온 CSS의 순서를 개발 서버와 빌드에서 다르게 만들 수 있고, 지금 클래스는 전역이라 순서가 바뀌면 이기는 규칙이 바뀐다.
+- 다른 기능의 클래스를 가져다 쓰지 않는다. 같이 쓸 모양은 공용 부품으로 올린다.
+- 새 화면과 새 공용 부품은 CSS Modules(`*.module.css`)로 만들어 그 컴포넌트에서 import한다. 기존 CSS는 [UI 정리](../docs/plans/structure-audit.md#통합-실행-순서)에서 기능 폴더 단위로 옮긴다.

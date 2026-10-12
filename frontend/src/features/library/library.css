@@ -1,0 +1,130 @@
+/* Library screen, view controls, and filters. */
+
+.pageScreen:has(> .libraryEmptyState) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.libraryEmptyState {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 0 clamp(24px, 6vh, 56px);
+  text-align: center;
+}
+
+.libraryEmptyCopy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.libraryEmptyCopy strong {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.libraryEmptyCopy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.categoryControls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.categoryControls select {
+  min-width: 138px;
+  height: 42px;
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--control);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (max-width: 460px) {
+  .categoryControls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .categoryControls label {
+    flex: 1 1 120px;
+  }
+  .categoryControls select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.mobileLibraryViewButton {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .libraryFilterFields label > span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .libraryFilterFields select {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 15px;
+    background: var(--control);
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  .mobileLibraryViewButton {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .libraryFilterDialog {
+    display: grid;
+    gap: 24px;
+  }
+
+  .libraryFilterFields {
+    display: grid;
+    gap: 18px;
+  }
+
+  .libraryFilterFields label {
+    display: grid;
+    gap: 8px;
+  }
+
+  .libraryFilterDone {
+    justify-self: end;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobileLibraryViewButton .actionButtonContent {
+    gap: 0;
+    font-size: 0;
+  }
+
+  .mobileLibraryViewButton svg {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 720px) {
+  .desktopCategoryControls {
+    display: none;
+  }
+}

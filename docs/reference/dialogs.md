@@ -39,7 +39,7 @@
 
 ## 단계와 스타일
 
-단계 전환은 문자열 `stage`가 바뀔 때만 재생한다. 제목 변경은 사라진 입력 요소의 포커스를 복구하는 데 사용하며 전환 모션을 만들지 않는다. 크기는 `size="default"` 또는 `size="compact"`로 정한다. 공통 패널·배경·전환 스타일은 [dialogs.css](../../frontend/src/styles/dialogs.css), 기능별 내용·배치는 해당 기능 CSS가 맡는다.
+단계 전환은 문자열 `stage`가 바뀔 때만 재생한다. 제목 변경은 사라진 입력 요소의 포커스를 복구하는 데 사용하며 전환 모션을 만들지 않는다. 크기는 `size="default"` 또는 `size="compact"`로 정한다. 공통 패널·배경·전환 스타일은 [dialogs.css](../../frontend/src/components/dialog/dialogs.css), 기능별 내용·배치는 해당 기능 CSS가 맡는다.
 
 ## 유지한 한계와 범위
 

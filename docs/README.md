@@ -16,7 +16,7 @@
 | --- | --- |
 | [통계와 Replay](plans/stats-plan.md) | 통계 일원화와 연간 화면은 v0.21.0에서 끝남. 카드 보기(12월 중순 릴리즈 목표) → 공유 이미지 |
 | [스마트 리스트](plans/smart-lists-plan.md) | 공유 공개 범위·추천 템플릿 연결과 선택 정리만 남음 |
-| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 구현한 검증 범위. 리스트 추가·제거·이동과 UI 정리 전 모바일·화면 비교 검증 남음 |
+| [브라우저 흐름 검증](plans/e2e-playwright-plan.md) | 구현한 검증 범위. 리스트 추가·제거·이동 검증 남음 |
 | [구조 전수 조사](plans/structure-audit.md) | S01–S35의 처리 상태, 남은 UI·규칙 중복 작업, 주변 작업 때 정리할 것 |
 
 ## 참고
