@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from typing import Any
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Case, Exists, F, FloatField, OuterRef, Q, QuerySet, TextField, Value, When
+from django.db.models.fields.json import KT
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 
 from .image_sources import custom_artwork_image_url, media_image_url
@@ -15,7 +16,6 @@ from .models import EpisodeWatch, MediaStructureSnapshot, TrackingEntry, Trackin
 from .tracking import first_int
 
 
-STATS_ACTIVITY_DAYS = 371
 AUTOMATED_ACTIVITY_SOURCES = {"metadata_sync", "metadata_refresh"}
 TV_EPISODE_SOURCES = {
     "episode_watch",
@@ -46,6 +46,7 @@ class ActivityCandidate:
 
     @property
     def activity_key(self) -> str:
+        # The stats count watches by the same (record, moment) pair (`stats._Row`).
         if self.source == "episode":
             return f"episode:{self.entry_id}:{self.occurred_at.isoformat()}:{self.entry.playthrough}"
         return f"{self.source}:{self.source_id}"
@@ -55,84 +56,54 @@ class ActivityCandidate:
         return self.entry.id
 
 
-def _number(value: Any) -> float | None:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+def has_seasons() -> Exists:
+    """Whether a series record has seasons."""
+    return Exists(TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk")))
 
 
-def _completion_entries(user, *, start_date: date | None = None, end_date: date | None = None):
-    season_entries = TrackingEntry.objects.filter(parent_entry_id=OuterRef("pk"))
-    dated_watches = EpisodeWatch.objects.filter(
-        entry_id=OuterRef("pk"),
-        watched_at__isnull=False,
-        watched_at_unknown=False,
+def completion_entries(user) -> QuerySet[TrackingEntry]:
+    """Records whose finishing day stands for their completion: a known date, and no seasons or dated watches that
+    show the viewing themselves."""
+    return (
+        TrackingEntry.objects.filter(user=user, finished_on__isnull=False)
+        .exclude(has_seasons())
+        .exclude(Exists(EpisodeWatch.objects.filter(entry_id=OuterRef("pk"), watched_at__isnull=False)))
     )
-    entries = (
-        TrackingEntry.objects.filter(
-            user=user,
-            finished_on__isnull=False,
-            finished_on_unknown=False,
-        )
-        .select_related("media")
-        .defer("notes", "media__metadata")
-        .annotate(
-            has_season_entries=Exists(season_entries),
-            has_dated_watches=Exists(dated_watches),
-        )
-        .filter(has_season_entries=False, has_dated_watches=False)
+
+
+def _progress_value(key: str):
+    # A progress change holds numbers or null, as a database CHECK keeps it; other changes hold text and are not cast.
+    return Case(When(kind="progress_changed", then=Cast(KT(f"payload__{key}"), FloatField())))
+
+
+def user_events(user) -> QuerySet[TrackingEvent]:
+    """The tracking events the user made: automatic metadata updates and a series record copying its season are not
+    the user's doing. Each carries its `activity_source`."""
+    return (
+        TrackingEvent.objects.filter(entry__user=user)
+        # An event without a source is the user's; the default keeps it through the exclusions below.
+        .annotate(activity_source=Coalesce(KT("payload__source"), Value(""), output_field=TextField()))
+        .exclude(activity_source__in=AUTOMATED_ACTIVITY_SOURCES)
+        .exclude(activity_source__startswith="season_")
     )
-    if start_date is not None:
-        entries = entries.filter(finished_on__gte=start_date)
-    if end_date is not None:
-        entries = entries.filter(finished_on__lte=end_date)
-    return entries
 
 
-def _is_visible_tracking_event_fields(
-    *,
-    entry_id: int,
-    kind: str,
-    media_type: str,
-    payload: Any,
-    season_number: int | None,
-    completion_entry_ids: set[int],
-) -> bool:
-    payload = payload if isinstance(payload, dict) else {}
-    source = str(payload.get("source") or "")
-    if source in AUTOMATED_ACTIVITY_SOURCES or source.startswith("season_"):
-        return False
-    if (
-        entry_id in completion_entry_ids
-        and kind == "status_changed"
-        and payload.get("to") == TrackingEntry.Status.COMPLETED
-    ):
-        return False
-    if media_type != "tv" or season_number is None:
-        return True
-    if source in TV_EPISODE_SOURCES:
-        if kind != "progress_changed":
-            return False
-        previous = _number(payload.get("from"))
-        current = _number(payload.get("to"))
-        return previous is not None and current is not None and current < previous
-    if kind == "progress_changed":
-        previous = _number(payload.get("from"))
-        current = _number(payload.get("to"))
-        return previous is not None and current is not None and current < previous
-    return True
+def activity_events(user) -> QuerySet[TrackingEvent]:
+    """The user's events (`user_events`) the timeline shows as activities; the heatmap and month headings count these.
 
-
-def _is_visible_tracking_event(event: TrackingEvent, completion_entry_ids: set[int]) -> bool:
-    return _is_visible_tracking_event_fields(
-        entry_id=event.entry_id,
-        kind=event.kind,
-        media_type=event.entry.media.media_type,
-        payload=event.payload,
-        season_number=event.entry.season_number,
-        completion_entry_ids=completion_entry_ids,
+    A finished record shows on its finishing day instead of its change to completed. A TV season's progress follows
+    its watches, so only going back counts, and the season changes its watches made are left to the watches.
+    """
+    events = user_events(user).annotate(progress_from=_progress_value("from"), progress_to=_progress_value("to"))
+    going_back = Q(kind="progress_changed", progress_to__lt=F("progress_from"))
+    tv_season = Q(entry__media__media_type="tv", entry__season_number__isnull=False)
+    tv_season_activity = going_back | (~Q(kind="progress_changed") & ~Q(activity_source__in=TV_EPISODE_SOURCES))
+    finished = Q(
+        kind="status_changed",
+        payload__contains={"to": TrackingEntry.Status.COMPLETED},
+        entry__in=completion_entries(user),
     )
+    return events.exclude(finished).filter(~tv_season | tv_season_activity)
 
 
 def _episode_candidates(
@@ -144,7 +115,6 @@ def _episode_candidates(
     watches = EpisodeWatch.objects.filter(
         entry__user=user,
         watched_at__isnull=False,
-        watched_at_unknown=False,
     ).select_related("entry__media").defer("entry__notes", "entry__media__metadata")
     if start_at is not None:
         watches = watches.filter(watched_at__gte=start_at)
@@ -159,18 +129,11 @@ def _episode_candidates(
 
 def _event_candidates(
     user,
-    completion_entry_ids: set[int],
     *,
     start_at: datetime | None = None,
     end_at: datetime | None = None,
 ) -> list[ActivityCandidate]:
-    events = (
-        TrackingEvent.objects.filter(entry__user=user)
-        .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .exclude(payload__source__startswith="season_")
-        .select_related("entry__media")
-        .defer("entry__notes", "entry__media__metadata")
-    )
+    events = activity_events(user).select_related("entry__media").defer("entry__notes", "entry__media__metadata")
     if start_at is not None:
         events = events.filter(occurred_at__gte=start_at)
     if end_at is not None:
@@ -178,7 +141,6 @@ def _event_candidates(
     return [
         ActivityCandidate("event", event.id, event.occurred_at, event.entry, event)
         for event in events.order_by("-occurred_at", "-id")
-        if _is_visible_tracking_event(event, completion_entry_ids)
     ]
 
 
@@ -319,12 +281,11 @@ def _record(candidate: ActivityCandidate, snapshots) -> dict[str, Any]:
 
 
 def timeline_records(user) -> dict[str, Any]:
-    completion_entries = list(_completion_entries(user))
-    completion_entry_ids = {entry.id for entry in completion_entries}
+    finished = completion_entries(user).select_related("media").defer("notes", "media__metadata")
     candidates = [
         *_episode_candidates(user),
-        *_event_candidates(user, completion_entry_ids),
-        *_completion_candidates(completion_entries),
+        *_event_candidates(user),
+        *_completion_candidates(list(finished)),
     ]
     candidates.sort(key=lambda candidate: candidate.sort_key, reverse=True)
     snapshots = _structure_snapshots(candidates)
@@ -332,67 +293,3 @@ def timeline_records(user) -> dict[str, Any]:
         "items": _items(user.id, candidates),
         "records": [_record(candidate, snapshots) for candidate in candidates],
     }
-
-
-def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:
-    current_timezone = timezone.get_current_timezone()
-    start_at = timezone.make_aware(datetime.combine(start_date, time.min), current_timezone)
-    end_at = timezone.make_aware(datetime.combine(end_date + timedelta(days=1), time.min), current_timezone)
-    completion_entries = list(
-        _completion_entries(user, start_date=start_date, end_date=end_date)
-        .values_list("id", "finished_on")
-        .order_by()
-    )
-    completion_entry_ids = {entry_id for entry_id, _finished_on in completion_entries}
-    keys_by_day: dict[date, set[str]] = defaultdict(set)
-
-    episode_watches = (
-        EpisodeWatch.objects.filter(
-            entry__user=user,
-            watched_at__gte=start_at,
-            watched_at__lt=end_at,
-            watched_at_unknown=False,
-        )
-        .values_list("entry_id", "entry__playthrough", "watched_at")
-        .order_by()
-    )
-    for entry_id, playthrough, watched_at in episode_watches.iterator(chunk_size=500):
-        occurred_at = timezone.localtime(watched_at, current_timezone)
-        key = f"episode:{entry_id}:{watched_at.isoformat()}:{playthrough}"
-        keys_by_day[occurred_at.date()].add(key)
-
-    events = (
-        TrackingEvent.objects.filter(
-            entry__user=user,
-            occurred_at__gte=start_at,
-            occurred_at__lt=end_at,
-        )
-        .exclude(payload__source__in=AUTOMATED_ACTIVITY_SOURCES)
-        .exclude(payload__source__startswith="season_")
-        .values_list(
-            "id",
-            "occurred_at",
-            "entry_id",
-            "kind",
-            "payload",
-            "entry__season_number",
-            "entry__media__media_type",
-        )
-        .order_by()
-    )
-    for event_id, occurred_at, entry_id, kind, payload, season_number, media_type in events.iterator(chunk_size=500):
-        if not _is_visible_tracking_event_fields(
-            entry_id=entry_id,
-            kind=kind,
-            media_type=media_type,
-            payload=payload,
-            season_number=season_number,
-            completion_entry_ids=completion_entry_ids,
-        ):
-            continue
-        local_occurred_at = timezone.localtime(occurred_at, current_timezone)
-        keys_by_day[local_occurred_at.date()].add(f"event:{event_id}")
-
-    for entry_id, finished_on in completion_entries:
-        keys_by_day[finished_on].add(f"completion:{entry_id}")
-    return {day: len(keys) for day, keys in keys_by_day.items()}

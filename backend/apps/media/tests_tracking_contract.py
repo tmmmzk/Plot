@@ -3,20 +3,25 @@
 import copy
 import json
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.test import Client, TestCase
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import Client, TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.data_transfer import export_user_data, import_user_data
 
 from .contract import CATALOG_CONTRACT
-from .models import EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent
-from .tracking_contract import representative_seasons, season_scope_map
+from .models import (
+    MAX_NOTES_LENGTH, MAX_PROGRESS, EpisodeWatch, MediaItem, MediaList, MediaListItem, TrackingEntry, TrackingEvent,
+    latest_day_on_earth, latest_watch_time,
+)
+from .tracking_contract import representative_seasons
 
 
 class TrackingContractTests(TestCase):
@@ -147,12 +152,75 @@ class TrackingContractTests(TestCase):
         self.assertEqual(len(one), len(many))
         self.assertFalse(any('"media_mediaitem"."metadata"' in query["sql"] for query in many.captured_queries))
 
-    def test_scope_helpers_ignore_a_season_linked_to_another_users_parent(self):
+    def test_a_season_keeps_its_series_records_user_and_work(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
+        other_media = MediaItem.objects.create(title="Another series", media_type="tv")
         parent = TrackingEntry.objects.create(user=self.user, media=media)
-        season = TrackingEntry.objects.create(user=self.other, media=media, parent_entry=parent, season_number=0)
-        self.assertEqual(representative_seasons([parent]), {})
-        self.assertEqual(season_scope_map([parent, season]), {})
+        for user, season_media in ((self.other, media), (self.user, other_media)):
+            with self.subTest(user=user.username, media=season_media.title), self.assertRaises(IntegrityError), transaction.atomic():
+                TrackingEntry.objects.create(user=user, media=season_media, parent_entry=parent, season_number=0)
+                # Checked at commit, which a test never reaches; ask for it now.
+                connection.cursor().execute("SET CONSTRAINTS ALL IMMEDIATE")
+        # A record linked to a series record is one of its seasons.
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent)
+        season = TrackingEntry.objects.create(user=self.user, media=media, parent_entry=parent, season_number=0)
+        self.assertEqual(representative_seasons([parent])[parent.id]["id"], season.id)
+        # A season is no series record to link another season to.
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TrackingEntry.objects.create(user=self.user, media=media, parent_entry=season, season_number=1)
+            connection.cursor().execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    def test_a_record_holds_only_values_the_app_saves(self):
+        media = MediaItem.objects.create(title="Book", media_type="book")
+        ahead = latest_day_on_earth() + timedelta(days=1)
+        for values in (
+            {"status": "watching"}, {"library_category": "podcast"}, {"score": Decimal("10.5")}, {"score": -1},
+            {"progress": -1}, {"progress": MAX_PROGRESS + 1}, {"total": MAX_PROGRESS + 1}, {"progress": 3, "total": 2},
+            {"status": "completed", "progress": 1, "total": 2},
+            {"started_on": date(2026, 9, 28), "finished_on": date(2026, 9, 1)},
+            {"started_on": date(2026, 9, 1), "started_on_unknown": True},
+            {"finished_on": date(2026, 9, 1), "finished_on_unknown": True},
+            {"started_on": ahead}, {"finished_on": ahead},
+            {"notes": "x" * (MAX_NOTES_LENGTH + 1)},
+        ):
+            with self.subTest(values=sorted(values)), self.assertRaises(IntegrityError), transaction.atomic():
+                TrackingEntry.objects.create(user=self.user, media=media, **values)
+        # The edges of each rule are values the app saves.
+        TrackingEntry.objects.create(
+            user=self.user, media=media, status="completed", library_category="manga", score=10, progress=MAX_PROGRESS,
+            total=MAX_PROGRESS, started_on=date(2026, 9, 1), finished_on=date(2026, 9, 1), notes="x" * MAX_NOTES_LENGTH,
+        )
+        TrackingEntry.objects.create(
+            user=self.user, media=media, playthrough=2, status="completed", score=0, started_on_unknown=True,
+            finished_on_unknown=True,
+        )
+        # Today wherever it is today, and a watch timed now on a clock a little fast.
+        today_ahead = TrackingEntry.objects.create(
+            user=self.user, media=media, playthrough=3, started_on=latest_day_on_earth(), finished_on=latest_day_on_earth(),
+        )
+        EpisodeWatch.objects.create(entry=today_ahead, episode_number=1, watched_at=timezone.now() + timedelta(minutes=4))
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            EpisodeWatch.objects.create(entry=today_ahead, episode_number=2, watched_at=latest_watch_time() + timedelta(minutes=1))
+
+    def test_a_progress_change_holds_numbers_or_nothing(self):
+        media = MediaItem.objects.create(title="Book", media_type="book")
+        entry = TrackingEntry.objects.create(user=self.user, media=media)
+        for payload in ({"from": 1, "to": 2.5}, {"from": None, "to": 3}, {"field": "progress"}, {"from": 0, "to": MAX_PROGRESS}):
+            TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload=payload)
+        for payload in (
+            {"from": "1", "to": 2}, {"from": 1, "to": True}, {"from": -1, "to": 2}, {"from": 1, "to": 10**309},
+            # The same range as a record's progress.
+            {"from": 1, "to": MAX_PROGRESS + 0.5},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(IntegrityError), transaction.atomic():
+                TrackingEvent.objects.create(entry=entry, kind="progress_changed", payload=payload)
+        # Other changes keep their own plain values; only a record's creation holds a whole record.
+        TrackingEvent.objects.create(entry=entry, kind="status_changed", payload={"from": "planned", "to": "completed"})
+        TrackingEvent.objects.create(entry=entry, kind="created", payload={"from": None, "to": {"status": "planned"}})
+        for kind, payload in (("status_changed", {"from": "planned", "to": {"status": "completed"}}), ("notes_changed", ["note"])):
+            with self.subTest(kind=kind), self.assertRaises(IntegrityError), transaction.atomic():
+                TrackingEvent.objects.create(entry=entry, kind=kind, payload=payload)
 
     def test_editing_tv_parent_keeps_distinct_legacy_counts_and_episode_history(self):
         media = MediaItem.objects.create(title="Series", media_type="tv")
@@ -207,3 +275,124 @@ class TrackingContractTests(TestCase):
         current = Client(HTTP_X_PLOT_CATALOG_CONTRACT=CATALOG_CONTRACT)
         current.force_login(self.user)
         self.assertEqual(current.get("/api/bootstrap").status_code, 200)
+
+
+class StorageRulesMigrationTests(TransactionTestCase):
+    def test_older_rows_are_tidied_before_seasons_are_tied_to_their_series_record(self):
+        previous = ("media", "0057_remove_legacy_metadata")
+        current = ("media", "0059_season_owner_constraint")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        old = executor.loader.project_state([previous]).apps
+        OldMedia, OldEntry, OldEvent = (old.get_model("media", name) for name in ("MediaItem", "TrackingEntry", "TrackingEvent"))
+        owner, other = (get_user_model().objects.create_user(username=name) for name in ("series-owner", "season-stranger"))
+        series = OldMedia.objects.create(title="오래된 드라마", slug="old-series", media_type="tv")
+        parent = OldEntry.objects.create(user_id=owner.id, media=series)
+        own = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=parent, season_number=1)
+        stranger = OldEntry.objects.create(user_id=other.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=2), season_number=1)
+        unnumbered = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=OldEntry.objects.create(user_id=owner.id, media=series, playthrough=3), playthrough=4)
+        text = OldEvent.objects.create(entry=own, kind="progress_changed", payload={"from": "+10", "to": "NaN", "source": "patch"})
+        # Beyond what a float can hold, written as JSON the way an older restore stored it.
+        huge = OldEvent.objects.create(entry=own, kind="progress_changed", payload={})
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE media_trackingevent SET payload = '{\"from\": 1e400, \"to\": 3}'::jsonb WHERE id = %s", [huge.pk])
+        status = OldEvent.objects.create(entry=own, kind="status_changed", payload={"from": "planned", "to": "completed"})
+        nested = OldEvent.objects.create(entry=own, kind="score_changed", payload={"from": {"score": 7}, "to": 8, "source": "patch"})
+        listed = OldEvent.objects.create(entry=own, kind="notes_changed", payload=["note"])
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            current_apps = executor.loader.project_state([current]).apps
+            Entry, Event = current_apps.get_model("media", "TrackingEntry"), current_apps.get_model("media", "TrackingEvent")
+            # The stranger's season and the record without a season number were already read as unlinked; the
+            # series record's own season stays linked.
+            self.assertEqual(
+                [Entry.objects.get(pk=entry.pk).parent_entry_id for entry in (own, stranger, unnumbered)], [parent.pk, None, None],
+            )
+            self.assertEqual(Event.objects.get(pk=text.pk).payload, {"from": 10.0, "to": None, "source": "patch"})
+            self.assertEqual(Event.objects.get(pk=huge.pk).payload, {"from": None, "to": 3})
+            self.assertEqual(Event.objects.get(pk=status.pk).payload, {"from": "planned", "to": "completed"})
+            self.assertEqual(Event.objects.get(pk=nested.pk).payload, {"from": None, "to": 8, "source": "patch"})
+            self.assertEqual(Event.objects.get(pk=listed.pk).payload, {})
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Entry.objects.filter(pk=stranger.pk).update(parent_entry_id=parent.pk)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+    def test_older_record_values_are_tidied_to_the_rules_the_app_saves_by(self):
+        previous = ("media", "0059_season_owner_constraint")
+        current = ("media", "0061_tracking_value_constraints")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        old = executor.loader.project_state([previous]).apps
+        OldMedia, OldEntry = old.get_model("media", "MediaItem"), old.get_model("media", "TrackingEntry")
+        owner = get_user_model().objects.create_user(username="older-values")
+        series = OldMedia.objects.create(title="오래된 드라마", slug="old-values-series", media_type="tv")
+        book = OldMedia.objects.create(title="오래된 책", slug="old-values-book", media_type="book")
+        parent = OldEntry.objects.create(user_id=owner.id, media=series)
+        season = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=parent, season_number=1)
+        nested = OldEntry.objects.create(user_id=owner.id, media=series, parent_entry=season, season_number=2)
+
+        def record(playthrough, **values):
+            return OldEntry.objects.create(user_id=owner.id, media=book, playthrough=playthrough, **values)
+
+        odd = record(1, status="watching", library_category="podcast", score=Decimal("12.5"), progress=-3)
+        beyond = record(2, status="in_progress", progress=MAX_PROGRESS + 5, total=MAX_PROGRESS + 9)
+        completed = record(3, status="completed", progress=1, total=4, score=-2)
+        unknown = record(4, started_on=date(2026, 9, 1), started_on_unknown=True, finished_on=date(2026, 9, 2), finished_on_unknown=True)
+        reversed_dates = record(5, started_on=date(2026, 9, 28), finished_on=date(2026, 9, 1), notes="x" * (MAX_NOTES_LENGTH + 3))
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            Entry = executor.loader.project_state([current]).apps.get_model("media", "TrackingEntry")
+
+            def stored(entry, *fields):
+                return Entry.objects.values_list(*fields).get(pk=entry.pk)
+
+            self.assertEqual([stored(entry, "parent_entry_id")[0] for entry in (season, nested)], [parent.pk, None])
+            self.assertEqual(stored(odd, "status", "library_category", "score", "progress"), ("planned", "", Decimal("10.0"), Decimal("0.0")))
+            self.assertEqual(stored(beyond, "progress", "total"), (Decimal(MAX_PROGRESS), MAX_PROGRESS))
+            self.assertEqual(stored(completed, "progress", "score"), (Decimal("4.0"), Decimal("0.0")))
+            self.assertEqual(stored(unknown, "started_on", "finished_on"), (None, None))
+            started_on, finished_on, notes = stored(reversed_dates, "started_on", "finished_on", "notes")
+            self.assertEqual((started_on, finished_on, len(notes)), (None, date(2026, 9, 1), MAX_NOTES_LENGTH))
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Entry.objects.filter(pk=nested.pk).update(parent_entry_id=season.pk)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_dates_ahead_of_now_are_tidied_before_they_are_refused(self):
+        previous = ("media", "0061_tracking_value_constraints")
+        current = ("media", "0063_date_bounds_constraints")
+        executor = MigrationExecutor(connection)
+        executor.migrate([previous])
+        old = executor.loader.project_state([previous]).apps
+        OldMedia, OldEntry, OldWatch = (old.get_model("media", name) for name in ("MediaItem", "TrackingEntry", "EpisodeWatch"))
+        owner = get_user_model().objects.create_user(username="dates-ahead")
+        series = OldMedia.objects.create(title="미리 적은 드라마", slug="dates-ahead-series", media_type="tv")
+        today, ahead = timezone.localdate(), timezone.localdate() + timedelta(days=3)
+        finished_ahead = OldEntry.objects.create(user_id=owner.id, media=series, started_on=today, finished_on=ahead)
+        both_ahead = OldEntry.objects.create(user_id=owner.id, media=series, playthrough=2, started_on=ahead, finished_on=ahead)
+        watched_now = OldWatch.objects.create(entry=finished_ahead, episode_number=1, watched_at=timezone.now())
+        watched_ahead = OldWatch.objects.create(entry=finished_ahead, episode_number=2, watched_at=timezone.now() + timedelta(days=1))
+        try:
+            executor = MigrationExecutor(connection)
+            executor.migrate([current])
+            new = executor.loader.project_state([current]).apps
+            Entry, Watch = new.get_model("media", "TrackingEntry"), new.get_model("media", "EpisodeWatch")
+
+            def stored(model, row, *fields):
+                return model.objects.values_list(*fields).get(pk=row.pk)
+
+            self.assertEqual(stored(Entry, finished_ahead, "started_on", "finished_on"), (today, None))
+            self.assertEqual(stored(Entry, both_ahead, "started_on", "finished_on"), (None, None))
+            self.assertEqual(stored(Watch, watched_now, "watched_at", "watched_at_unknown"), (watched_now.watched_at, False))
+            self.assertEqual(stored(Watch, watched_ahead, "watched_at", "watched_at_unknown"), (None, True))
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Entry.objects.filter(pk=both_ahead.pk).update(finished_on=ahead)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

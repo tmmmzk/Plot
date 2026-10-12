@@ -168,7 +168,7 @@ function EpisodeWatchDateTimeFields({
 
   return (
     <div className="episodeWatchDateTimeFields">
-      <label className="episodeWatchDateField"><span>날짜</span><input required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
+      <label className="episodeWatchDateField"><span>날짜</span><input max={dateTimeLocalValue(new Date()).slice(0, 10)} required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
       <label className="episodeWatchTimeField">
         <span>시각</span>
         <div>
@@ -225,7 +225,7 @@ export function ActivityHistoryDialog({
     mutationFn: (eventId: number) => deleteTrackingEvent(eventId),
     onSuccess: (_, eventId) => {
       queryClient.setQueryData<TrackingEvent[]>(queryKeys.library.events(item.id), (current) => current?.filter((event) => event.id !== eventId));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.statsActivity });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats.activity });
       void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
       setDeletingEvent(null);
     }

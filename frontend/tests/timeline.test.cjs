@@ -4,8 +4,10 @@ const { loadSource } = require('./load-source.cjs');
 
 const format = loadSource('src/lib/format.ts');
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
+const korean = loadSource('src/lib/korean.ts');
 const activityText = loadSource('src/features/tracking/activityText.ts', {}, {
   '../../lib/format': format,
+  '../../lib/korean': korean,
   '../../lib/mediaDefinitions': definitions,
   '../../lib/librarySelectors': loadSource('src/lib/librarySelectors.ts', {}, { './format': format, './mediaDefinitions': definitions }),
 });
@@ -38,6 +40,7 @@ function renderTimeline(timeline) {
     '../../api/activity': { getTimeline() {} },
     '../../components/ui': { LoadingSpinner: 'LoadingSpinner', Notice: 'Notice', OverflowText: 'span', PageHeading: 'PageHeading' },
     '../../lib/format': format,
+    '../../lib/korean': korean,
     '../../lib/mediaDefinitions': definitions,
     '../../lib/queryKeys': { queryKeys: { timeline: ['timeline'] } },
     '../tracking/activityText': activityText,
@@ -56,7 +59,10 @@ function renderTimeline(timeline) {
 }
 
 test('타임라인은 활동을 작품 목록의 작품과 묶고 시즌 기록은 시즌 포스터와 시즌 상세로 연다', () => {
-  const view = renderTimeline({ items: [harbor], records: [note, watch(2), watch(1)] });
+  const view = renderTimeline({
+    items: [harbor], records: [note, watch(2), watch(1)],
+    months: [{ month: '2026-10', activity_count: 2, work_count: 1, episode_count: 2 }],
+  });
   const labels = view.buttons.map((button) => button.props['aria-label']);
   assert.deepEqual(labels, ['밤의 항구, 노트를 수정했어요, 상세 보기', '밤의 항구, 시즌 1 1화부터 2화까지 봤어요, 상세 보기']);
   const posters = view.nodes.filter((node) => node.type === 'img').map((node) => node.props.src);
@@ -73,4 +79,39 @@ test('활동 문구는 변경 전후 값만 읽고, 메모는 있었는지만 �
   assert.equal(activityText.activityEventText({ kind: 'progress_changed', change: { before: 4, after: 5 } }, series), '에피소드 5까지 봤어요');
   assert.equal(activityText.activityEventText({ kind: 'notes_changed', change: { before: true, after: false } }, series), '노트를 삭제했어요');
   assert.equal(activityText.activityEventText({ kind: 'score_changed', change: { before: 7, after: 9 } }, series), '별점을 7점에서 9점으로 변경했어요');
+});
+
+test('활동 문구의 조사는 바뀐 값의 마지막 소리를 따른다', () => {
+  const text = (kind, after, item = { media_type: 'movie' }) => activityText.activityEventText({ kind, change: { before: null, after } }, item);
+  assert.deepEqual(
+    [text('total_changed', 10), text('total_changed', 12), text('repeats_changed', 3), text('started_on_changed', '2025-03-10'), text('finished_on_changed', '2025-03-01')],
+    ['전체 진행량을 10으로 변경했어요', '전체 진행량을 12로 변경했어요', '이전 반복 횟수를 3으로 변경했어요', '시작 날짜를 2025-03-10으로 변경했어요', '종료 날짜를 2025-03-01로 변경했어요']
+  );
+  assert.deepEqual(
+    [text('progress_changed', 3), text('progress_changed', 3, { media_type: 'movie', progress_unit: 'issue' })],
+    ['진행량을 3회로 변경했어요', '진행량을 3권으로 변경했어요']
+  );
+});
+
+test('타임라인은 끝낸 시즌 번호에 맞는 조사를 붙인다', () => {
+  const finished = (number) => ({
+    id: `completed-${number}`, activity_key: `completed:${number}`, kind: 'completed', item_id: 7, change: null, episode: null,
+    record: { ...seasonRecord, id: 40 + number, season_number: number, season: { title: `시즌 ${number}`, poster_url: null } },
+    occurred_on: '2026-10-05', occurred_at: `2026-10-05T1${number}:00:00Z`,
+  });
+  const view = renderTimeline({ items: [harbor], records: [finished(3), finished(2)], months: [{ month: '2026-10', activity_count: 2, work_count: 1, episode_count: 0 }] });
+  assert.deepEqual(view.buttons.map((button) => button.props['aria-label']), ['밤의 항구, 시즌 3을 완료했어요, 상세 보기', '밤의 항구, 시즌 2를 완료했어요, 상세 보기']);
+});
+
+test('한 해 히트맵은 주 시작 요일에 따라 53주나 54주를 모두 담는다', () => {
+  const heatmap = loadSource('src/features/timeline/ActivityHeatmap.tsx', {}, {
+    react: require('react'),
+    'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: 'Fragment' },
+    '@tanstack/react-query': { useQuery: () => ({}) },
+  });
+
+  assert.equal(heatmap.weeksCovering('2026-01-01', '2026-12-31', 'sunday'), 53);
+  // 2028 starts on a Saturday and is a leap year: January 1 has a week of its own, December 31 another.
+  assert.equal(heatmap.weeksCovering('2028-01-01', '2028-12-31', 'sunday'), 54);
+  assert.equal(heatmap.weeksCovering('2028-01-01', '2028-12-31', 'monday'), 53);
 });

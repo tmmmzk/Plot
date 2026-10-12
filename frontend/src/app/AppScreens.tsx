@@ -21,6 +21,7 @@ const ListsScreen = lazy(() => import("../features/lists/ListsScreen").then((mod
 const DetailScreen = lazy(() => import("../features/detail/DetailScreen").then((module) => ({ default: module.DetailScreen })));
 const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((module) => ({ default: module.SettingsScreen })));
 const StatsScreen = lazy(() => import("../features/stats/StatsScreen").then((module) => ({ default: module.StatsScreen })));
+const ReplayScreen = lazy(() => import("../features/stats/ReplayScreen").then((module) => ({ default: module.ReplayScreen })));
 const NotFoundScreen = lazy(() => import("../features/errors/NotFoundScreen").then((module) => ({ default: module.NotFoundScreen })));
 
 type AppScreensProps = {
@@ -184,7 +185,18 @@ export function AppScreens({
         />
       )}
       {screen.kind === "timeline" && <TimelineScreen onOpenWork={(work, seasonNumber) => navigate(detailScreenForRecord(work, seasonNumber))} preferences={preferences} />}
-      {screen.kind === "stats" && <StatsScreen library={model.library} preferences={preferences} trackingEntries={model.statsEntries} />}
+      {screen.kind === "stats" && (
+        <StatsScreen entriesById={model.entriesById} onOpenReplay={() => navigate({ kind: "replay" })} preferences={preferences} />
+      )}
+      {screen.kind === "replay" && (
+        <ReplayScreen
+          entriesById={model.entriesById}
+          onChangeYear={(year) => navigate({ kind: "replay", year }, true)}
+          onOpenWork={(row) => navigate(detailScreenForItem(row.item))}
+          preferences={preferences}
+          year={screen.year ?? new Date().getFullYear()}
+        />
+      )}
       {screen.kind === "settings" && (
         <SettingsScreen
           activeTab={screen.tab}

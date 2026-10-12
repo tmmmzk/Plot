@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -21,7 +21,7 @@ from apps.providers.types import (
     SearchCacheError,
 )
 
-from .activity import activity_counts_by_day
+from .stats import activity_counts_by_day
 from .models import (
     EpisodeWatch,
     MediaExternalId,
@@ -29,6 +29,7 @@ from .models import (
     MediaStructureSnapshot,
     TrackingEntry,
     TrackingEvent,
+    latest_day_on_earth,
 )
 from .tracking import create_tracking_entry
 from .tracking_schemas import TrackingEntryCreateIn
@@ -252,6 +253,12 @@ class MediaApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.record(response)["progress"]["value"], 10)
 
+        # Progress sent with a larger total is held to that total, not the one it replaces.
+        response = self.patch_entry({"progress": {"total": 20, "value": 15}})
+        self.assertEqual(response.status_code, 200)
+        progress = self.record(response)["progress"]
+        self.assertEqual((progress["value"], progress["total"]), (15, 20))
+
         response = self.patch_entry({"status": "completed", "progress": {"total": 24, "value": 5}})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.record(response)["progress"]["value"], 24)
@@ -261,6 +268,12 @@ class MediaApiTests(TestCase):
         for invalid in ({}, {"date": "2025-01-01", "unknown": True}):
             with self.subTest(date=invalid):
                 self.assertEqual(self.patch_entry({"dates": {"started": invalid}}).status_code, 400)
+
+        # A finish not yet come is refused; today is not, wherever the browser's today is.
+        ahead = (timezone.localdate() + timedelta(days=3)).isoformat()
+        self.assertEqual(self.patch_entry({"dates": {"finished": {"date": ahead}}}).status_code, 400)
+        response = self.patch_entry({"dates": {"started": None, "finished": {"date": latest_day_on_earth().isoformat()}}})
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_the_library_list_can_be_read_for_one_work(self):
         other = MediaItem.objects.create(media_type="movie", title="다른 영화", primary_provider="tmdb", primary_provider_id="9")
@@ -776,7 +789,7 @@ class MediaApiTests(TestCase):
             primary_provider="tmdb",
             primary_provider_id="next-season-tv",
         )
-        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=16)
+        parent = TrackingEntry.objects.create(user=self.user, media=tv, status="completed", progress=8, total=8)
         season_one = TrackingEntry.objects.create(
             user=self.user,
             media=tv,
@@ -845,6 +858,8 @@ class MediaApiTests(TestCase):
         self.assertEqual(len(history.json()), 2)
         self.assertEqual([watch["episode_number"] for watch in history.json()], [1, 1])
 
+        ahead = self.post_json(path, {"episode_number": 2, "watched_at": (timezone.now() + timedelta(hours=1)).isoformat()})
+        self.assertEqual(ahead.status_code, 400)
         finale = self.post_json(
             path,
             {"episode_number": 3, "provider_episode_id": "ep-3", "watched_at": "2026-07-12T22:00:00+09:00"},
@@ -878,6 +893,27 @@ class MediaApiTests(TestCase):
         self.assertEqual(float(season.progress), 2)
         self.assertEqual(season.status, "in_progress")
         self.assertEqual(next(record for record in deleted.json()["trackings"] if record["id"] == season.id)["progress"]["value"], 2)
+
+    def test_dates_read_from_watches_keep_the_records_dates_in_order(self):
+        tv = MediaItem.objects.create(media_type="tv", title="Backdated TV", primary_provider="tmdb", primary_provider_id="backdated-tv")
+        parent = TrackingEntry.objects.create(user=self.user, media=tv)
+        path = f"/api/media/trackings/{parent.id}/seasons/1/episode-watches"
+        # A finale dated before the start the user gave leaves the finish empty, and a first watch after the finish
+        # the user gave leaves the start empty; the watch is saved either way.
+        for given, watched_at, empty in (
+            ({"started_on": date(2026, 9, 10)}, "2026-09-01T20:00:00+09:00", "finished_on"),
+            ({"finished_on": date(2026, 9, 1)}, "2026-09-10T20:00:00+09:00", "started_on"),
+        ):
+            with self.subTest(given=sorted(given)):
+                TrackingEntry.objects.filter(parent_entry=parent).delete()
+                season = TrackingEntry.objects.create(
+                    user=self.user, media=tv, parent_entry=parent, season_number=1, status="in_progress", total=1, **given,
+                )
+                response = self.post_json(path, {"episode_number": 1, "provider_episode_id": "ep-1", "watched_at": watched_at})
+                self.assertEqual(response.status_code, 200, response.content)
+                season.refresh_from_db()
+                self.assertEqual((season.status, getattr(season, empty)), ("completed", None))
+                self.assertEqual(season.episode_watches.count(), 1)
 
     @patch("apps.media.structures.fetch_provider_structure")
     def test_season_progress_records_current_watch_time_and_aggregates_parent_status(self, fetch_structure):
@@ -1682,7 +1718,10 @@ class MediaApiTests(TestCase):
         counts = {day["date"]: day["count"] for day in payload["days"]}
         self.assertEqual(payload["start_date"], (today - timedelta(days=370)).isoformat())
         self.assertEqual(payload["end_date"], today.isoformat())
-        self.assertEqual(len(payload["days"]), 371)
+        # Only the days with activity, earliest first; the heatmap draws the rest as none.
+        self.assertEqual(payload["days"], [
+            {"date": (today - timedelta(days=1)).isoformat(), "count": 1}, {"date": today.isoformat(), "count": 2},
+        ])
         self.assertEqual(counts[today.isoformat()], 2)
         self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
         self.assertEqual(payload["total_count"], 3)
@@ -1712,9 +1751,10 @@ class MediaApiTests(TestCase):
 
     @override_settings(TIME_ZONE="Asia/Seoul")
     def test_timeline_combines_episode_watches_tracking_events_and_completion_fallbacks(self):
-        today = timezone.localdate()
+        # Yesterday evening, which has passed whenever the test runs.
+        day = timezone.localdate() - timedelta(days=1)
         watched_at = timezone.make_aware(
-            datetime.combine(today, datetime.min.time()),
+            datetime.combine(day, datetime.min.time()),
             timezone.get_current_timezone(),
         ) + timedelta(hours=21)
         tv = MediaItem.objects.create(
@@ -1728,7 +1768,7 @@ class MediaApiTests(TestCase):
             user=self.user,
             media=tv,
             status="completed",
-            finished_on=today,
+            finished_on=day,
         )
         season = TrackingEntry.objects.create(
             user=self.user,
@@ -1737,7 +1777,7 @@ class MediaApiTests(TestCase):
             season_number=1,
             season_title="Season One",
             status="completed",
-            finished_on=today,
+            finished_on=day,
             total=2,
             progress=2,
         )
@@ -1791,7 +1831,7 @@ class MediaApiTests(TestCase):
             occurred_at=watched_at - timedelta(hours=1),
         )
         self.entry.status = "completed"
-        self.entry.finished_on = today - timedelta(days=1)
+        self.entry.finished_on = day - timedelta(days=1)
         self.entry.save(update_fields=["status", "finished_on"])
 
         other_tv = TrackingEntry.objects.create(user=self.other_user, media=tv, season_number=2)
@@ -1810,7 +1850,7 @@ class MediaApiTests(TestCase):
         episode = records[0]
         self.assertEqual((episode["item_id"], episode["record"]["id"], episode["record"]["season_number"]), (tv.id, season.id, 1))
         self.assertEqual(episode["record"]["season"]["title"], "Season One")
-        self.assertEqual(episode["occurred_on"], today.isoformat())
+        self.assertEqual(episode["occurred_on"], day.isoformat())
         self.assertEqual(episode["episode"], {"number": 2, "title": "The Second Day"})
         self.assertIsNone(episode["change"])
         anime_progress = records[1]
@@ -1823,9 +1863,9 @@ class MediaApiTests(TestCase):
         self.assertNotIn(parent.id, {record["record"]["id"] for record in records})
 
         activity = self.client.get("/api/media/stats/activity").json()
-        counts = {day["date"]: day["count"] for day in activity["days"]}
-        self.assertEqual(counts[today.isoformat()], 2)
-        self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
+        counts = {row["date"]: row["count"] for row in activity["days"]}
+        self.assertEqual(counts[day.isoformat()], 2)
+        self.assertEqual(counts[(day - timedelta(days=1)).isoformat()], 1)
 
     @override_settings(TIME_ZONE="Asia/Seoul")
     def test_timeline_keeps_completion_date_for_normally_created_tracking(self):

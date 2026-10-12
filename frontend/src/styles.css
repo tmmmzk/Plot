@@ -24,6 +24,8 @@
 @import "./styles/provider-settings.css";
 @import "./styles/setup.css";
 @import "./styles/stats.css";
+@import "./styles/replay.css";
+@import "./styles/dither.css";
 @import "./styles/timeline.css";
 @import "./styles/calendar.css";
 @import "./styles/lists.css";

@@ -1081,6 +1081,490 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StatsActivityDayOut */
+        StatsActivityDayOut: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** StatsActivityOut */
+        StatsActivityOut: {
+            /** Active Days */
+            active_days: number;
+            /** Current Streak */
+            current_streak: number;
+            /** Days */
+            days: components["schemas"]["StatsActivityDayOut"][];
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Max Count */
+            max_count: number;
+            /** Most Active Weekday */
+            most_active_weekday: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Count */
+            total_count: number;
+        };
+        /** StatsProgressOut */
+        StatsProgressOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+        };
+        /** StatsRankedRecordOut */
+        StatsRankedRecordOut: {
+            /** Id */
+            id: number;
+            /** Score */
+            score: number;
+        };
+        /** StatsReplayActivityOut */
+        StatsReplayActivityOut: {
+            /** Active Days */
+            active_days: number;
+            /** Days */
+            days: components["schemas"]["StatsActivityDayOut"][];
+            /** Hours */
+            hours: number[];
+            /** Longest Streak */
+            longest_streak: number;
+            /** Max Count */
+            max_count: number;
+            /** Most Active Weekday */
+            most_active_weekday: number | null;
+            /** Peak Hour */
+            peak_hour: number | null;
+            /** Total Count */
+            total_count: number;
+        };
+        /** StatsReplayBingeOut */
+        StatsReplayBingeOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Episodes */
+            episodes: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsReplayCategoryOut */
+        StatsReplayCategoryOut: {
+            /** Count */
+            count: number;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Previous Count */
+            previous_count: number | null;
+        };
+        /**
+         * StatsReplayCategoryTrendOut
+         * @description What the categories finished say of the year, for the page to word. Beside the year before: `first_changed` (the
+         *     first category is another than last year's, `previous_key`), `started` (a category grew from none), `grew`, then
+         *     `still_mostly` (the same first, 70% or more of the year), `still_first`, else `similar`. Alone: `mostly`, `first`,
+         *     or `spread` (none holds 40%, or two lead alike).
+         */
+        StatsReplayCategoryTrendOut: {
+            /** Key */
+            key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first_changed" | "started" | "grew" | "still_mostly" | "still_first" | "similar" | "mostly" | "first" | "spread";
+            /** Previous Key */
+            previous_key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+        };
+        /** StatsReplayColorOut */
+        StatsReplayColorOut: {
+            /** Color */
+            color: string;
+            /** Weight */
+            weight: number;
+        };
+        /** StatsReplayDatedWorkOut */
+        StatsReplayDatedWorkOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsReplayDayCountOut */
+        StatsReplayDayCountOut: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /**
+         * StatsReplayErasOut
+         * @description When the year's works came out: that year or before it.
+         */
+        StatsReplayErasOut: {
+            /** Anime Seasons */
+            anime_seasons: components["schemas"]["StatsReplaySeasonOut"][];
+            /** Average Age */
+            average_age: number | null;
+            /** New Count */
+            new_count: number;
+            /** Old Count */
+            old_count: number;
+            oldest: components["schemas"]["StatsReplayOldestOut"] | null;
+            quickest_new: components["schemas"]["StatsReplaySpanOut"] | null;
+            /** Release Years */
+            release_years: components["schemas"]["StatsReplayReleaseYearOut"][];
+        };
+        /** StatsReplayGameOut */
+        StatsReplayGameOut: {
+            /** Hours */
+            hours: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /**
+         * StatsReplayHighlightsOut
+         * @description Records of the year worth a card each; a highlight the year has nothing for is none or empty.
+         */
+        StatsReplayHighlightsOut: {
+            binge: components["schemas"]["StatsReplayBingeOut"] | null;
+            busiest_day: components["schemas"]["StatsReplayDayCountOut"] | null;
+            /** Busiest Month */
+            busiest_month: string | null;
+            change_of_heart: components["schemas"]["StatsReplayRescoreOut"] | null;
+            /** Dropped */
+            dropped: number[];
+            first_finished: components["schemas"]["StatsReplayDatedWorkOut"] | null;
+            last_finished: components["schemas"]["StatsReplayDatedWorkOut"] | null;
+            longest: components["schemas"]["StatsReplaySpanOut"] | null;
+            longest_game: components["schemas"]["StatsReplayGameOut"] | null;
+            longest_wait: components["schemas"]["StatsReplayWaitOut"] | null;
+            most_time: components["schemas"]["StatsReplayTimeOut"] | null;
+            quickest: components["schemas"]["StatsReplayQuickestOut"] | null;
+            reunion: components["schemas"]["StatsReplayReunionOut"] | null;
+            /** Rewatched */
+            rewatched: components["schemas"]["StatsReplayRewatchOut"][];
+        };
+        /** StatsReplayKeyCountOut */
+        StatsReplayKeyCountOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
+        /**
+         * StatsReplayLeaderWorksOut
+         * @description The works of the first value of each list, up to three: the user's highest scored first, then the ones the year
+         *     was spent on most. Empty for a list without values.
+         */
+        StatsReplayLeaderWorksOut: {
+            /** Creators */
+            creators: number[];
+            /** Genres */
+            genres: number[];
+            /** Sources */
+            sources: number[];
+            /** Studios */
+            studios: number[];
+        };
+        /** StatsReplayListOut */
+        StatsReplayListOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
+        /** StatsReplayListsOut */
+        StatsReplayListsOut: {
+            /** Count */
+            count: number;
+            /** First */
+            first: components["schemas"]["StatsReplayListOut"][];
+        };
+        /** StatsReplayMonthOut */
+        StatsReplayMonthOut: {
+            /** Activity Count */
+            activity_count: number;
+            /** Episode Count */
+            episode_count: number;
+            /** Media Id */
+            media_id: number | null;
+            /** Month */
+            month: string;
+            /** Work Count */
+            work_count: number;
+        };
+        /** StatsReplayOldestOut */
+        StatsReplayOldestOut: {
+            /** Media Id */
+            media_id: number;
+            /** Release Year */
+            release_year: number;
+        };
+        /**
+         * StatsReplayOut
+         * @description A year looked back on: what happened in it, not the library as it is now (that is the summary).
+         *
+         *     Works are given by media ID; the screen draws them from the library rows it already has.
+         */
+        StatsReplayOut: {
+            activity: components["schemas"]["StatsReplayActivityOut"];
+            /** Average Score */
+            average_score: number | null;
+            /** Completed Count */
+            completed_count: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            eras: components["schemas"]["StatsReplayErasOut"];
+            highlights: components["schemas"]["StatsReplayHighlightsOut"];
+            lists: components["schemas"]["StatsReplayListsOut"];
+            /** Months */
+            months: components["schemas"]["StatsReplayMonthOut"][];
+            /** Palette */
+            palette: components["schemas"]["StatsReplayColorOut"][];
+            previous: components["schemas"]["StatsReplayTotalsOut"] | null;
+            /** Progress */
+            progress: components["schemas"]["StatsProgressOut"][];
+            /** Recorded Minutes */
+            recorded_minutes: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Still Going */
+            still_going: number[];
+            taste: components["schemas"]["StatsReplayTasteOut"];
+            /** Top Works */
+            top_works: components["schemas"]["StatsReplayWorkOut"][];
+            versus: components["schemas"]["StatsReplayVersusOut"];
+            /** Year */
+            year: number;
+            /** Years */
+            years: number[];
+        };
+        /** StatsReplayQuickestOut */
+        StatsReplayQuickestOut: {
+            /** Amount */
+            amount: number;
+            /** Days */
+            days: number;
+            /** Media Id */
+            media_id: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+        };
+        /** StatsReplayReleaseYearOut */
+        StatsReplayReleaseYearOut: {
+            /** Count */
+            count: number;
+            /** Year */
+            year: number;
+        };
+        /** StatsReplayRescoreOut */
+        StatsReplayRescoreOut: {
+            /** After */
+            after: number;
+            /** Before */
+            before: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsReplayReunionOut */
+        StatsReplayReunionOut: {
+            /** First Year */
+            first_year: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsReplayRewatchOut */
+        StatsReplayRewatchOut: {
+            /** First Year */
+            first_year: number | null;
+            /** Media Id */
+            media_id: number;
+            /** Playthrough */
+            playthrough: number;
+        };
+        /** StatsReplayScoreCountOut */
+        StatsReplayScoreCountOut: {
+            /** Count */
+            count: number;
+            /** Score Point */
+            score_point: number;
+        };
+        /** StatsReplayScoreGapOut */
+        StatsReplayScoreGapOut: {
+            /** Media Id */
+            media_id: number;
+            /** Provider Score */
+            provider_score: number;
+            /** Score */
+            score: number;
+        };
+        /** StatsReplaySeasonOut */
+        StatsReplaySeasonOut: {
+            /** Count */
+            count: number;
+            /** Season */
+            season: string;
+        };
+        /** StatsReplaySpanOut */
+        StatsReplaySpanOut: {
+            /** Days */
+            days: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /**
+         * StatsReplayTasteOut
+         * @description What the year's works share most, five of each at most, as stored for each work; names are kept as the
+         *     providers give them.
+         *
+         *     A game's platforms are where it came out, not where it was played, so they are not counted.
+         */
+        StatsReplayTasteOut: {
+            /** Categories */
+            categories: components["schemas"]["StatsReplayCategoryOut"][];
+            category_trend: components["schemas"]["StatsReplayCategoryTrendOut"] | null;
+            /** Creators */
+            creators: components["schemas"]["StatsReplayKeyCountOut"][];
+            /** Genres */
+            genres: components["schemas"]["StatsReplayKeyCountOut"][];
+            leader_works: components["schemas"]["StatsReplayLeaderWorksOut"];
+            /** New Creators */
+            new_creators: string[];
+            /** New Genres */
+            new_genres: string[];
+            /** New Studios */
+            new_studios: string[];
+            /** Sources */
+            sources: components["schemas"]["StatsReplayKeyCountOut"][];
+            /** Studios */
+            studios: components["schemas"]["StatsReplayKeyCountOut"][];
+        };
+        /** StatsReplayTimeOut */
+        StatsReplayTimeOut: {
+            /** Amount */
+            amount: number;
+            /** Media Id */
+            media_id: number;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "item" | "episode" | "chapter" | "issue" | "hour" | "page" | "play";
+        };
+        /** StatsReplayTotalsOut */
+        StatsReplayTotalsOut: {
+            /** Active Days */
+            active_days: number;
+            /** Completed Count */
+            completed_count: number;
+            /** Recorded Minutes */
+            recorded_minutes: number;
+        };
+        /**
+         * StatsReplayVersusOut
+         * @description The user's scores of the works finished in the year against their providers' averages.
+         */
+        StatsReplayVersusOut: {
+            /** Average Gap */
+            average_gap: number | null;
+            /** Gaps */
+            gaps: components["schemas"]["StatsReplayScoreGapOut"][];
+            /** Perfect */
+            perfect: number[];
+            /** Score Counts */
+            score_counts: components["schemas"]["StatsReplayScoreCountOut"][];
+        };
+        /** StatsReplayWaitOut */
+        StatsReplayWaitOut: {
+            /** Days */
+            days: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsReplayWorkOut */
+        StatsReplayWorkOut: {
+            /** Activity Count */
+            activity_count: number;
+            /** Media Id */
+            media_id: number;
+        };
+        /** StatsScoreCountOut */
+        StatsScoreCountOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Count */
+            count: number;
+            /** Score Point */
+            score_point: number;
+        };
+        /** StatsStatusCountOut */
+        StatsStatusCountOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
+            /** Count */
+            count: number;
+            /** Status */
+            status: string;
+        };
+        /** StatsSummaryOut */
+        StatsSummaryOut: {
+            /** Average Score */
+            average_score: number | null;
+            /** Completed Count */
+            completed_count: number;
+            /** Recorded Minutes */
+            recorded_minutes: number;
+            /** Score Distribution */
+            score_distribution: components["schemas"]["StatsScoreCountOut"][];
+            /** Score Ranking */
+            score_ranking: components["schemas"]["StatsRankedRecordOut"][];
+            /** Status Counts */
+            status_counts: components["schemas"]["StatsStatusCountOut"][];
+            /** Work Count */
+            work_count: number;
+        };
         /**
          * StructureGroupOut
          * @description A TV season.
@@ -1181,10 +1665,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TimelineMonthOut */
+        TimelineMonthOut: {
+            /** Activity Count */
+            activity_count: number;
+            /** Episode Count */
+            episode_count: number;
+            /** Month */
+            month: string;
+            /** Work Count */
+            work_count: number;
+        };
         /** TimelineOut */
         TimelineOut: {
             /** Items */
             items: components["schemas"]["TimelineItemOut"][];
+            /** Months */
+            months: components["schemas"]["TimelineMonthOut"][];
             /** Records */
             records: components["schemas"]["TimelineRecordOut"][];
         };

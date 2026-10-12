@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
+import { withParticle } from "../../lib/korean";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
-import type { Timeline, TimelineItem, TimelineRecord } from "../../types/activity";
+import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
@@ -46,7 +47,7 @@ export function TimelineScreen({
     queryFn: ({ signal }) => getTimeline(signal)
   });
   const months = useMemo(
-    () => buildMonths(timelineActivities(timelineQuery.data), preferences),
+    () => buildMonths(timelineActivities(timelineQuery.data), timelineQuery.data?.months ?? [], preferences),
     [preferences, timelineQuery.data]
   );
 
@@ -142,7 +143,7 @@ function timelineActionText(records: TimelineActivity[]) {
   const first = records[0];
   if (first.kind === "episode") return episodeActionText(records);
   if (first.kind === "completed") {
-    return first.record.season_number === null ? "작품을 완료했어요" : `시즌 ${first.record.season_number}을 완료했어요`;
+    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(`시즌 ${first.record.season_number}`, "을")} 완료했어요`;
   }
   return activityEventText(first, first.item);
 }
@@ -183,7 +184,8 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
   );
 }
 
-function buildMonths(records: TimelineActivity[], preferences: UserPreferences): TimelineMonth[] {
+function buildMonths(records: TimelineActivity[], counts: TimelineMonthSummary[], preferences: UserPreferences): TimelineMonth[] {
+  const countsByMonth = new Map(counts.map((month) => [month.month, month]));
   const sorted = [...records].sort((left, right) => (
     right.occurred_on.localeCompare(left.occurred_on)
     || (right.occurred_at ?? "").localeCompare(left.occurred_at ?? "")
@@ -207,7 +209,7 @@ function buildMonths(records: TimelineActivity[], preferences: UserPreferences):
     return {
       key,
       label: formatMonth(key, preferences.locale),
-      summary: formatMonthSummary(groupedRecords, preferences.locale),
+      summary: formatMonthSummary(countsByMonth.get(key), preferences.locale),
       days: [...dayRecords.entries()].map(([dayKey, recordsForDay]) => ({
         key: dayKey,
         label: formatDay(dayKey, preferences.date_format),
@@ -228,14 +230,12 @@ function groupDayRecords(records: TimelineActivity[]) {
   return [...groups.entries()].map(([key, groupedRecords]) => ({ key, records: groupedRecords }));
 }
 
-function formatMonthSummary(records: TimelineActivity[], locale: UserPreferences["locale"]) {
-  const actionCount = new Set(records.map((record) => record.activity_key)).size;
-  const episodeCount = records.filter((record) => record.kind === "episode").length;
-  const workCount = new Set(records.map((record) => record.item_id)).size;
+function formatMonthSummary(counts: TimelineMonthSummary | undefined, locale: UserPreferences["locale"]) {
+  if (!counts) return "";
   return [
-    `활동 ${actionCount.toLocaleString(locale)}건`,
-    `작품 ${workCount.toLocaleString(locale)}개`,
-    episodeCount ? `에피소드 ${episodeCount.toLocaleString(locale)}편` : null
+    `활동 ${counts.activity_count.toLocaleString(locale)}건`,
+    `작품 ${counts.work_count.toLocaleString(locale)}개`,
+    counts.episode_count ? `에피소드 ${counts.episode_count.toLocaleString(locale)}편` : null
   ].filter(Boolean).join(" · ");
 }
 

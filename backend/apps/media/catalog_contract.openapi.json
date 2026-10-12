@@ -3732,6 +3732,1476 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "StatsActivityDayOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "StatsActivityDayOut",
+        "type": "object"
+      },
+      "StatsActivityOut": {
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "current_streak": {
+            "title": "Current Streak",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/StatsActivityDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "max_count": {
+            "title": "Max Count",
+            "type": "integer"
+          },
+          "most_active_weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Active Weekday"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "total_count",
+          "active_days",
+          "max_count",
+          "current_streak",
+          "most_active_weekday",
+          "days"
+        ],
+        "title": "StatsActivityOut",
+        "type": "object"
+      },
+      "StatsProgressOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "amount"
+        ],
+        "title": "StatsProgressOut",
+        "type": "object"
+      },
+      "StatsRankedRecordOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "score"
+        ],
+        "title": "StatsRankedRecordOut",
+        "type": "object"
+      },
+      "StatsReplayActivityOut": {
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/StatsActivityDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hours": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "longest_streak": {
+            "title": "Longest Streak",
+            "type": "integer"
+          },
+          "max_count": {
+            "title": "Max Count",
+            "type": "integer"
+          },
+          "most_active_weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Active Weekday"
+          },
+          "peak_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_count",
+          "active_days",
+          "max_count",
+          "longest_streak",
+          "most_active_weekday",
+          "days",
+          "hours",
+          "peak_hour"
+        ],
+        "title": "StatsReplayActivityOut",
+        "type": "object"
+      },
+      "StatsReplayBingeOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "episodes": {
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "date",
+          "episodes"
+        ],
+        "title": "StatsReplayBingeOut",
+        "type": "object"
+      },
+      "StatsReplayCategoryOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "previous_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Count"
+          }
+        },
+        "required": [
+          "key",
+          "count",
+          "previous_count"
+        ],
+        "title": "StatsReplayCategoryOut",
+        "type": "object"
+      },
+      "StatsReplayCategoryTrendOut": {
+        "description": "What the categories finished say of the year, for the page to word. Beside the year before: `first_changed` (the\nfirst category is another than last year's, `previous_key`), `started` (a category grew from none), `grew`, then\n`still_mostly` (the same first, 70% or more of the year), `still_first`, else `similar`. Alone: `mostly`, `first`,\nor `spread` (none holds 40%, or two lead alike).",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "kind": {
+            "enum": [
+              "first_changed",
+              "started",
+              "grew",
+              "still_mostly",
+              "still_first",
+              "similar",
+              "mostly",
+              "first",
+              "spread"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "previous_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Key"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "previous_key"
+        ],
+        "title": "StatsReplayCategoryTrendOut",
+        "type": "object"
+      },
+      "StatsReplayColorOut": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "color",
+          "weight"
+        ],
+        "title": "StatsReplayColorOut",
+        "type": "object"
+      },
+      "StatsReplayDatedWorkOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "date"
+        ],
+        "title": "StatsReplayDatedWorkOut",
+        "type": "object"
+      },
+      "StatsReplayDayCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "StatsReplayDayCountOut",
+        "type": "object"
+      },
+      "StatsReplayErasOut": {
+        "description": "When the year's works came out: that year or before it.",
+        "properties": {
+          "anime_seasons": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplaySeasonOut"
+            },
+            "title": "Anime Seasons",
+            "type": "array"
+          },
+          "average_age": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Age"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "old_count": {
+            "title": "Old Count",
+            "type": "integer"
+          },
+          "oldest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayOldestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quickest_new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplaySpanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_years": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayReleaseYearOut"
+            },
+            "title": "Release Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "new_count",
+          "old_count",
+          "average_age",
+          "oldest",
+          "release_years",
+          "quickest_new",
+          "anime_seasons"
+        ],
+        "title": "StatsReplayErasOut",
+        "type": "object"
+      },
+      "StatsReplayGameOut": {
+        "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "hours"
+        ],
+        "title": "StatsReplayGameOut",
+        "type": "object"
+      },
+      "StatsReplayHighlightsOut": {
+        "description": "Records of the year worth a card each; a highlight the year has nothing for is none or empty.",
+        "properties": {
+          "binge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayBingeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "busiest_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayDayCountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "busiest_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busiest Month"
+          },
+          "change_of_heart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayRescoreOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dropped": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "first_finished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayDatedWorkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_finished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayDatedWorkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplaySpanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayGameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayWaitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayTimeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quickest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayQuickestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reunion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayReunionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rewatched": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayRewatchOut"
+            },
+            "title": "Rewatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_finished",
+          "last_finished",
+          "quickest",
+          "longest",
+          "longest_wait",
+          "rewatched",
+          "reunion",
+          "dropped",
+          "change_of_heart",
+          "busiest_day",
+          "busiest_month",
+          "longest_game",
+          "binge",
+          "most_time"
+        ],
+        "title": "StatsReplayHighlightsOut",
+        "type": "object"
+      },
+      "StatsReplayKeyCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "StatsReplayKeyCountOut",
+        "type": "object"
+      },
+      "StatsReplayLeaderWorksOut": {
+        "description": "The works of the first value of each list, up to three: the user's highest scored first, then the ones the year\nwas spent on most. Empty for a list without values.",
+        "properties": {
+          "creators": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "genres": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "studios": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Studios",
+            "type": "array"
+          }
+        },
+        "required": [
+          "genres",
+          "studios",
+          "creators",
+          "sources"
+        ],
+        "title": "StatsReplayLeaderWorksOut",
+        "type": "object"
+      },
+      "StatsReplayListOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "StatsReplayListOut",
+        "type": "object"
+      },
+      "StatsReplayListsOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayListOut"
+            },
+            "title": "First",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "first"
+        ],
+        "title": "StatsReplayListsOut",
+        "type": "object"
+      },
+      "StatsReplayMonthOut": {
+        "properties": {
+          "activity_count": {
+            "title": "Activity Count",
+            "type": "integer"
+          },
+          "episode_count": {
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "work_count": {
+            "title": "Work Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "activity_count",
+          "work_count",
+          "episode_count",
+          "media_id"
+        ],
+        "title": "StatsReplayMonthOut",
+        "type": "object"
+      },
+      "StatsReplayOldestOut": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "release_year": {
+            "title": "Release Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "release_year"
+        ],
+        "title": "StatsReplayOldestOut",
+        "type": "object"
+      },
+      "StatsReplayOut": {
+        "description": "A year looked back on: what happened in it, not the library as it is now (that is the summary).\n\nWorks are given by media ID; the screen draws them from the library rows it already has.",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/StatsReplayActivityOut"
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "eras": {
+            "$ref": "#/components/schemas/StatsReplayErasOut"
+          },
+          "highlights": {
+            "$ref": "#/components/schemas/StatsReplayHighlightsOut"
+          },
+          "lists": {
+            "$ref": "#/components/schemas/StatsReplayListsOut"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "palette": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayColorOut"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayTotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "items": {
+              "$ref": "#/components/schemas/StatsProgressOut"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "recorded_minutes": {
+            "title": "Recorded Minutes",
+            "type": "number"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "still_going": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Still Going",
+            "type": "array"
+          },
+          "taste": {
+            "$ref": "#/components/schemas/StatsReplayTasteOut"
+          },
+          "top_works": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayWorkOut"
+            },
+            "title": "Top Works",
+            "type": "array"
+          },
+          "versus": {
+            "$ref": "#/components/schemas/StatsReplayVersusOut"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "year",
+          "years",
+          "start_date",
+          "end_date",
+          "completed_count",
+          "progress",
+          "recorded_minutes",
+          "average_score",
+          "previous",
+          "top_works",
+          "months",
+          "palette",
+          "highlights",
+          "versus",
+          "eras",
+          "taste",
+          "still_going",
+          "lists",
+          "activity"
+        ],
+        "title": "StatsReplayOut",
+        "type": "object"
+      },
+      "StatsReplayQuickestOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "days",
+          "amount",
+          "unit"
+        ],
+        "title": "StatsReplayQuickestOut",
+        "type": "object"
+      },
+      "StatsReplayReleaseYearOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "count"
+        ],
+        "title": "StatsReplayReleaseYearOut",
+        "type": "object"
+      },
+      "StatsReplayRescoreOut": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "before",
+          "after"
+        ],
+        "title": "StatsReplayRescoreOut",
+        "type": "object"
+      },
+      "StatsReplayReunionOut": {
+        "properties": {
+          "first_year": {
+            "title": "First Year",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "first_year"
+        ],
+        "title": "StatsReplayReunionOut",
+        "type": "object"
+      },
+      "StatsReplayRewatchOut": {
+        "properties": {
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "playthrough": {
+            "title": "Playthrough",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "playthrough",
+          "first_year"
+        ],
+        "title": "StatsReplayRewatchOut",
+        "type": "object"
+      },
+      "StatsReplayScoreCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "score_point": {
+            "title": "Score Point",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score_point",
+          "count"
+        ],
+        "title": "StatsReplayScoreCountOut",
+        "type": "object"
+      },
+      "StatsReplayScoreGapOut": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "provider_score": {
+            "title": "Provider Score",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "media_id",
+          "score",
+          "provider_score"
+        ],
+        "title": "StatsReplayScoreGapOut",
+        "type": "object"
+      },
+      "StatsReplaySeasonOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season",
+          "count"
+        ],
+        "title": "StatsReplaySeasonOut",
+        "type": "object"
+      },
+      "StatsReplaySpanOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "days"
+        ],
+        "title": "StatsReplaySpanOut",
+        "type": "object"
+      },
+      "StatsReplayTasteOut": {
+        "description": "What the year's works share most, five of each at most, as stored for each work; names are kept as the\nproviders give them.\n\nA game's platforms are where it came out, not where it was played, so they are not counted.",
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayCategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "category_trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayCategoryTrendOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayKeyCountOut"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayKeyCountOut"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "leader_works": {
+            "$ref": "#/components/schemas/StatsReplayLeaderWorksOut"
+          },
+          "new_creators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Creators",
+            "type": "array"
+          },
+          "new_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Genres",
+            "type": "array"
+          },
+          "new_studios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Studios",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayKeyCountOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "studios": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayKeyCountOut"
+            },
+            "title": "Studios",
+            "type": "array"
+          }
+        },
+        "required": [
+          "genres",
+          "studios",
+          "creators",
+          "new_genres",
+          "new_studios",
+          "new_creators",
+          "sources",
+          "leader_works",
+          "categories",
+          "category_trend"
+        ],
+        "title": "StatsReplayTasteOut",
+        "type": "object"
+      },
+      "StatsReplayTimeOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "item",
+              "episode",
+              "chapter",
+              "issue",
+              "hour",
+              "page",
+              "play"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "amount",
+          "unit",
+          "minutes"
+        ],
+        "title": "StatsReplayTimeOut",
+        "type": "object"
+      },
+      "StatsReplayTotalsOut": {
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "recorded_minutes": {
+            "title": "Recorded Minutes",
+            "type": "number"
+          }
+        },
+        "required": [
+          "completed_count",
+          "recorded_minutes",
+          "active_days"
+        ],
+        "title": "StatsReplayTotalsOut",
+        "type": "object"
+      },
+      "StatsReplayVersusOut": {
+        "description": "The user's scores of the works finished in the year against their providers' averages.",
+        "properties": {
+          "average_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Gap"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayScoreGapOut"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "perfect": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Perfect",
+            "type": "array"
+          },
+          "score_counts": {
+            "items": {
+              "$ref": "#/components/schemas/StatsReplayScoreCountOut"
+            },
+            "title": "Score Counts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "average_gap",
+          "gaps",
+          "score_counts",
+          "perfect"
+        ],
+        "title": "StatsReplayVersusOut",
+        "type": "object"
+      },
+      "StatsReplayWaitOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "days"
+        ],
+        "title": "StatsReplayWaitOut",
+        "type": "object"
+      },
+      "StatsReplayWorkOut": {
+        "properties": {
+          "activity_count": {
+            "title": "Activity Count",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "activity_count"
+        ],
+        "title": "StatsReplayWorkOut",
+        "type": "object"
+      },
+      "StatsScoreCountOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "score_point": {
+            "title": "Score Point",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "score_point",
+          "count"
+        ],
+        "title": "StatsScoreCountOut",
+        "type": "object"
+      },
+      "StatsStatusCountOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "status",
+          "count"
+        ],
+        "title": "StatsStatusCountOut",
+        "type": "object"
+      },
+      "StatsSummaryOut": {
+        "properties": {
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "recorded_minutes": {
+            "title": "Recorded Minutes",
+            "type": "number"
+          },
+          "score_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/StatsScoreCountOut"
+            },
+            "title": "Score Distribution",
+            "type": "array"
+          },
+          "score_ranking": {
+            "items": {
+              "$ref": "#/components/schemas/StatsRankedRecordOut"
+            },
+            "title": "Score Ranking",
+            "type": "array"
+          },
+          "status_counts": {
+            "items": {
+              "$ref": "#/components/schemas/StatsStatusCountOut"
+            },
+            "title": "Status Counts",
+            "type": "array"
+          },
+          "work_count": {
+            "title": "Work Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work_count",
+          "completed_count",
+          "average_score",
+          "recorded_minutes",
+          "status_counts",
+          "score_distribution",
+          "score_ranking"
+        ],
+        "title": "StatsSummaryOut",
+        "type": "object"
+      },
       "StructureGroupOut": {
         "description": "A TV season.",
         "properties": {
@@ -4101,6 +5571,34 @@
         "title": "TimelineItemOut",
         "type": "object"
       },
+      "TimelineMonthOut": {
+        "properties": {
+          "activity_count": {
+            "title": "Activity Count",
+            "type": "integer"
+          },
+          "episode_count": {
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "work_count": {
+            "title": "Work Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "activity_count",
+          "work_count",
+          "episode_count"
+        ],
+        "title": "TimelineMonthOut",
+        "type": "object"
+      },
       "TimelineOut": {
         "properties": {
           "items": {
@@ -4108,6 +5606,13 @@
               "$ref": "#/components/schemas/TimelineItemOut"
             },
             "title": "Items",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineMonthOut"
+            },
+            "title": "Months",
             "type": "array"
           },
           "records": {
@@ -4120,7 +5625,8 @@
         },
         "required": [
           "items",
-          "records"
+          "records",
+          "months"
         ],
         "title": "TimelineOut",
         "type": "object"

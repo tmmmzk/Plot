@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 
 import { getStatsActivity } from "../../api/activity";
 import type { StatsActivity } from "../../types/activity";
@@ -23,11 +23,7 @@ type ActivityCell = {
 };
 
 export default function ActivityHeatmap({ preferences }: { preferences: UserPreferences }) {
-  const activityQuery = useQuery({ queryKey: queryKeys.statsActivity, queryFn: getStatsActivity });
-  const weeks = useMemo(
-    () => activityQuery.data ? buildWeeks(activityQuery.data, preferences.week_starts_on) : [],
-    [activityQuery.data, preferences.week_starts_on]
-  );
+  const activityQuery = useQuery({ queryKey: queryKeys.stats.activity, queryFn: getStatsActivity });
 
   return (
     <section aria-label="활동 기록" className="timelineActivitySection">
@@ -46,9 +42,9 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
         {activityQuery.data && (
           <ActivityGraph
             activity={activityQuery.data}
+            label={`최근 1년 동안 활동 ${activityQuery.data.total_count}건을 표시한 그래프`}
             locale={preferences.locale}
             weekStartsOn={preferences.week_starts_on}
-            weeks={weeks}
           />
         )}
       </div>
@@ -57,18 +53,16 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
 }
 
 function ActivitySummary({ activity, preferences }: { activity: StatsActivity; preferences: UserPreferences }) {
-  const currentStreak = calculateCurrentStreak(activity);
-  const activeWeekday = mostActiveWeekday(activity);
   return (
     <dl aria-label="활동 요약" className="timelineActivityMetrics">
       <ActivityMetric
         label="연속 기록"
         unit="일"
-        value={currentStreak.toLocaleString(preferences.locale)}
+        value={activity.current_streak.toLocaleString(preferences.locale)}
       />
       <ActivityMetric
         label="활동적인 요일"
-        value={activeWeekday === null ? "-" : formatWeekdayName(activeWeekday, preferences.locale)}
+        value={activity.most_active_weekday === null ? "-" : formatWeekdayName(activity.most_active_weekday, preferences.locale)}
       />
       <ActivityMetric
         label="최근 1년 활동"
@@ -88,17 +82,30 @@ function ActivityMetric({ label, unit, value }: { label: string; unit?: string; 
   );
 }
 
-function ActivityGraph({
+/** The days a graph shows, and how much happened on each. */
+type ActivityDays = Pick<StatsActivity, "days" | "end_date" | "max_count" | "start_date" | "total_count">;
+
+/**
+ * A heatmap of the weeks up to `end_date`; days outside the range are dimmed. It shows the last 53 weeks, or with
+ * `wholeRange` every week from `start_date`, as a year looked back on may span 54.
+ */
+export function ActivityGraph({
   activity,
+  label,
   locale,
   weekStartsOn,
-  weeks
+  wholeRange = false
 }: {
-  activity: StatsActivity;
+  activity: ActivityDays;
+  label: string;
   locale: UserPreferences["locale"];
   weekStartsOn: UserPreferences["week_starts_on"];
-  weeks: ActivityCell[][];
+  wholeRange?: boolean;
 }) {
+  const weeks = useMemo(
+    () => buildWeeks(activity, weekStartsOn, wholeRange ? weeksCovering(activity.start_date, activity.end_date, weekStartsOn) : VISIBLE_WEEKS),
+    [activity, weekStartsOn, wholeRange]
+  );
   const scrollerRef = useRef<HTMLDivElement>(null);
   const monthLabels = buildMonthLabels(weeks, locale);
   const weekdayLabels = buildWeekdayLabels(weekStartsOn, locale);
@@ -117,9 +124,10 @@ function ActivityGraph({
     <>
       <div className="timelineActivityScroller" ref={scrollerRef}>
         <div
-          aria-label={`최근 1년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
+          aria-label={label}
           className="timelineActivityGraph"
           role="img"
+          style={{ "--activity-weeks": weeks.length } as CSSProperties}
         >
           <div aria-hidden="true" className="timelineActivityMonths">
             {monthLabels.map((label, index) => <span key={index}>{label}</span>)}
@@ -158,11 +166,18 @@ function ActivityGraph({
   );
 }
 
-function buildWeeks(activity: StatsActivity, weekStartsOn: UserPreferences["week_starts_on"]): ActivityCell[][] {
+/** How many weeks run from the one holding `startDate` to the one holding `endDate`, both included. */
+export function weeksCovering(startDate: string, endDate: string, weekStartsOn: UserPreferences["week_starts_on"]) {
+  const weekStartDay = weekStartDays[weekStartsOn];
+  const span = startOfWeek(parseDate(endDate), weekStartDay).getTime() - startOfWeek(parseDate(startDate), weekStartDay).getTime();
+  return Math.round(span / (7 * DAY_MILLISECONDS)) + 1;
+}
+
+function buildWeeks(activity: ActivityDays, weekStartsOn: UserPreferences["week_starts_on"], weekCount: number): ActivityCell[][] {
   const counts = new Map(activity.days.map((day) => [day.date, day.count]));
   const endDate = parseDate(activity.end_date);
-  const firstWeekStart = addDays(startOfWeek(endDate, weekStartDays[weekStartsOn]), -(VISIBLE_WEEKS - 1) * 7);
-  return Array.from({ length: VISIBLE_WEEKS }, (_, weekIndex) => (
+  const firstWeekStart = addDays(startOfWeek(endDate, weekStartDays[weekStartsOn]), -(weekCount - 1) * 7);
+  return Array.from({ length: weekCount }, (_, weekIndex) => (
     Array.from({ length: 7 }, (_, dayIndex) => {
       const date = addDays(firstWeekStart, weekIndex * 7 + dayIndex);
       const dateKey = dateToKey(date);
@@ -201,43 +216,10 @@ function activityLevel(count: number, maxCount: number) {
   return Math.min(4, Math.max(1, Math.ceil((count / maxCount) * 4)));
 }
 
-function calculateCurrentStreak(activity: StatsActivity) {
-  const days = [...activity.days].sort((left, right) => left.date.localeCompare(right.date));
-  let cursor = days.length - 1;
-  if (days[cursor]?.date === activity.end_date && days[cursor]?.count === 0) cursor -= 1;
-  let current = 0;
-  while (cursor >= 0 && days[cursor].count > 0) {
-    current += 1;
-    cursor -= 1;
-  }
-  return current;
-}
-
-function mostActiveWeekday(activity: StatsActivity) {
-  const counts = Array.from({ length: 7 }, () => 0);
-  const latestDates = Array.from({ length: 7 }, () => "");
-  activity.days.forEach((day) => {
-    const weekday = parseDate(day.date).getUTCDay();
-    counts[weekday] += day.count;
-    if (day.count > 0) latestDates[weekday] = day.date;
-  });
-  let bestWeekday: number | null = null;
-  counts.forEach((count, weekday) => {
-    if (count < 1) return;
-    if (
-      bestWeekday === null
-      || count > counts[bestWeekday]
-      || (count === counts[bestWeekday] && latestDates[weekday] > latestDates[bestWeekday])
-    ) {
-      bestWeekday = weekday;
-    }
-  });
-  return bestWeekday;
-}
-
-function formatWeekdayName(weekday: number, locale: UserPreferences["locale"]) {
+// An ISO weekday, 1 Monday to 7 Sunday; 2024-01-08 was a Monday.
+export function formatWeekdayName(isoWeekday: number, locale: UserPreferences["locale"]) {
   return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
-    .format(new Date(Date.UTC(2024, 0, 7 + weekday)));
+    .format(new Date(Date.UTC(2024, 0, 7 + isoWeekday)));
 }
 
 function parseDate(value: string) {

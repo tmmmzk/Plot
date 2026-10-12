@@ -25,6 +25,26 @@ def export_data(request):
     return response
 
 
+def _refuse_constant(name: str):
+    raise ValueError(f"{name} is not standard JSON")
+
+
+def _has_nul(value) -> bool:
+    """Whether any key or text holds a NUL character, which PostgreSQL cannot store."""
+    pending = [value]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            if "\x00" in value:
+                return True
+        elif isinstance(value, dict):
+            pending.extend(value.keys())
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    return False
+
+
 @router.post("/auth/data/import", response=DataImportOut, auth=django_auth, operation_id="apps_core_api_import_data")
 def import_data(request, file: File[UploadedFile]):
     require_csrf(request)
@@ -37,9 +57,13 @@ def import_data(request, file: File[UploadedFile]):
     if len(content) > DATA_IMPORT_MAX_BYTES:
         raise HttpError(400, "백업 파일은 25MB 이하여야 합니다")
     try:
-        payload = json.loads(content.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        # Standard JSON only: NaN and Infinity cannot be stored. An integer too long to read or nesting too deep
+        # to follow is refused too.
+        payload = json.loads(content.decode("utf-8"), parse_constant=_refuse_constant)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다") from exc
+    if _has_nul(payload):
+        raise HttpError(400, "올바른 JSON 백업 파일이 아닙니다")
     return import_user_data(
         request.user,
         payload,

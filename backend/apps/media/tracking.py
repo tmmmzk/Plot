@@ -39,6 +39,7 @@ from .tracking_state import (
     normalize_total,
     validate_date_range,
     validate_status,
+    validate_watched_at,
 )
 from .tv_tracking import episode_progress_status, released_season_groups, season_groups
 
@@ -378,6 +379,7 @@ def normalize_watched_at(value: datetime | None) -> datetime:
     watched_at = value or timezone.now()
     if timezone.is_naive(watched_at):
         watched_at = timezone.make_aware(watched_at, timezone.get_current_timezone())
+    validate_watched_at(watched_at)
     return watched_at
 
 
@@ -432,23 +434,29 @@ def sync_entry_from_episode_watches(entry: TrackingEntry, *, source: str, resume
 
     preferences = get_user_preferences(entry.user)
     dated_watches = entry.episode_watches.filter(watched_at__isnull=False)
+    # A date read from the watches fills an empty one only while it keeps the dates in order; a date the user
+    # gave stays, and a watch dated across it is still saved.
     watched_at = dated_watches.order_by("watched_at").values_list("watched_at", flat=True).first()
+    started_on = watched_at and timezone.localtime(watched_at).date()
     if (
-        watched_at
+        started_on
         and preferences.set_started_on_progress
         and entry.started_on is None
         and not entry.started_on_unknown
+        and (entry.finished_on is None or started_on <= entry.finished_on)
     ):
-        entry.started_on = timezone.localtime(watched_at).date()
+        entry.started_on = started_on
     latest_watched_at = dated_watches.order_by("-watched_at").values_list("watched_at", flat=True).first()
+    finished_on = latest_watched_at and timezone.localtime(latest_watched_at).date()
     if (
         entry.status == TrackingEntry.Status.COMPLETED
-        and latest_watched_at
+        and finished_on
         and preferences.set_finished_on_complete
         and entry.finished_on is None
         and not entry.finished_on_unknown
+        and (entry.started_on is None or entry.started_on <= finished_on)
     ):
-        entry.finished_on = timezone.localtime(latest_watched_at).date()
+        entry.finished_on = finished_on
     entry.save()
     record_change_events(entry, before, source=source)
     fill_completed_episode_watches(entry)
@@ -854,7 +862,7 @@ def _update_library_item(
         attached_season = (
             TrackingEntry.objects.select_for_update()
             .select_related("media")
-            .filter(parent_entry=requested_entry, season_number__isnull=False)
+            .filter(parent_entry=requested_entry)
             .first()
         )
         if attached_season is not None:
@@ -867,10 +875,11 @@ def _update_library_item(
     previous_status = entry.status
     if "status" in payload_data:
         entry.status = validate_status(payload_data["status"])
-    if "progress" in payload_data:
-        entry.progress = normalize_progress(payload_data["progress"], entry.total)
+    # The total first: progress sent with it is held to the new total, not the one it replaces.
     if "total" in payload_data:
         entry.total = normalize_total(payload_data["total"])
+    if "progress" in payload_data:
+        entry.progress = normalize_progress(payload_data["progress"], entry.total)
     if "score" in payload_data:
         entry.score = normalize_score(payload_data["score"])
     if "started_on" in payload_data:

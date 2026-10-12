@@ -1,4 +1,5 @@
 import { formatDate } from "../../lib/format";
+import { withParticle } from "../../lib/korean";
 import { getProgressUnit } from "../../lib/librarySelectors";
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { TrackingEvent } from "../../types/library";
@@ -23,14 +24,14 @@ export function activityEventText(event: ActivityEvent, item: ActivityItem) {
     if (item.media_type === "manga" || item.media_type === "comic") return `${unit} ${to}까지 읽었어요`;
     if (item.media_type === "book") return `${to}페이지까지 읽었어요`;
     if (item.media_type === "game") return `플레이 시간을 ${to}시간으로 변경했어요`;
-    return `진행량을 ${to}${unit}로 변경했어요`;
+    return `진행량을 ${withParticle(`${to}${unit}`, "으로")} 변경했어요`;
   }
   if (event.kind === "status_changed") return `상태를 ${getStatusLabel(String(to))} 상태로 변경했어요`;
-  if (event.kind === "total_changed") return to === null ? "전체 진행량을 제거했어요" : `전체 진행량을 ${to}로 변경했어요`;
-  if (event.kind === "started_on_changed") return to ? `시작 날짜를 ${to}로 변경했어요` : "시작 날짜를 삭제했어요";
-  if (event.kind === "finished_on_changed") return to ? `종료 날짜를 ${to}로 변경했어요` : "종료 날짜를 삭제했어요";
+  if (event.kind === "total_changed") return to === null ? "전체 진행량을 제거했어요" : `전체 진행량을 ${withParticle(String(to), "으로")} 변경했어요`;
+  if (event.kind === "started_on_changed") return to ? `시작 날짜를 ${withParticle(String(to), "으로")} 변경했어요` : "시작 날짜를 삭제했어요";
+  if (event.kind === "finished_on_changed") return to ? `종료 날짜를 ${withParticle(String(to), "으로")} 변경했어요` : "종료 날짜를 삭제했어요";
   if (event.kind === "notes_changed") return to ? "노트를 수정했어요" : "노트를 삭제했어요";
-  if (event.kind === "repeats_changed") return `이전 반복 횟수를 ${to}로 변경했어요`;
+  if (event.kind === "repeats_changed") return `이전 반복 횟수를 ${withParticle(String(to), "으로")} 변경했어요`;
   if (event.kind.endsWith("_unknown_changed")) return "날짜의 미상 여부를 변경했어요";
   return "기록 정보를 변경했어요";
 }
