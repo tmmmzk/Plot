@@ -1,6 +1,6 @@
 import NumberFlow from "@number-flow/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { memo, useDeferredValue, useId, useMemo } from "react";
+import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { getStatsReplay } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
@@ -43,7 +43,13 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   const replay = useDeferredValue(replayQuery.data);
   const { locale } = preferences;
   const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
-  const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: onOpenWork }), [library, onOpenWork]);
+  // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
+  // latest, so the parts given them draw again only when the library changes.
+  const openWork = useRef(onOpenWork);
+  useLayoutEffect(() => {
+    openWork.current = onOpenWork;
+  }, [onOpenWork]);
+  const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: (row) => openWork.current(row) }), [library]);
   const view = useMemo(() => replay && viewModel(replay, locale), [replay, locale]);
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
