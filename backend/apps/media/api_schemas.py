@@ -627,6 +627,8 @@ class StatsReplayActivityOut(Schema):
     # For each hour of the day, 0 to 23, the days with activity recorded in it in the server's zone; a day counts once
     # an hour.
     hours: list[int]
+    # The hour recorded in most, the earliest of a tie; none with fewer than twenty recorded.
+    peak_hour: int | None
 
 
 class StatsReplayWorkOut(Schema):
@@ -667,6 +669,12 @@ class StatsReplayRewatchOut(Schema):
     playthrough: int
     # The year it was first finished, before the year looked back on; none when no earlier finish has a day.
     first_year: int | None
+
+
+class StatsReplayReunionOut(Schema):
+    media_id: int
+    # The year it was first finished, before the year looked back on.
+    first_year: int
 
 
 class StatsReplayRescoreOut(Schema):
@@ -711,6 +719,8 @@ class StatsReplayHighlightsOut(Schema):
     longest_wait: StatsReplayWaitOut | None
     # The user's highest scored first.
     rewatched: list[StatsReplayRewatchOut]
+    # The rewatch first finished longest before the year; none without one whose first finish has a day.
+    reunion: StatsReplayReunionOut | None
     # The one dropped last first.
     dropped: list[int]
     # The biggest score change made in the year, a point or more.
@@ -741,9 +751,9 @@ class StatsReplayScoreCountOut(Schema):
 class StatsReplayVersusOut(Schema):
     """The user's scores of the works finished in the year against their providers' averages."""
 
-    # The user's score minus the provider's, on average; above zero is kinder than everyone else.
+    # The user's score minus the provider's, on average; above zero is kinder than everyone else. None, with no gaps,
+    # when fewer than five works have both scores.
     average_gap: float | None
-    count: int
     # The works the user differs on most, up to six, widest first.
     gaps: list[StatsReplayScoreGapOut]
     # The user's scores of the year's works, rounded to whole points (halves up), lowest first.
@@ -793,9 +803,21 @@ class StatsReplayKeyCountOut(Schema):
 class StatsReplayCategoryOut(Schema):
     # The category as the library shows it.
     key: LibraryCategory
-    # Works finished in the year, and in the year before.
+    # Works finished in the year, and in the year before; none for the year before when it finished fewer than five,
+    # too few to set beside this one.
     count: int
-    previous_count: int
+    previous_count: int | None
+
+
+class StatsReplayCategoryTrendOut(Schema):
+    """What the categories finished say of the year, for the page to word. Beside the year before: `first_changed` (the
+    first category is another than last year's, `previous_key`), `started` (a category grew from none), `grew`, then
+    `still_mostly` (the same first, 70% or more of the year), `still_first`, else `similar`. Alone: `mostly`, `first`,
+    or `spread` (none holds 40%, or two lead alike)."""
+
+    kind: Literal["first_changed", "started", "grew", "still_mostly", "still_first", "similar", "mostly", "first", "spread"]
+    key: LibraryCategory | None
+    previous_key: LibraryCategory | None
 
 
 class StatsReplayLeaderWorksOut(Schema):
@@ -825,11 +847,11 @@ class StatsReplayTasteOut(Schema):
     # AniList source material codes, such as MANGA or ORIGINAL.
     sources: list[StatsReplayKeyCountOut]
     leader_works: StatsReplayLeaderWorksOut
-    # Every category finished in the year or the year before, most this year first.
+    # Every category finished in the year, and in the year before when it is set beside it, most this year first.
     categories: list[StatsReplayCategoryOut]
-    # The category whose share of the works finished grew most since the year before, by five points or more and by two
-    # works or more; none without works finished in either year or without such a rise.
-    grown_category: LibraryCategory | None
+    # A category grows when its share of the works finished rose by five points or more and by two works or more, the
+    # one that rose most. None without works finished in the year.
+    category_trend: StatsReplayCategoryTrendOut | None
 
 
 class StatsReplayColorOut(Schema):

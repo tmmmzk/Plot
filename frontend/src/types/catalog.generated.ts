@@ -1147,6 +1147,8 @@ export interface components {
             max_count: number;
             /** Most Active Weekday */
             most_active_weekday: number | null;
+            /** Peak Hour */
+            peak_hour: number | null;
             /** Total Count */
             total_count: number;
         };
@@ -1172,7 +1174,25 @@ export interface components {
              */
             key: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
             /** Previous Count */
-            previous_count: number;
+            previous_count: number | null;
+        };
+        /**
+         * StatsReplayCategoryTrendOut
+         * @description What the categories finished say of the year, for the page to word. Beside the year before: `first_changed` (the
+         *     first category is another than last year's, `previous_key`), `started` (a category grew from none), `grew`, then
+         *     `still_mostly` (the same first, 70% or more of the year), `still_first`, else `similar`. Alone: `mostly`, `first`,
+         *     or `spread` (none holds 40%, or two lead alike).
+         */
+        StatsReplayCategoryTrendOut: {
+            /** Key */
+            key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first_changed" | "started" | "grew" | "still_mostly" | "still_first" | "similar" | "mostly" | "first" | "spread";
+            /** Previous Key */
+            previous_key: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
         };
         /** StatsReplayColorOut */
         StatsReplayColorOut: {
@@ -1245,6 +1265,7 @@ export interface components {
             longest_wait: components["schemas"]["StatsReplayWaitOut"] | null;
             most_time: components["schemas"]["StatsReplayTimeOut"] | null;
             quickest: components["schemas"]["StatsReplayQuickestOut"] | null;
+            reunion: components["schemas"]["StatsReplayReunionOut"] | null;
             /** Rewatched */
             rewatched: components["schemas"]["StatsReplayRewatchOut"][];
         };
@@ -1379,6 +1400,13 @@ export interface components {
             /** Media Id */
             media_id: number;
         };
+        /** StatsReplayReunionOut */
+        StatsReplayReunionOut: {
+            /** First Year */
+            first_year: number;
+            /** Media Id */
+            media_id: number;
+        };
         /** StatsReplayRewatchOut */
         StatsReplayRewatchOut: {
             /** First Year */
@@ -1428,12 +1456,11 @@ export interface components {
         StatsReplayTasteOut: {
             /** Categories */
             categories: components["schemas"]["StatsReplayCategoryOut"][];
+            category_trend: components["schemas"]["StatsReplayCategoryTrendOut"] | null;
             /** Creators */
             creators: components["schemas"]["StatsReplayKeyCountOut"][];
             /** Genres */
             genres: components["schemas"]["StatsReplayKeyCountOut"][];
-            /** Grown Category */
-            grown_category: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
             leader_works: components["schemas"]["StatsReplayLeaderWorksOut"];
             /** New Creators */
             new_creators: string[];
@@ -1476,8 +1503,6 @@ export interface components {
         StatsReplayVersusOut: {
             /** Average Gap */
             average_gap: number | null;
-            /** Count */
-            count: number;
             /** Gaps */
             gaps: components["schemas"]["StatsReplayScoreGapOut"][];
             /** Perfect */

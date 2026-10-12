@@ -105,6 +105,7 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
       change_of_heart: { media_id: 3, before: 9, after: 6 },
       longest_game: { media_id: 4, hours: 40.25 },
       rewatched: [{ media_id: 5, playthrough: 2, first_year: 2022 }],
+      reunion: { media_id: 5, first_year: 2022 },
       dropped: [],
       most_time: { media_id: 6, minutes: 3600, amount: 60, unit: 'episode' },
     },
@@ -115,7 +116,7 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   const palette = plain(model.replayPalette(replay));
   assert.deepEqual(palette.slice(0, 2), [{ color: '#aa0000', weight: 1 }, { color: '#00AA00', weight: 0.4 }]);
   assert.deepEqual([palette.length, palette[2].weight], [3, 0.5]);
-  const records = plain(model.replayRecords(replay));
+  const records = plain(model.replayRecords(replay, 'ko-KR'));
   // The records added later come last, so they give way to the others.
   assert.deepEqual(records.map((record) => record.key), ['quickest', 'wait', 'heart', 'game', 'rewatched', 'mostTime', 'reunion']);
   assert.deepEqual([records[0].value, records[0].unit, records[0].detail], ['1', '일', '12화']);
@@ -133,40 +134,34 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   assert.deepEqual(plain(model.animeSeasons).map((season) => season.name), ['겨울', '봄', '여름', '가을']);
 });
 
-test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고, 시각은 말하는 대로 읽는다', () => {
+test('Replay 분야는 서버가 찾은 변화를 문장으로 옮기고, 시각은 말하는 대로 읽는다', () => {
   const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const label = (key) => ({ anime: '애니메이션', movie: '영화', book: '도서' })[key] ?? key;
-  const categories = [
-    { key: 'anime', count: 6, previous_count: 1 },
-    { key: 'movie', count: 4, previous_count: 4 },
-    { key: 'book', count: 0, previous_count: 2 },
-  ];
-  const lead = (rows, grown = null) => model.categoryView({ categories: rows.map(([key, count, previous_count]) => ({ key, count, previous_count })), grown_category: grown }, label).lead;
-  // Last year's first gave way to another.
-  const changed = plain(model.categoryView({ categories, grown_category: 'anime' }, label));
-  assert.equal(changed.lead, '올해는 영화보다 애니메이션을 더 많이 봤어요');
-  // A category finished only last year stays, so last year's bar holds all of it.
-  assert.deepEqual(changed.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4], ['도서', 0, 2]]);
-  // The server names the category that grew; the page only words it.
-  assert.equal(lead([['anime', 6, 4], ['movie', 4, 1]], 'movie'), '작년보다 영화를 더 자주 찾았어요');
-  assert.equal(lead([['anime', 4, 5], ['movie', 2, 0], ['tv', 1, 1]], 'movie'), '작년엔 없던 영화를 새로 즐겼어요');
-  assert.equal(lead([['anime', 8, 5], ['movie', 2, 1]]), '올해도 애니메이션이 대부분이었어요');
-  assert.equal(lead([['anime', 5, 4], ['movie', 4, 3]]), '작년에 이어 올해도 애니메이션이 1위예요');
-  // A tie for the first is no category's year.
-  assert.equal(lead([['anime', 3, 3], ['movie', 3, 3]]), '작년과 크게 다르지 않았어요');
-  // Four works last year are too few to set beside this year's.
-  const alone = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 4 }], grown_category: 'movie' }, label));
-  assert.deepEqual([alone.lead, alone.rows[0].previous], ['올해는 영화가 대부분이었어요', null]);
-  assert.equal(lead([['anime', 3, 0], ['movie', 2, 0], ['book', 2, 0]]), '올해는 애니메이션을 가장 많이 봤어요');
-  assert.equal(lead([['anime', 3, 0], ['movie', 3, 0], ['book', 2, 0]]), '여러 분야를 고루 즐겼어요');
-  // Beside last year every category is listed, so one finished only last year is not cut off; alone, five at most.
-  const six = [['anime', 3, 0], ['movie', 2, 0], ['tv', 2, 0], ['book', 1, 0], ['manga', 1, 0], ['game', 0, 6]];
-  const rowsOf = (rows, previous) => model.categoryView({ categories: rows.map(([key, count, previous_count]) => ({ key, count, previous_count: previous ? previous_count : 0 })), grown_category: null }, label).rows.length;
-  assert.deepEqual([rowsOf(six, true), rowsOf([...six.slice(0, 5), ['comic', 1, 0]], false)], [6, 5]);
-  // Without last year beside it, a category not finished this year is left out.
-  const unmatched = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 0 }, { key: 'book', count: 0, previous_count: 2 }], grown_category: null }, label));
-  assert.deepEqual(unmatched.rows.map((row) => row.label), ['영화']);
-  assert.equal(model.categoryView({ categories: [{ key: 'movie', count: 0, previous_count: 3 }], grown_category: null }, label), null);
+  const view = (rows, kind, key = null, previousKey = null) => plain(model.categoryView({
+    categories: rows.map(([key, count, previous_count]) => ({ key, count, previous_count })),
+    category_trend: kind && { kind, key, previous_key: previousKey },
+  }, label));
+  const beside = [['anime', 6, 1], ['movie', 4, 4], ['book', 0, 2]];
+  const changed = view(beside, 'first_changed', 'anime', 'movie');
+  assert.deepEqual([changed.lead, changed.grown], ['올해는 영화보다 애니메이션을 더 많이 봤어요', 'anime']);
+  // Beside last year a category finished only then stays, with its share of last year.
+  assert.deepEqual(changed.rows.map((row) => [row.label, row.count, row.previous, row.previousShare]), [['애니메이션', 6, 1, 1 / 7], ['영화', 4, 4, 4 / 7], ['도서', 0, 2, 2 / 7]]);
+  assert.deepEqual(
+    [['started', 'movie'], ['grew', 'movie'], ['still_mostly', 'anime'], ['still_first', 'anime'], ['similar']].map(([kind, key]) => view(beside, kind, key).lead),
+    ['작년엔 없던 영화를 새로 즐겼어요', '작년보다 영화를 더 자주 찾았어요', '올해도 애니메이션이 대부분이었어요', '작년에 이어 올해도 애니메이션이 1위예요', '작년과 크게 다르지 않았어요']
+  );
+  // Only a change marks its category.
+  assert.equal(view(beside, 'still_first', 'anime').grown, null);
+  // Alone, the year's own categories, five at most.
+  const alone = [['anime', 3, null], ['movie', 2, null], ['tv', 2, null], ['book', 1, null], ['manga', 1, null], ['comic', 1, null]];
+  assert.deepEqual(
+    [['mostly', 'movie'], ['first', 'anime'], ['spread']].map(([kind, key]) => view(alone, kind, key).lead),
+    ['올해는 영화가 대부분이었어요', '올해는 애니메이션을 가장 많이 봤어요', '여러 분야를 고루 즐겼어요']
+  );
+  assert.deepEqual([view(alone, 'first', 'anime').rows.length, view(alone, 'first', 'anime').rows[0].previousShare], [5, null]);
+  // Beside last year every category is listed, so one finished only then is not cut off.
+  assert.equal(view([...alone.slice(0, 5).map(([key, count]) => [key, count, 0]), ['game', 0, 6]], 'similar').rows.length, 6);
+  assert.equal(view([], null), null);
   assert.deepEqual([0, 3, 9, 12, 15, 21].map(model.hourName), ['밤 12시', '새벽 3시', '오전 9시', '낮 12시', '오후 3시', '밤 9시']);
 });
 

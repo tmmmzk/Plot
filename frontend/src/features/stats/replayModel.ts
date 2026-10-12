@@ -2,6 +2,7 @@ import { type DitherColor, plotColors } from "../../components/dither/DitherBack
 import { withParticle } from "../../lib/korean";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
+import type { ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 
 /** One library row for each work, the latest playthrough, to draw a work the server names by media ID. */
@@ -29,38 +30,32 @@ export const animeSeasons = [
   { key: "FALL", name: "가을", className: "isFall" }
 ] as const;
 
-/**
- * How much the page needs before it tells something general; below these a part is left out. The numbers themselves
- * come whole from the server, so another view may draw its own line.
- */
-export const replayMinimums = {
-  // Works compared with the providers' scores before "kinder than everyone" means anything.
-  comparedScores: 5,
-  // Hours with activity recorded, a day counted once an hour, before one of them is "mostly".
-  recordedHours: 20,
-  // Works finished last year before this year's categories are set beside them.
-  lastYearWorks: 5,
-  // Posters shown of the works scored ten; the rest are counted.
-  perfectPosters: 12
-} as const;
+// What progress in a unit reads as: the number card's label and the word after a number. Comics and board games are on
+// their way out and are not shown.
+export const progressWords: Partial<Record<ProgressUnit, { label: string; unit: string }>> = {
+  item: { label: "본 영화", unit: "편" },
+  episode: { label: "본 에피소드", unit: "화" },
+  chapter: { label: "읽은 챕터", unit: "화" },
+  page: { label: "읽은 페이지", unit: "쪽" },
+  hour: { label: "플레이 시간", unit: "시간" }
+};
 
-const unitWords: Record<string, string> = { episode: "화", chapter: "화", page: "쪽", hour: "시간" };
+/** A record's progress as a detail, "12화"; none for a film, which is one. */
+function progressDetail(amount: number, unit: ProgressUnit) {
+  const word = unit === "item" ? undefined : progressWords[unit]?.unit;
+  return word && `${amount}${word}`;
+}
 
 /** One of the year's records: a big number, or a change from one to another, what it means, and the works it is about. */
 export type ReplayRecord = { key: string; value: string | [string, string]; unit: string; sentence: string; mediaIds: number[]; detail?: string };
 
-/** Minutes as whole hours from an hour up, else as whole minutes, for a record's number. */
-function recordLength(minutes: number): [string, string] {
-  return minutes >= 60 ? [String(Math.round(minutes / 60)), "시간"] : [String(Math.round(minutes)), "분"];
-}
-
 /** The records the year has something for, in the order the page tells them. */
-export function replayRecords(replay: StatsReplay): ReplayRecord[] {
+export function replayRecords(replay: StatsReplay, locale: UserPreferences["locale"]): ReplayRecord[] {
   const { highlights } = replay;
   const records: ReplayRecord[] = [];
   if (highlights.quickest) {
     const { amount, days, media_id: mediaId, unit } = highlights.quickest;
-    records.push({ key: "quickest", value: String(days), unit: "일", sentence: "가장 빨리 끝낸 작품", mediaIds: [mediaId], detail: unitWords[unit] && `${amount}${unitWords[unit]}` });
+    records.push({ key: "quickest", value: String(days), unit: "일", sentence: "가장 빨리 끝낸 작품", mediaIds: [mediaId], detail: progressDetail(amount, unit) });
   }
   if (highlights.longest) {
     records.push({ key: "longest", value: String(highlights.longest.days), unit: "일", sentence: "가장 오래 붙잡은 작품", mediaIds: [highlights.longest.media_id] });
@@ -84,15 +79,12 @@ export function replayRecords(replay: StatsReplay): ReplayRecord[] {
   // Added later than the rest, so they give way to them when the page has no room.
   if (highlights.most_time) {
     const { amount, media_id: mediaId, minutes, unit } = highlights.most_time;
-    const [value, valueUnit] = recordLength(minutes);
-    records.push({ key: "mostTime", value, unit: valueUnit, sentence: "올해 가장 오래 본 작품", mediaIds: [mediaId], detail: unitWords[unit] && `${amount}${unitWords[unit]}` });
+    const time = replayDuration(minutes, locale);
+    records.push({ key: "mostTime", value: time.text, unit: time.unit, sentence: "올해 가장 오래 본 작품", mediaIds: [mediaId], detail: progressDetail(amount, unit) });
   }
-  // The rewatch whose first time lies furthest back.
-  const reunion = highlights.rewatched
-    .filter((work) => work.first_year !== null && work.first_year < replay.year)
-    .sort((left, right) => left.first_year! - right.first_year!)[0];
-  if (reunion) {
-    records.push({ key: "reunion", value: String(replay.year - reunion.first_year!), unit: "년 만", sentence: "가장 오랜만에 다시 본 작품", mediaIds: [reunion.media_id], detail: `${reunion.first_year}년에 처음` });
+  if (highlights.reunion) {
+    const { first_year: firstYear, media_id: mediaId } = highlights.reunion;
+    records.push({ key: "reunion", value: String(replay.year - firstYear), unit: "년 만", sentence: "가장 오랜만에 다시 본 작품", mediaIds: [mediaId], detail: `${firstYear}년에 처음` });
   }
   return records;
 }
@@ -138,54 +130,49 @@ export function hourName(hour: number) {
   return hour < 18 ? `오후 ${hour - 12}시` : `밤 ${hour - 12}시`;
 }
 
+type CategoryTrend = NonNullable<StatsReplay["taste"]["category_trend"]>;
+
+/** The sentence for what the server found the categories say of the year (`category_trend`). */
+function categoryLead({ key, kind, previous_key: previousKey }: CategoryTrend, label: (key: string) => string) {
+  const name = key ? label(key) : "";
+  switch (kind) {
+    case "first_changed": return `올해는 ${label(previousKey ?? "")}보다 ${withParticle(name, "을")} 더 많이 봤어요`;
+    case "started": return `작년엔 없던 ${withParticle(name, "을")} 새로 즐겼어요`;
+    case "grew": return `작년보다 ${withParticle(name, "을")} 더 자주 찾았어요`;
+    case "still_mostly": return `올해도 ${withParticle(name, "이")} 대부분이었어요`;
+    case "still_first": return `작년에 이어 올해도 ${withParticle(name, "이")} 1위예요`;
+    case "similar": return "작년과 크게 다르지 않았어요";
+    case "mostly": return `올해는 ${withParticle(name, "이")} 대부분이었어요`;
+    case "first": return `올해는 ${withParticle(name, "을")} 가장 많이 봤어요`;
+    case "spread": return "여러 분야를 고루 즐겼어요";
+  }
+}
+
 /**
- * The categories finished, five at most, each with its share of the year's works and of last year's, and a sentence on
- * them. Set beside last year, all of them, a category finished only then too, so a year's change is never cut off; there
- * are no more than the media types. The server names the category that grew; the page words it, and the year's first
- * category, which is the year's only when no other has as many.
+ * The categories finished, each with its share of the year's works and of last year's, the sentence for what the server
+ * found in them, and the category that sentence is about when it tells a change. Set beside last year, all of them, a
+ * category finished only then too, so a year's change is never cut off (there are no more than the media types); alone,
+ * five at most.
  */
-export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "grown_category">, label: (key: string) => string) {
+export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "category_trend">, label: (key: string) => string) {
+  const trend = taste.category_trend;
+  if (!trend) return null;
   const now = taste.categories.reduce((sum, row) => sum + row.count, 0);
-  if (!now) return null;
-  const before = taste.categories.reduce((sum, row) => sum + row.previous_count, 0);
-  const compared = before >= replayMinimums.lastYearWorks;
-  const shown = taste.categories
-    .filter((row) => row.count > 0 || (compared && row.previous_count > 0))
+  const before = taste.categories.reduce((sum, row) => sum + (row.previous_count ?? 0), 0);
+  const compared = taste.categories.some((row) => row.previous_count !== null);
+  const rows = taste.categories
+    .filter((row) => row.count > 0 || (row.previous_count ?? 0) > 0)
     .slice(0, compared ? undefined : 5)
     .map((row) => ({
       key: row.key,
       label: label(row.key),
       count: row.count,
       share: row.count / now,
-      previous: compared ? row.previous_count : null,
-      previousShare: compared ? row.previous_count / before : null
+      previous: row.previous_count,
+      previousShare: row.previous_count === null ? null : row.previous_count / before
     }));
-  const first = leader(taste.categories, (row) => row.count);
-  const share = first ? first.count / now : 0;
-  // Most of the year in one category, or none of them much of it.
-  const mostly = share >= 0.7;
-  const spread = !first || share < 0.4;
-  const name = first ? label(first.key) : "";
-  if (!compared) {
-    const lead = spread ? "여러 분야를 고루 즐겼어요" : mostly ? `올해는 ${withParticle(name, "이")} 대부분이었어요` : `올해는 ${withParticle(name, "을")} 가장 많이 봤어요`;
-    return { grown: null, lead, rows: shown };
-  }
-  const last = leader(taste.categories, (row) => row.previous_count);
-  const grown = taste.categories.find((row) => row.key === taste.grown_category);
-  const lead =
-    first && last && first.key !== last.key ? `올해는 ${label(last.key)}보다 ${withParticle(name, "을")} 더 많이 봤어요`
-    : grown && !grown.previous_count ? `작년엔 없던 ${withParticle(label(grown.key), "을")} 새로 즐겼어요`
-    : grown ? `작년보다 ${withParticle(label(grown.key), "을")} 더 자주 찾았어요`
-    : first && first.key === last?.key && !spread ? (mostly ? `올해도 ${withParticle(name, "이")} 대부분이었어요` : `작년에 이어 올해도 ${withParticle(name, "이")} 1위예요`)
-    : "작년과 크게 다르지 않았어요";
-  return { grown: grown?.key ?? null, lead, rows: shown };
-}
-
-/** The row with the most, none when another has as many. */
-function leader<T>(rows: T[], count: (row: T) => number) {
-  const most = Math.max(0, ...rows.map(count));
-  const leaders = rows.filter((row) => count(row) === most);
-  return most > 0 && leaders.length === 1 ? leaders[0] : null;
+  const changed = trend.kind === "first_changed" || trend.kind === "started" || trend.kind === "grew";
+  return { grown: changed ? trend.key : null, lead: categoryLead(trend, label), rows };
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */

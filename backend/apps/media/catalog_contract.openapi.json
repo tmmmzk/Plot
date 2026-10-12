@@ -3895,6 +3895,17 @@
             ],
             "title": "Most Active Weekday"
           },
+          "peak_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour"
+          },
           "total_count": {
             "title": "Total Count",
             "type": "integer"
@@ -3907,7 +3918,8 @@
           "longest_streak",
           "most_active_weekday",
           "days",
-          "hours"
+          "hours",
+          "peak_hour"
         ],
         "title": "StatsReplayActivityOut",
         "type": "object"
@@ -3957,8 +3969,15 @@
             "type": "string"
           },
           "previous_count": {
-            "title": "Previous Count",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Count"
           }
         },
         "required": [
@@ -3967,6 +3986,75 @@
           "previous_count"
         ],
         "title": "StatsReplayCategoryOut",
+        "type": "object"
+      },
+      "StatsReplayCategoryTrendOut": {
+        "description": "What the categories finished say of the year, for the page to word. Beside the year before: `first_changed` (the\nfirst category is another than last year's, `previous_key`), `started` (a category grew from none), `grew`, then\n`still_mostly` (the same first, 70% or more of the year), `still_first`, else `similar`. Alone: `mostly`, `first`,\nor `spread` (none holds 40%, or two lead alike).",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "kind": {
+            "enum": [
+              "first_changed",
+              "started",
+              "grew",
+              "still_mostly",
+              "still_first",
+              "similar",
+              "mostly",
+              "first",
+              "spread"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "previous_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Key"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "previous_key"
+        ],
+        "title": "StatsReplayCategoryTrendOut",
         "type": "object"
       },
       "StatsReplayColorOut": {
@@ -4233,6 +4321,16 @@
               }
             ]
           },
+          "reunion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayReunionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rewatched": {
             "items": {
               "$ref": "#/components/schemas/StatsReplayRewatchOut"
@@ -4248,6 +4346,7 @@
           "longest",
           "longest_wait",
           "rewatched",
+          "reunion",
           "dropped",
           "change_of_heart",
           "busiest_day",
@@ -4624,6 +4723,24 @@
         "title": "StatsReplayRescoreOut",
         "type": "object"
       },
+      "StatsReplayReunionOut": {
+        "properties": {
+          "first_year": {
+            "title": "First Year",
+            "type": "integer"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "first_year"
+        ],
+        "title": "StatsReplayReunionOut",
+        "type": "object"
+      },
       "StatsReplayRewatchOut": {
         "properties": {
           "first_year": {
@@ -4741,6 +4858,16 @@
             "title": "Categories",
             "type": "array"
           },
+          "category_trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayCategoryTrendOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "creators": {
             "items": {
               "$ref": "#/components/schemas/StatsReplayKeyCountOut"
@@ -4754,27 +4881,6 @@
             },
             "title": "Genres",
             "type": "array"
-          },
-          "grown_category": {
-            "anyOf": [
-              {
-                "enum": [
-                  "movie",
-                  "tv",
-                  "anime",
-                  "manga",
-                  "game",
-                  "book",
-                  "comic",
-                  "boardgame"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grown Category"
           },
           "leader_works": {
             "$ref": "#/components/schemas/StatsReplayLeaderWorksOut"
@@ -4825,7 +4931,7 @@
           "sources",
           "leader_works",
           "categories",
-          "grown_category"
+          "category_trend"
         ],
         "title": "StatsReplayTasteOut",
         "type": "object"
@@ -4904,10 +5010,6 @@
             ],
             "title": "Average Gap"
           },
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
           "gaps": {
             "items": {
               "$ref": "#/components/schemas/StatsReplayScoreGapOut"
@@ -4932,7 +5034,6 @@
         },
         "required": [
           "average_gap",
-          "count",
           "gaps",
           "score_counts",
           "perfect"
