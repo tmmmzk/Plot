@@ -130,16 +130,7 @@
 
 /* Works */
 
-/* Another year's works come in softly; a work both years share stays as it is. */
-@keyframes replayPosterIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
 .replayPoster {
-  animation: replayPosterIn var(--motion-surface) var(--ease-ui) both;
   display: grid;
   place-items: center;
   width: 40px;
@@ -1166,9 +1157,25 @@
   }
 }
 
+/* A poster fades in over the blank once it has loaded, so another year's works come in softly; a work both years share
+stays as it is. The fade is an animation, so the hover keeps its own quick transition. */
+@keyframes replayPosterIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.replayPoster img:not(.isLoaded) {
+  opacity: 0;
+}
+
+.replayPoster img.isLoaded {
+  animation: replayPosterIn var(--motion-progress) var(--ease-ui);
+}
+
 /* Without motion, values simply change. */
 @media (prefers-reduced-motion: reduce) {
-  .replayPoster {
+  .replayPoster img.isLoaded {
     animation: none;
   }
 

@@ -43,8 +43,9 @@ function ReplaySection({ children, title }: { children: ReactNode; title: string
 /** A work's poster; it opens the work. One without its title beside it names the work in a tooltip. */
 function WorkPoster({ className = "", row, titled = true, works }: { className?: string; row: LibraryRecord; titled?: boolean; works: ReplayWorks }) {
   const { item } = row;
-  // A poster that fails to load shows the category instead of a broken image.
+  // A poster that fails to load shows the category instead of a broken image; one that loads fades in over the blank.
   const [failed, setFailed] = useState("");
+  const [loaded, setLoaded] = useState("");
   const poster = (triggerProps?: TooltipTriggerProps) => (
     <button
       {...triggerProps}
@@ -57,7 +58,17 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
       type="button"
     >
       {item.images.poster.url && failed !== item.images.poster.url
-        ? <img alt="" decoding="async" loading="lazy" onError={() => setFailed(item.images.poster.url)} src={item.images.poster.url} />
+        ? (
+          <img
+            alt=""
+            className={loaded === item.images.poster.url ? "isLoaded" : undefined}
+            decoding="async"
+            loading="lazy"
+            onError={() => setFailed(item.images.poster.url)}
+            onLoad={() => setLoaded(item.images.poster.url)}
+            src={item.images.poster.url}
+          />
+        )
         : <span>{getMediaTypeLabel(item.classification.effective).slice(0, 2)}</span>}
     </button>
   );
