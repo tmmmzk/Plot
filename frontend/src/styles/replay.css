@@ -130,7 +130,16 @@
 
 /* Works */
 
+/* Another year's works come in softly; a work both years share stays as it is. */
+@keyframes replayPosterIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 .replayPoster {
+  animation: replayPosterIn var(--motion-surface) var(--ease-ui) both;
   display: grid;
   place-items: center;
   width: 40px;
@@ -364,7 +373,7 @@
   border-radius: 4px;
   background: var(--accent);
   opacity: 0.28;
-  transition: opacity var(--motion-hover) var(--ease-ui);
+  transition: opacity var(--motion-hover) var(--ease-ui), block-size var(--motion-progress) var(--ease-ui);
 }
 
 .replayMonths li:hover .replayMonthBar,
@@ -436,6 +445,7 @@
 .replaySplit span {
   display: flex;
   flex-basis: 0;
+  transition: flex-grow var(--motion-progress) var(--ease-ui);
   align-items: center;
   min-width: 64px;
   padding: 0 12px;
@@ -917,6 +927,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  transition: inline-size var(--motion-progress) var(--ease-ui);
 }
 
 /* The categories finished, a row each: the share as a bar like the taste lists', and the points it moved since last year. */
@@ -1152,5 +1163,18 @@
 
   .replayHeroSentence {
     font-size: 24px;
+  }
+}
+
+/* Without motion, values simply change. */
+@media (prefers-reduced-motion: reduce) {
+  .replayPoster {
+    animation: none;
+  }
+
+  .replayMonthBar,
+  .replaySplit span,
+  .replayTasteBar > span {
+    transition: none;
   }
 }
