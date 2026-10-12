@@ -791,8 +791,8 @@ class StatsReplayKeyCountOut(Schema):
 
 
 class StatsReplayCategoryOut(Schema):
-    # The category as the library shows it, such as movie or anime.
-    key: str
+    # The category as the library shows it.
+    key: LibraryCategory
     # Works finished in the year, and in the year before.
     count: int
     previous_count: int
@@ -824,14 +824,12 @@ class StatsReplayTasteOut(Schema):
     new_creators: list[str]
     # AniList source material codes, such as MANGA or ORIGINAL.
     sources: list[StatsReplayKeyCountOut]
-    # ISO 639-1 codes.
-    languages: list[StatsReplayKeyCountOut]
     leader_works: StatsReplayLeaderWorksOut
     # Every category finished in the year or the year before, most this year first.
     categories: list[StatsReplayCategoryOut]
-    # The category whose share of the works finished grew most since the year before, by a point or more; none without
-    # works finished in either year or without such a rise.
-    grown_category: str | None
+    # The category whose share of the works finished grew most since the year before, by five points or more and by two
+    # works or more; none without works finished in either year or without such a rise.
+    grown_category: LibraryCategory | None
 
 
 class StatsReplayColorOut(Schema):
@@ -869,9 +867,8 @@ class StatsReplayOut(Schema):
     years: list[int]
     start_date: date
     end_date: date
-    # Works with a record finished, or started, in the year; each work once.
+    # Works with a record finished in the year, a season included; each work once.
     completed_count: int
-    started_count: int
     # The progress made in the year: TV seasons by their watches, other records by the changes made to them.
     progress: list[StatsProgressOut]
     recorded_minutes: float

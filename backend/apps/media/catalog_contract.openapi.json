@@ -3943,6 +3943,16 @@
             "type": "integer"
           },
           "key": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime",
+              "manga",
+              "game",
+              "book",
+              "comic",
+              "boardgame"
+            ],
             "title": "Key",
             "type": "string"
           },
@@ -4480,10 +4490,6 @@
             "title": "Start Date",
             "type": "string"
           },
-          "started_count": {
-            "title": "Started Count",
-            "type": "integer"
-          },
           "still_going": {
             "items": {
               "type": "integer"
@@ -4522,7 +4528,6 @@
           "start_date",
           "end_date",
           "completed_count",
-          "started_count",
           "progress",
           "recorded_minutes",
           "average_score",
@@ -4753,6 +4758,16 @@
           "grown_category": {
             "anyOf": [
               {
+                "enum": [
+                  "movie",
+                  "tv",
+                  "anime",
+                  "manga",
+                  "game",
+                  "book",
+                  "comic",
+                  "boardgame"
+                ],
                 "type": "string"
               },
               {
@@ -4760,13 +4775,6 @@
               }
             ],
             "title": "Grown Category"
-          },
-          "languages": {
-            "items": {
-              "$ref": "#/components/schemas/StatsReplayKeyCountOut"
-            },
-            "title": "Languages",
-            "type": "array"
           },
           "leader_works": {
             "$ref": "#/components/schemas/StatsReplayLeaderWorksOut"
@@ -4815,7 +4823,6 @@
           "new_studios",
           "new_creators",
           "sources",
-          "languages",
           "leader_works",
           "categories",
           "grown_category"

@@ -1166,8 +1166,11 @@ export interface components {
         StatsReplayCategoryOut: {
             /** Count */
             count: number;
-            /** Key */
-            key: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame";
             /** Previous Count */
             previous_count: number;
         };
@@ -1335,8 +1338,6 @@ export interface components {
              * Format: date
              */
             start_date: string;
-            /** Started Count */
-            started_count: number;
             /** Still Going */
             still_going: number[];
             taste: components["schemas"]["StatsReplayTasteOut"];
@@ -1432,9 +1433,7 @@ export interface components {
             /** Genres */
             genres: components["schemas"]["StatsReplayKeyCountOut"][];
             /** Grown Category */
-            grown_category: string | null;
-            /** Languages */
-            languages: components["schemas"]["StatsReplayKeyCountOut"][];
+            grown_category: ("movie" | "tv" | "anime" | "manga" | "game" | "book" | "comic" | "boardgame") | null;
             leader_works: components["schemas"]["StatsReplayLeaderWorksOut"];
             /** New Creators */
             new_creators: string[];

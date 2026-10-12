@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from django.db.models import Avg, Case, Count, DateField, F, FloatField, Func, IntegerField, Q, Sum, Value, When
-from django.db.models.functions import Cast, Coalesce, NullIf, Round, TruncDate, TruncMonth
+from django.db.models.functions import Cast, Coalesce, ExtractHour, NullIf, Round, TruncDate, TruncMonth
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
@@ -47,17 +47,18 @@ def within_days(rows, field: str, start_date: date, end_date: date):
     return rows.filter(**{f"{field}__gte": day_start(start_date), f"{field}__lt": day_start(end_date + timedelta(days=1))})
 
 
-def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:
-    """Activities on each day in the server's zone, as the timeline lists them."""
-    watch_days = (
+def activity_counts_by_hour(user, *, start_date: date, end_date: date) -> dict[tuple[date, int | None], int]:
+    """Activities in each hour of each day in the server's zone, as the timeline lists them. A finish is dated by its day
+    alone, so its hour is none."""
+    watch_hours = (
         within_days(dated_watches(user), "watched_at", start_date, end_date)
-        .values(day=TruncDate("watched_at"))
+        .values(day=TruncDate("watched_at"), hour=ExtractHour("watched_at"))
         .annotate(count=watch_activities())
         .order_by()
     )
-    event_days = (
+    event_hours = (
         within_days(activity_events(user), "occurred_at", start_date, end_date)
-        .values(day=TruncDate("occurred_at"))
+        .values(day=TruncDate("occurred_at"), hour=ExtractHour("occurred_at"))
         .annotate(count=Count("id"))
         .order_by()
     )
@@ -68,10 +69,23 @@ def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[da
         .annotate(count=Count("id"))
         .order_by()
     )
-    counts: Counter[date] = Counter()
-    for rows in (watch_days, event_days, completion_days):
+    counts: Counter[tuple[date, int | None]] = Counter()
+    for rows in (watch_hours, event_hours, completion_days):
         for row in rows:
-            counts[row["day"]] += row["count"]
+            counts[row["day"], row.get("hour")] += row["count"]
+    return dict(counts)
+
+
+def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[date, int]:
+    """Activities on each day in the server's zone, as the timeline lists them."""
+    return days_of(activity_counts_by_hour(user, start_date=start_date, end_date=end_date))
+
+
+def days_of(hours: dict[tuple[date, int | None], int]) -> dict[date, int]:
+    """The activities of each hour (`activity_counts_by_hour`) added up by day."""
+    counts: Counter[date] = Counter()
+    for (day, _hour), count in hours.items():
+        counts[day] += count
     return dict(counts)
 
 

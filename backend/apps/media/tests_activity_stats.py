@@ -334,7 +334,7 @@ class ReplayTests(StatsRecords, TestCase):
         replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
 
         self.assertEqual((replay["year"], replay["start_date"], replay["end_date"]), (2025, "2025-01-01", "2025-12-31"))
-        self.assertEqual((replay["completed_count"], replay["started_count"]), (3, 2))
+        self.assertEqual(replay["completed_count"], 3)
         self.assertEqual(
             {row["unit"]: row["amount"] for row in replay["progress"]}, {"item": 1, "episode": 5, "hour": 10, "page": 300},
         )
