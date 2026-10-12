@@ -1,3 +1,8 @@
+// Global CSS comes before any component import, so CSS Modules that components import always follow it.
+// Pretendard JP has Latin, kana and kanji but no Hangul, so the Korean Pretendard (same Latin design) fills it in.
+import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "./styles.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,10 +14,6 @@ import { removeLegacyImageCacheWorker } from "./lib/cache";
 import { installAuthSessionSync } from "./lib/authSession";
 import { ToastProvider } from "./components/feedback/Toast";
 import { publicRouteFromPath } from "./app/routing";
-// Pretendard JP has Latin, kana and kanji but no Hangul, so the Korean Pretendard (same Latin design) fills it in.
-import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
-import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
-import "./styles.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

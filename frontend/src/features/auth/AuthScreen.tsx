@@ -15,18 +15,19 @@ import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";
 import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "../../components/ui";
+import styles from "./AuthScreen.module.css";
 
 export function BootScreen() {
   return (
-    <main aria-busy="true" className="bootScreen">
+    <main aria-busy="true" className={styles.boot}>
       <LoadingSpinner delayed label="Plot을 불러오는 중입니다" />
     </main>
   );
 }
 export function ServiceErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <main className="bootScreen">
-      <section className="authPanel serviceErrorPanel">
+    <main className={styles.boot}>
+      <section className={`${styles.panel} ${styles.serviceErrorPanel}`}>
         <h1>Plot</h1>
         <Notice state="error">{message}</Notice>
         <ActionButton variant="primary" onClick={onRetry} size="large" type="button">다시 시도</ActionButton>
@@ -90,13 +91,13 @@ function AuthPosterWall({ sources }: { sources: string[] }) {
   return (
     <div
       aria-hidden="true"
-      className={`authPosterWall${columns.length ? "" : " isEmpty"}${uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN ? " isSparse" : ""}`}
+      className={[styles.posterWall, !columns.length && styles.isEmpty, uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN && styles.isSparse].filter(Boolean).join(" ")}
     >
       {columns.map((posters, columnIndex) => (
-        <div className="authPosterColumn" key={columnIndex}>
-          <div className="authPosterSet">
+        <div className={styles.posterColumn} key={columnIndex}>
+          <div className={styles.posterSet}>
             {posters.map(({ eager, src }, posterIndex) => (
-              <span className="authPosterTile" key={posterIndex}>
+              <span className={styles.posterTile} key={posterIndex}>
                 <img
                   alt=""
                   decoding="async"
@@ -220,17 +221,17 @@ export function AuthScreen() {
   };
 
   return (
-    <main className="authScreen">
-      <div aria-hidden="true" className="authBackdrop">
+    <main className={styles.screen}>
+      <div aria-hidden="true" className={styles.backdrop}>
         <AuthPosterWall sources={authPostersQuery.data?.posters ?? EMPTY_AUTH_POSTERS} />
       </div>
-      <section className="authPanel">
-        <div className="authTitle">
+      <section className={styles.panel}>
+        <div className={styles.title}>
           <h1>{twoFactorRequired ? "인증 코드" : activeMode === "login" ? "로그인" : "계정 만들기"}</h1>
           {twoFactorRequired && <p>인증 앱의 6자리 코드 또는 복구 코드를 입력해 주세요.</p>}
         </div>
 
-        <form className="formStack" onSubmit={submit}>
+        <form className={styles.form} onSubmit={submit}>
           {twoFactorRequired ? (
             <FormField label="인증 코드">{(controlId) =>
               <input autoComplete="one-time-code" autoFocus className="formControl" id={controlId} maxLength={SECURITY_CODE_MAX_LENGTH} name="one-time-code" required value={securityCode} onChange={(event) => setSecurityCode(event.target.value)} />
@@ -266,10 +267,10 @@ export function AuthScreen() {
         </form>
 
         {!twoFactorRequired && activeMode === "login" && <>
-          <div className="authDivider"><span>또는</span></div>
+          <div className={styles.divider}><span>또는</span></div>
           <ActionButton
             aria-busy={passkeyMutation.isPending || undefined}
-            className="passkeyLoginButton"
+            className={styles.passkeyButton}
             disabled={authMutation.isPending || twoFactorMutation.isPending}
             onClick={() => passkeyMutation.isPending ? cancelPasskey() : passkeyMutation.mutate()}
             size="large"
@@ -280,10 +281,10 @@ export function AuthScreen() {
           {passkeyMutation.error && <Notice state="error">{passkeyMutation.error.message}</Notice>}
         </>}
 
-        {twoFactorRequired ? <p className="authModePrompt"><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : activeMode === "register" ? <p className="authModePrompt">
+        {twoFactorRequired ? <p className={styles.modePrompt}><button onClick={() => { setTwoFactorRequired(false); twoFactorMutation.reset(); }} type="button">비밀번호 로그인으로 돌아가기</button></p> : activeMode === "register" ? <p className={styles.modePrompt}>
           이미 계정이 있나요?
           <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("login")} type="button">로그인</button>
-        </p> : registrationOpen === true ? <p className="authModePrompt">
+        </p> : registrationOpen === true ? <p className={styles.modePrompt}>
           처음이신가요?
           <button disabled={authMutation.isPending || twoFactorMutation.isPending} onClick={() => changeMode("register")} type="button">계정 만들기</button>
         </p> : null}
