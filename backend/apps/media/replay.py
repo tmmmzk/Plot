@@ -403,15 +403,16 @@ def _finished_categories(year: ReplayYear | None) -> Counter[str]:
 
 
 def _grown_category(now: Counter[str], before: Counter[str]) -> str | None:
-    """The category whose share of the works finished grew most since the year before, by a point or more; none
-    without works finished in either year or without such a rise."""
+    """The category whose share of the works finished grew most since the year before, by five points or more and by
+    two works or more, so one work more among few is not a change of taste; none without works finished in either year
+    or without such a rise."""
     total, earlier = sum(now.values()), sum(before.values())
     if not total or not earlier:
         return None
-    change = {key: now[key] / total - before[key] / earlier for key in now.keys() | before.keys()}
+    change = {key: now[key] / total - before[key] / earlier for key in now if now[key] - before[key] >= 2}
     # Ties go to the category finished most, then by name.
-    key = min(change, key=lambda key: (-change[key], -now[key], key))
-    return key if change[key] >= 0.01 else None
+    key = min(change, key=lambda key: (-change[key], -now[key], key), default=None)
+    return key if key is not None and change[key] >= 0.05 else None
 
 
 def _replay_taste(year: ReplayYear, works, earlier, rank: Counter[int]) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
-from .replay import _longest_streak
+from .replay import _grown_category, _longest_streak
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -466,8 +466,8 @@ class ReplayTests(StatsRecords, TestCase):
             {"key": "book", "count": 1, "previous_count": 0},
             {"key": "tv", "count": 1, "previous_count": 0},
         ])
-        # Films were all of last year and a quarter of this one; the three that rose rose alike, so the first by name.
-        self.assertEqual(replay["taste"]["grown_category"], "anime")
+        # Films were all of last year and a quarter of this one; the others rose by one work each, too few to say so.
+        self.assertIsNone(replay["taste"]["grown_category"])
 
     def test_record_piles_put_the_best_liked_and_the_latest_dropped_first(self):
         def rewatch(title, finished_on, score=None):
@@ -715,6 +715,14 @@ class ReplayTests(StatsRecords, TestCase):
         for query in ({}, {"year": 0}, {"year": 9999}, {"year": "올해"}):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get("/api/media/stats/replay", query).status_code, 422)
+
+    def test_a_category_grows_by_its_share_and_by_works_both(self):
+        before = Counter(anime=5, tv=1)
+        # Films went from none to two of eight: a quarter more. The book, one work, is not counted.
+        self.assertEqual(_grown_category(Counter(anime=4, movie=2, tv=1, book=1), before), "movie")
+        # Two more films among fifty finished moved the share by less than five points.
+        self.assertIsNone(_grown_category(Counter(anime=47, movie=2, tv=1), Counter(anime=6)))
+        self.assertIsNone(_grown_category(Counter(anime=4), Counter()))
 
     def test_the_longest_streak_is_the_most_days_in_a_row(self):
         days = [date(2025, 1, 1), date(2025, 1, 2), date(2025, 1, 3), date(2025, 1, 5), date(2025, 1, 6)]
