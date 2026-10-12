@@ -26,7 +26,7 @@ from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEve
 from .release_dates import exact_date
 from .stats import (
     activity_counts_by_day, dated_watches, day_start, latest_per_work, minutes_per_progress, month_counts, month_row,
-    most_active_weekday, within_days,
+    most_active_weekday, watch_activities, within_days,
 )
 
 
@@ -197,11 +197,11 @@ def _days_between(start: str, end: str):
 def _replay_binge(year: ReplayYear) -> dict[str, Any] | None:
     """The most episodes of one work watched in one day: a TV season's watches, or an anime's episodes counted up one
     step at a time that day. A progress typed in at once may be catching up on past viewing, so it does not count: an
-    anime's jump is left out, and a TV season's watches saved at the same moment count once.
+    anime's jump is left out, and a TV season's watches saved at the same moment count once, as activities do.
     Three or more make a binge."""
     watched = (
         year.rows("watches")
-        .values(media_id=F("entry__media_id"), day=TruncDate("watched_at")).annotate(episodes=Count("watched_at", distinct=True))
+        .values(media_id=F("entry__media_id"), day=TruncDate("watched_at")).annotate(episodes=watch_activities())
         .order_by("-episodes", "day").first()
     )
     progressed = (

@@ -407,6 +407,19 @@ class ReplayTests(StatsRecords, TestCase):
         highlights = replay["highlights"]
         self.assertEqual((highlights["binge"], highlights["change_of_heart"], highlights["longest_wait"]), (None, None, None))
 
+    def test_seasons_saved_at_one_moment_are_one_watch_each(self):
+        # Three seasons of one work, each with two episodes typed in at the same moment: one watch a season, as the
+        # timeline counts them, so three in the day.
+        series = self.work("tv", "시즌 셋을 함께 올린 드라마", 50)
+        for number in (1, 2, 3):
+            season = self.record(series, season_number=number, status="in_progress", progress=2)
+            for episode in (1, 2):
+                EpisodeWatch.objects.create(entry=season, episode_number=episode, watched_at=self.at(date(2025, 5, 1)))
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertEqual(replay["highlights"]["binge"], {"media_id": series.id, "date": "2025-05-01", "episodes": 3})
+
     def test_a_release_date_that_is_no_day_is_read_as_unknown(self):
         # Stored as given; a day that does not exist leaves the wait to run from adding the work.
         film = self.work("movie", "날짜가 틀린 영화", 100)
