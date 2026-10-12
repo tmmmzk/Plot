@@ -75,3 +75,21 @@
   background: var(--control);
   color: var(--text);
 }
+
+@media (max-width: 600px) {
+  .toastViewport {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+    transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .toastViewport {
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+  }
+}

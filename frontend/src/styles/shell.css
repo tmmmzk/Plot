@@ -485,3 +485,102 @@
     font-size: 16px;
   }
 }
+
+@media (max-width: 1180px) {
+  :root {
+    --sidebar-width: 224px;
+  }
+
+  .pageScreen {
+    padding-inline: 38px;
+  }
+}
+
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 204px;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    height: auto;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+  }
+
+  .utilityPage {
+    width: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --sidebar-width: 0px;
+  }
+
+  .navItem {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .workspace {
+    margin-left: 0;
+  }
+
+  .searchOverlay {
+    top: 64px;
+  }
+
+  .pageScreen {
+    gap: 32px;
+    padding: 94px 22px 60px;
+  }
+
+  .pageHeading h1 {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 460px) {
+  .pageScreen {
+    padding-inline: 16px;
+  }
+
+  .pageHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace {
+    min-height: 100dvh;
+    margin-left: 0;
+    padding-top: var(--mobile-topbar-height);
+  }
+
+  .pageScreen {
+    gap: 28px;
+    min-height: calc(100dvh - var(--mobile-topbar-height));
+    padding: 24px var(--mobile-page-gutter) calc(36px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pageHeading {
+    align-items: center;
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .pageHeading h1 {
+    font-size: clamp(27px, 8vw, 31px);
+    line-height: 1.08;
+  }
+
+  .pageHeading p {
+    margin-top: 7px;
+    font-size: 13px;
+  }
+}

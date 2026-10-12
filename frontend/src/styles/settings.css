@@ -1,5 +1,17 @@
 /* Account, security, administration and settings UI. */
 
+@media (max-width: 900px) {
+  .passwordChangeForm > .actionButton {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .passwordChangeForm > .actionButton {
+    grid-column: auto;
+  }
+}
+
 .settingsLayout {
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
@@ -1378,7 +1390,6 @@
 }
 
 @media (max-width: 900px) {
-
   .settingsLayout {
     grid-template-columns: 148px minmax(0, 1fr);
     gap: 16px;
@@ -1563,7 +1574,6 @@
 }
 
 @media (max-width: 720px) {
-
   .settingsTabs::-webkit-scrollbar {
     display: none;
   }
