@@ -4014,11 +4014,14 @@
             "type": "integer"
           },
           "oldest": {
-            "items": {
-              "$ref": "#/components/schemas/StatsReplayOldestOut"
-            },
-            "title": "Oldest",
-            "type": "array"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatsReplayOldestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "quickest_new": {
             "anyOf": [

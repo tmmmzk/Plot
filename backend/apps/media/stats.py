@@ -23,10 +23,13 @@ STATS_ACTIVITY_DAYS = 371
 
 
 class _Row(Func):
-    """A record and a moment, counted with DISTINCT: watches saved together are one activity, as on the timeline
-    (`ActivityCandidate.activity_key`)."""
-
     function = "ROW"
+
+
+def watch_activities():
+    """Watches counted as activities: those of one record saved at the same moment are one, as on the timeline
+    (`ActivityCandidate.activity_key`)."""
+    return Count(_Row(F("entry_id"), F("watched_at")), distinct=True)
 
 
 def dated_watches(user):
@@ -49,7 +52,7 @@ def activity_counts_by_day(user, *, start_date: date, end_date: date) -> dict[da
     watch_days = (
         within_days(dated_watches(user), "watched_at", start_date, end_date)
         .values(day=TruncDate("watched_at"))
-        .annotate(count=Count(_Row(F("entry_id"), F("watched_at")), distinct=True))
+        .annotate(count=watch_activities())
         .order_by()
     )
     event_days = (
@@ -123,7 +126,7 @@ def month_counts(user, start_date: date | None = None, end_date: date | None = N
         completions = completions.filter(finished_on__range=(start_date, end_date))
     watches = (
         watches.values(month=TruncMonth("watched_at", output_field=DateField()), work=F("entry__media_id"))
-        .annotate(activities=Count(_Row(F("entry_id"), F("watched_at")), distinct=True), episodes=Count("id"))
+        .annotate(activities=watch_activities(), episodes=Count("id"))
         .order_by()
     )
     events = (

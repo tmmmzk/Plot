@@ -45,7 +45,7 @@ export function replayRecords(replay: StatsReplay): ReplayRecord[] {
     records.push({ key: "longest", value: String(highlights.longest.days), unit: "일", sentence: "가장 오래 붙잡은 작품", mediaIds: [highlights.longest.media_id] });
   }
   if (highlights.longest_wait) {
-    records.push({ key: "wait", value: String(highlights.longest_wait.days), unit: "일", sentence: "찜해 두고 가장 오래 묵힌 작품", mediaIds: [highlights.longest_wait.media_id] });
+    records.push({ key: "wait", value: String(highlights.longest_wait.days), unit: "일", sentence: "보기까지 가장 오래 걸린 작품", mediaIds: [highlights.longest_wait.media_id] });
   }
   if (highlights.change_of_heart) {
     const { after, before, media_id: mediaId } = highlights.change_of_heart;

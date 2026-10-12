@@ -10,14 +10,20 @@ from .models import MediaItem, ReleaseEvent
 DATE_ONLY_HOUR = 9
 EXACT_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 
-def _exact_release_date(media: MediaItem) -> date | None:
-    value = media.release_date.strip()
+def exact_date(value: str) -> date | None:
+    """A release date given to the day; none for one given only to the month or the year, or for a day that does not
+    exist."""
+    value = value.strip()
     if not EXACT_DATE.fullmatch(value):
         return None
     try:
         return date.fromisoformat(value)
     except ValueError:
         return None
+
+
+def _exact_release_date(media: MediaItem) -> date | None:
+    return exact_date(media.release_date)
 
 
 def _date_only_datetime(value: date) -> datetime:

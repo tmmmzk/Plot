@@ -443,11 +443,6 @@
   color: var(--text-inverse);
 }
 
-.replayFactWorks {
-  display: grid;
-  gap: 10px;
-}
-
 /* The headline with the split of new and older works on its right. */
 .replayErasHead {
   display: grid;
