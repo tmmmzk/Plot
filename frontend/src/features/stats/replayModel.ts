@@ -140,8 +140,9 @@ export function hourName(hour: number) {
 
 /**
  * The categories finished, five at most, each with its share of the year's works and of last year's, and a sentence on
- * them. Set beside last year, a category finished only then is kept. The server names the category that grew; the page
- * words it, and the year's first category, which is the year's only when no other has as many.
+ * them. Set beside last year, all of them, a category finished only then too, so a year's change is never cut off; there
+ * are no more than the media types. The server names the category that grew; the page words it, and the year's first
+ * category, which is the year's only when no other has as many.
  */
 export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "grown_category">, label: (key: string) => string) {
   const now = taste.categories.reduce((sum, row) => sum + row.count, 0);
@@ -150,7 +151,7 @@ export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "g
   const compared = before >= replayMinimums.lastYearWorks;
   const shown = taste.categories
     .filter((row) => row.count > 0 || (compared && row.previous_count > 0))
-    .slice(0, 5)
+    .slice(0, compared ? undefined : 5)
     .map((row) => ({
       key: row.key,
       label: label(row.key),

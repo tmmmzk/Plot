@@ -159,6 +159,10 @@ test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고,
   assert.deepEqual([alone.lead, alone.rows[0].previous], ['올해는 영화가 대부분이었어요', null]);
   assert.equal(lead([['anime', 3, 0], ['movie', 2, 0], ['book', 2, 0]]), '올해는 애니메이션을 가장 많이 봤어요');
   assert.equal(lead([['anime', 3, 0], ['movie', 3, 0], ['book', 2, 0]]), '여러 분야를 고루 즐겼어요');
+  // Beside last year every category is listed, so one finished only last year is not cut off; alone, five at most.
+  const six = [['anime', 3, 0], ['movie', 2, 0], ['tv', 2, 0], ['book', 1, 0], ['manga', 1, 0], ['game', 0, 6]];
+  const rowsOf = (rows, previous) => model.categoryView({ categories: rows.map(([key, count, previous_count]) => ({ key, count, previous_count: previous ? previous_count : 0 })), grown_category: null }, label).rows.length;
+  assert.deepEqual([rowsOf(six, true), rowsOf([...six.slice(0, 5), ['comic', 1, 0]], false)], [6, 5]);
   // Without last year beside it, a category not finished this year is left out.
   const unmatched = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 0 }, { key: 'book', count: 0, previous_count: 2 }], grown_category: null }, label));
   assert.deepEqual(unmatched.rows.map((row) => row.label), ['영화']);
