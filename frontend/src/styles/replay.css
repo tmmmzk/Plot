@@ -53,6 +53,12 @@
   font-weight: 500;
 }
 
+/* Darker on the colors at the top than in a panel. */
+.replayHeroNumbers dt {
+  color: color-mix(in srgb, var(--text) 72%, var(--background));
+  font-weight: 600;
+}
+
 .replayHeroNumbers dd,
 .replayNumbers dd {
   display: flex;
@@ -402,7 +408,6 @@
 
 /* The small headings over a part of a section. */
 .replayFacts dt,
-.replayScores figcaption,
 .replayRecordBody > span:first-child,
 .replayTasteList h3,
 .replayFirsts h3 {
@@ -825,22 +830,6 @@
   display: grid;
   gap: 14px;
   min-width: 0;
-}
-
-.replayHeatmapFacts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin: 0;
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-
-.replayHeatmapFacts span {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 500;
 }
 
 /* The weeks fill the panel; useHeatmapCells sets the cell size when the panel's width changes. */
