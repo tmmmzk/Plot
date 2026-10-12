@@ -11,6 +11,7 @@ import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } fro
 import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
+import styles from "./timeline.module.css";
 
 // An activity with the work it belongs to, which the response gives once for all of its activities.
 type TimelineActivity = TimelineRecord & { item: TimelineItem };
@@ -52,33 +53,33 @@ export function TimelineScreen({
   );
 
   return (
-    <section className="pageScreen utilityPage timelinePage">
+    <section className={["pageScreen", "utilityPage", styles.page].filter(Boolean).join(" ")}>
       <PageHeading title="타임라인" />
       <ActivityHeatmap preferences={preferences} />
 
-      <section aria-labelledby="timeline-records-title" className="timelineRecordsPanel">
+      <section aria-labelledby="timeline-records-title" className={styles.recordsPanel}>
         {timelineQuery.isLoading && (
-          <div className="timelineLoading"><LoadingSpinner label="활동 히스토리 불러오는 중" /></div>
+          <div className={styles.loading}><LoadingSpinner label="활동 히스토리 불러오는 중" /></div>
         )}
         {timelineQuery.error && <Notice state="error">{timelineQuery.error.message}</Notice>}
         {!timelineQuery.isLoading && !timelineQuery.error && months.length === 0 && (
-          <p className="timelineRecordsEmpty">아직 날짜가 있는 활동이 없어요</p>
+          <p className={styles.recordsEmpty}>아직 날짜가 있는 활동이 없어요</p>
         )}
         {months.length > 0 && (
-          <div className="timelineMonths">
+          <div className={styles.months}>
             {months.map((month) => (
-              <section aria-label={`${month.label} 활동`} className="timelineMonth" key={month.key}>
-                <header className="timelineMonthHeader">
+              <section aria-label={`${month.label} 활동`} className={styles.month} key={month.key}>
+                <header className={styles.monthHeader}>
                   <h3>{month.label}</h3>
                   <span>{month.summary}</span>
                 </header>
-                <div className="timelineDays">
+                <div className={styles.days}>
                   {month.days.map((day) => (
-                    <section className="timelineDay" key={day.key}>
-                      <header className="timelineDayHeader">
+                    <section className={styles.day} key={day.key}>
+                      <header className={styles.dayHeader}>
                         <time dateTime={day.key}>{day.label}</time>
                       </header>
-                      <div className="timelineDayRecords">
+                      <div className={styles.dayRecords}>
                         {day.groups.map((group) => (
                           <TimelineAction
                             group={group}
@@ -125,15 +126,15 @@ function TimelineAction({
   return (
     <button
       aria-label={`${first.item.title}, ${action}, 상세 보기`}
-      className="timelineAction"
+      className={styles.action}
       onClick={() => onOpenWork(first.item, first.record.season_number)}
       type="button"
     >
       <TimelinePoster record={first} />
-      <span className="timelineActionCopy">
+      <span className={styles.actionCopy}>
         <strong>{action}</strong>
-        <OverflowText className="timelineActionTitle" focusParent tooltip={first.item.title}>{first.item.title}</OverflowText>
-        {details && <OverflowText className="timelineActionMeta" tooltip={details}>{details}</OverflowText>}
+        <OverflowText className={styles.actionTitle} focusParent tooltip={first.item.title}>{first.item.title}</OverflowText>
+        {details && <OverflowText className={styles.actionMeta} tooltip={details}>{details}</OverflowText>}
       </span>
     </button>
   );
@@ -175,10 +176,10 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
   // A season's activity shows the season's poster where it has one.
   const posterUrl = record.record.season?.poster_url || record.item.images.poster.url;
   if (posterUrl) {
-    return <img alt="" className="timelinePoster" loading="lazy" src={posterUrl} />;
+    return <img alt="" className={styles.poster} loading="lazy" src={posterUrl} />;
   }
   return (
-    <span aria-hidden="true" className="timelinePoster timelinePosterFallback">
+    <span aria-hidden="true" className={[styles.poster, styles.posterFallback].filter(Boolean).join(" ")}>
       {getMediaTypeLabel(record.item.classification.effective).slice(0, 2)}
     </span>
   );

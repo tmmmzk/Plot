@@ -1013,14 +1013,14 @@
 }
 
 /* The weeks fill the panel; useHeatmapCells sets the cell size when the panel's width changes. */
-.replayHeatmap .timelineActivityGraph {
+.replayHeatmap [data-activity-graph] {
   --activity-cell-size: var(--replay-cell, 12px);
 }
 
-.replayPage .timelineActivityCell.level1 { background: color-mix(in srgb, var(--accent) 25%, var(--surface-subtle)); }
-.replayPage .timelineActivityCell.level2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface-subtle)); }
-.replayPage .timelineActivityCell.level3 { background: color-mix(in srgb, var(--accent) 75%, var(--surface-subtle)); }
-.replayPage .timelineActivityCell.level4 { background: var(--accent); }
+.replayPage [data-activity-cell][data-activity-level="1"] { background: color-mix(in srgb, var(--accent) 25%, var(--surface-subtle)); }
+.replayPage [data-activity-cell][data-activity-level="2"] { background: color-mix(in srgb, var(--accent) 50%, var(--surface-subtle)); }
+.replayPage [data-activity-cell][data-activity-level="3"] { background: color-mix(in srgb, var(--accent) 75%, var(--surface-subtle)); }
+.replayPage [data-activity-cell][data-activity-level="4"] { background: var(--accent); }
 
 /* What carries on */
 
