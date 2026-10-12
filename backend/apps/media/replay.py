@@ -457,9 +457,10 @@ def replay_overview(user, number: int) -> dict[str, Any]:
     progress, minutes = _progress_made(made)
     counts = _activity_counts(year)
     activities, month_works, episodes = month_counts(user, start_date, end_date)
-    # The works the year was spent watching, reading or playing: finished in it, moved forward in it, or watched in it.
-    # Adding a work, scoring it or noting it is activity, but not time spent on it. The works and months picked out are
-    # of these; the months' counts keep all activity.
+    # The works the year was spent watching, reading or playing: finished in it, or with progress made in it (`made`,
+    # the year's net gain, so progress raised and then taken back, as a slip undone, is none). Adding a work, scoring it
+    # or noting it is activity, but not time spent on it. The works and months picked out are of these; the months'
+    # counts keep all activity.
     seen = {*year.rows("finished").values_list("media_id", flat=True), *made}
     seen_shares = {month: Counter({work: count for work, count in shares.items() if work in seen}) for month, shares in month_works.items()}
     work_activity: Counter[int] = Counter()
