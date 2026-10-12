@@ -25,8 +25,8 @@ from .artwork_service import stored_media_point_color
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .release_dates import exact_date
 from .stats import (
-    activity_counts_by_day, dated_watches, day_start, latest_per_work, library_category, minutes_per_progress, month_counts,
-    month_row, most_active_weekday, watch_activities, within_days,
+    active_day_rows, activity_counts_by_day, dated_watches, day_start, latest_per_work, library_category, minutes_per_progress,
+    month_counts, month_row, most_active_weekday, watch_activities, within_days,
 )
 
 
@@ -565,7 +565,6 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         .order_by("-updated_at", "id").values_list("media_id", flat=True)[:8]
     )
     lists = year.rows("lists").order_by("created_at", "id")
-    days = [start_date + timedelta(days=offset) for offset in range((end_date - start_date).days + 1)]
     month_starts = [date(number, month, 1) for month in range(1, 13)]
     month_tops = {
         # The work the month was spent on most; ties go to the one added to Plot first.
@@ -600,6 +599,6 @@ def replay_overview(user, number: int) -> dict[str, Any]:
             "longest_streak": _longest_streak(counts),
             "most_active_weekday": most_active_weekday(counts),
             "hours": _activity_hours(year),
-            "days": [{"date": day, "count": counts.get(day, 0)} for day in days],
+            "days": active_day_rows(counts),
         },
     }

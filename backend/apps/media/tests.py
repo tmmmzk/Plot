@@ -1718,7 +1718,10 @@ class MediaApiTests(TestCase):
         counts = {day["date"]: day["count"] for day in payload["days"]}
         self.assertEqual(payload["start_date"], (today - timedelta(days=370)).isoformat())
         self.assertEqual(payload["end_date"], today.isoformat())
-        self.assertEqual(len(payload["days"]), 371)
+        # Only the days with activity, earliest first; the heatmap draws the rest as none.
+        self.assertEqual(payload["days"], [
+            {"date": (today - timedelta(days=1)).isoformat(), "count": 1}, {"date": today.isoformat(), "count": 2},
+        ])
         self.assertEqual(counts[today.isoformat()], 2)
         self.assertEqual(counts[(today - timedelta(days=1)).isoformat()], 1)
         self.assertEqual(payload["total_count"], 3)
