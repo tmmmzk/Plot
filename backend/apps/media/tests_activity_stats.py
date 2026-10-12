@@ -348,7 +348,10 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(replay["previous"], {"completed_count": 1, "recorded_minutes": 100 + 3 * 24 + 10 * 24 + 50, "active_days": 4})
         self.assertEqual([row["month"] for row in replay["months"]], [f"2025-{month:02d}" for month in range(1, 13)])
         self.assertEqual(replay["months"][3]["episode_count"], 2)
-        self.assertEqual(len(replay["activity"]["days"]), 365)
+        # The days with activity, earliest first, and nothing else.
+        days = replay["activity"]["days"]
+        self.assertEqual(([day["date"] for day in days], sum(day["count"] for day in days)), (sorted(day["date"] for day in days), replay["activity"]["total_count"]))
+        self.assertTrue(days and all(day["count"] > 0 for day in days))
         self.assertEqual(replay["years"], sorted({timezone.localdate().year, 2025, 2024}, reverse=True))
 
     def test_a_season_finished_counts_its_series_in_the_categories(self):

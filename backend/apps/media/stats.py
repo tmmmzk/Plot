@@ -95,11 +95,15 @@ def most_active_weekday(counts: dict[date, int]) -> int | None:
     return max(totals, key=lambda weekday: (totals[weekday], latest[weekday]), default=None)
 
 
+def active_day_rows(counts: dict[date, int]) -> list[dict[str, Any]]:
+    """The days with activity, earliest first, for a heatmap; it draws the days left out as none."""
+    return [{"date": day, "count": counts[day]} for day in sorted(counts)]
+
+
 def activity_overview(user) -> dict[str, Any]:
     end_date = timezone.localdate()
     start_date = end_date - timedelta(days=STATS_ACTIVITY_DAYS - 1)
     counts = activity_counts_by_day(user, start_date=start_date, end_date=end_date)
-    days = [start_date + timedelta(days=offset) for offset in range(STATS_ACTIVITY_DAYS)]
     return {
         "start_date": start_date,
         "end_date": end_date,
@@ -108,7 +112,7 @@ def activity_overview(user) -> dict[str, Any]:
         "max_count": max(counts.values(), default=0),
         "current_streak": _current_streak(counts, end_date),
         "most_active_weekday": most_active_weekday(counts),
-        "days": [{"date": day, "count": counts.get(day, 0)} for day in days],
+        "days": active_day_rows(counts),
     }
 
 

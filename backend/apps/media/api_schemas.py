@@ -534,6 +534,7 @@ class StatsActivityOut(Schema):
     current_streak: int
     # ISO weekday, 1 Monday to 7 Sunday; none without activity.
     most_active_weekday: int | None
+    # The days with activity, earliest first; the days left out had none.
     days: list[StatsActivityDayOut]
 
 
@@ -621,7 +622,7 @@ class StatsReplayActivityOut(Schema):
     longest_streak: int
     # ISO weekday, 1 Monday to 7 Sunday; none without activity.
     most_active_weekday: int | None
-    # Every day of the year, January 1 first.
+    # The days of the year with activity, earliest first; the days left out had none.
     days: list[StatsActivityDayOut]
     # For each hour of the day, 0 to 23, the days with activity recorded in it in the server's zone; a day counts once
     # an hour.
