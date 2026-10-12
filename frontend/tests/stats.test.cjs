@@ -144,11 +144,14 @@ test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고,
   const grown = plain(model.categoryView({ categories, grown_category: 'anime' }, label));
   assert.equal(grown.lead, '작년보다 애니메이션 비중이 늘었어요');
   assert.equal(model.categoryView({ categories, grown_category: null }, label).lead, '작년과 비슷한 분야를 봤어요');
-  // A category finished only last year is not listed.
-  assert.deepEqual(grown.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4]]);
+  // A category finished only last year stays, so last year's bar holds all of it.
+  assert.deepEqual(grown.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4], ['도서', 0, 2]]);
   // Four works last year are too few to set beside this year's.
   const alone = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 4 }], grown_category: 'movie' }, label));
   assert.deepEqual([alone.lead, alone.rows[0].previous], ['가장 많이 본 분야는 영화', null]);
+  // Without last year beside it, a category not finished this year is left out.
+  const unmatched = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 0 }, { key: 'book', count: 0, previous_count: 2 }], grown_category: null }, label));
+  assert.deepEqual(unmatched.rows.map((row) => row.label), ['영화']);
   assert.equal(model.categoryView({ categories: [{ key: 'movie', count: 0, previous_count: 3 }], grown_category: null }, label), null);
   assert.deepEqual([0, 3, 9, 12, 15, 21].map(model.hourName), ['밤 12시', '새벽 3시', '오전 9시', '낮 12시', '오후 3시', '밤 9시']);
 });

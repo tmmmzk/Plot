@@ -463,7 +463,7 @@ function CategoryBars({ rows }: { rows: NonNullable<ReturnType<typeof categoryVi
           <span>{year.name}</span>
           <div className="replayStack">
             {rows.map((row, index) => year.counts[index] > 0 && (
-              <span key={row.key} style={{ flexGrow: year.counts[index] }} title={`${row.label} ${year.counts[index]}편`}>
+              <span key={row.key} style={{ flex: `${year.counts[index]} 1 0` }} title={`${row.label} ${year.counts[index]}편`}>
                 {row.label} {year.counts[index]}
               </span>
             ))}

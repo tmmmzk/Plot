@@ -139,14 +139,17 @@ export function hourName(hour: number) {
 
 /**
  * The categories finished, five at most, and a sentence on them: the one the server found to have grown most in share
- * since last year, or the year's most when last year finished too few to set beside it.
+ * since last year, or the year's most when last year finished too few to set beside it. Set beside last year, a category
+ * finished only then is kept, so last year's bar holds all of it.
  */
 export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "grown_category">, label: (key: string) => string) {
-  const finished = taste.categories.filter((row) => row.count > 0);
-  if (!finished.length) return null;
+  if (!taste.categories.some((row) => row.count > 0)) return null;
   const before = taste.categories.reduce((sum, row) => sum + row.previous_count, 0);
   const compared = before >= replayMinimums.lastYearWorks;
-  const shown = finished.slice(0, 5).map((row) => ({ key: row.key, label: label(row.key), count: row.count, previous: compared ? row.previous_count : null }));
+  const shown = taste.categories
+    .filter((row) => row.count > 0 || (compared && row.previous_count > 0))
+    .slice(0, 5)
+    .map((row) => ({ key: row.key, label: label(row.key), count: row.count, previous: compared ? row.previous_count : null }));
   if (!compared) return { lead: `가장 많이 본 분야는 ${shown[0].label}`, rows: shown };
   const grown = taste.grown_category;
   return { lead: grown ? `작년보다 ${label(grown)} 비중이 늘었어요` : "작년과 비슷한 분야를 봤어요", rows: shown };
