@@ -15,18 +15,18 @@ from django.db.models import (
     Subquery, Sum, TextField, Value, When,
 )
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce, ExtractHour, ExtractYear, Greatest, Least, Round, TruncDate
+from django.db.models.functions import Cast, Coalesce, ExtractYear, Greatest, Least, Round, TruncDate
 from django.utils import timezone
 
 from apps.providers.normalization import PROGRESS_UNITS
 
-from .activity import activity_events, has_seasons, user_events
+from .activity import has_seasons, user_events
 from .artwork_service import stored_media_point_color
 from .models import MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
 from .release_dates import exact_date
 from .stats import (
-    active_day_rows, activity_counts_by_day, dated_watches, day_start, latest_per_work, library_category, minutes_per_progress,
-    month_counts, month_row, most_active_weekday, watch_activities, within_days,
+    active_day_rows, activity_counts_by_day, activity_counts_by_hour, dated_watches, day_start, days_of, latest_per_work,
+    library_category, minutes_per_progress, month_counts, month_row, most_active_weekday, watch_activities, within_days,
 )
 
 
@@ -501,22 +501,13 @@ def _replay_palette(user, top_works: list[tuple[int, int]], month_works: list[in
     return [{"color": color, "weight": weight} for color, weight in sorted(palette.items(), key=lambda item: -item[1])]
 
 
-def _activity_counts(year: ReplayYear) -> dict[date, int]:
-    return activity_counts_by_day(year.user, start_date=year.start, end_date=year.end)
-
-
-def _activity_hours(year: ReplayYear) -> list[int]:
-    """For each hour of the day, 0 to 23, the days with activity recorded in it, in the server's zone: the timeline's
-    activities and the watches with a time. A day counts once for each hour, so an evening of catching up counts once."""
-    slots: set[tuple[date, int]] = set()
-    for rows, field in ((activity_events(year.user), "occurred_at"), (dated_watches(year.user), "watched_at")):
-        slots.update(
-            within_days(rows, field, year.start, year.end)
-            .annotate(day=TruncDate(field), hour=ExtractHour(field)).order_by().values_list("day", "hour").distinct()
-        )
+def _recorded_hours(by_hour: dict[tuple[date, int | None], int]) -> list[int]:
+    """For each hour of the day, 0 to 23, the days with activity recorded in it (`activity_counts_by_hour`): a day counts
+    once for each hour, so an evening of catching up counts once. A finish has no hour."""
     hours = [0] * 24
-    for _day, hour in slots:
-        hours[hour] += 1
+    for _day, hour in by_hour:
+        if hour is not None:
+            hours[hour] += 1
     return hours
 
 
@@ -529,7 +520,7 @@ def _replay_totals(year: ReplayYear) -> dict[str, Any]:
     return {
         "completed_count": _completed_count(year),
         "recorded_minutes": _progress_made(_made_by_work(year))[1],
-        "active_days": len(_activity_counts(year)),
+        "active_days": len(activity_counts_by_day(year.user, start_date=year.start, end_date=year.end)),
     }
 
 
@@ -541,7 +532,8 @@ def replay_overview(user, number: int) -> dict[str, Any]:
     scored = latest_per_work(works.filter(score__isnull=False, media_id__in=year.rows("finished").values("media_id")))
     made = _made_by_work(year)
     progress, minutes = _progress_made(made)
-    counts = _activity_counts(year)
+    by_hour = activity_counts_by_hour(user, start_date=start_date, end_date=end_date)
+    counts = days_of(by_hour)
     activities, month_works, episodes = month_counts(user, start_date, end_date)
     # The works the year was spent watching, reading or playing: finished in it, or with progress made in it (`made`,
     # the year's net gain, so progress raised and then taken back, as a slip undone, is none). Adding a work, scoring it
@@ -596,7 +588,7 @@ def replay_overview(user, number: int) -> dict[str, Any]:
             "max_count": max(counts.values(), default=0),
             "longest_streak": _longest_streak(counts),
             "most_active_weekday": most_active_weekday(counts),
-            "hours": _activity_hours(year),
+            "hours": _recorded_hours(by_hour),
             "days": active_day_rows(counts),
         },
     }
