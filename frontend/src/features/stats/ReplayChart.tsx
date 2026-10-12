@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { ReplayBar } from "./ReplayBars";
+import styles from "./replay.module.css";
 
 const ReplayBars = lazy(() => import("./ReplayBars"));
 
@@ -13,7 +14,7 @@ export function Bars({ data, height = 120, onActiveChange, reach = 0, unit }: {
   unit: string;
 }) {
   return (
-    <Suspense fallback={<div className="replayBars" style={{ height: height + reach }} />}>
+    <Suspense fallback={<div className={styles.bars} style={{ height: height + reach }} />}>
       <ReplayBars data={data} height={height} onActiveChange={onActiveChange} reach={reach} unit={unit} />
     </Suspense>
   );

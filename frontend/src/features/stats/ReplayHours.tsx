@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Bars } from "./ReplayChart";
 import { hourName } from "./replayModel";
 import { sunDrawing } from "./replaySun";
+import styles from "./replay.module.css";
 
 /** The panel's width, measured only when it changes. */
 function useWidth(initial: number) {
@@ -75,7 +76,7 @@ function SunPath({ active, drawing, hours, peak, width }: {
   );
   const peakHour = peak + 0.5;
   return (
-    <div className="replaySun">
+    <div className={styles.sun}>
       <svg aria-label={`가장 많이 기록한 시간 ${peak}시, ${hours[peak]}일`} height={height} role="img" viewBox={`0 0 ${width} ${height}`}>
         <defs>
           <linearGradient gradientUnits="userSpaceOnUse" id={`${id}ground`} x1={x(0)} x2={x(24)}>
@@ -128,17 +129,17 @@ function SunPath({ active, drawing, hours, peak, width }: {
           </filter>
         </defs>
         {/* The horizon as a rim of light: its band blurred under its own sharp line. */}
-        <path className="replaySunRim" d={drawing.horizon} fill={`url(#${id}ground)`} filter={`url(#${id}glow)`} />
+        <path className={styles.sunRim} d={drawing.horizon} fill={`url(#${id}ground)`} filter={`url(#${id}glow)`} />
         <path d={drawing.horizon} fill={`url(#${id}ground)`} />
         <g mask={`url(#${id}below)`}>
-          <path className="replaySunBloom" d={bloom.fill} fill={`url(#${id}day)`} filter={`url(#${id}glow)`} />
+          <path className={styles.sunBloom} d={bloom.fill} fill={`url(#${id}day)`} filter={`url(#${id}glow)`} />
           <path d={arc.fill} fill={`url(#${id}day)`} />
-          <path className="replaySunSheen" d={arc.edge} mask={`url(#${id}edges)`} />
+          <path className={styles.sunSheen} d={arc.edge} mask={`url(#${id}edges)`} />
         </g>
-        <path className="replaySunFlare" d={flare.fill} filter={`url(#${id}glow)`} />
+        <path className={styles.sunFlare} d={flare.fill} filter={`url(#${id}glow)`} />
         {/* Pixel-sized and circular: the point's light must not stretch with the timeline. */}
-        <circle className="replaySunPointLight" cx={x(peakHour)} cy={y(peakHour)} fill={`url(#${id}pointLight)`} r="20" />
-        <circle className="replaySunPoint" cx={x(peakHour)} cy={y(peakHour)} fill={`url(#${id}pointSurface)`} r="5.4" />
+        <circle className={styles.sunPointLight} cx={x(peakHour)} cy={y(peakHour)} fill={`url(#${id}pointLight)`} r="20" />
+        <circle className={styles.sunPoint} cx={x(peakHour)} cy={y(peakHour)} fill={`url(#${id}pointSurface)`} r="5.4" />
       </svg>
     </div>
   );
@@ -156,10 +157,10 @@ export function RecordingHours({ hours, peak }: { hours: number[]; peak: number 
   // The same bars while the pointer moves, so hovering redraws only the path.
   const bars = useMemo(() => hours.map((value, hour) => ({ label: `${hour}시`, value, highlight: hour === peak })), [hours, peak]);
   return (
-    <figure className="replayHours">
-      <figcaption className="replayLead">주로 {hourName(peak)}대에 기록했어요</figcaption>
+    <figure className={styles.hours}>
+      <figcaption className={styles.lead}>주로 {hourName(peak)}대에 기록했어요</figcaption>
       {/* The path lies behind the chart's stretch above the bars, so pointing at the path points at its hour's bar. */}
-      <div className="replaySunChart" ref={ref}>
+      <div className={styles.sunChart} ref={ref}>
         <SunPath active={active} drawing={drawing} hours={hours} peak={peak} width={width} />
         <Bars
           data={bars}
