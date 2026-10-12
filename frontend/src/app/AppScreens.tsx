@@ -191,7 +191,7 @@ export function AppScreens({
       {screen.kind === "replay" && (
         <ReplayScreen
           entriesById={model.entriesById}
-          onChangeYear={(year) => navigate({ kind: "replay", year })}
+          onChangeYear={(year) => navigate({ kind: "replay", year }, true)}
           onOpenWork={(row) => navigate(detailScreenForItem(row.item))}
           preferences={preferences}
           year={screen.year ?? new Date().getFullYear()}
