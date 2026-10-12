@@ -107,18 +107,19 @@ export function replayDuration(minutes: number, locale: UserPreferences["locale"
   return { value, text: value.toLocaleString(locale), unit };
 }
 
-/** The year in one sentence: the works finished and, when there is any, the time spent; else the days recorded. */
+/** The year in one sentence: the works finished and, when there is any, the time spent; else the days recorded. The year
+itself is in the title above it. */
 export function replaySentence(replay: StatsReplay, thisYear: boolean, locale: UserPreferences["locale"]) {
-  const when = thisYear ? "올해" : `${replay.year}년에`;
   if (replay.completed_count) {
     // Books and games are not counted as time, so a year of them alone has works finished and no time.
     const time = replayDuration(replay.recorded_minutes, locale);
     return time.value
-      ? `${when} ${replay.completed_count}편을 끝내고, ${time.text}${time.unit}을 보냈어요`
-      : `${when} ${replay.completed_count}편을 끝냈어요`;
+      ? `${replay.completed_count}편을 끝내고, ${time.text}${time.unit}을 보냈어요`
+      : `${replay.completed_count}편을 끝냈어요`;
   }
-  if (replay.activity.active_days) return `${when} ${replay.activity.active_days}일 동안 기록했어요`;
-  return thisYear ? "올해 남긴 기록이 아직 없어요" : `${replay.year}년에 남긴 기록이 없어요`;
+  if (replay.activity.active_days) return `${replay.activity.active_days}일 동안 기록했어요`;
+  // This year may still have some to come.
+  return thisYear ? "아직 남긴 기록이 없어요" : "남긴 기록이 없어요";
 }
 
 /** An hour of the day as it is said: 새벽 3시, 오전 9시, 낮 12시, 오후 3시, 밤 9시. */

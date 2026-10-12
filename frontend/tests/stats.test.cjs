@@ -165,18 +165,19 @@ test('Replay 분야는 서버가 찾은 변화를 문장으로 옮기고, 시각
   assert.deepEqual([0, 3, 9, 12, 15, 21].map(model.hourName), ['밤 12시', '새벽 3시', '오전 9시', '낮 12시', '오후 3시', '밤 9시']);
 });
 
-test('Replay 첫 문장은 시간이 있을 때만 시간을 말한다', () => {
+test('Replay 첫 문장은 연도 없이, 시간이 있을 때만 시간을 말한다', () => {
   const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const year = (completed, minutes, activeDays = 0) => ({
     year: 2025, completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays },
   });
 
-  assert.equal(model.replaySentence(year(39, 12_300), true, 'ko-KR'), '올해 39편을 끝내고, 205시간을 보냈어요');
-  assert.equal(model.replaySentence(year(2, 45), false, 'ko-KR'), '2025년에 2편을 끝내고, 45분을 보냈어요');
+  assert.equal(model.replaySentence(year(39, 12_300), true, 'ko-KR'), '39편을 끝내고, 205시간을 보냈어요');
+  assert.equal(model.replaySentence(year(2, 45), false, 'ko-KR'), '2편을 끝내고, 45분을 보냈어요');
   // Only books and games finished: no time to tell.
-  assert.equal(model.replaySentence(year(3, 0.2), true, 'ko-KR'), '올해 3편을 끝냈어요');
-  assert.equal(model.replaySentence(year(0, 0, 4), false, 'ko-KR'), '2025년에 4일 동안 기록했어요');
-  assert.equal(model.replaySentence(year(0, 0), true, 'ko-KR'), '올해 남긴 기록이 아직 없어요');
+  assert.equal(model.replaySentence(year(3, 0.2), true, 'ko-KR'), '3편을 끝냈어요');
+  assert.equal(model.replaySentence(year(0, 0, 4), false, 'ko-KR'), '4일 동안 기록했어요');
+  assert.equal(model.replaySentence(year(0, 0), true, 'ko-KR'), '아직 남긴 기록이 없어요');
+  assert.equal(model.replaySentence(year(0, 0), false, 'ko-KR'), '남긴 기록이 없어요');
 });
 
 test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
