@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 // instead of building the context again, which stalled the page. Leaving gives the context back at once; one left for
 // the garbage collector keeps its memory, and returning to a page piled them up until the browser started dropping
 // them. Off screen or in a hidden tab it stops, and with reduced motion it draws one still frame. Without WebGL the
-// page keeps its plain background. Place it as the first child of a page; see styles/dither.css.
+// page keeps its plain background. Place it as the first child of a page; see dither.css.
 
 const CELL = 2;
 const FIELDS = 4;
