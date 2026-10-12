@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { IconButton } from "../ui";
+import styles from "./Toast.module.css";
 
 type ToastTone = "success" | "error";
 
@@ -49,15 +50,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div aria-label="알림" className="toastViewport">
+      <div aria-label="알림" className={styles.viewport}>
         {toasts.map((toast) => (
           <div
-            className={`toast toast-${toast.tone}${toast.closing ? " isClosing" : ""}`}
+            className={[styles.toast, toast.tone === "error" && styles.isError, toast.closing && styles.isClosing].filter(Boolean).join(" ")}
             key={toast.id}
             role={toast.tone === "error" ? "alert" : "status"}
             onAnimationEnd={() => { if (toast.closing) removeToast(toast.id); }}
           >
-            <span className="toastIcon"><FontAwesomeIcon icon={toast.tone === "error" ? faCircleExclamation : faCheck} /></span>
+            <span className={styles.icon}><FontAwesomeIcon icon={toast.tone === "error" ? faCircleExclamation : faCheck} /></span>
             <p>{toast.message}</p>
             <IconButton label="알림 닫기" onClick={() => dismissToast(toast.id)}><FontAwesomeIcon icon={faXmark} /></IconButton>
           </div>

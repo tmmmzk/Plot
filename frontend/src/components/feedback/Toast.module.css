@@ -1,6 +1,6 @@
 /* Toast notifications. */
 
-.toastViewport {
+.viewport {
   position: fixed;
   left: 50%;
   bottom: 24px;
@@ -24,16 +24,16 @@
   background: var(--panel);
   box-shadow: var(--shadow-soft);
   color: var(--text);
-  animation: toastReveal var(--motion-surface) var(--ease-spring-smooth) both;
+  animation: global(toastReveal) var(--motion-surface) var(--ease-spring-smooth) both;
   pointer-events: auto;
 }
 
 .toast.isClosing {
-  animation: toastDismiss 180ms var(--ease-exit) both;
+  animation: global(toastDismiss) 180ms var(--ease-exit) both;
   pointer-events: none;
 }
 
-.toastIcon {
+.icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +45,7 @@
   font-size: 13px;
 }
 
-.toast-error .toastIcon {
+.isError .icon {
   background: var(--danger-fill);
   color: var(--danger-text);
 }
@@ -77,7 +77,7 @@
 }
 
 @media (max-width: 600px) {
-  .toastViewport {
+  .viewport {
     right: 16px;
     bottom: 16px;
     left: 16px;
@@ -87,7 +87,7 @@
 }
 
 @media (max-width: 720px) {
-  .toastViewport {
+  .viewport {
     right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     left: 12px;
