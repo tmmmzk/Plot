@@ -2,7 +2,7 @@
    (the workspace for a page) and scrolls with it; the shader melts its bottom into the page's color, so nothing here
    masks it. A page sets --dither-height for how far down it reaches, and lifts its own content over it; a box with a
    background of its own sets --dither-base to melt into that instead. */
-.ditherBackdrop {
+.backdrop {
   position: absolute;
   inset: 0 0 auto;
   z-index: 0;
@@ -20,12 +20,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ditherBackdrop {
+  .backdrop {
     animation: none;
   }
 }
 
-.ditherBackdrop canvas {
+.backdrop canvas {
   display: block;
   width: 100%;
   height: 100%;
