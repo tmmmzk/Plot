@@ -4,6 +4,7 @@ import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef } from 
 
 import { getStatsReplay } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
+import { useToast } from "../../components/feedback/Toast";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
 import { libraryWorks, progressWords, replayPalette, replayRecords } from "./replayModel";
@@ -29,7 +30,8 @@ const ClosingSection = memo(sections.ClosingSection);
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
 export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
   entriesById: Map<number, LibraryRecord>;
-  onChangeYear: (year: number) => void;
+  // `replace` takes the place of the year asked for, as when going back to the one on show after it failed.
+  onChangeYear: (year: number, replace?: boolean) => void;
   onOpenWork: (row: LibraryRecord) => void;
   preferences: UserPreferences;
   year: number;
@@ -39,8 +41,23 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   const replayQuery = useQuery({
     queryKey: queryKeys.stats.replay(year), queryFn: () => getStatsReplay(year), placeholderData: keepPreviousData, refetchOnMount: "always"
   });
-  // Another year's page is drawn in the background, so the year's number turns without waiting for it.
+  // Another year's page is drawn in the background, so the year's number turns without waiting for it. Until it comes the
+  // year on show stays, under its own number: the title follows the year shown, the select the year asked for.
   const replay = useDeferredValue(replayQuery.data);
+  const shownYear = replay?.year ?? year;
+  // Another year that cannot be had goes back to the one on show, rather than leaving it under the other's number. It goes
+  // back before the page is drawn, so the failed year's error never flashes above the year on show.
+  const { showToast } = useToast();
+  const lastShown = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (replay) lastShown.current = replay.year;
+  }, [replay]);
+  useLayoutEffect(() => {
+    const back = lastShown.current;
+    if (!replayQuery.isError || back === null || back === year) return;
+    showToast(`${year}년 Replay를 불러오지 못했어요`, "error");
+    onChangeYear(back, true);
+  }, [onChangeYear, replayQuery.isError, showToast, year]);
   const { locale } = preferences;
   const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
   // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
@@ -67,13 +84,13 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
           </label>
         )}
         title={(
-          <span aria-label={`${year} Replay`} className="replayTitle">
+          <span aria-label={`${shownYear} Replay`} className="replayTitle">
             <NumberFlow
               format={{ useGrouping: false }}
               opacityTiming={numberFlowOpacityTiming}
               spinTiming={numberFlowTransformTiming}
               transformTiming={numberFlowTransformTiming}
-              value={year}
+              value={shownYear}
             />
             <span aria-hidden="true">Replay</span>
           </span>
