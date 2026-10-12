@@ -95,7 +95,8 @@ def _json_type(key: str):
 
 
 def _records_made(year: ReplayYear):
-    """The records but TV seasons and series with seasons, each with the progress it made in the year (`made`).
+    """The records but TV seasons and series with seasons that could have made progress in the year, each with the
+    progress it made (`made`).
 
     A record counts the changes the user made to its progress in the year, never below nothing; a record whose
     progress the user had not changed by the year's end (a film added as watched) counts all it had then on its
@@ -123,41 +124,60 @@ def _records_made(year: ReplayYear):
         When(finished_on__range=(year.start, year.end), then=at_year_end),
         default=Value(0.0),
     )
+    # Only a record changed in the year or finished in it can have made progress in it. The others are left out before
+    # their changes are looked through, as most of a library is not touched in a given year.
+    relevant = Q(finished_on__range=(year.start, year.end)) | Exists(year.rows("events").filter(kind="progress_changed", entry_id=OuterRef("pk")))
     tv = Q(media__media_type="tv")
-    return TrackingEntry.objects.filter(user=year.user).exclude(tv & (Q(season_number__isnull=False) | has_seasons())).annotate(made=made)
+    return (
+        TrackingEntry.objects.filter(user=year.user).filter(relevant)
+        .exclude(tv & (Q(season_number__isnull=False) | has_seasons())).annotate(made=made)
+    )
 
 
-def _progress_made(year: ReplayYear) -> tuple[dict[str, float], float]:
-    """The progress made in the year, by unit, and as time: TV seasons by the watches dated in it, other records as
-    `_records_made` counts them."""
+@dataclass(frozen=True)
+class Made:
+    """A work's progress made in the year, in its unit, and that progress as time (none for games and books)."""
+
+    media_type: str
+    amount: float
+    minutes: float
+
+
+def _made_by_work(year: ReplayYear) -> dict[int, Made]:
+    """Each work's progress made in the year: TV seasons by the watches dated in it, other records as `_records_made`
+    counts them. Counted once, as the year's totals and the works picked out of it all read it."""
     watches = (
         year.rows("watches")
-        .values(media_type=F("entry__media__media_type"))
+        .values(media_id=F("entry__media_id"), media_type=F("entry__media__media_type"))
         .annotate(amount=Count("id"), minutes=Sum(minutes_per_progress("entry__media", games=False)))
         .order_by()
     )
+    # `made` is written once: the database works out an expression again wherever it is used, and this one looks through
+    # each record's changes. A work's runtime is one, so its time is its progress times it, and a work that made none is
+    # left out here rather than by filtering on `made`.
     records = (
         _records_made(year)
-        .values(media_type=F("media__media_type"))
-        .annotate(amount=Sum("made"), minutes=Sum(F("made") * minutes_per_progress(games=False)))
+        .values("media_id", media_type=F("media__media_type"), per=minutes_per_progress(games=False))
+        .annotate(amount=Sum("made"))
         .order_by()
     )
+    made: dict[int, Made] = {}
+    for row in watches:
+        made[row["media_id"]] = Made(row["media_type"], float(row["amount"] or 0), float(row["minutes"] or 0))
+    for row in records:
+        amount = float(row["amount"] or 0)
+        if amount > 0:
+            before = made.get(row["media_id"], Made(row["media_type"], 0.0, 0.0))
+            made[row["media_id"]] = Made(before.media_type, before.amount + amount, before.minutes + amount * float(row["per"] or 0))
+    return made
+
+
+def _progress_made(made: dict[int, Made]) -> tuple[dict[str, float], float]:
+    """The progress made in the year, by unit, and as time."""
     amounts: Counter[str] = Counter()
-    minutes = 0.0
-    for rows in (watches, records):
-        for row in rows:
-            amounts[PROGRESS_UNITS.get(row["media_type"], "item")] += float(row["amount"] or 0)
-            minutes += float(row["minutes"] or 0)
-    return dict(amounts), minutes
-
-
-def _seen_works(year: ReplayYear) -> set[int]:
-    """The works the year was spent watching, reading or playing: finished in it, moved forward in it, or watched in
-    it. Adding a work, scoring it or noting it is activity, but not time spent on it."""
-    finished = year.rows("finished").values_list("media_id", flat=True)
-    progressed = _records_made(year).filter(made__gt=0).values_list("media_id", flat=True)
-    watched = year.rows("watches").values_list("entry__media_id", flat=True)
-    return {*finished, *progressed, *watched}
+    for work in made.values():
+        amounts[PROGRESS_UNITS.get(work.media_type, "item")] += work.amount
+    return dict(amounts), sum(work.minutes for work in made.values())
 
 
 def replay_years(user) -> list[int]:
@@ -197,7 +217,7 @@ def _replay_binge(year: ReplayYear) -> dict[str, Any] | None:
     return {"media_id": best["media_id"], "date": best["day"], "episodes": int(best["episodes"])}
 
 
-def _replay_highlights(year: ReplayYear, counts: dict[date, int], months) -> dict[str, Any]:
+def _replay_highlights(year: ReplayYear, made: dict[int, Made], counts: dict[date, int], months) -> dict[str, Any]:
     """The year's records worth a card: its first and last finish, the quickest and the longest, the longest wait,
     rewatches, drops, the biggest change of heart, the busiest day and month, and the game played most."""
     finished = year.rows("finished")
@@ -252,11 +272,7 @@ def _replay_highlights(year: ReplayYear, counts: dict[date, int], months) -> dic
         .order_by("-change", "-occurred_at").values("before", "after", media_id=F("entry__media_id")).first()
     )
     # A game's hours over all its playthroughs in the year.
-    game = (
-        _records_made(year).filter(media__media_type="game")
-        .values("media_id").annotate(hours=Sum("made")).filter(hours__gt=0)
-        .order_by("-hours", "media_id").first()
-    )
+    game = min((work for work, row in made.items() if row.media_type == "game"), key=lambda work: (-made[work].amount, work), default=None)
     binge = _replay_binge(year)
     busiest_day = max(counts, key=lambda day: (counts[day], day), default=None)
     busiest_month = max((month for month in months if months[month]), key=lambda month: (months[month], month), default=None)
@@ -274,7 +290,7 @@ def _replay_highlights(year: ReplayYear, counts: dict[date, int], months) -> dic
         "change_of_heart": rescored and {"media_id": rescored["media_id"], "before": rescored["before"], "after": rescored["after"]},
         "busiest_day": busiest_day and {"date": busiest_day, "count": counts[busiest_day]},
         "busiest_month": busiest_month and busiest_month.strftime("%Y-%m"),
-        "longest_game": game and {"media_id": game["media_id"], "hours": game["hours"]},
+        "longest_game": game and {"media_id": game, "hours": made[game].amount},
         "binge": binge,
     }
 
@@ -426,7 +442,7 @@ def _replay_totals(year: ReplayYear) -> dict[str, Any]:
     """Another year's headline numbers, counted as the year's own are, to set beside them."""
     return {
         "completed_count": _completed_count(year),
-        "recorded_minutes": _progress_made(year)[1],
+        "recorded_minutes": _progress_made(_made_by_work(year))[1],
         "active_days": len(_activity_counts(year)),
     }
 
@@ -437,11 +453,14 @@ def replay_overview(user, number: int) -> dict[str, Any]:
     start_date, end_date = year.start, year.end
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
     scored = latest_per_work(works.filter(score__isnull=False, media_id__in=year.rows("finished").values("media_id")))
-    progress, minutes = _progress_made(year)
+    made = _made_by_work(year)
+    progress, minutes = _progress_made(made)
     counts = _activity_counts(year)
     activities, month_works, episodes = month_counts(user, start_date, end_date)
-    # The works and months picked out are of the works the year was spent on; the months' counts keep all activity.
-    seen = _seen_works(year)
+    # The works the year was spent watching, reading or playing: finished in it, moved forward in it, or watched in it.
+    # Adding a work, scoring it or noting it is activity, but not time spent on it. The works and months picked out are
+    # of these; the months' counts keep all activity.
+    seen = {*year.rows("finished").values_list("media_id", flat=True), *made}
     seen_shares = {month: Counter({work: count for work, count in shares.items() if work in seen}) for month, shares in month_works.items()}
     work_activity: Counter[int] = Counter()
     for shares in seen_shares.values():
@@ -480,7 +499,7 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         "top_works": [{"media_id": work, "activity_count": count} for work, count in top_works],
         "months": [{**month_row(month, activities, month_works, episodes), "media_id": month_tops[month]} for month in month_starts],
         "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work]),
-        "highlights": _replay_highlights(year, counts, activities),
+        "highlights": _replay_highlights(year, made, counts, activities),
         "versus": _replay_versus(scored),
         "eras": _replay_eras(year, touched),
         "taste": _replay_taste(touched, MediaItem.objects.filter(id__in=earlier)),
