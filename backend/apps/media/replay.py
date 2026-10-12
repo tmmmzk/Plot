@@ -217,7 +217,7 @@ def _replay_binge(year: ReplayYear) -> dict[str, Any] | None:
     return {"media_id": best["media_id"], "date": best["day"], "episodes": int(best["episodes"])}
 
 
-def _replay_highlights(year: ReplayYear, made: dict[int, Made], counts: dict[date, int], months) -> dict[str, Any]:
+def _replay_highlights(year: ReplayYear, made: dict[int, Made], scores: dict[int, Any], counts: dict[date, int], months) -> dict[str, Any]:
     """The year's records worth a card: its first and last finish, the quickest and the longest, the longest wait,
     rewatches, drops, the biggest change of heart, the busiest day and month, the game played most and the work the
     most time went to."""
@@ -243,11 +243,6 @@ def _replay_highlights(year: ReplayYear, made: dict[int, Made], counts: dict[dat
         days = (row["finished_on"] - max(added, exact_date(row["release"]) or added)).days
         if days >= 30 and (waited is None or days > waited["days"]):
             waited = {"media_id": row["media_id"], "days": days}
-    # The user's score of a work, as the library shows it: its latest record with one.
-    score = (
-        TrackingEntry.objects.filter(user=year.user, media_id=OuterRef("media_id"), season_number__isnull=True, score__isnull=False)
-        .order_by("-playthrough", "-id").values("score")[:1]
-    )
     # When the work was first finished, before the year, by an earlier playthrough.
     first_seen = (
         TrackingEntry.objects.filter(user=year.user, media_id=OuterRef("media_id"), finished_on__lt=year.start)
@@ -255,10 +250,10 @@ def _replay_highlights(year: ReplayYear, made: dict[int, Made], counts: dict[dat
     )
     # A work once, by its highest playthrough finished in the year; its seasons are its own records. Highest scored first,
     # as the works one went back to are best told by the one liked most.
-    rewatched = (
+    rewatched = sorted(
         finished.filter(playthrough__gt=1).values("media_id").annotate(playthrough=Max("playthrough"), last=Max("finished_on"))
-        .annotate(score=Subquery(score), first_seen=Subquery(first_seen))
-        .order_by(F("score").desc(nulls_last=True), "last", "media_id").values("media_id", "playthrough", "first_seen")
+        .annotate(first_seen=Subquery(first_seen)).order_by(),
+        key=lambda row: (row["media_id"] not in scores, -scores.get(row["media_id"], 0), row["last"], row["media_id"]),
     )
     in_year = year.rows("events")
     # Each work once, the one dropped last first.
@@ -420,7 +415,7 @@ def _grown_category(now: Counter[str], before: Counter[str]) -> str | None:
     return key if key is not None and change[key] >= 0.05 else None
 
 
-def _replay_taste(year: ReplayYear, works, earlier, rank: Counter[int]) -> dict[str, Any]:
+def _replay_taste(year: ReplayYear, works, earlier, scores: dict[int, Any], rank: Counter[int]) -> dict[str, Any]:
     """The genres, studios and creators the year's works share most with the works of the first of each, the ones the
     works before the year never had, where the works came from, and the categories finished beside last year's. A
     game's platforms are where it came out, not where the user played it, so they are left out."""
@@ -443,11 +438,6 @@ def _replay_taste(year: ReplayYear, works, earlier, rank: Counter[int]) -> dict[
             led[name] = list(works.filter(source=first).values_list("id", flat=True) if name == "sources" else (
                 facets.filter(kind=kinds[name], key=first).values_list("media_id", flat=True)
             ))
-    scores = dict(
-        latest_per_work(TrackingEntry.objects.filter(
-            user=year.user, season_number__isnull=True, score__isnull=False, media_id__in={work for ids in led.values() for work in ids},
-        )).values_list("media_id", "score")
-    )
     return {
         **lists,
         "leader_works": {name: sorted(ids, key=lambda work: (-scores.get(work, -1), -rank[work], work))[:3] for name, ids in led.items()},
@@ -471,7 +461,7 @@ def _poster_colors(user, media_ids: list[int]) -> dict[int, str]:
     return {work: color.lower() for work, color in colors.items() if color}
 
 
-def _replay_palette(user, top_works: list[tuple[int, int]], month_works: list[int]) -> list[dict[str, Any]]:
+def _replay_palette(user, top_works: list[tuple[int, int]], month_works: list[int], scores: dict[int, Any]) -> list[dict[str, Any]]:
     """The year's colors with their weights, heaviest first: the top works' posters, weighed by their activity and
     nudged by their score, and the months' works when the top works give fewer than three colors.
 
@@ -481,10 +471,6 @@ def _replay_palette(user, top_works: list[tuple[int, int]], month_works: list[in
     colors = _poster_colors(user, [work for work, _ in top_works] + month_works)
     counts = sorted(count for _, count in top_works)
     ceiling = 2 * counts[len(counts) // 2] if counts else 1
-    scores = dict(
-        latest_per_work(TrackingEntry.objects.filter(user=user, season_number__isnull=True, score__isnull=False, media_id__in=[work for work, _ in top_works]))
-        .values_list("media_id", "score")
-    )
     heaviest = max((min(count, ceiling) for _, count in top_works), default=1)
     palette: dict[str, float] = {}
     for work, count in top_works:
@@ -545,6 +531,8 @@ def replay_overview(user, number: int) -> dict[str, Any]:
     for shares in seen_shares.values():
         work_activity.update(shares)
     touched = MediaItem.objects.filter(id__in=seen)
+    # The user's score of each of these works, as the library shows it: its latest record with one.
+    scores = dict(latest_per_work(works.filter(score__isnull=False, media_id__in=seen)).values_list("media_id", "score"))
     # The works known before the year: added, started or finished before it.
     earlier = TrackingEntry.objects.filter(user=user).filter(
         Q(created_at__date__lt=start_date) | Q(started_on__lt=start_date) | Q(finished_on__lt=start_date)
@@ -575,11 +563,11 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         "previous": year.previous and _replay_totals(year.previous),
         "top_works": [{"media_id": work, "activity_count": count} for work, count in top_works],
         "months": [{**month_row(month, activities, month_works, episodes), "media_id": month_tops[month]} for month in month_starts],
-        "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work]),
-        "highlights": _replay_highlights(year, made, counts, activities),
+        "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work], scores),
+        "highlights": _replay_highlights(year, made, scores, counts, activities),
         "versus": _replay_versus(year, scored),
         "eras": _replay_eras(year, touched),
-        "taste": _replay_taste(year, touched, MediaItem.objects.filter(id__in=earlier), work_activity),
+        "taste": _replay_taste(year, touched, MediaItem.objects.filter(id__in=earlier), scores, work_activity),
         "still_going": list(still_going),
         "lists": {"count": lists.count(), "first": list(lists.values("id", "title")[:3])},
         "activity": {
