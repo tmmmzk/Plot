@@ -1,36 +1,57 @@
-/* Library, poster and search result layouts. */
+/* Library screen, view controls, and filters. */
 
-@media (max-width: 720px) {
-  .searchBar {
-    top: 10px;
-    width: calc(100% - 28px);
-  }
-  .posterCardSlot {
-    flex-basis: 158px;
-  }
-  .posterArtwork {
-    height: 237px;
-  }
-  .posterGrid .posterCard {
-    width: 100%;
-  }
-  .searchCard {
-    width: 100%;
-  }
+.pageScreen:has(> .libraryEmptyState) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.libraryEmptyState {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 0 clamp(24px, 6vh, 56px);
+  text-align: center;
+}
+
+.libraryEmptyCopy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.libraryEmptyCopy strong {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.libraryEmptyCopy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.categoryControls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.categoryControls select {
+  min-width: 138px;
+  height: 42px;
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--control);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 @media (max-width: 460px) {
-  .searchBar {
-    grid-template-columns: 18px minmax(92px, 1fr) auto;
-    gap: 7px;
-    padding-inline: 13px 8px;
-  }
-  .searchScope {
-    max-width: 92px;
-    padding: 0 26px 0 4px;
-    background-position: right 5px center;
-    font-size: 12px;
-  }
   .categoryControls {
     width: 100%;
     justify-content: flex-start;
@@ -49,7 +70,6 @@
 }
 
 @media (max-width: 720px) {
-
   .libraryFilterFields label > span {
     color: var(--muted);
     font-size: 12px;
@@ -65,77 +85,6 @@
     background: var(--control);
     color: var(--text);
     font-size: 16px;
-  }
-
-  .posterShelf {
-    gap: 14px;
-  }
-
-  .posterShelf h2 {
-    font-size: 18px;
-  }
-
-  .posterRail {
-    width: auto;
-    max-width: none;
-    margin-inline: calc(var(--mobile-page-gutter) * -1);
-    gap: 14px;
-    padding: 0 var(--mobile-page-gutter) 10px;
-    scroll-padding-inline: var(--mobile-page-gutter);
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  .posterRail::-webkit-scrollbar {
-    display: none;
-  }
-
-  .posterRail > .posterCardSlot {
-    flex: 0 0 clamp(152px, 42vw, 164px);
-    scroll-snap-align: start;
-  }
-
-  .posterArtwork,
-.posterGrid .posterArtwork {
-    height: auto;
-    aspect-ratio: 2 / 3;
-    border-radius: 15px;
-  }
-
-  .posterCard:hover .posterArtwork {
-    box-shadow: none;
-  }
-
-  .posterCardTitle {
-    height: 18px;
-    margin-top: 9px;
-  }
-
-  .posterCardTitle > strong {
-    font-size: 14px;
-  }
-
-  .posterMetaRow {
-    margin-top: 4px;
-  }
-
-  .posterMetaRow.hasQuickProgress {
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
-    gap: 4px;
-  }
-
-  .posterGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 14px;
-  }
-
-  .posterGrid .posterCardSlot,
-.posterGrid .posterCard {
-    width: 100%;
-  }
-
-  .posterStatusMetadata {
-    inset: 9px 9px auto;
   }
 
   .mobileLibraryViewButton {
@@ -161,46 +110,9 @@
   .libraryFilterDone {
     justify-self: end;
   }
-
-  .searchGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 26px 14px;
-  }
-
-  .searchCard.is-rail {
-    flex-basis: clamp(152px, 42vw, 164px);
-    width: auto;
-  }
-
-  .searchPoster {
-    height: auto;
-    max-height: 310px;
-    aspect-ratio: 2 / 3;
-    border-radius: 15px;
-  }
-
-  .searchResultTitle {
-    font-size: 14px;
-  }
-
-  .searchBar input {
-    font-size: 16px;
-  }
 }
 
 @media (max-width: 360px) {
-  .posterRail > .posterCardSlot {
-    flex-basis: 150px;
-  }
-
-  .posterGrid {
-    gap-inline: 10px;
-  }
-
-  .posterCardTitle > strong {
-    font-size: 13px;
-  }
-
   .mobileLibraryViewButton .actionButtonContent {
     gap: 0;
     font-size: 0;
@@ -208,5 +120,11 @@
 
   .mobileLibraryViewButton svg {
     font-size: 15px;
+  }
+}
+
+@media (max-width: 720px) {
+  .desktopCategoryControls {
+    display: none;
   }
 }

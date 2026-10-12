@@ -129,7 +129,6 @@
 }
 
 @media (max-width: 720px) {
-
   .dragRailHeader {
     min-height: 34px;
   }
@@ -191,4 +190,21 @@
 .fadeScrollEdge.isBottom {
   bottom: 0;
   background: linear-gradient(to top, var(--panel), transparent);
+}
+
+@media (max-width: 720px) {
+  .posterRail {
+    width: auto;
+    max-width: none;
+    margin-inline: calc(var(--mobile-page-gutter) * -1);
+    gap: 14px;
+    padding: 0 var(--mobile-page-gutter) 10px;
+    scroll-padding-inline: var(--mobile-page-gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .posterRail::-webkit-scrollbar {
+    display: none;
+  }
 }
