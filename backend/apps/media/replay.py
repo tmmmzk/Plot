@@ -456,7 +456,6 @@ def _replay_taste(year: ReplayYear, works, earlier, rank: Counter[int]) -> dict[
         "new_genres": _first_met(facets, earlier, MediaFacet.Kind.GENRE),
         "new_studios": _first_met(facets, earlier, MediaFacet.Kind.STUDIO),
         "new_creators": _first_met(facets, earlier, MediaFacet.Kind.CREATOR),
-        "languages": _top_keys(works.exclude(language=""), "language"),
     }
 
 
@@ -578,7 +577,6 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         "start_date": start_date,
         "end_date": end_date,
         "completed_count": _completed_count(year),
-        "started_count": year.rows("started").values("media_id").distinct().count(),
         "recorded_minutes": minutes,
         "progress": [{"unit": unit, "amount": amount} for unit, amount in sorted(progress.items()) if amount],
         "average_score": scored.aggregate(average=Avg(Cast("score", FloatField())))["average"],
