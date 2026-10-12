@@ -1,7 +1,7 @@
-/* Authentication, boot, and service error screens. */
+/* Authentication, boot, and service error screens. Shared controls from controls.css are marked :global. */
 
-.authScreen,
-.bootScreen {
+.screen,
+.boot {
   display: grid;
   place-items: center;
   min-height: 100vh;
@@ -9,7 +9,7 @@
   background: var(--background);
 }
 
-.authScreen {
+.screen {
   position: relative;
   /* A stable viewport keeps the form still when Safari's toolbar changes height. */
   min-height: 100svh;
@@ -18,17 +18,17 @@
   background: var(--black);
 }
 
-html:has(.authScreen),
-body:has(.authScreen) {
+html:has(.screen),
+body:has(.screen) {
   background: var(--black);
   overscroll-behavior-y: none;
 }
 
-body:has(.authScreen) {
+body:has(.screen) {
   min-height: 100svh;
 }
 
-.authBackdrop {
+.backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -41,7 +41,7 @@ body:has(.authScreen) {
   pointer-events: none;
 }
 
-.authBackdrop::after {
+.backdrop::after {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -55,11 +55,11 @@ body:has(.authScreen) {
   content: "";
 }
 
-.authBackdrop:has(.authPosterWall.isEmpty)::after {
+.backdrop:has(.posterWall.isEmpty)::after {
   background: transparent;
 }
 
-.authPosterWall {
+.posterWall {
   position: absolute;
   inset: -16vh -16vw;
   z-index: 0;
@@ -73,7 +73,7 @@ body:has(.authScreen) {
   pointer-events: none;
 }
 
-.authPosterWall.isEmpty {
+.posterWall.isEmpty {
   inset: 0;
   min-width: 0;
   background: var(--black);
@@ -81,33 +81,33 @@ body:has(.authScreen) {
   transform: none;
 }
 
-.authPosterWall.isSparse {
+.posterWall.isSparse {
   gap: clamp(24px, 3vw, 40px);
 }
 
-.authPosterWall.isSparse .authPosterSet {
+.posterWall.isSparse .posterSet {
   gap: clamp(24px, 4vh, 40px);
 }
 
-.authPosterColumn {
+.posterColumn {
   flex: 0 0 clamp(140px, 11vw, 190px);
   height: 128vh;
   overflow: hidden;
 }
 
-.authPosterSet {
+.posterSet {
   display: grid;
   gap: 14px;
 }
 
-.authPosterColumn:nth-child(3n + 2) .authPosterSet {
+.posterColumn:nth-child(3n + 2) .posterSet {
   transform: translateY(-6%);
 }
-.authPosterColumn:nth-child(3n) .authPosterSet {
+.posterColumn:nth-child(3n) .posterSet {
   transform: translateY(-12%);
 }
 
-.authPosterTile {
+.posterTile {
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
@@ -116,19 +116,19 @@ body:has(.authScreen) {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
 }
 
-.authPosterTile img {
+.posterTile img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.bootScreen {
+.boot {
   color: var(--muted);
   font-size: 26px;
 }
 
-.authPanel {
+.panel {
   display: grid;
   gap: 30px;
   width: min(420px, 100%);
@@ -139,7 +139,7 @@ body:has(.authScreen) {
   -webkit-backdrop-filter: blur(24px) saturate(125%);
 }
 
-.authScreen .authPanel {
+.screen .panel {
   gap: 30px;
   width: min(440px, 100%);
   padding: 38px 40px 34px;
@@ -151,27 +151,27 @@ body:has(.authScreen) {
   -webkit-backdrop-filter: blur(18px) saturate(105%);
 }
 
-.authScreen .authTitle h1 {
+.screen .title h1 {
   color: var(--text);
   font-size: 30px;
   letter-spacing: -0.025em;
 }
 
-.authScreen .formStack {
+.screen .form {
   gap: 16px;
 }
 
-.authScreen .formStack .formControl {
+.screen .form :global(.formControl) {
   min-height: 50px;
   background: var(--control);
   box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
 }
 
-.authScreen [data-variant="primary"] {
+.screen [data-variant="primary"] {
   margin-top: 4px;
 }
 
-.authModePrompt {
+.modePrompt {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -181,7 +181,7 @@ body:has(.authScreen) {
   font-size: 13px;
 }
 
-.authModePrompt button {
+.modePrompt button {
   padding: 0;
   border: 0;
   background: transparent;
@@ -190,13 +190,13 @@ body:has(.authScreen) {
   font-weight: 600;
 }
 
-.authModePrompt button:hover {
+.modePrompt button:hover {
   color: var(--accent-strong);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.authDivider {
+.divider {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -204,17 +204,17 @@ body:has(.authScreen) {
   color: var(--muted);
   font-size: 12px;
 }
-.authDivider::before,
-.authDivider::after {
+.divider::before,
+.divider::after {
   flex: 1;
   height: 1px;
   background: var(--media-placeholder);
   content: "";
 }
-.passkeyLoginButton {
+.passkeyButton {
   border: 1px solid var(--line);
 }
-.passkeyLoginButton:hover:not(:disabled) {
+.passkeyButton:hover:not(:disabled) {
   border-color: var(--icon-muted);
 }
 
@@ -229,7 +229,7 @@ body:has(.authScreen) {
   font-weight: 700;
 }
 
-.authTitle h1 {
+.title h1 {
   margin: 0;
   color: var(--text);
   font-size: 40px;
@@ -238,23 +238,23 @@ body:has(.authScreen) {
   letter-spacing: -0.035em;
 }
 
-.authTitle p {
+.title p {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 14px;
   font-weight: 400;
 }
 
-.formStack {
+.form {
   display: grid;
   gap: 18px;
 }
 
-.formStack .formFieldLabel {
+.form :global(.formFieldLabel) {
   font-size: 13px;
 }
 
-.formStack .formControl {
+.form :global(.formControl) {
   min-height: 48px;
   border-radius: 15px;
   background: rgb(var(--panel-rgb) / 0.72);
@@ -263,23 +263,23 @@ body:has(.authScreen) {
     0 4px 14px rgba(44, 49, 66, 0.035);
 }
 
-.formStack .formControl:focus {
+.form :global(.formControl):focus {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 @media (max-width: 640px) {
-  .authScreen,
-.bootScreen {
+  .screen,
+.boot {
     padding: 18px;
   }
 
-  .authPanel {
+  .panel {
     gap: 26px;
     padding: 26px;
     border-radius: 24px;
   }
 
-  .authScreen .authPanel {
+  .screen .panel {
     gap: 26px;
     padding: 30px 24px 26px;
     border-radius: 20px;
@@ -288,13 +288,13 @@ body:has(.authScreen) {
 
 @media (max-width: 720px) {
 
-  .authScreen,
-.bootScreen {
+  .screen,
+.boot {
     min-height: 100dvh;
     padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
   }
 
-  .authScreen {
+  .screen {
     min-height: 100svh;
     padding-right: max(18px, env(safe-area-inset-right, 0px));
     padding-left: max(18px, env(safe-area-inset-left, 0px));

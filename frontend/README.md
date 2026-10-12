@@ -29,3 +29,5 @@
 - 전역 CSS는 모두 `src/styles.css`에서 정한 순서로 불러온다. 컴포넌트에서 전역 CSS를 직접 import하지 않는다. Vite는 컴포넌트가 불러온 CSS의 순서를 개발 서버와 빌드에서 다르게 만들 수 있고, 지금 클래스는 전역이라 순서가 바뀌면 이기는 규칙이 바뀐다.
 - 다른 기능의 클래스를 가져다 쓰지 않는다. 같이 쓸 모양은 공용 부품으로 올린다.
 - 새 화면과 새 공용 부품은 CSS Modules(`*.module.css`)로 만들어 그 컴포넌트에서 import한다. 기존 CSS는 [UI 정리](../docs/plans/structure-audit.md#통합-실행-순서)에서 기능 폴더 단위로 옮긴다.
+- `main.tsx`는 전역 CSS를 어떤 컴포넌트보다 먼저 import한다. 그래야 모듈 CSS가 개발 서버와 빌드 모두에서 전역 CSS 뒤에 온다. 순서가 바뀌면 같은 강도의 공용 규칙(`.actionButton` 등)이 모듈 규칙을 이긴다.
+- 모듈 안에서 공용 컨트롤의 클래스(`formControl`, `formFieldLabel` 등)를 고칠 때는 `:global(.formControl)`처럼 표시한다. 프론트 테스트 로더는 모듈 import를 클래스 이름 그대로 돌려준다.

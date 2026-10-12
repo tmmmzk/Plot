@@ -7,7 +7,6 @@
 @import "./components/poster/poster.css";
 @import "./components/search/search-results.css";
 @import "./components/layout/mobile-chrome.css";
-@import "./features/auth/auth.css";
 @import "./features/home/home.css";
 @import "./features/discover/discover.css";
 @import "./features/detail/detail-hero.css";
