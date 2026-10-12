@@ -26,3 +26,7 @@ test('넘겨준 import는 그대로 쓴다', () => {
   assert.deepEqual([...source.labelNames()], ['movie']);
   assert.equal(source.hasLabel(), true);
 });
+
+test('CSS Modules는 넘기지 않아도 클래스 이름을 그대로 돌려준다', () => {
+  assert.equal(loaded().cardClass(), 'card');
+});
