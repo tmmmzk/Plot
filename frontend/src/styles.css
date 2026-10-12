@@ -22,7 +22,6 @@
 @import "./features/setup/setup.css";
 @import "./features/stats/stats.css";
 @import "./features/stats/replay.css";
-@import "./features/calendar/calendar.css";
 @import "./features/lists/lists.css";
 @import "./features/settings/notifications.css";
 @import "./styles/motion.css";

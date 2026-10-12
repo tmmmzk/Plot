@@ -1,39 +1,39 @@
 /* Release calendar. */
 
-.calendarPage {
+.page {
   gap: 30px;
 }
 
-.calendarRefreshButton {
+.refreshButton {
   flex: 0 0 auto;
 }
 
-.calendarHeadingActions {
+.headingActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.dialogPanel.calendarSubscriptionDialog {
+:global(.dialogPanel).subscriptionDialog {
   width: min(600px, 100%);
 }
 
-.calendarSubscriptionDialog > .dialogHeader {
+.subscriptionDialog > :global(.dialogHeader) {
   margin-bottom: 18px;
 }
 
-.calendarSubscriptionContent {
+.subscriptionContent {
   display: grid;
   gap: 18px;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.calendarSubscriptionContent .formField {
+.subscriptionContent :global(.formField) {
   gap: 8px;
 }
 
-.calendarSubscriptionActions {
+.subscriptionActions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -41,11 +41,11 @@
   margin-top: 4px;
 }
 
-.calendarSubscriptionRemove {
+.subscriptionRemove {
   margin-right: auto;
 }
 
-.calendarSubscriptionHelp a {
+.subscriptionHelp a {
   display: inline-flex;
   align-items: center;
   gap: var(--space-half);
@@ -55,18 +55,18 @@
   white-space: nowrap;
 }
 
-.calendarSubscriptionHelp a:is(:hover, :focus-visible) {
+.subscriptionHelp a:is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.calendarSubscriptionHelp a svg {
+.subscriptionHelp a svg {
   width: 12px;
   height: 12px;
   color: var(--muted);
 }
 
-.calendarPanel {
+.panel {
   display: grid;
   gap: 18px;
   min-width: 0;
@@ -75,25 +75,25 @@
   background: var(--panel);
 }
 
-.calendarToolbar,
-.calendarDateControls,
-.calendarViewControls,
-.calendarMonthNavigator {
+.toolbar,
+.dateControls,
+.viewControls,
+.monthNavigator {
   display: flex;
   align-items: center;
 }
 
-.calendarToolbar {
+.toolbar {
   justify-content: space-between;
   gap: 18px;
 }
 
-.calendarDateControls {
+.dateControls {
   gap: 8px;
   min-width: 0;
 }
 
-.calendarMonthNavigator {
+.monthNavigator {
   min-width: 260px;
   justify-content: space-between;
   gap: 6px;
@@ -102,7 +102,7 @@
   background: var(--surface-muted);
 }
 
-.calendarMonthNavigator > .iconButton {
+.monthNavigator > :global(.iconButton) {
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
@@ -111,12 +111,12 @@
   color: var(--muted);
 }
 
-.calendarMonthNavigator > .iconButton:hover {
+.monthNavigator > :global(.iconButton):hover {
   background: var(--panel);
   color: var(--text);
 }
 
-.calendarMonthNavigator > strong {
+.monthNavigator > strong {
   flex: 1 1 auto;
   min-width: 150px;
   color: var(--text);
@@ -125,7 +125,7 @@
   text-align: center;
 }
 
-.calendarTodayButton {
+.todayButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -140,39 +140,39 @@
   font-weight: 650;
 }
 
-.calendarTodayButton:disabled {
+.todayButton:disabled {
   color: var(--muted);
   opacity: 0.48;
 }
 
-.calendarViewControls {
+.viewControls {
   justify-content: flex-end;
   gap: 10px;
 }
 
-.calendarViewControls .segmentedControl button {
+.viewControls :global(.segmentedControl) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
 }
 
-.calendarGridViewport {
+.gridViewport {
   min-width: 0;
 }
 
-.calendarWeekdays,
-.calendarGrid {
+.weekdays,
+.grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
 }
 
-.calendarWeekdays {
+.weekdays {
   margin-bottom: 6px;
 }
 
-.calendarWeekdays > span {
+.weekdays > span {
   padding: 7px 8px;
   color: var(--muted);
   font-size: 12px;
@@ -180,7 +180,7 @@
   text-align: center;
 }
 
-.calendarDay {
+.day {
   position: relative;
   min-width: 0;
   min-height: 150px;
@@ -190,12 +190,12 @@
   background: var(--surface-subtle);
 }
 
-.calendarDay.isOutside {
+.day.isOutside {
   background: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
   box-shadow: none;
 }
 
-.calendarDayNumber {
+.dayNumber {
   display: grid;
   width: 27px;
   height: 27px;
@@ -208,12 +208,12 @@
   font-weight: 650;
 }
 
-.calendarDay.isToday .calendarDayNumber {
+.day.isToday .dayNumber {
   background: var(--accent-fill);
   color: #ffffff;
 }
 
-.calendarDayEvents {
+.dayEvents {
   display: grid;
   gap: var(--space-half);
   max-height: 104px;
@@ -222,7 +222,7 @@
   scrollbar-width: thin;
 }
 
-.calendarGridEvent {
+.gridEvent {
   display: grid;
   align-items: center;
   width: 100%;
@@ -236,30 +236,30 @@
   text-align: left;
 }
 
-.calendarGridEvent:hover {
+.gridEvent:hover {
   background: var(--panel);
   box-shadow: 0 5px 14px rgba(27, 27, 24, 0.06);
 }
 
-.calendarGridEventCopy {
+.gridEventCopy {
   display: grid;
   gap: var(--space-half);
   min-width: 0;
 }
 
-.calendarGridEventCopy strong,
-.calendarGridEventMeta {
+.gridEventCopy strong,
+.gridEventMeta {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.calendarGridEventCopy strong {
+.gridEventCopy strong {
   font-size: 11.5px;
   font-weight: 650;
 }
 
-.calendarGridEventMeta {
+.gridEventMeta {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -269,31 +269,31 @@
   font-weight: 550;
 }
 
-.calendarGridEventMeta b {
+.gridEventMeta b {
   color: var(--text);
   font-weight: 650;
 }
 
-.calendarMobileDayEvents {
+.mobileDayEvents {
   display: none;
 }
 
-.calendarMobileDay {
+.mobileDay {
   display: none;
 }
 
-.calendarList {
+.list {
   display: grid;
   gap: var(--space-2);
 }
 
-.calendarListDay {
+.listDay {
   display: grid;
   gap: var(--space-1);
   border-radius: var(--radius);
 }
 
-.calendarListDay > header {
+.listDay > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -302,19 +302,19 @@
   padding: 0 var(--space-2);
 }
 
-.calendarListDay > header > div {
+.listDay > header > div {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-.calendarListDay > header time {
+.listDay > header time {
   color: var(--text);
   font-size: 14px;
   font-weight: 650;
 }
 
-.calendarListDay > header span {
+.listDay > header span {
   padding: var(--space-half) var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--accent-fill);
@@ -323,13 +323,13 @@
   font-weight: 650;
 }
 
-.calendarListDay > header small {
+.listDay > header small {
   color: var(--muted);
   font-size: 11px;
   font-weight: 550;
 }
 
-.calendarListEvent {
+.listEvent {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
@@ -345,11 +345,11 @@
   text-align: left;
 }
 
-.calendarListEvent:hover:not(:disabled) {
+.listEvent:hover:not(:disabled) {
   opacity: 0.86;
 }
 
-.calendarListPoster {
+.listPoster {
   display: grid;
   width: 46px;
   height: auto;
@@ -361,66 +361,66 @@
   color: var(--icon-muted);
 }
 
-.calendarListPoster > span {
+.listPoster > span {
   font-size: 9px;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
 }
 
-.calendarListPoster img {
+.listPoster img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.calendarListCopy {
+.listCopy {
   display: grid;
   gap: 5px;
   min-width: 0;
 }
 
-.calendarListCopy strong,
-.calendarListCopy span {
+.listCopy strong,
+.listCopy span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.calendarListCopy strong {
+.listCopy strong {
   font-size: 14px;
   font-weight: 650;
 }
 
-.calendarListCopy span,
-.calendarListEvent > time {
+.listCopy span,
+.listEvent > time {
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
-.calendarListEvent > time {
+.listEvent > time {
   min-width: 74px;
   text-align: right;
 }
 
-.calendarLoading,
-.calendarEmpty {
+.loading,
+.empty {
   display: grid;
   min-height: 320px;
   place-items: center;
   color: var(--muted);
 }
 
-.calendarEmpty {
+.empty {
   align-content: center;
   gap: 8px;
   padding: 40px 20px;
   text-align: center;
 }
 
-.calendarEmpty > span {
+.empty > span {
   display: grid;
   width: 46px;
   height: 46px;
@@ -432,52 +432,52 @@
   font-size: 18px;
 }
 
-.calendarEmpty strong {
+.empty strong {
   color: var(--text);
   font-size: 15px;
   font-weight: 650;
 }
 
-.calendarEmpty p {
+.empty p {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
 
-.calendarNotice {
+.notice {
   padding-inline: 2px;
 }
 
 @media (max-width: 1040px) {
-  .calendarPanel {
+  .panel {
     padding: 20px;
   }
 
-  .calendarDay {
+  .day {
     min-height: 138px;
     padding: 7px;
   }
 
-  .calendarDayEvents {
+  .dayEvents {
     max-height: 92px;
   }
 
 }
 
 @media (max-width: 720px) {
-  .calendarHeadingActions {
+  .headingActions {
     justify-content: flex-end;
   }
 
-  .calendarPage {
+  .page {
     gap: 22px;
   }
 
-  .calendarPage .pageHeading {
+  .page :global(.pageHeading) {
     align-items: flex-end;
   }
 
-  .calendarRefreshButton {
+  .refreshButton {
     width: 36px;
     min-width: 36px;
     height: 36px;
@@ -485,25 +485,25 @@
     padding: 0;
   }
 
-  .calendarRefreshButton .actionButtonContent {
+  .refreshButton :global(.actionButtonContent) {
     gap: 0;
   }
 
-  .calendarRefreshButton .actionButtonContent > svg {
+  .refreshButton :global(.actionButtonContent) > svg {
     width: 13px;
     height: 13px;
     font-size: 13px;
   }
 
-  .calendarRefreshButton .calendarRefreshLabel {
+  .refreshButton .refreshLabel {
     display: none;
   }
 
-  .calendarRefreshButton[data-loading="true"] .actionButtonContent {
+  .refreshButton[data-loading="true"] :global(.actionButtonContent) {
     display: none;
   }
 
-  .calendarRefreshButton .actionButtonLoadingSpinner {
+  .refreshButton :global(.actionButtonLoadingSpinner) {
     display: grid;
     width: 13px;
     height: 13px;
@@ -511,69 +511,69 @@
     place-items: center;
   }
 
-  .calendarRefreshButton .actionButtonLoadingSpinner > svg {
+  .refreshButton :global(.actionButtonLoadingSpinner) > svg {
     width: 13px;
     height: 13px;
   }
 
-  .calendarPanel {
+  .panel {
     gap: 14px;
     padding: 14px;
     border-radius: var(--radius);
   }
 
-  .calendarToolbar {
+  .toolbar {
     align-items: stretch;
     flex-direction: column;
     gap: 10px;
   }
 
-  .calendarDateControls {
+  .dateControls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     width: 100%;
   }
 
-  .calendarMonthNavigator {
+  .monthNavigator {
     width: 100%;
     min-width: 0;
   }
 
-  .calendarTodayButton {
+  .todayButton {
     min-width: 64px;
   }
 
-  .calendarViewControls {
+  .viewControls {
     display: block;
   }
 
-  .calendarViewControls .segmentedControl {
+  .viewControls :global(.segmentedControl) {
     width: 100%;
   }
 
-  .calendarGridViewport {
+  .gridViewport {
     overflow: visible;
   }
 
-  .calendarWeekdays,
-  .calendarGrid {
+  .weekdays,
+  .grid {
     width: 100%;
     gap: 2px;
   }
 
-  .calendarWeekdays {
+  .weekdays {
     margin-bottom: 3px;
   }
 
-  .calendarWeekdays > span {
+  .weekdays > span {
     padding: 5px 2px;
   }
 
-  .calendarDesktopDay {
+  .desktopDay {
     display: none;
   }
 
-  .calendarMobileDay {
+  .mobileDay {
     display: block;
     min-height: 50px;
     padding: 3px 1px 2px;
@@ -583,18 +583,18 @@
     text-align: initial;
   }
 
-  .calendarDayNumber {
+  .dayNumber {
     width: 18px;
     height: 18px;
     margin: 0 auto 1px;
     font-size: 10px;
   }
 
-  .calendarDayEvents {
+  .dayEvents {
     display: none;
   }
 
-  .calendarMobileDayEvents {
+  .mobileDayEvents {
     position: relative;
     display: flex;
     align-items: center;
@@ -605,7 +605,7 @@
     background: transparent;
   }
 
-  .calendarMobileArtwork {
+  .mobileArtwork {
     position: relative;
     display: grid;
     flex: 0 0 24px;
@@ -622,17 +622,17 @@
     place-items: center;
   }
 
-  .calendarMobileArtwork:first-child {
+  .mobileArtwork:first-child {
     margin-left: 0;
   }
 
-  .calendarMobileArtwork img {
+  .mobileArtwork img {
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
 
-  .calendarMobileMore {
+  .mobileMore {
     position: absolute;
     right: 0;
     bottom: -1px;
@@ -650,13 +650,13 @@
     line-height: 1;
   }
 
-  .modalBackdrop.calendarDaySheetBackdrop {
+  :global(.modalBackdrop).daySheetBackdrop {
     display: grid;
     align-items: end;
     padding: 0;
   }
 
-  .dialogPanel.calendarDaySheet {
+  :global(.dialogPanel).daySheet {
     display: block;
     width: min(560px, 100%);
     max-height: min(72dvh, 620px);
@@ -666,24 +666,24 @@
     animation: calendarSheetReveal 220ms var(--ease-spring-smooth) both;
   }
 
-  .modalBackdrop.closing .calendarDaySheet {
+  :global(.modalBackdrop):global(.closing) .daySheet {
     animation: calendarSheetDismiss 180ms var(--ease-exit) both;
   }
 
-  .calendarDaySheet .dialogHeader {
+  .daySheet :global(.dialogHeader) {
     margin-bottom: 16px;
   }
 
-  .calendarDaySheet .dialogHeader h2 {
+  .daySheet :global(.dialogHeader) h2 {
     font-size: 18px;
   }
 
-  .calendarDaySheet .calendarListEvent {
+  .daySheet .listEvent {
     grid-template-columns: 42px minmax(0, 1fr) auto;
     min-height: 72px;
   }
 
-  .calendarDaySheet .calendarListEvent > time {
+  .daySheet .listEvent > time {
     display: block;
     min-width: 52px;
     color: var(--text);
@@ -691,59 +691,59 @@
     font-weight: 650;
   }
 
-  .calendarDaySheet .calendarListEvent + .calendarListEvent {
+  .daySheet .listEvent + .listEvent {
     margin-top: var(--space-1);
   }
 
-  .calendarListDay > header {
+  .listDay > header {
     min-height: 46px;
     padding-inline: var(--button-padding-inline-compact);
   }
 
-  .calendarListEvent {
+  .listEvent {
     grid-template-columns: 44px minmax(0, 1fr);
     min-height: 68px;
     gap: 11px;
   }
 
-  .calendarListPoster {
+  .listPoster {
     width: 42px;
   }
 
-  .calendarListEvent > time {
+  .listEvent > time {
     display: none;
   }
 
-  .calendarLoading,
-  .calendarEmpty {
+  .loading,
+  .empty {
     min-height: 260px;
   }
 }
 
 @media (max-width: 460px) {
-  .calendarPage .pageHeading {
+  .page :global(.pageHeading) {
     align-items: flex-start;
     flex-direction: row;
   }
 
-  .calendarPage .pageHeading > div {
+  .page :global(.pageHeading) > div {
     flex: 1 1 auto;
   }
 
-  .calendarPanel {
+  .panel {
     margin-inline: -8px;
     padding: 12px;
   }
 
-  .calendarViewControls {
+  .viewControls {
     display: block;
   }
 
-  .calendarMonthNavigator > strong {
+  .monthNavigator > strong {
     min-width: 0;
   }
 
-  .calendarListDay > header small {
+  .listDay > header small {
     display: none;
   }
 
