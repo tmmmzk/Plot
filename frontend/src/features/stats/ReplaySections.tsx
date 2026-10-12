@@ -10,7 +10,7 @@ import { ActivityGraph, formatWeekdayName, weeksCovering } from "../timeline/Act
 import { Bars } from "./ReplayChart";
 import { RecordingHours } from "./ReplayHours";
 import {
-  animeSeasons, categoryView, difference, releaseColumns, replayDuration, replayMinimums, type ReplayRecord, replaySentence
+  animeSeasons, categoryView, difference, releaseColumns, replayDuration, type ReplayRecord, replaySentence
 } from "./replayModel";
 
 /**
@@ -279,20 +279,23 @@ export function RecordsSection({ records, works }: { records: ReplayRecord[]; wo
   );
 }
 
-/** The user's scores against everyone's: each work as two dots on a line from 0 to 10, and the user's spread. */
+// Posters shown of the works scored ten; the rest are counted.
+const perfectPosters = 12;
+
+/** The user's scores against everyone's, when the server found enough to compare: each work as two dots on a line from 0
+to 10, and the user's spread. Then the works scored ten. */
 export function VersusSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
-  const { average_gap: gap, count, gaps, perfect, score_counts: scores } = replay.versus;
+  const { average_gap: gap, gaps, perfect, score_counts: scores } = replay.versus;
   const perfectShown = perfect.filter((id) => works.get(id));
-  const compared = count >= replayMinimums.comparedScores && gap !== null;
-  if (!compared && !perfectShown.length) return null;
-  const rest = perfectShown.length - replayMinimums.perfectPosters;
+  if (gap === null && !perfectShown.length) return null;
+  const rest = perfectShown.length - perfectPosters;
   return (
     <ReplaySection title="나 vs 모두">
-      {compared && <Versus gap={gap} gaps={gaps} replay={replay} scores={scores} works={works} />}
+      {gap !== null && <Versus gap={gap} gaps={gaps} replay={replay} scores={scores} works={works} />}
       {perfectShown.length > 0 && (
         <div className="replayPerfect">
           <p className="replayLead">10점을 준 작품 {perfectShown.length}편</p>
-          <PosterRow mediaIds={perfectShown.slice(0, replayMinimums.perfectPosters)} works={works} />
+          <PosterRow mediaIds={perfectShown.slice(0, perfectPosters)} works={works} />
           {rest > 0 && <span className="replayMore">외 {rest}편</span>}
         </div>
       )}
@@ -557,8 +560,6 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   // The graph lays out its weeks again only when the days change.
   const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
-  const recorded = activity.hours.reduce((sum, count) => sum + count, 0);
-  const peak = recorded >= replayMinimums.recordedHours ? activity.hours.indexOf(Math.max(...activity.hours)) : null;
   // The days of activity are in the summary at the top; here the streak leads, with the busiest weekday and the count.
   const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, locale);
   const streak = activity.longest_streak > 1 ? activity.longest_streak : null;
@@ -589,7 +590,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
           />
         </div>
       )}
-      {peak !== null && <RecordingHours hours={activity.hours} peak={peak} />}
+      {activity.peak_hour !== null && <RecordingHours hours={activity.hours} peak={activity.peak_hour} />}
     </ReplaySection>
   );
 }

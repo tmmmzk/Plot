@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .details import ingest_details
 from .models import EpisodeWatch, MediaFacet, MediaItem, MediaList, TrackingEntry, TrackingEvent, UserMediaArtwork
-from .replay import _grown_category, _longest_streak
+from .replay import _category_trend, _grown_category, _longest_streak, _peak_hour
 
 
 @override_settings(TIME_ZONE="Asia/Seoul")
@@ -490,14 +490,16 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(highlights["most_time"], {"media_id": anime.id, "minutes": 1200, "amount": 50, "unit": "episode"})
         self.assertEqual(replay["activity"]["hours"], [0] * 10 + [1] + [0] * 10 + [2] + [0] * 2)
         self.assertEqual(replay["versus"]["perfect"], [film.id])
+        # Two films last year are too few to set this year beside; four categories alike are no one category's year.
         self.assertEqual(replay["taste"]["categories"], [
-            {"key": "movie", "count": 1, "previous_count": 2},
-            {"key": "anime", "count": 1, "previous_count": 0},
-            {"key": "book", "count": 1, "previous_count": 0},
-            {"key": "tv", "count": 1, "previous_count": 0},
+            {"key": "movie", "count": 1, "previous_count": None},
+            {"key": "anime", "count": 1, "previous_count": None},
+            {"key": "book", "count": 1, "previous_count": None},
+            {"key": "tv", "count": 1, "previous_count": None},
         ])
-        # Films were all of last year and a quarter of this one; the others rose by one work each, too few to say so.
-        self.assertIsNone(replay["taste"]["grown_category"])
+        self.assertEqual(replay["taste"]["category_trend"], {"kind": "spread", "key": None, "previous_key": None})
+        # Three hours recorded are too few to tell when the year was mostly recorded.
+        self.assertIsNone(replay["activity"]["peak_hour"])
 
     def test_later_edits_leave_a_past_years_progress_as_it_was(self):
         # Read through in 2024 as added, then corrected down just after the new year began in the server's zone.
@@ -574,15 +576,15 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(highlights["longest_wait"], {"media_id": wished.id, "days": 365})
         # First seen in 2023, before this playthrough.
         self.assertEqual(highlights["rewatched"], [{"media_id": again.id, "playthrough": 2, "first_year": 2023}])
+        self.assertEqual(highlights["reunion"], {"media_id": again.id, "first_year": 2023})
         self.assertEqual(highlights["dropped"], [quit.id])
         self.assertEqual(highlights["change_of_heart"], {"media_id": binged.id, "before": 9, "after": 6})
         self.assertEqual(highlights["longest_game"], {"media_id": game.id, "hours": 60})
         self.assertEqual(highlights["busiest_month"], "2025-04")
         self.assertEqual(highlights["binge"], {"media_id": binged.id, "date": "2025-04-10", "episodes": 12})
-        # Kinder than everyone to the old film, harsher to the anime; works without a provider score are not compared.
+        # Two works with a provider score are too few to say the user is kinder or harsher than everyone.
         versus = replay["versus"]
-        self.assertEqual((versus["count"], versus["average_gap"]), (2, 0.5))
-        self.assertEqual([(gap["media_id"], gap["score"], gap["provider_score"]) for gap in versus["gaps"]], [(old_film.id, 10, 7), (binged.id, 6, 8)])
+        self.assertEqual((versus["average_gap"], versus["gaps"]), (None, []))
         eras = replay["eras"]
         # The dropped drama was not watched in the year, so it is none of the year's works.
         self.assertEqual((eras["new_count"], eras["old_count"]), (1, 5))
@@ -697,6 +699,47 @@ class ReplayTests(StatsRecords, TestCase):
         # Two more films among fifty finished moved the share by less than five points.
         self.assertIsNone(_grown_category(Counter(anime=47, movie=2, tv=1), Counter(anime=6)))
         self.assertIsNone(_grown_category(Counter(anime=4), Counter()))
+
+    def test_scores_are_set_beside_everyone_elses_from_five_works(self):
+        gaps = [(10, 7.0), (6, 8.0), (8, 8.0), (9, 8.5), (7, 6.0)]
+        works = []
+        for number, (score, provider) in enumerate(gaps):
+            media = self.work("movie", f"비교한 영화 {number}", 100)
+            MediaItem.objects.filter(pk=media.pk).update(average_score=provider)
+            self.record(media, status="completed", progress=1, total=1, score=score, finished_on=date(2025, 3, number + 1))
+            works.append(media)
+
+        versus = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["versus"]
+
+        # Kinder by 3, 1 and 0.5, harsher by 2: kinder by half a point on average; widest first.
+        self.assertEqual(versus["average_gap"], 0.5)
+        self.assertEqual([gap["media_id"] for gap in versus["gaps"]], [works[0].id, works[1].id, works[4].id, works[3].id, works[2].id])
+
+    def test_the_categories_say_how_the_year_differs_from_the_one_before(self):
+        def trend(now, before=None):
+            return _category_trend(Counter(now), before and Counter(before))
+
+        # Last year's first gave way to another; a category new this year grew; one that was there grew.
+        self.assertEqual(trend({"anime": 6, "movie": 4}, {"movie": 4, "anime": 1}), {"kind": "first_changed", "key": "anime", "previous_key": "movie"})
+        self.assertEqual(trend({"anime": 4, "movie": 2, "tv": 1, "book": 1}, {"anime": 5, "tv": 1}), {"kind": "started", "key": "movie", "previous_key": None})
+        self.assertEqual(trend({"anime": 6, "movie": 4}, {"anime": 4, "movie": 1}), {"kind": "grew", "key": "movie", "previous_key": None})
+        # The same first, most of the year or just ahead; a tie for the first is no category's year.
+        self.assertEqual(trend({"anime": 8, "movie": 2}, {"anime": 5, "movie": 1})["kind"], "still_mostly")
+        self.assertEqual(trend({"anime": 5, "movie": 4}, {"anime": 4, "movie": 3})["kind"], "still_first")
+        self.assertEqual(trend({"anime": 3, "movie": 3}, {"anime": 3, "movie": 3})["kind"], "similar")
+        # Alone: one category most of the year, one ahead, or none much of it.
+        self.assertEqual(trend({"movie": 3}), {"kind": "mostly", "key": "movie", "previous_key": None})
+        self.assertEqual(trend({"anime": 3, "movie": 2, "book": 2})["kind"], "first")
+        self.assertEqual(trend({"anime": 3, "movie": 3, "book": 2}), {"kind": "spread", "key": None, "previous_key": None})
+        self.assertIsNone(trend({}))
+
+    def test_the_peak_hour_needs_twenty_hours_recorded(self):
+        hours = [0] * 24
+        hours[9], hours[21] = 10, 10
+        # A tie goes to the earlier hour.
+        self.assertEqual(_peak_hour(hours), 9)
+        hours[21] = 9
+        self.assertIsNone(_peak_hour(hours))
 
     def test_the_longest_streak_is_the_most_days_in_a_row(self):
         days = [date(2025, 1, 1), date(2025, 1, 2), date(2025, 1, 3), date(2025, 1, 5), date(2025, 1, 6)]

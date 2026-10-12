@@ -30,6 +30,12 @@ from .stats import (
 )
 
 
+# How much a year needs before Replay tells something general of it; below these it leaves that out.
+COMPARED_SCORES = 5  # works scored by the user and by the provider, before the user is kinder or harsher than everyone
+RECORDED_HOURS = 20  # hours of the day with activity, a day counted once an hour, before one of them is "mostly"
+LAST_YEAR_WORKS = 5  # works finished the year before, before the year's categories are set beside them
+
+
 def _sources(user) -> dict[str, tuple[Any, str]]:
     """What a year is made of, each with the field that dates it: records finished and started, watches, the events the
     user made (`user_events`) and lists made. `ReplayYear` reads each within its days, and `replay_years` lists the
@@ -255,6 +261,7 @@ def _replay_highlights(year: ReplayYear, made: dict[int, Made], scores: dict[int
         .annotate(first_seen=Subquery(first_seen)).order_by(),
         key=lambda row: (row["media_id"] not in scores, -scores.get(row["media_id"], 0), row["last"], row["media_id"]),
     )
+    reunion = min((row for row in rewatched if row["first_seen"]), key=lambda row: row["first_seen"].year, default=None)
     in_year = year.rows("events")
     # Each work once, the one dropped last first.
     dropped = (
@@ -290,6 +297,8 @@ def _replay_highlights(year: ReplayYear, made: dict[int, Made], scores: dict[int
             {"media_id": row["media_id"], "playthrough": row["playthrough"], "first_year": row["first_seen"] and row["first_seen"].year}
             for row in rewatched
         ],
+        # The rewatch first finished longest before the year; ties go to the one scored highest, as above.
+        "reunion": reunion and {"media_id": reunion["media_id"], "first_year": reunion["first_seen"].year},
         "dropped": list(dropped),
         "change_of_heart": rescored and {"media_id": rescored["media_id"], "before": rescored["before"], "after": rescored["after"]},
         "busiest_day": busiest_day and {"date": busiest_day, "count": counts[busiest_day]},
@@ -310,22 +319,29 @@ def _most_time(made: dict[int, Made]) -> dict[str, Any] | None:
 
 
 def _replay_versus(year: ReplayYear, scored) -> dict[str, Any]:
-    """The user's scores against the provider's average for the same works, both out of ten: on average, the works
-    they differ on most, how the user's scores spread, and the works scored ten, by the day each was first finished in
-    the year (the scored record may be an earlier playthrough)."""
+    """The user's scores against the provider's average for the same works, both out of ten: on average and the works
+    they differ on most, when there are enough of them (`COMPARED_SCORES`); and how the user's scores spread."""
     compared = scored.filter(media__average_score__isnull=False).annotate(
         provider=F("media__average_score"), gap=Cast("score", FloatField()) - F("media__average_score"),
     )
     totals = compared.aggregate(average_gap=Avg("gap"), count=Count("id"))
+    if totals["count"] < COMPARED_SCORES:
+        return {"average_gap": None, "gaps": [], **_score_spread(year, scored)}
     widest = (
         compared.annotate(distance=Func(F("gap"), function="ABS", output_field=FloatField()))
         .order_by("-distance", "id").values("media_id", "score", "provider")[:6]
     )
     gaps = [{"media_id": row["media_id"], "score": float(row["score"]), "provider_score": row["provider"]} for row in widest]
+    return {"average_gap": totals["average_gap"], "gaps": gaps, **_score_spread(year, scored)}
+
+
+def _score_spread(year: ReplayYear, scored) -> dict[str, Any]:
+    """How the user's scores of the year's works spread, and the works scored ten, by the day each was first finished in
+    the year (the scored record may be an earlier playthrough)."""
     score_counts = scored.values(score_point=Cast(Round("score"), IntegerField())).annotate(count=Count("id")).order_by("score_point")
     first_finished = year.rows("finished").filter(media_id=OuterRef("media_id")).order_by("finished_on").values("finished_on")[:1]
     perfect = scored.filter(score=10).annotate(day=Subquery(first_finished)).order_by("day", "media_id").values_list("media_id", flat=True)
-    return {**totals, "gaps": gaps, "score_counts": list(score_counts), "perfect": list(perfect)}
+    return {"score_counts": list(score_counts), "perfect": list(perfect)}
 
 
 def _quickest_new_release(year: ReplayYear, works) -> dict[str, Any] | None:
@@ -415,13 +431,51 @@ def _grown_category(now: Counter[str], before: Counter[str]) -> str | None:
     return key if key is not None and change[key] >= 0.05 else None
 
 
+def _leader(counts: Counter[str]) -> str | None:
+    """The key with the most, none when another has as many."""
+    most = max(counts.values(), default=0)
+    leaders = [key for key, count in counts.items() if count == most]
+    return leaders[0] if most > 0 and len(leaders) == 1 else None
+
+
+def _category_trend(now: Counter[str], before: Counter[str] | None) -> dict[str, Any] | None:
+    """What the categories finished say of the year, one finding for the page to word: beside the year before when it
+    finished enough to compare (`before`), else of the year alone. None without works finished in the year.
+
+    Beside the year before, the first that comes true: the first category changed, a category grew (`_grown_category`)
+    from none or from some, the same first holds most of the year (70% or more) or simply leads. Alone: one category
+    holds most of the year, none holds even 40% (or two lead alike), or one leads."""
+    total = sum(now.values())
+    if not total:
+        return None
+    first = _leader(now)
+    share = now[first] / total if first else 0
+    mostly, spread = share >= 0.7, share < 0.4
+
+    def trend(kind: str, key: str | None = None, previous_key: str | None = None) -> dict[str, Any]:
+        return {"kind": kind, "key": key, "previous_key": previous_key}
+
+    if before is None:
+        return trend("spread") if spread else trend("mostly" if mostly else "first", first)
+    last, grown = _leader(before), _grown_category(now, before)
+    if first and last and first != last:
+        return trend("first_changed", first, last)
+    if grown:
+        return trend("grew" if before[grown] else "started", grown)
+    if first and first == last and not spread:
+        return trend("still_mostly" if mostly else "still_first", first)
+    return trend("similar")
+
+
 def _replay_taste(year: ReplayYear, works, earlier, scores: dict[int, Any], rank: Counter[int]) -> dict[str, Any]:
     """The genres, studios and creators the year's works share most with the works of the first of each, the ones the
     works before the year never had, where the works came from, and the categories finished beside last year's. A
     game's platforms are where it came out, not where the user played it, so they are left out."""
     facets = MediaFacet.objects.filter(media__in=works)
     now, before = _finished_categories(year), _finished_categories(year.previous)
-    categories = sorted(now.keys() | before.keys(), key=lambda key: (-now[key], -before[key], key))
+    # The year before is set beside this one only when it finished enough to.
+    compared = sum(before.values()) >= LAST_YEAR_WORKS
+    categories = sorted(now.keys() | (before.keys() if compared else set()), key=lambda key: (-now[key], -before[key], key))
     lists = {
         "genres": _top_keys(facets.filter(kind=MediaFacet.Kind.GENRE), "key"),
         "studios": _top_keys(facets.filter(kind=MediaFacet.Kind.STUDIO), "key"),
@@ -441,8 +495,8 @@ def _replay_taste(year: ReplayYear, works, earlier, scores: dict[int, Any], rank
     return {
         **lists,
         "leader_works": {name: sorted(ids, key=lambda work: (-scores.get(work, -1), -rank[work], work))[:3] for name, ids in led.items()},
-        "categories": [{"key": key, "count": now[key], "previous_count": before[key]} for key in categories],
-        "grown_category": _grown_category(now, before),
+        "categories": [{"key": key, "count": now[key], "previous_count": before[key] if compared else None} for key in categories],
+        "category_trend": _category_trend(now, before if compared else None),
         "new_genres": _first_met(facets, earlier, MediaFacet.Kind.GENRE),
         "new_studios": _first_met(facets, earlier, MediaFacet.Kind.STUDIO),
         "new_creators": _first_met(facets, earlier, MediaFacet.Kind.CREATOR),
@@ -497,6 +551,11 @@ def _recorded_hours(by_hour: dict[tuple[date, int | None], int]) -> list[int]:
     return hours
 
 
+def _peak_hour(hours: list[int]) -> int | None:
+    """The hour the year was recorded in most, the earliest of a tie; none with too few recorded (`RECORDED_HOURS`)."""
+    return hours.index(max(hours)) if sum(hours) >= RECORDED_HOURS else None
+
+
 def _completed_count(year: ReplayYear) -> int:
     return year.rows("finished").values("media_id").distinct().count()
 
@@ -520,6 +579,7 @@ def replay_overview(user, number: int) -> dict[str, Any]:
     progress, minutes = _progress_made(made)
     by_hour = activity_counts_by_hour(user, start_date=start_date, end_date=end_date)
     counts = days_of(by_hour)
+    hours = _recorded_hours(by_hour)
     activities, month_works, episodes = month_counts(user, start_date, end_date)
     # The works the year was spent watching, reading or playing: finished in it, or with progress made in it (`made`,
     # the year's net gain, so progress raised and then taken back, as a slip undone, is none). Adding a work, scoring it
@@ -576,7 +636,8 @@ def replay_overview(user, number: int) -> dict[str, Any]:
             "max_count": max(counts.values(), default=0),
             "longest_streak": _longest_streak(counts),
             "most_active_weekday": most_active_weekday(counts),
-            "hours": _recorded_hours(by_hour),
+            "hours": hours,
+            "peak_hour": _peak_hour(hours),
             "days": active_day_rows(counts),
         },
     }

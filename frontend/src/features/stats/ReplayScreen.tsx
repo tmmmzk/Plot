@@ -6,25 +6,15 @@ import { getStatsReplay } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
-import { libraryWorks, replayPalette, replayRecords } from "./replayModel";
+import { libraryWorks, progressWords, replayPalette, replayRecords } from "./replayModel";
 import {
   ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
   TopWorksSection, VersusSection
 } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
-import type { ProgressUnit } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
-
-// What the progress made in a year reads as, by its unit. Comics and board games are on their way out and are not shown.
-const progressLabels: Partial<Record<ProgressUnit, { label: string; unit: string }>> = {
-  item: { label: "본 영화", unit: "편" },
-  episode: { label: "본 에피소드", unit: "화" },
-  chapter: { label: "읽은 챕터", unit: "화" },
-  page: { label: "읽은 페이지", unit: "쪽" },
-  hour: { label: "플레이 시간", unit: "시간" }
-};
 
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
 export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
@@ -101,13 +91,13 @@ function viewModel(replay: StatsReplay, locale: UserPreferences["locale"]) {
   return {
     formatDay: (value: string) => dayFormatter.format(new Date(`${value}T00:00:00Z`)),
     palette,
-    records: replayRecords(replay),
+    records: replayRecords(replay, locale),
     progress: [
       // Progress times runtime, and some runtimes come from one episode, so this is an estimate.
       ...(minutes ? [{ amount: minutes, label: "추정 활동 시간", unit: "분" }] : []),
       ...replay.progress.flatMap(({ amount, unit }) => {
-        const label = progressLabels[unit];
-        return label ? [{ amount, ...label }] : [];
+        const words = progressWords[unit];
+        return words ? [{ amount, ...words }] : [];
       })
     ]
   };
