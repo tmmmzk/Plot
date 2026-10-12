@@ -1,4 +1,271 @@
-/* Authentication screens. */
+/* Authentication, boot, and service error screens. */
+
+.authScreen,
+.bootScreen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px;
+  background: var(--background);
+}
+
+.authScreen {
+  position: relative;
+  /* A stable viewport keeps the form still when Safari's toolbar changes height. */
+  min-height: 100svh;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--black);
+}
+
+html:has(.authScreen),
+body:has(.authScreen) {
+  background: var(--black);
+  overscroll-behavior-y: none;
+}
+
+body:has(.authScreen) {
+  min-height: 100svh;
+}
+
+.authBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* Keep the artwork and its shade together beneath Safari's collapsing toolbar. */
+  min-height: 100vh;
+  min-height: 100lvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--black);
+  pointer-events: none;
+}
+
+.authBackdrop::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(
+      circle at center,
+      rgba(5, 7, 13, 0.48) 0%,
+      rgba(5, 7, 13, 0.7) 72%
+    ),
+    linear-gradient(180deg, rgba(5, 7, 13, 0.52), rgba(5, 7, 13, 0.76));
+  content: "";
+}
+
+.authBackdrop:has(.authPosterWall.isEmpty)::after {
+  background: transparent;
+}
+
+.authPosterWall {
+  position: absolute;
+  inset: -16vh -16vw;
+  z-index: 0;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  min-width: 1540px;
+  overflow: hidden;
+  filter: brightness(0.72) saturate(0.82);
+  transform: rotate(-1.5deg) scale(1.04);
+  pointer-events: none;
+}
+
+.authPosterWall.isEmpty {
+  inset: 0;
+  min-width: 0;
+  background: var(--black);
+  filter: none;
+  transform: none;
+}
+
+.authPosterWall.isSparse {
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.authPosterWall.isSparse .authPosterSet {
+  gap: clamp(24px, 4vh, 40px);
+}
+
+.authPosterColumn {
+  flex: 0 0 clamp(140px, 11vw, 190px);
+  height: 128vh;
+  overflow: hidden;
+}
+
+.authPosterSet {
+  display: grid;
+  gap: 14px;
+}
+
+.authPosterColumn:nth-child(3n + 2) .authPosterSet {
+  transform: translateY(-6%);
+}
+.authPosterColumn:nth-child(3n) .authPosterSet {
+  transform: translateY(-12%);
+}
+
+.authPosterTile {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #151922;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+}
+
+.authPosterTile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bootScreen {
+  color: var(--muted);
+  font-size: 26px;
+}
+
+.authPanel {
+  display: grid;
+  gap: 30px;
+  width: min(420px, 100%);
+  padding: 32px;
+  border-radius: 28px;
+  background: rgb(var(--panel-rgb) / 0.78);
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+}
+
+.authScreen .authPanel {
+  gap: 30px;
+  width: min(440px, 100%);
+  padding: 38px 40px 34px;
+  border-radius: 24px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(18px) saturate(105%);
+  -webkit-backdrop-filter: blur(18px) saturate(105%);
+}
+
+.authScreen .authTitle h1 {
+  color: var(--text);
+  font-size: 30px;
+  letter-spacing: -0.025em;
+}
+
+.authScreen .formStack {
+  gap: 16px;
+}
+
+.authScreen .formStack .formControl {
+  min-height: 50px;
+  background: var(--control);
+  box-shadow: inset 0 1px 2px rgba(23, 23, 22, 0.035);
+}
+
+.authScreen [data-variant="primary"] {
+  margin-top: 4px;
+}
+
+.authModePrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.authModePrompt button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.authModePrompt button:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.authDivider::before,
+.authDivider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--media-placeholder);
+  content: "";
+}
+.passkeyLoginButton {
+  border: 1px solid var(--line);
+}
+.passkeyLoginButton:hover:not(:disabled) {
+  border-color: var(--icon-muted);
+}
+
+.serviceErrorPanel {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.serviceErrorPanel h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.authTitle h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.authTitle p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.formStack {
+  display: grid;
+  gap: 18px;
+}
+
+.formStack .formFieldLabel {
+  font-size: 13px;
+}
+
+.formStack .formControl {
+  min-height: 48px;
+  border-radius: 15px;
+  background: rgb(var(--panel-rgb) / 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(23, 23, 22, 0.075),
+    0 4px 14px rgba(44, 49, 66, 0.035);
+}
+
+.formStack .formControl:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
 
 @media (max-width: 640px) {
   .authScreen,
