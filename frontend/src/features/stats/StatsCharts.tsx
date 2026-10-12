@@ -36,6 +36,9 @@ export const chartTooltipStyle = {
   fontWeight: 500
 };
 
+// The tooltip's heading, what the values are of, stands above them in bold.
+export const chartTooltipLabelStyle = { fontWeight: 700 };
+
 const barLegendStyle = { left: 0, paddingTop: 14, width: "100%" };
 const donutLegendStyle = { left: 0, paddingTop: 12, width: "100%" };
 
@@ -78,7 +81,7 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
           <Pie data={data} dataKey="value" innerRadius="55%" nameKey="name" outerRadius="82%" paddingAngle={2} stroke="none">
             {data.map((entry) => <Cell fill={colors[entry.key] ?? "#cccccc"} key={entry.key} />)}
           </Pie>
-          <Tooltip contentStyle={chartTooltipStyle} />
+          <Tooltip contentStyle={chartTooltipStyle} labelStyle={chartTooltipLabelStyle} />
           <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={donutLegendStyle} />
         </PieChart>
       </ResponsiveContainer>
@@ -97,7 +100,7 @@ function StackedBarChart({ data, series, xKey }: { data: ChartRow[]; series: Cha
         <BarChart data={data} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
           <XAxis axisLine={false} dataKey={xKey} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
           <YAxis allowDecimals={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
-          <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} />
+          <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--surface-subtle)" }} labelStyle={chartTooltipLabelStyle} />
           {series.length > 1 && (
             <Legend align="center" iconSize={8} iconType="circle" verticalAlign="bottom" wrapperStyle={barLegendStyle} />
           )}

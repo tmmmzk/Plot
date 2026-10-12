@@ -53,8 +53,8 @@ test('통계 화면은 서버 집계를 차트에 빠짐없이 옮기고 순위�
   const { StatsScreen } = loadSource('src/features/stats/StatsScreen.tsx', {}, {
     react: { lazy: () => (props) => { charts = props; return null; }, Suspense: ({ children }) => children, useMemo: (factory) => factory() },
     'react/jsx-runtime': runtime,
-    '@tanstack/react-query': { useQuery: () => ({ data: summary, isLoading: false, error: null }) },
-    '../../api/activity': { getStatsSummary() {} },
+    '@tanstack/react-query': { useQuery: () => ({ data: summary, isLoading: false, error: null }), useQueryClient: () => ({}) },
+    '../../api/activity': { getStatsReplay() {}, getStatsSummary() {} },
     '../../lib/mediaDefinitions': definitions,
     '../../lib/queryKeys': { queryKeys: { stats: { summary: ['stats', 'summary'] } } },
     './StatsPanels': { ScoreRankingPanel: 'ScoreRankingPanel', StatsSummaryCards: 'StatsSummaryCards' },

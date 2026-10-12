@@ -84,14 +84,15 @@ function WorkLine({ children, mediaId, works }: { children?: ReactNode; mediaId:
   );
 }
 
-/** A few works as a pile of slightly tilted posters, as the sign-in poster picker lays them out. */
+/** A few works as a pile of slightly tilted posters, as the sign-in poster picker lays them out; the first in front. */
 function PosterPile({ mediaIds, works }: { mediaIds: number[]; works: ReplayWorks }) {
   const rows = mediaIds.flatMap((id) => works.get(id) ?? []).slice(0, 3);
   if (!rows.length) return null;
   return (
     <div className="replayPile" style={{ "--pile-count": rows.length } as CSSProperties}>
-      {rows.map((row, slot) => (
-        <span key={row.item.id} style={{ "--pile-slot": slot, "--pile-tilt": `${((row.item.id * 7) % 13 - 6) * 0.35}deg` } as CSSProperties}>
+      {rows.map((row, index) => (
+        // The pile's last slot lies on top, nearest the text.
+        <span key={row.item.id} style={{ "--pile-slot": rows.length - 1 - index, "--pile-tilt": `${((row.item.id * 7) % 13 - 6) * 0.35}deg` } as CSSProperties}>
           <WorkPoster row={row} titled={rows.length === 1} works={works} />
         </span>
       ))}
@@ -284,7 +285,6 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
           <p className="replayLegend"><span className="isMe">나</span><span className="isAll">제공처 평균</span></p>
         </div>
         <figure className="replayScores">
-          <figcaption>내 점수 분포 · 평균 {replay.average_score?.toFixed(1) ?? "-"}점</figcaption>
           <Bars
             data={Array.from({ length: 11 }, (_, point) => ({ label: String(point), value: counts.get(point) ?? 0, highlight: point === average }))}
             height={64}
@@ -476,11 +476,12 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   // The graph lays out its weeks again only when the days change.
   const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
-  const facts = [
-    `${activity.active_days.toLocaleString(locale)}일 활동`,
-    activity.longest_streak > 1 ? `최장 ${activity.longest_streak}일 연속` : "",
-    activity.most_active_weekday === null ? "" : `${formatWeekdayName(activity.most_active_weekday, locale)}에 가장 많이`
-  ].filter(Boolean);
+  // The days of activity are in the summary at the top; here the streak leads, with the busiest weekday and the count.
+  const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, locale);
+  const streak = activity.longest_streak > 1 ? activity.longest_streak : null;
+  const total = `활동 ${activity.total_count.toLocaleString(locale)}건`;
+  const lead = streak ? `최장 ${streak}일 연속으로 기록했어요` : weekday ? `${weekday}에 가장 많이 기록했어요` : `${total}을 남겼어요`;
+  const detail = [streak && weekday ? `${weekday}에 가장 많이` : "", streak || weekday ? total : ""].filter(Boolean).join(" · ");
   return (
     <ReplaySection title="숫자로 본 한 해">
       {cards.length > 0 && (
@@ -495,7 +496,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
       )}
       {activity.total_count > 0 && (
         <div className="replayHeatmap" ref={heatmapRef}>
-          <p className="replayHeatmapFacts">{facts.join(" · ")}<span>활동 {activity.total_count.toLocaleString(locale)}건</span></p>
+          <p className="replayLead">{lead}{detail && <span>{detail}</span>}</p>
           <ActivityGraph
             activity={days}
             label={`${replay.year}년 동안 활동 ${activity.total_count}건을 표시한 그래프`}
@@ -519,7 +520,7 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
       <div className={`replayClosing${lists.count ? " hasLists" : ""}`}>
         {going.length > 0 && (
           <div className="replayGoing">
-            <p className="replayLead">아직 {going.length}편과 함께하고 있어요<span>보는 중이거나 잠시 멈춘 작품</span></p>
+            <p className="replayLead">아직 {going.length}편과 함께하고 있어요</p>
             <ol>
               {going.map((id) => {
                 const row = works.get(id)!;
@@ -535,7 +536,7 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
         )}
         {lists.count > 0 && (
           <div className="replayListsMade">
-            <p className="replayLead">리스트 {lists.count}개를 만들었어요<span>그해 새로 만든 리스트</span></p>
+            <p className="replayLead">리스트 {lists.count}개를 만들었어요</p>
             <ul>{lists.first.map((list) => <li key={list.id}>{list.title}</li>)}</ul>
             {lists.count > lists.first.length && <span>외 {lists.count - lists.first.length}개</span>}
           </div>
