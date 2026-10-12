@@ -28,12 +28,11 @@ const NumbersSection = memo(sections.NumbersSection);
 const ClosingSection = memo(sections.ClosingSection);
 
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
-export function ReplayScreen({ entriesById, onBack, onChangeYear, onOpenWork, preferences, year }: {
+export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
   entriesById: Map<number, LibraryRecord>;
-  // Back in the browser's history, to the page before this one.
-  onBack: () => void;
-  // `replace` takes the place of the year asked for, as when going back to the one on show after it failed.
-  onChangeYear: (year: number, replace?: boolean) => void;
+  // Takes the place of the year in the browser's history rather than adding one: the year is the page's filter, so Back
+  // leaves Replay, and a year that failed to come never stays behind in the history.
+  onChangeYear: (year: number) => void;
   onOpenWork: (row: LibraryRecord) => void;
   preferences: UserPreferences;
   year: number;
@@ -51,8 +50,6 @@ export function ReplayScreen({ entriesById, onBack, onChangeYear, onOpenWork, pr
   // back before the page is drawn, so the failed year's error never flashes above the year on show.
   const { showToast } = useToast();
   const lastShown = useRef<number | null>(null);
-  // The year chosen in the select, and the one on show then: choosing it added it to the history after that one.
-  const chosen = useRef<{ from: number; to: number } | null>(null);
   useLayoutEffect(() => {
     if (replay) lastShown.current = replay.year;
   }, [replay]);
@@ -60,12 +57,8 @@ export function ReplayScreen({ entriesById, onBack, onChangeYear, onOpenWork, pr
     const back = lastShown.current;
     if (!replayQuery.isError || back === null || back === year) return;
     showToast(`${year}년 Replay를 불러오지 못했어요`, "error");
-    // A year chosen here goes back in the history to the year it was chosen from, so Back leaves Replay at once rather
-    // than finding that year twice; one reached by Back or Forward has another page before it, so it is replaced.
-    if (chosen.current?.to === year && chosen.current.from === back) onBack();
-    else onChangeYear(back, true);
-    chosen.current = null;
-  }, [onBack, onChangeYear, replayQuery.isError, showToast, year]);
+    onChangeYear(back);
+  }, [onChangeYear, replayQuery.isError, showToast, year]);
   const { locale } = preferences;
   const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
   // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
@@ -86,16 +79,7 @@ export function ReplayScreen({ entriesById, onBack, onChangeYear, onOpenWork, pr
         actions={(
           <label className="statsPanelsFilter" htmlFor={yearId}>
             <span className="srOnly">연도</span>
-            <select
-              aria-label="연도"
-              id={yearId}
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                chosen.current = { from: shownYear, to: next };
-                onChangeYear(next);
-              }}
-              value={year}
-            >
+            <select aria-label="연도" id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
               {years.map((option) => <option key={option} value={option}>{option}년</option>)}
             </select>
           </label>
