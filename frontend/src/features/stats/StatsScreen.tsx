@@ -1,8 +1,8 @@
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo } from "react";
 
-import { getStatsSummary } from "../../api/activity";
+import { getStatsReplay, getStatsSummary } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { type TrackingStatus, mediaTypes, statusLabels, statusOrder } from "../../lib/mediaDefinitions";
@@ -40,7 +40,13 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   onOpenReplay: () => void;
   preferences: UserPreferences;
 }) {
+  const queryClient = useQueryClient();
   const summaryQuery = useQuery({ queryKey: queryKeys.stats.summary, queryFn: getStatsSummary });
+  const replayYear = new Date().getFullYear();
+  // Reaching for the banner fetches this year's Replay, so it is usually there by the time the page opens.
+  const prefetchReplay = () => {
+    void queryClient.prefetchQuery({ queryKey: queryKeys.stats.replay(replayYear), queryFn: () => getStatsReplay(replayYear) });
+  };
   const summary = summaryQuery.data;
   const charts = useMemo(() => summary && chartData(summary), [summary]);
   // The server ranks the records by its scores; the library list has what each one shows.
@@ -57,9 +63,9 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
       <PageHeading title="통계" />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}
-      <button className="statsReplayBanner" onClick={onOpenReplay} type="button">
+      <button className="statsReplayBanner" onClick={onOpenReplay} onFocus={prefetchReplay} onPointerEnter={prefetchReplay} type="button">
         <DitherBackdrop colors={plotColors} fade="right" />
-        <strong>{new Date().getFullYear()} Replay</strong>
+        <strong>{replayYear} Replay</strong>
         <span>
           <span className="statsReplayHint">한 해의 기록 돌아보기</span>
           <FontAwesomeIcon icon={faChevronRight} />

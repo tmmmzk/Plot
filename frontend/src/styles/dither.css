@@ -9,6 +9,20 @@
   height: var(--dither-height, 680px);
   overflow: hidden;
   pointer-events: none;
+  /* It comes in softly rather than at once over a page already drawn. */
+  animation: ditherIn 600ms var(--ease-ui, ease-out) both;
+}
+
+@keyframes ditherIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ditherBackdrop {
+    animation: none;
+  }
 }
 
 .ditherBackdrop canvas {
