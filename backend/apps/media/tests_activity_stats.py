@@ -366,6 +366,18 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(replay["completed_count"], 2)
         self.assertEqual({row["key"]: row["count"] for row in replay["taste"]["categories"]}, {"anime": 1, "tv": 1})
 
+    def test_works_scored_ten_go_by_when_they_were_finished_in_the_year(self):
+        # Scored ten when first watched in 2022, and watched again late in the year without a score.
+        again = self.work("movie", "다시 본 10점 영화", 100)
+        self.record(again, status="completed", progress=1, total=1, score=10, finished_on=date(2022, 5, 1))
+        self.record(again, playthrough=2, status="completed", progress=1, total=1, finished_on=date(2025, 8, 1))
+        first = self.work("movie", "봄에 본 10점 영화", 100)
+        self.record(first, status="completed", progress=1, total=1, score=10, finished_on=date(2025, 3, 1))
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertEqual(replay["versus"]["perfect"], [first.id, again.id])
+
     def test_record_piles_put_the_best_liked_and_the_latest_dropped_first(self):
         def rewatch(title, finished_on, score=None):
             media = self.work("movie", title, 100)

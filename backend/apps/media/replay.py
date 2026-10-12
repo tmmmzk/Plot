@@ -314,9 +314,10 @@ def _most_time(made: dict[int, Made]) -> dict[str, Any] | None:
     }
 
 
-def _replay_versus(scored) -> dict[str, Any]:
+def _replay_versus(year: ReplayYear, scored) -> dict[str, Any]:
     """The user's scores against the provider's average for the same works, both out of ten: on average, the works
-    they differ on most, and how the user's scores spread."""
+    they differ on most, how the user's scores spread, and the works scored ten, by the day each was first finished in
+    the year (the scored record may be an earlier playthrough)."""
     compared = scored.filter(media__average_score__isnull=False).annotate(
         provider=F("media__average_score"), gap=Cast("score", FloatField()) - F("media__average_score"),
     )
@@ -327,7 +328,8 @@ def _replay_versus(scored) -> dict[str, Any]:
     )
     gaps = [{"media_id": row["media_id"], "score": float(row["score"]), "provider_score": row["provider"]} for row in widest]
     score_counts = scored.values(score_point=Cast(Round("score"), IntegerField())).annotate(count=Count("id")).order_by("score_point")
-    perfect = scored.filter(score=10).order_by("finished_on", "media_id").values_list("media_id", flat=True)
+    first_finished = year.rows("finished").filter(media_id=OuterRef("media_id")).order_by("finished_on").values("finished_on")[:1]
+    perfect = scored.filter(score=10).annotate(day=Subquery(first_finished)).order_by("day", "media_id").values_list("media_id", flat=True)
     return {**totals, "gaps": gaps, "score_counts": list(score_counts), "perfect": list(perfect)}
 
 
@@ -586,7 +588,7 @@ def replay_overview(user, number: int) -> dict[str, Any]:
         "months": [{**month_row(month, activities, month_works, episodes), "media_id": month_tops[month]} for month in month_starts],
         "palette": _replay_palette(user, top_works, [work for work in month_tops.values() if work]),
         "highlights": _replay_highlights(year, made, counts, activities),
-        "versus": _replay_versus(scored),
+        "versus": _replay_versus(year, scored),
         "eras": _replay_eras(year, touched),
         "taste": _replay_taste(year, touched, MediaItem.objects.filter(id__in=earlier), work_activity),
         "still_going": list(still_going),
