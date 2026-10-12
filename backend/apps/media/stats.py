@@ -171,7 +171,7 @@ def latest_per_work(records):
     return TrackingEntry.objects.filter(id__in=latest)
 
 
-def _category():
+def library_category():
     # The work's category as the library gives it: the record's override, or the work's own.
     return Coalesce(NullIf("library_category", Value("")), NullIf("media__library_category", Value("")), "media__media_type")
 
@@ -202,8 +202,8 @@ def _recorded_minutes(user) -> float:
 def summary_overview(user) -> dict[str, Any]:
     """The stats screen's numbers. Works count once, by their latest record; scores by the latest record with one."""
     works = TrackingEntry.objects.filter(user=user, season_number__isnull=True)
-    latest = latest_per_work(works).annotate(category=_category())
-    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=_category())
+    latest = latest_per_work(works).annotate(category=library_category())
+    scored = latest_per_work(works.filter(score__isnull=False)).annotate(category=library_category())
     totals = latest.aggregate(work_count=Count("id"), completed_count=Count("id", filter=Q(status=TrackingEntry.Status.COMPLETED)))
     return {
         **totals,

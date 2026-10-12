@@ -623,6 +623,9 @@ class StatsReplayActivityOut(Schema):
     most_active_weekday: int | None
     # Every day of the year, January 1 first.
     days: list[StatsActivityDayOut]
+    # For each hour of the day, 0 to 23, the days with activity recorded in it in the server's zone; a day counts once
+    # an hour.
+    hours: list[int]
 
 
 class StatsReplayWorkOut(Schema):
@@ -661,6 +664,8 @@ class StatsReplayWaitOut(Schema):
 class StatsReplayRewatchOut(Schema):
     media_id: int
     playthrough: int
+    # The year it was first finished, before the year looked back on; none when no earlier finish has a day.
+    first_year: int | None
 
 
 class StatsReplayRescoreOut(Schema):
@@ -677,6 +682,14 @@ class StatsReplayDayCountOut(Schema):
 class StatsReplayGameOut(Schema):
     media_id: int
     hours: float
+
+
+class StatsReplayTimeOut(Schema):
+    media_id: int
+    # The progress made in it in the year, and that progress times its runtime.
+    amount: float
+    unit: ProgressUnit
+    minutes: float
 
 
 class StatsReplayBingeOut(Schema):
@@ -708,6 +721,8 @@ class StatsReplayHighlightsOut(Schema):
     longest_game: StatsReplayGameOut | None
     # The most episodes of one work watched in one day, three or more.
     binge: StatsReplayBingeOut | None
+    # The work the year spent the most time on, as the year's time counts it; none for games and books.
+    most_time: StatsReplayTimeOut | None
 
 
 class StatsReplayScoreGapOut(Schema):
@@ -732,6 +747,8 @@ class StatsReplayVersusOut(Schema):
     gaps: list[StatsReplayScoreGapOut]
     # The user's scores of the year's works, rounded to whole points (halves up), lowest first.
     score_counts: list[StatsReplayScoreCountOut]
+    # The works scored ten, by the day they were finished.
+    perfect: list[int]
 
 
 class StatsReplayOldestOut(Schema):
@@ -772,6 +789,24 @@ class StatsReplayKeyCountOut(Schema):
     count: int
 
 
+class StatsReplayCategoryOut(Schema):
+    # The category as the library shows it, such as movie or anime.
+    key: str
+    # Works finished in the year, and in the year before.
+    count: int
+    previous_count: int
+
+
+class StatsReplayLeaderWorksOut(Schema):
+    """The works of the first value of each list, up to three: the user's highest scored first, then the ones the year
+    was spent on most. Empty for a list without values."""
+
+    genres: list[int]
+    studios: list[int]
+    creators: list[int]
+    sources: list[int]
+
+
 class StatsReplayTasteOut(Schema):
     """What the year's works share most, five of each at most, as stored for each work; names are kept as the
     providers give them.
@@ -790,6 +825,12 @@ class StatsReplayTasteOut(Schema):
     sources: list[StatsReplayKeyCountOut]
     # ISO 639-1 codes.
     languages: list[StatsReplayKeyCountOut]
+    leader_works: StatsReplayLeaderWorksOut
+    # Every category finished in the year or the year before, most this year first.
+    categories: list[StatsReplayCategoryOut]
+    # The category whose share of the works finished grew most since the year before, by a point or more; none without
+    # works finished in either year or without such a rise.
+    grown_category: str | None
 
 
 class StatsReplayColorOut(Schema):

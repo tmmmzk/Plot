@@ -84,7 +84,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
             <RecordsSection records={view.records} works={works} />
             <VersusSection replay={replay} works={works} />
             <ErasSection replay={replay} works={works} />
-            <TasteSection replay={replay} />
+            <TasteSection replay={replay} works={works} />
             <NumbersSection cards={view.progress} locale={locale} preferences={preferences} replay={replay} />
             <ClosingSection replay={replay} works={works} />
           </div>
