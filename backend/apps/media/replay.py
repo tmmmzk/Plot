@@ -392,14 +392,17 @@ def _first_met(facets, earlier, kind: str) -> list[str]:
 
 
 def _finished_categories(year: ReplayYear | None) -> Counter[str]:
-    """The works finished in the year by their category as the library shows it; none for no year."""
+    """The works finished in the year, the works the completed count counts, by their category as the library shows it;
+    none for no year. A season finished counts its work, under the series record's category when there is one finished,
+    the latest playthrough's."""
     if year is None:
         return Counter()
-    rows = (
-        year.rows("finished").filter(season_number__isnull=True).annotate(category=library_category())
-        .values("category").annotate(count=Count("media_id", distinct=True)).order_by()
-    )
-    return Counter({row["category"]: row["count"] for row in rows})
+    categories: dict[int, str] = {}
+    rows = year.rows("finished").annotate(category=library_category()).order_by("playthrough").values_list("media_id", "season_number", "category")
+    for work, season, category in rows:
+        if season is None or work not in categories:
+            categories[work] = category
+    return Counter(categories.values())
 
 
 def _grown_category(now: Counter[str], before: Counter[str]) -> str | None:
@@ -445,7 +448,7 @@ def _replay_taste(year: ReplayYear, works, earlier, rank: Counter[int]) -> dict[
     )
     return {
         **lists,
-        "leader_works": {name: sorted(ids, key=lambda work: (-(scores.get(work) or -1), -rank[work], work))[:3] for name, ids in led.items()},
+        "leader_works": {name: sorted(ids, key=lambda work: (-scores.get(work, -1), -rank[work], work))[:3] for name, ids in led.items()},
         "categories": [{"key": key, "count": now[key], "previous_count": before[key]} for key in categories],
         "grown_category": _grown_category(now, before),
         "new_genres": _first_met(facets, earlier, MediaFacet.Kind.GENRE),

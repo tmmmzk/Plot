@@ -351,6 +351,21 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(len(replay["activity"]["days"]), 365)
         self.assertEqual(replay["years"], sorted({timezone.localdate().year, 2025, 2024}, reverse=True))
 
+    def test_a_season_finished_counts_its_series_in_the_categories(self):
+        # The series goes on; only its first season was finished in the year.
+        going = self.work("tv", "계속되는 드라마", 60)
+        parent = self.record(going, status="in_progress", progress=10, started_on=date(2025, 1, 10))
+        self.record(going, parent_entry=parent, season_number=1, status="completed", progress=10, finished_on=date(2025, 2, 1))
+        # A series kept under another category keeps it for its seasons.
+        kept = self.work("tv", "애니 칸에 둔 시리즈", 24)
+        whole = self.record(kept, status="completed", progress=12, library_category="anime", started_on=date(2025, 2, 1), finished_on=date(2025, 3, 1))
+        self.record(kept, parent_entry=whole, season_number=1, status="completed", progress=12, finished_on=date(2025, 3, 1))
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertEqual(replay["completed_count"], 2)
+        self.assertEqual({row["key"]: row["count"] for row in replay["taste"]["categories"]}, {"anime": 1, "tv": 1})
+
     def test_record_piles_put_the_best_liked_and_the_latest_dropped_first(self):
         def rewatch(title, finished_on, score=None):
             media = self.work("movie", title, 100)
