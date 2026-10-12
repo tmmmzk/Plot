@@ -5,7 +5,7 @@
 }
 
 /* Over the dithered backdrop. */
-.replayPage > :not(.ditherBackdrop) {
+.replayPage > :not([data-dither-backdrop]) {
   position: relative;
   z-index: 1;
 }

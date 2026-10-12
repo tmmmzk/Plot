@@ -1,20 +1,20 @@
-.notFoundScreen {
+.screen {
   display: grid;
   min-height: 100dvh;
   padding: 104px 48px 72px;
   place-items: center;
   text-align: center;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.notFoundContent {
+.content {
   display: grid;
   justify-items: center;
   gap: 32px;
   width: min(700px, 100%);
 }
 
-.notFoundVisual {
+.visual {
   position: relative;
   display: grid;
   width: 100%;
@@ -24,7 +24,7 @@
   place-items: center;
 }
 
-.notFoundCode {
+.code {
   position: relative;
   pointer-events: none;
   z-index: 10;
@@ -35,40 +35,40 @@
   line-height: 0.8;
 }
 
-.notFoundCopy {
+.copy {
   display: grid;
   gap: var(--space-1);
 }
 
-.notFoundCopy h1 {
+.copy h1 {
   margin: 0;
   color: var(--text);
   font-size: clamp(24px, 4vw, 32px);
   font-weight: 700;
 }
 
-.notFoundCopy p {
+.copy p {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.65;
 }
 
-.notFoundActions {
+.actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-1);
 }
 
-.notFoundPosterRing {
+.posterRing {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: auto;
 }
 
-.notFoundRingPoster {
+.ringPoster {
   position: absolute;
   z-index: var(--poster-layer);
   left: var(--poster-x);
@@ -82,12 +82,12 @@
   transform: translate(-50%, -50%) rotate(var(--poster-angle)) scale(var(--poster-scale, 1));
 }
 
-.notFoundPosterSlot {
+.posterSlot {
   display: contents;
 }
 
 /* Crossfade the overlap before changing hit-test order; z-index itself cannot fade. */
-.notFoundPosterFront {
+.posterFront {
   z-index: 7;
   opacity: 0;
   pointer-events: none;
@@ -97,7 +97,7 @@
     transform var(--motion-control) var(--ease-spring-smooth);
 }
 
-.notFoundPosterButton {
+.posterButton {
   padding: 0;
   border: 0;
   background: var(--media-placeholder);
@@ -109,7 +109,7 @@
     z-index 0s;
 }
 
-.notFoundPosterButton img {
+.posterButton img {
   display: block;
   width: 100%;
   height: 100%;
@@ -120,7 +120,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .notFoundPosterButton:hover {
+  .posterButton:hover {
     --poster-scale: 1.02;
     z-index: 6;
     opacity: 1;
@@ -128,25 +128,25 @@
     transition-delay: 0s, 0s, 0s, var(--motion-control);
   }
 
-  .notFoundPosterButton:hover + .notFoundPosterFront {
+  .posterButton:hover + .posterFront {
     --poster-scale: 1.02;
     opacity: 1;
   }
 }
 
-.notFoundPosterButton:active:not(:disabled) {
+.posterButton:active:not(:disabled) {
   opacity: var(--poster-opacity);
 }
 
-.notFoundPosterButton:active:not(:disabled) img {
+.posterButton:active:not(:disabled) img {
   opacity: 0.78;
 }
 
-.notFoundPosterButton:active:not(:disabled) + .notFoundPosterFront {
+.posterButton:active:not(:disabled) + .posterFront {
   opacity: 0;
 }
 
-.notFoundPosterButton:focus-visible {
+.posterButton:focus-visible {
   --poster-scale: 1.02;
   z-index: 6;
   opacity: 1;
@@ -154,7 +154,7 @@
   transition-delay: 0s, 0s, 0s, var(--motion-control);
 }
 
-.notFoundPosterButton:focus-visible + .notFoundPosterFront {
+.posterButton:focus-visible + .posterFront {
   --poster-scale: 1.02;
   opacity: 1;
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -162,23 +162,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notFoundScreen { animation: none; }
-  .notFoundPosterButton,
-  .notFoundPosterFront,
-  .notFoundPosterButton img,
-  .notFoundActions .actionButton { transition: none; }
-  .notFoundPosterButton:is(:hover, :focus-visible),
-  .notFoundPosterButton:is(:hover, :focus-visible) + .notFoundPosterFront { --poster-scale: 1; }
+  .screen { animation: none; }
+  .posterButton,
+  .posterFront,
+  .posterButton img,
+  .actions :global(.actionButton) { transition: none; }
+  .posterButton:is(:hover, :focus-visible),
+  .posterButton:is(:hover, :focus-visible) + .posterFront { --poster-scale: 1; }
 }
 
 @media (max-width: 720px) {
-  .notFoundVisual { aspect-ratio: 1.25; }
-  .notFoundCode { font-size: clamp(88px, 24vw, 144px); }
-  .notFoundRingPoster {
+  .visual { aspect-ratio: 1.25; }
+  .code { font-size: clamp(88px, 24vw, 144px); }
+  .ringPoster {
     width: calc(var(--poster-size) + 3%);
     border-radius: 5px;
   }
-  .notFoundScreen {
+  .screen {
     min-height: calc(100dvh - var(--mobile-topbar-height));
     padding: 88px 24px 48px;
   }

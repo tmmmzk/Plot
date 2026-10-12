@@ -92,7 +92,7 @@
   cursor: pointer;
 }
 
-.statsReplayBanner > :not(.ditherBackdrop) {
+.statsReplayBanner > :not([data-dither-backdrop]) {
   position: relative;
   z-index: 1;
 }

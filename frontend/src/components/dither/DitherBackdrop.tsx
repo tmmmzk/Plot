@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import styles from "./DitherBackdrop.module.css";
+
 // Plot's dithered backdrop: four soft fields of the given colors drift over the top of a page and are dithered with the
 // home background's recipe (backend/apps/media/home_luminance.py): Rec.709 luminance in five levels through a 4x4
 // Bayer matrix, 2px cells, strength 0.8. It moves, leans toward the pointer and changes colors as the landing page's
@@ -11,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 // instead of building the context again, which stalled the page. Leaving gives the context back at once; one left for
 // the garbage collector keeps its memory, and returning to a page piled them up until the browser started dropping
 // them. Off screen or in a hidden tab it stops, and with reduced motion it draws one still frame. Without WebGL the
-// page keeps its plain background. Place it as the first child of a page; see dither.css.
+// page keeps its plain background. Place it as the first child of a page; see DitherBackdrop.module.css.
 
 const CELL = 2;
 const FIELDS = 4;
@@ -316,5 +318,5 @@ export function DitherBackdrop({ colors, fade = "down" }: { colors: DitherColor[
     };
   }, []);
 
-  return <div aria-hidden="true" className="ditherBackdrop" ref={frameRef} />;
+  return <div aria-hidden="true" className={styles.backdrop} data-dither-backdrop="" ref={frameRef} />;
 }

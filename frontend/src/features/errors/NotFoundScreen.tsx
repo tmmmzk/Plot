@@ -9,6 +9,7 @@ import { summaryToSearchResult, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryRecord } from "../../types/library";
 import type { SearchResult } from "../../types/media";
+import styles from "./NotFoundScreen.module.css";
 
 type NotFoundScreenProps = {
   kind?: "page" | "library-item";
@@ -57,12 +58,12 @@ function Poster({ src, title, style, onClick, onError }: {
   onError: () => void;
 }) {
   return (
-    <span className="notFoundPosterSlot">
-      <button className="notFoundRingPoster notFoundPosterButton" style={style}
+    <span className={styles.posterSlot}>
+      <button className={[styles.ringPoster, styles.posterButton].join(" ")} style={style}
         type="button" title={title} aria-label={`${title} 상세 보기`} onClick={onClick}>
         <img src={src} alt="" decoding="async" onError={onError} />
       </button>
-      <img className="notFoundRingPoster notFoundPosterFront" style={style}
+      <img className={[styles.ringPoster, styles.posterFront].join(" ")} style={style}
         src={src} alt="" aria-hidden="true" decoding="async" />
     </span>
   );
@@ -105,10 +106,10 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
   }, [isLibraryItem]);
 
   return (
-    <section className="notFoundScreen" aria-labelledby="not-found-title">
-      <div className="notFoundContent">
-        <div className="notFoundVisual">
-          <div className="notFoundPosterRing">
+    <section className={styles.screen} aria-labelledby="not-found-title">
+      <div className={styles.content}>
+        <div className={styles.visual}>
+          <div className={styles.posterRing}>
             {libraryPosters.map((item, index) => (
               <Poster key={`library:${item.id}`} src={item.item.images.poster.url} title={item.item.title} style={posterLayout[index]}
                 onClick={() => onOpenDetail(item.id)} onError={() => failPoster(item.item.images.poster.url)} />
@@ -126,9 +127,9 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
                 }))} />
             ))}
           </div>
-          <span className="notFoundCode">404</span>
+          <span className={styles.code}>404</span>
         </div>
-        <div className="notFoundCopy">
+        <div className={styles.copy}>
           <h1 id="not-found-title">{isLibraryItem ? "작품을 찾을 수 없습니다" : "페이지를 찾을 수 없습니다"}</h1>
           <p>
             {isLibraryItem
@@ -136,7 +137,7 @@ export function NotFoundScreen({ kind = "page", posterItems, onOpenDetail, onOpe
               : "주소가 잘못되었거나 페이지가 이동되었을 수 있습니다."}
           </p>
         </div>
-        <div className="notFoundActions">
+        <div className={styles.actions}>
           <ActionButton onClick={onBack}>
             <FontAwesomeIcon icon={faArrowLeft} />이전 페이지
           </ActionButton>

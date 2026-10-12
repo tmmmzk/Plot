@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { Tooltip, type TooltipTriggerProps } from "./Tooltip";
+import styles from "./ui.module.css";
 
 const focusableAncestorSelector = "button, a[href], [tabindex]:not([tabindex='-1'])";
 
@@ -126,7 +127,7 @@ function OverflowTextElement({
     <Component
       {...props}
       aria-describedby={[props["aria-describedby"], triggerProps["aria-describedby"]].filter(Boolean).join(" ") || undefined}
-      className={`overflowText${lines > 1 ? " isMultiline" : ""}${className ? ` ${className}` : ""}`}
+      className={[styles.overflowText, lines > 1 && styles.isMultiline, className].filter(Boolean).join(" ")}
       ref={setRef}
       style={lineStyle}
       onBlur={(event: React.FocusEvent<HTMLElement>) => {
