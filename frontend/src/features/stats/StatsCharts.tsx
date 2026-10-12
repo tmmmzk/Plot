@@ -2,6 +2,7 @@ import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Toolti
 import type { ReactNode } from "react";
 
 import { Notice } from "../../components/ui";
+import statsStyles from "./stats.module.css";
 
 type ChartDatum = {
   key: string;
@@ -52,12 +53,12 @@ export default function StatsCharts({
 }: StatsChartsProps) {
   return (
     <>
-      <div className="statsDonutGrid">
+      <div className={statsStyles.donutGrid}>
         <StatsPanel title="미디어 비율"><DonutChart data={mediaRatio} series={mediaSeries} /></StatsPanel>
         <StatsPanel title="진행 상황"><DonutChart data={progressRatio} series={statusSeries} /></StatsPanel>
       </div>
 
-      <div className="statsBarGrid">
+      <div className={statsStyles.barGrid}>
         <StatsPanel title="미디어 타입"><StackedBarChart data={mediaStatus} series={statusSeries} xKey="name" /></StatsPanel>
         <StatsPanel title="점수 분포"><StackedBarChart data={scoreDistribution} series={mediaSeries} xKey="score" /></StatsPanel>
       </div>
@@ -66,7 +67,7 @@ export default function StatsCharts({
 }
 
 function StatsPanel({ children, title }: { children: ReactNode; title: string }) {
-  return <section className="statsPanel"><h2>{title}</h2>{children}</section>;
+  return <section className={statsStyles.chartPanel}><h2>{title}</h2>{children}</section>;
 }
 
 function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[] }) {
@@ -75,7 +76,7 @@ function DonutChart({ data, series }: { data: ChartDatum[]; series: ChartSeries[
   }
   const colors = Object.fromEntries(series.map((item) => [item.key, item.color]));
   return (
-    <div className="statsDonutChart">
+    <div className={statsStyles.donutChart}>
       <ResponsiveContainer height="100%" width="100%">
         <PieChart>
           <Pie data={data} dataKey="value" innerRadius="55%" nameKey="name" outerRadius="82%" paddingAngle={2} stroke="none">
@@ -95,7 +96,7 @@ function StackedBarChart({ data, series, xKey }: { data: ChartRow[]; series: Cha
     return <Notice>표시할 데이터가 없어요</Notice>;
   }
   return (
-    <div className="statsBarChart">
+    <div className={statsStyles.barChart}>
       <ResponsiveContainer height="100%" width="100%">
         <BarChart data={data} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
           <XAxis axisLine={false} dataKey={xKey} tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} />
