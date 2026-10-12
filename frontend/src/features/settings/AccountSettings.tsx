@@ -15,6 +15,7 @@ import type { User } from "../../types/auth";
 import type { UserPreferences } from "../../types/preferences";
 import { AvatarCropDialog } from "./AvatarCropDialog";
 import { SecurityReauthDialog } from "./security/SecurityReauthDialog";
+import settingsStyles from "./settings.module.css";
 
 type AvatarUpdate =
   | { kind: "keep" }
@@ -115,11 +116,11 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
 
   return (
     <>
-      <div className="settingsTabPanel">
+      <div className={settingsStyles.tabPanel}>
         <SettingsSection className="accountSettings" title="프로필">
-          <div className="avatarEditor">
+          <div className={settingsStyles.avatarEditor}>
             <UserAvatar avatar={avatar} username={username || user.username} />
-            <div className="avatarActions">
+            <div className={settingsStyles.avatarActions}>
               <input
                 accept="image/png,image/jpeg,image/webp"
                 hidden
@@ -155,7 +156,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
               )}
             </div>
           </div>
-          <form className="settingsProfileForm" onSubmit={submitProfile}>
+          <form className={settingsStyles.profileForm} onSubmit={submitProfile}>
             <FormField label="이름">
               {(controlId) => (
                 <input
@@ -183,7 +184,7 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
                 />
               )}
             </FormField>
-            <div className="settingsProfileActions">
+            <div className={settingsStyles.profileActions}>
               <ActionButton
                 disabled={!username.trim() || !email.trim() || !profileDraftChanged}
                 loading={profileMutation.isPending}
@@ -200,11 +201,11 @@ export function AccountSettings({ preferences, user }: { preferences: UserPrefer
           {avatarError && <Notice state="error">{avatarError}</Notice>}
         </SettingsSection>
         <SettingsSection title="비밀번호">
-          <form className="passwordChangeForm" onSubmit={submitPassword}>
+          <form className={settingsStyles.passwordChangeForm} onSubmit={submitPassword}>
             <input
               aria-hidden="true"
               autoComplete="username"
-              className="credentialUsername"
+              className={settingsStyles.credentialUsername}
               name="username"
               readOnly
               tabIndex={-1}

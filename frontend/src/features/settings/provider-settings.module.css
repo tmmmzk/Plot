@@ -1,13 +1,13 @@
-.providerSettings {
+.settings {
   gap: var(--space-2);
 }
 
-.providerList {
+.list {
   display: grid;
   gap: var(--space-1);
 }
 
-.providerRow {
+.row {
   display: grid;
   min-width: 0;
   padding: 12px 14px;
@@ -15,11 +15,11 @@
   background: var(--surface-subtle);
 }
 
-.providerRow.isDisabled .providerIdentity {
+.row.isDisabled .identity {
   opacity: 0.58;
 }
 
-.providerRow header {
+.row header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -28,7 +28,7 @@
   min-width: 0;
 }
 
-.providerIdentity {
+.identity {
   display: grid;
   flex: 1 1 auto;
   gap: var(--space-half);
@@ -36,13 +36,13 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-.providerIdentity > strong {
+.identity > strong {
   color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 700;
 }
 
-.providerIdentity > span {
+.identity > span {
   overflow: hidden;
   color: var(--muted);
   font-size: var(--font-size-label);
@@ -51,20 +51,20 @@
   white-space: nowrap;
 }
 
-.providerHeaderActions {
+.headerActions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: var(--space-1);
 }
 
-.providerDetails {
+.details {
   display: grid;
   gap: var(--space-2);
   padding: 14px 2px 2px;
 }
 
-.providerDetails .formControl {
+.details :global(.formControl) {
   height: 42px;
   padding-inline: 13px;
   border-radius: 13px;
@@ -73,45 +73,45 @@
   font-weight: 500;
 }
 
-.providerDetails .formFieldLabel,
-.providerCredentialHeading > p {
+.details :global(.formFieldLabel),
+.credentialHeading > p {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
 }
 
-.providerLocaleSetting {
+.localeSetting {
   width: min(240px, 100%);
 }
 
-.providerCredentialHeading > p {
+.credentialHeading > p {
   margin: 0;
   line-height: 1.5;
 }
 
-.providerCredentials {
+.credentials {
   display: grid;
   gap: 12px;
 }
 
-.providerCredentialHeading {
+.credentialHeading {
   display: grid;
   gap: var(--space-half);
 }
 
-.providerCredentialHeading > strong {
+.credentialHeading > strong {
   color: var(--text);
   font-size: var(--font-size-body);
   font-weight: 650;
 }
 
-.providerCredentialFields {
+.credentialFields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
 }
 
-.providerDetailActions {
+.detailActions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -119,11 +119,11 @@
 }
 
 @media (max-width: 460px) {
-  .providerCredentialFields {
+  .credentialFields {
     grid-template-columns: 1fr;
   }
 
-  .providerDetailActions .actionButton {
+  .detailActions :global(.actionButton) {
     flex: 1;
   }
 }

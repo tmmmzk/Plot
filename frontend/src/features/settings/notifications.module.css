@@ -1,39 +1,39 @@
 /* User notification channels with one simple schedule configuration per channel. */
 
-.notificationSettings,
-.notificationChannelForm,
-.notificationEmailFields,
-.notificationSettingsForm,
-.notificationScheduleFields,
-.notificationExceptionBody {
+.settings,
+.channelForm,
+.emailFields,
+.settingsForm,
+.scheduleFields,
+.exceptionBody {
   display: grid;
   gap: var(--space-2);
 }
 
-.notificationSettings {
+.settings {
   gap: var(--space-2);
 }
 
-.notificationConnectionFields,
-.notificationTimingFields {
+.connectionFields,
+.timingFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
-.notificationConnectionFields.singleField {
+.connectionFields.singleField {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.notificationConnectionFields.threeFields {
+.connectionFields.threeFields {
   grid-template-columns: 1.5fr 0.6fr 1fr;
 }
 
-.notificationEmailFields {
+.emailFields {
   gap: var(--space-1);
 }
 
-.notificationChannelList {
+.channelList {
   display: grid;
   gap: var(--space-1);
   margin: 0;
@@ -41,7 +41,7 @@
   list-style: none;
 }
 
-.notificationChannelRow {
+.channelRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -51,64 +51,64 @@
   background: var(--surface-subtle);
 }
 
-.notificationChannelRow.isInactive {
+.channelRow.isInactive {
   background: color-mix(in srgb, var(--surface-subtle) 72%, var(--panel));
 }
 
-.notificationChannelIdentity {
+.channelIdentity {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.notificationChannelTitle {
+.channelTitle {
   display: flex;
   min-width: 0;
   align-items: baseline;
   gap: var(--space-half);
 }
 
-.notificationChannelTitle strong {
+.channelTitle strong {
   flex: 0 0 auto;
   color: var(--text);
   font-size: 14px;
   font-weight: 700;
 }
 
-.notificationChannelTitle small {
+.channelTitle small {
   min-width: 0;
 }
 
-.notificationChannelTitle strong,
-.notificationChannelTitle small,
-.notificationTimingSummary {
+.channelTitle strong,
+.channelTitle small,
+.timingSummary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.notificationChannelTitle small,
-.notificationTimingSummary {
+.channelTitle small,
+.timingSummary {
   color: var(--muted);
   font-size: 12px;
 }
 
-.notificationTimingSummary {
+.timingSummary {
   color: color-mix(in srgb, var(--muted) 76%, transparent);
   font-size: 11px;
   font-weight: 500;
 }
 
-.notificationDialog {
+.dialog {
   width: min(640px, 100%);
 }
 
-.notificationChannelForm,
-.notificationSettingsForm {
+.channelForm,
+.settingsForm {
   gap: 20px;
 }
 
-.notificationDialogIdentity {
+.dialogIdentity {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -118,58 +118,58 @@
   background: var(--surface-subtle);
 }
 
-.notificationDialogIdentity > div {
+.dialogIdentity > div {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
-.notificationDialogIdentity strong,
-.notificationDialogIdentity span {
+.dialogIdentity strong,
+.dialogIdentity span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.notificationDialogIdentity strong {
+.dialogIdentity strong {
   color: var(--text);
   font-size: 14px;
   font-weight: 700;
 }
 
-.notificationDialogIdentity > div span {
+.dialogIdentity > div span {
   color: var(--muted);
   font-size: 12px;
 }
 
-.notificationScheduleFields {
+.scheduleFields {
   gap: var(--space-1);
 }
 
-.notificationTimingFields input[type="time"] {
+.timingFields input[type="time"] {
   width: auto;
 }
 
-.notificationExceptions {
+.exceptions {
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-.notificationExceptions:hover {
+.exceptions:hover {
   opacity: 0.86;
 }
 
-.notificationExceptions:has(> summary:active) {
+.exceptions:has(> summary:active) {
   opacity: 0.78;
 }
 
-.notificationSettingsForm .notificationExceptions .formControl {
+.settingsForm .exceptions :global(.formControl) {
   background-color: var(--control-raised);
 }
 
-.notificationExceptions > summary {
+.exceptions > summary {
   display: flex;
   min-height: var(--button-height);
   align-items: center;
@@ -182,11 +182,11 @@
   list-style: none;
 }
 
-.notificationExceptions > summary::-webkit-details-marker {
+.exceptions > summary::-webkit-details-marker {
   display: none;
 }
 
-.notificationExceptions > summary::after {
+.exceptions > summary::after {
   margin-left: auto;
   color: var(--muted);
   content: "+";
@@ -194,11 +194,11 @@
   font-weight: 500;
 }
 
-.notificationExceptions[open] > summary::after {
+.exceptions[open] > summary::after {
   content: "−";
 }
 
-.notificationExceptions > summary span {
+.exceptions > summary span {
   display: grid;
   min-width: 20px;
   height: 20px;
@@ -209,36 +209,36 @@
   font-size: 10px;
 }
 
-.notificationExceptionBody {
+.exceptionBody {
   padding: 0 var(--space-2) var(--space-2);
 }
 
-.notificationExceptions .tokenSelectValues button {
+.exceptions :global(.tokenSelectValues) button {
   background: var(--control-raised);
 }
 
-.notificationDialogActions,
-.notificationDialogActions > div {
+.dialogActions,
+.dialogActions > div {
   display: flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-.notificationDialogActions {
+.dialogActions {
   flex-wrap: wrap;
   justify-content: space-between;
   padding-top: 4px;
 }
 
-.notificationDialogActions > div {
+.dialogActions > div {
   margin-left: auto;
 }
 
-.notificationDialogActions.is-end {
+.dialogActions.is-end {
   justify-content: flex-end;
 }
 
-.notificationEmpty {
+.empty {
   display: grid;
   min-height: 120px;
   place-items: center;
@@ -250,33 +250,33 @@
   text-align: center;
 }
 
-.notificationEmpty strong {
+.empty strong {
   color: var(--text);
   font-size: 14px;
 }
 
-.notificationEmpty span {
+.empty span {
   font-size: 12px;
 }
 
 @media (max-width: 720px) {
-  .notificationConnectionFields,
-  .notificationConnectionFields.threeFields,
-  .notificationTimingFields {
+  .connectionFields,
+  .connectionFields.threeFields,
+  .timingFields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 460px) {
-  .notificationChannelTitle small {
+  .channelTitle small {
     white-space: normal;
   }
 
-  .notificationDialogIdentity {
+  .dialogIdentity {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .notificationDialogIdentity .switchControl {
+  .dialogIdentity :global(.switchControl) {
     justify-self: start;
   }
 }

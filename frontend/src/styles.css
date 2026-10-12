@@ -17,9 +17,7 @@
 @import "./components/dialog/dialogs.css";
 @import "./features/tracking/tracking-dialogs.css";
 @import "./features/home/home-dialog.css";
-@import "./features/settings/settings.css";
-@import "./features/settings/provider-settings.css";
+@import "./components/ui/settings-section.css";
 @import "./features/setup/setup.css";
 @import "./features/lists/lists.css";
-@import "./features/settings/notifications.css";
 @import "./styles/motion.css";

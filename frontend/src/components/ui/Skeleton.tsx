@@ -1,8 +1,8 @@
-function SkeletonBlock({ className = "" }: { className?: string }) {
+export function SkeletonBlock({ className = "" }: { className?: string }) {
   return <span aria-hidden="true" className={["skeletonBlock", className].filter(Boolean).join(" ")} />;
 }
 
-function LoadingAnnouncement({ children }: { children: string }) {
+export function LoadingAnnouncement({ children }: { children: string }) {
   return <span className="srOnly" role="status">{children}</span>;
 }
 
@@ -295,102 +295,5 @@ export function StructureSkeleton({
         <CompactPosterRailSkeleton title="추천 및 연관 작품" />
       )}
     </section>
-  );
-}
-
-export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
-  return (
-    <ul aria-busy="true" className="managedUserList managedUsersSkeleton skeletonRegion">
-      <LoadingAnnouncement>사용자 목록을 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: rows }, (_, index) => (
-        <li className="managedUserRow" key={index}>
-          <SkeletonBlock className="managedUserAvatar" />
-          <div className="managedUserIdentity">
-            <div className="managedUserNameLine">
-              <SkeletonBlock className="managedUserSkeletonName" />
-              <SkeletonBlock className="managedUserSkeletonBadge" />
-            </div>
-            <SkeletonBlock className="managedUserSkeletonEmail" />
-            <SkeletonBlock className="managedUserSkeletonLogin" />
-          </div>
-          <SkeletonBlock className="managedUserSkeletonAction" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <div aria-busy="true" className="providerList providersSkeleton skeletonRegion">
-      <LoadingAnnouncement>제공자 목록을 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: rows }, (_, index) => (
-        <article className="providerRow" key={index}>
-          <header>
-            <div className="providerIdentity">
-              <SkeletonBlock className="providerSkeletonName" />
-              <SkeletonBlock className="providerSkeletonMeta" />
-            </div>
-            <div className="providerHeaderActions">
-              <SkeletonBlock className="providerSkeletonManage" />
-              <SkeletonBlock className="providerSkeletonSwitch" />
-            </div>
-          </header>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-export function SecuritySummarySkeleton() {
-  return (
-    <div aria-busy="true" className="securitySummarySkeleton skeletonRegion">
-      <LoadingAnnouncement>보안 설정을 불러오는 중입니다</LoadingAnnouncement>
-      <SkeletonBlock className="securitySkeletonText" />
-      <div className="securitySectionActions"><SkeletonBlock className="securitySkeletonButton" /></div>
-    </div>
-  );
-}
-
-export function PasskeyListSkeleton({ rows = 2 }: { rows?: number }) {
-  return (
-    <div aria-busy="true" className="passkeyList passkeyListSkeleton skeletonRegion">
-      <LoadingAnnouncement>패스키 목록을 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: rows }, (_, index) => (
-        <div className="passkeyRow" key={index}>
-          <div>
-            <SkeletonBlock className="passkeySkeletonName" />
-            <SkeletonBlock className="passkeySkeletonMeta" />
-          </div>
-          <SkeletonBlock className="passkeySkeletonAction" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
-  return (
-    <div aria-busy="true" className="authPosterSelectedGrid authPostersSkeleton skeletonRegion">
-      <LoadingAnnouncement>로그인 포스터를 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: count }, (_, index) => <SkeletonBlock className="authPosterSelectedItem" key={index} />)}
-    </div>
-  );
-}
-
-export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
-  return (
-    <div aria-busy="true" className="authPosterPickerGrid authPosterPickerSkeleton skeletonRegion">
-      <LoadingAnnouncement>인기 포스터를 불러오는 중입니다</LoadingAnnouncement>
-      {Array.from({ length: count }, (_, index) => (
-        <div className="authPosterPreview" key={index}>
-          <SkeletonBlock className="authPosterPickerSkeletonArtwork" />
-          <span className="authPosterPreviewCopy">
-            <SkeletonBlock className="authPosterPickerSkeletonTitle" />
-            <SkeletonBlock className="authPosterPickerSkeletonMeta" />
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }

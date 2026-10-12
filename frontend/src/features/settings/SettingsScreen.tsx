@@ -9,6 +9,7 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { InfoSettings } from "./InfoSettings";
 import { ProviderSettings } from "./ProviderSettings";
+import settingsStyles from "./settings.module.css";
 
 const AdminUsersPanel = lazy(() => import("./admin/AdminUsers"));
 const NotificationSettingsPanel = lazy(() => import("./NotificationSettings"));
@@ -35,15 +36,15 @@ export function SettingsScreen({
   user: User;
 }) {
   return (
-    <section className="pageScreen utilityPage utilityScreen settingsPage">
+    <section className={["pageScreen", "utilityPage", "utilityScreen", settingsStyles.page].filter(Boolean).join(" ")}>
       <PageHeading title="설정" />
-      <div className="settingsLayout">
-        <nav aria-label="설정 분류" className="settingsTabs">
+      <div className={settingsStyles.layout}>
+        <nav aria-label="설정 분류" className={settingsStyles.tabs}>
           {settingsTabs
             .filter((tab) => !tab.staffOnly || user.is_staff)
             .map((tab) => (
               <button
-                className={activeTab === tab.key ? "active" : ""}
+                className={activeTab === tab.key ? settingsStyles.active : ""}
                 key={tab.key}
                 onClick={() => onTabChange(tab.key)}
                 type="button"
@@ -52,7 +53,7 @@ export function SettingsScreen({
               </button>
             ))}
         </nav>
-        <div className="settingsContent">
+        <div className={settingsStyles.content} data-settings-content="">
           {activeTab === "account" && <AccountSettings preferences={preferences} user={user} />}
           {activeTab === "general" && <GeneralSettings preferences={preferences} user={user} />}
           {activeTab === "notifications" && (

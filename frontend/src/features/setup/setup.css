@@ -123,7 +123,7 @@
   background: transparent;
 }
 
-.setupPanel .settingsContent,
+.setupPanel [data-settings-content],
 .setupPanel .settingsSection {
   width: 100%;
 }
@@ -179,7 +179,7 @@
   min-height: calc(100dvh - 136px);
 }
 
-.setupProviders > .providerSettings > .settingsSectionHeading {
+.setupProviders > [data-provider-settings] > .settingsSectionHeading {
   display: none;
 }
 

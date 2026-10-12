@@ -1,3 +1,4 @@
+import { ManagedUsersSkeleton } from "../SettingsSkeleton";
 import { faKey, faPenToSquare, faPlus, faUser } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../../components/ui/FontAwesomeIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,8 +14,9 @@ import { DialogFrame } from "../../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../../components/dialog/DialogPresence";
 import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
-import { ActionButton, FormField, ManagedUsersSkeleton, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
+import { ActionButton, FormField, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
+import settingsStyles from "../settings.module.css";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
   owner: "소유자",
@@ -53,7 +55,7 @@ function canManageUser(currentUser: User, target: ManagedUser) {
 
 function ManagedUserAvatar({ target }: { target: ManagedUser }) {
   return (
-    <span aria-hidden="true" className="managedUserAvatar">
+    <span aria-hidden="true" className={settingsStyles.managedUserAvatar}>
       {target.avatar_data_url
         ? <img alt="" src={target.avatar_data_url} />
         : target.username ? target.username.slice(0, 1).toUpperCase() : <FontAwesomeIcon icon={faUser} />}
@@ -108,7 +110,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
   };
 
   return (
-    <div className="settingsTabPanel">
+    <div className={settingsStyles.tabPanel}>
       <SettingsSection
         headingActions={(
           <ActionButton variant="primary" onClick={openCreate} size="compact">
@@ -120,18 +122,18 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
         {usersQuery.isLoading && <ManagedUsersSkeleton rows={4} />}
         {usersQuery.error && <Notice state="error">{usersQuery.error.message}</Notice>}
         {!!usersQuery.data?.length && (
-          <ul className="managedUserList">
+          <ul className={settingsStyles.managedUserList}>
             {sortManagedUsers(usersQuery.data).map((target) => {
               const manageable = canManageUser(currentUser, target);
               const isCurrent = target.id === currentUser.id;
               return (
-                <li className={`managedUserRow${target.is_active ? "" : " isInactive"}`} key={target.id}>
+                <li className={[settingsStyles.managedUserRow, target.is_active ? "" : settingsStyles.isInactive].filter(Boolean).join(" ")} key={target.id}>
                   <ManagedUserAvatar target={target} />
-                  <div className="managedUserIdentity">
-                    <div className="managedUserNameLine">
+                  <div className={settingsStyles.managedUserIdentity}>
+                    <div className={settingsStyles.managedUserNameLine}>
                       <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
-                      <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
-                      {!target.is_active && <span className="managedUserBadge state-inactive">비활성</span>}
+                      <span className={[settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`]].filter(Boolean).join(" ")}>{managedUserRoleLabels[target.role]}</span>
+                      {!target.is_active && <span className={[settingsStyles.managedUserBadge, settingsStyles["state-inactive"]].filter(Boolean).join(" ")}>비활성</span>}
                     </div>
                     <OverflowText tooltip={target.email}>{target.email}</OverflowText>
                     <OverflowText as="small" tooltip={`최근 로그인 · ${formatManagedUserTime(target.last_login)}`}>최근 로그인 · {formatManagedUserTime(target.last_login)}</OverflowText>
@@ -141,7 +143,7 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
                       <FontAwesomeIcon icon={faPenToSquare} />관리
                     </ActionButton>
                   ) : (
-                    <span className="managedUserProtected">{isCurrent ? "현재 계정" : "보호된 계정"}</span>
+                    <span className={settingsStyles.managedUserProtected}>{isCurrent ? "현재 계정" : "보호된 계정"}</span>
                   )}
                 </li>
               );
@@ -219,16 +221,16 @@ function ManagedUserCreateDialog({
 
   return (
     <DialogFrame
-      className="managedUserDialog"
+      className={settingsStyles.managedUserDialog}
       closeDisabled={pending}
       dirty={dirty}
       discardDescription="입력한 사용자 정보는 저장되지 않습니다."
       onClose={onClose}
       title="사용자 추가"
     >
-      <form className="managedUserDialogForm" onSubmit={submit}>
-        <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
-        <div className="managedUserFormGrid">
+      <form className={settingsStyles.managedUserDialogForm} onSubmit={submit}>
+        <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+        <div className={settingsStyles.managedUserFormGrid}>
           <FormField label="사용자 이름">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setUsername(event.target.value)} required value={username} />}</FormField>
           <FormField label="이메일">{(controlId) => <input autoComplete="off" className="formControl" id={controlId} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />}</FormField>
           <FormField label="초기 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />}</FormField>
@@ -241,12 +243,12 @@ function ManagedUserCreateDialog({
               </select>
             )}</FormField>
           )}
-          <FormField className={currentUser.is_superuser ? "" : "managedUserActorPassword"} label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
+          <FormField className={currentUser.is_superuser ? "" : settingsStyles.managedUserActorPassword} label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
         </div>
         {password && passwordConfirmation && !passwordsMatch && <Notice state="error">초기 비밀번호가 일치하지 않습니다</Notice>}
         {role === "admin" && <Notice state="warning">관리자는 사용자 계정과 전역 제공자 설정을 변경할 수 있습니다.</Notice>}
         {error && <Notice state="error">{error}</Notice>}
-        <div className="managedUserDialogActions">
+        <div className={settingsStyles.managedUserDialogActions}>
           <ActionButton data-dialog-close type="button">취소</ActionButton>
           <ActionButton variant="primary" disabled={!username.trim() || !email.trim() || !passwordsMatch || !currentPassword} loading={pending} type="submit">
             {pending ? "추가하는 중" : "사용자 추가"}
@@ -319,7 +321,7 @@ export function ManagedUserDialog({
   return (
     <DialogFrame
       backLabel="사용자 관리로 돌아가기"
-      className="managedUserDialog"
+      className={settingsStyles.managedUserDialog}
       closeDisabled={updatePending || passwordPending}
       dirty={unsaved.length > 0}
       discardDescription={`${unsaved.join("·")} 변경은 저장되지 않습니다.`}
@@ -405,25 +407,25 @@ function ManagedUserEditForm({
   };
 
   return (
-    <form className="managedUserDialogForm" onSubmit={submit}>
-      <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
-      <div className="managedUserDialogIdentity">
+    <form className={settingsStyles.managedUserDialogForm} onSubmit={submit}>
+      <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+      <div className={settingsStyles.managedUserDialogIdentity}>
         <ManagedUserAvatar target={target} />
         <div>
           <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
           <OverflowText tooltip={target.email}>{target.email}</OverflowText>
         </div>
-        <div className="managedUserDialogBadges">
-          <span className={`managedUserBadge role-${target.role}`}>{managedUserRoleLabels[target.role]}</span>
-          <span className={`managedUserBadge state-${target.is_active ? "active" : "inactive"}`}>{target.is_active ? "활성" : "비활성"}</span>
+        <div className={settingsStyles.managedUserDialogBadges}>
+          <span className={[settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`]].filter(Boolean).join(" ")}>{managedUserRoleLabels[target.role]}</span>
+          <span className={[settingsStyles.managedUserBadge, settingsStyles[target.is_active ? "state-active" : "state-inactive"]].filter(Boolean).join(" ")}>{target.is_active ? "활성" : "비활성"}</span>
         </div>
       </div>
 
       <div className="managedUserSettingsList">
         {currentUser.is_superuser && (
-          <div className="managedUserSettingRow">
+          <div className={settingsStyles.managedUserSettingRow}>
             <div><strong>역할</strong></div>
-            <select aria-label="역할" className="formControl managedUserRoleSelect" onChange={(event) => {
+            <select aria-label="역할" className={["formControl", settingsStyles.managedUserRoleSelect].filter(Boolean).join(" ")} onChange={(event) => {
               const nextRole = event.target.value as "user" | "admin";
               setAccount((current) => ({ ...current, role: nextRole }));
             }} value={role}>
@@ -432,7 +434,7 @@ function ManagedUserEditForm({
             </select>
           </div>
         )}
-        <div className="managedUserSettingRow">
+        <div className={settingsStyles.managedUserSettingRow}>
           <div><strong>계정 활성화</strong></div>
           <Switch checked={active} label={`${target.username} 계정 활성화`} onChange={(event) => {
             const nextActive = event.target.checked;
@@ -444,11 +446,11 @@ function ManagedUserEditForm({
       <FormField label="현재 관리자 비밀번호">{(controlId) => <input autoComplete="current-password" className="formControl" id={controlId} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />}</FormField>
       {updateError && <Notice state="error">{updateError}</Notice>}
 
-      <div className="managedUserDialogFooter">
+      <div className={settingsStyles.managedUserDialogFooter}>
         <ActionButton className="managedUserPasswordTrigger" disabled={updatePending} onClick={onOpenPassword} type="button">
           <FontAwesomeIcon icon={faKey} />비밀번호 재설정
         </ActionButton>
-        <div className="managedUserDialogActions">
+        <div className={settingsStyles.managedUserDialogActions}>
           <ActionButton data-dialog-close type="button">취소</ActionButton>
           <ActionButton variant="primary" disabled={!hasAccountChanges || !currentPassword} loading={updatePending} type="submit">
             {updatePending ? "저장하는 중" : "변경 저장"}
@@ -490,15 +492,15 @@ function ManagedUserPasswordForm({
   };
 
   return (
-    <form className="managedUserDialogForm" onSubmit={submit}>
-      <input aria-hidden="true" autoComplete="username" className="credentialUsername" name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
-      <p className="managedUserPasswordDescription">새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
-      <div className="managedUserFormGrid">
+    <form className={settingsStyles.managedUserDialogForm} onSubmit={submit}>
+      <input aria-hidden="true" autoComplete="username" className={settingsStyles.credentialUsername} name="username" readOnly tabIndex={-1} value={currentUser.email || currentUser.username} />
+      <p className={settingsStyles.managedUserPasswordDescription}>새 비밀번호를 설정하면 이 사용자의 기존 로그인 세션이 모두 만료됩니다.</p>
+      <div className={settingsStyles.managedUserFormGrid}>
         <FormField label="새 비밀번호">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />}</FormField>
         <FormField label="새 비밀번호 확인">{(controlId) => <input autoComplete="new-password" className="formControl" id={controlId} onChange={(event) => setNewPasswordConfirmation(event.target.value)} required type="password" value={newPasswordConfirmation} />}</FormField>
       </div>
 
-      <div className="managedUserSettingRow">
+      <div className={settingsStyles.managedUserSettingRow}>
         <div><strong>추가 인증 수단 초기화</strong><span>TOTP, 복구 코드와 등록된 패스키를 모두 삭제합니다.</span></div>
         <Switch checked={resetSecurity} label={`${target.username} 추가 인증 수단 초기화`} onChange={(event) => setResetSecurity(event.target.checked)} />
       </div>
@@ -507,7 +509,7 @@ function ManagedUserPasswordForm({
       {newPassword && newPasswordConfirmation && !passwordsMatch && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
       {error && <Notice state="error">{error}</Notice>}
 
-      <div className="managedUserDialogActions managedUserPasswordActions">
+      <div className={[settingsStyles.managedUserDialogActions, settingsStyles.managedUserPasswordActions].filter(Boolean).join(" ")}>
         <ActionButton data-dialog-close type="button">취소</ActionButton>
         <ActionButton variant="primary" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
           {pending ? "재설정하는 중" : resetSecurity ? "비밀번호 및 인증 수단 재설정" : "비밀번호 재설정"}
