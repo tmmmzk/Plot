@@ -1,20 +1,30 @@
 import NumberFlow from "@number-flow/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useId, useMemo } from "react";
+import { memo, useDeferredValue, useId, useMemo } from "react";
 
 import { getStatsReplay } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
 import { libraryWorks, progressWords, replayPalette, replayRecords } from "./replayModel";
-import {
-  ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
-  TopWorksSection, VersusSection
-} from "./ReplaySections";
+import * as sections from "./ReplaySections";
+import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+
+// Each part draws again only when its own props change: the page also draws while another year is fetched and when it
+// arrives, and drawing every chart and the heatmap again each time left the change of year stuttering at its end.
+const ReplayHero = memo(sections.ReplayHero);
+const TopWorksSection = memo(sections.TopWorksSection);
+const MonthsSection = memo(sections.MonthsSection);
+const RecordsSection = memo(sections.RecordsSection);
+const VersusSection = memo(sections.VersusSection);
+const ErasSection = memo(sections.ErasSection);
+const TasteSection = memo(sections.TasteSection);
+const NumbersSection = memo(sections.NumbersSection);
+const ClosingSection = memo(sections.ClosingSection);
 
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
 export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
