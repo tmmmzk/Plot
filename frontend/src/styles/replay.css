@@ -74,13 +74,13 @@
 .replayNumbers strong {
   color: var(--text);
   font-size: var(--font-size-metric);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayDelta {
   color: var(--success-text);
   font-size: var(--font-size-micro);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayDelta.isDown {
@@ -224,7 +224,7 @@
 .replayRunnerRank {
   color: var(--muted);
   font-size: var(--font-size-label);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .replayTopCopy strong {
@@ -384,7 +384,7 @@
 
 .replayMonths li.isBusiest .replayMonthLabel {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 /* Months of this year still to come. */
@@ -489,7 +489,7 @@
 .replaySeasons strong {
   color: var(--icon-muted);
   font-size: var(--font-size-card-title);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replaySeasons .isSeen {
@@ -648,7 +648,7 @@
 .replayRecordValue strong {
   color: var(--text);
   font-size: var(--font-size-metric);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayRecordValue strong i {
@@ -801,7 +801,7 @@
 
 .replayGapNumbers b {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayScores {
@@ -876,7 +876,7 @@
 
 .replayTasteFirst strong {
   font-size: var(--font-size-card-title);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayTasteFirst span,
@@ -948,7 +948,7 @@
 
 .replayCategories li.isGrown {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .replayCategories li > span:nth-child(n + 3) {
