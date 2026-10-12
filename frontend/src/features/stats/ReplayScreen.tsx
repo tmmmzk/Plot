@@ -14,6 +14,8 @@ import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import statsStyles from "./stats.module.css";
+import styles from "./replay.module.css";
 
 // Each part draws again only when its own props change: the page also draws while another year is fetched and when it
 // arrives, and drawing every chart and the heatmap again each time left the change of year stuttering at its end.
@@ -72,12 +74,12 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
   return (
-    <section className="pageScreen utilityPage statsPage replayPage">
+    <section className={["pageScreen", "utilityPage", statsStyles.page, styles.page].filter(Boolean).join(" ")}>
       {/* Plot's own colors, as on the banner that opened the page, until the year's come and blend in. */}
       <DitherBackdrop colors={view?.palette ?? plotColors} />
       <PageHeading
         actions={(
-          <label className="statsPanelsFilter" htmlFor={yearId}>
+          <label className={statsStyles.filter} htmlFor={yearId}>
             <span className="srOnly">연도</span>
             <select aria-label="연도" id={yearId} onChange={(event) => onChangeYear(Number(event.target.value))} value={year}>
               {years.map((option) => <option key={option} value={option}>{option}년</option>)}
@@ -85,7 +87,7 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
           </label>
         )}
         title={(
-          <span aria-label={`${shownYear} Replay`} className="replayTitle">
+          <span aria-label={`${shownYear} Replay`} className={styles.title}>
             <NumberFlow
               format={{ useGrouping: false }}
               opacityTiming={numberFlowOpacityTiming}
@@ -97,12 +99,12 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
           </span>
         )}
       />
-      {replayQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="Replay 불러오는 중" /></div>}
+      {replayQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label="Replay 불러오는 중" /></div>}
       {replayQuery.error && <Notice state="error">{replayQuery.error.message}</Notice>}
       {replay && view && (
         <>
           <ReplayHero locale={locale} replay={replay} />
-          <div className="replayGrid">
+          <div className={styles.grid}>
             <TopWorksSection replay={replay} works={works} />
             <MonthsSection formatDay={view.formatDay} replay={replay} works={works} />
             <RecordsSection records={view.records} works={works} />

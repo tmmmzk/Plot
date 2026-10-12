@@ -12,6 +12,7 @@ import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import statsStyles from "./stats.module.css";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
 
@@ -59,24 +60,24 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   );
 
   return (
-    <section className="pageScreen utilityPage statsScreen statsPage">
+    <section className={["pageScreen", "utilityPage", "statsScreen", statsStyles.page].filter(Boolean).join(" ")}>
       <PageHeading title="통계" />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}
-      <button className="statsReplayBanner" onClick={onOpenReplay} onFocus={prefetchReplay} onPointerEnter={prefetchReplay} type="button">
+      <button className={statsStyles.replayBanner} onClick={onOpenReplay} onFocus={prefetchReplay} onPointerEnter={prefetchReplay} type="button">
         <DitherBackdrop colors={plotColors} fade="right" />
         <strong>{replayYear} Replay</strong>
         <span>
-          <span className="statsReplayHint">한 해의 기록 돌아보기</span>
+          <span className={statsStyles.replayHint}>한 해의 기록 돌아보기</span>
           <FontAwesomeIcon icon={faChevronRight} />
         </span>
       </button>
-      {summaryQuery.isLoading && <div className="statsChartsLoading"><LoadingSpinner label="통계 불러오는 중" /></div>}
+      {summaryQuery.isLoading && <div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 불러오는 중" /></div>}
       {summaryQuery.error && <Notice state="error">{summaryQuery.error.message}</Notice>}
       {summary && charts && (
         <>
           <StatsSummaryCards locale={preferences.locale} summary={summary} />
-          <Suspense fallback={<div className="statsChartsLoading"><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
+          <Suspense fallback={<div className={statsStyles.chartsLoading}><LoadingSpinner label="통계 차트 불러오는 중" /></div>}>
             <StatsCharts {...charts} mediaSeries={mediaSeries} statusSeries={statusSeries} />
           </Suspense>
           <ScoreRankingPanel entries={ranking} />

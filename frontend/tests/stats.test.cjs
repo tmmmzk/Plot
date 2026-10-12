@@ -88,7 +88,7 @@ test('최고 평점은 분야를 거른 뒤 10개로 자르고 같은 점수는 
   const titles = nodes.filter((node) => node.props?.tooltip).map((node) => node.props.tooltip);
   assert.equal(titles.length, 10);
   assert.ok(!titles.includes('작품 12'));
-  const ranks = nodes.filter((node) => node.type === 'span' && node.props.className === 'statsPanelsRank').map((node) => node.props['aria-label']);
+  const ranks = nodes.filter((node) => node.type === 'span' && node.props.className === 'rank').map((node) => node.props['aria-label']);
   assert.deepEqual(plain(ranks.slice(0, 3)), ['1위', '1위', '2위']);
   assert.equal(nodes.find((node) => node.type === 'button').props['aria-label'], '최고 평점 작품 11개 보기');
 });

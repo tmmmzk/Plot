@@ -1,19 +1,19 @@
 /* Statistics summaries, rankings, charts, and completion timeline. */
 
-.statsChartsLoading {
+.chartsLoading {
   display: grid;
   min-height: 320px;
   place-items: center;
   color: var(--muted);
 }
 
-.statsDonutGrid {
+.donutGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
-.statsPanel {
+.chartPanel {
   display: grid;
   gap: 18px;
   min-width: 0;
@@ -22,29 +22,29 @@
   background: var(--panel);
 }
 
-.statsPanel h2 {
+.chartPanel h2 {
   margin: 0;
   color: var(--text);
   font-size: 18px;
   font-weight: 600;
 }
 
-.statsDonutChart {
+.donutChart {
   width: 100%;
   height: 280px;
 }
 
-.statsBarChart {
+.barChart {
   width: 100%;
   height: 330px;
 }
 
-.recharts-wrapper,
-.recharts-default-tooltip {
+:global(.recharts-wrapper),
+:global(.recharts-default-tooltip) {
   font-family: inherit;
 }
 
-.recharts-default-legend {
+:global(.recharts-default-legend) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -54,26 +54,26 @@
   line-height: 1.25;
 }
 
-.recharts-default-legend .recharts-legend-item {
+:global(.recharts-default-legend) :global(.recharts-legend-item) {
   display: inline-flex !important;
   align-items: center;
   margin-right: 0 !important;
 }
 
-.recharts-default-legend .recharts-legend-item-text {
+:global(.recharts-default-legend) :global(.recharts-legend-item-text) {
   color: var(--muted) !important;
   font-size: 11px;
   font-weight: 500;
 }
 
-.statsPage .pageHeading h1 {
+.page :global(.pageHeading) h1 {
   font-size: clamp(32px, 3.3vw, 38px);
   line-height: 1.4;
 }
 
 /* Replay's way in: a long box of Plot's colors dithered on the left behind its name, turning into the panel color the
    other cards and buttons have toward the right. */
-.statsReplayBanner {
+.replayBanner {
   --dither-base: var(--panel);
   --dither-height: 100%;
   position: relative;
@@ -92,17 +92,17 @@
   cursor: pointer;
 }
 
-.statsReplayBanner > :not([data-dither-backdrop]) {
+.replayBanner > :not([data-dither-backdrop]) {
   position: relative;
   z-index: 1;
 }
 
-.statsReplayBanner > strong {
+.replayBanner > strong {
   font-size: 24px;
   font-weight: 700;
 }
 
-.statsReplayBanner > span {
+.replayBanner > span {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -112,23 +112,23 @@
   transition: color var(--motion-hover) var(--ease-ui);
 }
 
-.statsReplayBanner:hover > span {
+.replayBanner:hover > span {
   color: var(--text);
 }
 
 @media (max-width: 460px) {
-  .statsReplayHint {
+  .replayHint {
     display: none;
   }
 }
 
-.statsPanelsSummary {
+.summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
-.statsOverviewSummary.statsPanelsSummary {
+.overviewSummary.summary {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin: 0;
@@ -137,20 +137,20 @@
   background: var(--panel);
 }
 
-.statsPanelsSummaryCard,
-.statsPanelsPanel {
+.summaryCard,
+.panel {
   border-radius: var(--radius-large, 18px);
   background: var(--panel, #fff);
 }
 
-.statsPanelsSummaryCard {
+.summaryCard {
   display: grid;
   align-content: space-between;
   gap: 8px;
   padding: 22px 24px;
 }
 
-.statsOverviewSummary .statsPanelsSummaryCard {
+.overviewSummary .summaryCard {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
@@ -160,7 +160,7 @@
   background: transparent;
 }
 
-.statsOverviewSummary .statsPanelsSummaryCard dt {
+.overviewSummary .summaryCard dt {
   grid-row: 2;
   overflow: hidden;
   color: var(--muted);
@@ -170,7 +170,7 @@
   white-space: nowrap;
 }
 
-.statsOverviewSummary .statsPanelsSummaryCard dd {
+.overviewSummary .summaryCard dd {
   display: flex;
   grid-row: 1;
   align-items: baseline;
@@ -180,7 +180,7 @@
   color: var(--text);
 }
 
-.statsOverviewSummary .statsPanelsSummaryCard dd strong {
+.overviewSummary .summaryCard dd strong {
   overflow: hidden;
   color: var(--text);
   font-size: clamp(20px, 2.5vw, 26px);
@@ -190,50 +190,50 @@
   white-space: nowrap;
 }
 
-.statsOverviewSummary .statsPanelsSummaryCard dd span {
+.overviewSummary .summaryCard dd span {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
 @media (max-width: 560px) {
-  .statsOverviewSummary.statsPanelsSummary {
+  .overviewSummary.summary {
     gap: 12px;
     padding: 20px 18px;
     border-radius: 20px;
   }
 }
 
-.statsPanelsPanel {
+.panel {
   display: grid;
   gap: 18px;
   min-width: 0;
   padding: 26px;
 }
 
-.statsPanelsHeader {
+.header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
-.statsPanelsHeader h2,
-.statsPanelsEmpty {
+.header h2,
+.empty {
   margin: 0;
 }
 
-.statsPanelsHeader h2 {
+.header h2 {
   color: var(--text, #111);
   font-size: 18px;
   font-weight: 600;
 }
 
-.statsPanelsFilter {
+.filter {
   flex: 0 0 auto;
 }
 
-.statsPanelsFilter select {
+.filter select {
   appearance: none;
   width: auto;
   min-width: 138px;
@@ -251,14 +251,14 @@
   font-weight: 500;
 }
 
-.statsPanelsRankingList {
+.rankingList {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.statsPanelsRankingRow {
+.rankingRow {
   display: grid;
   grid-template-columns: 32px 48px minmax(0, 1fr) auto;
   align-items: center;
@@ -267,7 +267,7 @@
   padding: 10px 4px;
 }
 
-.statsPanelsRank {
+.rank {
   color: var(--muted, #727272);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -275,7 +275,7 @@
   text-align: center;
 }
 
-.statsPanelsPoster {
+.poster {
   display: grid;
   width: 48px;
   height: 56px;
@@ -286,30 +286,30 @@
   object-fit: cover;
 }
 
-.statsPanelsPosterFallback {
+.posterFallback {
   color: var(--muted, #727272);
   font-size: 10px;
   font-weight: 700;
 }
 
-.statsPanelsRankingCopy {
+.rankingCopy {
   display: grid;
   gap: 5px;
   min-width: 0;
 }
 
-.statsPanelsRankingTitle {
+.rankingTitle {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.statsPanelsRankingTitle strong {
+.rankingTitle strong {
   min-width: 0;
 }
 
-.statsPanelsRankingCopy strong {
+.rankingCopy strong {
   overflow: hidden;
   color: var(--text, #111);
   font-size: 15px;
@@ -318,7 +318,7 @@
   white-space: nowrap;
 }
 
-.statsPanelsRankingCopy > span {
+.rankingCopy > span {
   overflow: hidden;
   color: var(--muted, #727272);
   font-size: 12px;
@@ -327,7 +327,7 @@
   white-space: nowrap;
 }
 
-.statsPanelsScore {
+.score {
   color: var(--text, #111);
   font-size: 18px;
   font-variant-numeric: tabular-nums;
@@ -335,7 +335,7 @@
   text-align: center;
 }
 
-.statsRankingMore {
+.rankingMore {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -350,22 +350,22 @@
   font-weight: 650;
 }
 
-.statsRankingMore:hover:not(:disabled) {
+.rankingMore:hover:not(:disabled) {
   background: var(--surface-muted);
 }
 
-.statsRankingDialog {
+.rankingDialog {
   width: min(640px, 100%);
 }
 
 @media (min-width: 701px) {
-  .statsRankingMore {
+  .rankingMore {
     justify-self: center;
     width: fit-content;
   }
 }
 
-.statsPanelsEmpty {
+.empty {
   padding: 18px 0;
   color: var(--muted, #727272);
   font-size: 14px;
@@ -374,87 +374,87 @@
 
 /* Responsive rules moved from shared styles. */
 
-.statsBarGrid {
+.barGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
 @media (max-width: 960px) {
-  .statsBarGrid {
+  .barGrid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 900px) {
 
-  .statsDonutGrid {
+  .donutGrid {
     grid-template-columns: 1fr;
   }
 
-  .statsBarChart {
+  .barChart {
     height: 300px;
   }
 }
 
 @media (max-width: 700px) {
-  .statsPanelsSummary {
+  .summary {
     grid-template-columns: 1fr;
     gap: 10px;
   }
 
-  .statsPanelsSummaryCard {
+  .summaryCard {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     min-height: 76px;
     padding: 18px 20px;
   }
 
-  .statsPanelsSummaryCard strong {
+  .summaryCard strong {
     font-size: 24px;
   }
 
-  .statsPanelsPanel {
+  .panel {
     padding: 20px;
   }
 
-  .statsPanelsFilter select {
+  .filter select {
     min-width: 128px;
     height: 40px;
   }
 
-  .statsPanelsRankingRow {
+  .rankingRow {
     grid-template-columns: 22px 42px minmax(0, 1fr) auto;
     gap: 10px;
   }
 
-  .statsPanelsPoster {
+  .poster {
     width: 42px;
     height: 54px;
   }
 
-  .statsPanelsScore {
+  .score {
     font-size: 16px;
   }
 }
 
 @media (max-width: 720px) {
 
-  .statsDonutGrid::-webkit-scrollbar,
-.statsBarGrid::-webkit-scrollbar {
+  .donutGrid::-webkit-scrollbar,
+.barGrid::-webkit-scrollbar {
     display: none;
   }
 
-  .statsPage {
+  .page {
     gap: 22px;
   }
 
-  .statsPanelsSummary {
+  .summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
-  .statsPanelsSummaryCard {
+  .summaryCard {
     grid-template-columns: 1fr;
     align-content: space-between;
     align-items: start;
@@ -463,17 +463,17 @@
     border-radius: 18px;
   }
 
-  .statsPanelsSummaryCard strong {
+  .summaryCard strong {
     gap: 3px;
     font-size: clamp(20px, 6vw, 25px);
   }
 
-  .statsPanelsSummaryCard small {
+  .summaryCard small {
     font-size: 10px;
   }
 
-  .statsDonutGrid,
-.statsBarGrid {
+  .donutGrid,
+.barGrid {
     display: flex;
     width: auto;
     margin-inline: calc(var(--mobile-page-gutter) * -1);
@@ -485,47 +485,47 @@
     scrollbar-width: none;
   }
 
-  .statsDonutGrid > .statsPanel,
-.statsBarGrid > .statsPanel {
+  .donutGrid > .chartPanel,
+.barGrid > .chartPanel {
     flex: 0 0 min(84vw, 330px);
     scroll-snap-align: start;
   }
 
-  .statsPanel {
+  .chartPanel {
     gap: 14px;
     padding: 20px 18px;
     border-radius: 20px;
   }
 
-  .statsDonutChart,
-.statsBarChart {
+  .donutChart,
+.barChart {
     height: 240px;
   }
 
-  .statsPanelsPanel {
+  .panel {
     gap: 14px;
     padding: 20px 18px;
     border-radius: 20px;
   }
 
-  .statsPanelsHeader {
+  .header {
     gap: 10px;
   }
 
-  .statsPanelsFilter select {
+  .filter select {
     min-width: 116px;
     height: 40px;
     font-size: 16px;
   }
 
-  .statsPanelsRankingRow {
+  .rankingRow {
     grid-template-columns: 20px 40px minmax(0, 1fr) auto;
     gap: 9px;
     min-height: 66px;
     padding-block: 7px;
   }
 
-  .statsPanelsPoster {
+  .poster {
     width: 40px;
     height: 52px;
   }

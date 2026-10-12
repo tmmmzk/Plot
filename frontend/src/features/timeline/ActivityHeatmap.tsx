@@ -6,6 +6,7 @@ import type { StatsActivity } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
+import styles from "./timeline.module.css";
 
 const DAY_MILLISECONDS = 86_400_000;
 const VISIBLE_WEEKS = 53;
@@ -26,17 +27,17 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
   const activityQuery = useQuery({ queryKey: queryKeys.stats.activity, queryFn: getStatsActivity });
 
   return (
-    <section aria-label="활동 기록" className="timelineActivitySection">
+    <section aria-label="활동 기록" className={styles.activitySection}>
       {activityQuery.data && <ActivitySummary activity={activityQuery.data} preferences={preferences} />}
-      <div className="timelineActivityGraphPanel">
-        <header className="timelineActivityGraphHeader">
+      <div className={styles.activityGraphPanel}>
+        <header className={styles.activityGraphHeader}>
           <h2>활동 기록</h2>
           {activityQuery.data && (
             <span>{`${activityQuery.data.active_days.toLocaleString(preferences.locale)}일 활동`}</span>
           )}
         </header>
         {activityQuery.isLoading && (
-          <div className="timelineActivityLoading"><LoadingSpinner label="활동 기록 불러오는 중" /></div>
+          <div className={styles.activityLoading}><LoadingSpinner label="활동 기록 불러오는 중" /></div>
         )}
         {activityQuery.error && <Notice state="error">{activityQuery.error.message}</Notice>}
         {activityQuery.data && (
@@ -54,7 +55,7 @@ export default function ActivityHeatmap({ preferences }: { preferences: UserPref
 
 function ActivitySummary({ activity, preferences }: { activity: StatsActivity; preferences: UserPreferences }) {
   return (
-    <dl aria-label="활동 요약" className="timelineActivityMetrics">
+    <dl aria-label="활동 요약" className={styles.activityMetrics}>
       <ActivityMetric
         label="연속 기록"
         unit="일"
@@ -75,7 +76,7 @@ function ActivitySummary({ activity, preferences }: { activity: StatsActivity; p
 
 function ActivityMetric({ label, unit, value }: { label: string; unit?: string; value: string }) {
   return (
-    <div className="timelineActivityMetric">
+    <div className={styles.activityMetric}>
       <dt>{label}</dt>
       <dd><strong>{value}</strong>{unit && <span>{unit}</span>}</dd>
     </div>
@@ -122,29 +123,33 @@ export function ActivityGraph({
 
   return (
     <>
-      <div className="timelineActivityScroller" ref={scrollerRef}>
+      <div className={styles.activityScroller} ref={scrollerRef}>
         <div
           aria-label={label}
-          className="timelineActivityGraph"
+          className={styles.activityGraph}
+          data-activity-graph=""
           role="img"
           style={{ "--activity-weeks": weeks.length } as CSSProperties}
         >
-          <div aria-hidden="true" className="timelineActivityMonths">
+          <div aria-hidden="true" className={styles.activityMonths}>
             {monthLabels.map((label, index) => <span key={index}>{label}</span>)}
           </div>
-          <div aria-hidden="true" className="timelineActivityWeekdays">
+          <div aria-hidden="true" className={styles.activityWeekdays}>
             {weekdayLabels.map((label, index) => <span key={index}>{label}</span>)}
           </div>
-          <div aria-hidden="true" className="timelineActivityWeeks">
+          <div aria-hidden="true" className={styles.activityWeeks}>
             {weeks.map((week, weekIndex) => (
-              <div className="timelineActivityWeek" key={weekIndex}>
+              <div className={styles.activityWeek} key={weekIndex}>
                 {week.map((cell) => {
                   const label = cell.count
                     ? `${dateFormatter.format(cell.date)} · 활동 ${cell.count}건`
                     : `${dateFormatter.format(cell.date)} · 활동 없음`;
+                  const level = activityLevel(cell.count, activity.max_count);
                   return (
                     <span
-                      className={`timelineActivityCell level${activityLevel(cell.count, activity.max_count)}${cell.visible ? "" : " isOutside"}`}
+                      className={[styles.activityCell, level > 0 && styles[`level${level}`], !cell.visible && styles.isOutside].filter(Boolean).join(" ")}
+                      data-activity-cell=""
+                      data-activity-level={level}
                       key={cell.dateKey}
                       title={cell.visible ? label : undefined}
                     />
@@ -155,10 +160,10 @@ export function ActivityGraph({
           </div>
         </div>
       </div>
-      <footer className="timelineActivityFooter">
-        <span className="timelineActivityLegend">
+      <footer className={styles.activityFooter}>
+        <span className={styles.activityLegend}>
           적음
-          {[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={`timelineActivityCell level${level}`} key={level} />)}
+          {[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={[styles.activityCell, level > 0 && styles[`level${level}`]].filter(Boolean).join(" ")} data-activity-cell="" data-activity-level={level} key={level} />)}
           많음
         </span>
       </footer>
