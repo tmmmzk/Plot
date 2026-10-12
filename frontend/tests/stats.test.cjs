@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadSource } = require('./load-source.cjs');
+const korean = loadSource('src/lib/korean.ts');
 
 const definitions = loadSource('src/lib/mediaDefinitions.ts');
 // Values made inside the loaded module come from another realm.
@@ -93,7 +94,7 @@ test('최고 평점은 분야를 거른 뒤 10개로 자르고 같은 점수는 
 });
 
 test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 큰 숫자 줄로 꺼낸다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const replay = {
     year: 2025,
     palette: [{ color: '#aa0000', weight: 1 }, { color: 'not a color', weight: 0.8 }, { color: '#00AA00', weight: 0.4 }],
@@ -133,22 +134,31 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
 });
 
 test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고, 시각은 말하는 대로 읽는다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const label = (key) => ({ anime: '애니메이션', movie: '영화', book: '도서' })[key] ?? key;
   const categories = [
     { key: 'anime', count: 6, previous_count: 1 },
     { key: 'movie', count: 4, previous_count: 4 },
     { key: 'book', count: 0, previous_count: 2 },
   ];
-  // The server names the category that grew; the page only words it.
-  const grown = plain(model.categoryView({ categories, grown_category: 'anime' }, label));
-  assert.equal(grown.lead, '작년보다 애니메이션 비중이 늘었어요');
-  assert.equal(model.categoryView({ categories, grown_category: null }, label).lead, '작년과 비슷한 분야를 봤어요');
+  const lead = (rows, grown = null) => model.categoryView({ categories: rows.map(([key, count, previous_count]) => ({ key, count, previous_count })), grown_category: grown }, label).lead;
+  // Last year's first gave way to another.
+  const changed = plain(model.categoryView({ categories, grown_category: 'anime' }, label));
+  assert.equal(changed.lead, '올해는 영화보다 애니메이션을 더 많이 봤어요');
   // A category finished only last year stays, so last year's bar holds all of it.
-  assert.deepEqual(grown.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4], ['도서', 0, 2]]);
+  assert.deepEqual(changed.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4], ['도서', 0, 2]]);
+  // The server names the category that grew; the page only words it.
+  assert.equal(lead([['anime', 6, 4], ['movie', 4, 1]], 'movie'), '작년보다 영화를 더 자주 찾았어요');
+  assert.equal(lead([['anime', 4, 5], ['movie', 2, 0], ['tv', 1, 1]], 'movie'), '작년엔 없던 영화를 새로 즐겼어요');
+  assert.equal(lead([['anime', 8, 5], ['movie', 2, 1]]), '올해도 애니메이션이 대부분이었어요');
+  assert.equal(lead([['anime', 5, 4], ['movie', 4, 3]]), '작년에 이어 올해도 애니메이션이 1위예요');
+  // A tie for the first is no category's year.
+  assert.equal(lead([['anime', 3, 3], ['movie', 3, 3]]), '작년과 크게 다르지 않았어요');
   // Four works last year are too few to set beside this year's.
   const alone = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 4 }], grown_category: 'movie' }, label));
-  assert.deepEqual([alone.lead, alone.rows[0].previous], ['가장 많이 본 분야는 영화', null]);
+  assert.deepEqual([alone.lead, alone.rows[0].previous], ['올해는 영화가 대부분이었어요', null]);
+  assert.equal(lead([['anime', 3, 0], ['movie', 2, 0], ['book', 2, 0]]), '올해는 애니메이션을 가장 많이 봤어요');
+  assert.equal(lead([['anime', 3, 0], ['movie', 3, 0], ['book', 2, 0]]), '여러 분야를 고루 즐겼어요');
   // Without last year beside it, a category not finished this year is left out.
   const unmatched = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 0 }, { key: 'book', count: 0, previous_count: 2 }], grown_category: null }, label));
   assert.deepEqual(unmatched.rows.map((row) => row.label), ['영화']);
@@ -157,7 +167,7 @@ test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고,
 });
 
 test('Replay 첫 문장은 시간이 있을 때만 시간을 말한다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const year = (completed, minutes, activeDays = 0) => ({
     year: 2025, completed_count: completed, recorded_minutes: minutes, activity: { active_days: activeDays },
   });
@@ -171,7 +181,7 @@ test('Replay 첫 문장은 시간이 있을 때만 시간을 말한다', () => {
 });
 
 test('Replay는 작품마다 가장 최근 회차의 라이브러리 줄로 그린다', () => {
-  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither, '../../lib/korean': korean });
   const rows = new Map([[1, row(1, '첫 회차', 'movie')], [2, row(2, '두 번째 회차', 'movie', 2)], [3, row(3, '다른 작품', 'anime')]]);
   rows.get(1).item.id = 10; rows.get(2).item.id = 10; rows.get(3).item.id = 11;
 

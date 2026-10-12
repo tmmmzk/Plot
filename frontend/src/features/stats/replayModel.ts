@@ -1,4 +1,5 @@
 import { type DitherColor, plotColors } from "../../components/dither/DitherBackdrop";
+import { withParticle } from "../../lib/korean";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -138,21 +139,52 @@ export function hourName(hour: number) {
 }
 
 /**
- * The categories finished, five at most, and a sentence on them: the one the server found to have grown most in share
- * since last year, or the year's most when last year finished too few to set beside it. Set beside last year, a category
- * finished only then is kept, so last year's bar holds all of it.
+ * The categories finished, five at most, each with its share of the year's works and of last year's, and a sentence on
+ * them. Set beside last year, a category finished only then is kept. The server names the category that grew; the page
+ * words it, and the year's first category, which is the year's only when no other has as many.
  */
 export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "grown_category">, label: (key: string) => string) {
-  if (!taste.categories.some((row) => row.count > 0)) return null;
+  const now = taste.categories.reduce((sum, row) => sum + row.count, 0);
+  if (!now) return null;
   const before = taste.categories.reduce((sum, row) => sum + row.previous_count, 0);
   const compared = before >= replayMinimums.lastYearWorks;
   const shown = taste.categories
     .filter((row) => row.count > 0 || (compared && row.previous_count > 0))
     .slice(0, 5)
-    .map((row) => ({ key: row.key, label: label(row.key), count: row.count, previous: compared ? row.previous_count : null }));
-  if (!compared) return { lead: `가장 많이 본 분야는 ${shown[0].label}`, rows: shown };
-  const grown = taste.grown_category;
-  return { lead: grown ? `작년보다 ${label(grown)} 비중이 늘었어요` : "작년과 비슷한 분야를 봤어요", rows: shown };
+    .map((row) => ({
+      key: row.key,
+      label: label(row.key),
+      count: row.count,
+      share: row.count / now,
+      previous: compared ? row.previous_count : null,
+      previousShare: compared ? row.previous_count / before : null
+    }));
+  const first = leader(taste.categories, (row) => row.count);
+  const share = first ? first.count / now : 0;
+  // Most of the year in one category, or none of them much of it.
+  const mostly = share >= 0.7;
+  const spread = !first || share < 0.4;
+  const name = first ? label(first.key) : "";
+  if (!compared) {
+    const lead = spread ? "여러 분야를 고루 즐겼어요" : mostly ? `올해는 ${withParticle(name, "이")} 대부분이었어요` : `올해는 ${withParticle(name, "을")} 가장 많이 봤어요`;
+    return { grown: null, lead, rows: shown };
+  }
+  const last = leader(taste.categories, (row) => row.previous_count);
+  const grown = taste.categories.find((row) => row.key === taste.grown_category);
+  const lead =
+    first && last && first.key !== last.key ? `올해는 ${label(last.key)}보다 ${withParticle(name, "을")} 더 많이 봤어요`
+    : grown && !grown.previous_count ? `작년엔 없던 ${withParticle(label(grown.key), "을")} 새로 즐겼어요`
+    : grown ? `작년보다 ${withParticle(label(grown.key), "을")} 더 자주 찾았어요`
+    : first && first.key === last?.key && !spread ? (mostly ? `올해도 ${withParticle(name, "이")} 대부분이었어요` : `작년에 이어 올해도 ${withParticle(name, "이")} 1위예요`)
+    : "작년과 크게 다르지 않았어요";
+  return { grown: grown?.key ?? null, lead, rows: shown };
+}
+
+/** The row with the most, none when another has as many. */
+function leader<T>(rows: T[], count: (row: T) => number) {
+  const most = Math.max(0, ...rows.map(count));
+  const leaders = rows.filter((row) => count(row) === most);
+  return most > 0 && leaders.length === 1 ? leaders[0] : null;
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */

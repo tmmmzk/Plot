@@ -452,25 +452,27 @@ function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[];
   );
 }
 
-/** Categories as one bar for each year, this year's and last year's when there are enough to set beside it. */
-function CategoryBars({ rows }: { rows: NonNullable<ReturnType<typeof categoryView>>["rows"] }) {
-  const years = [{ name: "올해", counts: rows.map((row) => row.count) }];
-  if (rows[0].previous !== null) years.push({ name: "작년", counts: rows.map((row) => row.previous ?? 0) });
+/**
+ * Each category's share of the works finished, as bars like the taste lists' measured against the largest, and how many
+ * points it moved since last year when there are enough to set beside it.
+ */
+function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof categoryView>>, "grown" | "rows">) {
+  const most = Math.max(...rows.map((row) => row.share));
+  const percent = (share: number) => Math.round(share * 100);
   return (
-    <div className="replayCategories">
-      {years.map((year) => (
-        <div key={year.name}>
-          <span>{year.name}</span>
-          <div className="replayStack">
-            {rows.map((row, index) => year.counts[index] > 0 && (
-              <span key={row.key} style={{ flex: `${year.counts[index]} 1 0` }} title={`${row.label} ${year.counts[index]}편`}>
-                {row.label} {year.counts[index]}
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    <ol className={rows[0].previousShare === null ? "replayCategories" : "replayCategories isCompared"}>
+      {rows.map((row) => {
+        const change = row.previousShare === null ? null : percent(row.share) - percent(row.previousShare);
+        return (
+          <li className={row.key === grown ? "isGrown" : undefined} key={row.key} title={row.previous === null ? `${row.count}편` : `올해 ${row.count}편 · 작년 ${row.previous}편`}>
+            <Clipped>{row.label}</Clipped>
+            <span className="replayTasteBar">{row.share > 0 && <span style={{ inlineSize: `${(row.share / most) * 100}%` }} />}</span>
+            <span>{percent(row.share)}%</span>
+            {change !== null && <span>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change)}%p</span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -492,7 +494,7 @@ export function TasteSection({ replay, works }: { replay: StatsReplay; works: Re
       {finished && (
         <div className="replayCategoriesHead">
           <p className="replayLead">{finished.lead}</p>
-          <CategoryBars rows={finished.rows} />
+          <CategoryBars grown={finished.grown} rows={finished.rows} />
         </div>
       )}
       <div className="replayTaste">

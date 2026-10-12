@@ -919,7 +919,7 @@
   background: var(--accent);
 }
 
-/* The categories finished as one bar a year, each category a share of it, fainter down the list. */
+/* The categories finished, a row each: the share as a bar like the taste lists', and the points it moved since last year. */
 .replayCategoriesHead {
   display: grid;
   gap: 14px;
@@ -927,43 +927,43 @@
 
 .replayCategories {
   display: grid;
-  gap: 8px;
-}
-
-.replayCategories > div {
-  display: grid;
-  grid-template-columns: 2.4em minmax(0, 1fr);
-  align-items: center;
   gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replayCategories li {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: 12px;
   color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
+  font-size: var(--font-size-body);
 }
 
-.replayStack {
-  display: flex;
-  gap: 2px;
-  height: 28px;
-  overflow: hidden;
-  border-radius: 8px;
+.replayCategories.isCompared li {
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 3em 3.6em;
 }
 
-.replayStack > span {
-  min-width: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 34%, var(--panel));
+.replayCategories li.isGrown {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.replayCategories li > span:nth-child(n + 3) {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.replayCategories li > span:nth-child(3) {
   color: var(--text);
   font-weight: 600;
-  line-height: 28px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.replayStack > span:nth-child(2) { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.replayStack > span:nth-child(3) { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
-.replayStack > span:nth-child(4) { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
-.replayStack > span:nth-child(5) { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.replayCategories li > span:nth-child(4) {
+  font-size: var(--font-size-label);
+}
 
 .replayFirsts {
   display: grid;
