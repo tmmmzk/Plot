@@ -1200,8 +1200,7 @@ export interface components {
             new_count: number;
             /** Old Count */
             old_count: number;
-            /** Oldest */
-            oldest: components["schemas"]["StatsReplayOldestOut"][];
+            oldest: components["schemas"]["StatsReplayOldestOut"] | null;
             quickest_new: components["schemas"]["StatsReplaySpanOut"] | null;
             /** Release Years */
             release_years: components["schemas"]["StatsReplayReleaseYearOut"][];

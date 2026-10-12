@@ -352,14 +352,12 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
         height={110}
         unit="편"
       />
-      {(oldest.length > 0 || quickest || seasons.length > 0) && (
+      {(oldest || quickest || seasons.length > 0) && (
         <dl className="replayFacts">
-          {oldest.length > 0 && (
+          {oldest && (
             <div>
               <dt>가장 오래된 작품</dt>
-              <dd className="replayFactWorks">
-                {oldest.map((work) => <WorkLine key={work.media_id} mediaId={work.media_id} works={works}>{work.release_year}년 작품</WorkLine>)}
-              </dd>
+              <dd><WorkLine mediaId={oldest.media_id} works={works}>{oldest.release_year}년 작품</WorkLine></dd>
             </div>
           )}
           {quickest && (

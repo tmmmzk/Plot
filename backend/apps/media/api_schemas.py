@@ -654,7 +654,7 @@ class StatsReplayQuickestOut(StatsReplaySpanOut):
 
 class StatsReplayWaitOut(Schema):
     media_id: int
-    # From adding it to Plot as planned to finishing it.
+    # From adding it to Plot as planned, or from its release day when it was added before it, to finishing it.
     days: int
 
 
@@ -693,10 +693,13 @@ class StatsReplayHighlightsOut(Schema):
     # The shortest start to finish of a work with more than one part (not a film).
     quickest: StatsReplayQuickestOut | None
     longest: StatsReplaySpanOut | None
+    # Thirty days or more.
     longest_wait: StatsReplayWaitOut | None
+    # The user's highest scored first.
     rewatched: list[StatsReplayRewatchOut]
+    # The one dropped last first.
     dropped: list[int]
-    # The biggest score change made in the year.
+    # The biggest score change made in the year, a point or more.
     change_of_heart: StatsReplayRescoreOut | None
     busiest_day: StatsReplayDayCountOut | None
     # YYYY-MM.
@@ -754,8 +757,8 @@ class StatsReplayErasOut(Schema):
     old_count: int
     # Years between coming out and the year looked back on.
     average_age: float | None
-    # The two oldest, oldest first.
-    oldest: list[StatsReplayOldestOut]
+    # The oldest, by its release year; none without a work released by the year.
+    oldest: StatsReplayOldestOut | None
     # The works of each release year up to the year looked back on, earliest first.
     release_years: list[StatsReplayReleaseYearOut]
     # The year's own release the user got to soonest after it came out; none without one with a whole release date.

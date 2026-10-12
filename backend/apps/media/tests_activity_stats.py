@@ -351,6 +351,76 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual(len(replay["activity"]["days"]), 365)
         self.assertEqual(replay["years"], sorted({timezone.localdate().year, 2025, 2024}, reverse=True))
 
+    def test_record_piles_put_the_best_liked_and_the_latest_dropped_first(self):
+        def rewatch(title, finished_on, score=None):
+            media = self.work("movie", title, 100)
+            self.record(media, status="completed", progress=1, total=1, finished_on=date(2023, 1, 1))
+            self.record(media, playthrough=2, status="completed", progress=1, total=1, score=score, finished_on=finished_on)
+            return media
+
+        early_unscored = rewatch("먼저 다시 본 영화", date(2025, 2, 1))
+        liked = rewatch("가장 좋아한 영화", date(2025, 9, 1), score=10)
+        fine = rewatch("괜찮았던 영화", date(2025, 3, 1), score=7)
+        dropped = []
+        for title, day in (("먼저 그만둔 드라마", date(2025, 3, 1)), ("나중에 그만둔 드라마", date(2025, 8, 1))):
+            entry = self.record(self.work("tv", title), status="dropped")
+            self.event(entry, "status_changed", day, **{"from": "in_progress", "to": "dropped", "source": "patch"})
+            dropped.append(entry.media_id)
+
+        highlights = self.client.get("/api/media/stats/replay", {"year": 2025}).json()["highlights"]
+
+        # Highest scored first; one without a score after the scored, by when it was finished.
+        self.assertEqual([row["media_id"] for row in highlights["rewatched"]], [liked.id, fine.id, early_unscored.id])
+        self.assertEqual(highlights["dropped"], [dropped[1], dropped[0]])
+
+    def test_what_is_not_time_spent_or_not_a_change_is_left_out(self):
+        # Only added to the list in the year: activity, but not a work the year was spent on.
+        wished = self.work("movie", "추가만 한 영화")
+        MediaItem.objects.filter(pk=wished.pk).update(release_year=1950)
+        MediaFacet.objects.create(media=wished, kind="genre", key="추가만 한 장르")
+        listed = self.record(wished, status="planned")
+        self.event(listed, "created", date(2025, 2, 1), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        # Ten episodes typed in at once save ten watches at one moment: catching up, not a binge.
+        series = self.work("tv", "한 번에 올린 드라마", 50)
+        parent = self.record(series, status="in_progress")
+        season = self.record(series, parent_entry=parent, season_number=1, status="in_progress", progress=10)
+        for number in range(1, 11):
+            EpisodeWatch.objects.create(entry=season, episode_number=number, watched_at=self.at(date(2025, 3, 1)))
+        # Added months before it came out and watched three weeks after: waiting for it, not putting it off.
+        upcoming = self.work("movie", "공개 전에 담은 영화", 100)
+        MediaItem.objects.filter(pk=upcoming.pk).update(release_date="2025-03-20")
+        early = self.record(upcoming, status="completed", progress=1, total=1, finished_on=date(2025, 4, 10))
+        TrackingEntry.objects.filter(pk=early.pk).update(created_at=self.at(date(2025, 1, 2)))
+        self.event(early, "created", date(2025, 1, 2), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        # Half a point is a correction; ten days on the list is not a wait.
+        film = self.work("movie", "고쳐 매긴 영화", 100)
+        scored = self.record(film, status="completed", progress=1, total=1, score=8, finished_on=date(2025, 4, 10))
+        TrackingEntry.objects.filter(pk=scored.pk).update(created_at=self.at(date(2025, 3, 31)))
+        self.event(scored, "created", date(2025, 3, 31), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+        self.event(scored, "score_changed", date(2025, 4, 11), **{"from": 7.5, "to": 8, "source": "patch"})
+
+        replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
+
+        self.assertNotIn("추가만 한 장르", [row["key"] for row in replay["taste"]["genres"]])
+        self.assertIsNone(replay["eras"]["oldest"])
+        self.assertNotEqual(replay["months"][1]["media_id"], wished.id)
+        highlights = replay["highlights"]
+        self.assertEqual((highlights["binge"], highlights["change_of_heart"], highlights["longest_wait"]), (None, None, None))
+
+    def test_a_release_date_that_is_no_day_is_read_as_unknown(self):
+        # Stored as given; a day that does not exist leaves the wait to run from adding the work.
+        film = self.work("movie", "날짜가 틀린 영화", 100)
+        MediaItem.objects.filter(pk=film.pk).update(release_date="2025-02-30", release_year=2025)
+        entry = self.record(film, status="completed", progress=1, total=1, finished_on=date(2025, 4, 10))
+        TrackingEntry.objects.filter(pk=entry.pk).update(created_at=self.at(date(2025, 1, 2)))
+        self.event(entry, "created", date(2025, 1, 2), **{"from": None, "to": {"status": "planned"}, "source": "create"})
+
+        response = self.client.get("/api/media/stats/replay", {"year": 2025})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["highlights"]["longest_wait"], {"media_id": film.id, "days": 98})
+        self.assertIsNone(response.json()["eras"]["quickest_new"])
+
     def test_later_edits_leave_a_past_years_progress_as_it_was(self):
         # Read through in 2024 as added, then corrected down just after the new year began in the server's zone.
         read = self.record(self.work("book", "다 읽고 고친 책"), status="completed", progress=280, total=280, finished_on=date(2024, 5, 1))
@@ -413,9 +483,10 @@ class ReplayTests(StatsRecords, TestCase):
         replay = self.client.get("/api/media/stats/replay", {"year": 2025}).json()
 
         self.assertEqual([row["media_id"] for row in replay["top_works"]][:2], [binged.id, slow.id])
+        # A month's work is one the month was spent on: in June the game played, not the drama only marked dropped.
         self.assertEqual(
             [row["media_id"] for row in replay["months"]],
-            [old_film.id, slow.id, wished.id, binged.id, caught_up.media_id, quit.id, None, None, slow.id, None, None, again.id],
+            [old_film.id, slow.id, wished.id, binged.id, caught_up.media_id, game.id, None, None, slow.id, None, None, again.id],
         )
         highlights = replay["highlights"]
         self.assertEqual((highlights["first_finished"]["media_id"], highlights["last_finished"]["media_id"]), (old_film.id, again.id))
@@ -434,13 +505,14 @@ class ReplayTests(StatsRecords, TestCase):
         self.assertEqual((versus["count"], versus["average_gap"]), (2, 0.5))
         self.assertEqual([(gap["media_id"], gap["score"], gap["provider_score"]) for gap in versus["gaps"]], [(old_film.id, 10, 7), (binged.id, 6, 8)])
         eras = replay["eras"]
-        self.assertEqual((eras["new_count"], eras["old_count"]), (1, 6))
-        self.assertEqual(eras["oldest"], [{"media_id": old_film.id, "release_year": 1988}, {"media_id": again.id, "release_year": 2010}])
+        # The dropped drama was not watched in the year, so it is none of the year's works.
+        self.assertEqual((eras["new_count"], eras["old_count"]), (1, 5))
+        self.assertEqual(eras["oldest"], {"media_id": old_film.id, "release_year": 1988})
         self.assertEqual(eras["anime_seasons"], [{"season": "SPRING", "count": 1}])
         self.assertEqual([row["year"] for row in eras["release_years"]], [1988, 2010, 2019, 2020, 2024, 2025])
         # Watched the day it came out.
         self.assertEqual(eras["quickest_new"], {"media_id": binged.id, "days": 0})
-        self.assertEqual([row["count"] for row in eras["release_years"]][-2:], [2, 1])
+        self.assertEqual([row["count"] for row in eras["release_years"]][-2:], [1, 1])
         self.assertEqual(replay["taste"]["genres"][0], {"key": "드라마", "count": 2})
         self.assertEqual(replay["taste"]["studios"], [{"key": "스튜디오 을", "count": 1}])
         # Nothing known before the year had a genre yet.
@@ -529,7 +601,7 @@ class ReplayTests(StatsRecords, TestCase):
 
         eras = self.client.get("/api/media/stats/replay", {"year": 2020}).json()["eras"]
 
-        self.assertEqual(eras["oldest"], [{"media_id": old.id, "release_year": 1999}])
+        self.assertEqual(eras["oldest"], {"media_id": old.id, "release_year": 1999})
 
     def test_replay_needs_a_year_it_can_count(self):
         # The day after 9999 cannot be counted to.
