@@ -1,4 +1,4 @@
-.uiTooltip {
+.tooltip {
   position: fixed;
   z-index: 1500;
   width: max-content;
@@ -18,17 +18,18 @@
   transform-origin: center;
 }
 
-:root[data-theme="dark"] .uiTooltip {
+:root[data-theme="dark"] .tooltip {
   background: var(--panel-soft);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.36);
 }
 
-.uiTooltip.isClosing {
+.tooltip.isClosing {
   animation: tooltipDismiss 100ms var(--ease-exit) both;
   pointer-events: none;
 }
 
-.overflowText {
+/* Screen-specific classes must override these defaults regardless of CSS load order. */
+:where(.overflowText) {
   display: block;
   min-width: 0;
   overflow: hidden;

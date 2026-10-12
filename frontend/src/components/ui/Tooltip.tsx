@@ -11,6 +11,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import styles from "./ui.module.css";
+
 export type TooltipTriggerProps = {
   "aria-describedby"?: string;
   onBlur: () => void;
@@ -240,7 +242,7 @@ export function Tooltip({
       {children(triggerProps)}
       {phase !== "closed" && createPortal(
         <div
-          className={`uiTooltip${phase === "closing" ? " isClosing" : ""}`}
+          className={[styles.tooltip, phase === "closing" && styles.isClosing].filter(Boolean).join(" ")}
           id={tooltipId}
           ref={tooltipRef}
           role="tooltip"
