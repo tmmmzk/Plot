@@ -1,8 +1,10 @@
+import NumberFlow from "@number-flow/react";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Tooltip } from "../../components/ui";
 import type { TooltipTriggerProps } from "../../components/ui/Tooltip";
 import { getMediaTypeLabel, sourceLabels } from "../../lib/mediaDefinitions";
+import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
@@ -41,8 +43,9 @@ function ReplaySection({ children, title }: { children: ReactNode; title: string
 /** A work's poster; it opens the work. One without its title beside it names the work in a tooltip. */
 function WorkPoster({ className = "", row, titled = true, works }: { className?: string; row: LibraryRecord; titled?: boolean; works: ReplayWorks }) {
   const { item } = row;
-  // A poster that fails to load shows the category instead of a broken image.
+  // A poster that fails to load shows the category instead of a broken image; one that loads fades in over the blank.
   const [failed, setFailed] = useState("");
+  const [loaded, setLoaded] = useState("");
   const poster = (triggerProps?: TooltipTriggerProps) => (
     <button
       {...triggerProps}
@@ -55,7 +58,17 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
       type="button"
     >
       {item.images.poster.url && failed !== item.images.poster.url
-        ? <img alt="" decoding="async" loading="lazy" onError={() => setFailed(item.images.poster.url)} src={item.images.poster.url} />
+        ? (
+          <img
+            alt=""
+            className={loaded === item.images.poster.url ? "isLoaded" : undefined}
+            decoding="async"
+            loading="lazy"
+            onError={() => setFailed(item.images.poster.url)}
+            onLoad={() => setLoaded(item.images.poster.url)}
+            src={item.images.poster.url}
+          />
+        )
         : <span>{getMediaTypeLabel(item.classification.effective).slice(0, 2)}</span>}
     </button>
   );
@@ -68,7 +81,7 @@ function WorkLine({ children, mediaId, works }: { children?: ReactNode; mediaId:
   if (!row) return null;
   return (
     <div className="replayWorkLine">
-      <WorkPoster row={row} works={works} />
+      <WorkPoster key={row.item.id} row={row} works={works} />
       <div>
         <Clipped as="strong">{row.item.title}</Clipped>
         {children && <span>{children}</span>}
@@ -110,9 +123,27 @@ function PosterRow({ mediaIds, works }: { mediaIds: number[]; works: ReplayWorks
   );
 }
 
+/** The change from last year under a number; without one its line stays empty, so a year without last year's numbers
+keeps the same height and the page under it does not jump. */
 function Delta({ value }: { value: string | null }) {
-  if (!value) return null;
+  if (!value) return <span aria-hidden="true" className="replayDelta">{"\u00a0"}</span>;
   return <span className={`replayDelta${value.includes("-") ? " isDown" : ""}`}>{value}</span>;
+}
+
+/** A number that rolls to its next value when the year changes, as the year in the title does. */
+function RollingNumber({ locale, value, maximumFractionDigits = 0 }: { locale: Locale; value: number; maximumFractionDigits?: number }) {
+  return (
+    <NumberFlow
+      format={{ maximumFractionDigits }}
+      isolate
+      locales={locale}
+      opacityTiming={numberFlowOpacityTiming}
+      spinTiming={numberFlowTransformTiming}
+      transformTiming={numberFlowTransformTiming}
+      value={value}
+      willChange
+    />
+  );
 }
 
 /** The year in one sentence, and the three numbers it comes to beside last year's. */
@@ -128,20 +159,20 @@ export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsRe
         <dl className="replayHeroNumbers">
           <div>
             <dt>끝낸 작품</dt>
-            <dd><strong>{replay.completed_count.toLocaleString(locale)}</strong>편</dd>
+            <dd><strong><RollingNumber locale={locale} value={replay.completed_count} /></strong>편</dd>
             <Delta value={difference(replay.completed_count, before?.completed_count)} />
           </div>
           <div>
             <dt>활동한 날</dt>
-            <dd><strong>{replay.activity.active_days.toLocaleString(locale)}</strong>일</dd>
+            <dd><strong><RollingNumber locale={locale} value={replay.activity.active_days} /></strong>일</dd>
             <Delta value={difference(replay.activity.active_days, before?.active_days)} />
           </div>
           {time.value > 0 && (
             <div>
               {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
               <dt>추정 시간</dt>
-              <dd><strong>{time.text}</strong>{time.unit}</dd>
-              {beforeHours && beforeHours.unit === time.unit && <Delta value={difference(time.value, beforeHours.value)} />}
+              <dd><strong><RollingNumber locale={locale} value={time.value} /></strong>{time.unit}</dd>
+              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(time.value, beforeHours.value) : null} />
             </div>
           )}
         </dl>
@@ -160,7 +191,7 @@ export function TopWorksSection({ replay, works }: { replay: StatsReplay; works:
   return (
     <ReplaySection title="올해의 작품">
       <div className="replayTop">
-        <WorkPoster className="isFirst" row={first.row} works={works} />
+        <WorkPoster className="isFirst" key={first.row.item.id} row={first.row} works={works} />
         <div className="replayTopCopy">
           <span className="replayTopRank">1위</span>
           <strong>{first.row.item.title}</strong>
@@ -217,7 +248,7 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
               onMouseEnter={() => setShown(month.month)}
               tabIndex={0}
             >
-              <div className="replayMonthPoster">{row && <WorkPoster row={row} works={works} />}</div>
+              <div className="replayMonthPoster">{row && <WorkPoster key={row.item.id} row={row} works={works} />}</div>
               <span className="replayMonthBar" style={{ blockSize: `${Math.round((Math.sqrt(month.activity_count) / most) * 100)}%` }} />
               <span className="replayMonthLabel">{name}</span>
               {shown === month.month && (

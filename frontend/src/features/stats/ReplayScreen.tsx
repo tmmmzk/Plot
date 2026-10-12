@@ -1,20 +1,30 @@
 import NumberFlow from "@number-flow/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useId, useMemo } from "react";
+import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { getStatsReplay } from "../../api/activity";
 import { DitherBackdrop, plotColors } from "../../components/dither/DitherBackdrop";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
 import { queryKeys } from "../../lib/queryKeys";
 import { libraryWorks, progressWords, replayPalette, replayRecords } from "./replayModel";
-import {
-  ClosingSection, ErasSection, MonthsSection, NumbersSection, RecordsSection, ReplayHero, type ReplayWorks, TasteSection,
-  TopWorksSection, VersusSection
-} from "./ReplaySections";
+import * as sections from "./ReplaySections";
+import type { ReplayWorks } from "./ReplaySections";
 import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+
+// Each part draws again only when its own props change: the page also draws while another year is fetched and when it
+// arrives, and drawing every chart and the heatmap again each time left the change of year stuttering at its end.
+const ReplayHero = memo(sections.ReplayHero);
+const TopWorksSection = memo(sections.TopWorksSection);
+const MonthsSection = memo(sections.MonthsSection);
+const RecordsSection = memo(sections.RecordsSection);
+const VersusSection = memo(sections.VersusSection);
+const ErasSection = memo(sections.ErasSection);
+const TasteSection = memo(sections.TasteSection);
+const NumbersSection = memo(sections.NumbersSection);
+const ClosingSection = memo(sections.ClosingSection);
 
 /** A year looked back on: what was finished, started and made in it. The stats screen shows the library as it is now. */
 export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preferences, year }: {
@@ -33,7 +43,13 @@ export function ReplayScreen({ entriesById, onChangeYear, onOpenWork, preference
   const replay = useDeferredValue(replayQuery.data);
   const { locale } = preferences;
   const library = useMemo(() => libraryWorks(entriesById), [entriesById]);
-  const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: onOpenWork }), [library, onOpenWork]);
+  // The screen above hands a new opener each time it draws, as on every change of year; the works keep one that calls the
+  // latest, so the parts given them draw again only when the library changes.
+  const openWork = useRef(onOpenWork);
+  useLayoutEffect(() => {
+    openWork.current = onOpenWork;
+  }, [onOpenWork]);
+  const works: ReplayWorks = useMemo(() => ({ get: (id) => id === null ? undefined : library.get(id), open: (row) => openWork.current(row) }), [library]);
   const view = useMemo(() => replay && viewModel(replay, locale), [replay, locale]);
   const years = replay?.years.includes(year) ? replay.years : [year, ...(replay?.years ?? [])].sort((left, right) => right - left);
 
