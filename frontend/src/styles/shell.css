@@ -1,5 +1,11 @@
 /* Application shell, navigation, search, and library cards. */
 
+.utilityPage {
+  width: min(1180px, 100%);
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
 .screenFrame {
   display: contents;
 }

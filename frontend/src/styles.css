@@ -1,7 +1,7 @@
 @import "./styles/base.css";
 @import "./styles/controls.css";
 @import "./styles/tooltip.css";
-@import "./styles/utility.css";
+@import "./styles/toast.css";
 @import "./styles/errors.css";
 @import "./styles/shell.css";
 @import "./styles/responsive.css";
