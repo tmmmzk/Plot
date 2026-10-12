@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { getTimeline } from "../../api/activity";
 import { LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { formatMonthDay } from "../../lib/format";
+import { withParticle } from "../../lib/korean";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } from "../../types/activity";
@@ -142,7 +143,7 @@ function timelineActionText(records: TimelineActivity[]) {
   const first = records[0];
   if (first.kind === "episode") return episodeActionText(records);
   if (first.kind === "completed") {
-    return first.record.season_number === null ? "작품을 완료했어요" : `시즌 ${first.record.season_number}을 완료했어요`;
+    return first.record.season_number === null ? "작품을 완료했어요" : `${withParticle(`시즌 ${first.record.season_number}`, "을")} 완료했어요`;
   }
   return activityEventText(first, first.item);
 }
