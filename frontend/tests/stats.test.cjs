@@ -103,8 +103,9 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
       longest_wait: { media_id: 2, days: 365 },
       change_of_heart: { media_id: 3, before: 9, after: 6 },
       longest_game: { media_id: 4, hours: 40.25 },
-      rewatched: [{ media_id: 5, playthrough: 2 }],
+      rewatched: [{ media_id: 5, playthrough: 2, first_year: 2022 }],
       dropped: [],
+      most_time: { media_id: 6, minutes: 3600, amount: 60, unit: 'episode' },
     },
     eras: { release_years: [{ year: 1988, count: 1 }, { year: 2024, count: 2 }, { year: 2025, count: 3 }] },
   };
@@ -114,10 +115,14 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   assert.deepEqual(palette.slice(0, 2), [{ color: '#aa0000', weight: 1 }, { color: '#00AA00', weight: 0.4 }]);
   assert.deepEqual([palette.length, palette[2].weight], [3, 0.5]);
   const records = plain(model.replayRecords(replay));
-  assert.deepEqual(records.map((record) => record.key), ['quickest', 'wait', 'heart', 'game', 'rewatched']);
+  // The records added later come last, so they give way to the others.
+  assert.deepEqual(records.map((record) => record.key), ['quickest', 'wait', 'heart', 'game', 'rewatched', 'mostTime', 'reunion']);
   assert.deepEqual([records[0].value, records[0].unit, records[0].detail], ['1', '일', '12화']);
   assert.deepEqual([records[2].value, records[2].sentence], [['9.0', '6.0'], '다시 생각해 본 작품']);
   assert.equal(records[3].value, '40.3');
+  // A length reads in hours from an hour up, with the episodes beside it.
+  assert.deepEqual([records[5].value, records[5].unit, records[5].detail], ['60', '시간', '60화']);
+  assert.deepEqual([records[6].value, records[6].unit, records[6].detail], ['3', '년 만', '2022년에 처음']);
   // 38 years in columns of two; the year looked back on ends the last one.
   const columns = plain(model.releaseColumns(replay));
   assert.equal(columns.length, 19);
@@ -125,6 +130,27 @@ test('Replay는 서버 색으로 배경을 만들고, 그해 있는 기록만 �
   assert.equal(model.difference(39, 16), '작년보다 +23');
   assert.equal(model.difference(5, 0), null);
   assert.deepEqual(plain(model.animeSeasons).map((season) => season.name), ['겨울', '봄', '여름', '가을']);
+});
+
+test('Replay 분야는 작년 기록이 충분할 때만 작년과 비교하고, 시각은 말하는 대로 읽는다', () => {
+  const model = loadSource('src/features/stats/replayModel.ts', {}, { '../../components/dither/DitherBackdrop': dither });
+  const label = (key) => ({ anime: '애니메이션', movie: '영화', book: '도서' })[key] ?? key;
+  const categories = [
+    { key: 'anime', count: 6, previous_count: 1 },
+    { key: 'movie', count: 4, previous_count: 4 },
+    { key: 'book', count: 0, previous_count: 2 },
+  ];
+  // The server names the category that grew; the page only words it.
+  const grown = plain(model.categoryView({ categories, grown_category: 'anime' }, label));
+  assert.equal(grown.lead, '작년보다 애니메이션 비중이 늘었어요');
+  assert.equal(model.categoryView({ categories, grown_category: null }, label).lead, '작년과 비슷한 분야를 봤어요');
+  // A category finished only last year is not listed.
+  assert.deepEqual(grown.rows.map((row) => [row.label, row.count, row.previous]), [['애니메이션', 6, 1], ['영화', 4, 4]]);
+  // Four works last year are too few to set beside this year's.
+  const alone = plain(model.categoryView({ categories: [{ key: 'movie', count: 3, previous_count: 4 }], grown_category: 'movie' }, label));
+  assert.deepEqual([alone.lead, alone.rows[0].previous], ['가장 많이 본 분야는 영화', null]);
+  assert.equal(model.categoryView({ categories: [{ key: 'movie', count: 0, previous_count: 3 }], grown_category: null }, label), null);
+  assert.deepEqual([0, 3, 9, 12, 15, 21].map(model.hourName), ['밤 12시', '새벽 3시', '오전 9시', '낮 12시', '오후 3시', '밤 9시']);
 });
 
 test('Replay 첫 문장은 시간이 있을 때만 시간을 말한다', () => {

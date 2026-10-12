@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Tooltip } from "../../components/ui";
 import type { TooltipTriggerProps } from "../../components/ui/Tooltip";
@@ -7,18 +7,11 @@ import type { StatsReplay } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { ActivityGraph, formatWeekdayName, weeksCovering } from "../timeline/ActivityHeatmap";
-import type { ReplayBar } from "./ReplayBars";
-import { animeSeasons, difference, releaseColumns, replayDuration, type ReplayRecord, replaySentence } from "./replayModel";
-
-const ReplayBars = lazy(() => import("./ReplayBars"));
-
-function Bars({ data, height = 120, unit }: { data: ReplayBar[]; height?: number; unit: string }) {
-  return (
-    <Suspense fallback={<div className="replayBars" style={{ height }} />}>
-      <ReplayBars data={data} height={height} unit={unit} />
-    </Suspense>
-  );
-}
+import { Bars } from "./ReplayChart";
+import { RecordingHours } from "./ReplayHours";
+import {
+  animeSeasons, categoryView, difference, releaseColumns, replayDuration, replayMinimums, type ReplayRecord, replaySentence
+} from "./replayModel";
 
 /**
  * A line cut short with an ellipsis, its whole text in the native tooltip. Unlike OverflowText it measures nothing: a
@@ -97,6 +90,23 @@ function PosterPile({ mediaIds, works }: { mediaIds: number[]; works: ReplayWork
         </span>
       ))}
     </div>
+  );
+}
+
+/** Works as a row of posters with their titles under them. */
+function PosterRow({ mediaIds, works }: { mediaIds: number[]; works: ReplayWorks }) {
+  return (
+    <ol className="replayPosterRow">
+      {mediaIds.flatMap((id) => {
+        const row = works.get(id);
+        return row ? [(
+          <li key={id}>
+            <WorkPoster row={row} works={works} />
+            <Clipped as="span">{row.item.title}</Clipped>
+          </li>
+        )] : [];
+      })}
+    </ol>
   );
 }
 
@@ -240,7 +250,8 @@ export function MonthsSection({ formatDay, replay, works }: { formatDay: (value:
 
 /** The year's records: each one's works as a pile of posters beside what it is and its number. */
 export function RecordsSection({ records, works }: { records: ReplayRecord[]; works: ReplayWorks }) {
-  const shown = records.filter((record) => record.mediaIds.some((id) => works.get(id))).slice(0, 6);
+  // Nine fill three rows on a wide screen.
+  const shown = records.filter((record) => record.mediaIds.some((id) => works.get(id))).slice(0, 9);
   if (!shown.length) return null;
   return (
     <ReplaySection title="올해의 기록들">
@@ -270,15 +281,39 @@ export function RecordsSection({ records, works }: { records: ReplayRecord[]; wo
 
 /** The user's scores against everyone's: each work as two dots on a line from 0 to 10, and the user's spread. */
 export function VersusSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
-  const { average_gap: gap, count, gaps, score_counts: scores } = replay.versus;
-  if (!count || gap === null) return null;
+  const { average_gap: gap, count, gaps, perfect, score_counts: scores } = replay.versus;
+  const perfectShown = perfect.filter((id) => works.get(id));
+  const compared = count >= replayMinimums.comparedScores && gap !== null;
+  if (!compared && !perfectShown.length) return null;
+  const rest = perfectShown.length - replayMinimums.perfectPosters;
+  return (
+    <ReplaySection title="나 vs 모두">
+      {compared && <Versus gap={gap} gaps={gaps} replay={replay} scores={scores} works={works} />}
+      {perfectShown.length > 0 && (
+        <div className="replayPerfect">
+          <p className="replayLead">10점을 준 작품 {perfectShown.length}편</p>
+          <PosterRow mediaIds={perfectShown.slice(0, replayMinimums.perfectPosters)} works={works} />
+          {rest > 0 && <span className="replayMore">외 {rest}편</span>}
+        </div>
+      )}
+    </ReplaySection>
+  );
+}
+
+function Versus({ gap, gaps, replay, scores, works }: {
+  gap: number;
+  gaps: StatsReplay["versus"]["gaps"];
+  replay: StatsReplay;
+  scores: StatsReplay["versus"]["score_counts"];
+  works: ReplayWorks;
+}) {
   const headline = gap >= 0.1
     ? `남들보다 평균 ${gap.toFixed(1)}점 후하게 줬어요`
     : gap <= -0.1 ? `남들보다 평균 ${Math.abs(gap).toFixed(1)}점 짜게 줬어요` : "남들과 거의 같게 줬어요";
   const counts = new Map(scores.map((row) => [row.score_point, row.count]));
   const average = Math.round(replay.average_score ?? -1);
   return (
-    <ReplaySection title="나 vs 모두">
+    <>
       <div className="replayVersusHead">
         <div className="replayLead">
           {headline}
@@ -319,7 +354,7 @@ export function VersusSection({ replay, works }: { replay: StatsReplay; works: R
           )];
         })}
       </ul>
-    </ReplaySection>
+    </>
   );
 }
 
@@ -387,28 +422,66 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
   );
 }
 
-/** One kind of what the year's works share, five at most, most first. */
-function TasteList({ rows, title }: { rows: { key: string; count: number }[]; title: string }) {
+/** One kind of what the year's works share, five at most: the first with its works' posters, the rest as bars beside
+it. */
+function TasteList({ mediaIds = [], rows, title, works }: { mediaIds?: number[]; rows: { key: string; count: number }[]; title: string; works: ReplayWorks }) {
   if (!rows.length) return null;
+  const [first, ...rest] = rows;
   return (
     <div className="replayTasteList">
       <h3>{title}</h3>
-      <ol>
-        {rows.map((row) => (
-          <li key={row.key}>
-            <Clipped>{row.key}</Clipped>
-            <span>{row.count}편</span>
-          </li>
-        ))}
-      </ol>
+      <div className="replayTasteFirst">
+        <PosterPile mediaIds={mediaIds} works={works} />
+        <div>
+          <Clipped as="strong">{first.key}</Clipped>
+          <span>{first.count}편</span>
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <ol>
+          {rest.map((row) => (
+            <li key={row.key}>
+              <Clipped>{row.key}</Clipped>
+              <span className="replayTasteBar"><span style={{ inlineSize: `${(row.count / first.count) * 100}%` }} /></span>
+              <span>{row.count}편</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
 
-/** What the year's works share most, by genre, studio, creator and source, and what the year met for the first time. */
-export function TasteSection({ replay }: { replay: StatsReplay }) {
-  const { creators, genres, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios } = replay.taste;
-  if (!genres.length && !studios.length && !creators.length && !sources.length) return null;
+/** Categories as one bar for each year, this year's and last year's when there are enough to set beside it. */
+function CategoryBars({ rows }: { rows: NonNullable<ReturnType<typeof categoryView>>["rows"] }) {
+  const years = [{ name: "올해", counts: rows.map((row) => row.count) }];
+  if (rows[0].previous !== null) years.push({ name: "작년", counts: rows.map((row) => row.previous ?? 0) });
+  return (
+    <div className="replayCategories">
+      {years.map((year) => (
+        <div key={year.name}>
+          <span>{year.name}</span>
+          <div className="replayStack">
+            {rows.map((row, index) => year.counts[index] > 0 && (
+              <span key={row.key} style={{ flexGrow: year.counts[index] }} title={`${row.label} ${year.counts[index]}편`}>
+                {row.label} {year.counts[index]}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What the year's works share most, by category beside last year, genre, studio, creator and source, and what the year
+met for the first time. */
+export function TasteSection({ replay, works }: { replay: StatsReplay; works: ReplayWorks }) {
+  const {
+    creators, genres, leader_works: leaders, new_creators: newCreators, new_genres: newGenres, new_studios: newStudios, sources, studios
+  } = replay.taste;
+  const finished = categoryView(replay.taste, getMediaTypeLabel);
+  if (!finished && !genres.length && !studios.length && !creators.length && !sources.length) return null;
   const firsts = [
     { label: "장르", keys: newGenres },
     { label: "제작사", keys: newStudios.slice(0, 3) },
@@ -416,11 +489,17 @@ export function TasteSection({ replay }: { replay: StatsReplay }) {
   ].filter((first) => first.keys.length > 0);
   return (
     <ReplaySection title="취향">
+      {finished && (
+        <div className="replayCategoriesHead">
+          <p className="replayLead">{finished.lead}</p>
+          <CategoryBars rows={finished.rows} />
+        </div>
+      )}
       <div className="replayTaste">
-        <TasteList rows={genres} title="장르" />
-        <TasteList rows={studios} title="제작사" />
-        <TasteList rows={creators} title="감독·작가" />
-        <TasteList rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" />
+        <TasteList mediaIds={leaders.genres} rows={genres} title="장르" works={works} />
+        <TasteList mediaIds={leaders.studios} rows={studios} title="제작사" works={works} />
+        <TasteList mediaIds={leaders.creators} rows={creators} title="감독·작가" works={works} />
+        <TasteList mediaIds={leaders.sources} rows={sources.map((row) => ({ ...row, key: sourceLabels[row.key] ?? row.key }))} title="원작" works={works} />
       </div>
       {firsts.length > 0 && (
         <div className="replayFirsts">
@@ -476,6 +555,8 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
   // The graph lays out its weeks again only when the days change.
   const days = useMemo(() => ({ ...activity, end_date: replay.end_date, start_date: replay.start_date }), [activity, replay.end_date, replay.start_date]);
   if (!cards.length && !activity.total_count) return null;
+  const recorded = activity.hours.reduce((sum, count) => sum + count, 0);
+  const peak = recorded >= replayMinimums.recordedHours ? activity.hours.indexOf(Math.max(...activity.hours)) : null;
   // The days of activity are in the summary at the top; here the streak leads, with the busiest weekday and the count.
   const weekday = activity.most_active_weekday === null ? null : formatWeekdayName(activity.most_active_weekday, locale);
   const streak = activity.longest_streak > 1 ? activity.longest_streak : null;
@@ -506,6 +587,7 @@ export function NumbersSection({ cards, locale, preferences, replay }: {
           />
         </div>
       )}
+      {peak !== null && <RecordingHours hours={activity.hours} peak={peak} />}
     </ReplaySection>
   );
 }
@@ -521,17 +603,7 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
         {going.length > 0 && (
           <div className="replayGoing">
             <p className="replayLead">아직 {going.length}편과 함께하고 있어요</p>
-            <ol>
-              {going.map((id) => {
-                const row = works.get(id)!;
-                return (
-                  <li key={id}>
-                    <WorkPoster row={row} works={works} />
-                    <Clipped as="span">{row.item.title}</Clipped>
-                  </li>
-                );
-              })}
-            </ol>
+            <PosterRow mediaIds={going} works={works} />
           </div>
         )}
         {lists.count > 0 && (

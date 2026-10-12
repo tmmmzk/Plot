@@ -28,10 +28,30 @@ export const animeSeasons = [
   { key: "FALL", name: "가을", className: "isFall" }
 ] as const;
 
+/**
+ * How much the page needs before it tells something general; below these a part is left out. The numbers themselves
+ * come whole from the server, so another view may draw its own line.
+ */
+export const replayMinimums = {
+  // Works compared with the providers' scores before "kinder than everyone" means anything.
+  comparedScores: 5,
+  // Hours with activity recorded, a day counted once an hour, before one of them is "mostly".
+  recordedHours: 20,
+  // Works finished last year before this year's categories are set beside them.
+  lastYearWorks: 5,
+  // Posters shown of the works scored ten; the rest are counted.
+  perfectPosters: 12
+} as const;
+
 const unitWords: Record<string, string> = { episode: "화", chapter: "화", page: "쪽", hour: "시간" };
 
 /** One of the year's records: a big number, or a change from one to another, what it means, and the works it is about. */
 export type ReplayRecord = { key: string; value: string | [string, string]; unit: string; sentence: string; mediaIds: number[]; detail?: string };
+
+/** Minutes as whole hours from an hour up, else as whole minutes, for a record's number. */
+function recordLength(minutes: number): [string, string] {
+  return minutes >= 60 ? [String(Math.round(minutes / 60)), "시간"] : [String(Math.round(minutes)), "분"];
+}
 
 /** The records the year has something for, in the order the page tells them. */
 export function replayRecords(replay: StatsReplay): ReplayRecord[] {
@@ -59,6 +79,19 @@ export function replayRecords(replay: StatsReplay): ReplayRecord[] {
   }
   if (highlights.dropped.length) {
     records.push({ key: "dropped", value: String(highlights.dropped.length), unit: "편", sentence: "보다가 그만둔 작품", mediaIds: highlights.dropped });
+  }
+  // Added later than the rest, so they give way to them when the page has no room.
+  if (highlights.most_time) {
+    const { amount, media_id: mediaId, minutes, unit } = highlights.most_time;
+    const [value, valueUnit] = recordLength(minutes);
+    records.push({ key: "mostTime", value, unit: valueUnit, sentence: "올해 가장 오래 본 작품", mediaIds: [mediaId], detail: unitWords[unit] && `${amount}${unitWords[unit]}` });
+  }
+  // The rewatch whose first time lies furthest back.
+  const reunion = highlights.rewatched
+    .filter((work) => work.first_year !== null && work.first_year < replay.year)
+    .sort((left, right) => left.first_year! - right.first_year!)[0];
+  if (reunion) {
+    records.push({ key: "reunion", value: String(replay.year - reunion.first_year!), unit: "년 만", sentence: "가장 오랜만에 다시 본 작품", mediaIds: [reunion.media_id], detail: `${reunion.first_year}년에 처음` });
   }
   return records;
 }
@@ -93,6 +126,30 @@ export function replaySentence(replay: StatsReplay, thisYear: boolean, locale: U
   }
   if (replay.activity.active_days) return `${when} ${replay.activity.active_days}일 동안 기록했어요`;
   return thisYear ? "올해 남긴 기록이 아직 없어요" : `${replay.year}년에 남긴 기록이 없어요`;
+}
+
+/** An hour of the day as it is said: 새벽 3시, 오전 9시, 낮 12시, 오후 3시, 밤 9시. */
+export function hourName(hour: number) {
+  if (hour === 0) return "밤 12시";
+  if (hour < 6) return `새벽 ${hour}시`;
+  if (hour < 12) return `오전 ${hour}시`;
+  if (hour === 12) return "낮 12시";
+  return hour < 18 ? `오후 ${hour - 12}시` : `밤 ${hour - 12}시`;
+}
+
+/**
+ * The categories finished, five at most, and a sentence on them: the one the server found to have grown most in share
+ * since last year, or the year's most when last year finished too few to set beside it.
+ */
+export function categoryView(taste: Pick<StatsReplay["taste"], "categories" | "grown_category">, label: (key: string) => string) {
+  const finished = taste.categories.filter((row) => row.count > 0);
+  if (!finished.length) return null;
+  const before = taste.categories.reduce((sum, row) => sum + row.previous_count, 0);
+  const compared = before >= replayMinimums.lastYearWorks;
+  const shown = finished.slice(0, 5).map((row) => ({ key: row.key, label: label(row.key), count: row.count, previous: compared ? row.previous_count : null }));
+  if (!compared) return { lead: `가장 많이 본 분야는 ${shown[0].label}`, rows: shown };
+  const grown = taste.grown_category;
+  return { lead: grown ? `작년보다 ${label(grown)} 비중이 늘었어요` : "작년과 비슷한 분야를 봤어요", rows: shown };
 }
 
 /** How much a change from last year reads as: "+12" or "-3", none when there was nothing to compare with. */

@@ -1,4 +1,4 @@
-/* Replay: a year looked back on, over its posters' colors. Everything drawn on the panels uses Plot's own accent. */
+/* Replay: a year looked back on, over its posters' colors. The activity path keeps its own silver light. */
 
 .replayPage {
   word-break: keep-all;
@@ -38,6 +38,7 @@
   gap: 12px 40px;
   margin: 10px 0 0;
 }
+
 
 /* A number with its unit and name, at the top and in the year's numbers alike. */
 .replayHeroNumbers div,
@@ -500,6 +501,114 @@
   color: color-mix(in srgb, var(--season) 80%, var(--text));
 }
 
+/* The day reads as light along a curved edge, with the night falling away beneath it. */
+.replayHours {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.replaySun {
+  --sun-night: #7e8daa;
+  --sun-dawn: #a39bb9;
+  --sun-rise: #cfa56e;
+  --sun-morning: #b1bfdc;
+  --sun-day: #92addb;
+  --sun-noon: #a1bae2;
+  --sun-afternoon: #d5bfb0;
+  --sun-set: #d69581;
+  --sun-dusk: #b39bb6;
+  --sun-evening: #879ac0;
+  --sun-ground: #afb8c5;
+  --sun-point: #f8f8f6;
+  --sun-point-center: #fdfdfc;
+  --sun-point-rim: #bfc1bc;
+  --sun-point-edge-opacity: 1;
+  --sun-point-glow-opacity: 0.4;
+  --sun-night-opacity: 0.4;
+  --sun-point-light: #8fb0de;
+  --sun-flare: #eea35a;
+  --sun-flare-opacity: 0.38;
+  --sun-bloom-opacity: 0.15;
+  --sun-rim-opacity: 0.24;
+  --sun-sheen: rgb(255 255 255 / 0.5);
+}
+
+:root[data-theme="dark"] .replaySun {
+  --sun-night: #7c808a;
+  --sun-dawn: #95969f;
+  --sun-rise: #ddc59e;
+  --sun-morning: #e0e4ec;
+  --sun-day: #cedbf0;
+  --sun-noon: #e6ecf5;
+  --sun-afternoon: #ddd1c8;
+  --sun-set: #dbb4a3;
+  --sun-dusk: #b3a0b9;
+  --sun-evening: #8491aa;
+  --sun-ground: #f3f0ea;
+  --sun-point: #dbe2ec;
+  --sun-point-center: #e3e8ef;
+  --sun-point-rim: transparent;
+  --sun-point-edge-opacity: 0.65;
+  --sun-point-glow-opacity: 0.6;
+  --sun-night-opacity: 0.26;
+  --sun-point-light: #c9dcf7;
+  --sun-flare: #ffbf73;
+  --sun-flare-opacity: 0.34;
+  --sun-bloom-opacity: 0.16;
+  --sun-rim-opacity: 0.22;
+  --sun-sheen: rgb(255 255 255 / 0.24);
+}
+
+.replaySunChart {
+  position: relative;
+}
+
+.replaySunChart .replaySun {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.replaySunChart .replayBars {
+  position: relative;
+}
+
+.replaySun svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.replaySunBloom {
+  opacity: var(--sun-bloom-opacity);
+}
+
+.replaySunRim {
+  opacity: var(--sun-rim-opacity);
+}
+
+.replaySunFlare {
+  fill: var(--sun-flare);
+  opacity: var(--sun-flare-opacity);
+}
+
+.replaySunSheen {
+  fill: none;
+  stroke: var(--sun-sheen);
+  stroke-width: 0.6;
+}
+
+.replaySunPoint {
+  stroke: var(--sun-point-rim);
+  stroke-width: 0.65;
+}
+
+.replaySunPointLight {
+  opacity: var(--sun-point-glow-opacity);
+}
+
+
 /* The year's records: each one's posters as a small tilted pile beside what it is and its number. */
 
 .replayRecords {
@@ -751,41 +860,110 @@
   min-width: 0;
 }
 
+/* The first of a list as its works' posters beside its name; the rest as bars measured against it. */
+.replayTasteFirst {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.replayTasteFirst > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.replayTasteFirst strong {
+  font-size: var(--font-size-card-title);
+  font-weight: 700;
+}
+
+.replayTasteFirst span,
+.replayTasteList li > span:last-child {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
 .replayTasteList ol {
   display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: taste;
 }
 
 .replayTasteList li {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 38%) 2.6em;
+  align-items: center;
+  gap: 10px;
   font-size: var(--font-size-body);
-  counter-increment: taste;
-}
-
-.replayTasteList li::before {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  content: counter(taste);
-}
-
-.replayTasteList li:first-child {
-  font-size: var(--font-size-card-title);
-  font-weight: 700;
 }
 
 .replayTasteList li > span:last-child {
+  text-align: end;
+}
+
+.replayTasteBar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+
+.replayTasteBar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+/* The categories finished as one bar a year, each category a share of it, fainter down the list. */
+.replayCategoriesHead {
+  display: grid;
+  gap: 14px;
+}
+
+.replayCategories {
+  display: grid;
+  gap: 8px;
+}
+
+.replayCategories > div {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
   color: var(--muted);
   font-size: var(--font-size-label);
-  font-weight: 500;
+  font-weight: 600;
 }
+
+.replayStack {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.replayStack > span {
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 34%, var(--panel));
+  color: var(--text);
+  font-weight: 600;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replayStack > span:nth-child(2) { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
+.replayStack > span:nth-child(3) { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.replayStack > span:nth-child(4) { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.replayStack > span:nth-child(5) { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 
 .replayFirsts {
   display: grid;
@@ -862,7 +1040,8 @@
   gap: 16px;
 }
 
-.replayGoing ol {
+/* Works as a row of posters with their titles under them. */
+.replayPosterRow {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 14px;
@@ -871,17 +1050,27 @@
   list-style: none;
 }
 
-.replayGoing li {
+.replayPosterRow li {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.replayGoing .replayPoster {
+.replayPosterRow .replayPoster {
   width: 100%;
 }
 
-.replayGoing li > span {
+.replayPosterRow li > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.replayPerfect {
+  display: grid;
+  gap: 16px;
+}
+
+.replayMore {
   color: var(--muted);
   font-size: var(--font-size-label);
 }
