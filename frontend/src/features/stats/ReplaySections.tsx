@@ -110,8 +110,10 @@ function PosterRow({ mediaIds, works }: { mediaIds: number[]; works: ReplayWorks
   );
 }
 
+/** The change from last year under a number; without one its line stays empty, so a year without last year's numbers
+keeps the same height and the page under it does not jump. */
 function Delta({ value }: { value: string | null }) {
-  if (!value) return null;
+  if (!value) return <span aria-hidden="true" className="replayDelta">{"\u00a0"}</span>;
   return <span className={`replayDelta${value.includes("-") ? " isDown" : ""}`}>{value}</span>;
 }
 
@@ -141,7 +143,7 @@ export function ReplayHero({ locale, replay }: { locale: Locale; replay: StatsRe
               {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
               <dt>추정 시간</dt>
               <dd><strong>{time.text}</strong>{time.unit}</dd>
-              {beforeHours && beforeHours.unit === time.unit && <Delta value={difference(time.value, beforeHours.value)} />}
+              <Delta value={beforeHours && beforeHours.unit === time.unit ? difference(time.value, beforeHours.value) : null} />
             </div>
           )}
         </dl>
