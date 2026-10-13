@@ -21,6 +21,7 @@ import { applyItemChange } from "../../lib/trackingCache";
 import { PartialSaveError, runOrderedSave, type SaveStep } from "../../lib/orderedSave";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ItemChange, MediaItem } from "../../types/library";
+import styles from "./MediaArtworkDialog.module.css";
 
 type ArtworkKind = "poster" | "backdrop";
 type CropTarget = { file: File; kind: ArtworkKind };
@@ -193,7 +194,7 @@ export function MediaArtworkDialog({ item, onClose }: { item: MediaItem; onClose
         />
       ) : (
         <>
-          <div className="artworkEditorGrid">
+          <div className={styles.grid}>
             <ArtworkOption
               custom={posterCustom}
               imageUrl={posterUrl}

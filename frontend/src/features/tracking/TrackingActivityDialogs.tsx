@@ -12,6 +12,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
 import { queryKeys } from "../../lib/queryKeys";
+import activityStyles from "./TrackingActivityDialogs.module.css";
 
 export function EpisodeWatchDialog({
   entryId,
@@ -79,8 +80,8 @@ export function EpisodeWatchDialog({
       title="에피소드 추적"
       onClose={onClose}
     >
-      <div className="episodeWatchMediaSummary">
-        {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className="episodeWatchImagePlaceholder">E{episode.number}</span>}
+      <div className={activityStyles.mediaSummary}>
+        {episode.image_url ? <img alt="" src={episode.image_url} /> : <span className={activityStyles.imagePlaceholder}>E{episode.number}</span>}
         <div>
           <OverflowText as="strong" tooltip={episode.title}>{episode.title}</OverflowText>
           <span>시즌 {seasonNumber} · 에피소드 {episode.number}</span>
@@ -90,21 +91,21 @@ export function EpisodeWatchDialog({
 
       {loading && <Notice state="loading">시청 기록을 불러오는 중입니다</Notice>}
       {error && <Notice state="error">{error}</Notice>}
-      {!loading && !error && !sortedWatches.length && <p className="episodeWatchEmpty">시청 시각을 선택해 첫 기록을 추가해 보세요.</p>}
+      {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>시청 시각을 선택해 첫 기록을 추가해 보세요.</p>}
       {!!sortedWatches.length && (
-        <section className="episodeWatchSection episodeWatchHistorySection">
-        <div className="episodeWatchSectionHeading">
+        <section className={[activityStyles.section, activityStyles.historySection].filter(Boolean).join(" ")}>
+        <div className={activityStyles.sectionHeading}>
           <h3>시청 기록</h3>
           <span>{sortedWatches.length}회</span>
         </div>
-        <ol className="episodeWatchHistoryList">
+        <ol className={activityStyles.historyList}>
           {sortedWatches.map((watch) => (
               <li key={watch.id}>
-                <div className="episodeWatchHistoryInfo">
+                <div className={activityStyles.historyInfo}>
                   <strong>{formatEpisodeWatchTime(watch, preferences)}</strong>
                   <span>{watch.playthrough > 1 ? `${watch.playthrough}회차 기록` : "첫 회차 기록"}</span>
                 </div>
-                <div className="episodeWatchHistoryActions">
+                <div className={activityStyles.historyActions}>
                   <IconButton disabled={!!deletingWatch || createMutation.isPending} label="시청 기록 삭제" onClick={() => { deleteMutation.reset(); setDeletingWatch(watch); }} title="시청 기록 삭제"><FontAwesomeIcon icon={faTrashCan} /></IconButton>
                 </div>
               </li>
@@ -114,14 +115,14 @@ export function EpisodeWatchDialog({
       )}
 
       <form
-        className="episodeWatchAddForm episodeWatchSection"
+        className={[activityStyles.addForm, activityStyles.section].filter(Boolean).join(" ")}
         onSubmit={(event) => {
           event.preventDefault();
           if (!deletingWatch && !createMutation.isPending) createMutation.mutate(watchedAt);
         }}
       >
-        <div className="episodeWatchSectionHeading"><h3>새 시청 기록</h3></div>
-        <div className="episodeWatchAddControls">
+        <div className={activityStyles.sectionHeading}><h3>새 시청 기록</h3></div>
+        <div className={activityStyles.addControls}>
           <EpisodeWatchDateTimeFields preferences={preferences} value={watchedAt} onChange={setWatchedAt} />
           <ActionButton variant="primary" disabled={!isCompleteWatchDateTime(watchedAt)} loading={createMutation.isPending} loadingLabel="추가 중" type="submit"><FontAwesomeIcon icon={faPlus} />기록 추가</ActionButton>
         </div>
@@ -167,9 +168,9 @@ function EpisodeWatchDateTimeFields({
       : { am: "오전", pm: "오후" };
 
   return (
-    <div className="episodeWatchDateTimeFields">
-      <label className="episodeWatchDateField"><span>날짜</span><input max={dateTimeLocalValue(new Date()).slice(0, 10)} required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
-      <label className="episodeWatchTimeField">
+    <div className={activityStyles.dateTimeFields}>
+      <label className={activityStyles.dateField}><span>날짜</span><input max={dateTimeLocalValue(new Date()).slice(0, 10)} required type="date" value={date} onChange={(event) => setParts(event.target.value, hour24, minute)} /></label>
+      <label className={activityStyles.timeField}>
         <span>시각</span>
         <div>
           {isTwelveHour && <select aria-label="오전 또는 오후" value={period} onChange={(event) => setPeriod(event.target.value)}><option value="am">{periodLabels.am}</option><option value="pm">{periodLabels.pm}</option></select>}
@@ -255,7 +256,7 @@ export function ActivityHistoryDialog({
       {error && <Notice state="error">{error}</Notice>}
       {!loading && !error && !events.length && <Notice>아직 기록된 활동이 없습니다</Notice>}
       {!!events.length && (
-        <ol className="activityHistoryList">
+        <ol className={activityStyles.activityHistoryList}>
           {events.map((event) => (
             <li key={event.id}>
               <div>

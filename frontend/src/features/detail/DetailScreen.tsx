@@ -22,6 +22,8 @@ import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createLibraryDetailModel } from "./detailModels";
 import { useLibraryDetailData } from "./useDetailData";
+import heroStyles from "./detail-hero.module.css";
+import detailStyles from "./detail.module.css";
 
 export function DetailScreen({
   initialSeason,
@@ -142,7 +144,7 @@ export function DetailScreen({
     if (!change.trackings.some((record) => record.scope.season_number === null)) onRemoved();
   };
   return (
-    <section className="detailScreen">
+    <section className={detailStyles.screen}>
       <MediaHero
         actions={
           <>
@@ -163,7 +165,7 @@ export function DetailScreen({
               )
             )}
             <IconButton
-              className="libraryAddToListButton"
+              className={heroStyles.libraryAddToListButton}
               label="리스트에 추가"
               onClick={() => setAddingToList(true)}
               title="리스트에 추가"
@@ -172,7 +174,7 @@ export function DetailScreen({
             </IconButton>
             {!isSeasonDetail && (
               <IconButton
-                className="artworkEditButton"
+                className={heroStyles.artworkEditButton}
                 label="포스터와 배경 이미지 변경"
                 onClick={() => setArtworkOpen(true)}
                 title="이미지 변경"
@@ -182,7 +184,7 @@ export function DetailScreen({
             )}
             {item.source.supports_refresh && (
               <IconButton
-                className="metadataRefreshButton"
+                className={heroStyles.metadataRefreshButton}
                 label="작품 정보 새로 고침"
                 loading={refreshMutation.isPending}
                 loadingLabel="작품 정보 새로 고침 중"
@@ -211,10 +213,9 @@ export function DetailScreen({
         onReadMore={() => setSynopsisOpen(true)}
       />
       <div
-        className={`detailBody libraryDetailBody${isGame ? " isGameDetail" : ""}${hasTimeToBeat ? " hasTimeToBeat" : ""}`}
-        data-testid="detail-layout"
+        className={[detailStyles.body, detailStyles.libraryDetailBody, isGame ? detailStyles.isGameDetail : "", hasTimeToBeat ? detailStyles.hasTimeToBeat : ""].filter(Boolean).join(" ")}
       >
-        <div className={`detailPrimary${hasTimeToBeat ? " hasTimeToBeat" : ""}`}>
+        <div className={[detailStyles.primary, hasTimeToBeat ? detailStyles.hasTimeToBeat : ""].filter(Boolean).join(" ")}>
           <LibraryRecordsSection
             createDisabled={item.media_type === "tv" && !isSeasonDetail && !tvSeasonOptions.length}
             error={trackingsQuery.error?.message}
@@ -315,7 +316,7 @@ export function DetailScreen({
 function StatusControls({ mediaType, onEdit, record }: { mediaType: string; onEdit: () => void; record: TrackingRecord }) {
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
-    <button aria-label={label} className={`heroStatus status-${record.status}`} onClick={onEdit} type="button">
+    <button aria-label={label} className={[heroStyles.status, `status-${record.status}`].filter(Boolean).join(" ")} onClick={onEdit} type="button">
       {getStatusLabel(record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
     </button>

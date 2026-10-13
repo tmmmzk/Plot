@@ -10,6 +10,8 @@ import type { UserPreferences } from "../../types/preferences";
 import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits } from "./characterPresentation";
 import { CreditCardItem } from "./CreditDetail";
 import { CreditDialog, type CreditDialogOpening, type CreditListSource } from "./CreditDialog";
+import detailStyles from "./detail.module.css";
+import characterStyles from "./character-detail.module.css";
 
 /** Plot stores only the first page of an AniList work's characters, and the whole list is read at AniList
  * rather than fetched in the app. Its characters tab carries the voice actors too. */
@@ -28,7 +30,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
   const sourceKey = source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`;
   useEffect(() => setOpening(null), [sourceKey]);
   const work = source.kind === "library" ? source.work : source.result.source;
-  return <section className="charactersSection detailSection">
+  return <section className={[detailStyles.charactersSection, "detailSection"].filter(Boolean).join(" ")}>
     {(["character", "person"] as const).map((kind) => {
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
@@ -44,24 +46,24 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       return <DragScrollRail
         key={kind}
         actions={<>
-          {count && <span className="sectionCount" data-testid={`credit-count-${kind}`}>{count}</span>}
+          {count && <span className={detailStyles.sectionCount} data-testid={`credit-count-${kind}`}>{count}</span>}
           {externalUrl
-            ? <ActionLink className="creditListButton" href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
-            : opensList && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
+            ? <ActionLink className={characterStyles.listButton} href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
+            : opensList && <ActionButton aria-haspopup="dialog" className={characterStyles.listButton} size="compact" onClick={openList}>전체 보기</ActionButton>}
         </>}
-        className="characterRail"
+        className={characterStyles.rail}
         heading={<h2>{labels.heading}</h2>}
-        headingClassName="detailSectionHeading"
+        headingClassName={detailStyles.sectionHeading}
         itemCount={group.length + (externalUrl || opensList ? 1 : 0)}
         label={labels.itemLabel}
       >
         {group.map((card, index) => <CreditCardItem card={card} key={index} preferences={preferences} onOpen={(opened) => setOpening({ kind, list: false, card: opened })} />)}
         {externalUrl
-          ? <a className="characterItem characterMoreItem" href={externalUrl} rel="noreferrer" target="_blank">
+          ? <a className={[characterStyles.item, characterStyles.moreItem].filter(Boolean).join(" ")} href={externalUrl} rel="noreferrer" target="_blank">
             <strong>전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></strong>
             <span>AniList</span>
           </a>
-          : opensList && <button aria-haspopup="dialog" className="characterItem characterMoreItem" onClick={openList} type="button">
+          : opensList && <button aria-haspopup="dialog" className={[characterStyles.item, characterStyles.moreItem].filter(Boolean).join(" ")} onClick={openList} type="button">
             <strong>전체 보기</strong>
             {count && <span>{count}</span>}
           </button>}

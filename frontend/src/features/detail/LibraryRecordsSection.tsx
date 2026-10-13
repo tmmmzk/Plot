@@ -8,13 +8,15 @@ import { getRecordProgressText, getRecordSectionLabel } from "../../lib/libraryS
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import detailStyles from "./detail.module.css";
+import structureStyles from "./detail-structure.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
   const status = getStatusLabel(record.status);
   const summary = record.scope.summary;
   if (summary) {
     return (
-      <header className="recordCardSeasonHeading">
+      <header className={detailStyles.recordCardSeasonHeading}>
         <span className="posterSeasonBadge">시즌 {summary.season_number}</span>
         <strong>
           {status} · {summary.playthrough}회차
@@ -56,11 +58,11 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section data-records-section="" className="recordsSection detailSection">
+    <section data-records-section="" className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
       <DragScrollRail
         actions={
-          <div className="detailHeadingActions">
-            <button className="activityHistoryButton" onClick={onOpenActivity} type="button">
+          <div className={detailStyles.headingActions}>
+            <button className={structureStyles.activityHistoryButton} onClick={onOpenActivity} type="button">
               활동 히스토리
             </button>
             {!isGame && (
@@ -70,31 +72,31 @@ export function LibraryRecordsSection({
             )}
           </div>
         }
-        className="recordRail"
+        className={detailStyles.recordRail}
         heading={<h2>{label}</h2>}
-        headingClassName="detailSectionHeading"
+        headingClassName={detailStyles.sectionHeading}
         itemCount={records.length}
         label={label}
       >
         {records.map((entry) =>
           isGame ? (
-            <article className="recordCard gameRecordCard" key={entry.id}>
+            <article className={[detailStyles.recordCard, detailStyles.gameRecordCard].filter(Boolean).join(" ")} key={entry.id}>
               <button
                 aria-label={`${label} 수정`}
-                className="recordCardEditTarget"
+                className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
               />
               <header>
-                <span className={`recordStatusBadge status-${entry.status}`}>{getStatusLabel(entry.status)}</span>
+                <span className={[detailStyles.recordStatusBadge, `status-${entry.status}`].filter(Boolean).join(" ")}>{getStatusLabel(entry.status)}</span>
               </header>
-              <div className="gameRecordMetric">
-                <p className="gamePlaytimeValue">
+              <div className={detailStyles.gameRecordMetric}>
+                <p className={detailStyles.gamePlaytimeValue}>
                   <strong>{formatHourValue(entry.progress.value)}</strong>
                   <small>시간</small>
                 </p>
               </div>
-              <div className="gameRecordFoot">
+              <div className={detailStyles.gameRecordFoot}>
                 <OverflowText tooltip={formatRecordDates(entry.dates, preferences)}>
                   <FontAwesomeIcon icon={faCalendarDays} />
                   {formatRecordDates(entry.dates, preferences)}
@@ -102,10 +104,10 @@ export function LibraryRecordsSection({
               </div>
             </article>
           ) : (
-            <article className="recordCard" key={entry.id}>
+            <article className={detailStyles.recordCard} key={entry.id}>
               <button
                 aria-label={`${label} 수정`}
-                className="recordCardEditTarget"
+                className={detailStyles.recordCardEditTarget}
                 onClick={() => onEdit(entry)}
                 type="button"
               />
@@ -131,7 +133,7 @@ export function LibraryRecordsSection({
       </DragScrollRail>
       {error && <Notice state="error">{error}</Notice>}
       {!records.length && (
-        <div className="emptyRecordsNotice">
+        <div className={detailStyles.emptyRecordsNotice}>
           <Notice>아직 기록이 없습니다</Notice>
         </div>
       )}

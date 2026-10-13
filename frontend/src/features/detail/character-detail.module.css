@@ -1,4 +1,4 @@
-.characterRail {
+.rail {
   display: flex;
   gap: var(--space-2);
   max-width: 100%;
@@ -6,7 +6,7 @@
   scroll-snap-type: none;
 }
 
-.characterItem {
+.item {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
   flex: 0 0 240px;
@@ -27,23 +27,23 @@
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.characterItem:hover {
+.item:hover {
   background: var(--control-focus);
 }
 
-div.characterItem {
+div.item {
   cursor: default;
 }
 
-div.characterItem:hover {
+div.item:hover {
   background: var(--panel);
 }
 
-.characterItem:focus-visible {
+.item:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.characterImage {
+.image {
   display: block;
   width: 60px;
   height: 86px;
@@ -52,7 +52,7 @@ div.characterItem:hover {
   background: var(--media-placeholder);
 }
 
-.characterImage img {
+.image img {
   display: block;
   width: 100%;
   height: 100%;
@@ -60,8 +60,8 @@ div.characterItem:hover {
   object-position: center top;
 }
 
-.characterItem .characterImage > span,
-.characterDetailDialog .characterImage > span {
+.item .image > span,
+.detailDialog .image > span {
   display: grid;
   width: 100%;
   height: 100%;
@@ -71,32 +71,32 @@ div.characterItem:hover {
   font-weight: 650;
 }
 
-.characterItem > div {
+.item > div {
   display: grid;
   gap: var(--space-half);
   min-width: 0;
 }
 
-.characterItem strong,
-.characterItem span,
-.characterItem em {
+.item strong,
+.item span,
+.item em {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.characterItem strong {
+.item strong {
   font-size: var(--font-size-body);
   font-weight: 600;
 }
 
-.characterItem span {
+.item span {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-weight: 500;
 }
 
-.characterItem em {
+.item em {
   margin-top: var(--space-half);
   color: var(--muted);
   font-size: var(--font-size-label);
@@ -104,13 +104,13 @@ div.characterItem:hover {
   font-weight: 500;
 }
 
-.dialogPanel.characterDetailDialog {
+:global(.dialogPanel).detailDialog {
   width: min(760px, 100%);
 }
 
 /* Section headings size their buttons as icon buttons; this one has a label, like the activity button.
    As a link to AniList it misses the heading's button rule, so its corners are set here too. */
-[data-drag-rail-heading] .creditListButton {
+[data-drag-rail-heading] .listButton {
   width: auto;
   padding: 0 var(--space-2);
   border-radius: var(--radius-control);
@@ -120,7 +120,7 @@ div.characterItem:hover {
 }
 
 /* The rail's last card opens the whole list. */
-.characterMoreItem {
+.moreItem {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   flex-basis: 140px;
@@ -130,24 +130,24 @@ div.characterItem:hover {
   text-align: center;
 }
 
-.characterMoreItem span {
+.moreItem span {
   color: var(--muted);
   font-size: var(--font-size-label);
 }
 
-.characterMoreItem strong {
+.moreItem strong {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-.characterMoreItem svg {
+.moreItem svg {
   width: 12px;
   color: var(--icon-muted);
 }
 
 /* The whole list: a search field over cards that scroll inside a fixed height, like the list picker. */
-.dialogPanel.creditListDialog {
+:global(.dialogPanel).listDialog {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -156,12 +156,12 @@ div.characterItem:hover {
   overflow: hidden;
 }
 
-.creditListDialog > .dialogHeader {
+.listDialog > :global(.dialogHeader) {
   flex-shrink: 0;
   margin: 0;
 }
 
-.creditListBody {
+.listBody {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -169,19 +169,19 @@ div.characterItem:hover {
   min-height: 0;
 }
 
-.creditListBody[hidden] {
+.listBody[hidden] {
   display: none;
 }
 
-.creditListBody > :not(.creditListFrame) {
+.listBody > :not(.listFrame) {
   flex-shrink: 0;
 }
 
-.creditListFrame {
+.listFrame {
   flex: 1;
 }
 
-.creditListScroll {
+.listScroll {
   display: grid;
   align-content: start;
   gap: var(--space-2);
@@ -189,105 +189,105 @@ div.characterItem:hover {
   scrollbar-gutter: stable;
 }
 
-.creditGrid {
+.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-2);
 }
 
-.creditGrid > [role="listitem"] {
+.grid > [role="listitem"] {
   display: grid;
   min-width: 0;
 }
 
-.creditGrid .characterItem {
+.grid .item {
   flex: none;
 }
 
 /* The rail's cards sit on a grey band; on the dialog's panel they take the subtle surface, like the
    detail's voice actors and appearances. */
-.creditGrid .characterItem:hover {
+.grid .item:hover {
   background: var(--control-focus);
 }
 
-.creditGrid .characterItem,
-.creditGrid div.characterItem:hover {
+.grid .item,
+.grid div.item:hover {
   background: var(--surface-subtle);
 }
 
-.creditGrid .characterItemSkeleton .skeletonBlock {
+.grid .itemSkeleton :global(.skeletonBlock) {
   background-color: var(--panel-soft);
 }
 
-.creditListError {
+.listError {
   display: grid;
   gap: var(--space-2);
   justify-items: start;
 }
 
-.creditListEnd {
+.listEnd {
   height: 1px;
 }
 
-.characterItemSkeleton {
+.itemSkeleton {
   cursor: default;
 }
 
-.characterItemSkeleton .characterImage {
+.itemSkeleton .image {
   border-radius: var(--radius-control);
 }
 
-.characterItemSkeleton div {
+.itemSkeleton div {
   display: grid;
   gap: var(--space-1);
 }
 
-.characterItemSkeleton div .skeletonBlock {
+.itemSkeleton div :global(.skeletonBlock) {
   width: 80%;
   height: 14px;
 }
 
-.characterItemSkeleton div .skeletonBlock.isShort {
+.itemSkeleton div :global(.skeletonBlock):global(.isShort) {
   width: 50%;
 }
 
-.characterItemSkeleton:hover {
+.itemSkeleton:hover {
   background: var(--panel);
 }
 
-.characterDetailContent {
+.detailContent {
   display: grid;
   gap: var(--space-3);
 }
 
-.characterDetailLead {
+.detailLead {
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr);
   align-items: start;
   gap: var(--space-3);
 }
 
-.characterImage.characterDetailPortrait,
-.characterDetailSkeleton .characterDetailPortrait {
+.image.detailPortrait,
+.detailSkeleton .detailPortrait {
   width: 132px;
   height: 188px;
   border-radius: var(--radius);
 }
 
-.characterDetailIdentity {
+.detailIdentity {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
 }
 
-.characterDetailIdentity > p {
+.detailIdentity > p {
   margin: 0;
   color: var(--text);
   font-size: var(--font-size-copy);
   font-weight: 550;
 }
 
-.characterDetailAliases {
+.detailAliases {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -295,7 +295,7 @@ div.characterItem:hover {
   line-height: 1.5;
 }
 
-.characterDetailFacts {
+.detailFacts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px var(--space-2);
@@ -305,24 +305,24 @@ div.characterItem:hover {
   background: var(--surface-subtle);
 }
 
-.characterDetailSection {
+.detailSection {
   display: grid;
   gap: 12px;
 }
 
-.characterDetailSection h3 {
+.detailSection h3 {
   margin: 0;
   font-size: var(--font-size-card-title);
   font-weight: 650;
 }
 
-.characterVoiceActorList {
+.voiceActorList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
-.characterVoiceActor {
+.voiceActor {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
@@ -334,19 +334,19 @@ div.characterItem:hover {
   background: var(--surface-subtle);
 }
 
-.characterVoiceActor .characterImage {
+.voiceActor .image {
   width: 44px;
   height: 62px;
 }
 
-.characterVoiceActorCopy {
+.voiceActorCopy {
   display: grid;
   gap: var(--space-half);
   min-width: 0;
   font-size: var(--font-size-body);
 }
 
-.characterVoiceActorCopy a {
+.voiceActorCopy a {
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -356,21 +356,21 @@ div.characterItem:hover {
   text-decoration: none;
 }
 
-.characterVoiceActorCopy a:hover {
+.voiceActorCopy a:hover {
   text-decoration: underline;
 }
 
-.characterVoiceActorCopy svg {
+.voiceActorCopy svg {
   width: 12px;
   color: var(--icon-muted);
 }
 
-.characterVoiceActorCopy :is(span, small) {
+.voiceActorCopy :is(span, small) {
   color: var(--muted);
   font-size: var(--font-size-label);
 }
 
-.characterDetailDescription {
+.detailDescription {
   margin: 0;
   color: var(--text);
   font-size: var(--font-size-body);
@@ -379,7 +379,7 @@ div.characterItem:hover {
   white-space: pre-line;
 }
 
-.characterDetailSpoiler {
+.detailSpoiler {
   display: block;
   width: 100%;
   margin: var(--space-1) 0 0;
@@ -395,16 +395,16 @@ div.characterItem:hover {
   cursor: pointer;
 }
 
-.characterDetailSpoiler.isRevealed {
+.detailSpoiler.isRevealed {
   background: transparent;
   color: var(--text);
 }
 
-.characterDetailSpoiler:not(.isRevealed) {
+.detailSpoiler:not(.isRevealed) {
   padding-left: var(--space-1);
 }
 
-.characterDetailAliasSpoiler {
+.detailAliasSpoiler {
   padding-block: 1px;
   border-radius: 4px;
   color: inherit;
@@ -415,18 +415,18 @@ div.characterItem:hover {
     color var(--motion-hover) var(--ease-ui);
 }
 
-.characterDetailAliasSpoiler:not(.isRevealed) {
+.detailAliasSpoiler:not(.isRevealed) {
   background: var(--control);
   color: transparent;
 }
 
-.characterAppearanceList {
+.appearanceList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
-.characterAppearanceList > :is(a, button) {
+.appearanceList > :is(a, button) {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
@@ -445,15 +445,15 @@ div.characterItem:hover {
   transition: background var(--motion-hover) var(--ease-ui);
 }
 
-.characterAppearanceList > :is(a, button):hover {
+.appearanceList > :is(a, button):hover {
   background: var(--control-focus);
 }
 
-.characterAppearanceList > :is(a, button):focus-visible {
+.appearanceList > :is(a, button):focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.characterAppearanceImage {
+.appearanceImage {
   display: grid;
   width: 44px;
   height: 62px;
@@ -466,43 +466,43 @@ div.characterItem:hover {
   font-weight: 650;
 }
 
-.characterAppearanceImage img {
+.appearanceImage img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.characterAppearanceList > :is(a, button) > span:nth-child(2) {
+.appearanceList > :is(a, button) > span:nth-child(2) {
   display: grid;
   gap: var(--space-half);
   min-width: 0;
 }
 
-.characterAppearanceList strong,
-.characterAppearanceList em {
+.appearanceList strong,
+.appearanceList em {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.characterAppearanceList strong {
+.appearanceList strong {
   font-size: var(--font-size-body);
   font-weight: 600;
 }
 
-.characterAppearanceList em {
+.appearanceList em {
   color: var(--muted);
   font-size: var(--font-size-label);
   font-style: normal;
 }
 
-.characterAppearanceList svg,
-.characterDetailSourceLink svg {
+.appearanceList svg,
+.detailSourceLink svg {
   width: 12px;
   color: var(--icon-muted);
 }
 
-.characterDetailSourceLink {
+.detailSourceLink {
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -514,69 +514,69 @@ div.characterItem:hover {
   transition: color var(--motion-hover) var(--ease-ui);
 }
 
-.characterDetailSourceLink:hover {
+.detailSourceLink:hover {
   color: var(--text);
 }
 
-.characterDetailSourceLink {
+.detailSourceLink {
   justify-self: end;
 }
 
-.characterDetailError {
+.detailError {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
 }
 
-.characterDetailSkeletonCopy {
+.detailSkeletonCopy {
   display: grid;
   gap: 12px;
 }
 
-.characterDetailSkeletonCopy .skeletonBlock {
+.detailSkeletonCopy :global(.skeletonBlock) {
   width: min(320px, 100%);
   height: 18px;
 }
 
-.characterDetailSkeletonCopy .skeletonBlock.isShort {
+.detailSkeletonCopy :global(.skeletonBlock):global(.isShort) {
   width: min(180px, 72%);
 }
 
-.characterDetailSkeletonParagraph {
+.detailSkeletonParagraph {
   width: 100%;
   height: 120px;
   border-radius: var(--radius-control);
 }
 
 @media (max-width: 520px) {
-  .characterDetailLead {
+  .detailLead {
     grid-template-columns: 92px minmax(0, 1fr);
     gap: var(--space-2);
   }
 
-  .characterImage.characterDetailPortrait,
-  .characterDetailSkeleton .characterDetailPortrait {
+  .image.detailPortrait,
+  .detailSkeleton .detailPortrait {
     width: 92px;
     height: 132px;
   }
 
-  .characterDetailFacts,
-  .characterAppearanceList,
-  .characterVoiceActorList {
+  .detailFacts,
+  .appearanceList,
+  .voiceActorList {
     grid-template-columns: 1fr;
   }
 }
 
-.characterDetailFactWide { grid-column: 1 / -1; }
-.characterDetailFactWide dd span { display: block; }
+.detailFactWide { grid-column: 1 / -1; }
+.detailFactWide dd span { display: block; }
 
 @media (max-width: 720px) {
-  .dialogPanel.creditListDialog {
+  :global(.dialogPanel).listDialog {
     height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     padding: 22px;
   }
 
-  .creditGrid {
+  .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

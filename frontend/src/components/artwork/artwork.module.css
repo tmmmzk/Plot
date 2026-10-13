@@ -1,61 +1,31 @@
-/* Media artwork editing dialog. */
+/* Shared artwork options, cropping and focus adjustment. */
 
-.heroActions > .artworkEditButton {
-  height: var(--button-height-large);
-  min-height: var(--button-height-large);
-  border-radius: var(--button-radius-large);
-  white-space: nowrap;
-}
-
-.artworkEditButton {
-  display: grid;
-  flex: 0 0 var(--button-height-large);
-  width: var(--button-height-large);
-  height: var(--button-height-large);
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-circle);
-  background: rgb(var(--panel-rgb) / 0.86);
-  color: var(--text);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.artworkEditorGrid {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.72fr) minmax(320px, 1.28fr);
-  gap: 28px;
-  align-items: start;
-}
-
-.artworkEditorItem {
+.editorItem {
   display: grid;
   gap: 12px;
   min-width: 0;
 }
 
-.artworkEditorHeading {
+.editorHeading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
 
-.artworkEditorHeading h3 {
+.editorHeading h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 650;
 }
 
-.artworkEditorHeading span {
+.editorHeading span {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.artworkEditorPreview {
+.editorPreview {
   display: grid;
   width: 100%;
   overflow: hidden;
@@ -67,23 +37,23 @@
   font-weight: 600;
 }
 
-.artworkEditorItem.is-poster .artworkEditorPreview {
+.editorItem.is-poster .editorPreview {
   max-width: 224px;
   aspect-ratio: 2 / 3;
 }
 
-.artworkEditorItem.is-backdrop .artworkEditorPreview {
+.editorItem.is-backdrop .editorPreview {
   aspect-ratio: 5 / 2;
 }
 
-.artworkEditorPreview img {
+.editorPreview img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.artworkCropViewport {
+.cropViewport {
   position: relative;
   display: grid;
   margin: 0 auto;
@@ -94,59 +64,49 @@
   isolation: isolate;
 }
 
-.artworkCropViewport.is-poster {
+.cropViewport.is-poster {
   width: min(360px, 100%, 42dvh);
   aspect-ratio: 7 / 10;
 }
 
-.artworkCropViewport.is-backdrop {
+.cropViewport.is-backdrop {
   width: min(620px, 100%, 83dvh);
   aspect-ratio: 5 / 3;
 }
 
-.artworkCropViewport.is-homeBackground,
-.artworkCropViewport.is-listCover {
+.cropViewport.is-homeBackground,
+.cropViewport.is-listCover {
   width: min(620px, 100%, 88dvh);
   aspect-ratio: 16 / 9;
 }
 
-.artworkCropSurface {
-  cursor: grab;
-}
-
-.artworkCropViewport.isDragging .artworkCropSurface {
+.cropViewport.isDragging .cropSurface {
   cursor: grabbing;
 }
 
-.artworkCropViewport.isBusy .artworkCropSurface {
+.cropViewport.isBusy .cropSurface {
   cursor: wait;
   pointer-events: none;
 }
 
-.artworkCropSurface:focus-visible {
+.cropSurface:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.artworkCropViewport > .loadingSpinner {
+.cropViewport > :global(.loadingSpinner) {
   z-index: 3;
   color: var(--text-inverse);
 }
 
-.artworkCropImage {
-  max-width: none;
+.cropImage {
   user-select: none;
 }
 
-.artworkCropGuide {
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  color: rgba(0, 0, 0, 0.38);
-}
-
-.artworkFocusStage {
+.focusStage {
   display: grid;
 }
 
-.artworkFocusSelector {
+.focusSelector {
   position: relative;
   display: block;
   width: min(620px, 100%);
@@ -160,12 +120,12 @@
   touch-action: none;
 }
 
-.artworkFocusSelector:disabled {
+.focusSelector:disabled {
   cursor: wait;
 }
 
-.artworkFocusSelector > img,
-.artworkFocusPreview img {
+.focusSelector > img,
+.focusPreview img {
   display: block;
   width: 100%;
   height: 100%;
@@ -174,14 +134,14 @@
   pointer-events: none;
 }
 
-.artworkFocusSelector > .loadingSpinner {
+.focusSelector > :global(.loadingSpinner) {
   position: absolute;
   inset: 0;
   z-index: 2;
   color: var(--text-inverse);
 }
 
-.artworkFocusMarker {
+.focusMarker {
   position: absolute;
   z-index: 3;
   width: 34px;
@@ -194,8 +154,8 @@
   pointer-events: none;
 }
 
-.artworkFocusMarker::before,
-.artworkFocusMarker::after {
+.focusMarker::before,
+.focusMarker::after {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -204,17 +164,17 @@
   transform: translate(-50%, -50%);
 }
 
-.artworkFocusMarker::before {
+.focusMarker::before {
   width: 12px;
   height: 2px;
 }
 
-.artworkFocusMarker::after {
+.focusMarker::after {
   width: 2px;
   height: 12px;
 }
 
-.artworkFocusPreviews {
+.focusPreviews {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: 14px;
@@ -222,20 +182,20 @@
   margin: 16px auto 0;
 }
 
-.artworkFocusPreviews.is-listCover {
+.focusPreviews.is-listCover {
   grid-template-columns: 1fr;
 }
 
-.artworkFocusPreview.is-listCover {
+.focusPreview.is-listCover {
   aspect-ratio: 2 / 1;
 }
 
-.artworkFocusPreviews figure {
+.focusPreviews figure {
   min-width: 0;
   margin: 0;
 }
 
-.artworkFocusPreviews figcaption {
+.focusPreviews figcaption {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -245,39 +205,39 @@
   font-weight: 600;
 }
 
-.artworkFocusPreviews figcaption small {
+.focusPreviews figcaption small {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.artworkFocusPreview {
+.focusPreview {
   width: 100%;
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--media-placeholder);
 }
 
-.artworkFocusPreview.is-pc {
+.focusPreview.is-pc {
   aspect-ratio: 4 / 1;
 }
 
-.artworkFocusPreview.is-mobile {
+.focusPreview.is-mobile {
   aspect-ratio: 11 / 5;
 }
 
-.artworkFocusActions {
+.focusActions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
 }
 
-.artworkFocusActions > :first-child {
+.focusActions > :first-child {
   margin-right: auto;
 }
 
-.artworkCommitActions {
+.commitActions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -285,7 +245,7 @@
   margin-left: auto;
 }
 
-.artworkCropZoom {
+.cropZoom {
   display: grid;
   grid-template-columns: auto 36px minmax(0, 1fr) 36px 48px;
   align-items: center;
@@ -296,7 +256,7 @@
   font-weight: 600;
 }
 
-.artworkCropZoom .iconButton {
+.cropZoom :global(.iconButton) {
   width: 36px;
   height: 36px;
   border-radius: 11px;
@@ -304,7 +264,7 @@
   color: var(--text);
 }
 
-.artworkCropZoom input {
+.cropZoom input {
   appearance: none;
   width: 100%;
   height: 24px;
@@ -314,13 +274,13 @@
   cursor: pointer;
 }
 
-.artworkCropZoom input::-webkit-slider-runnable-track {
+.cropZoom input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--radius-pill);
   background: var(--track);
 }
 
-.artworkCropZoom input::-webkit-slider-thumb {
+.cropZoom input::-webkit-slider-thumb {
   appearance: none;
   width: 18px;
   height: 18px;
@@ -331,14 +291,14 @@
   box-shadow: 0 0 0 3px var(--panel);
 }
 
-.artworkCropZoom input::-moz-range-track {
+.cropZoom input::-moz-range-track {
   height: 4px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--track);
 }
 
-.artworkCropZoom input::-moz-range-thumb {
+.cropZoom input::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border: 0;
@@ -347,61 +307,56 @@
   box-shadow: 0 0 0 3px var(--panel);
 }
 
-.artworkCropZoom input:focus-visible::-webkit-slider-thumb {
+.cropZoom input:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
 }
 
-.artworkCropZoom input:focus-visible::-moz-range-thumb {
+.cropZoom input:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--focus-ring);
 }
 
-.artworkCropZoom output {
+.cropZoom output {
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.artworkCropActions {
+.cropActions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
 }
 
-.artworkCropActions > :first-child {
+.cropActions > :first-child {
   margin-right: auto;
 }
 
 @media (max-width: 720px) {
 
-  .artworkEditorGrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .artworkEditorItem.is-poster .artworkEditorPreview {
+  .editorItem.is-poster .editorPreview {
     max-width: 180px;
   }
 }
 
 @media (max-width: 520px) {
-  .artworkFocusPreviews {
+  .focusPreviews {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .artworkFocusActions {
+  .focusActions {
     flex-wrap: wrap;
   }
 
-  .artworkCropZoom {
+  .cropZoom {
     grid-template-columns: 36px minmax(0, 1fr) 36px 44px;
   }
 
-  .artworkCropZoom > span:first-child {
+  .cropZoom > span:first-child {
     display: none;
   }
 
-  .artworkCropActions {
+  .cropActions {
     flex-wrap: wrap;
   }
 }

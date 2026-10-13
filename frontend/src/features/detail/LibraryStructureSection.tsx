@@ -17,6 +17,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
+import structureStyles from "./detail-structure.module.css";
 
 export function LibraryStructureSection({
   error,
@@ -81,7 +82,7 @@ export function LibraryStructureSection({
     return <StructureSkeleton mediaType={item.media_type} rows={4} seasonDetail={seasonDetail} />;
   if (error && !structure)
     return (
-      <section className="detailStructureSection">
+      <section className={structureStyles.section}>
         <Notice state="error">{error}</Notice>
       </section>
     );
@@ -89,7 +90,7 @@ export function LibraryStructureSection({
 
   if (item.media_type === "tv" && structure.groups.length > 0 && !seasonDetail) {
     return (
-      <section className="detailStructureSection structure-seasons">
+      <section className={[structureStyles.section, "structure-seasons"].filter(Boolean).join(" ")}>
         <SeasonRail
           groups={structure.groups}
           posterUrl={item.images.poster.url}
@@ -118,13 +119,13 @@ export function LibraryStructureSection({
   const visibleItems = structure.items.slice(0, visibleCount);
   return (
     <>
-      <section className={`detailStructureSection structure-${structure.kind}`}>
+      <section className={[structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`].filter(Boolean).join(" ")}>
         {(!!structure.groups.length || !!structure.items.length) && (
-          <div className="structureBlock">
-            <div data-structure-heading="" className="structureHeading">
+          <div className={structureStyles.block}>
+            <div data-structure-heading="" className={structureStyles.heading}>
               <h2>
                 {itemLabel}
-                {fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}
+                {fetching && <LoadingSpinner className={structureStyles.loadingIcon} label="작품 구성 갱신 중" />}
               </h2>
             </div>
             {canTrackEpisodes && episodeWatchesQuery.error && (
@@ -134,7 +135,7 @@ export function LibraryStructureSection({
               </Notice>
             )}
             {!!visibleItems.length && (
-              <div className="structureItemList">
+              <div className={structureStyles.itemList}>
                 {visibleItems.map((structureItem) => {
                   const watches =
                     structureItem.number === null
@@ -151,7 +152,7 @@ export function LibraryStructureSection({
                         structureItem.number > 0 && (
                           <>
                             <IconButton
-                              className={`structureIconButton${watches.length ? " isTracked" : ""}`}
+                              className={[structureStyles.iconButton, watches.length ? structureStyles.isTracked : ""].filter(Boolean).join(" ")}
                               disabled={
                                 episodeWatchesQuery.isPending ||
                                 episodeWatchesQuery.isError ||
@@ -174,7 +175,7 @@ export function LibraryStructureSection({
                             </IconButton>
                             {!watches.length && (
                               <IconButton
-                                className="structureIconButton"
+                                className={structureStyles.iconButton}
                                 disabled={
                                   episodeWatchesQuery.isPending ||
                                   episodeWatchesQuery.isError ||
@@ -196,7 +197,7 @@ export function LibraryStructureSection({
                     >
                       {lastWatch && (
                         <button
-                          className="episodeWatchSummary"
+                          className={structureStyles.episodeWatchSummary}
                           onClick={() => setSelectedEpisode(structureItem)}
                           type="button"
                         >
@@ -211,9 +212,9 @@ export function LibraryStructureSection({
                 })}
               </div>
             )}
-            {!visibleItems.length && <p className="structureEmpty">아직 공개된 항목이 없습니다</p>}
+            {!visibleItems.length && <p className={structureStyles.empty}>아직 공개된 항목이 없습니다</p>}
             {visibleCount < structure.items.length && (
-              <ActionButton className="structureMoreButton" onClick={() => setVisibleCount((count) => count + 24)}>
+              <ActionButton className={structureStyles.moreButton} onClick={() => setVisibleCount((count) => count + 24)}>
                 더 보기
               </ActionButton>
             )}

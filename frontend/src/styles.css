@@ -6,15 +6,9 @@
 @import "./components/layout/mobile-chrome.css";
 @import "./features/home/home.css";
 @import "./features/discover/discover.css";
-@import "./features/detail/detail-hero.css";
 @import "./components/artwork/artwork-actions.css";
 @import "./components/dialog/dialog-actions.css";
-@import "./components/artwork/detail-artwork.css";
 @import "./components/ui/detail-section.css";
-@import "./features/detail/detail.css";
-@import "./features/detail/detail-structure.css";
-@import "./features/detail/detail-gallery.css";
-@import "./features/detail/character-detail.css";
 @import "./components/scroll/drag-rail.css";
 @import "./features/library/library.css";
 @import "./components/dialog/dialogs.css";

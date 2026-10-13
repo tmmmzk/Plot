@@ -13,6 +13,7 @@ import type { CreditCollection, ItemSummary, SearchResult } from "../../types/me
 import type { UserPreferences } from "../../types/preferences";
 import { characterSectionLabels, creditPageCards, type CreditCard } from "./characterPresentation";
 import { CreditCardItem, CreditCardSkeleton, CreditDetailBody, useCreditDetail } from "./CreditDetail";
+import characterStyles from "./character-detail.module.css";
 
 /** Where a work's whole list is read from: the stored credits of a library work, or a catalog work's details. */
 export type CreditListSource =
@@ -39,11 +40,11 @@ export function CreditDialog({ onClose, onOpenRelated, opening, preferences, sou
   const title = card ? detailQuery.data?.name || card.entity.name : labels.heading;
   const detail = card && <CreditDetailBody card={card} detailQuery={detailQuery} onOpenRelated={onOpenRelated} preferences={preferences} />;
   if (!opening.list) {
-    return <DialogFrame className="characterDetailDialog" onClose={onClose} title={title}>{detail}</DialogFrame>;
+    return <DialogFrame className={characterStyles.detailDialog} onClose={onClose} title={title}>{detail}</DialogFrame>;
   }
   // The list keeps a fixed height so searching and reading on do not resize it; a detail is drawn as when
   // a rail card opens it.
-  return <DialogFrame className={card ? "characterDetailDialog" : "creditListDialog"} onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
+  return <DialogFrame className={card ? characterStyles.detailDialog : characterStyles.listDialog} onBack={card ? () => setCard(null) : undefined} onClose={onClose} stage={card ? "detail" : "list"} title={title}>
     <CreditList
       collection={collectionOf(opening.kind)}
       hidden={!!card}
@@ -141,7 +142,7 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
 
   const labels = characterSectionLabels(kind);
   const firstLoad = list.isPending || listChanged;
-  return <div className="creditListBody" hidden={hidden}>
+  return <div className={characterStyles.listBody} hidden={hidden}>
     <input
       aria-label={`${labels.itemLabel} 이름 검색`}
       className="formControl"
@@ -150,10 +151,10 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
       type="search"
       value={input}
     />
-    <FadeScroll className="creditListScroll" contentKey={cards.length} frameClassName="creditListFrame" scrollRef={scrollRef}>
+    <FadeScroll className={characterStyles.listScroll} contentKey={cards.length} frameClassName={characterStyles.listFrame} scrollRef={scrollRef}>
       {list.error && !listChanged && !pages.length
-        ? <div className="creditListError"><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>다시 시도</ActionButton></div>
-        : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className="creditGrid" role="list">
+        ? <div className={characterStyles.listError}><Notice state="error">{list.error.message}</Notice><ActionButton size="compact" onClick={() => void refetch()}>다시 시도</ActionButton></div>
+        : <div aria-busy={firstLoad || searching || isFetchingNextPage || undefined} aria-label={labels.itemLabel} className={characterStyles.grid} role="list">
           {firstLoad
             ? Array.from({ length: 8 }, (_, index) => <CreditCardSkeleton key={index} />)
             : cards.map((card, index) => <div key={index} role="listitem">
@@ -166,8 +167,8 @@ function CreditList({ collection, hidden, kind, onSelect, preferences, source }:
           {!firstLoad && isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <CreditCardSkeleton key={`more-${index}`} />)}
         </div>}
       {!firstLoad && !searching && !list.error && !cards.length && !hasNextPage && <Notice>{query ? "찾는 이름이 없습니다." : `${labels.itemLabel} 정보가 없습니다.`}</Notice>}
-      {isFetchNextPageError && !listChanged && <div className="creditListError"><Notice state="error">{list.error?.message || "목록을 더 불러오지 못했습니다"}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>다시 불러오기</ActionButton></div>}
-      <div aria-hidden="true" className="creditListEnd" ref={sentinelRef} />
+      {isFetchNextPageError && !listChanged && <div className={characterStyles.listError}><Notice state="error">{list.error?.message || "목록을 더 불러오지 못했습니다"}</Notice><ActionButton size="compact" onClick={() => void fetchNextPage()}>다시 불러오기</ActionButton></div>}
+      <div aria-hidden="true" className={characterStyles.listEnd} ref={sentinelRef} />
     </FadeScroll>
   </div>;
 }
