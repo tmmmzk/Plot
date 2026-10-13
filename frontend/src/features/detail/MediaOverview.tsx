@@ -12,6 +12,10 @@ import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
+import heroStyles from "./detail-hero.module.css";
+import detailStyles from "./detail.module.css";
+import structureStyles from "./detail-structure.module.css";
+import galleryStyles from "./detail-gallery.module.css";
 
 type GenreStyle = CSSProperties & { "--genre-point-color": string };
 
@@ -51,39 +55,39 @@ export function MediaHero({
   const visibleGenres = genres.slice(0, 5);
   const hiddenGenreCount = genres.length - visibleGenres.length;
   return (
-    <header className={`detailHero${hasBackdrop ? " hasBackdrop" : " noBackdrop"}`}>
+    <header className={[heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop].filter(Boolean).join(" ")}>
       {hasBackdrop && (
-        <div className="heroMedia" aria-hidden="true">
+        <div className={heroStyles.media} aria-hidden="true">
           <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} />
         </div>
       )}
-      <div className="heroContent">
+      <div className={heroStyles.content}>
         {posterUrl ? (
           <button
             aria-label={`${title} 이미지 크게 보기`}
-            className="heroPoster mediaGalleryTrigger"
+            data-hero-poster="" className={[heroStyles.poster, galleryStyles.trigger].filter(Boolean).join(" ")}
             onClick={() => setGalleryOpen(true)}
             type="button"
           >
             <img alt={`${title} 포스터`} src={posterUrl} />
-            <span className="mediaGalleryTriggerHint"><FontAwesomeIcon icon={faMagnifyingGlass} />크게 보기</span>
+            <span className={galleryStyles.triggerHint}><FontAwesomeIcon icon={faMagnifyingGlass} />크게 보기</span>
           </button>
-        ) : <div className="heroPoster"><span>이미지 없음</span></div>}
-        <div className="heroCopy">
-          <div className="heroHeading">
+        ) : <div data-hero-poster="" className={heroStyles.poster}><span>이미지 없음</span></div>}
+        <div className={heroStyles.copy}>
+          <div className={heroStyles.heading}>
             <h1>{title}</h1>
-            {originalTitle && <p className="originalTitle">{originalTitle}</p>}
+            {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
           </div>
           {!!genres.length && (
-            <div className={`genreList${genreStyle ? " hasPointColor" : ""}`} style={genreStyle}>
-              {visibleGenres.map((genre) => <span className="genreBadge" key={genre}>{genre}</span>)}
+            <div className={[heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : ""].filter(Boolean).join(" ")} style={genreStyle}>
+              {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (
                 <Tooltip announce={false} content={genres.slice(5).join(", ")} toggleOnTouch>
                   {(triggerProps) => (
                     <button
                       {...triggerProps}
                       aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genres.slice(5).join(", ")}`}
-                      className="genreBadge genreOverflow"
+                      className={[heroStyles.genreBadge, heroStyles.genreOverflow].filter(Boolean).join(" ")}
                       type="button"
                     >+{hiddenGenreCount}</button>
                   )}
@@ -93,14 +97,14 @@ export function MediaHero({
           )}
           {description && (
             <>
-              <p className="synopsisPreview">{description}</p>
-              {description.length > 120 && <button className="readMoreButton" onClick={onReadMore} type="button">더보기</button>}
+              <p className={heroStyles.synopsisPreview}>{description}</p>
+              {description.length > 120 && <button className={heroStyles.readMoreButton} onClick={onReadMore} type="button">더보기</button>}
             </>
           )}
           {(scoreSummary || actions) && (
-            <div className="heroFooter">
+            <div className={heroStyles.footer}>
               {scoreSummary}
-              {actions && <div className="heroActions">{actions}</div>}
+              {actions && <div className={heroStyles.actions}>{actions}</div>}
             </div>
           )}
         </div>
@@ -154,9 +158,9 @@ function MediaGalleryDialog({
   if (!activeSlide) return null;
 
   return (
-    <DialogFrame backdropClassName="mediaGalleryBackdrop" className="mediaGalleryDialog" title={`${title} 이미지`} onClose={onClose}>
+    <DialogFrame backdropClassName={galleryStyles.backdrop} className={galleryStyles.dialog} title={`${title} 이미지`} onClose={onClose}>
       <div
-        className="mediaGalleryViewport"
+        className={galleryStyles.viewport}
         onTouchEnd={(event) => {
           if (touchStartXRef.current === null) return;
           const distance = event.changedTouches[0].clientX - touchStartXRef.current;
@@ -169,19 +173,19 @@ function MediaGalleryDialog({
         <img alt={activeSlide.alt} src={activeSlide.url} />
         {hasMultipleSlides && (
           <>
-            <IconButton className="mediaGalleryArrow isPrevious" label="이전 이미지" onClick={() => move(-1)}>
+            <IconButton className={[galleryStyles.arrow, galleryStyles.isPrevious].filter(Boolean).join(" ")} label="이전 이미지" onClick={() => move(-1)}>
               <FontAwesomeIcon icon={faChevronLeft} />
             </IconButton>
-            <IconButton className="mediaGalleryArrow isNext" label="다음 이미지" onClick={() => move(1)}>
+            <IconButton className={[galleryStyles.arrow, galleryStyles.isNext].filter(Boolean).join(" ")} label="다음 이미지" onClick={() => move(1)}>
               <FontAwesomeIcon icon={faChevronRight} />
             </IconButton>
           </>
         )}
       </div>
-      <div className="mediaGalleryMeta" aria-live="polite">
+      <div className={galleryStyles.meta} aria-live="polite">
         <strong>{activeSlide.label}</strong>
         {hasMultipleSlides && (
-          <div className="mediaGalleryPagination" aria-label="이미지 선택">
+          <div className={galleryStyles.pagination} aria-label="이미지 선택">
             {slides.map((slide, index) => (
               <button
                 aria-label={`${slide.label} 보기`}
@@ -220,16 +224,16 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
   if (!availableMetrics.length) return null;
 
   return (
-    <section className="timeToBeatSection detailSection">
-      <div className="detailSectionHeading">
+    <section className={[detailStyles.timeToBeatSection, "detailSection"].filter(Boolean).join(" ")}>
+      <div className={detailStyles.sectionHeading}>
         <h2>예상 플레이타임</h2>
-        <span className="timeToBeatSource">
+        <span className={detailStyles.timeToBeatSource}>
           IGDB{times.sample_count !== null ? ` · ${times.sample_count.toLocaleString("ko-KR")}개 기록` : ""}
         </span>
       </div>
-      <div className={`timeToBeatGrid metricCount${availableMetrics.length}`}>
+      <div className={[detailStyles.timeToBeatGrid, detailStyles[`metricCount${availableMetrics.length}`]].filter(Boolean).join(" ")}>
         {availableMetrics.map(([label, hours]) => (
-          <article className="timeToBeatCard" key={label}>
+          <article className={detailStyles.timeToBeatCard} key={label}>
             <span>{label}</span>
             <p><strong>{formatHourValue(hours)}</strong><small>시간</small></p>
           </article>
@@ -256,16 +260,16 @@ export function RelatedMediaRail({
   related: RelatedMedia[];
 }) {
   return (
-    <div className="structureBlock">
-      <DragScrollRail className="relatedMediaRail" heading={<h2>추천 및 연관 작품</h2>} headingClassName="structureHeading" itemCount={related.length} label="추천 및 연관 작품">
+    <div className={structureStyles.block}>
+      <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
         {related.map((item) => preferences.related_link_behavior === "external" ? (
-          <a className="relatedMediaCard" href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
+          <a data-related-media-card="" className={detailStyles.relatedMediaCard} href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
             <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </a>
         ) : (
-          <button className="relatedMediaCard" key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
+          <button data-related-media-card="" className={detailStyles.relatedMediaCard} key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
             <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
@@ -289,22 +293,22 @@ export function HeroScoreSummary({
   const communityScore = rating ? normalizeCommunityScore(rating.value, rating.scale) : null;
   const source = getProviderName(item.source.provider);
   return (
-    <div aria-label="점수 및 기록" className="heroScores">
+    <div aria-label="점수 및 기록" className={heroStyles.scores}>
       {communityScore !== null && (
-        <span className="heroScoreCard">
+        <span className={heroStyles.scoreCard}>
           <em>{source} 평점</em>
-          <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
+          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{communityScore.toFixed(1)}</strong><small>/ 10</small></span>
         </span>
       )}
       {onPersonalScoreClick ? (
-        <button className="heroScoreCard personal" onClick={onPersonalScoreClick} type="button">
+        <button className={[heroStyles.scoreCard, heroStyles.personal].filter(Boolean).join(" ")} onClick={onPersonalScoreClick} type="button">
           <em>내 평점</em>
-          <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
+          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
         </button>
       ) : (
-        <span className="heroScoreCard personal">
+        <span className={[heroStyles.scoreCard, heroStyles.personal].filter(Boolean).join(" ")}>
           <em>내 평점</em>
-          <span className="heroScoreValue"><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
+          <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
         </span>
       )}
     </div>

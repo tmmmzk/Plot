@@ -237,12 +237,12 @@ img {
 /* A poster's ring follows the artwork, inside it, so a rail never cuts it; a light line keeps it apart
    from dark artwork. */
 .posterCard:focus-visible,
-.relatedMediaCard:focus-visible {
+[data-related-media-card]:focus-visible {
   outline: 0;
 }
 
 .posterCard:focus-visible .posterArtwork::after,
-.relatedMediaCard:focus-visible > span::after {
+[data-related-media-card]:focus-visible > span::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;

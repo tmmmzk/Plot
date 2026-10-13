@@ -1,16 +1,16 @@
 /* Detail content, facts and tracking records. */
 
-.detailScreen {
+.screen {
   --detail-content-max: 1480px;
   --detail-page-gutter: var(--space-5);
   --detail-card-min-height: 112px;
   --detail-icon-size: 12px;
   min-height: 100dvh;
   padding: 0 0 var(--space-10);
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.detailStateNotice {
+.stateNotice {
   display: grid;
   gap: var(--space-1);
   width: min(100%, var(--detail-content-max));
@@ -18,7 +18,7 @@
   padding: var(--space-2) var(--detail-page-gutter) 0;
 }
 
-.detailBody {
+.body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -29,7 +29,7 @@
   padding: var(--space-4) var(--detail-page-gutter) 0;
 }
 
-.detailBody.isGameDetail {
+.body.isGameDetail {
   padding-top: var(--space-4);
 }
 
@@ -38,7 +38,7 @@
   align-items: start;
 }
 
-.detailPrimary {
+.primary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -46,15 +46,15 @@
   align-items: start;
 }
 
-.detailPrimary.hasTimeToBeat {
+.primary.hasTimeToBeat {
   grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.4fr);
 }
 
-.detailPrimary.hasTimeToBeat > .charactersSection {
+.primary.hasTimeToBeat > .charactersSection {
   grid-column: 1 / -1;
 }
 
-.detailAside {
+.aside {
   min-width: 0;
   display: grid;
   gap: var(--space-2);
@@ -73,7 +73,7 @@
   grid-column: 1;
 }
 
-.catalogDetailBody.hasOverviewContent > .detailAside {
+.catalogDetailBody.hasOverviewContent > .aside {
   grid-column: 2;
 }
 
@@ -85,26 +85,19 @@
   min-width: 124px;
 }
 
-.detailSection {
-  display: grid;
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.detailSectionHeading {
+.sectionHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
-.detailScreen .detailSection h2 {
+.screen :global(.detailSection) h2 {
   font-size: var(--font-size-heading);
 }
 
-.detailSectionHeading button {
+/* Rail controls keep their own sizing, independent of stylesheet load order. */
+.sectionHeading button:where(:not([data-drag-rail-controls] button)) {
   display: inline-grid;
   width: 36px;
   height: 36px;
@@ -116,7 +109,7 @@
   color: var(--text);
 }
 
-.detailHeadingActions {
+.headingActions {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -178,7 +171,7 @@
   gap: var(--space-2);
 }
 
-.timeToBeatSection .detailSectionHeading {
+.timeToBeatSection .sectionHeading {
   min-height: 36px;
 }
 
@@ -249,7 +242,8 @@
   display: flex;
   gap: var(--space-2);
   max-width: 100%;
-  padding: 0 0 var(--space-1);
+  padding-block: 0 var(--space-1);
+  padding-inline-start: 0;
   scroll-snap-type: x proximity;
 }
 
@@ -446,132 +440,131 @@
 
 /* Loading placeholders mirror the rendered detail layout. */
 
-.detailSkeletonBackdrop {
+.skeletonBackdrop {
   width: 100%;
   height: 100%;
   border-radius: 0;
 }
 
-.detailSkeletonHeadingCopy {
+.skeletonHeadingCopy {
   width: min(760px, 100%);
 }
 
-.detailSkeletonTitle {
+.skeletonTitle {
   width: min(520px, 74%);
   height: calc(var(--font-size-display) * 1.08);
 }
 
-.detailSkeletonOriginalTitle {
+.skeletonOriginalTitle {
   width: min(320px, 48%);
   height: 12px;
   margin-top: 9px;
 }
 
-.detailSkeletonGenres .detailSkeletonGenre {
+.skeletonGenres .skeletonGenre {
   width: 68px;
   min-height: 23px;
   padding: 0;
   border-radius: var(--radius-pill);
 }
 
-.detailSkeletonGenres .detailSkeletonGenre:nth-child(2) {
+.skeletonGenres .skeletonGenre:nth-child(2) {
   width: 88px;
 }
 
-.detailSkeletonGenres .detailSkeletonGenre:nth-child(3) {
+.skeletonGenres .skeletonGenre:nth-child(3) {
   width: 58px;
 }
 
-.detailSkeletonSynopsis {
+.skeletonSynopsis {
   display: grid;
   align-content: space-around;
   width: min(760px, 100%);
   height: calc(var(--font-size-copy) * 1.48 * 3);
 }
 
-.detailSkeletonSynopsis .skeletonBlock {
+.skeletonSynopsis :global(.skeletonBlock) {
   width: 100%;
   height: 15px;
 }
 
-.detailSkeletonSynopsis .isShort {
+.skeletonSynopsis :global(.isShort) {
   width: 68%;
 }
 
-.detailSkeletonReadMore {
+.skeletonReadMore {
   width: 36px;
   height: calc(var(--font-size-label) * 1.5);
 }
 
-.detailSkeletonStatusAction {
+.skeletonStatusAction {
   width: 138px;
 }
 
-.detailSkeletonIconAction {
+.skeletonIconAction {
   flex: 0 0 var(--button-height-large);
   width: var(--button-height-large);
   height: var(--button-height-large);
   border-radius: var(--button-radius-large);
 }
 
-.detailSkeletonSectionTitle {
+.skeletonSectionTitle {
   width: 116px;
   height: 19px;
 }
 
-.detailSkeletonHistoryAction {
+.skeletonHistoryAction {
   width: 104px;
   height: 36px;
   border-radius: var(--radius-control);
 }
 
-.detailSkeletonSquareAction {
+.skeletonSquareAction {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-control);
 }
 
-.detailSkeletonRecordRail {
+.skeletonRecordRail {
   overflow: hidden;
 }
 
-.detailSkeletonRecordCard {
+.skeletonRecordCard {
   min-height: var(--detail-card-min-height);
 }
 
-.detailSkeletonRecordTitle {
+.skeletonRecordTitle {
   width: 58%;
   height: 16px;
 }
 
-.detailSkeletonRecordText {
+.skeletonRecordText {
   width: 86%;
   height: 14px;
 }
 
-.detailSkeletonRecordText.isShort {
+.skeletonRecordText:global(.isShort) {
   width: 62%;
 }
 
-.detailSkeletonFactList .skeletonBlock {
+.skeletonFactList :global(.skeletonBlock) {
   height: 20px;
 }
 
-.detailSkeletonFactList dt .skeletonBlock {
+.skeletonFactList dt :global(.skeletonBlock) {
   width: 54px;
 }
 
-.detailSkeletonFactList dd .skeletonBlock {
+.skeletonFactList dd :global(.skeletonBlock) {
   width: 78%;
 }
 
-.detailSkeletonFactList > div:nth-child(2n) dd .skeletonBlock {
+.skeletonFactList > div:nth-child(2n) dd :global(.skeletonBlock) {
   width: 52%;
 }
 
 .relatedMediaSkeletonRail {
-  overflow: hidden;
-  cursor: default;
+  overflow-y: hidden;
 }
 
 .relatedMediaSkeletonControl {
@@ -635,7 +628,7 @@
 }
 
 .relatedMediaCard img,
-.relatedMediaCard .posterPlaceholder {
+.relatedMediaCard :global(.posterPlaceholder) {
   display: grid;
   width: 100%;
   height: 100%;
@@ -666,7 +659,7 @@
 }
 
 @media (max-width: 1380px) {
-  .detailPrimary.hasTimeToBeat {
+  .primary.hasTimeToBeat {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -678,7 +671,7 @@
 }
 
 @media (max-width: 1180px) {
-  .detailScreen {
+  .screen {
     --detail-page-gutter: var(--space-4);
   }
 }
@@ -689,7 +682,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .catalogDetailBody.hasOverviewContent > .detailAside {
+  .catalogDetailBody.hasOverviewContent > .aside {
     grid-column: 1;
   }
 }
@@ -709,11 +702,7 @@
     gap: 14px;
   }
 
-  .detailSection h2 {
-    font-size: 18px;
-  }
-
-  .detailScreen {
+  .screen {
     --detail-page-gutter: var(--mobile-page-gutter);
     --font-size-copy: 15px;
     --font-size-display: 27px;
@@ -721,13 +710,13 @@
     padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
   }
 
-  .detailBody {
+  .body {
     gap: 24px;
     padding: 22px var(--mobile-page-gutter) 0;
   }
 
-  .detailPrimary,
-.detailAside {
+  .primary,
+.aside {
     gap: 16px;
   }
 
@@ -735,30 +724,30 @@
     padding: 22px 20px;
   }
 
-  .detailSkeletonTitle {
+  .skeletonTitle {
     height: calc(var(--font-size-display) * 1.06);
   }
 
-  .detailSkeletonSynopsis {
+  .skeletonSynopsis {
     height: calc(15px * 1.55 * 3);
   }
 
-  .detailSkeletonReadMore {
+  .skeletonReadMore {
     height: calc(13px * 1.5);
   }
 
-  .detailSkeletonGenres .detailSkeletonGenre {
+  .skeletonGenres .skeletonGenre {
     min-height: 22px;
   }
 
-  .detailSkeletonStatusAction {
+  .skeletonStatusAction {
     width: 126px;
   }
 }
 
 @media (max-width: 520px) {
 
-  .detailScreen {
+  .screen {
     --detail-card-min-height: 112px;
     --font-size-label: 11px;
     --font-size-metric: 20px;
@@ -775,7 +764,7 @@
 }
 
 @media (max-width: 460px) {
-  .detailScreen {
+  .screen {
     --detail-page-gutter: var(--space-2);
   }
 }

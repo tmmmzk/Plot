@@ -1,13 +1,13 @@
 /* Related media and image gallery. */
 
-.mediaGalleryTrigger {
+.trigger {
   padding: 0;
   border: 0;
   color: inherit;
   cursor: zoom-in;
 }
 
-.mediaGalleryTriggerHint {
+.triggerHint {
   position: absolute;
   right: 10px;
   bottom: 10px;
@@ -25,12 +25,12 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-.mediaGalleryTrigger:hover .mediaGalleryTriggerHint,
-.mediaGalleryTrigger:focus-visible .mediaGalleryTriggerHint {
+.trigger:hover .triggerHint,
+.trigger:focus-visible .triggerHint {
   opacity: 1;
 }
 
-.heroPoster > span:not(.mediaGalleryTriggerHint) {
+[data-hero-poster] > span:not(.triggerHint) {
   display: grid;
   height: 100%;
   place-items: center;
@@ -39,7 +39,7 @@
   font-weight: 700;
 }
 
-.dialogPanel.mediaGalleryDialog {
+:global(.dialogPanel).dialog {
   width: fit-content;
   max-width: 90vw;
   max-height: 94dvh;
@@ -50,7 +50,7 @@
   box-shadow: none;
 }
 
-.mediaGalleryDialog .dialogHeader {
+.dialog :global(.dialogHeader) {
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -60,7 +60,7 @@
   pointer-events: none;
 }
 
-.mediaGalleryDialog .dialogHeader h2 {
+.dialog :global(.dialogHeader) h2 {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -69,7 +69,7 @@
   white-space: nowrap;
 }
 
-.mediaGalleryDialog .dialogClose {
+.dialog :global(.dialogClose) {
   position: absolute;
   top: 12px;
   right: 12px;
@@ -78,7 +78,7 @@
   pointer-events: auto;
 }
 
-.mediaGalleryViewport {
+.viewport {
   position: relative;
   display: inline-grid;
   width: fit-content;
@@ -91,7 +91,7 @@
   user-select: none;
 }
 
-.mediaGalleryViewport > img {
+.viewport > img {
   display: block;
   width: auto;
   height: auto;
@@ -100,11 +100,11 @@
   object-fit: contain;
 }
 
-.modalBackdrop.mediaGalleryBackdrop {
+:global(.modalBackdrop).backdrop {
   align-items: center;
 }
 
-.mediaGalleryArrow {
+.arrow {
   position: absolute;
   top: 50%;
   display: grid;
@@ -119,17 +119,17 @@
   transform: translateY(-50%);
 }
 
-.mediaGalleryArrow:hover {
+.arrow:hover {
   background: rgba(0, 0, 0, 0.78);
 }
-.mediaGalleryArrow.isPrevious {
+.arrow.isPrevious {
   left: 14px;
 }
-.mediaGalleryArrow.isNext {
+.arrow.isNext {
   right: 14px;
 }
 
-.mediaGalleryMeta {
+.meta {
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -137,19 +137,19 @@
   color: var(--text);
 }
 
-.mediaGalleryMeta strong {
+.meta strong {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
 }
 
-.mediaGalleryPagination {
+.pagination {
   display: flex;
   justify-content: center;
   gap: 7px;
 }
 
-.mediaGalleryPagination button {
+.pagination button {
   width: 7px;
   height: 7px;
   padding: 0;
@@ -158,31 +158,31 @@
   background: #17171659;
 }
 
-.mediaGalleryPagination button[aria-pressed="true"] {
+.pagination button[aria-pressed="true"] {
   background: var(--text);
 }
 
 @media (max-width: 720px) {
 
-  .mediaGalleryTriggerHint {
+  .triggerHint {
     display: none;
   }
 
-  .mediaGalleryDialog .dialogClose {
+  .dialog :global(.dialogClose) {
     top: 10px;
     right: 10px;
   }
 
-  .mediaGalleryArrow {
+  .arrow {
     width: 38px;
     height: 38px;
   }
 
-  .mediaGalleryArrow.isPrevious {
+  .arrow.isPrevious {
     left: 8px;
   }
 
-  .mediaGalleryArrow.isNext {
+  .arrow.isNext {
     right: 8px;
   }
 }

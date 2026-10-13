@@ -184,7 +184,7 @@ button.listCoverCard.hasCover:hover::after {
   align-items: center;
 }
 
-.listMetadataArtwork .artworkEditorActionsDescription {
+.listMetadataArtwork [data-artwork-actions-description] {
   flex: 1 0 100%;
   width: 100%;
   margin: 0;
@@ -201,7 +201,7 @@ button.listCoverCard.hasCover:hover::after {
   margin-top: 0;
 }
 
-.listMetadataArtwork .artworkEditorItem {
+.listMetadataArtwork [data-artwork-editor-item] {
   gap: 12px;
   min-width: 0;
 }

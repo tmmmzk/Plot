@@ -11,6 +11,8 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, ItemSummary, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { characterAge, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, personAge, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
+import detailStyles from "./detail.module.css";
+import characterStyles from "./character-detail.module.css";
 
 const genderLabels: Record<string, string> = {
   Female: "여성",
@@ -40,7 +42,7 @@ export function CreditDetailBody({ card, detailQuery, onOpenRelated, preferences
   const detail = detailQuery.data;
   return <>
     {detailQuery.isLoading && <CharacterDetailSkeleton label={characterSectionLabels(card.kind).loadingLabel} />}
-    {detailQuery.error && <div className="characterDetailError"><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton></div>}
+    {detailQuery.error && <div className={characterStyles.detailError}><Notice state="error">{detailQuery.error.message}</Notice><ActionButton size="compact" onClick={() => detailQuery.refetch()}>다시 시도</ActionButton></div>}
     {detail && <CharacterDetailContent detail={detail} fallback={card.entity} performances={card.performances} participationRole={card.participation?.participation_role} onOpenRelated={onOpenRelated} preferences={preferences} />}
   </>;
 }
@@ -58,17 +60,17 @@ export function CreditCardItem({ card, onOpen, preferences }: {
     {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
   </div></>;
   if (supportsCreditDetail(card.entity)) {
-    return <button aria-haspopup="dialog" className="characterItem" onClick={(event) => onOpen(card, event.currentTarget)} type="button">{content}</button>;
+    return <button aria-haspopup="dialog" className={characterStyles.item} data-testid="credit-card" onClick={(event) => onOpen(card, event.currentTarget)} type="button">{content}</button>;
   }
   if (card.entity.external_url) {
-    return <a className="characterItem" href={card.entity.external_url} rel="noreferrer" target="_blank">{content}</a>;
+    return <a className={characterStyles.item} data-testid="credit-card" href={card.entity.external_url} rel="noreferrer" target="_blank">{content}</a>;
   }
-  return <div className="characterItem">{content}</div>;
+  return <div className={characterStyles.item} data-testid="credit-card">{content}</div>;
 }
 
 export function CreditCardSkeleton() {
-  return <div aria-hidden="true" className="characterItem characterItemSkeleton">
-    <span className="characterImage skeletonBlock" />
+  return <div aria-hidden="true" className={[characterStyles.item, characterStyles.itemSkeleton].filter(Boolean).join(" ")}>
+    <span className={[characterStyles.image, "skeletonBlock"].filter(Boolean).join(" ")} />
     <div><span className="skeletonBlock" /><span className="skeletonBlock isShort" /></div>
   </div>;
 }
@@ -121,13 +123,13 @@ function CharacterProfileContent({
   const voiceActors = performances.filter((credit) => credit.performance_type === "voice");
 
   return (
-    <div className="characterDetailContent">
-      <div className="characterDetailLead">
+    <div className={characterStyles.detailContent}>
+      <div className={characterStyles.detailLead}>
         <Portrait imageUrl={detail.image_url || fallback.image_url} label={detail.name} large />
-        <div className="characterDetailIdentity">
+        <div className={characterStyles.detailIdentity}>
           {detail.native_name && detail.native_name !== detail.name && <p>{detail.native_name}</p>}
           {!!alternativeNames.length && (
-            <div className="characterDetailAliases">
+            <div className={characterStyles.detailAliases}>
               {alternativeNames.map((alias, index) => (
                 <Fragment key={`${alias.text}:${alias.spoiler}`}>
                   {index > 0 && ", "}
@@ -141,23 +143,23 @@ function CharacterProfileContent({
       </div>
 
       {detail.description && (
-        <section className="characterDetailSection">
+        <section className={characterStyles.detailSection}>
           <h3>소개</h3>
           <CharacterDescription description={detail.description} />
         </section>
       )}
 
       {preferences.show_voice_actor_info && voiceActors.length > 0 && (
-        <section className="characterDetailSection">
+        <section className={characterStyles.detailSection}>
           <h3>성우</h3>
-          <div className="characterVoiceActorList">
+          <div className={characterStyles.voiceActorList}>
             {voiceActors.map((credit, index) => {
               const actor = credit.performer;
               const externalUrl = actor.external_url;
               return (
-                <div className="characterVoiceActor" key={index}>
+                <div className={characterStyles.voiceActor} key={index}>
                   <Portrait imageUrl={actor.image_url} label={actor.name} />
-                  <div className="characterVoiceActorCopy">
+                  <div className={characterStyles.voiceActorCopy}>
                     {externalUrl ? (
                       <a href={externalUrl} rel="noreferrer" target="_blank">
                         {actor.name}<FontAwesomeIcon icon={faArrowUpRightFromSquare} />
@@ -174,9 +176,9 @@ function CharacterProfileContent({
       )}
 
       {!!detail.appearances.length && (
-        <section className="characterDetailSection">
+        <section className={characterStyles.detailSection}>
           <h3>등장 작품</h3>
-          <div className="characterAppearanceList">
+          <div className={characterStyles.appearanceList}>
             {detail.appearances.map((appearance) => (
               <AppearanceCard
                 appearance={appearance}
@@ -190,7 +192,7 @@ function CharacterProfileContent({
       )}
 
       {detail.external_url && detail.entity_type === "character" && (
-        <a className="characterDetailSourceLink" href={detail.external_url} rel="noreferrer" target="_blank">
+        <a className={characterStyles.detailSourceLink} href={detail.external_url} rel="noreferrer" target="_blank">
           AniList에서 캐릭터 보기
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
@@ -224,14 +226,14 @@ function CastDetailContent({
   const roles = performanceRoleLines(performances);
 
   return (
-    <div className="characterDetailContent">
-      <div className="characterDetailLead">
+    <div className={characterStyles.detailContent}>
+      <div className={characterStyles.detailLead}>
         <Portrait imageUrl={detail.image_url || fallback.image_url} label={detail.name} large />
-        <div className="characterDetailIdentity">
+        <div className={characterStyles.detailIdentity}>
           {(!!roles.length || !!facts.length) && (
             <DetailFacts rows={facts}>
               {!!roles.length && (
-                <div className="characterDetailFactWide">
+                <div className={characterStyles.detailFactWide}>
                   <dt>배역</dt>
                   <dd>{roles.map((line, index) => <span key={index}>{line}</span>)}</dd>
                 </div>
@@ -242,16 +244,16 @@ function CastDetailContent({
       </div>
 
       {detail.description && (
-        <section className="characterDetailSection">
+        <section className={characterStyles.detailSection}>
           <h3>소개</h3>
-          <p className="characterDetailDescription">{detail.description}</p>
+          <p className={characterStyles.detailDescription}>{detail.description}</p>
         </section>
       )}
 
       {!!detail.appearances.length && (
-        <section className="characterDetailSection">
+        <section className={characterStyles.detailSection}>
           <h3>출연작</h3>
-          <div className="characterAppearanceList">
+          <div className={characterStyles.appearanceList}>
             {detail.appearances.map((appearance) => (
               <AppearanceCard
                 appearance={appearance}
@@ -265,7 +267,7 @@ function CastDetailContent({
       )}
 
       {detail.external_url && (
-        <a className="characterDetailSourceLink" href={detail.external_url} rel="noreferrer" target="_blank">
+        <a className={characterStyles.detailSourceLink} href={detail.external_url} rel="noreferrer" target="_blank">
           TMDB에서 인물 보기
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
         </a>
@@ -289,7 +291,7 @@ function AppearanceCard({
   ].filter(Boolean).join(" · ");
   const content = (
     <>
-      <span className="characterAppearanceImage">
+      <span className={characterStyles.appearanceImage}>
         {appearance.images.poster.url ? <img alt="" loading="lazy" src={appearance.images.poster.url} /> : appearance.title.slice(0, 1)}
       </span>
       <span>
@@ -318,7 +320,7 @@ function CharacterDescription({ description }: { description: string }) {
   if (cursor < description.length) parts.push({ spoiler: false, text: description.slice(cursor) });
 
   return (
-    <p className="characterDetailDescription">
+    <p className={characterStyles.detailDescription}>
       {parts.map((part, index) => part.spoiler
         ? <Spoiler key={index}>{part.text}</Spoiler>
         : part.text)}
@@ -339,7 +341,7 @@ function AliasSpoiler({ children }: { children: string }) {
     <span
       aria-expanded={revealed}
       aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
-      className={`characterDetailAliasSpoiler${revealed ? " isRevealed" : ""}`}
+      className={[characterStyles.detailAliasSpoiler, revealed ? characterStyles.isRevealed : ""].filter(Boolean).join(" ")}
       onClick={toggle}
       onKeyDown={handleKeyDown}
       role="button"
@@ -356,7 +358,7 @@ function Spoiler({ children }: { children: string }) {
     <button
       aria-expanded={revealed}
       aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
-      className={`characterDetailSpoiler${revealed ? " isRevealed" : ""}`}
+      className={[characterStyles.detailSpoiler, revealed ? characterStyles.isRevealed : ""].filter(Boolean).join(" ")}
       onClick={() => setRevealed((current) => !current)}
       type="button"
     >
@@ -367,7 +369,7 @@ function Spoiler({ children }: { children: string }) {
 
 function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, string][] }) {
   return (
-    <dl className="factList characterDetailFacts">
+    <dl className={[detailStyles.factList, characterStyles.detailFacts].filter(Boolean).join(" ")}>
       {children}
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
@@ -376,22 +378,22 @@ function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, 
 
 function CharacterDetailSkeleton({ label }: { label: string }) {
   return (
-    <div aria-busy="true" aria-label={label} className="characterDetailContent characterDetailSkeleton skeletonRegion">
-      <div className="characterDetailLead">
-        <span className="characterDetailPortrait skeletonBlock" />
-        <div className="characterDetailSkeletonCopy">
+    <div aria-busy="true" aria-label={label} className={[characterStyles.detailContent, characterStyles.detailSkeleton, "skeletonRegion"].filter(Boolean).join(" ")}>
+      <div className={characterStyles.detailLead}>
+        <span className={[characterStyles.detailPortrait, "skeletonBlock"].filter(Boolean).join(" ")} />
+        <div className={characterStyles.detailSkeletonCopy}>
           <span className="skeletonBlock" />
           <span className="skeletonBlock isShort" />
         </div>
       </div>
-      <span className="characterDetailSkeletonParagraph skeletonBlock" />
+      <span className={[characterStyles.detailSkeletonParagraph, "skeletonBlock"].filter(Boolean).join(" ")} />
     </div>
   );
 }
 
 function Portrait({ imageUrl, label, large = false }: { imageUrl: string | null; label: string; large?: boolean }) {
   return (
-    <span className={`characterImage${large ? " characterDetailPortrait" : ""}`}>
+    <span className={[characterStyles.image, large ? characterStyles.detailPortrait : ""].filter(Boolean).join(" ")}>
       {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
     </span>
   );

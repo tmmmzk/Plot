@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../features/detail/DetailSkeleton";
 import { lazy, Suspense } from "react";
 
 import { mediaTypes, workKey } from "../lib/mediaDefinitions";
@@ -7,7 +8,7 @@ import type { LibraryRecord } from "../types/library";
 import type { SearchResult } from "../types/media";
 import type { User } from "../types/auth";
 import type { UserPreferences } from "../types/preferences";
-import { DetailSkeleton, LoadingSpinner } from "../components/ui";
+import { LoadingSpinner } from "../components/ui";
 
 const HomeScreen = lazy(() => import("../features/home/HomeScreen").then((module) => ({ default: module.HomeScreen })));
 const DiscoverScreen = lazy(() => import("../features/discover/DiscoverScreen").then((module) => ({ default: module.DiscoverScreen })));

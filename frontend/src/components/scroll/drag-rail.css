@@ -1,6 +1,6 @@
 /* Shared horizontal rail layout and controls. */
 
-.recordsSection:has(.recordRail:empty) .dragRailFrame {
+[data-records-section]:has(.dragRail:empty) .dragRailFrame {
   display: none;
 }
 

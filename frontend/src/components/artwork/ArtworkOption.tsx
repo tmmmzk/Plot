@@ -3,6 +3,7 @@ import { type ReactNode, useRef } from "react";
 import { artworkConfig, type ArtworkFocus } from "../../lib/artwork";
 import { ActionButton } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
+import artworkStyles from "./artwork.module.css";
 
 export function ArtworkOption({
   custom,
@@ -38,12 +39,12 @@ export function ArtworkOption({
   const inputRef = useRef<HTMLInputElement>(null);
   const title = label ?? artworkConfig[kind].label;
   return (
-    <section className={`artworkEditorItem is-${kind}`}>
-      <div className="artworkEditorHeading">
+    <section data-artwork-editor-item="" className={[artworkStyles.editorItem, artworkStyles[`is-${kind}`]].filter(Boolean).join(" ")}>
+      <div className={artworkStyles.editorHeading}>
         <h3>{title}</h3>
         <span>{statusLabel ?? (custom ? "사용자 이미지" : "기본 이미지")}</span>
       </div>
-      {preview ?? <div className="artworkEditorPreview">
+      {preview ?? <div className={artworkStyles.editorPreview}>
         {imageUrl ? (
           <img
             alt={`${title} 미리보기`}
@@ -79,7 +80,7 @@ export function ArtworkOption({
             {resetLabel}
           </ActionButton>
         )}
-        {actionsDescription && <p className="artworkEditorActionsDescription settingsDescription">{actionsDescription}</p>}
+        {actionsDescription && <p className="settingsDescription" data-artwork-actions-description="">{actionsDescription}</p>}
       </div>
     </section>
   );

@@ -89,7 +89,7 @@
 }
 
 .categoryControls select,
-.structureHeading select,
+[data-structure-heading] select,
 .settingsRow select {
   appearance: none;
   padding-right: 38px;
