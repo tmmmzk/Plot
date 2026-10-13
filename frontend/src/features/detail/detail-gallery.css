@@ -30,7 +30,7 @@
   opacity: 1;
 }
 
-.heroPoster > span:not(.mediaGalleryTriggerHint) {
+[data-hero-poster] > span:not(.mediaGalleryTriggerHint) {
   display: grid;
   height: 100%;
   place-items: center;

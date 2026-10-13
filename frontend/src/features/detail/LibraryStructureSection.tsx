@@ -121,7 +121,7 @@ export function LibraryStructureSection({
       <section className={`detailStructureSection structure-${structure.kind}`}>
         {(!!structure.groups.length || !!structure.items.length) && (
           <div className="structureBlock">
-            <div className="structureHeading">
+            <div data-structure-heading="" className="structureHeading">
               <h2>
                 {itemLabel}
                 {fetching && <LoadingSpinner className="structureLoadingIcon" label="작품 구성 갱신 중" />}

@@ -1,0 +1,16 @@
+/* Shared detail sections; retained at the original global import position. */
+
+.detailSection {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+
+  .detailSection h2 {
+    font-size: 18px;
+  }
+}

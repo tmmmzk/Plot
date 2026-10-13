@@ -60,7 +60,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
 
       <div className={`detailBody ${isLibrary ? "libraryDetailBody" : "catalogDetailBody"} detailSkeletonBody`}>
         {isLibrary && <div className="detailPrimary">
-          <section className="recordsSection detailSection">
+          <section data-records-section="" className="recordsSection detailSection">
             <div className="detailSectionHeading">
               <SkeletonBlock className="detailSkeletonSectionTitle" />
               <div className="detailHeadingActions">
@@ -119,7 +119,7 @@ function CompactPosterRailSkeleton({
         <div className="dragRailFrame">
           <div className="dragRail relatedMediaRail relatedMediaSkeletonRail">
             {Array.from({ length: count }, (_, index) => (
-              <div aria-hidden="true" className="relatedMediaCard relatedMediaSkeletonCard" key={index}>
+              <div aria-hidden="true" data-related-media-card="" className="relatedMediaCard relatedMediaSkeletonCard" key={index}>
                 <span className="relatedMediaSkeletonPoster skeletonBlock" />
                 <strong><SkeletonBlock className="relatedMediaSkeletonTitle" /></strong>
                 <em><SkeletonBlock className="relatedMediaSkeletonMeta" /></em>
@@ -136,7 +136,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
   const heading = kind === "episodes" ? "에피소드" : "판본";
   return (
     <div className="structureBlock">
-      <div className="structureHeading">
+      <div data-structure-heading="" className="structureHeading">
         <h2>{heading}</h2>
         {kind === "episodes" && <SkeletonBlock className="structureSkeletonSelect" />}
       </div>

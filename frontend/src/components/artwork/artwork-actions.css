@@ -1,0 +1,7 @@
+/* Shared artwork action rows. */
+
+.artworkEditorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

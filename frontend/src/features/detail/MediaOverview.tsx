@@ -61,14 +61,14 @@ export function MediaHero({
         {posterUrl ? (
           <button
             aria-label={`${title} 이미지 크게 보기`}
-            className="heroPoster mediaGalleryTrigger"
+            data-hero-poster="" className="heroPoster mediaGalleryTrigger"
             onClick={() => setGalleryOpen(true)}
             type="button"
           >
             <img alt={`${title} 포스터`} src={posterUrl} />
             <span className="mediaGalleryTriggerHint"><FontAwesomeIcon icon={faMagnifyingGlass} />크게 보기</span>
           </button>
-        ) : <div className="heroPoster"><span>이미지 없음</span></div>}
+        ) : <div data-hero-poster="" className="heroPoster"><span>이미지 없음</span></div>}
         <div className="heroCopy">
           <div className="heroHeading">
             <h1>{title}</h1>
@@ -259,13 +259,13 @@ export function RelatedMediaRail({
     <div className="structureBlock">
       <DragScrollRail className="relatedMediaRail" heading={<h2>추천 및 연관 작품</h2>} headingClassName="structureHeading" itemCount={related.length} label="추천 및 연관 작품">
         {related.map((item) => preferences.related_link_behavior === "external" ? (
-          <a className="relatedMediaCard" href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
+          <a data-related-media-card="" className="relatedMediaCard" href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
             <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </a>
         ) : (
-          <button className="relatedMediaCard" key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
+          <button data-related-media-card="" className="relatedMediaCard" key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
             <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>

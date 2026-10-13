@@ -1,6 +1,6 @@
 /* Media structure, history and episode watch UI. */
 
-.detailSectionHeading .activityHistoryButton {
+[data-drag-rail-heading] .activityHistoryButton {
   width: auto;
   min-height: 36px;
   padding: 0 var(--space-2);

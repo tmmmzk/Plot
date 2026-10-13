@@ -110,7 +110,7 @@ div.characterItem:hover {
 
 /* Section headings size their buttons as icon buttons; this one has a label, like the activity button.
    As a link to AniList it misses the heading's button rule, so its corners are set here too. */
-.detailSectionHeading .creditListButton {
+[data-drag-rail-heading] .creditListButton {
   width: auto;
   padding: 0 var(--space-2);
   border-radius: var(--radius-control);

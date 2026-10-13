@@ -56,7 +56,7 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section className="recordsSection detailSection">
+    <section data-records-section="" className="recordsSection detailSection">
       <DragScrollRail
         actions={
           <div className="detailHeadingActions">

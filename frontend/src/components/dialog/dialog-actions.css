@@ -1,0 +1,14 @@
+/* Shared dialog action rows. */
+
+.dialogActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+
+.dialogActions > span {
+  color: var(--muted);
+  font-size: 13px;
+}

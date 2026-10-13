@@ -85,14 +85,6 @@
   min-width: 124px;
 }
 
-.detailSection {
-  display: grid;
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .detailSectionHeading {
   display: flex;
   align-items: center;
@@ -707,10 +699,6 @@
 
   .relatedMediaRail {
     gap: 14px;
-  }
-
-  .detailSection h2 {
-    font-size: 18px;
   }
 
   .detailScreen {

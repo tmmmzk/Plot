@@ -70,12 +70,12 @@ export function DragScrollRail({
   return (
     <div className="dragRailGroup">
       {(heading || actions || scrollable) && (
-        <div className={`dragRailHeader${headingClassName ? ` ${headingClassName}` : ""}`}>
+        <div className={`dragRailHeader${headingClassName ? ` ${headingClassName}` : ""}`} data-drag-rail-heading="">
           {heading && <div className="dragRailHeading">{heading}</div>}
           <div className="dragRailHeaderActions">
             {actions}
             {scrollable && (
-              <div aria-label={`${label} 이동`} className="dragRailControls" role="group">
+              <div aria-label={`${label} 이동`} className="dragRailControls" data-drag-rail-controls="" role="group">
                 <IconButton disabled={!edges.left} label={`${label} 이전`} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
                 <IconButton disabled={!edges.right} label={`${label} 다음`} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
               </div>

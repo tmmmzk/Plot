@@ -13,7 +13,7 @@ export { SettingsSection } from "./SettingsSection";
 export {
   PosterShelfSkeleton,
   SearchResultCardSkeleton,
-  SearchResultsSkeleton,
+  SearchResultsSkeleton
 } from "./Skeleton";
 export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";

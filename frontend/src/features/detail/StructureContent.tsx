@@ -22,7 +22,7 @@ export function SeasonRail({ groups, posterUrl, preferences, onOpen, summary }: 
         {groups.map((group) => {
           const groupSummary = summary?.(group) ?? (group.item_count !== null ? `${group.item_count}개 에피소드` : group.released_at ? formatPartialDate(group.released_at, preferences) : "기록 없음");
           return (
-            <button className="relatedMediaCard" key={group.id} onClick={() => onOpen(group.id)} type="button">
+            <button data-related-media-card="" className="relatedMediaCard" key={group.id} onClick={() => onOpen(group.id)} type="button">
               <span>{group.poster_url || posterUrl ? <img alt="" loading="lazy" src={group.poster_url || posterUrl} /> : <span className="posterPlaceholder">TV</span>}</span>
               <OverflowText as="strong" focusParent tooltip={group.title}>{group.title}</OverflowText>
               <OverflowText as="em" tooltip={groupSummary}>{groupSummary}</OverflowText>

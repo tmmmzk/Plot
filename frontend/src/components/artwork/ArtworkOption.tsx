@@ -38,7 +38,7 @@ export function ArtworkOption({
   const inputRef = useRef<HTMLInputElement>(null);
   const title = label ?? artworkConfig[kind].label;
   return (
-    <section className={`artworkEditorItem is-${kind}`}>
+    <section data-artwork-editor-item="" className={`artworkEditorItem is-${kind}`}>
       <div className="artworkEditorHeading">
         <h3>{title}</h3>
         <span>{statusLabel ?? (custom ? "사용자 이미지" : "기본 이미지")}</span>
@@ -79,7 +79,7 @@ export function ArtworkOption({
             {resetLabel}
           </ActionButton>
         )}
-        {actionsDescription && <p className="artworkEditorActionsDescription settingsDescription">{actionsDescription}</p>}
+        {actionsDescription && <p className="settingsDescription" data-artwork-actions-description="">{actionsDescription}</p>}
       </div>
     </section>
   );

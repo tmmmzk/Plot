@@ -205,7 +205,7 @@ function CatalogStructureSection({
       )}
       {(!!visibleItems.length || season !== undefined) && (
         <div className="structureBlock">
-          <div className="structureHeading"><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
+          <div data-structure-heading="" className="structureHeading"><h2>{structure.kind === "editions" ? "판본" : structure.kind === "episodes" ? "에피소드" : "작품 구성"}</h2></div>
           {!visibleItems.length && <p className="structureEmpty">아직 등록된 에피소드가 없습니다.</p>}
           <div className="structureItemList">
             {visibleItems.map((item) => (

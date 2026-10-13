@@ -7,7 +7,10 @@
 @import "./features/home/home.css";
 @import "./features/discover/discover.css";
 @import "./features/detail/detail-hero.css";
+@import "./components/artwork/artwork-actions.css";
+@import "./components/dialog/dialog-actions.css";
 @import "./components/artwork/detail-artwork.css";
+@import "./components/ui/detail-section.css";
 @import "./features/detail/detail.css";
 @import "./features/detail/detail-structure.css";
 @import "./features/detail/detail-gallery.css";
