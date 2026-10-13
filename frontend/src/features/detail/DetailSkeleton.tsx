@@ -111,7 +111,7 @@ function CompactPosterRailSkeleton({
           <div className="dragRailHeading"><h2>{title}</h2></div>
           <div
             aria-hidden="true"
-            className={`dragRailHeaderActions${controls === "responsive" ? " relatedMediaSkeletonResponsiveControls" : ""}`}
+            className={["dragRailHeaderActions", controls === "responsive" && detailStyles.relatedMediaSkeletonResponsiveControls].filter(Boolean).join(" ")}
           >
             <div className="dragRailControls">
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
