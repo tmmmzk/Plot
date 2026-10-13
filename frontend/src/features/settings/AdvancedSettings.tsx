@@ -13,6 +13,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { clearClientImageCaches } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import settingsStyles from "./settings.module.css";
 
 export function AdvancedSettings() {
   const queryClient = useQueryClient();
@@ -70,16 +71,16 @@ export function AdvancedSettings() {
 
   return (
     <>
-      <div className="settingsTabPanel">
+      <div className={settingsStyles.tabPanel}>
         <SettingsSection className="dataTransferSettings" title="데이터">
-          <div className="cacheSettingsCopy dataTransferCopy">
+          <div className={[settingsStyles.cacheSettingsCopy, "dataTransferCopy"].filter(Boolean).join(" ")}>
             <p>라이브러리, 리스트, 시즌·에피소드 기록, 활동 이력과 표시 설정을 JSON 파일로 보관할 수 있습니다.</p>
             <p>
               불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안
               설정은 포함되지 않습니다.
             </p>
           </div>
-          <div className="dataTransferActions">
+          <div className={settingsStyles.dataTransferActions}>
             <ActionButton
               disabled={dataImportMutation.isPending}
               loading={dataExportMutation.isPending}
@@ -112,7 +113,7 @@ export function AdvancedSettings() {
           {dataImportMutation.error && <Notice state="error">{dataImportMutation.error.message}</Notice>}
         </SettingsSection>
         <SettingsSection className="cacheSettings" title="캐시">
-          <div className="cacheSettingsCopy">
+          <div className={settingsStyles.cacheSettingsCopy}>
             <p>
               검색 결과와 검색 중 불러온 이미지는 화면을 빠르게 열고 외부 API 서버의 부하를 줄이기 위해 캐시에
               저장됩니다.
@@ -123,7 +124,7 @@ export function AdvancedSettings() {
             </p>
           </div>
           <ActionButton
-            className="cacheClearButton"
+            className={settingsStyles.cacheClearButton}
             loading={cacheClearMutation.isPending}
             onClick={() => {
               cacheClearMutation.reset();

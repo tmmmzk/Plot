@@ -10,6 +10,7 @@ import { useTheme } from "../../lib/theme";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { UserPreferences } from "../../types/preferences";
 import { ProviderSettings } from "../settings/ProviderSettings";
+import styles from "./SetupScreen.module.css";
 
 type Step = "welcome" | "import" | "basics" | "providers" | "complete";
 type BasicKey = "theme" | "date_format" | "time_format";
@@ -106,7 +107,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   const floatingActions = step !== "welcome" && step !== "complete";
 
   const actions = (
-    <div className="setupActions">
+    <div className={styles.actions}>
           {step === "welcome" && <>
             <ActionButton disabled={busy} onClick={() => void complete(true)} size="compact">건너뛰기</ActionButton>
             <ActionButton disabled={busy} onClick={() => moveTo("basics")} size="compact" variant="primary">다음</ActionButton>
@@ -131,25 +132,25 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   );
 
   return (
-    <main className={`setupScreen${floatingActions ? " setupScreenHasFloatingActions" : ""}`}>
-      <div className={`setupLayout${step === "providers" ? " setupLayoutWide" : ""}`}>
-        <section className="setupPanel" key={step} aria-labelledby="setup-title">
-          <div className="setupHeading">
+    <main className={[styles.screen, floatingActions ? styles.screenHasFloatingActions : ""].filter(Boolean).join(" ")}>
+      <div className={[styles.layout, step === "providers" ? styles.layoutWide : ""].filter(Boolean).join(" ")}>
+        <section className={styles.panel} key={step} aria-labelledby="setup-title">
+          <div className={styles.heading}>
             <h1 id="setup-title" ref={headingRef} tabIndex={-1}>{titles[step]}</h1>
             {descriptions[step] && <p>{descriptions[step]}</p>}
           </div>
           {step === "import" && (
-            <div className="setupImport">
-              <div className="setupImportSurface">
-                <div className="setupImportCopy">
+            <div className={styles.import}>
+              <div className={styles.importSurface}>
+                <div className={styles.importCopy}>
                   <h2>Plot 백업</h2>
                   <p>라이브러리, 리스트, 감상 기록과 표시 설정을 가져옵니다.</p>
                 </div>
                 <input ref={fileRef} type="file" hidden accept="application/json,.json" disabled={busy} onChange={(event) => {
                   selectFile(event.target.files?.[0]); event.currentTarget.value = "";
                 }} />
-                {file && <p className="setupFileName">{file.name}</p>}
-                <div className="setupFileActions">
+                {file && <p className={styles.fileName}>{file.name}</p>}
+                <div className={styles.fileActions}>
                   <ActionButton disabled={busy} variant="raised" onClick={() => fileRef.current?.click()}>{file ? "다른 파일 선택" : "파일 선택"}</ActionButton>
                   {file && !importMutation.isSuccess && <ActionButton loading={importMutation.isPending} loadingLabel="불러오는 중" variant="primary" onClick={() => importMutation.mutate(file)}>불러오기</ActionButton>}
                   {file && !importMutation.isSuccess && <ActionButton disabled={busy} onClick={() => { setFile(null); importMutation.reset(); }}>선택 취소</ActionButton>}
@@ -157,11 +158,11 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
               </div>
               {fileError && <Notice state="error">{fileError}</Notice>}
               {importMutation.error && <Notice state="error">{importMutation.error.message}</Notice>}
-              {importMutation.isSuccess && <p className="setupImportResult" role="status">작품 {importMutation.data.media_count}개와 기록 {importMutation.data.tracking_count}개를 불러왔습니다.</p>}
+              {importMutation.isSuccess && <p className={styles.importResult} role="status">작품 {importMutation.data.media_count}개와 기록 {importMutation.data.tracking_count}개를 불러왔습니다.</p>}
             </div>
           )}
           {step === "basics" && (
-            <div className="settingsRows setupBasicSettings">
+            <div className={["settingsRows", styles.basicSettings].filter(Boolean).join(" ")}>
               {basicOptions.map(({ key, label, options }) => (
                 <label className="settingsRow" key={key}>
                   <strong>{label}</strong>
@@ -173,18 +174,18 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
             </div>
           )}
           {step === "providers" && isStaff && (
-            <div className="setupProviders">
+            <div className={styles.providers}>
               <ProviderSettings onNavigationBlockedChange={setProviderBlocked} />
-              {providerBlocked && <p className="setupFinePrint" role="status">변경 사항을 저장하거나 취소해 주세요.</p>}
+              {providerBlocked && <p className={styles.finePrint} role="status">변경 사항을 저장하거나 취소해 주세요.</p>}
             </div>
           )}
           {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
-          {!floatingActions && <div className="setupActionsInline">{actions}</div>}
+          {!floatingActions && <div className={styles.actionsInline}>{actions}</div>}
         </section>
 
       </div>
       {floatingActions && (
-        <nav className="setupActionsFloating" aria-label="온보딩 이동">
+        <nav className={styles.actionsFloating} aria-label="온보딩 이동">
           {actions}
         </nav>
       )}

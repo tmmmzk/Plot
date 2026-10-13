@@ -1,18 +1,28 @@
+
+
+.authPostersSkeleton .authPosterSelectedItem {
+  width: 100%;
+}
+
 /* Account, security, administration and settings UI. */
 
 @media (max-width: 900px) {
-  .passwordChangeForm > .actionButton {
+  .passwordChangeForm > :global(.actionButton) {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 640px) {
-  .passwordChangeForm > .actionButton {
+  .toggleSettingsRow {
+    align-items: center;
+    flex-direction: row;
+  }
+  .passwordChangeForm > :global(.actionButton) {
     grid-column: auto;
   }
 }
 
-.settingsLayout {
+.layout {
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
   align-items: start;
@@ -20,7 +30,7 @@
   min-width: 0;
 }
 
-.settingsTabs {
+.tabs {
   position: sticky;
   top: 88px;
   display: grid;
@@ -30,7 +40,7 @@
   background: transparent;
 }
 
-.settingsTabs button {
+.tabs button {
   min-height: 42px;
   padding: 0 14px;
   border: 0;
@@ -42,42 +52,25 @@
   text-align: left;
 }
 
-.settingsTabs button:hover {
+.tabs button:hover {
   background: rgb(var(--panel-rgb) / 0.62);
   color: var(--text);
 }
 
-.settingsTabs button.active {
+.tabs button.active {
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
 }
 
-.settingsContent,
-.settingsTabPanel {
+.content,
+.tabPanel {
   min-width: 0;
 }
 
-.settingsTabPanel {
+.tabPanel {
   display: grid;
   gap: 18px;
-}
-
-.settingsRow select {
-  width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--control);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.settingsRows {
-  display: grid;
-  gap: 4px;
 }
 
 .searchSourceGroups {
@@ -133,26 +126,8 @@
   font-size: 12px;
 }
 
-.searchSourceGroup > .settingsDescription {
+.searchSourceGroup > :global(.settingsDescription) {
   margin-top: 10px;
-}
-
-.settingsRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  min-height: 58px;
-}
-
-.settingsRow > strong {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.settingsRow select {
-  width: min(220px, 46%);
 }
 
 .managedUserList {
@@ -268,7 +243,7 @@
   font-weight: 600;
 }
 
-.settingsReveal {
+.reveal {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
@@ -279,13 +254,13 @@
     visibility var(--motion-control);
 }
 
-.settingsReveal.isExpanded {
+.reveal.isExpanded {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
 }
 
-.settingsRevealContent {
+.revealContent {
   min-height: 0;
   overflow: hidden;
 }
@@ -445,24 +420,24 @@
   padding-top: 16px;
 }
 
-.passwordChangeForm > .actionButton {
+.passwordChangeForm > :global(.actionButton) {
   justify-self: end;
   width: auto;
 }
 
-.passwordChangeForm > .actionButton,
-.settingsProfileActions > .actionButton {
+.passwordChangeForm > :global(.actionButton),
+.profileActions > :global(.actionButton) {
   min-width: 92px;
 }
 
-.settingsProfileForm {
+.profileForm {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 12px;
 }
 
-.settingsProfileActions {
+.profileActions {
   display: flex;
   justify-self: end;
   gap: 8px;
@@ -473,7 +448,7 @@
   align-items: center;
   gap: 18px;
 }
-.avatarEditor .userAvatar {
+.avatarEditor :global(.userAvatar) {
   width: 76px;
   height: 76px;
   font-size: 22px;
@@ -520,13 +495,12 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.avatarCropViewport > .loadingSpinner {
+.avatarCropViewport > :global(.loadingSpinner) {
   z-index: 3;
   color: var(--text-inverse);
 }
 
 .avatarCropImage {
-  max-width: none;
   user-select: none;
 }
 
@@ -644,11 +618,6 @@
   align-items: center;
   gap: 8px;
 }
-.settingsSectionHeadingCopy {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
 .securityBadge {
   flex: 0 0 auto;
   padding: 5px 9px;
@@ -668,8 +637,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.settingsDescription,
-.settingsMuted,
+.muted,
 .totpSetup p,
 .recoveryCodes p {
   margin: 0;
@@ -717,48 +685,6 @@
 }
 
 .securityDialogCopy strong {
-  color: var(--text);
-}
-
-.segmentedControl {
-  position: relative;
-  display: inline-grid;
-  grid-template-columns: repeat(var(--segmented-count), minmax(0, 1fr));
-  justify-self: start;
-  padding: 4px;
-  border-radius: var(--radius-control);
-  background: var(--surface-muted);
-  isolation: isolate;
-}
-
-.segmentedControl::before {
-  position: absolute;
-  z-index: 0;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / var(--segmented-count));
-  border-radius: 11px;
-  background: var(--panel);
-  content: "";
-  transform: translateX(calc(var(--segmented-index) * 100%));
-  transition: transform var(--motion-control) var(--ease-ui);
-}
-
-.segmentedControl button {
-  position: relative;
-  z-index: 1;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.segmentedControl button[aria-pressed="true"] {
   color: var(--text);
 }
 
@@ -978,9 +904,9 @@
   padding-bottom: 18px;
 }
 
-.authPosterSettings > .settingsSectionHeading .authPosterManageActions,
-.authPosterSettings > .settingsSectionHeading > .authPosterManageToggle {
-  animation: contentReveal var(--motion-hover) var(--ease-ui) both;
+.authPosterSettings > :global(.settingsSectionHeading) .authPosterManageActions,
+.authPosterSettings > :global(.settingsSectionHeading) > .authPosterManageToggle {
+  animation: global(contentReveal) var(--motion-hover) var(--ease-ui) both;
 }
 
 .authPosterSelectionSummary {
@@ -1071,7 +997,7 @@
   overflow: hidden;
 }
 
-.authPosterPickerDialog .dialogHeader {
+.authPosterPickerDialog :global(.dialogHeader) {
   margin-bottom: 0;
 }
 
@@ -1334,7 +1260,7 @@
   gap: 8px;
 }
 
-.authPosterCommitRow .actionButton {
+.authPosterCommitRow :global(.actionButton) {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -1357,9 +1283,6 @@
   }
 }
 
-.categoryControls select,
-.structureHeading select,
-.settingsRow select,
 .authPosterPickerDialog select {
   appearance: none;
   padding-right: 38px;
@@ -1369,7 +1292,7 @@
   background-size: 16px 16px;
 }
 
-.settingsHelpLink {
+.helpLink {
   display: inline-flex;
   align-items: center;
   justify-self: start;
@@ -1381,16 +1304,16 @@
   transition: color var(--motion-hover) var(--ease-ui);
 }
 
-.settingsHelpLink:hover {
+.helpLink:hover {
   color: var(--text);
 }
 
-.settingsHelpLink svg {
+.helpLink svg {
   width: 11px;
 }
 
 @media (max-width: 900px) {
-  .settingsLayout {
+  .layout {
     grid-template-columns: 148px minmax(0, 1fr);
     gap: 16px;
   }
@@ -1404,7 +1327,7 @@
   .authPosterPickerDialog {
     height: min(800px, calc(100dvh - 24px));
   }
-  .settingsProfileForm {
+  .profileForm {
     grid-template-columns: 1fr;
   }
 }
@@ -1452,7 +1375,7 @@
     width: 100%;
   }
 
-  .authPosterManageActions .actionButton {
+  .authPosterManageActions :global(.actionButton) {
     flex: 1;
   }
 
@@ -1480,34 +1403,18 @@
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
 
-  .settingsLayout {
+  .layout {
     grid-template-columns: 1fr;
   }
 
-  .settingsTabs {
+  .tabs {
     position: static;
     grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   }
 
-  .settingsTabs button {
+  .tabs button {
     padding-inline: 8px;
     text-align: center;
-  }
-
-  .settingsRow,
-.settingsSectionHeading {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .settingsRow select {
-    width: 100%;
-  }
-
-  .toggleSettingsRow {
-    align-items: center;
-    flex-direction: row;
   }
 
   .managedUserRow {
@@ -1574,19 +1481,19 @@
 }
 
 @media (max-width: 720px) {
-  .settingsTabs::-webkit-scrollbar {
+  .tabs::-webkit-scrollbar {
     display: none;
   }
 
-  .settingsPage {
+  .page {
     gap: 22px;
   }
 
-  .settingsLayout {
+  .layout {
     display: block;
   }
 
-  .settingsTabs {
+  .tabs {
     position: sticky;
     top: var(--mobile-topbar-height);
     z-index: 60;
@@ -1605,7 +1512,7 @@
     -webkit-backdrop-filter: blur(18px);
   }
 
-  .settingsTabs button {
+  .tabs button {
     flex: 0 0 auto;
     min-width: 0;
     min-height: 38px;
@@ -1615,51 +1522,28 @@
     text-align: center;
   }
 
-  .settingsTabs button:hover {
+  .tabs button:hover {
     background: transparent;
   }
 
-  .settingsTabs button.active {
+  .tabs button.active {
     background: var(--panel);
   }
 
-  .settingsContent {
+  .content {
     margin-top: 18px;
   }
 
-  .settingsSection {
-    gap: 16px;
-    padding: 22px 20px;
-    border-radius: 20px;
-  }
-
-  .displaySettingsSection .settingsRows {
+  .displaySettingsSection :global(.settingsRows) {
     gap: 14px;
   }
 
-  .displaySettingsSection .settingsRows > .settingsRow {
+  .displaySettingsSection :global(.settingsRows) > :global(.settingsRow) {
     gap: 6px;
     min-height: 0;
   }
 
-  .displaySettingsSection .settingsRows > .toggleSettingsRow {
+  .displaySettingsSection :global(.settingsRows) > .toggleSettingsRow {
     margin-top: 12px;
-  }
-
-  .settingsSectionHeading {
-    gap: 10px;
-  }
-
-  .settingsSectionHeading:not(.hasDescription) {
-    align-items: center;
-    flex-direction: row;
-  }
-
-  .settingsSectionHeading.hasDescription > .actionButton {
-    align-self: flex-start;
-  }
-
-  .settingsRow select {
-    font-size: 16px;
   }
 }

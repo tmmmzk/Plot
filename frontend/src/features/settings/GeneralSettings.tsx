@@ -9,6 +9,7 @@ import { LoadingSpinner, Notice, SettingsSection, Switch } from "../../component
 import type { User } from "../../types/auth";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { SearchSourceSettings } from "./SearchSourceSettings";
+import settingsStyles from "./settings.module.css";
 
 const AuthPosterSettingsPanel = lazy(() => import("./admin/AuthPosterSettings"));
 
@@ -22,9 +23,9 @@ export function GeneralSettings({ preferences, user }: { preferences: UserPrefer
   const patchPreferences = (patch: UserPreferencesPatch) => preferencesMutation.mutate(patch);
 
   return (
-    <div className="settingsTabPanel">
+    <div className={settingsStyles.tabPanel}>
       {preferencesMutation.error && <Notice state="error">{preferencesMutation.error.message}</Notice>}
-      <SettingsSection className="displaySettingsSection" title="표시">
+      <SettingsSection className={settingsStyles.displaySettingsSection} title="표시">
         <div className="settingsRows">
           <SettingsSelectRow
             label="테마"
@@ -152,7 +153,7 @@ function SettingsToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="settingsRow toggleSettingsRow">
+    <div className={["settingsRow", settingsStyles.toggleSettingsRow].join(" ")}>
       <strong>{label}</strong>
       <Switch checked={checked} label={label} onChange={(event) => onChange(event.target.checked)} />
     </div>

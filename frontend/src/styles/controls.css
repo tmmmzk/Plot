@@ -375,10 +375,6 @@ a.actionButton {
   border-radius: 12px;
 }
 
-.authPostersSkeleton .authPosterSelectedItem {
-  width: 100%;
-}
-
 .authPosterPickerSkeletonArtwork {
   aspect-ratio: 2 / 3;
   border-radius: 10px;

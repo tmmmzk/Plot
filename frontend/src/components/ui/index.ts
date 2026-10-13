@@ -11,17 +11,11 @@ export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
 export {
-  AuthPosterPickerSkeleton,
-  AuthPostersSkeleton,
   DetailSkeleton,
   FactsSkeleton,
-  ManagedUsersSkeleton,
-  PasskeyListSkeleton,
   PosterShelfSkeleton,
-  ProvidersSkeleton,
   SearchResultCardSkeleton,
   SearchResultsSkeleton,
-  SecuritySummarySkeleton,
   StructureSkeleton
 } from "./Skeleton";
 export { Switch } from "./Switch";

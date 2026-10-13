@@ -7,6 +7,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cropImageFile, useObjectUrl } from "../../components/artwork/imageProcessing";
+import settingsStyles from "./settings.module.css";
 
 const CROP_OUTPUT_SIZE = 512;
 const MIN_ZOOM = 1;
@@ -83,22 +84,22 @@ export function AvatarCropDialog({
 
   return (
     <DialogFrame
-      className="avatarCropDialog"
+      className={settingsStyles.avatarCropDialog}
       closeDisabled={busy}
       dirty={cropChanged}
       discardDescription="조정한 프로필 사진은 저장되지 않습니다."
       onClose={onClose}
       title="프로필 사진 조정"
     >
-      <div className={`avatarCropViewport${interacting ? " isDragging" : ""}${busy ? " isBusy" : ""}`}>
+      <div className={[settingsStyles.avatarCropViewport, interacting ? settingsStyles.isDragging : "", busy ? settingsStyles.isBusy : ""].filter(Boolean).join(" ")}>
         {!imageLoaded && !cropError && <LoadingSpinner label="사진을 불러오는 중입니다" />}
         {imageUrl && (
           <Cropper
             aspect={1}
             classes={{
-              containerClassName: "avatarCropSurface",
-              cropAreaClassName: "avatarCropGuide",
-              mediaClassName: "avatarCropImage"
+              containerClassName: settingsStyles.avatarCropSurface,
+              cropAreaClassName: settingsStyles.avatarCropGuide,
+              mediaClassName: settingsStyles.avatarCropImage
             }}
             crop={crop}
             cropShape="round"
@@ -141,10 +142,10 @@ export function AvatarCropDialog({
         )}
       </div>
 
-      <div className="avatarCropZoom">
+      <div className={settingsStyles.avatarCropZoom}>
         <span id={zoomLabelId}>확대</span>
         <IconButton
-          className="avatarCropZoomButton"
+          className={settingsStyles.avatarCropZoomButton}
           disabled={!imageLoaded || busy || zoom <= MIN_ZOOM}
           label="축소"
           onClick={() => setZoom((current) => clamp(current - ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
@@ -164,7 +165,7 @@ export function AvatarCropDialog({
           value={zoom}
         />
         <IconButton
-          className="avatarCropZoomButton"
+          className={settingsStyles.avatarCropZoomButton}
           disabled={!imageLoaded || busy || zoom >= MAX_ZOOM}
           label="확대"
           onClick={() => setZoom((current) => clamp(current + ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
@@ -175,9 +176,9 @@ export function AvatarCropDialog({
       </div>
 
       {(cropError || error) && <Notice state="error">{cropError || error}</Notice>}
-      <div className="avatarCropActions">
+      <div className={settingsStyles.avatarCropActions}>
         <ActionButton
-          className="avatarCropReset"
+          className={settingsStyles.avatarCropReset}
           disabled={!imageLoaded || busy || !cropChanged}
           onClick={resetCrop}
           size="compact"
