@@ -58,12 +58,12 @@ export function CreditCardItem({ card, onOpen, preferences }: {
     {presentation.tertiary && <OverflowText as="em" tooltip={presentation.tertiary}>{presentation.tertiary}</OverflowText>}
   </div></>;
   if (supportsCreditDetail(card.entity)) {
-    return <button aria-haspopup="dialog" className="characterItem" onClick={(event) => onOpen(card, event.currentTarget)} type="button">{content}</button>;
+    return <button aria-haspopup="dialog" className="characterItem" data-testid="credit-card" onClick={(event) => onOpen(card, event.currentTarget)} type="button">{content}</button>;
   }
   if (card.entity.external_url) {
-    return <a className="characterItem" href={card.entity.external_url} rel="noreferrer" target="_blank">{content}</a>;
+    return <a className="characterItem" data-testid="credit-card" href={card.entity.external_url} rel="noreferrer" target="_blank">{content}</a>;
   }
-  return <div className="characterItem">{content}</div>;
+  return <div className="characterItem" data-testid="credit-card">{content}</div>;
 }
 
 export function CreditCardSkeleton() {

@@ -44,7 +44,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       return <DragScrollRail
         key={kind}
         actions={<>
-          {count && <span className="sectionCount">{count}</span>}
+          {count && <span className="sectionCount" data-testid={`credit-count-${kind}`}>{count}</span>}
           {externalUrl
             ? <ActionLink className="creditListButton" href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
             : opensList && <ActionButton aria-haspopup="dialog" className="creditListButton" size="compact" onClick={openList}>전체 보기</ActionButton>}
