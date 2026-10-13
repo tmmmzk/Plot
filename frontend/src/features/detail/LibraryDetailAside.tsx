@@ -1,6 +1,7 @@
+import { FactsSkeleton } from "./DetailSkeleton";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
-import { FactsSkeleton, Tooltip } from "../../components/ui";
+import { Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getProviderName } from "../../lib/mediaDefinitions";
 import { getDetailRows, type DetailRowsSource } from "./detailMetadata";

@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "./DetailSkeleton";
 import { CharacterSection } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -12,7 +13,7 @@ import { ActivityHistoryDialog } from "../tracking/TrackingActivityDialogs";
 import type { TrackingChange, TrackingRecord } from "../../types/library";
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSkeleton, IconButton, Notice } from "../../components/ui";
+import { ActionButton, IconButton, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { LibraryDetailAside } from "./LibraryDetailAside";
 import { LibraryRecordsSection } from "./LibraryRecordsSection";

@@ -1,10 +1,11 @@
+import { StructureSkeleton } from "./DetailSkeleton";
 import { faCalendarDays, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { createEpisodeWatch, listEpisodeWatches } from "../../api/library";
 import { useToast } from "../../components/feedback/Toast";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, StructureSkeleton } from "../../components/ui";
+import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { applyEpisodeWatchChange } from "../../lib/trackingCache";

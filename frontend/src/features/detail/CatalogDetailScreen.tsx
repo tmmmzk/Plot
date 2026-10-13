@@ -1,3 +1,4 @@
+import { DetailSkeleton, StructureSkeleton } from "./DetailSkeleton";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
 import { CharacterSection } from "./CharacterSection";
 import { hasCredits } from "./characterPresentation";
@@ -17,7 +18,7 @@ import { AddTrackingDialog } from "../tracking/TrackingDialogs";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
-import { ActionButton, DetailSkeleton, Notice, StructureSkeleton } from "../../components/ui";
+import { ActionButton, Notice } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";

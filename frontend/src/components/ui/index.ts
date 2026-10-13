@@ -11,12 +11,9 @@ export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
 export {
-  DetailSkeleton,
-  FactsSkeleton,
   PosterShelfSkeleton,
   SearchResultCardSkeleton,
   SearchResultsSkeleton,
-  StructureSkeleton
 } from "./Skeleton";
 export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";
