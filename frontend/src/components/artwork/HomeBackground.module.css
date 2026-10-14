@@ -1,0 +1,75 @@
+.background {
+  --home-image-height: 800px;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: var(--home-image-height);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.background img {
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: brightness(0.88);
+  /* Keep a faint image tail; never brighten and darken again around metadata. */
+  --home-image-mask: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.96) 15%,
+    rgba(0, 0, 0, 0.76) 30%,
+    rgba(0, 0, 0, 0.43) 45%,
+    rgba(0, 0, 0, 0.18) 60%,
+    rgba(0, 0, 0, 0.05) 76%,
+    rgba(0, 0, 0, 0.01) 90%,
+    transparent 100%
+  );
+
+  -webkit-mask-image: var(--home-image-mask);
+  mask-image: var(--home-image-mask);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.background::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(var(--panel-rgb) / 0.04) 15%,
+    rgb(var(--panel-rgb) / 0.24) 30%,
+    rgb(var(--panel-rgb) / 0.57) 45%,
+    rgb(var(--panel-rgb) / 0.82) 60%,
+    rgb(var(--panel-rgb) / 0.95) 76%,
+    rgb(var(--panel-rgb) / 0.99) 90%,
+    var(--panel) 100%
+  );
+}
+
+@supports ((mask-image: linear-gradient(#000, transparent)) or (-webkit-mask-image: linear-gradient(#000, transparent))) {
+  .background::after {
+    display: none;
+  }
+}
+
+.background::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.28) 0 180px, rgba(0, 0, 0, 0.12) 260px, transparent 360px);
+}
+
+@media (max-width: 720px) {
+  .background {
+    --home-image-height: 700px;
+  }
+}

@@ -8,6 +8,11 @@ test('공유 목록은 원래 도서 유형을 유지한 응답의 최종 만화
   const item = { title: 'Book', media_type: 'book', release_year: 2026, images: { poster: { url: '' } },
     classification: { automatic: 'book', override: 'manga', effective: 'manga' } };
   const passthrough = ({ children }) => React.createElement(React.Fragment, null, children);
+  const posterLayout = loadSource('src/components/poster/PosterLayout.tsx', {}, {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    '../ui': { OverflowText: passthrough },
+    './PosterCards': { PosterCardTitle: () => null },
+  });
   const { default: SharedListScreen } = loadSource('src/features/lists/SharedListScreen.tsx', {
     document: { title: '', createElement: () => ({ remove() {} }), head: { append() {} } }
   }, {
@@ -15,13 +20,13 @@ test('공유 목록은 원래 도서 유형을 유지한 응답의 최종 만화
     '@tanstack/react-query': { useQuery: () => ({ data: { title: 'List', shared_by: 'Owner', items: [item] } }) },
     '../../api/client': { apiFetch() {} },
     '../../components/ui': { ActionButton: passthrough, LoadingSpinner: passthrough, Notice: passthrough, OverflowText: passthrough, PageHeading: () => null },
-    '../../components/poster/PosterCards': { PosterCardTitle: () => null },
+    '../../components/poster/PosterLayout': posterLayout,
     '../../lib/mediaDefinitions': loadSource('src/lib/mediaDefinitions.ts'),
     '../../lib/queryKeys': loadSource('src/lib/queryKeys.ts')
   });
   let renderer;
   act(() => { renderer = create(React.createElement(SharedListScreen, { token: 'test-share' })); });
   assert.deepEqual(renderer.root.findByProps({ className: 'posterPlaceholder' }).children, ['만화']);
-  assert.deepEqual(renderer.root.findByProps({ className: 'posterMetaRow' }).children[0].children, ['만화 · 2026']);
+  assert.equal(renderer.root.findByType(posterLayout.PosterSummary).props.children, '만화 · 2026');
   act(() => { renderer.unmount(); });
 });

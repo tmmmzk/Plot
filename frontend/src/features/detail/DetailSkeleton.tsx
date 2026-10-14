@@ -1,3 +1,4 @@
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { LoadingAnnouncement, SkeletonBlock } from "../../components/ui/Skeleton";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
@@ -106,21 +107,16 @@ function CompactPosterRailSkeleton({
 }) {
   return (
     <div className={[structureStyles.block, "compactPosterRailSkeleton"].filter(Boolean).join(" ")}>
-      <div className="dragRailGroup">
-        <div className={["dragRailHeader", structureStyles.heading].filter(Boolean).join(" ")}>
-          <div className="dragRailHeading"><h2>{title}</h2></div>
-          <div
-            aria-hidden="true"
-            className={["dragRailHeaderActions", controls === "responsive" && detailStyles.relatedMediaSkeletonResponsiveControls].filter(Boolean).join(" ")}
-          >
-            <div className="dragRailControls">
+      <DragScrollRailSkeleton
+        heading={<h2>{title}</h2>}
+        headingClassName={structureStyles.heading}
+        actionsClassName={controls === "responsive" ? detailStyles.relatedMediaSkeletonResponsiveControls : undefined}
+        controls={<>
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
-            </div>
-          </div>
-        </div>
-        <div className="dragRailFrame">
-          <div className={["dragRail", detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail].filter(Boolean).join(" ")}>
+            </>}
+        className={[detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail].filter(Boolean).join(" ")}
+      >
             {Array.from({ length: count }, (_, index) => (
               <div aria-hidden="true" data-related-media-card="" className={[detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard].filter(Boolean).join(" ")} key={index}>
                 <span className="relatedMediaSkeletonPoster skeletonBlock" />
@@ -128,9 +124,7 @@ function CompactPosterRailSkeleton({
                 <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>
               </div>
             ))}
-          </div>
-        </div>
-      </div>
+          </DragScrollRailSkeleton>
     </div>
   );
 }

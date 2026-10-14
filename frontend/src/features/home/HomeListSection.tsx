@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
-import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { Notice, PosterShelfSkeleton } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
@@ -25,10 +25,10 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
   if (listQuery.error instanceof ApiError && listQuery.error.status === 404) return null;
   if (listQuery.isError) {
     return (
-      <section className="posterShelf">
+      <PosterShelfFrame>
         <h2>리스트</h2>
         <Notice state="error">{listQuery.error.message}</Notice>
-      </section>
+      </PosterShelfFrame>
     );
   }
 
@@ -37,16 +37,16 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
   // A smart list fills itself, so its works come and go as records change.
   const heading = <h2>{list.title}{list.kind === "smart" && <SmartListMark />}</h2>;
   return (
-    <section className="posterShelf">
+    <PosterShelfFrame>
       {!items.length && heading}
       {!items.length && <Notice>항목이 없습니다</Notice>}
       {!!items.length && (
-        <DragScrollRail className="posterRail" heading={heading} itemCount={items.length} label={list.title}>
+        <PosterRail heading={heading} itemCount={items.length} label={list.title}>
           {items.map((item) => (
             <ListPosterCard item={item} key={item.id} onOpen={() => openListItem(item, { onOpenCatalog, onOpenWork })} />
           ))}
-        </DragScrollRail>
+        </PosterRail>
       )}
-    </section>
+    </PosterShelfFrame>
   );
 }

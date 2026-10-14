@@ -2,13 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
-import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { PosterRailSkeleton, PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
+import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
 const typeOptions = mediaTypes.map((type) => ({ label: type.label, value: type.value }));
@@ -38,12 +39,12 @@ export function DiscoverScreen({
   const problems = discoverQuery.data?.problems ?? [];
 
   return (
-    <section className="pageScreen discoverScreen">
+    <section className={["pageScreen", discoverStyles.screen].filter(Boolean).join(" ")}>
       <PageHeading title="둘러보기" />
-      <div className="discoverTypeScroller">
+      <div className={discoverStyles.typeScroller}>
         <SegmentedControl
           ariaLabel="둘러볼 미디어 종류"
-          className="discoverTypeControl"
+          className={discoverStyles.typeControl}
           options={typeOptions}
           value={mediaType}
           onChange={onMediaTypeChange}
@@ -51,7 +52,7 @@ export function DiscoverScreen({
       </div>
       <select
         aria-label="둘러볼 미디어 종류"
-        className="discoverTypeSelect formControl"
+        className={[discoverStyles.typeSelect, "formControl"].filter(Boolean).join(" ")}
         value={mediaType}
         onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
       >
@@ -76,7 +77,7 @@ export function DiscoverScreen({
       )}
 
       {!!sections.length && (
-        <div className="discoverSections">
+        <div className={discoverStyles.sections}>
           {sections.map((section) => (
             <DiscoverRail
               key={`${mediaType}:${section.key}`}
@@ -101,9 +102,8 @@ function DiscoverRail({
   section: DiscoverSection;
 }) {
   return (
-    <section className="posterShelf">
-      <DragScrollRail
-        className="posterRail"
+    <PosterShelfFrame>
+      <PosterRail
         heading={<h2>{section.title}</h2>}
         itemCount={section.items.length}
         label={section.title}
@@ -115,15 +115,15 @@ function DiscoverRail({
               key={workKey(result)}
               layout="rail"
               onOpen={() => onOpenCatalog(result)}
-              posterOverlay={<span className="discoverRank">{index + 1}</span>}
+              posterOverlay={<span className={discoverStyles.rank}>{index + 1}</span>}
               result={result}
               summary={summary}
               titleLines={2}
             />
           );
         })}
-      </DragScrollRail>
-    </section>
+      </PosterRail>
+    </PosterShelfFrame>
   );
 }
 
@@ -139,24 +139,17 @@ function uniqueItems(items: SearchResult[]) {
 
 function DiscoverSkeleton() {
   return (
-    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className="discoverSections">
+    <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
-        <section className="posterShelf" key={sectionIndex}>
-          <div className="dragRailGroup">
-            <div className="dragRailHeader">
-              <div className="dragRailHeading">
-                <span aria-hidden="true" className="discoverSkeletonHeading skeletonBlock" />
-              </div>
-            </div>
-            <div className="dragRailFrame">
-              <div className="dragRail posterRail discoverSkeletonRail">
+        <PosterShelfFrame key={sectionIndex}>
+          <PosterRailSkeleton heading={<>
+                <span aria-hidden="true" className={[discoverStyles.skeletonHeading, "skeletonBlock"].filter(Boolean).join(" ")} />
+              </>} className={discoverStyles.skeletonRail}>
                 {Array.from({ length: 7 }, (_, itemIndex) => (
                   <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
                 ))}
-              </div>
-            </div>
-          </div>
-        </section>
+              </PosterRailSkeleton>
+        </PosterShelfFrame>
       ))}
     </div>
   );

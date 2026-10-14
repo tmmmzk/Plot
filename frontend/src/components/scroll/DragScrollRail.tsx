@@ -4,6 +4,7 @@ import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } fr
 
 import { IconButton } from "../ui";
 import { useDragScroll } from "./useDragScroll";
+import scrollStyles from "./scroll.module.css";
 
 export function DragScrollRail({
   actions,
@@ -12,7 +13,8 @@ export function DragScrollRail({
   heading,
   headingClassName = "",
   itemCount,
-  label
+  label,
+  "data-poster-rail": posterRail
 }: {
   actions?: ReactNode;
   children: ReactNode;
@@ -21,6 +23,7 @@ export function DragScrollRail({
   headingClassName?: string;
   itemCount: number;
   label: string;
+  "data-poster-rail"?: string;
 }) {
   const railRef = useRef<HTMLDivElement>(null);
   const { dragging, dragProps } = useDragScroll<HTMLDivElement>();
@@ -68,14 +71,14 @@ export function DragScrollRail({
   }, [itemCount]);
 
   return (
-    <div className="dragRailGroup">
+    <div className={scrollStyles.group}>
       {(heading || actions || scrollable) && (
-        <div className={`dragRailHeader${headingClassName ? ` ${headingClassName}` : ""}`} data-drag-rail-heading="">
-          {heading && <div className="dragRailHeading">{heading}</div>}
-          <div className="dragRailHeaderActions">
+        <div className={[scrollStyles.header, headingClassName].filter(Boolean).join(" ")} data-drag-rail-heading="">
+          {heading && <div className={scrollStyles.heading}>{heading}</div>}
+          <div className={scrollStyles.headerActions}>
             {actions}
             {scrollable && (
-              <div aria-label={`${label} 이동`} className="dragRailControls" data-drag-rail-controls="" role="group">
+              <div aria-label={`${label} 이동`} className={scrollStyles.controls} data-drag-rail-controls="" role="group">
                 <IconButton disabled={!edges.left} label={`${label} 이전`} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
                 <IconButton disabled={!edges.right} label={`${label} 다음`} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
               </div>
@@ -83,11 +86,13 @@ export function DragScrollRail({
           </div>
         </div>
       )}
-      <div className={`dragRailFrame${edges.left ? " canScrollLeft" : ""}${edges.right ? " canScrollRight" : ""}`}>
+      <div data-drag-rail-frame="" data-scroll-left={edges.left ? "" : undefined} data-scroll-right={edges.right ? "" : undefined} className={[scrollStyles.frame, edges.left ? scrollStyles.canScrollLeft : "", edges.right ? scrollStyles.canScrollRight : ""].filter(Boolean).join(" ")}>
         <div
           {...dragProps}
+          data-drag-rail=""
+          data-poster-rail={posterRail}
           aria-label={label}
-          className={`dragRail ${className}${dragging ? " dragging" : ""}`}
+          className={[scrollStyles.rail, className, dragging ? scrollStyles.dragging : ""].filter(Boolean).join(" ")}
           onFocus={revealFocused}
           onScroll={updateEdges}
           ref={railRef}

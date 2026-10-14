@@ -1,0 +1,5 @@
+/* Shared save button spacing; original search stylesheet position. */
+
+.saveButton {
+  margin-top: 12px;
+}

@@ -10,7 +10,9 @@ import { searchMedia } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
-import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
+import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
+import { SearchResultAction } from "../../components/search/SearchLayout";
+import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
 import { getMediaTypeLabel, getProviderName, workKey } from "../../lib/mediaDefinitions";
@@ -72,7 +74,7 @@ export function AddListItemsDialog({
           <input aria-label="라이브러리 작품 검색" autoFocus className="formControl" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
           {loadingLibrary ? <div className="listPickerScroll listPickerLoading"><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
-            <div className="posterGrid listPickerScroll">
+            <PosterGridFrame className="listPickerScroll">
               {filteredLibrary.map(({ item }) => <MediaPickerItem
                 added={currentMediaIds.has(item.id)}
                 key={item.id}
@@ -83,7 +85,7 @@ export function AddListItemsDialog({
                 title={item.title}
                 onAdd={() => onAddLibrary(item.id)}
               />)}
-            </div>
+            </PosterGridFrame>
           </>}
         </div>
       ) : (
@@ -94,7 +96,7 @@ export function AddListItemsDialog({
           {!catalogQuery.isFetching && searchTerm && !catalogQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
           {!!catalogQuery.data?.problems.length && <Notice state="warning">{catalogQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>}
           {catalogQuery.isFetching ? <div className="listPickerScroll"><PosterShelfSkeleton count={6} layout="grid" showAction /></div> : (
-            <div className="posterGrid listPickerScroll">
+            <PosterGridFrame className="listPickerScroll">
               {results.map((result) => {
                 const key = workKey(result);
                 return <MediaPickerItem
@@ -108,7 +110,7 @@ export function AddListItemsDialog({
                   onAdd={() => onAddCatalog(result)}
                 />;
               })}
-            </div>
+            </PosterGridFrame>
           )}
         </div>
       )}
@@ -122,25 +124,25 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
   added: boolean; disabled: boolean; meta: string; onAdd: () => Promise<void>; pending: boolean; posterUrl: string; title: string;
 }) {
   return (
-    <article className="posterCardSlot">
+    <PosterCardSlot>
       <PosterButton disabled={added || disabled} title={title} label={added ? `${title}: 이미 담긴 작품` : `${title} 리스트에 추가`} posterUrl={posterUrl} placeholder="작품" onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
-      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={meta}>{meta}</OverflowText></div>
-      <ActionButton className="searchAction" disabled={added || disabled} loading={pending} loadingLabel="추가 중" onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
+      <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
+      <SearchResultAction disabled={added || disabled} loading={pending} loadingLabel="추가 중" onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
         <FontAwesomeIcon icon={added ? faCheck : faPlus} /> {added ? "담김" : "추가"}
-      </ActionButton>
-    </article>
+      </SearchResultAction>
+    </PosterCardSlot>
   );
 }
 
 function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; pending: boolean; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: pending });
   return (
-    <article ref={setNodeRef} className={`posterCardSlot listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
+    <PosterCardSlot ref={setNodeRef} className={`listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
       <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-      <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</OverflowText></div>
+      <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
       <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className="listManagePosterDrag" disabled={pending} title="드래그하여 순서 변경" type="button" />
       <IconButton className="listManageRemove" disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
-    </article>
+    </PosterCardSlot>
   );
 }
 
@@ -171,9 +173,9 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
       {!items.length && <Notice>리스트에 담긴 작품이 없습니다.</Notice>}
       <DndContext collisionDetection={closestCenter} modifiers={[restrictToWindowEdges]} sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((item) => item.id)} strategy={rectSortingStrategy}>
-          <div className="posterGrid" role="list">
+          <PosterGridFrame role="list">
             {items.map((item) => <SortablePosterItem key={item.id} item={item} pending={pending} onRemove={() => setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))} />)}
-          </div>
+          </PosterGridFrame>
         </SortableContext>
       </DndContext>
       {error && <Notice state="error">{error}</Notice>}

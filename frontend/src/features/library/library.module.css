@@ -1,10 +1,10 @@
 /* Library screen, view controls, and filters. */
 
-.pageScreen:has(> .libraryEmptyState) {
+:global(.pageScreen):has(> .emptyState) {
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-.libraryEmptyState {
+.emptyState {
   display: grid;
   align-content: center;
   justify-items: center;
@@ -14,35 +14,36 @@
   text-align: center;
 }
 
-.libraryEmptyCopy {
+.emptyCopy {
   display: grid;
   gap: var(--space-1);
 }
 
-.libraryEmptyCopy strong {
+.emptyCopy strong {
   color: var(--text);
   font-size: 18px;
   font-weight: 650;
 }
 
-.libraryEmptyCopy p {
+.emptyCopy p {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
 }
 
-.categoryControls {
+.controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
 
-.categoryControls select {
+.controls select {
   min-width: 138px;
   height: 42px;
-  padding: 0 36px 0 14px;
+  padding-block: 0;
+  padding-left: 14px;
   border: 0;
   border-radius: 14px;
   background-color: var(--control);
@@ -52,31 +53,31 @@
 }
 
 @media (max-width: 460px) {
-  .categoryControls {
+  .controls {
     width: 100%;
     justify-content: flex-start;
   }
-  .categoryControls label {
+  .controls label {
     flex: 1 1 120px;
   }
-  .categoryControls select {
+  .controls select {
     width: 100%;
     min-width: 0;
   }
 }
 
-.mobileLibraryViewButton {
+.mobileViewButton {
   display: none;
 }
 
 @media (max-width: 720px) {
-  .libraryFilterFields label > span {
+  .filterFields label > span {
     color: var(--muted);
     font-size: 12px;
     font-weight: 650;
   }
 
-  .libraryFilterFields select {
+  .filterFields select {
     width: 100%;
     height: 44px;
     padding: 0 14px;
@@ -87,44 +88,44 @@
     font-size: 16px;
   }
 
-  .mobileLibraryViewButton {
+  .mobileViewButton {
     display: inline-flex;
     flex: 0 0 auto;
   }
 
-  .libraryFilterDialog {
+  .filterDialog {
     display: grid;
     gap: 24px;
   }
 
-  .libraryFilterFields {
+  .filterFields {
     display: grid;
     gap: 18px;
   }
 
-  .libraryFilterFields label {
+  .filterFields label {
     display: grid;
     gap: 8px;
   }
 
-  .libraryFilterDone {
+  .filterDone {
     justify-self: end;
   }
 }
 
 @media (max-width: 360px) {
-  .mobileLibraryViewButton .actionButtonContent {
+  .mobileViewButton :global(.actionButtonContent) {
     gap: 0;
     font-size: 0;
   }
 
-  .mobileLibraryViewButton svg {
+  .mobileViewButton svg {
     font-size: 15px;
   }
 }
 
 @media (max-width: 720px) {
-  .desktopCategoryControls {
+  .desktopControls {
     display: none;
   }
 }

@@ -1,4 +1,5 @@
 import { type MutableRefObject, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import scrollStyles from "./scroll.module.css";
 
 /** Vertical scroll area that fades its top and bottom edges while more content lies beyond them. */
 export function FadeScroll({ children, className = "", contentKey, frameClassName = "", label, scrollRef: givenRef }: {
@@ -39,10 +40,10 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
   }, [contentKey]);
 
   return (
-    <div className={["fadeScrollFrame", frameClassName].filter(Boolean).join(" ")}>
+    <div className={[scrollStyles.fadeFrame, frameClassName].filter(Boolean).join(" ")}>
       <div
         aria-label={label}
-        className={["fadeScroll", className].filter(Boolean).join(" ")}
+        className={[scrollStyles.fadeScroll, className].filter(Boolean).join(" ")}
         onScroll={updateEdges}
         ref={attachScroll}
         role={label ? "region" : undefined}
@@ -50,8 +51,8 @@ export function FadeScroll({ children, className = "", contentKey, frameClassNam
       >
         {children}
       </div>
-      <span aria-hidden="true" className="fadeScrollEdge isTop" style={{ opacity: edges.up ? 1 : 0 }} />
-      <span aria-hidden="true" className="fadeScrollEdge isBottom" style={{ opacity: edges.down ? 1 : 0 }} />
+      <span aria-hidden="true" className={[scrollStyles.fadeEdge, scrollStyles.isTop].filter(Boolean).join(" ")} style={{ opacity: edges.up ? 1 : 0 }} />
+      <span aria-hidden="true" className={[scrollStyles.fadeEdge, scrollStyles.isBottom].filter(Boolean).join(" ")} style={{ opacity: edges.down ? 1 : 0 }} />
     </div>
   );
 }

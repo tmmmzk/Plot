@@ -3,14 +3,14 @@ import { useMemo } from "react";
 
 import { updatePreferences } from "../../api/auth";
 import { getItemStructures } from "../../api/library";
-import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
+import { PosterShelfFrame, PosterGridFrame } from "../../components/poster/PosterLayout";
+import { TVSeasonCard } from "../../components/poster/TVSeasonCard";
 import { preferencesMutationScope } from "../../lib/preferences";
-import { PosterCardTitle, PosterTrackingSummary } from "../../components/poster/PosterCards";
-import { Notice, OverflowText, PageHeading, PosterShelfSkeleton } from "../../components/ui";
+import { Notice, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { MEDIA_GC_TIME_MS, mediaClientCacheTtl } from "../../lib/cache";
-import { dateTime, formatPartialDate } from "../../lib/format";
-import { getLatestEntriesByMedia, getPosterDate, getPosterSummaryText, getProgressPercent } from "../../lib/librarySelectors";
-import { type LibrarySort, getStatusIcon, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
+import { dateTime } from "../../lib/format";
+import { getLatestEntriesByMedia, getProgressPercent } from "../../lib/librarySelectors";
+import { type LibrarySort, getStatusLabel, statusOrder } from "../../lib/mediaDefinitions";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { UserPreferences, UserPreferencesPatch } from "../../types/preferences";
 import { queryKeys } from "../../lib/queryKeys";
@@ -129,9 +129,9 @@ export function TVSeriesScreen({
       )}
       {!loading && !loadingStructures && !structureError && !!series.length && !visibleSeriesCount && <Notice>표시할 시즌 정보가 없습니다</Notice>}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "status" && groupedCards.map((section) => (
-        <section className="posterShelf" key={section.key}>
+        <PosterShelfFrame key={section.key}>
           <h2>{section.label}</h2>
-          <div className="posterGrid">
+          <PosterGridFrame>
             {section.cards.map(({ group, seriesRecord, tracking }) => (
               <TVSeasonCard
                 group={group}
@@ -145,11 +145,11 @@ export function TVSeriesScreen({
                 onOpen={() => onOpenSeason(seriesRecord, group.id)}
               />
             ))}
-          </div>
-        </section>
+          </PosterGridFrame>
+        </PosterShelfFrame>
       ))}
       {!loading && !loadingStructures && !!seasonCards.length && grouping === "none" && (
-        <div className="posterGrid">
+        <PosterGridFrame>
           {seasonCards.map(({ group, seriesRecord, tracking }) => (
             <TVSeasonCard
               group={group}
@@ -163,59 +163,9 @@ export function TVSeriesScreen({
               onOpen={() => onOpenSeason(seriesRecord, group.id)}
             />
           ))}
-        </div>
+        </PosterGridFrame>
       )}
       {preferenceMutation.error && <Notice state="error">{preferenceMutation.error.message}</Notice>}
     </section>
-  );
-}
-function TVSeasonCard({
-  group,
-  onOpen,
-  preferences,
-  showStatusIcon,
-  showStatusSummary,
-  tracking,
-  trackingNumber,
-  work
-}: {
-  group: MediaStructure["groups"][number];
-  onOpen: () => void;
-  preferences: UserPreferences;
-  showStatusIcon: boolean;
-  showStatusSummary: boolean;
-  tracking?: LibraryRecord;
-  trackingNumber?: number;
-  work: LibraryRecord["item"];
-}) {
-  const progress = tracking ? getProgressPercent(tracking) : 0;
-  const title = `${work.title} · ${group.title}`;
-  const summary = tracking
-    ? getPosterSummaryText(tracking, trackingNumber, { includeStatus: showStatusSummary })
-    : showStatusSummary ? "기록 없음" : "";
-  const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPartialDate(group.released_at, preferences) : "";
-  return (
-    <article className="posterCardSlot">
-      <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className="posterCard" onClick={onOpen} type="button">
-        <span className="posterArtwork">
-          {group.poster_url || work.images.poster.url
-            ? <img alt="" loading="lazy" src={group.poster_url || work.images.poster.url} />
-            : <span className="posterPlaceholder">TV</span>}
-          {(showStatusIcon && tracking || posterDate) && (
-            <span className="posterStatusMetadata">
-              {showStatusIcon && tracking && (
-                <span className={`posterStatusIcon status-${tracking.status}`} title={getStatusLabel(tracking.status)}>
-                  <FontAwesomeIcon className="posterStatusGlyph" icon={getStatusIcon(tracking.status)} />
-                </span>
-              )}
-              {posterDate && <time>{posterDate}</time>}
-            </span>
-          )}
-          {tracking && tracking.status !== "completed" && progress > 0 && <span className="posterProgress" aria-hidden="true"><span style={{ transform: `scaleX(${progress / 100})` }} /></span>}
-        </span>
-        <PosterCardTitle badge={`시즌 ${group.number}`} title={work.title} />
-      </button>
-      {summary && <div className="posterMetaRow"><OverflowText className="posterSummary" tooltip={summary}>{tracking ? <PosterTrackingSummary item={tracking} showStatus={showStatusSummary} trackingNumber={trackingNumber} /> : summary}</OverflowText></div>}
-    </article>
   );
 }

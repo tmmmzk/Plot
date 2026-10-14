@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
-import { ActionButton, LoadingSpinner, Notice, OverflowText, PageHeading } from "../../components/ui";
-import { PosterCardTitle } from "../../components/poster/PosterCards";
+import { PosterPresentation, PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
+import { ActionButton, LoadingSpinner, Notice, PageHeading } from "../../components/ui";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
@@ -50,15 +50,12 @@ export default function SharedListScreen({ token }: { token: string }) {
         <p className="sharedListOwner">{query.data.shared_by} 님이 공유한 리스트</p>
       </div>
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
-      {!!query.data.items.length && <div className="posterGrid" role="list">
-        {query.data.items.map((item, index) => <article className="posterCardSlot" key={index} role="listitem">
-          <div className="posterCard sharedListPoster">
-            <span className="posterArtwork">{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.classification.effective)}</span>}</span>
-            <PosterCardTitle title={item.title} />
-          </div>
-          <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</OverflowText></div>
-        </article>)}
-      </div>}
+      {!!query.data.items.length && <PosterGridFrame role="list">
+        {query.data.items.map((item, index) => <PosterCardSlot key={index} role="listitem">
+          <PosterPresentation className="sharedListPoster" placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+          <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+        </PosterCardSlot>)}
+      </PosterGridFrame>}
     </>}
   </main>;
 }

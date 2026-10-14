@@ -1,21 +1,21 @@
 /* Shared horizontal rail layout and controls. */
 
-[data-records-section]:has(.dragRail:empty) .dragRailFrame {
+[data-records-section]:has(.rail:empty) .frame {
   display: none;
 }
 
-.dragRailFrame {
+.frame {
   position: relative;
   min-width: 0;
 }
 
-.dragRailGroup {
+.group {
   display: grid;
   gap: inherit;
   min-width: 0;
 }
 
-.dragRailHeader {
+.header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,26 +23,26 @@
   min-width: 0;
 }
 
-.dragRailHeading {
+.heading {
   min-width: 0;
 }
 
-.dragRailHeaderActions,
-.dragRailControls {
+.headerActions,
+.controls {
   display: flex;
   align-items: center;
 }
 
-.dragRailHeaderActions {
+.headerActions {
   gap: var(--space-1);
   margin-left: auto;
 }
 
-.dragRailControls {
+.controls {
   gap: var(--rail-control-gap);
 }
 
-.dragRailControls button {
+.controls button {
   display: inline-grid;
   flex: 0 0 var(--rail-control-size);
   width: var(--rail-control-size);
@@ -55,12 +55,12 @@
   color: var(--text);
 }
 
-.dragRailControls button svg {
+.controls button svg {
   width: 10px;
 }
 
-.dragRailFrame::before,
-.dragRailFrame::after {
+.frame::before,
+.frame::after {
   position: absolute;
   top: 0;
   bottom: var(--space-1);
@@ -72,7 +72,7 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-.dragRailFrame::before {
+.frame::before {
   left: 0;
   background: linear-gradient(
     to right,
@@ -80,7 +80,7 @@
     transparent
   );
 }
-.dragRailFrame::after {
+.frame::after {
   right: 0;
   background: linear-gradient(
     to left,
@@ -88,76 +88,79 @@
     transparent
   );
 }
-.dragRailFrame.canScrollLeft::before,
-.dragRailFrame.canScrollRight::after {
+.frame.canScrollLeft::before,
+.frame.canScrollRight::after {
   opacity: 1;
 }
 
-.dragRail {
-  max-width: 100%;
+.rail {
   overflow-x: auto;
-  padding-inline-end: var(--rail-peek);
   overscroll-behavior-inline: contain;
-  scrollbar-width: none;
   cursor: grab;
   user-select: none;
 }
 
+.rail:where(:not([data-poster-rail])) {
+  max-width: 100%;
+  padding-inline-end: var(--rail-peek);
+  scrollbar-width: none;
+}
+
 /* The rail takes focus for keyboard scrolling; its ring stands clear of the cards it holds. */
-.dragRail:focus-visible {
+.rail:focus-visible {
   outline-offset: var(--space-half);
 }
 
 /* The rail clips anything outside its box, so whatever takes focus inside it draws the ring inward, and
    is scrolled clear of the edge fades. */
-.dragRail :focus-visible {
+.rail :focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
   scroll-margin-inline: var(--rail-peek);
 }
 
-.dragRail img,
-.dragRail a {
+.rail img,
+.rail a {
   -webkit-user-drag: none;
 }
 
-.dragRail::-webkit-scrollbar {
+.rail::-webkit-scrollbar {
   display: none;
 }
-.dragRail.dragging {
+.rail.dragging {
   cursor: grabbing;
   scroll-snap-type: none;
 }
 
 @media (max-width: 720px) {
-  .dragRailHeader {
+  .header {
     min-height: 34px;
   }
 
-  .dragRailControls {
+  .controls {
     display: none;
   }
 
-  .dragRailHeaderActions:not(:has(> :not(.dragRailControls))) {
+  .headerActions:not(:has(> :not(.controls))) {
     display: none;
   }
 
-  .dragRailFrame:has(> .posterRail)::before,
-.dragRailFrame:has(> .posterRail)::after {
+  .frame:has(> [data-poster-rail])::before,
+.frame:has(> [data-poster-rail])::after {
     width: calc(var(--rail-peek) + var(--mobile-page-gutter));
   }
 
-  .dragRailFrame:has(> .posterRail)::before {
+  .frame:has(> [data-poster-rail])::before {
     left: calc(var(--mobile-page-gutter) * -1);
   }
 
-  .dragRailFrame:has(> .posterRail)::after {
+  .frame:has(> [data-poster-rail])::after {
     right: calc(var(--mobile-page-gutter) * -1);
   }
 }
 
 /* FadeScroll: vertical scroll areas fade the edge that still has content beyond it. */
 
-.fadeScrollFrame {
+.fadeFrame {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -171,7 +174,7 @@
   overscroll-behavior: contain;
 }
 
-.fadeScrollEdge {
+.fadeEdge {
   position: absolute;
   right: 0;
   left: 0;
@@ -182,29 +185,12 @@
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-.fadeScrollEdge.isTop {
+.fadeEdge.isTop {
   top: 0;
   background: linear-gradient(to bottom, var(--panel), transparent);
 }
 
-.fadeScrollEdge.isBottom {
+.fadeEdge.isBottom {
   bottom: 0;
   background: linear-gradient(to top, var(--panel), transparent);
-}
-
-@media (max-width: 720px) {
-  .posterRail {
-    width: auto;
-    max-width: none;
-    margin-inline: calc(var(--mobile-page-gutter) * -1);
-    gap: 14px;
-    padding: 0 var(--mobile-page-gutter) 10px;
-    scroll-padding-inline: var(--mobile-page-gutter);
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  .posterRail::-webkit-scrollbar {
-    display: none;
-  }
 }

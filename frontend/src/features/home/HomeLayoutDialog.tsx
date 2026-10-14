@@ -19,6 +19,7 @@ import type { HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
+import dialogStyles from "./home-dialog.module.css";
 
 export type HomeBackgroundUpdate =
   | { kind: "keep" }
@@ -102,7 +103,7 @@ export default function HomeLayoutDialog({
 
   return (
     <DialogFrame
-      className="homeLayoutDialog"
+      className={dialogStyles.layoutDialog}
       closeDisabled={busy}
       dirty={changed || Boolean(backgroundFile)}
       discardDescription="홈 구성 변경은 저장되지 않습니다."
@@ -126,13 +127,13 @@ export default function HomeLayoutDialog({
         />
       ) : (
         <>
-          <section className="homeBackgroundEditor">
-            <div className="homeLayoutSectionHeading">
+          <section className={dialogStyles.backgroundEditor}>
+            <div className={dialogStyles.layoutSectionHeading}>
               <div className="settingsSectionHeadingCopy">
                 <h2>배경</h2>
                 <p className="settingsDescription">업로드 된 이미지는 디더링 처리 되어 표시됩니다.</p>
               </div>
-              <div className="homeBackgroundActions">
+              <div className={dialogStyles.backgroundActions}>
                 <input
                   accept="image/png,image/jpeg,image/webp"
                   hidden
@@ -170,17 +171,17 @@ export default function HomeLayoutDialog({
                 )}
               </div>
             </div>
-            <div className="homeBackgroundPreview">
+            <div className={dialogStyles.backgroundPreview}>
               {previewUrl ? <img alt="홈 배경 미리보기" src={previewUrl} /> : <span>설정된 배경이 없습니다</span>}
             </div>
             {selectionError && <Notice state="error">{selectionError}</Notice>}
           </section>
 
-          <section className="homeSectionsEditor">
-            <div className="homeLayoutSectionHeading"><h2>홈 섹션</h2></div>
+          <section className={dialogStyles.sectionsEditor}>
+            <div className={dialogStyles.layoutSectionHeading}><h2>홈 섹션</h2></div>
             <DndContext collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} sensors={sensors} onDragEnd={handleDragEnd}>
               <SortableContext items={sections.map(homeSectionId)} strategy={verticalListSortingStrategy}>
-                <div className="homeLayoutRows">
+                <div className={dialogStyles.layoutRows}>
                   {sections.map((section) => (
                     <SortableHomeSection
                       key={homeSectionId(section)}
@@ -195,7 +196,7 @@ export default function HomeLayoutDialog({
                 </div>
               </SortableContext>
             </DndContext>
-            <div className="homeLayoutAdd">
+            <div className={dialogStyles.layoutAdd}>
               <label><span>새 섹션</span><select aria-label="추가할 홈 섹션" disabled={busy || full || !available.length} onChange={(event) => setChosenId(event.target.value)} value={nextId}>
                 {!available.length && <option>추가할 섹션 없음</option>}
                 {availableBuiltins.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
@@ -210,8 +211,8 @@ export default function HomeLayoutDialog({
             {full && <Notice>홈 섹션은 {MAX_HOME_SECTIONS}개까지 둘 수 있습니다. 새로 추가하려면 하나를 지워 주세요.</Notice>}
           </section>
           {error && <Notice state="error">{error}</Notice>}
-          <div className="homeLayoutActions">
-            <ActionButton variant="primary" className="saveButton homeLayoutSave" disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
+          <div className={dialogStyles.layoutActions}>
+            <ActionButton variant="primary" className={["saveButton", dialogStyles.layoutSave].filter(Boolean).join(" ")} disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
           </div>
         </>
       )}
@@ -237,14 +238,14 @@ function SortableHomeSection({
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: homeSectionId(section), disabled });
   return (
     <article
-      className={`homeLayoutRow${isDragging ? " dragging" : ""}`}
+      className={[dialogStyles.layoutRow, isDragging ? dialogStyles.dragging : ""].filter(Boolean).join(" ")}
       ref={setNodeRef}
       style={{ transform: DndCss.Transform.toString(transform), transition }}
     >
       <IconButton
         {...attributes}
         {...listeners}
-        className="homeLayoutHandle"
+        className={dialogStyles.layoutHandle}
         disabled={disabled}
         label={`${label} 순서 이동`}
         title="순서 변경"
@@ -252,7 +253,7 @@ function SortableHomeSection({
         <FontAwesomeIcon icon={faGripVertical} />
       </IconButton>
       <strong>{label}{smart && <SmartListMark />}</strong>
-      <label className="homeLayoutLimit">
+      <label className={dialogStyles.layoutLimit}>
         <input
           aria-label={`${label} 표시 개수`}
           disabled={disabled}
@@ -264,7 +265,7 @@ function SortableHomeSection({
         />
         <span aria-hidden="true">개</span>
       </label>
-      <div className="homeLayoutRowActions">
+      <div className={dialogStyles.layoutRowActions}>
         <IconButton disabled={disabled} label="홈에서 제거" onClick={onRemove} title="홈에서 제거"><FontAwesomeIcon icon={faXmark} /></IconButton>
       </div>
     </article>
