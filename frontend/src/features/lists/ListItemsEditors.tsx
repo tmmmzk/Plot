@@ -10,7 +10,7 @@ import { searchMedia } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
-import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
+import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterPresentation, PosterSummary } from "../../components/poster/PosterLayout";
 import { SearchResultAction } from "../../components/search/SearchLayout";
 import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
@@ -21,6 +21,8 @@ import type { LibraryRecord } from "../../types/library";
 import type { MediaListItem } from "../../types/lists";
 import type { MediaType, SearchResponse, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 export function AddListItemsDialog({
   current,
@@ -67,14 +69,14 @@ export function AddListItemsDialog({
   });
 
   return (
-    <DialogFrame className="listItemsDialog" closeDisabled={!!pendingKey} onClose={onClose} title="작품 추가">
+    <DialogFrame className={styles.itemsDialog} closeDisabled={!!pendingKey} onClose={onClose} title="작품 추가">
       <SegmentedControl ariaLabel="작품을 찾을 곳" options={[{ label: "라이브러리", value: "library" }, { label: "전체 검색", value: "search" }]} value={source} onChange={setSource} />
       {source === "library" ? (
-        <div className="listPickerBody">
+        <div className={styles.pickerBody}>
           <input aria-label="라이브러리 작품 검색" autoFocus className="formControl" placeholder="제목 검색" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} />
-          {loadingLibrary ? <div className="listPickerScroll listPickerLoading"><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
+          {loadingLibrary ? <div className={cx(styles.pickerScroll, styles.pickerLoading)}><LoadingSpinner label="라이브러리를 불러오는 중입니다" /></div> : <>
             {!filteredLibrary.length && <Notice>{library.length ? "검색 결과가 없습니다" : "라이브러리에 작품이 없습니다. 전체 검색에서 작품을 찾아 추가할 수 있습니다."}</Notice>}
-            <PosterGridFrame className="listPickerScroll">
+            <PosterGridFrame className={styles.pickerScroll}>
               {filteredLibrary.map(({ item }) => <MediaPickerItem
                 added={currentMediaIds.has(item.id)}
                 key={item.id}
@@ -89,14 +91,14 @@ export function AddListItemsDialog({
           </>}
         </div>
       ) : (
-        <div className="listPickerBody">
+        <div className={styles.pickerBody}>
           <TopSearchBar inline activeMediaType={mediaType} initialQuery={searchTerm} onSearch={(query, type) => { setSearchTerm(query); setMediaType(type); }} />
           {catalogQuery.error && <Notice state="error">{catalogQuery.error.message}</Notice>}
           {!searchTerm && <Notice>라이브러리에 없는 작품도 제목으로 검색해 추가할 수 있습니다.</Notice>}
           {!catalogQuery.isFetching && searchTerm && !catalogQuery.error && !results.length && <Notice>검색 결과가 없습니다</Notice>}
           {!!catalogQuery.data?.problems.length && <Notice state="warning">{catalogQuery.data.problems.map((problem) => `${problem.provider_name}: ${problem.message}`).join(" / ")}</Notice>}
-          {catalogQuery.isFetching ? <div className="listPickerScroll"><PosterShelfSkeleton count={6} layout="grid" showAction /></div> : (
-            <PosterGridFrame className="listPickerScroll">
+          {catalogQuery.isFetching ? <div className={styles.pickerScroll}><PosterShelfSkeleton count={6} layout="grid" showAction /></div> : (
+            <PosterGridFrame className={styles.pickerScroll}>
               {results.map((result) => {
                 const key = workKey(result);
                 return <MediaPickerItem
@@ -124,9 +126,9 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
   added: boolean; disabled: boolean; meta: string; onAdd: () => Promise<void>; pending: boolean; posterUrl: string; title: string;
 }) {
   return (
-    <PosterCardSlot>
+    <PosterCardSlot className={styles.pickerSlot}>
       <PosterButton disabled={added || disabled} title={title} label={added ? `${title}: 이미 담긴 작품` : `${title} 리스트에 추가`} posterUrl={posterUrl} placeholder="작품" onOpen={() => { if (!added && !disabled) void onAdd().catch(() => undefined); }} />
-      <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
+      <PosterMetaRow><PosterSummary textOnly tooltip={meta}>{meta}</PosterSummary></PosterMetaRow>
       <SearchResultAction disabled={added || disabled} loading={pending} loadingLabel="추가 중" onClick={() => void onAdd().catch(() => undefined)} size="compact" variant={added ? "secondary" : "primary"}>
         <FontAwesomeIcon icon={added ? faCheck : faPlus} /> {added ? "담김" : "추가"}
       </SearchResultAction>
@@ -137,11 +139,11 @@ function MediaPickerItem({ added, disabled, meta, onAdd, pending, posterUrl, tit
 function SortablePosterItem({ item, pending, onRemove }: { item: MediaListItem; pending: boolean; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: pending });
   return (
-    <PosterCardSlot ref={setNodeRef} className={`listManagePosterSlot${isDragging ? " dragging" : ""}`} style={{ transform: DndCss.Transform.toString(transform), transition }}>
-      <PosterButton disabled onOpen={() => undefined} placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-      <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
-      <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className="listManagePosterDrag" disabled={pending} title="드래그하여 순서 변경" type="button" />
-      <IconButton className="listManageRemove" disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
+    <PosterCardSlot ref={setNodeRef} className={cx(styles.managePosterSlot, isDragging && styles.dragging)} style={{ transform: DndCss.Transform.toString(transform), transition }}>
+      <PosterPresentation placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+      <PosterMetaRow><PosterSummary textOnly tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+      <button {...attributes} {...listeners} aria-label={`${item.title} 순서 이동`} className={styles.managePosterDrag} disabled={pending} title="드래그하여 순서 변경" type="button" />
+      <IconButton className={styles.manageRemove} disabled={pending} label={`${item.title} 빼기`} onClick={onRemove}><FontAwesomeIcon icon={faXmark} /></IconButton>
     </PosterCardSlot>
   );
 }
@@ -165,7 +167,7 @@ export function ManageListItemsEditor({ error, initial, onCancel, onSave, pendin
     });
   };
   return (
-    <div className="listManageInline">
+    <div className={styles.manageInline}>
       <div className="settingsSectionHeading"><h2>작품 관리</h2><div className="artworkEditorActions">
         <ActionButton disabled={pending} onClick={onCancel}>취소</ActionButton>
         <ActionButton disabled={!changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave(items.map((item) => item.id))} variant="primary">저장</ActionButton>

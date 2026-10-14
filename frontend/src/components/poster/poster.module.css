@@ -93,6 +93,14 @@
   white-space: nowrap;
 }
 
+/* A summary that is only words, under a card that has no status or progress to show. */
+.summary.textOnly {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.6;
+}
+
 .cardTitle {
   display: flex;
   align-items: center;
@@ -214,6 +222,24 @@
 
 .card:hover .artwork {
   box-shadow: var(--shadow-soft);
+}
+
+/* A card that only shows a work, such as a shared list's or one being reordered, does not answer the pointer. */
+.static {
+  cursor: default;
+}
+
+.static:hover .artwork {
+  box-shadow: none;
+}
+
+.static:hover .artwork img {
+  opacity: 1;
+}
+
+.card:disabled {
+  cursor: default;
+  opacity: 0.65;
 }
 
 /* The focus ring follows the artwork, inside it, so a rail never cuts it; a light line keeps it apart

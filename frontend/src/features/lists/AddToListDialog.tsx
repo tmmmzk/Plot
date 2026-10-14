@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cacheMediaList } from "../../lib/listCache";
 import { queryKeys } from "../../lib/queryKeys";
 import type { SearchResult } from "../../types/media";
+import styles from "./lists.module.css";
 
 type AddToListTarget =
   | { kind: "library"; mediaId: number }
@@ -53,8 +54,8 @@ export function AddToListDialog({ onClose, target }: {
   const loadError = listsQuery.error || membershipQuery.error;
 
   return (
-    <DialogFrame className="addToListDialog" closeDisabled={addMutation.isPending} onClose={onClose} title="리스트에 추가">
-      {loading && <div className="listDialogLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>}
+    <DialogFrame className={styles.addDialog} closeDisabled={addMutation.isPending} onClose={onClose} title="리스트에 추가">
+      {loading && <div className={styles.dialogLoading}><LoadingSpinner label="리스트를 불러오는 중입니다" /></div>}
       {loadError && (
         <>
           <Notice state="error">{loadError.message}</Notice>
@@ -70,16 +71,16 @@ export function AddToListDialog({ onClose, target }: {
           : "만든 리스트가 없습니다. 리스트 화면에서 새 리스트를 먼저 만들어 주세요."}</Notice>
       )}
       {!loading && !loadError && lists.length > 0 && (
-        <div className="addToListOptions" role="list">
+        <div className={styles.addOptions} role="list">
           {lists.map((list) => {
             const added = addedListIds.has(list.id);
             const pending = addMutation.isPending && addMutation.variables === list.id;
             return (
-              <article className="addToListOption" key={list.id} role="listitem">
-                <div className="addToListCover">
+              <article className={styles.addOption} key={list.id} role="listitem">
+                <div className={styles.addCover}>
                   {list.cover_url ? <img alt="" src={list.cover_url} style={{ objectPosition: `${list.cover_focus_x * 100}% ${list.cover_focus_y * 100}%` }} /> : <span aria-hidden="true" />}
                 </div>
-                <div className="addToListCopy">
+                <div className={styles.addCopy}>
                   <OverflowText as="strong" tooltip={list.title}>{list.title}</OverflowText>
                   <span>{list.item_count}개 항목</span>
                 </div>

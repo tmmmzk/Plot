@@ -6,6 +6,8 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, CopyableLinkField, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import type { MediaList } from "../../types/lists";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 export function ListShareDialog({ list, onUpdated, onClose }: {
   list: MediaList;
@@ -45,7 +47,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
   };
 
   return <DialogFrame
-    className="listShareDialog"
+    className={styles.shareDialog}
     closeDisabled={mutation.isPending}
     onClose={onClose}
     question={confirmingStop ? {
@@ -64,8 +66,8 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
     } : null}
     title="리스트 공유"
   >
-    <div className="listShareContent" key={url ? "shared" : "private"}>
-      <p className="settingsDescription listDescription">{url
+    <div className={styles.shareContent} key={url ? "shared" : "private"}>
+      <p className={cx("settingsDescription", styles.description)}>{url
         ? "링크를 가진 사람은 로그인 없이 이 리스트를 볼 수 있습니다."
         : "공유 링크를 만들면 제목, 설명과 작품 목록이 공개됩니다."}</p>
       {url && <CopyableLinkField
@@ -76,7 +78,7 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
       />}
       {mutation.error && !confirmingStop && <Notice state="error">{mutation.error.message}</Notice>}
       {shareError && <Notice state="error">{shareError}</Notice>}
-      <div className="listShareActions">
+      <div className={styles.shareActions}>
         {url ? <>
           {typeof navigator.share === "function" && <ActionButton
             loading={nativeSharing}
@@ -86,12 +88,12 @@ export function ListShareDialog({ list, onUpdated, onClose }: {
           >
             <FontAwesomeIcon icon={faShareNodes} /> 기기로 공유
           </ActionButton>}
-          <div className="listShareActionGroup">
+          <div className={styles.shareActionGroup}>
             <ActionButton disabled={mutation.isPending} onClick={() => { mutation.reset(); setConfirmingStop(true); }} variant="danger">공유 중단</ActionButton>
             <ActionButton data-dialog-close disabled={mutation.isPending}>완료</ActionButton>
           </div>
         </> : (
-          <ActionButton className="listShareTrailingAction" variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
+          <ActionButton className={styles.shareTrailingAction} variant="primary" loading={mutation.isPending} loadingLabel="만드는 중" onClick={() => mutation.mutate(true)}>공유 링크 만들기</ActionButton>
         )}
       </div>
     </div>

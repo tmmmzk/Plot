@@ -37,6 +37,20 @@
   font-weight: 600;
 }
 
+/* A note under the actions, such as the recommended size, takes a line of its own below the buttons. */
+.describedActions {
+  align-items: center;
+}
+
+.actionsDescription {
+  flex: 1 0 100%;
+  width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  line-height: 1.55;
+}
+
 .editorItem.is-poster .editorPreview {
   max-width: 224px;
   aspect-ratio: 2 / 3;

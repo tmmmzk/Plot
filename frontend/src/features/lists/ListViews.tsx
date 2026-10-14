@@ -9,6 +9,8 @@ import type { MediaList, MediaListItem, MediaListSummary, SmartListSort } from "
 import { ManageListItemsEditor } from "./ListItemsEditors";
 import { smartListSortOptions } from "./smartListRules";
 import { SmartListRuleSummary } from "./SmartListRuleSummary";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 export function ListIndexView({ error, lists, onCreate, onNavigate }: {
   error?: Error | null;
@@ -20,14 +22,14 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
     <PageHeading actions={<ActionButton variant="primary" onClick={onCreate}><FontAwesomeIcon icon={faPlus} /> 새 리스트</ActionButton>} title="리스트" />
     {error && <Notice state="error">{error.message}</Notice>}
     {!error && lists.length === 0 && <Notice>만든 리스트가 없습니다. 새 리스트를 만들어 주세요.</Notice>}
-    {lists.length > 0 && <div className="listCoverGrid">
-      {lists.map((item) => <button className={`listCoverCard${item.cover_url ? " hasCover" : ""}`} key={item.id} onClick={() => onNavigate(item.id)} type="button">
+    {lists.length > 0 && <div className={styles.coverGrid}>
+      {lists.map((item) => <button className={cx(styles.coverCard, item.cover_url && styles.hasCover)} key={item.id} onClick={() => onNavigate(item.id)} type="button">
         {item.cover_url && <img alt="" loading="lazy" src={item.cover_url} style={{ objectPosition: `${item.cover_focus_x * 100}% ${item.cover_focus_y * 100}%` }} />}
-        <span className="listCoverCopy">
+        <span className={styles.coverCopy}>
           <OverflowText as="strong" focusParent lines={2} tooltip={item.title}>{item.title}</OverflowText>
           {item.description && <OverflowText lines={2} tooltip={item.description}>{item.description}</OverflowText>}
         </span>
-        <span className="listCoverCount">
+        <span className={styles.coverCount}>
           {item.kind === "smart" && <><FontAwesomeIcon icon={faWandMagicSparkles} /> 스마트 · </>}
           {item.item_count}개 항목
         </span>
@@ -47,7 +49,7 @@ export function ListPosterCard({ inRail, item, onOpen, role }: { inRail?: boolea
       posterUrl={item.images.poster.url}
       title={item.title}
     />
-    <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={summary}>{summary}</PosterSummary></PosterMetaRow>
+    <PosterMetaRow><PosterSummary textOnly tooltip={summary}>{summary}</PosterSummary></PosterMetaRow>
   </PosterCardSlot>;
 }
 
@@ -65,9 +67,9 @@ function ListPosterGrid({ items, onOpenItem }: {
  * select keeps the 16px mobile font that stops iOS from zooming in on focus.
  */
 function SmartListSortSelect({ onChange, value }: { onChange: (sort: SmartListSort) => void; value: SmartListSort }) {
-  return <label className="smartListSort">
+  return <label className={styles.smartListSort}>
     {/* Every label shares one grid cell, so the control stays as wide as the longest one. */}
-    <span aria-hidden="true" className="smartListSortLabels">
+    <span aria-hidden="true" className={styles.smartListSortLabels}>
       {smartListSortOptions.map((option) => <span data-current={option.value === value || undefined} key={option.value}>{option.label}</span>)}
     </span>
     <select aria-label="정렬" value={value} onChange={(event) => onChange(event.target.value as SmartListSort)}>

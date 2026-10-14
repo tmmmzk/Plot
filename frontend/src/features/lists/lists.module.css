@@ -1,36 +1,38 @@
-.listCoverGrid {
+/* List screens, their dialogs, and the shared list page. */
+
+.coverGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 24px;
 }
 
-.listDialogLoading,
-.listPickerLoading {
+.dialogLoading,
+.pickerLoading {
   display: grid;
   place-items: center;
   color: var(--muted);
   font-size: 22px;
 }
 
-.listDialogLoading {
+.dialogLoading {
   flex: 1;
   min-height: 180px;
 }
 
-.sharedListPage {
+.sharedPage {
   width: 100%;
   max-width: 1104px;
   margin: 0 auto;
   padding: 64px 48px 72px;
 }
 
-.sharedListHeading {
+.sharedHeading {
   display: grid;
   gap: 10px;
   min-width: 0;
 }
 
-.sharedListOwner {
+.sharedOwner {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -38,48 +40,36 @@
   line-height: 1.5;
 }
 
-.sharedListPoster {
-  cursor: default;
-}
-
-.sharedListPoster:hover [data-poster-artwork] {
-  box-shadow: none;
-}
-
-.sharedListPoster:hover [data-poster-artwork] img {
-  opacity: 1;
-}
-
-.dialogPanel.listShareDialog {
+:global(.dialogPanel).shareDialog {
   width: min(600px, 100%);
 }
 
-.listShareDialog > .dialogHeader {
+.shareDialog > :global(.dialogHeader) {
   margin-bottom: 18px;
 }
 
-.listShareContent {
+.shareContent {
   display: grid;
   gap: 18px;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.listShareContent .formField {
+.shareContent :global(.formField) {
   gap: 8px;
 }
 
-.listShareActions {
+.shareActions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
 }
 
-.listShareTrailingAction {
+.shareTrailingAction {
   margin-left: auto;
 }
 
-.listShareActionGroup {
+.shareActionGroup {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -87,7 +77,7 @@
   margin-left: auto;
 }
 
-.listCoverCard {
+.coverCard {
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -103,11 +93,11 @@
   background: #394b50;
   color: #fff;
   text-align: left;
-  animation: contentReveal var(--motion-surface) var(--ease-ui) both;
+  animation: global(contentReveal) var(--motion-surface) var(--ease-ui) both;
 }
 
-.listCoverCard > img,
-.listCoverCard.hasCover::after {
+.coverCard > img,
+.coverCard.hasCover::after {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -115,28 +105,28 @@
   z-index: -1;
 }
 
-.listCoverCard > img {
+.coverCard > img {
   object-fit: cover;
 }
 
-.listCoverCard.hasCover::after {
+.coverCard.hasCover::after {
   content: "";
   background: linear-gradient(180deg, rgb(26 48 54 / 0.18), rgb(15 29 34 / 0.82));
   transition: opacity var(--motion-hover) var(--ease-ui);
 }
 
-button.listCoverCard.hasCover:hover::after {
+button.coverCard.hasCover:hover::after {
   opacity: 0.9;
 }
 
-.listCoverCopy {
+.coverCopy {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.listCoverCopy strong,
-.listCoverCopy > span {
+.coverCopy strong,
+.coverCopy > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -144,54 +134,43 @@ button.listCoverCard.hasCover:hover::after {
   overflow-wrap: anywhere;
 }
 
-.listCoverCopy strong {
+.coverCopy strong {
   font-size: 20px;
   line-height: 1.3;
 }
 
-.listCoverCopy > span,
-.listCoverCount {
+.coverCopy > span,
+.coverCount {
   font-size: 12px;
   line-height: 1.5;
   color: rgb(255 255 255 / 0.8);
 }
 
-.listCoverCount {
+.coverCount {
   flex-shrink: 0;
 }
 
-.listDescription {
+.description {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.listCoverPreview {
+.coverPreview {
   width: 100%;
   max-width: 100%;
   animation: none;
 }
 
-.listMetadataForm {
+:global(.trackingForm).metadataForm {
   grid-template-columns: 1fr;
 }
 
-.dialogPanel.listMetadataDialog {
+:global(.dialogPanel).metadataDialog {
   width: min(600px, 100%);
 }
 
-.listMetadataArtwork .artworkEditorActions {
-  align-items: center;
-}
-
-.listMetadataArtwork [data-artwork-actions-description] {
-  flex: 1 0 100%;
-  width: 100%;
-  margin: 0;
-  font-size: var(--font-size-label);
-}
-
-.listMetadataArtwork {
+.metadataArtwork {
   display: grid;
   grid-column: 1 / -1;
   gap: 12px;
@@ -201,16 +180,11 @@ button.listCoverCard.hasCover:hover::after {
   margin-top: 0;
 }
 
-.listMetadataArtwork [data-artwork-editor-item] {
-  gap: 12px;
-  min-width: 0;
-}
-
-.listMetadataArtwork > .settingsDescription {
+.metadataArtwork > :global(.settingsDescription) {
   margin: 0;
 }
 
-.dialogPanel.listItemsDialog {
+:global(.dialogPanel).itemsDialog {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -218,7 +192,7 @@ button.listCoverCard.hasCover:hover::after {
   overflow: hidden;
 }
 
-.dialogPanel.addToListDialog {
+:global(.dialogPanel).addDialog {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -227,14 +201,14 @@ button.listCoverCard.hasCover:hover::after {
   overflow: hidden;
 }
 
-.addToListDialog > .dialogHeader,
-.addToListDialog > .notice,
-.addToListDialog > .dialogActions {
+.addDialog > :global(.dialogHeader),
+.addDialog > :global(.notice),
+.addDialog > :global(.dialogActions) {
   flex-shrink: 0;
   margin: 0;
 }
 
-.addToListOptions {
+.addOptions {
   display: grid;
   gap: 8px;
   min-height: 0;
@@ -243,7 +217,7 @@ button.listCoverCard.hasCover:hover::after {
   scrollbar-gutter: stable;
 }
 
-.addToListOption {
+.addOption {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
@@ -254,50 +228,45 @@ button.listCoverCard.hasCover:hover::after {
   background: var(--surface-muted);
 }
 
-.addToListCover {
+.addCover {
   aspect-ratio: 2 / 1;
   overflow: hidden;
   border-radius: 8px;
   background: #394b50;
 }
 
-.addToListCover img {
+.addCover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.addToListCopy {
+.addCopy {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
-.addToListCopy strong {
+.addCopy strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.addToListCopy span {
+.addCopy span {
   color: var(--muted);
   font-size: 12px;
 }
 
-.listItemsDialog > .dialogHeader,
-.listItemsDialog > .segmentedControl,
-.listItemsDialog > .dialogActions,
-.listItemsDialog > .notice {
+.itemsDialog > :global(.dialogHeader),
+.itemsDialog > :global(.segmentedControl),
+.itemsDialog > :global(.dialogActions),
+.itemsDialog > :global(.notice) {
   flex-shrink: 0;
   margin: 0;
 }
 
-.listItemsDialog [data-poster-card]:disabled {
-  cursor: default;
-  opacity: 0.65;
-}
-
-.listPickerBody {
+.pickerBody {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -305,11 +274,11 @@ button.listCoverCard.hasCover:hover::after {
   min-height: 0;
 }
 
-.listPickerBody > :not(.listPickerScroll) {
+.pickerBody > :not(.pickerScroll) {
   flex-shrink: 0;
 }
 
-.listItemsDialog .listPickerScroll {
+.itemsDialog .pickerScroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -319,37 +288,27 @@ button.listCoverCard.hasCover:hover::after {
   padding: 4px;
 }
 
-.listItemsDialog .listPickerLoading {
+.itemsDialog .pickerLoading {
   align-content: center;
 }
 
-.listManageInline {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-  animation: contentReveal var(--motion-control) var(--ease-ui) both;
-}
-
-.listItemsDialog [data-poster-card-slot] {
+/* Cards keep their own height in the picker's grid rows. */
+.pickerSlot {
   align-content: start;
 }
 
-[data-poster-summary].posterSummaryText {
-  display: block;
-  width: 100%;
-  text-align: center;
-  line-height: 1.6;
+.manageInline {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  animation: global(contentReveal) var(--motion-control) var(--ease-ui) both;
 }
 
-.listManagePosterSlot {
+.managePosterSlot {
   position: relative;
 }
 
-.listManagePosterSlot [data-poster-card] {
-  pointer-events: none;
-}
-
-.listManagePosterDrag {
+.managePosterDrag {
   position: absolute;
   inset: 0 0 auto;
   z-index: 1;
@@ -363,11 +322,11 @@ button.listCoverCard.hasCover:hover::after {
   touch-action: manipulation;
 }
 
-.listManagePosterDrag:active {
+.managePosterDrag:active {
   cursor: grabbing;
 }
 
-.listManageRemove {
+.manageRemove {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -381,72 +340,72 @@ button.listCoverCard.hasCover:hover::after {
   color: #fff;
 }
 
-.listManageRemove:hover:not(:disabled) {
+.manageRemove:hover:not(:disabled) {
   background: rgb(20 20 20 / 0.92);
 }
 
-.listManagePosterSlot.dragging {
+.managePosterSlot.dragging {
   z-index: 3;
   opacity: 0.72;
 }
 
 @media (max-width: 600px) {
-  .dialogPanel.listMetadataDialog,
-  .dialogPanel.listShareDialog,
-  .dialogPanel.listItemsDialog,
-  .dialogPanel.addToListDialog {
+  :global(.dialogPanel).metadataDialog,
+  :global(.dialogPanel).shareDialog,
+  :global(.dialogPanel).itemsDialog,
+  :global(.dialogPanel).addDialog {
     max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     padding: 22px;
   }
 
-  .dialogPanel.listItemsDialog {
+  :global(.dialogPanel).itemsDialog {
     height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
-  .addToListOption {
+  .addOption {
     grid-template-columns: 60px minmax(0, 1fr) auto;
     gap: 10px;
   }
 
-  .listManagePosterDrag {
+  .managePosterDrag {
     border-radius: 15px;
   }
 
-  .listCoverCard {
+  .coverCard {
     padding: 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .listCoverCard,
-  .listManageInline {
+  .coverCard,
+  .manageInline {
     animation: none;
   }
 }
 
-.listCoverCount .plotIcon {
+.coverCount :global(.plotIcon) {
   margin-right: 2px;
   font-size: 11px;
 }
 
 /* Beside a list's name on the home and in its layout, where smart and plain lists sit together. */
-.smartListMark {
+.smartMark {
   margin-left: var(--space-1);
   color: var(--muted);
 }
 
 /* Smaller than the name, but centred where a full-size icon would be: .plotIcon spans -0.125em to
    0.875em, so a 0.65em icon starts 0.05em above the baseline. */
-.smartListMark .plotIcon {
+.smartMark :global(.plotIcon) {
   height: 0.65em;
   vertical-align: 0.05em;
 }
 
-.listKindDescription {
+:global(.settingsDescription).kindDescription {
   margin: -6px 0 0;
 }
 
-.listKindRow {
+.kindRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -457,27 +416,27 @@ button.listCoverCard.hasCover:hover::after {
   background: var(--surface-subtle);
 }
 
-.listKindCopy {
+.kindCopy {
   display: grid;
   gap: 2px;
   min-width: 0;
   line-height: 1.5;
 }
 
-.listKindCopy strong {
+.kindCopy strong {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
 }
 
-.listKindCopy span {
+.kindCopy span {
   color: var(--muted);
   font-size: 12px;
 }
 
 /* A fixed height like listItemsDialog: adding or removing conditions scrolls the rows instead of
    resizing the centered dialog, which would move its header and footer every time. */
-.dialogPanel.smartRulesDialog {
+:global(.dialogPanel).smartRulesDialog {
   display: flex;
   flex-direction: column;
   width: min(640px, 100%);
@@ -511,7 +470,7 @@ button.listCoverCard.hasCover:hover::after {
   scrollbar-gutter: stable;
 }
 
-.smartRuleScroll > .settingsDescription {
+.smartRuleScroll > :global(.settingsDescription) {
   margin: 0;
 }
 
@@ -539,11 +498,11 @@ button.listCoverCard.hasCover:hover::after {
 }
 
 .smartRuleRow.isEntering > .smartRuleRowBody {
-  animation: toastReveal var(--motion-surface) var(--ease-spring-smooth) both;
+  animation: global(toastReveal) var(--motion-surface) var(--ease-spring-smooth) both;
 }
 
 .smartRuleRow.isLeaving > .smartRuleRowBody {
-  animation: contentDismiss var(--motion-hover) var(--ease-exit) both;
+  animation: global(contentDismiss) var(--motion-hover) var(--ease-exit) both;
   pointer-events: none;
 }
 
@@ -606,7 +565,7 @@ button.listCoverCard.hasCover:hover::after {
   gap: var(--space-1);
 }
 
-.smartRuleOptionsError > .notice {
+.smartRuleOptionsError > :global(.notice) {
   flex: 1 1 200px;
 }
 

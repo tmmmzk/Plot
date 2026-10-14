@@ -27,8 +27,8 @@ export function PosterShelfSkeleton({
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
       <div className={layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail}>
         {Array.from({ length: count }, (_, index) => (
-          <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index} data-poster-card-slot="">
-            <div className={cx(posterStyles.artwork, posterStyles.skeletonArtwork, "skeletonBlock")} data-poster-artwork="">
+          <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, posterStyles.skeletonCard)} key={index}>
+            <div className={cx(posterStyles.artwork, posterStyles.skeletonArtwork, "skeletonBlock")}>
               {showStatusMetadata && (
                 <span className={posterStyles.statusMetadata}>
                   <SkeletonBlock className={posterStyles.skeletonStatusIcon} />
