@@ -1,3 +1,4 @@
+import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -77,7 +78,7 @@ export function SearchScreen({
       )}
       {!searchQuery.isLoading && !searchQuery.error && !problems.length && !results.length && <Notice>{hasNextPage ? "이 페이지에는 일치하는 결과가 없습니다. 다음 페이지를 확인해 주세요." : page > 1 ? "이 페이지에는 결과가 없습니다. 이전 페이지로 돌아갈 수 있습니다." : "검색 결과가 없습니다"}</Notice>}
       {!!results.length && (
-        <div className="searchGrid">
+        <SearchGrid>
           {results.map((result) => {
             const summary = getSearchResultSummary(result, mediaType, hasMixedProviders);
             const existing = findCatalogEntry(result, library);
@@ -85,8 +86,8 @@ export function SearchScreen({
             return (
               <SearchResultCard
                 action={(
-                  <ActionButton variant="primary"
-                    className="searchAction"
+                  <SearchResultAction variant="primary"
+
                     onClick={() => {
                       if (existing) {
                         onOpenDetail(existing.id, existing);
@@ -99,7 +100,7 @@ export function SearchScreen({
                   >
                     {!existing && <FontAwesomeIcon icon={faPlus} />}
                     {existing ? "열기" : "추가"}
-                  </ActionButton>
+                  </SearchResultAction>
                 )}
                 key={workKey(result)}
                 onOpen={openResult}
@@ -109,7 +110,7 @@ export function SearchScreen({
               />
             );
           })}
-        </div>
+        </SearchGrid>
       )}
       <Pagination page={page} totalPages={searchQuery.data?.pagination.total_pages}
         hasNext={hasNextPage} loading={searchQuery.isFetching} onChange={onPageChange} />

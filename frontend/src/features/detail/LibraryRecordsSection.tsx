@@ -1,3 +1,4 @@
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
@@ -17,7 +18,7 @@ function RecordCardHeading({ record }: { record: TrackingRecord }) {
   if (summary) {
     return (
       <header className={detailStyles.recordCardSeasonHeading}>
-        <span className="posterSeasonBadge">시즌 {summary.season_number}</span>
+        <PosterSeasonBadge>시즌 {summary.season_number}</PosterSeasonBadge>
         <strong>
           {status} · {summary.playthrough}회차
         </strong>

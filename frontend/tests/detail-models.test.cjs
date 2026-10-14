@@ -134,6 +134,9 @@ test('TV 부모 카드의 대표 시즌과 회차는 추가 기록 목록 없이
   const { LibraryRecordsSection } = loadSource('src/features/detail/LibraryRecordsSection.tsx', {}, {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     '../../components/scroll/DragScrollRail': { DragScrollRail: passthrough },
+    '../../components/poster/PosterLayout': loadSource('src/components/poster/PosterLayout.tsx', {}, {
+      react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    }),
     '../../components/ui': { IconButton: passthrough, Notice: passthrough, OverflowText: passthrough },
     '../../components/ui/FontAwesomeIcon': { FontAwesomeIcon: () => null },
     '../../lib/format': format, '../../lib/librarySelectors': selectors, '../../lib/mediaDefinitions': definitions

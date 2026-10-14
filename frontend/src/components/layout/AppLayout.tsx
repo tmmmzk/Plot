@@ -1,3 +1,4 @@
+import { HomeBackground } from "../artwork/HomeBackground";
 import { type ReactNode, useState } from "react";
 
 import type { Navigate, Screen } from "../../app/routing";
@@ -62,19 +63,15 @@ export function AppLayout({
         onSearch={search}
       />
 
-      <main className={`workspace${showHomeBackground ? " hasHomeBackground" : ""}`}>
+      <main className="workspace" data-home-background-workspace={showHomeBackground ? "" : undefined}>
         {showHomeBackground && (
-          <div aria-hidden="true" className="homeBackground">
-            <img
-              alt=""
-              key={preferences.home_background_url}
-              onError={() => setFailedBackground({
+          <HomeBackground
+            onError={() => setFailedBackground({
                 dataUpdatedAt: preferencesUpdatedAt,
                 url: preferences.home_background_url
               })}
-              src={preferences.home_background_url}
-            />
-          </div>
+            src={preferences.home_background_url}
+          />
         )}
         <div className="desktopSearchChrome">
           <TopSearchBar

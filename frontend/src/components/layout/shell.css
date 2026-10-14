@@ -449,7 +449,7 @@
   font-weight: 400;
 }
 
-.posterShelf h2,
+[data-poster-shelf] h2,
 .detailSection h2 {
   margin: 0;
   color: var(--text);

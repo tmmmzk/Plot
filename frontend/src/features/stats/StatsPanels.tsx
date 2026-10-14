@@ -1,3 +1,4 @@
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
@@ -144,7 +145,7 @@ function RankingList({ items }: { items: RankedRecord[] }) {
           <div className={statsStyles.rankingCopy}>
             <div className={statsStyles.rankingTitle}>
               <OverflowText as="strong" tooltip={record.item.title}>{record.item.title}</OverflowText>
-              {getTrackingNumber(record) > 1 && <span className="posterSeasonBadge">{getTrackingNumber(record)}회차</span>}
+              {getTrackingNumber(record) > 1 && <PosterSeasonBadge>{getTrackingNumber(record)}회차</PosterSeasonBadge>}
             </div>
             <span>{getMediaTypeLabel(record.item.classification.effective)}</span>
           </div>

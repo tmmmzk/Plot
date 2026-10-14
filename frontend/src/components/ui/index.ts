@@ -10,11 +10,8 @@ export { PasswordField } from "./PasswordField";
 export { RangeInput, type RangeInputValue } from "./RangeInput";
 export { SegmentedControl } from "./SegmentedControl";
 export { SettingsSection } from "./SettingsSection";
-export {
-  PosterShelfSkeleton,
-  SearchResultCardSkeleton,
-  SearchResultsSkeleton
-} from "./Skeleton";
+export { PosterShelfSkeleton } from "../poster/PosterSkeleton";
+export { SearchResultCardSkeleton, SearchResultsSkeleton } from "../search/SearchSkeleton";
 export { Switch } from "./Switch";
 export { ToggleChipGroup } from "./ToggleChipGroup";
 export { TokenSelect, type TokenSelectOption } from "./TokenSelect";

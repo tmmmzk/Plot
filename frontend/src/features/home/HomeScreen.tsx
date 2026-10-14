@@ -18,6 +18,7 @@ import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import homeStyles from "./home.module.css";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
@@ -30,7 +31,7 @@ function markSectionsOverBackground(screen: HTMLElement) {
   const workspace = screen.closest(".workspace");
   if (!workspace) return;
   const top = workspace.getBoundingClientRect().top;
-  for (const section of screen.querySelectorAll<HTMLElement>(":scope > .posterShelf")) {
+  for (const section of screen.querySelectorAll<HTMLElement>(":scope > [data-poster-shelf]")) {
     section.toggleAttribute("data-over-background", section.getBoundingClientRect().top - top < BACKGROUND_TEXT_LINE);
   }
 }
@@ -114,7 +115,7 @@ export function HomeScreen({
   });
 
   return (
-    <section className="pageScreen homeScreen" ref={screenRef}>
+    <section className={["pageScreen", homeStyles.screen].filter(Boolean).join(" ")} ref={screenRef}>
       <PageHeading
         actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"

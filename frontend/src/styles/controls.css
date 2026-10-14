@@ -252,7 +252,7 @@ a.actionButton {
   margin-top: 12px;
 }
 
-.searchSkeletonTitleGroup.is-multiline {
+.searchSkeletonTitleGroup[data-search-title-lines="2"] {
   min-height: 38px;
 }
 

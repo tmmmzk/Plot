@@ -1,3 +1,4 @@
+import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTrashCan, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import { PosterButton } from "../../components/poster/PosterCards";
@@ -39,24 +40,24 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
 export function ListPosterCard({ item, onOpen, role }: { item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
   const typeLabel = getMediaTypeLabel(item.classification.effective);
   const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
-  return <article className="posterCardSlot" role={role}>
+  return <PosterCardSlot role={role}>
     <PosterButton
       onOpen={onOpen}
       placeholder={typeLabel}
       posterUrl={item.images.poster.url}
       title={item.title}
     />
-    <div className="posterMetaRow"><OverflowText className="posterSummary posterSummaryText" tooltip={summary}>{summary}</OverflowText></div>
-  </article>;
+    <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={summary}>{summary}</PosterSummary></PosterMetaRow>
+  </PosterCardSlot>;
 }
 
 function ListPosterGrid({ items, onOpenItem }: {
   items: MediaListItem[];
   onOpenItem: (item: MediaListItem) => void;
 }) {
-  return <div className="posterGrid" role="list">
+  return <PosterGridFrame role="list">
     {items.map((item) => <ListPosterCard item={item} key={item.id} onOpen={() => onOpenItem(item)} role="listitem" />)}
-  </div>;
+  </PosterGridFrame>;
 }
 
 /**

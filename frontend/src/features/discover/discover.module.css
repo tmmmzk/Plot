@@ -1,43 +1,43 @@
-.discoverTypeScroller {
+.typeScroller {
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.discoverTypeScroller::-webkit-scrollbar {
+.typeScroller::-webkit-scrollbar {
   display: none;
 }
 
-.discoverTypeControl.segmentedControl {
+.typeControl:global(.segmentedControl) {
   min-width: max-content;
 }
 
-.discoverTypeSelect {
+.typeSelect {
   display: none;
 }
 
-.discoverSections {
+.sections {
   display: grid;
   gap: 34px;
   min-width: 0;
 }
 
-.discoverScreen .dragRailHeader {
+.screen [data-drag-rail-heading] {
   min-height: var(--rail-control-size);
 }
 
-.dragRail.discoverSkeletonRail {
+[data-drag-rail].skeletonRail {
   overflow: hidden;
   cursor: default;
 }
 
-.discoverSkeletonHeading {
+.skeletonHeading {
   width: 150px;
   height: 23px;
   border-radius: 8px;
 }
 
-.discoverRank {
+.rank {
   position: absolute;
   top: 9px;
   left: 9px;
@@ -56,19 +56,19 @@
 }
 
 @media (max-width: 720px) {
-  .discoverTypeScroller {
+  .typeScroller {
     display: none;
   }
 
-  .discoverTypeSelect {
+  .typeSelect {
     display: block;
   }
 
-  .discoverSections {
+  .sections {
     gap: 28px;
   }
 
-  .discoverScreen .dragRailHeader {
+  .screen [data-drag-rail-heading] {
     min-height: 34px;
   }
 }
