@@ -24,7 +24,7 @@ export function PosterSeasonBadge({ className, ...props }: ComponentPropsWithout
 }
 export function PosterPresentation({ className, placeholder, posterUrl, title }: { className?: string; placeholder: string; posterUrl: string; title: string }) {
   return <div className={cx(posterStyles.card, className)} data-poster-card="">
-    <span className={posterStyles.artwork} data-poster-artwork="">{posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className="posterPlaceholder">{placeholder}</span>}</span>
+    <span className={posterStyles.artwork} data-poster-artwork="">{posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}</span>
     <PosterCardTitle title={title} />
   </div>;
 }

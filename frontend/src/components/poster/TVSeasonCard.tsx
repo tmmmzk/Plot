@@ -40,11 +40,11 @@ export function TVSeasonCard({
         <span className={posterStyles.artwork} data-poster-artwork="">
           {group.poster_url || work.images.poster.url
             ? <img alt="" loading="lazy" src={group.poster_url || work.images.poster.url} />
-            : <span className="posterPlaceholder">TV</span>}
+            : <span className={posterStyles.placeholder}>TV</span>}
           {(showStatusIcon && tracking || posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && tracking && (
-                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${tracking.status}`] || `status-${tracking.status}`)} title={getStatusLabel(tracking.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${tracking.status}`])} title={getStatusLabel(tracking.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(tracking.status)} />
                 </span>
               )}

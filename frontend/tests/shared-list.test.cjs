@@ -26,7 +26,7 @@ test('공유 목록은 원래 도서 유형을 유지한 응답의 최종 만화
   });
   let renderer;
   act(() => { renderer = create(React.createElement(SharedListScreen, { token: 'test-share' })); });
-  assert.deepEqual(renderer.root.findByProps({ className: 'posterPlaceholder' }).children, ['만화']);
+  assert.equal(renderer.root.findAll((node) => node.type === 'span' && node.children.join('') === '만화').length, 1);
   assert.equal(renderer.root.findByType(posterLayout.PosterSummary).props.children, '만화 · 2026');
   act(() => { renderer.unmount(); });
 });
