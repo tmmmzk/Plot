@@ -118,6 +118,54 @@
   width: 100%;
 }
 
+/* Loading placeholders keep a result card's shape: one or two title lines, two meta lines, and the action. */
+.skeletonTitleGroup {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  min-height: 15px;
+  margin-top: 12px;
+}
+
+.skeletonTitleGroup.skeletonTwoLineTitle {
+  min-height: 38px;
+}
+
+.skeletonTitle {
+  width: 78%;
+  height: 15px;
+}
+
+.skeletonTitleSecondary {
+  width: 56%;
+}
+
+.skeletonMetaGroup {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 6px;
+}
+
+.skeletonMeta {
+  width: 92%;
+  height: 12px;
+}
+
+.skeletonMetaSecondary {
+  width: 68%;
+}
+
+.skeletonAction {
+  width: 100%;
+  height: var(--button-height-compact);
+  margin-top: 12px;
+  border-radius: var(--button-radius-compact);
+}
+
 @media (max-width: 720px) {
   .card {
     width: 100%;

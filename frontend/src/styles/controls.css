@@ -169,59 +169,6 @@ a.actionButton {
   animation: skeletonShimmer 1.45s ease-in-out infinite;
 }
 
-.searchSkeletonCard > .skeletonBlock,
-.searchSkeletonTitleGroup > .skeletonBlock,
-.searchSkeletonMetaGroup > .skeletonBlock {
-  display: block;
-}
-
-.searchSkeletonTitleGroup {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  width: 100%;
-  min-height: 15px;
-  margin-top: 12px;
-}
-
-.searchSkeletonTitleGroup[data-search-title-lines="2"] {
-  min-height: 38px;
-}
-
-.searchSkeletonTitle {
-  width: 78%;
-  height: 15px;
-}
-
-.searchSkeletonTitleSecondary {
-  width: 56%;
-}
-
-.searchSkeletonMetaGroup {
-  display: grid;
-  align-content: start;
-  gap: 5px;
-  width: 100%;
-  min-height: 36px;
-  margin-top: 6px;
-}
-
-.searchSkeletonMeta {
-  width: 92%;
-  height: 12px;
-}
-
-.searchSkeletonMetaSecondary {
-  width: 68%;
-}
-
-.searchSkeletonAction {
-  width: 100%;
-  height: var(--button-height-compact);
-  margin-top: 12px;
-  border-radius: var(--button-radius-compact);
-}
-
 .managedUsersSkeleton .managedUserAvatar {
   border-radius: var(--radius-circle);
 }
