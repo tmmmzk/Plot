@@ -9,8 +9,8 @@ import { getRecordProgressText, getRecordSectionLabel } from "../../lib/libraryS
 import { getStatusLabel } from "../../lib/mediaDefinitions";
 import type { MediaItem, TrackingRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
-import structureStyles from "./detail-structure.module.css";
 
 function RecordCardHeading({ record }: { record: TrackingRecord }) {
   const status = getStatusLabel(record.status);
@@ -59,15 +59,15 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section data-records-section="" className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
+    <section className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
       <DragScrollRail
         actions={
           <div className={detailStyles.headingActions}>
-            <button className={structureStyles.activityHistoryButton} onClick={onOpenActivity} type="button">
+            <button className={cx(detailStyles.headingButton, detailStyles.activityHistoryButton)} onClick={onOpenActivity} type="button">
               활동 히스토리
             </button>
             {!isGame && (
-              <IconButton disabled={createDisabled} label="기록 추가" onClick={onCreate}>
+              <IconButton className={detailStyles.headingButton} disabled={createDisabled} label="기록 추가" onClick={onCreate}>
                 <FontAwesomeIcon icon={faPlus} />
               </IconButton>
             )}
@@ -76,6 +76,7 @@ export function LibraryRecordsSection({
         className={detailStyles.recordRail}
         heading={<h2>{label}</h2>}
         headingClassName={detailStyles.sectionHeading}
+        hideEmpty
         itemCount={records.length}
         label={label}
       >

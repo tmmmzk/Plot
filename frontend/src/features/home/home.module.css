@@ -1,43 +1,14 @@
-:global(.workspace)[data-home-background-workspace] {
-  background: var(--panel);
-  isolation: isolate;
-}
-
 .screen {
   position: relative;
   z-index: 1;
 }
 
-/* Reveal the artwork behind rail edges instead of painting a solid page color. */
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame]::before,
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame]::after {
-  display: none;
-}
-
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame] {
-  --home-rail-left-edge: #000;
-  --home-rail-right-edge: #000;
-}
-
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame][data-scroll-left] {
-  --home-rail-left-edge: transparent;
-}
-
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame][data-scroll-right] {
-  --home-rail-right-edge: transparent;
-}
-
-:global(.workspace)[data-home-background-workspace] .screen [data-drag-rail-frame] > [data-drag-rail] {
-  -webkit-mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
-  mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
-}
-
 /* Words over the background's dark top: the heading and the sections that lie there (`data-over-background`). */
-:global(.workspace)[data-home-background-workspace] .screen > :global(.pageHeading) h1,
-:global(.workspace)[data-home-background-workspace] .screen > [data-poster-shelf][data-over-background] h2 {
+.screen.overArtwork > :global(.pageHeading) h1,
+.screen.overArtwork > [data-poster-shelf][data-over-background] h2 {
   color: rgba(255, 255, 255, 0.92);
 }
 
-:global(.workspace)[data-home-background-workspace] .screen > [data-poster-shelf][data-over-background] > :global(.notice):not(:global(.notice-error)) {
+.screen.overArtwork > [data-poster-shelf][data-over-background] > :global(.notice):not(:global(.notice-error)) {
   color: rgba(255, 255, 255, 0.78);
 }

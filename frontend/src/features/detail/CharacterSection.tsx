@@ -5,6 +5,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton, ActionLink } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { cx } from "../../lib/cx";
 import type { CatalogCredits, ItemSummary, SearchResult } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { creditCards, creditCountLabel, characterSectionLabels, hasMoreCredits } from "./characterPresentation";
@@ -48,8 +49,8 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
         actions={<>
           {count && <span className={detailStyles.sectionCount} data-testid={`credit-count-${kind}`}>{count}</span>}
           {externalUrl
-            ? <ActionLink className={characterStyles.listButton} href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
-            : opensList && <ActionButton aria-haspopup="dialog" className={characterStyles.listButton} size="compact" onClick={openList}>전체 보기</ActionButton>}
+            ? <ActionLink className={detailStyles.listButton} href={externalUrl} size="compact">전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></ActionLink>
+            : opensList && <ActionButton aria-haspopup="dialog" className={cx(detailStyles.headingButton, detailStyles.listButton)} size="compact" onClick={openList}>전체 보기</ActionButton>}
         </>}
         className={characterStyles.rail}
         heading={<h2>{labels.heading}</h2>}

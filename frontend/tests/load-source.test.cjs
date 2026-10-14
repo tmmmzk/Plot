@@ -30,3 +30,8 @@ test('넘겨준 import는 그대로 쓴다', () => {
 test('CSS Modules는 넘기지 않아도 클래스 이름을 그대로 돌려준다', () => {
   assert.equal(loaded().cardClass(), 'card');
 });
+
+test('클래스 이름 합치기(cx)는 넘기지 않아도 실제 구현을 쓴다', () => {
+  assert.equal(loaded().wideCardClass(true), 'card wide');
+  assert.equal(loaded().wideCardClass(false), 'card');
+});

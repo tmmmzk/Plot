@@ -299,6 +299,12 @@
   background: var(--background);
 }
 
+/* The home background artwork fades into the panel color, and the screen stacks over it. */
+.workspace[data-home-background] {
+  background: var(--panel);
+  isolation: isolate;
+}
+
 .searchOverlay {
   position: sticky;
   top: 0;

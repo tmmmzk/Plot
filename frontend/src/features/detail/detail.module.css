@@ -96,8 +96,8 @@
   font-size: var(--font-size-heading);
 }
 
-/* Rail controls keep their own sizing, independent of stylesheet load order. */
-.sectionHeading button:where(:not([data-drag-rail-controls] button)) {
+/* Buttons in a section heading are icon-sized; the labelled ones below size to their text. */
+.headingButton {
   display: inline-grid;
   width: 36px;
   height: 36px;
@@ -107,6 +107,24 @@
   border-radius: var(--radius-control);
   background: var(--control);
   color: var(--text);
+}
+
+.activityHistoryButton {
+  width: auto;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+/* Also a link to AniList, which does not take `.headingButton`, so its corners are set here too. */
+.listButton {
+  width: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .headingActions {

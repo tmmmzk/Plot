@@ -1,3 +1,4 @@
+import { cx } from "../../lib/cx";
 import { LoadingAnnouncement, SkeletonBlock } from "../ui/Skeleton";
 import posterStyles from "./poster.module.css";
 
@@ -24,9 +25,9 @@ export function PosterShelfSkeleton({
     <section aria-busy={announce || undefined} className={[posterStyles.shelf, "skeletonRegion"].filter(Boolean).join(" ")} data-poster-shelf="">
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
-      <div data-poster-rail={layout === "rail" ? "" : undefined} className={["posterSkeletonCollection", layout === "grid" ? posterStyles.grid : posterStyles.rail, `is-${layout}`].join(" ")}>
+      <div className={cx("posterSkeletonCollection", layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, `is-${layout}`)}>
         {Array.from({ length: count }, (_, index) => (
-          <div className={[posterStyles.cardSlot, "posterSkeletonCard"].filter(Boolean).join(" ")} key={index} data-poster-card-slot="">
+          <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, "posterSkeletonCard")} key={index} data-poster-card-slot="">
             <div className={[posterStyles.artwork, "posterSkeletonArtwork", "skeletonBlock"].filter(Boolean).join(" ")} data-poster-artwork="">
               {showStatusMetadata && (
                 <span className={[posterStyles.statusMetadata, "posterSkeletonStatusMetadata"].filter(Boolean).join(" ")}>

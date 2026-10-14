@@ -4,6 +4,7 @@ import type { Navigate, Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { HomeBackground } from "../artwork/HomeBackground";
+import { OverArtworkContext } from "../artwork/overArtwork";
 import { BackgroundRefreshIndicator } from "../ui";
 import { DesktopSidebar, TopSearchBar } from "./AppChrome";
 import { MobileChrome } from "./MobileChrome";
@@ -63,7 +64,7 @@ export function AppLayout({
         onSearch={search}
       />
 
-      <main className="workspace" data-home-background-workspace={showHomeBackground ? "" : undefined}>
+      <main className="workspace" data-home-background={showHomeBackground ? "" : undefined}>
         {showHomeBackground && (
           <HomeBackground
             onError={() => setFailedBackground({
@@ -80,7 +81,7 @@ export function AppLayout({
             onSearch={search}
           />
         </div>
-        <div className="screenFrame">{children}</div>
+        <div className="screenFrame"><OverArtworkContext.Provider value={showHomeBackground}>{children}</OverArtworkContext.Provider></div>
       </main>
     </div>
   );

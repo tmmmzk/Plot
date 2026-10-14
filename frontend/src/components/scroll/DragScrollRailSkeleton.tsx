@@ -1,24 +1,42 @@
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
+import { useOverArtwork } from "../artwork/overArtwork";
+import type { DragScrollRailVariant } from "./DragScrollRail";
 import scrollStyles from "./scroll.module.css";
 
-export function DragScrollRailSkeleton({ actionsClassName, children, className, controls, heading, headingClassName, "data-poster-rail": posterRail }: {
+/** A loading stand-in for `DragScrollRail`: the same heading and frame, holding still. */
+export function DragScrollRailSkeleton({
+  actionsClassName,
+  children,
+  className,
+  controls,
+  heading,
+  headingClassName,
+  locked = false,
+  reserveControlSpace = false,
+  variant = "default"
+}: {
   actionsClassName?: string;
   children: ReactNode;
   className?: string;
   controls?: ReactNode;
   heading: ReactNode;
   headingClassName?: string;
-  "data-poster-rail"?: string;
+  /** Stops the placeholder rail from scrolling and showing the drag cursor. */
+  locked?: boolean;
+  reserveControlSpace?: boolean;
+  variant?: DragScrollRailVariant;
 }) {
+  const overArtwork = useOverArtwork();
   return <div className={scrollStyles.group}>
-    <div className={[scrollStyles.header, headingClassName].filter(Boolean).join(" ")} data-drag-rail-heading="">
+    <div className={cx(scrollStyles.header, reserveControlSpace && scrollStyles.reserveControls, headingClassName)}>
       <div className={scrollStyles.heading}>{heading}</div>
-      {controls && <div aria-hidden="true" className={[scrollStyles.headerActions, actionsClassName].filter(Boolean).join(" ")}>
-        <div className={scrollStyles.controls} data-drag-rail-controls="">{controls}</div>
+      {controls && <div aria-hidden="true" className={cx(scrollStyles.headerActions, actionsClassName)}>
+        <div className={scrollStyles.controls}>{controls}</div>
       </div>}
     </div>
-    <div className={scrollStyles.frame} data-drag-rail-frame="">
-      <div className={[scrollStyles.rail, className].filter(Boolean).join(" ")} data-drag-rail="" data-poster-rail={posterRail}>{children}</div>
+    <div className={cx(scrollStyles.frame, variant === "poster" && scrollStyles.posterFrame, overArtwork && scrollStyles.overArtwork)}>
+      <div className={cx(scrollStyles.rail, variant === "poster" && scrollStyles.posterRail, className, locked && scrollStyles.locked)}>{children}</div>
     </div>
   </div>;
 }

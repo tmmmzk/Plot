@@ -64,7 +64,7 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
 
       <div className={[detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody, "detailSkeletonBody"].filter(Boolean).join(" ")}>
         {isLibrary && <div className={detailStyles.primary}>
-          <section data-records-section="" className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
+          <section className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
             <div className={detailStyles.sectionHeading}>
               <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
               <div className={detailStyles.headingActions}>

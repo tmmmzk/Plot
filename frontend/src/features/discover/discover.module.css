@@ -22,15 +22,6 @@
   min-width: 0;
 }
 
-.screen [data-drag-rail-heading] {
-  min-height: var(--rail-control-size);
-}
-
-[data-drag-rail].skeletonRail {
-  overflow: hidden;
-  cursor: default;
-}
-
 .skeletonHeading {
   width: 150px;
   height: 23px;
@@ -66,9 +57,5 @@
 
   .sections {
     gap: 28px;
-  }
-
-  .screen [data-drag-rail-heading] {
-    min-height: 34px;
   }
 }

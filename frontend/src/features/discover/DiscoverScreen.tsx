@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
-import { PosterRailSkeleton, PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
+import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { DragScrollRail } from "../../components/scroll/DragScrollRail";
+import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
@@ -39,7 +41,7 @@ export function DiscoverScreen({
   const problems = discoverQuery.data?.problems ?? [];
 
   return (
-    <section className={["pageScreen", discoverStyles.screen].filter(Boolean).join(" ")}>
+    <section className="pageScreen">
       <PageHeading title="둘러보기" />
       <div className={discoverStyles.typeScroller}>
         <SegmentedControl
@@ -103,10 +105,12 @@ function DiscoverRail({
 }) {
   return (
     <PosterShelfFrame>
-      <PosterRail
+      <DragScrollRail
         heading={<h2>{section.title}</h2>}
         itemCount={section.items.length}
         label={section.title}
+        reserveControlSpace
+        variant="poster"
       >
         {section.items.map((result, index) => {
           const summary = getSearchResultSummary(result, mediaType, false) || getProviderName(result.source.provider);
@@ -122,7 +126,7 @@ function DiscoverRail({
             />
           );
         })}
-      </PosterRail>
+      </DragScrollRail>
     </PosterShelfFrame>
   );
 }
@@ -142,13 +146,16 @@ function DiscoverSkeleton() {
     <div aria-busy="true" aria-label="둘러보기 작품을 불러오는 중입니다" className={discoverStyles.sections}>
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
-          <PosterRailSkeleton heading={<>
-                <span aria-hidden="true" className={[discoverStyles.skeletonHeading, "skeletonBlock"].filter(Boolean).join(" ")} />
-              </>} className={discoverStyles.skeletonRail}>
-                {Array.from({ length: 7 }, (_, itemIndex) => (
-                  <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
-                ))}
-              </PosterRailSkeleton>
+          <DragScrollRailSkeleton
+            heading={<span aria-hidden="true" className={[discoverStyles.skeletonHeading, "skeletonBlock"].filter(Boolean).join(" ")} />}
+            locked
+            reserveControlSpace
+            variant="poster"
+          >
+            {Array.from({ length: 7 }, (_, itemIndex) => (
+              <SearchResultCardSkeleton key={itemIndex} layout="rail" showAction={false} titleLines={2} />
+            ))}
+          </DragScrollRailSkeleton>
         </PosterShelfFrame>
       ))}
     </div>

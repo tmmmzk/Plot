@@ -2,29 +2,41 @@ import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import { cx } from "../../lib/cx";
+import { useOverArtwork } from "../artwork/overArtwork";
 import { IconButton } from "../ui";
 import { useDragScroll } from "./useDragScroll";
 import scrollStyles from "./scroll.module.css";
+
+export type DragScrollRailVariant = "default" | "poster";
 
 export function DragScrollRail({
   actions,
   children,
   className,
   heading,
-  headingClassName = "",
+  headingClassName,
+  hideEmpty = false,
   itemCount,
   label,
-  "data-poster-rail": posterRail
+  reserveControlSpace = false,
+  variant = "default"
 }: {
   actions?: ReactNode;
   children: ReactNode;
-  className: string;
+  /** Lays out the items inside the rail; the rail's own size, padding, and scrolling stay with the rail. */
+  className?: string;
   heading?: ReactNode;
   headingClassName?: string;
+  /** Leaves out the rail itself while it holds no items, keeping only the heading. */
+  hideEmpty?: boolean;
   itemCount: number;
   label: string;
-  "data-poster-rail"?: string;
+  /** Keeps the heading as tall as the controls even when the rail does not scroll. */
+  reserveControlSpace?: boolean;
+  variant?: DragScrollRailVariant;
 }) {
+  const overArtwork = useOverArtwork();
   const railRef = useRef<HTMLDivElement>(null);
   const { dragging, dragProps } = useDragScroll<HTMLDivElement>();
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -73,12 +85,12 @@ export function DragScrollRail({
   return (
     <div className={scrollStyles.group}>
       {(heading || actions || scrollable) && (
-        <div className={[scrollStyles.header, headingClassName].filter(Boolean).join(" ")} data-drag-rail-heading="">
+        <div className={cx(scrollStyles.header, reserveControlSpace && scrollStyles.reserveControls, headingClassName)}>
           {heading && <div className={scrollStyles.heading}>{heading}</div>}
           <div className={scrollStyles.headerActions}>
             {actions}
             {scrollable && (
-              <div aria-label={`${label} 이동`} className={scrollStyles.controls} data-drag-rail-controls="" role="group">
+              <div aria-label={`${label} 이동`} className={scrollStyles.controls} role="group">
                 <IconButton disabled={!edges.left} label={`${label} 이전`} onClick={() => moveByItem(-1)}><FontAwesomeIcon icon={faChevronLeft} /></IconButton>
                 <IconButton disabled={!edges.right} label={`${label} 다음`} onClick={() => moveByItem(1)}><FontAwesomeIcon icon={faChevronRight} /></IconButton>
               </div>
@@ -86,13 +98,20 @@ export function DragScrollRail({
           </div>
         </div>
       )}
-      <div data-drag-rail-frame="" data-scroll-left={edges.left ? "" : undefined} data-scroll-right={edges.right ? "" : undefined} className={[scrollStyles.frame, edges.left ? scrollStyles.canScrollLeft : "", edges.right ? scrollStyles.canScrollRight : ""].filter(Boolean).join(" ")}>
+      <div
+        className={cx(
+          scrollStyles.frame,
+          variant === "poster" && scrollStyles.posterFrame,
+          overArtwork && scrollStyles.overArtwork,
+          hideEmpty && scrollStyles.hideEmpty,
+          edges.left && scrollStyles.canScrollLeft,
+          edges.right && scrollStyles.canScrollRight
+        )}
+      >
         <div
           {...dragProps}
-          data-drag-rail=""
-          data-poster-rail={posterRail}
           aria-label={label}
-          className={[scrollStyles.rail, className, dragging ? scrollStyles.dragging : ""].filter(Boolean).join(" ")}
+          className={cx(scrollStyles.rail, variant === "poster" && scrollStyles.posterRail, className, dragging && scrollStyles.dragging)}
           onFocus={revealFocused}
           onScroll={updateEdges}
           ref={railRef}
