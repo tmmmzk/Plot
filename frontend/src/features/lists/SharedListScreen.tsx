@@ -7,6 +7,8 @@ import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { LibraryClassification } from "../../types/library";
 import type { ItemSummary } from "../../types/media";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 type SharedList = {
   title: string;
@@ -42,12 +44,12 @@ export default function SharedListScreen({ token }: { token: string }) {
   if (query.isPending) {
     return <main className="screenCodeLoading"><LoadingSpinner label="리스트를 불러오는 중입니다" /></main>;
   }
-  return <main className="sharedListPage pageScreen">
+  return <main className={cx(styles.sharedPage, "pageScreen")}>
     {query.error && <><Notice state="error">공유가 중단되었거나 리스트를 불러올 수 없습니다.</Notice><ActionButton onClick={() => void query.refetch()}>다시 시도</ActionButton></>}
     {query.data && !query.error && <>
-      <div className="sharedListHeading">
+      <div className={styles.sharedHeading}>
         <PageHeading title={query.data.title} subtitle={query.data.description || undefined} />
-        <p className="sharedListOwner">{query.data.shared_by} 님이 공유한 리스트</p>
+        <p className={styles.sharedOwner}>{query.data.shared_by} 님이 공유한 리스트</p>
       </div>
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
       {!!query.data.items.length && <PosterGridFrame role="list">

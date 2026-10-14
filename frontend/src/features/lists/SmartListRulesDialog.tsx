@@ -32,6 +32,8 @@ import {
   type SmartListConditionDraft,
   type SmartListLimitDraft
 } from "./smartListRules";
+import { cx } from "../../lib/cx";
+import styles from "./lists.module.css";
 
 /** The limit shows as the last rule row, keyed apart from every condition field. */
 type RuleRowItem = SmartListConditionDraft | { field: "limit"; limit: SmartListLimitDraft };
@@ -93,8 +95,8 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
     const period = condition.period ?? "";
     const dayPeriod = isSmartListDayPeriod(condition.period);
     // Fixed dates and the period pick share one row, so switching keeps what was typed on either side.
-    return <div className="smartRuleDate">
-      <span className="smartRulePair">
+    return <div className={styles.smartRuleDate}>
+      <span className={styles.smartRulePair}>
         <select
           aria-label={`${definition.label} 기간`}
           className="formControl"
@@ -131,7 +133,7 @@ function ConditionControl({ condition, disabled, onChange, onRetryOptions, optio
   }
   if (definition.kind !== "options") return null;
   if (!options && optionsFailed) {
-    return <div className="smartRuleOptionsError">
+    return <div className={styles.smartRuleOptionsError}>
       <Notice state="error">선택지를 불러오지 못했습니다.</Notice>
       <ActionButton disabled={disabled} onClick={onRetryOptions} size="compact">다시 시도</ActionButton>
     </div>;
@@ -162,7 +164,7 @@ function PreviewNumber({ value }: { value: number }) {
 }
 
 function LimitControl({ disabled, limit, onChange }: { disabled: boolean; limit: SmartListLimitDraft; onChange: (limit: SmartListLimitDraft) => void }) {
-  return <span className="smartRulePair">
+  return <span className={styles.smartRulePair}>
     <select aria-label="개수 제한 기준" className="formControl" disabled={disabled} value={limit.by} onChange={(event) => onChange({ ...limit, by: event.target.value as SmartListLimitDraft["by"] })}>
       {smartListLimitOrderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
@@ -251,10 +253,10 @@ function RuleRow({ added, children, field, leaving, onLeft, scrollArea }: {
   return (
     <div
       aria-hidden={leaving || undefined}
-      className={leaving ? "smartRuleRow isLeaving" : added ? "smartRuleRow isEntering" : "smartRuleRow"}
+      className={cx(styles.smartRuleRow, leaving ? styles.isLeaving : added && styles.isEntering)}
       data-field={field}
     >
-      <div className="smartRuleRowBody" onAnimationEnd={settle}>{children}</div>
+      <div className={styles.smartRuleRowBody} onAnimationEnd={settle}>{children}</div>
     </div>
   );
 }
@@ -298,17 +300,17 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
 
   return (
     <DialogFrame
-      className="smartRulesDialog"
+      className={styles.smartRulesDialog}
       closeDisabled={pending}
       dirty={dirty}
       discardDescription="조건 변경은 저장되지 않습니다."
       onClose={onClose}
       title="조건 편집"
     >
-      <form className="smartRuleForm" onSubmit={submit}>
-        <FadeScroll className="smartRuleScroll" contentKey={rules.conditions.length} frameClassName="smartRuleScrollFrame" scrollRef={scrollRef}>
+      <form className={styles.smartRuleForm} onSubmit={submit}>
+        <FadeScroll className={styles.smartRuleScroll} contentKey={rules.conditions.length} frameClassName={styles.smartRuleScrollFrame} scrollRef={scrollRef}>
           {rows.length === 0 && <p className="settingsDescription">조건을 추가하지 않으면 라이브러리의 모든 작품이 들어갑니다. 조건을 여러 개 추가하면 모두 만족하는 작품만 남습니다.</p>}
-          <div className="smartRuleRows" ref={rowListRef}>
+          <div className={styles.smartRuleRows} ref={rowListRef}>
             {rows.map(({ added, item: condition, leaving }) => {
               const isLimit = "limit" in condition;
               const definition = isLimit ? undefined : smartListFieldDefinitions[condition.field];
@@ -327,10 +329,10 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
                   }}
                   scrollArea={scrollRef}
                 >
-                  <div className="smartRuleRowHeading">
-                    <span className="formFieldLabel">{label}{hint && <span className="smartRuleHint">({hint})</span>}</span>
+                  <div className={styles.smartRuleRowHeading}>
+                    <span className="formFieldLabel">{label}{hint && <span className={styles.smartRuleHint}>({hint})</span>}</span>
                     <IconButton
-                      className="smartRuleRemove"
+                      className={styles.smartRuleRemove}
                       disabled={disabled}
                       label={isLimit ? "개수 제한 삭제" : `${label} 조건 삭제`}
                       onClick={() => isLimit ? setLimit(null) : updateConditions((conditions) => conditions.filter((item) => item.field !== condition.field))}
@@ -376,8 +378,8 @@ export function SmartListRulesDialog({ error, initialCount, initialRules, onClos
 
         {preview.error && <Notice state="error">결과 개수를 불러오지 못했습니다. {preview.error.message}</Notice>}
         {error && <Notice state="error">{error}</Notice>}
-        <div className="smartRulesDialogActions">
-          <span aria-live="polite" className="smartListMatchCount" data-stale={preview.stale || undefined}>
+        <div className={styles.smartRulesDialogActions}>
+          <span aria-live="polite" className={styles.smartListMatchCount} data-stale={preview.stale || undefined}>
             {normalized.limit
               ? <><PreviewNumber value={preview.total} />개 중&nbsp;<PreviewNumber value={preview.count} />개</>
               : <><PreviewNumber value={preview.count} />개 일치</>}
