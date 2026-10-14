@@ -448,6 +448,11 @@ jobs:
       - linux
       - ARM64
     timeout-minutes: 30
+    # Both runners share one Docker host and the `plot-arm64` builder below. A second release waits here
+    # rather than having the first one's cleanup remove the builder while it is still building.
+    concurrency:
+      group: arm64-release-builder
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
