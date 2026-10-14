@@ -37,10 +37,10 @@ export function ListIndexView({ error, lists, onCreate, onNavigate }: {
 }
 
 /** A work in a list: its poster, title, category and year. The home shows lists with the same card. */
-export function ListPosterCard({ item, onOpen, role }: { item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
+export function ListPosterCard({ inRail, item, onOpen, role }: { inRail?: boolean; item: MediaListItem; onOpen: () => void; role?: "listitem" }) {
   const typeLabel = getMediaTypeLabel(item.classification.effective);
   const summary = [typeLabel, item.release_year].filter(Boolean).join(" · ");
-  return <PosterCardSlot role={role}>
+  return <PosterCardSlot inRail={inRail} role={role}>
     <PosterButton
       onOpen={onOpen}
       placeholder={typeLabel}

@@ -6,6 +6,7 @@ import { getPosterDate, getPosterSummaryText, getProgressPercent } from "../../l
 import { getStatusIcon, getStatusLabel } from "../../lib/mediaDefinitions";
 import type { LibraryRecord, MediaStructure } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
 
 export function TVSeasonCard({
@@ -43,7 +44,7 @@ export function TVSeasonCard({
           {(showStatusIcon && tracking || posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && tracking && (
-                <span className={[posterStyles.statusIcon, posterStyles[`status-${tracking.status}`] || `status-${tracking.status}`].filter(Boolean).join(" ")} title={getStatusLabel(tracking.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${tracking.status}`] || `status-${tracking.status}`)} title={getStatusLabel(tracking.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(tracking.status)} />
                 </span>
               )}

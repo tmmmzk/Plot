@@ -1,9 +1,5 @@
 /* Shared horizontal rail layout and controls. */
 
-[data-records-section]:has(.rail:empty) .frame {
-  display: none;
-}
-
 .frame {
   position: relative;
   min-width: 0;
@@ -21,6 +17,11 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* Headings keep the controls' height whether or not the rail scrolls, so neighbouring rails line up. */
+.header.reserveControls {
+  min-height: var(--rail-control-size);
 }
 
 .heading {
@@ -93,17 +94,53 @@
   opacity: 1;
 }
 
+.frame.hideEmpty:has(> .rail:empty) {
+  display: none;
+}
+
+/* Over the home background artwork the rail fades its own edges instead of painting the page color over them. */
+.frame.overArtwork::before,
+.frame.overArtwork::after {
+  display: none;
+}
+
+.frame.overArtwork {
+  --home-rail-left-edge: #000;
+  --home-rail-right-edge: #000;
+}
+
+.frame.overArtwork.canScrollLeft {
+  --home-rail-left-edge: transparent;
+}
+
+.frame.overArtwork.canScrollRight {
+  --home-rail-right-edge: transparent;
+}
+
+.frame.overArtwork > .rail {
+  -webkit-mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
+  mask-image: linear-gradient(to right, var(--home-rail-left-edge), #000 24px, #000 calc(100% - 24px), var(--home-rail-right-edge));
+}
+
 .rail {
+  max-width: 100%;
   overflow-x: auto;
+  padding-inline-end: var(--rail-peek);
   overscroll-behavior-inline: contain;
+  scrollbar-width: none;
   cursor: grab;
   user-select: none;
 }
 
-.rail:where(:not([data-poster-rail])) {
-  max-width: 100%;
-  padding-inline-end: var(--rail-peek);
-  scrollbar-width: none;
+/* Poster shelves lay their cards out themselves; on phones the rail runs to the screen edges (below). */
+.posterRail {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 28px;
+  padding-block: 0 12px;
+  padding-inline-start: 0;
+  scrollbar-color: #cccccc transparent;
 }
 
 /* The rail takes focus for keyboard scrolling; its ring stands clear of the cards it holds. */
@@ -131,8 +168,15 @@
   scroll-snap-type: none;
 }
 
+/* A loading rail holds still. */
+.rail.locked {
+  overflow: hidden;
+  cursor: default;
+}
+
 @media (max-width: 720px) {
-  .header {
+  .header,
+  .header.reserveControls {
     min-height: 34px;
   }
 
@@ -144,17 +188,27 @@
     display: none;
   }
 
-  .frame:has(> [data-poster-rail])::before,
-.frame:has(> [data-poster-rail])::after {
+  .frame.posterFrame::before,
+  .frame.posterFrame::after {
     width: calc(var(--rail-peek) + var(--mobile-page-gutter));
   }
 
-  .frame:has(> [data-poster-rail])::before {
+  .frame.posterFrame::before {
     left: calc(var(--mobile-page-gutter) * -1);
   }
 
-  .frame:has(> [data-poster-rail])::after {
+  .frame.posterFrame::after {
     right: calc(var(--mobile-page-gutter) * -1);
+  }
+
+  .posterRail {
+    width: auto;
+    max-width: none;
+    margin-inline: calc(var(--mobile-page-gutter) * -1);
+    gap: 14px;
+    padding: 0 var(--mobile-page-gutter) 10px;
+    scroll-padding-inline: var(--mobile-page-gutter);
+    scroll-snap-type: x mandatory;
   }
 }
 

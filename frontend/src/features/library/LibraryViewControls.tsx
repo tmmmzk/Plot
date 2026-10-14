@@ -7,6 +7,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { ActionButton } from "../../components/ui";
 import type { LibrarySort } from "../../lib/mediaDefinitions";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
 import libraryStyles from "./library.module.css";
 
 
@@ -28,7 +29,7 @@ export function LibraryViewControls({
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
     <>
-      <div data-library-controls="" className={[libraryStyles.controls, libraryStyles.desktopControls].filter(Boolean).join(" ")}>
+      <div data-library-controls="" className={cx(libraryStyles.controls, libraryStyles.desktopControls)}>
         <label><span className="srOnly">목록 구성</span><select aria-label="목록 구성" value={grouping} onChange={(event) => onGroupingChange(event.target.value as UserPreferences["library_grouping"])}><option value="status">상태별 보기</option><option value="none">한 번에 보기</option></select></label>
         <label><span className="srOnly">회차 표시</span><select aria-label="회차 표시" value={duplicateDisplay} onChange={(event) => onDuplicateDisplayChange(event.target.value as UserPreferences["duplicate_display"])}><option value="latest">최근 기록만</option><option value="all">모든 회차</option></select></label>
         <label><span className="srOnly">정렬</span><select aria-label="정렬" value={sortBy} onChange={(event) => onSortChange(event.target.value as LibrarySort)}><option value="recent">최근 수정순</option><option value="title">제목순</option><option value="release">출시일순</option><option value="progress">진행률순</option></select></label>

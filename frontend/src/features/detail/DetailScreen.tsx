@@ -22,6 +22,7 @@ import { MediaArtworkDialog } from "./MediaArtworkDialog";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createLibraryDetailModel } from "./detailModels";
 import { useLibraryDetailData } from "./useDetailData";
+import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 
@@ -213,9 +214,9 @@ export function DetailScreen({
         onReadMore={() => setSynopsisOpen(true)}
       />
       <div
-        className={[detailStyles.body, detailStyles.libraryDetailBody, isGame ? detailStyles.isGameDetail : "", hasTimeToBeat ? detailStyles.hasTimeToBeat : ""].filter(Boolean).join(" ")}
+        className={cx(detailStyles.body, detailStyles.libraryDetailBody, isGame ? detailStyles.isGameDetail : "", hasTimeToBeat ? detailStyles.hasTimeToBeat : "")}
       >
-        <div className={[detailStyles.primary, hasTimeToBeat ? detailStyles.hasTimeToBeat : ""].filter(Boolean).join(" ")}>
+        <div className={cx(detailStyles.primary, hasTimeToBeat ? detailStyles.hasTimeToBeat : "")}>
           <LibraryRecordsSection
             createDisabled={item.media_type === "tv" && !isSeasonDetail && !tvSeasonOptions.length}
             error={trackingsQuery.error?.message}
@@ -316,7 +317,7 @@ export function DetailScreen({
 function StatusControls({ mediaType, onEdit, record }: { mediaType: string; onEdit: () => void; record: TrackingRecord }) {
   const label = `최근 ${getRecordSectionLabel(mediaType)} 수정`;
   return (
-    <button aria-label={label} className={[heroStyles.status, `status-${record.status}`].filter(Boolean).join(" ")} onClick={onEdit} type="button">
+    <button aria-label={label} className={cx(heroStyles.status, `status-${record.status}`)} onClick={onEdit} type="button">
       {getStatusLabel(record.status)}
       <FontAwesomeIcon icon={faPenToSquare} />
     </button>

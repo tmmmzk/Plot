@@ -11,6 +11,7 @@ import { queryKeys } from "../../lib/queryKeys";
 import type { CharacterAppearance, CharacterDetail, CreditDetail, CreditEntity, ItemSummary, PerformanceCredit, PersonDetail } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { characterAge, characterCreditPresentation, characterRoleLabel, characterSectionLabels, performanceRoleLines, personAge, tmdbDepartmentLabel, type CreditCard } from "./characterPresentation";
+import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
 import characterStyles from "./character-detail.module.css";
 
@@ -69,8 +70,8 @@ export function CreditCardItem({ card, onOpen, preferences }: {
 }
 
 export function CreditCardSkeleton() {
-  return <div aria-hidden="true" className={[characterStyles.item, characterStyles.itemSkeleton].filter(Boolean).join(" ")}>
-    <span className={[characterStyles.image, "skeletonBlock"].filter(Boolean).join(" ")} />
+  return <div aria-hidden="true" className={cx(characterStyles.item, characterStyles.itemSkeleton)}>
+    <span className={cx(characterStyles.image, "skeletonBlock")} />
     <div><span className="skeletonBlock" /><span className="skeletonBlock isShort" /></div>
   </div>;
 }
@@ -341,7 +342,7 @@ function AliasSpoiler({ children }: { children: string }) {
     <span
       aria-expanded={revealed}
       aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
-      className={[characterStyles.detailAliasSpoiler, revealed ? characterStyles.isRevealed : ""].filter(Boolean).join(" ")}
+      className={cx(characterStyles.detailAliasSpoiler, revealed ? characterStyles.isRevealed : "")}
       onClick={toggle}
       onKeyDown={handleKeyDown}
       role="button"
@@ -358,7 +359,7 @@ function Spoiler({ children }: { children: string }) {
     <button
       aria-expanded={revealed}
       aria-label={revealed ? "스포일러 숨기기" : "스포일러 보기"}
-      className={[characterStyles.detailSpoiler, revealed ? characterStyles.isRevealed : ""].filter(Boolean).join(" ")}
+      className={cx(characterStyles.detailSpoiler, revealed ? characterStyles.isRevealed : "")}
       onClick={() => setRevealed((current) => !current)}
       type="button"
     >
@@ -369,7 +370,7 @@ function Spoiler({ children }: { children: string }) {
 
 function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, string][] }) {
   return (
-    <dl className={[detailStyles.factList, characterStyles.detailFacts].filter(Boolean).join(" ")}>
+    <dl className={cx(detailStyles.factList, characterStyles.detailFacts)}>
       {children}
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
@@ -378,22 +379,22 @@ function DetailFacts({ children, rows }: { children?: ReactNode; rows: [string, 
 
 function CharacterDetailSkeleton({ label }: { label: string }) {
   return (
-    <div aria-busy="true" aria-label={label} className={[characterStyles.detailContent, characterStyles.detailSkeleton, "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" aria-label={label} className={cx(characterStyles.detailContent, characterStyles.detailSkeleton, "skeletonRegion")}>
       <div className={characterStyles.detailLead}>
-        <span className={[characterStyles.detailPortrait, "skeletonBlock"].filter(Boolean).join(" ")} />
+        <span className={cx(characterStyles.detailPortrait, "skeletonBlock")} />
         <div className={characterStyles.detailSkeletonCopy}>
           <span className="skeletonBlock" />
           <span className="skeletonBlock isShort" />
         </div>
       </div>
-      <span className={[characterStyles.detailSkeletonParagraph, "skeletonBlock"].filter(Boolean).join(" ")} />
+      <span className={cx(characterStyles.detailSkeletonParagraph, "skeletonBlock")} />
     </div>
   );
 }
 
 function Portrait({ imageUrl, label, large = false }: { imageUrl: string | null; label: string; large?: boolean }) {
   return (
-    <span className={[characterStyles.image, large ? characterStyles.detailPortrait : ""].filter(Boolean).join(" ")}>
+    <span className={cx(characterStyles.image, large ? characterStyles.detailPortrait : "")}>
       {imageUrl ? <img alt="" loading="lazy" src={imageUrl} /> : <span>{label.slice(0, 1)}</span>}
     </span>
   );

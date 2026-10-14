@@ -6,7 +6,9 @@
   min-width: 0;
 }
 
-.rail {
+/* A loading shelf in rail layout stands in for the poster rail (`DragScrollRail variant="poster"`) without
+   being one: it does not drag, and keeps a thin scrollbar. */
+.skeletonRail {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -17,15 +19,7 @@
   padding-inline-start: 0;
   overscroll-behavior-inline: contain;
   scrollbar-color: #cccccc transparent;
-}
-
-.rail:where(:not([data-drag-rail])) {
   scrollbar-width: thin;
-}
-
-.rail:where([data-drag-rail]) {
-  padding-inline-end: var(--rail-peek);
-  scrollbar-width: none;
 }
 
 .grid {
@@ -345,7 +339,7 @@
     font-size: 18px;
   }
 
-  .rail > .cardSlot {
+  .cardSlot.inRail {
     flex: 0 0 clamp(152px, 42vw, 164px);
     scroll-snap-align: start;
   }
@@ -395,7 +389,7 @@
 }
 
 @media (max-width: 360px) {
-  .rail > .cardSlot {
+  .cardSlot.inRail {
     flex-basis: 150px;
   }
 
@@ -409,7 +403,7 @@
 }
 
 @media (max-width: 720px) {
-  .rail {
+  .skeletonRail {
     width: auto;
     max-width: none;
     margin-inline: calc(var(--mobile-page-gutter) * -1);
@@ -420,7 +414,7 @@
     scrollbar-width: none;
   }
 
-  .rail::-webkit-scrollbar {
+  .skeletonRail::-webkit-scrollbar {
     display: none;
   }
 }

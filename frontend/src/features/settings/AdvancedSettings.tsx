@@ -13,6 +13,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { clearClientImageCaches } from "../../lib/cache";
 import { queryKeys } from "../../lib/queryKeys";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 
 export function AdvancedSettings() {
@@ -73,7 +74,7 @@ export function AdvancedSettings() {
     <>
       <div className={settingsStyles.tabPanel}>
         <SettingsSection className="dataTransferSettings" title="데이터">
-          <div className={[settingsStyles.cacheSettingsCopy, "dataTransferCopy"].filter(Boolean).join(" ")}>
+          <div className={cx(settingsStyles.cacheSettingsCopy, "dataTransferCopy")}>
             <p>라이브러리, 리스트, 시즌·에피소드 기록, 활동 이력과 표시 설정을 JSON 파일로 보관할 수 있습니다.</p>
             <p>
               불러올 때 같은 작품과 회차는 파일 내용으로 갱신되며, 파일에 없는 기존 기록은 유지됩니다. 비밀번호와 보안

@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
-import { PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
+import { PosterShelfFrame } from "../../components/poster/PosterLayout";
+import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { Notice, PosterShelfSkeleton } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";
@@ -41,11 +42,11 @@ export function HomeListSection({ onOpenCatalog, onOpenWork, section }: ListItem
       {!items.length && heading}
       {!items.length && <Notice>항목이 없습니다</Notice>}
       {!!items.length && (
-        <PosterRail heading={heading} itemCount={items.length} label={list.title}>
+        <DragScrollRail heading={heading} itemCount={items.length} label={list.title} variant="poster">
           {items.map((item) => (
-            <ListPosterCard item={item} key={item.id} onOpen={() => openListItem(item, { onOpenCatalog, onOpenWork })} />
+            <ListPosterCard inRail item={item} key={item.id} onOpen={() => openListItem(item, { onOpenCatalog, onOpenWork })} />
           ))}
-        </PosterRail>
+        </DragScrollRail>
       )}
     </PosterShelfFrame>
   );

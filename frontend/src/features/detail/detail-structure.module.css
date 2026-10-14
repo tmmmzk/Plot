@@ -1,12 +1,4 @@
-/* Media structure and activity history trigger. */
-
-[data-drag-rail-heading] .activityHistoryButton {
-  width: auto;
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-}
+/* Media structure. */
 
 .section {
   display: grid;

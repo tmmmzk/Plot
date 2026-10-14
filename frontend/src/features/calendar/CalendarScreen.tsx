@@ -21,6 +21,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, LoadingSpinner, Notice, OverflowText, PageHeading, SegmentedControl, Tooltip } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
+import { cx } from "../../lib/cx";
 import styles from "./calendar.module.css";
 
 type CalendarScreenProps = {
@@ -222,7 +223,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
   const changeView = (nextView: CalendarView) => onChange(currentMonthKey, nextView);
 
   return (
-    <section className={[styles.page, "pageScreen", "utilityPage"].filter(Boolean).join(" ")}>
+    <section className={cx(styles.page, "pageScreen", "utilityPage")}>
       <PageHeading
         actions={(
           <div className={styles.headingActions}>
@@ -292,18 +293,18 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                 if (day === null) {
                   return (
                     <Fragment key={`outside-${index}`}>
-                      <div aria-hidden="true" className={[styles.day, styles.desktopDay, styles.isOutside].filter(Boolean).join(" ")} />
-                      <div aria-hidden="true" className={[styles.day, styles.mobileDay, styles.isOutside].filter(Boolean).join(" ")} />
+                      <div aria-hidden="true" className={cx(styles.day, styles.desktopDay, styles.isOutside)} />
+                      <div aria-hidden="true" className={cx(styles.day, styles.mobileDay, styles.isOutside)} />
                     </Fragment>
                   );
                 }
                 const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
                 const key = localDateKey(date);
                 const dayEvents = eventsByDate.get(key) ?? [];
-                const dayClassName = [styles.day, key === todayKey && styles.isToday].filter(Boolean).join(" ");
+                const dayClassName = cx(styles.day, key === todayKey && styles.isToday);
                 return (
                   <Fragment key={key}>
-                    <div className={[dayClassName, styles.desktopDay].filter(Boolean).join(" ")} role="gridcell">
+                    <div className={cx(dayClassName, styles.desktopDay)} role="gridcell">
                       <time className={styles.dayNumber} dateTime={key}>{day}</time>
                       <div className={styles.dayEvents}>
                         {dayEvents.map((event) => (
@@ -320,7 +321,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                     {dayEvents.length > 0 ? (
                       <button
                         aria-label={`${key} 일정 ${dayEvents.length}개 보기`}
-                        className={[dayClassName, styles.mobileDay].filter(Boolean).join(" ")}
+                        className={cx(dayClassName, styles.mobileDay)}
                         onClick={() => setSelectedDayKey(key)}
                         role="gridcell"
                         type="button"
@@ -336,7 +337,7 @@ export function CalendarScreen({ month, onChange, onOpenWork, preferences, view 
                         </span>
                       </button>
                     ) : (
-                      <div className={[dayClassName, styles.mobileDay].filter(Boolean).join(" ")} role="gridcell">
+                      <div className={cx(dayClassName, styles.mobileDay)} role="gridcell">
                         <time className={styles.dayNumber} dateTime={key}>{day}</time>
                       </div>
                     )}

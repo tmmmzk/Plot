@@ -22,6 +22,7 @@ import { completeAuthTransition } from "../../lib/authSession";
 import type { Navigate, Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import { LoadingSpinner, OverflowText } from "../ui";
+import { cx } from "../../lib/cx";
 
 // The screens the desktop sidebar and the mobile menu both link to, in the order they show them.
 type NavigationItem = { label: string; icon: IconDefinition; target: Screen };
@@ -184,7 +185,7 @@ function SidebarItem({ children, className, item, label, onNavigate, screen }: {
     <button
       aria-current={active ? "page" : undefined}
       aria-label={label}
-      className={["navItem", className, active && "active"].filter(Boolean).join(" ")}
+      className={cx("navItem", className, active && "active")}
       onClick={() => onNavigate(item.target)}
       type="button"
     >

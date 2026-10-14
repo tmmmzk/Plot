@@ -9,6 +9,7 @@ import {
 import { ActionButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { useObjectUrl } from "./imageProcessing";
+import { cx } from "../../lib/cx";
 import artworkStyles from "./artwork.module.css";
 
 const focusStep = 0.02;
@@ -134,11 +135,11 @@ export function ArtworkFocusStage({
         )}
       </button>
 
-      <div aria-live="polite" className={[artworkStyles.focusPreviews, previewKind === "listCover" ? artworkStyles["is-listCover"] : ""].filter(Boolean).join(" ")}>
+      <div aria-live="polite" className={cx(artworkStyles.focusPreviews, previewKind === "listCover" ? artworkStyles["is-listCover"] : "")}>
         {previewKind === "listCover" ? (
           <figure>
             <figcaption><span>리스트 표지</span></figcaption>
-            <div className={[artworkStyles.focusPreview, artworkStyles["is-listCover"]].filter(Boolean).join(" ")}>
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-listCover"])}>
               {resolvedImageUrl && (
                 <img alt="리스트 표지 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
@@ -147,7 +148,7 @@ export function ArtworkFocusStage({
         ) : <>
           <figure>
             <figcaption><span>PC</span></figcaption>
-            <div className={[artworkStyles.focusPreview, artworkStyles["is-pc"]].filter(Boolean).join(" ")}>
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-pc"])}>
               {resolvedImageUrl && (
                 <img alt="PC 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}
@@ -155,7 +156,7 @@ export function ArtworkFocusStage({
           </figure>
           <figure>
             <figcaption><span>모바일</span></figcaption>
-            <div className={[artworkStyles.focusPreview, artworkStyles["is-mobile"]].filter(Boolean).join(" ")}>
+            <div className={cx(artworkStyles.focusPreview, artworkStyles["is-mobile"])}>
               {resolvedImageUrl && (
                 <img alt="모바일 배경 미리보기" src={resolvedImageUrl} style={{ objectPosition: focusPosition }} />
               )}

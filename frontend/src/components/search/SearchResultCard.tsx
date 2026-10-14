@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import type { SearchResult } from "../../types/media";
 import { OverflowText } from "../ui";
+import { cx } from "../../lib/cx";
 import searchStyles from "./search.module.css";
 
 export function SearchResultCard({
@@ -25,7 +26,7 @@ export function SearchResultCard({
   titleLines?: 1 | 2;
 }) {
   return (
-    <article className={[searchStyles.card, layout === "rail" ? searchStyles["is-rail"] : ""].filter(Boolean).join(" ")}>
+    <article className={cx(searchStyles.card, layout === "rail" ? searchStyles["is-rail"] : "")}>
       <button
         aria-label={[`${result.title} 상세 보기`, summaryTitle || summary].filter(Boolean).join(" · ")}
         className={searchStyles.poster}
@@ -38,7 +39,7 @@ export function SearchResultCard({
         {posterOverlay}
       </button>
       <button
-        className={[searchStyles.resultTitle, titleLines === 2 ? searchStyles["is-multiline"] : ""].filter(Boolean).join(" ")}
+        className={cx(searchStyles.resultTitle, titleLines === 2 ? searchStyles["is-multiline"] : "")}
         onClick={onOpen}
         type="button"
       >

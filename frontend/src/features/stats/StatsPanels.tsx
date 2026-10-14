@@ -9,6 +9,7 @@ import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
 import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 
 const ALL_MEDIA_TYPES = "__all_media_types__";
@@ -36,7 +37,7 @@ type RankedRecord = ScoredRecord & {
 /** Compact completion, score, and time summaries at the top of the stats page. */
 export function StatsSummaryCards({ locale, summary }: StatsSummaryCardsProps) {
   return (
-    <dl aria-label="통계 요약" className={[statsStyles.summary, statsStyles.overviewSummary].filter(Boolean).join(" ")}>
+    <dl aria-label="통계 요약" className={cx(statsStyles.summary, statsStyles.overviewSummary)}>
       <SummaryCard label="완료한 항목" secondaryValue={`/ ${summary.work_count}`} value={summary.completed_count.toLocaleString(locale)} />
       <SummaryCard label="평균 점수" secondaryValue="/ 10" value={summary.average_score === null ? "-" : summary.average_score.toFixed(1)} />
       {/* Progress times runtime, and some runtimes come from one episode, so this is an estimate. */}
@@ -127,7 +128,7 @@ function Poster({ item: { item } }: { item: LibraryRecord }) {
   return item.images.poster.url ? (
     <img alt="" className={statsStyles.poster} loading="lazy" src={item.images.poster.url} />
   ) : (
-    <span aria-hidden="true" className={[statsStyles.poster, statsStyles.posterFallback].filter(Boolean).join(" ")}>
+    <span aria-hidden="true" className={cx(statsStyles.poster, statsStyles.posterFallback)}>
       {getMediaTypeLabel(item.classification.effective).slice(0, 2)}
     </span>
   );

@@ -20,6 +20,7 @@ import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, OverflowText, PosterShelfSkeleton, Tooltip } from "../ui";
 import { numberFlowOpacityTiming, numberFlowTransformTiming } from "../../lib/numberFlow";
+import { cx } from "../../lib/cx";
 import posterStyles from "./poster.module.css";
 
 export function PosterShelf({
@@ -71,9 +72,9 @@ export function PosterShelf({
         layout === "grid"
           ? <PosterGrid items={items} preferences={preferences} showDateMetadata={showDateMetadata} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumbers={trackingNumbers} onOpenDetail={onOpenDetail} />
           : (
-              <DragScrollRail data-poster-rail="" className={posterStyles.rail} heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
+              <DragScrollRail variant="poster" heading={title ? <h2>{title}</h2> : undefined} itemCount={items.length} label={title || "작품 목록"}>
                 {items.map((item) => (
-                  <PosterCard item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
+                  <PosterCard inRail item={item} key={item.id} preferences={preferences} quickProgress={quickProgress} showDateMetadata={showDateMetadata} showNextRelease={showNextRelease} showStatusIcon={showStatusIcon} showStatusSummary={showStatusSummary} trackingNumber={trackingNumbers?.get(item.id)} onOpen={() => onOpenDetail(item.id)} />
                 ))}
               </DragScrollRail>
             )
@@ -142,6 +143,7 @@ export function PosterButton({
 }
 
 export function PosterCard({
+  inRail = false,
   item,
   onOpen,
   preferences,
@@ -152,6 +154,8 @@ export function PosterCard({
   showStatusSummary,
   trackingNumber
 }: {
+  /** Sizes the card for a horizontal rail instead of a grid cell. */
+  inRail?: boolean;
   item: LibraryRecord;
   onOpen: () => void;
   preferences: UserPreferences;
@@ -181,12 +185,12 @@ export function PosterCard({
     : "";
   const { title } = item.item;
   return (
-    <article className={posterStyles.cardSlot} data-poster-card-slot="">
+    <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)} data-poster-card-slot="">
       <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
-            <span className={[posterStyles.statusMetadata, posterStyles.nextRelease].filter(Boolean).join(" ")}>
+            <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
               <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? nextReleaseTime}>
                 {(triggerProps) => (
                   <time {...triggerProps} dateTime={nextReleaseTime}>{nextReleaseText}</time>
@@ -196,7 +200,7 @@ export function PosterCard({
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && (
-                <span className={[posterStyles.statusIcon, posterStyles[`status-${item.status}`] || `status-${item.status}`].filter(Boolean).join(" ")} title={getStatusLabel(item.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`] || `status-${item.status}`)} title={getStatusLabel(item.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(item.status)} />
                 </span>
               )}
@@ -212,7 +216,7 @@ export function PosterCard({
       {(showQuickProgress || summaryText) && (
         <div
           aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
-          className={[posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : ""].filter(Boolean).join(" ")}
+          className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (

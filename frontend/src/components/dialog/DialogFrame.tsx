@@ -6,6 +6,7 @@ import { IconButton } from "../ui";
 import { isVisibleOverlayElement, trapOverlayTab } from "../../lib/overlay";
 import { DialogConfirm, type DialogQuestion } from "./DialogConfirm";
 import { useDialogPresence } from "./dialogPresenceContext";
+import { cx } from "../../lib/cx";
 
 /** Matches the closing backdrop animation in dialogs.css. */
 const CONFIRM_LEAVE_MS = 180;
@@ -185,7 +186,7 @@ export function DialogFrame({
       aria-hidden={leaving || undefined}
       aria-labelledby={titleId}
       aria-modal={leaving ? undefined : "true"}
-      className={["dialogPanel", size === "compact" && "dialogCompact", className, presence.leaving === "swap" && "dialogSwapOut"].filter(Boolean).join(" ")}
+      className={cx("dialogPanel", size === "compact" && "dialogCompact", className, presence.leaving === "swap" && "dialogSwapOut")}
       ref={panelRef}
       role="dialog"
       tabIndex={-1}

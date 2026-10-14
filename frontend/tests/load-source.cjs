@@ -19,6 +19,8 @@ const icons = new Proxy({}, { get: (_, key) => (typeof key === 'string' && key !
 const defaultImports = { '@fortawesome/free-solid-svg-icons': icons };
 // CSS Modules are class-name maps too; a test reads each class as its own name.
 const cssModule = { default: new Proxy({}, { get: (_, key) => (typeof key === 'string' ? key : undefined) }) };
+// Joining class names has no behaviour to replace, so every source gets the real one.
+let classNames;
 
 exports.loadSource = (filename, globals = {}, imports = {}) => {
   const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
@@ -33,6 +35,7 @@ exports.loadSource = (filename, globals = {}, imports = {}) => {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (Object.hasOwn(defaultImports, name)) return defaultImports[name];
     if (name.endsWith('.module.css')) return cssModule;
+    if (name.endsWith('/lib/cx')) return (classNames ??= exports.loadSource('src/lib/cx.ts'));
     if (sideEffects.has(name)) throw new Error(`${filename}: unmocked side-effect import "${name}"`);
     return unmocked(filename, name);
   } };

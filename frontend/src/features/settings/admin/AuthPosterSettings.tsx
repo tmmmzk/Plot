@@ -14,6 +14,7 @@ import { FadeScroll } from "../../../components/scroll/FadeScroll";
 import { useDragScroll } from "../../../components/scroll/useDragScroll";
 import type { AuthPoster } from "../../../types/auth";
 import { ActionButton, Notice, OverflowText, SegmentedControl, SettingsSection, Tooltip } from "../../../components/ui";
+import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
 const MAX_AUTH_POSTERS = 30;
@@ -147,11 +148,11 @@ export function AuthPosterSelectionPile({ posters, onRemove }: {
   }, [posters.length, rendered.length]);
 
   return (
-    <div className={[settingsStyles.authPosterPileFrame, edges.left ? settingsStyles.hasLeft : "", edges.right ? settingsStyles.hasRight : ""].filter(Boolean).join(" ")}>
+    <div className={cx(settingsStyles.authPosterPileFrame, edges.left ? settingsStyles.hasLeft : "", edges.right ? settingsStyles.hasRight : "")}>
       <ul
         {...dragProps}
         aria-label="담은 포스터"
-        className={[settingsStyles.authPosterSelectionPile, dragging ? settingsStyles.isDragging : ""].filter(Boolean).join(" ")}
+        className={cx(settingsStyles.authPosterSelectionPile, dragging ? settingsStyles.isDragging : "")}
         ref={pileRef}
         tabIndex={-1}
         style={{ "--poster-count": posters.length } as CSSProperties}
@@ -276,7 +277,7 @@ function AddPosterDialog({
               />
               <select
                 aria-label="검색 분류"
-                className={["formControl", settingsStyles.authPosterSearchScope].filter(Boolean).join(" ")}
+                className={cx("formControl", settingsStyles.authPosterSearchScope)}
                 onChange={(event) => setSearchMediaType(event.target.value as "movie" | "tv" | "")}
                 value={searchMediaType}
               >
@@ -351,7 +352,7 @@ function SelectedPosterGrid({ managing, pending, onRemove, posters }: {
   posters: AuthPoster[];
 }) {
   return (
-    <div className={[settingsStyles.authPosterSelectedGrid, managing ? settingsStyles.isManaging : ""].filter(Boolean).join(" ")}>
+    <div className={cx(settingsStyles.authPosterSelectedGrid, managing ? settingsStyles.isManaging : "")}>
       {posters.map((poster) => (
         <span className={settingsStyles.authPosterSelectedItem} key={posterKey(poster)} title={poster.title}>
           <img alt={managing ? "" : poster.title} onError={(event) => { event.currentTarget.hidden = true; }} src={poster.image_url} />
@@ -454,7 +455,7 @@ export default function AuthPosterSettings() {
           <div>
             <div
               aria-hidden={!managing}
-              className={[settingsStyles.reveal, managing ? settingsStyles.isExpanded : ""].filter(Boolean).join(" ")}
+              className={cx(settingsStyles.reveal, managing ? settingsStyles.isExpanded : "")}
               {...(!managing ? { inert: "" } : {})}
             >
               <div className={settingsStyles.revealContent}>

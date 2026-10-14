@@ -1,3 +1,5 @@
+import { cx } from "../../lib/cx";
+
 export type RangeInputValue = { min: string; max: string };
 
 /** Paired lower/upper bound inputs; an empty side leaves that end of the range open. */
@@ -36,7 +38,7 @@ export function RangeInput({
     type
   };
   return (
-    <span className={["rangeInput", className].filter(Boolean).join(" ")}>
+    <span className={cx("rangeInput", className)}>
       <input {...inputProps} aria-label={`${ariaLabel} 최소`} placeholder={numeric ? "최소" : undefined} value={value.min} onChange={(event) => onChange({ ...value, min: event.target.value })} />
       <span aria-hidden="true">~</span>
       <input {...inputProps} aria-label={`${ariaLabel} 최대`} placeholder={numeric ? "최대" : undefined} value={value.max} onChange={(event) => onChange({ ...value, max: event.target.value })} />

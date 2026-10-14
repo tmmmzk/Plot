@@ -17,6 +17,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { EpisodeWatchDialog, formatEpisodeWatchTime } from "../tracking/TrackingActivityDialogs";
 import { RelatedMediaRail } from "./MediaOverview";
 import { SeasonRail, StructureItemRow } from "./StructureContent";
+import { cx } from "../../lib/cx";
 import structureStyles from "./detail-structure.module.css";
 
 export function LibraryStructureSection({
@@ -90,7 +91,7 @@ export function LibraryStructureSection({
 
   if (item.media_type === "tv" && structure.groups.length > 0 && !seasonDetail) {
     return (
-      <section className={[structureStyles.section, "structure-seasons"].filter(Boolean).join(" ")}>
+      <section className={cx(structureStyles.section, "structure-seasons")}>
         <SeasonRail
           groups={structure.groups}
           posterUrl={item.images.poster.url}
@@ -119,7 +120,7 @@ export function LibraryStructureSection({
   const visibleItems = structure.items.slice(0, visibleCount);
   return (
     <>
-      <section className={[structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`].filter(Boolean).join(" ")}>
+      <section className={cx(structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`)}>
         {(!!structure.groups.length || !!structure.items.length) && (
           <div className={structureStyles.block}>
             <div data-structure-heading="" className={structureStyles.heading}>
@@ -152,7 +153,7 @@ export function LibraryStructureSection({
                         structureItem.number > 0 && (
                           <>
                             <IconButton
-                              className={[structureStyles.iconButton, watches.length ? structureStyles.isTracked : ""].filter(Boolean).join(" ")}
+                              className={cx(structureStyles.iconButton, watches.length ? structureStyles.isTracked : "")}
                               disabled={
                                 episodeWatchesQuery.isPending ||
                                 episodeWatchesQuery.isError ||

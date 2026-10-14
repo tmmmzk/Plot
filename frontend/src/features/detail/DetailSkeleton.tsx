@@ -1,5 +1,6 @@
 import { DragScrollRailSkeleton } from "../../components/scroll/DragScrollRailSkeleton";
 import { LoadingAnnouncement, SkeletonBlock } from "../../components/ui/Skeleton";
+import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
@@ -15,7 +16,7 @@ function FactSkeletonRows({ rows }: { rows: number }) {
 
 export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
   return (
-    <dl aria-busy="true" aria-label="작품 정보 로딩 중" className={[detailStyles.factList, detailStyles.skeletonFactList, "skeletonRegion"].filter(Boolean).join(" ")}>
+    <dl aria-busy="true" aria-label="작품 정보 로딩 중" className={cx(detailStyles.factList, detailStyles.skeletonFactList, "skeletonRegion")}>
       <FactSkeletonRows rows={rows} />
     </dl>
   );
@@ -24,33 +25,33 @@ export function FactsSkeleton({ rows = 7 }: { rows?: number }) {
 export function DetailSkeleton({ variant = "library" }: { variant?: "library" | "catalog" }) {
   const isLibrary = variant === "library";
   return (
-    <section aria-busy="true" className={[detailStyles.screen, "detailSkeleton", "skeletonRegion", isLibrary ? "" : " catalogDetailScreen"].filter(Boolean).join(" ")}>
+    <section aria-busy="true" className={cx(detailStyles.screen, "detailSkeleton", "skeletonRegion", isLibrary ? "" : " catalogDetailScreen")}>
       <LoadingAnnouncement>상세 정보를 불러오는 중입니다</LoadingAnnouncement>
-      <header className={[heroStyles.hero, heroStyles.hasBackdrop, "detailSkeletonHero"].filter(Boolean).join(" ")}>
+      <header className={cx(heroStyles.hero, heroStyles.hasBackdrop, "detailSkeletonHero")}>
         <div aria-hidden="true" className={heroStyles.media}><SkeletonBlock className={detailStyles.skeletonBackdrop} /></div>
         <div className={heroStyles.content}>
           <SkeletonBlock className={heroStyles.poster} />
           <div className={heroStyles.copy}>
-            <div className={[heroStyles.heading, detailStyles.skeletonHeadingCopy].filter(Boolean).join(" ")}>
+            <div className={cx(heroStyles.heading, detailStyles.skeletonHeadingCopy)}>
               <SkeletonBlock className={detailStyles.skeletonTitle} />
               <SkeletonBlock className={detailStyles.skeletonOriginalTitle} />
             </div>
-            <div className={[heroStyles.genreList, detailStyles.skeletonGenres].filter(Boolean).join(" ")}>
+            <div className={cx(heroStyles.genreList, detailStyles.skeletonGenres)}>
               {Array.from({ length: 4 }, (_, index) => <SkeletonBlock className={detailStyles.skeletonGenre} key={index} />)}
             </div>
-            <div className={[heroStyles.synopsisPreview, detailStyles.skeletonSynopsis].filter(Boolean).join(" ")}>
+            <div className={cx(heroStyles.synopsisPreview, detailStyles.skeletonSynopsis)}>
               <SkeletonBlock />
               <SkeletonBlock />
               <SkeletonBlock className="isShort" />
             </div>
-            <SkeletonBlock className={[heroStyles.readMoreButton, detailStyles.skeletonReadMore].filter(Boolean).join(" ")} />
+            <SkeletonBlock className={cx(heroStyles.readMoreButton, detailStyles.skeletonReadMore)} />
             <div className={heroStyles.footer}>
-              {isLibrary && <div className={[heroStyles.scores, heroStyles.skeletonScores].filter(Boolean).join(" ")}>
+              {isLibrary && <div className={cx(heroStyles.scores, heroStyles.skeletonScores)}>
                 <SkeletonBlock className={heroStyles.scoreCard} />
                 <SkeletonBlock className={heroStyles.scoreCard} />
               </div>}
-              <div className={[heroStyles.actions, "detailSkeletonHeroActions"].filter(Boolean).join(" ")}>
-                <SkeletonBlock className={isLibrary ? [heroStyles.status, detailStyles.skeletonStatusAction].filter(Boolean).join(" ") : ["actionButton", detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction].filter(Boolean).join(" ")} />
+              <div className={cx(heroStyles.actions, "detailSkeletonHeroActions")}>
+                <SkeletonBlock className={isLibrary ? cx(heroStyles.status, detailStyles.skeletonStatusAction) : cx("actionButton", detailStyles.catalogPrimaryAction, detailStyles.skeletonStatusAction)} />
                 <SkeletonBlock className={detailStyles.skeletonIconAction} />
                 {isLibrary && <>
                   <SkeletonBlock className={detailStyles.skeletonIconAction} />
@@ -62,9 +63,9 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
         </div>
       </header>
 
-      <div className={[detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody, "detailSkeletonBody"].filter(Boolean).join(" ")}>
+      <div className={cx(detailStyles.body, isLibrary ? detailStyles.libraryDetailBody : detailStyles.catalogDetailBody, "detailSkeletonBody")}>
         {isLibrary && <div className={detailStyles.primary}>
-          <section data-records-section="" className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
+          <section className={cx(detailStyles.recordsSection, "detailSection")}>
             <div className={detailStyles.sectionHeading}>
               <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
               <div className={detailStyles.headingActions}>
@@ -72,21 +73,21 @@ export function DetailSkeleton({ variant = "library" }: { variant?: "library" | 
                 <SkeletonBlock className={detailStyles.skeletonSquareAction} />
               </div>
             </div>
-            <div className={[detailStyles.recordRail, detailStyles.skeletonRecordRail].filter(Boolean).join(" ")}>
+            <div className={cx(detailStyles.recordRail, detailStyles.skeletonRecordRail)}>
               {Array.from({ length: 3 }, (_, index) => (
-                <article className={[detailStyles.recordCard, detailStyles.skeletonRecordCard].filter(Boolean).join(" ")} key={index}>
+                <article className={cx(detailStyles.recordCard, detailStyles.skeletonRecordCard)} key={index}>
                   <SkeletonBlock className={detailStyles.skeletonRecordTitle} />
                   <SkeletonBlock className={detailStyles.skeletonRecordText} />
-                  <SkeletonBlock className={[detailStyles.skeletonRecordText, "isShort"].filter(Boolean).join(" ")} />
+                  <SkeletonBlock className={cx(detailStyles.skeletonRecordText, "isShort")} />
                 </article>
               ))}
             </div>
           </section>
         </div>}
         <div className={detailStyles.aside}>
-          <section className={[detailStyles.factsSection, "detailSection"].filter(Boolean).join(" ")}>
+          <section className={cx(detailStyles.factsSection, "detailSection")}>
             <SkeletonBlock className={detailStyles.skeletonSectionTitle} />
-            <dl className={[detailStyles.factList, detailStyles.skeletonFactList].filter(Boolean).join(" ")}>
+            <dl className={cx(detailStyles.factList, detailStyles.skeletonFactList)}>
               <FactSkeletonRows rows={7} />
             </dl>
           </section>
@@ -106,7 +107,7 @@ function CompactPosterRailSkeleton({
   title: string;
 }) {
   return (
-    <div className={[structureStyles.block, "compactPosterRailSkeleton"].filter(Boolean).join(" ")}>
+    <div className={cx(structureStyles.block, "compactPosterRailSkeleton")}>
       <DragScrollRailSkeleton
         heading={<h2>{title}</h2>}
         headingClassName={structureStyles.heading}
@@ -115,10 +116,10 @@ function CompactPosterRailSkeleton({
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
               <SkeletonBlock className={detailStyles.relatedMediaSkeletonControl} />
             </>}
-        className={[detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail].filter(Boolean).join(" ")}
+        className={cx(detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail)}
       >
             {Array.from({ length: count }, (_, index) => (
-              <div aria-hidden="true" data-related-media-card="" className={[detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard].filter(Boolean).join(" ")} key={index}>
+              <div aria-hidden="true" data-related-media-card="" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
                 <span className="relatedMediaSkeletonPoster skeletonBlock" />
                 <strong><SkeletonBlock className={detailStyles.relatedMediaSkeletonTitle} /></strong>
                 <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>
@@ -139,7 +140,7 @@ function StructureListSkeleton({ kind, rows }: { kind: "editions" | "episodes"; 
       </div>
       <div className={structureStyles.itemList}>
         {Array.from({ length: rows }, (_, index) => (
-          <article className={[structureStyles.item, "structureSkeletonItem"].filter(Boolean).join(" ")} key={index}>
+          <article className={cx(structureStyles.item, "structureSkeletonItem")} key={index}>
             <SkeletonBlock className={structureStyles.skeletonMedia} />
             <SkeletonBlock className={structureStyles.skeletonNumber} />
             <div className={structureStyles.skeletonCopy}>
@@ -175,7 +176,7 @@ export function StructureSkeleton({
     : mediaType === "book" ? structureStyles["structure-editions"] : "structure-series";
 
   return (
-    <section aria-busy="true" className={[structureStyles.section, structureClass, "structureSkeleton", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <section aria-busy="true" className={cx(structureStyles.section, structureClass, "structureSkeleton", "skeletonRegion")}>
       <LoadingAnnouncement>작품 구성을 불러오는 중입니다</LoadingAnnouncement>
       {mediaType === "tv" ? (
         seasonDetail ? (

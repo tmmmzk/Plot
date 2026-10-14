@@ -14,6 +14,7 @@ import { useToast } from "../../components/feedback/Toast";
 import { ActionButton, CopyableLinkField, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { queryKeys } from "../../lib/queryKeys";
+import { cx } from "../../lib/cx";
 import styles from "./calendar.module.css";
 
 export function CalendarSubscriptionDialog({ end, onClose, start }: {
@@ -96,7 +97,7 @@ export function CalendarSubscriptionDialog({ end, onClose, start }: {
           ? <ActionButton disabled={busy} onClick={() => ask("rotate")}>주소 재발급</ActionButton>
           : <ActionButton disabled={busy} loading={create.isPending} onClick={() => create.mutate()} variant="primary">구독 주소 만들기</ActionButton>)}
       </div>
-      {url && <p className={["settingsDescription", styles.subscriptionHelp].filter(Boolean).join(" ")}>
+      {url && <p className={cx("settingsDescription", styles.subscriptionHelp)}>
         주소를 복사해 <a href="https://support.google.com/calendar/answer/37100?hl=ko" rel="noreferrer" target="_blank">Google Calendar<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>의 ‘URL로 추가’, <a href="https://support.apple.com/ko-kr/102301" rel="noreferrer" target="_blank">Apple Calendar<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>의 ‘캘린더 구독’, 또는 <a href="https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web" rel="noreferrer" target="_blank">Outlook<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>의 ‘웹에서 구독’에 붙여 넣으세요.
       </p>}
     </div>

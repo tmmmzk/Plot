@@ -18,6 +18,8 @@ import { HomeListSection } from "./HomeListSection";
 import { homeSectionId, isListSection } from "./homeSections";
 import { IconButton, LoadingSpinner, PageHeading, PosterShelfSkeleton } from "../../components/ui";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { useOverArtwork } from "../../components/artwork/overArtwork";
+import { cx } from "../../lib/cx";
 import homeStyles from "./home.module.css";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
@@ -73,6 +75,7 @@ export function HomeScreen({
 }) {
   const queryClient = useQueryClient();
   const screenRef = useSectionsOverBackground();
+  const overArtwork = useOverArtwork();
   const [customizing, setCustomizing] = useState(false);
   const sections = preferences.home_sections ?? defaultPreferences.home_sections;
   const sectionOrderRef = useRef(new Map<HomeSectionKey, number[]>());
@@ -115,7 +118,7 @@ export function HomeScreen({
   });
 
   return (
-    <section className={["pageScreen", homeStyles.screen].filter(Boolean).join(" ")} ref={screenRef}>
+    <section className={cx("pageScreen", homeStyles.screen, overArtwork && homeStyles.overArtwork)} ref={screenRef}>
       <PageHeading
         actions={<IconButton className="pageHeadingAction" label="홈 구성 편집" onClick={() => { preferencesMutation.reset(); setCustomizing(true); }} title="홈 구성 편집"><FontAwesomeIcon icon={faSliders} /></IconButton>}
         title="홈"
