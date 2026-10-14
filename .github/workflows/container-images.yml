@@ -189,6 +189,13 @@ jobs:
             backend/requirements.txt
             backend/requirements-test.txt
 
+      # A fresh environment for every job: the self-hosted runner keeps its Python between runs, and pip
+      # never removes a package the requirements no longer list. Downloads still come from pip's cache.
+      - name: Create a clean virtual environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
       - name: Install backend dependencies
         working-directory: backend
         run: pip install --require-hashes -r requirements.txt -r requirements-test.txt
