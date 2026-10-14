@@ -38,18 +38,6 @@
   line-height: 1.5;
 }
 
-.sharedListPoster {
-  cursor: default;
-}
-
-.sharedListPoster:hover [data-poster-artwork] {
-  box-shadow: none;
-}
-
-.sharedListPoster:hover [data-poster-artwork] img {
-  opacity: 1;
-}
-
 .dialogPanel.listShareDialog {
   width: min(600px, 100%);
 }
@@ -276,11 +264,6 @@ button.listCoverCard.hasCover:hover::after {
   margin: 0;
 }
 
-.listItemsDialog [data-poster-card]:disabled {
-  cursor: default;
-  opacity: 0.65;
-}
-
 .listPickerBody {
   display: flex;
   flex: 1;
@@ -314,23 +297,13 @@ button.listCoverCard.hasCover:hover::after {
   animation: contentReveal var(--motion-control) var(--ease-ui) both;
 }
 
-.listItemsDialog [data-poster-card-slot] {
+/* Cards keep their own height in the picker's grid rows. */
+.listPickerSlot {
   align-content: start;
-}
-
-[data-poster-summary].posterSummaryText {
-  display: block;
-  width: 100%;
-  text-align: center;
-  line-height: 1.6;
 }
 
 .listManagePosterSlot {
   position: relative;
-}
-
-.listManagePosterSlot [data-poster-card] {
-  pointer-events: none;
 }
 
 .listManagePosterDrag {

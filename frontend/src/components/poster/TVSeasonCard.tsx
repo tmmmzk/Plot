@@ -35,9 +35,9 @@ export function TVSeasonCard({
     : showStatusSummary ? "기록 없음" : "";
   const posterDate = tracking ? getPosterDate(tracking, preferences) : group.released_at ? formatPartialDate(group.released_at, preferences) : "";
   return (
-    <article className={posterStyles.cardSlot} data-poster-card-slot="">
-      <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className={posterStyles.card} onClick={onOpen} type="button" data-poster-card="">
-        <span className={posterStyles.artwork} data-poster-artwork="">
+    <article className={posterStyles.cardSlot}>
+      <button aria-label={`${title}${summary ? `: ${summary}` : ""}`} className={posterStyles.card} onClick={onOpen} type="button">
+        <span className={posterStyles.artwork}>
           {group.poster_url || work.images.poster.url
             ? <img alt="" loading="lazy" src={group.poster_url || work.images.poster.url} />
             : <span className={posterStyles.placeholder}>TV</span>}

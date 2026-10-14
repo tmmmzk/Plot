@@ -47,7 +47,7 @@ export function ListPosterCard({ inRail, item, onOpen, role }: { inRail?: boolea
       posterUrl={item.images.poster.url}
       title={item.title}
     />
-    <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={summary}>{summary}</PosterSummary></PosterMetaRow>
+    <PosterMetaRow><PosterSummary textOnly tooltip={summary}>{summary}</PosterSummary></PosterMetaRow>
   </PosterCardSlot>;
 }
 

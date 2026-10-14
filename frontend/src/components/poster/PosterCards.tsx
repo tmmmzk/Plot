@@ -132,8 +132,8 @@ export function PosterButton({
   disabled?: boolean;
 }) {
   return (
-    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button" data-poster-card="">
-      <span className={posterStyles.artwork} data-poster-artwork="">
+    <button disabled={disabled} aria-label={label ?? `${title} 상세 보기`} className={posterStyles.card} onClick={onOpen} type="button">
+      <span className={posterStyles.artwork}>
         {posterUrl ? <img alt="" loading="lazy" src={posterUrl} /> : <span className={posterStyles.placeholder}>{placeholder}</span>}
         {children}
       </span>
@@ -185,7 +185,7 @@ export function PosterCard({
     : "";
   const { title } = item.item;
   return (
-    <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)} data-poster-card-slot="">
+    <article className={cx(posterStyles.cardSlot, inRail && posterStyles.inRail)}>
       <PosterButton title={title} posterUrl={item.item.images.poster.url} placeholder={getMediaTypeLabel(item.item.classification.effective).slice(0, 2)} onOpen={onOpen}
         label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
@@ -232,7 +232,7 @@ export function PosterCard({
             </button>
           )}
           {showQuickProgress ? (
-            <span className={posterStyles.summary} data-poster-summary=""><PosterProgressValue item={item} /></span>
+            <span className={posterStyles.summary}><PosterProgressValue item={item} /></span>
           ) : (
             <OverflowText className={posterStyles.summary} tooltip={summaryText}>
               <PosterTrackingSummary item={item} showStatus={showStatusSummary} trackingNumber={trackingNumber} />

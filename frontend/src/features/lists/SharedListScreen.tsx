@@ -52,8 +52,8 @@ export default function SharedListScreen({ token }: { token: string }) {
       {!query.data.items.length && <Notice>아직 추가한 작품이 없습니다.</Notice>}
       {!!query.data.items.length && <PosterGridFrame role="list">
         {query.data.items.map((item, index) => <PosterCardSlot key={index} role="listitem">
-          <PosterPresentation className="sharedListPoster" placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
-          <PosterMetaRow><PosterSummary className="posterSummaryText" tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
+          <PosterPresentation placeholder={getMediaTypeLabel(item.classification.effective)} posterUrl={item.images.poster.url} title={item.title} />
+          <PosterMetaRow><PosterSummary textOnly tooltip={[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}>{[getMediaTypeLabel(item.classification.effective), item.release_year].filter(Boolean).join(" · ")}</PosterSummary></PosterMetaRow>
         </PosterCardSlot>)}
       </PosterGridFrame>}
     </>}
