@@ -180,17 +180,6 @@ button.listCoverCard.hasCover:hover::after {
   width: min(600px, 100%);
 }
 
-.listMetadataArtwork .artworkEditorActions {
-  align-items: center;
-}
-
-.listMetadataArtwork [data-artwork-actions-description] {
-  flex: 1 0 100%;
-  width: 100%;
-  margin: 0;
-  font-size: var(--font-size-label);
-}
-
 .listMetadataArtwork {
   display: grid;
   grid-column: 1 / -1;
@@ -199,11 +188,6 @@ button.listCoverCard.hasCover:hover::after {
   min-width: 0;
   max-width: 100%;
   margin-top: 0;
-}
-
-.listMetadataArtwork [data-artwork-editor-item] {
-  gap: 12px;
-  min-width: 0;
 }
 
 .listMetadataArtwork > .settingsDescription {
