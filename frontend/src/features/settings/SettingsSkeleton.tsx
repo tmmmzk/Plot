@@ -1,10 +1,11 @@
 import { LoadingAnnouncement, SkeletonBlock } from "../../components/ui/Skeleton";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import providerStyles from "./provider-settings.module.css";
 
 export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <ul aria-busy="true" className={[settingsStyles.managedUserList, "managedUsersSkeleton", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <ul aria-busy="true" className={cx(settingsStyles.managedUserList, "managedUsersSkeleton", "skeletonRegion")}>
       <LoadingAnnouncement>사용자 목록을 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: rows }, (_, index) => (
         <li className={settingsStyles.managedUserRow} key={index}>
@@ -26,7 +27,7 @@ export function ManagedUsersSkeleton({ rows = 4 }: { rows?: number }) {
 
 export function ProvidersSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div aria-busy="true" className={[providerStyles.list, "providersSkeleton", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" className={cx(providerStyles.list, "providersSkeleton", "skeletonRegion")}>
       <LoadingAnnouncement>제공자 목록을 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: rows }, (_, index) => (
         <article className={providerStyles.row} key={index}>
@@ -58,7 +59,7 @@ export function SecuritySummarySkeleton() {
 
 export function PasskeyListSkeleton({ rows = 2 }: { rows?: number }) {
   return (
-    <div aria-busy="true" className={[settingsStyles.passkeyList, "passkeyListSkeleton", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" className={cx(settingsStyles.passkeyList, "passkeyListSkeleton", "skeletonRegion")}>
       <LoadingAnnouncement>패스키 목록을 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: rows }, (_, index) => (
         <div className={settingsStyles.passkeyRow} key={index}>
@@ -75,7 +76,7 @@ export function PasskeyListSkeleton({ rows = 2 }: { rows?: number }) {
 
 export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div aria-busy="true" className={[settingsStyles.authPosterSelectedGrid, settingsStyles.authPostersSkeleton, "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" className={cx(settingsStyles.authPosterSelectedGrid, settingsStyles.authPostersSkeleton, "skeletonRegion")}>
       <LoadingAnnouncement>로그인 포스터를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => <SkeletonBlock className={settingsStyles.authPosterSelectedItem} key={index} />)}
     </div>
@@ -84,7 +85,7 @@ export function AuthPostersSkeleton({ count = 12 }: { count?: number }) {
 
 export function AuthPosterPickerSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div aria-busy="true" className={[settingsStyles.authPosterPickerGrid, "authPosterPickerSkeleton", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" className={cx(settingsStyles.authPosterPickerGrid, "authPosterPickerSkeleton", "skeletonRegion")}>
       <LoadingAnnouncement>인기 포스터를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => (
         <div className={settingsStyles.authPosterPreview} key={index}>

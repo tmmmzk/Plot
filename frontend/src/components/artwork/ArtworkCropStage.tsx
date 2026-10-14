@@ -7,6 +7,7 @@ import { artworkConfig } from "../../lib/artwork";
 import { cropImageFile, useObjectUrl } from "./imageProcessing";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../ui";
 import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
+import { cx } from "../../lib/cx";
 import artworkStyles from "./artwork.module.css";
 
 type ArtworkCropKind = keyof typeof artworkConfig;
@@ -143,7 +144,7 @@ export function ArtworkCropStage({
   return (
     <>
       <div
-        className={[artworkStyles.cropViewport, artworkStyles[`is-${kind}`], interacting && artworkStyles.isDragging, busy && artworkStyles.isBusy].filter(Boolean).join(" ")}
+        className={cx(artworkStyles.cropViewport, artworkStyles[`is-${kind}`], interacting && artworkStyles.isDragging, busy && artworkStyles.isBusy)}
         ref={viewportRef}
       >
         {!imageLoaded && !cropError && <LoadingSpinner label="이미지를 불러오는 중입니다" />}

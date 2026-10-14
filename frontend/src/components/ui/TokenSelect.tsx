@@ -1,6 +1,7 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
+import { cx } from "../../lib/cx";
 
 export type TokenSelectOption<T extends string | number> = { label: string; value: T; detail?: string };
 
@@ -33,7 +34,7 @@ export function TokenSelect<T extends string | number>({
   const full = maxValues !== undefined && values.length >= maxValues;
   const labelFor = (value: T) => options.find((option) => option.value === value)?.label ?? missingLabel(value);
   return (
-    <div className={["tokenSelect", className].filter(Boolean).join(" ")}>
+    <div className={cx("tokenSelect", className)}>
       <select
         aria-label={ariaLabel}
         className="formControl"

@@ -15,6 +15,7 @@ import { authModeFromLocation, navigateToAuth } from "../../app/routing";
 import { completeAuthTransition } from "../../lib/authSession";
 import { queryKeys } from "../../lib/queryKeys";
 import { ActionButton, FormField, LoadingSpinner, Notice, PasswordField } from "../../components/ui";
+import { cx } from "../../lib/cx";
 import styles from "./AuthScreen.module.css";
 
 export function BootScreen() {
@@ -91,7 +92,7 @@ function AuthPosterWall({ sources }: { sources: string[] }) {
   return (
     <div
       aria-hidden="true"
-      className={[styles.posterWall, !columns.length && styles.isEmpty, uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN && styles.isSparse].filter(Boolean).join(" ")}
+      className={cx(styles.posterWall, !columns.length && styles.isEmpty, uniqueSources.length > 0 && uniqueSources.length < AUTH_POSTER_ROWS_PER_COLUMN && styles.isSparse)}
     >
       {columns.map((posters, columnIndex) => (
         <div className={styles.posterColumn} key={columnIndex}>

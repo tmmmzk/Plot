@@ -14,6 +14,7 @@ import { RecordingHours } from "./ReplayHours";
 import {
   animeSeasons, categoryView, difference, releaseColumns, replayDuration, type ReplayRecord, replaySentence
 } from "./replayModel";
+import { cx } from "../../lib/cx";
 import styles from "./replay.module.css";
 
 /**
@@ -22,7 +23,7 @@ import styles from "./replay.module.css";
  * year.
  */
 function Clipped({ as: Tag = "span", children, className = "" }: { as?: "span" | "strong"; children: string; className?: string }) {
-  return <Tag className={[styles.clipped, className].filter(Boolean).join(" ")} title={children}>{children}</Tag>;
+  return <Tag className={cx(styles.clipped, className)} title={children}>{children}</Tag>;
 }
 
 export type ReplayWorks = {
@@ -51,7 +52,7 @@ function WorkPoster({ className = "", row, titled = true, works }: { className?:
     <button
       {...triggerProps}
       aria-label={`${item.title} 상세 보기`}
-      className={[styles.poster, className].filter(Boolean).join(" ")}
+      className={cx(styles.poster, className)}
       onClick={() => {
         triggerProps?.onClick?.();
         works.open(row);
@@ -128,7 +129,7 @@ function PosterRow({ mediaIds, works }: { mediaIds: number[]; works: ReplayWorks
 keeps the same height and the page under it does not jump. */
 function Delta({ value }: { value: string | null }) {
   if (!value) return <span aria-hidden="true" className={styles.delta}>{"\u00a0"}</span>;
-  return <span className={[styles.delta, value.includes("-") ? styles.isDown : ""].filter(Boolean).join(" ")}>{value}</span>;
+  return <span className={cx(styles.delta, value.includes("-") ? styles.isDown : "")}>{value}</span>;
 }
 
 /** A number that rolls to its next value when the year changes, as the year in the title does. */
@@ -443,7 +444,7 @@ export function ErasSection({ replay, works }: { replay: StatsReplay; works: Rep
                 {animeSeasons.map(({ className, key, name }) => {
                   const count = seasons.find((season) => season.season === key)?.count ?? 0;
                   return (
-                    <span className={[styles[className], count && styles.isSeen].filter(Boolean).join(" ")} key={key}>
+                    <span className={cx(styles[className], count > 0 && styles.isSeen)} key={key}>
                       <strong>{count}</strong>{name}
                     </span>
                   );
@@ -495,7 +496,7 @@ function CategoryBars({ grown, rows }: Pick<NonNullable<ReturnType<typeof catego
   const most = Math.max(...rows.map((row) => row.share));
   const percent = (share: number) => Math.round(share * 100);
   return (
-    <ol className={rows[0].previousShare === null ? styles.categories : [styles.categories, styles.isCompared].filter(Boolean).join(" ")}>
+    <ol className={rows[0].previousShare === null ? styles.categories : cx(styles.categories, styles.isCompared)}>
       {rows.map((row) => {
         const change = row.previousShare === null ? null : percent(row.share) - percent(row.previousShare);
         return (
@@ -634,7 +635,7 @@ export function ClosingSection({ replay, works }: { replay: StatsReplay; works: 
   if (!going.length && !lists.count) return null;
   return (
     <ReplaySection title="계속되는 이야기">
-      <div className={[styles.closing, lists.count ? styles.hasLists : ""].filter(Boolean).join(" ")}>
+      <div className={cx(styles.closing, lists.count ? styles.hasLists : "")}>
         {going.length > 0 && (
           <div className={styles.going}>
             <p className={styles.lead}>아직 {going.length}편과 함께하고 있어요</p>

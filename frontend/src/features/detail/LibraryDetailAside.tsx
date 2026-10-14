@@ -9,6 +9,7 @@ import { formatNextRelease, nextReleaseWhen } from "../../lib/nextRelease";
 import type { MediaItem } from "../../types/library";
 import type { NextRelease } from "../../types/releaseSchedules";
 import type { UserPreferences } from "../../types/preferences";
+import { cx } from "../../lib/cx";
 import detailStyles from "./detail.module.css";
 
 function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRelease; preferences: UserPreferences }) {
@@ -19,7 +20,7 @@ function NextReleaseSection({ nextRelease, preferences }: { nextRelease: NextRel
   const schedule = formatNextRelease(nextRelease, preferences);
   const when = nextReleaseWhen(nextRelease);
   return (
-    <section aria-label="다음 방영" className={[detailStyles.factsSection, "detailSection", "nextReleaseSection"].filter(Boolean).join(" ")}>
+    <section aria-label="다음 방영" className={cx(detailStyles.factsSection, "detailSection", "nextReleaseSection")}>
       <div className={detailStyles.nextReleaseContent}>
         <strong>{episode}</strong>
         <Tooltip content={schedule?.exact ?? when}>
@@ -51,7 +52,7 @@ export function LibraryDetailAside({
   return (
     <div className={detailStyles.aside}>
       {item.next_release && <NextReleaseSection nextRelease={item.next_release} preferences={preferences} />}
-      <section className={[detailStyles.factsSection, "detailSection"].filter(Boolean).join(" ")}>
+      <section className={cx(detailStyles.factsSection, "detailSection")}>
         <h2>작품 정보</h2>
         {loading ? (
           <FactsSkeleton rows={7} />

@@ -11,6 +11,7 @@ import type { Timeline, TimelineItem, TimelineMonthSummary, TimelineRecord } fro
 import type { UserPreferences } from "../../types/preferences";
 import { activityEventText } from "../tracking/activityText";
 import ActivityHeatmap from "./ActivityHeatmap";
+import { cx } from "../../lib/cx";
 import styles from "./timeline.module.css";
 
 // An activity with the work it belongs to, which the response gives once for all of its activities.
@@ -53,7 +54,7 @@ export function TimelineScreen({
   );
 
   return (
-    <section className={["pageScreen", "utilityPage", styles.page].filter(Boolean).join(" ")}>
+    <section className={cx("pageScreen", "utilityPage", styles.page)}>
       <PageHeading title="타임라인" />
       <ActivityHeatmap preferences={preferences} />
 
@@ -179,7 +180,7 @@ function TimelinePoster({ record }: { record: TimelineActivity }) {
     return <img alt="" className={styles.poster} loading="lazy" src={posterUrl} />;
   }
   return (
-    <span aria-hidden="true" className={[styles.poster, styles.posterFallback].filter(Boolean).join(" ")}>
+    <span aria-hidden="true" className={cx(styles.poster, styles.posterFallback)}>
       {getMediaTypeLabel(record.item.classification.effective).slice(0, 2)}
     </span>
   );

@@ -12,6 +12,7 @@ import type { UserPreferences } from "../../types/preferences";
 import { ActionButton, IconButton, Notice, OverflowText } from "../../components/ui";
 import { activityEventText, formatActivityTime } from "./activityText";
 import { queryKeys } from "../../lib/queryKeys";
+import { cx } from "../../lib/cx";
 import activityStyles from "./TrackingActivityDialogs.module.css";
 
 export function EpisodeWatchDialog({
@@ -93,7 +94,7 @@ export function EpisodeWatchDialog({
       {error && <Notice state="error">{error}</Notice>}
       {!loading && !error && !sortedWatches.length && <p className={activityStyles.empty}>시청 시각을 선택해 첫 기록을 추가해 보세요.</p>}
       {!!sortedWatches.length && (
-        <section className={[activityStyles.section, activityStyles.historySection].filter(Boolean).join(" ")}>
+        <section className={cx(activityStyles.section, activityStyles.historySection)}>
         <div className={activityStyles.sectionHeading}>
           <h3>시청 기록</h3>
           <span>{sortedWatches.length}회</span>
@@ -115,7 +116,7 @@ export function EpisodeWatchDialog({
       )}
 
       <form
-        className={[activityStyles.addForm, activityStyles.section].filter(Boolean).join(" ")}
+        className={cx(activityStyles.addForm, activityStyles.section)}
         onSubmit={(event) => {
           event.preventDefault();
           if (!deletingWatch && !createMutation.isPending) createMutation.mutate(watchedAt);

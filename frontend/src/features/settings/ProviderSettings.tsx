@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";
 import { queryKeys } from "../../lib/queryKeys";
 import type { Provider, ProviderPatch } from "../../types/providers";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import providerStyles from "./provider-settings.module.css";
 
@@ -242,7 +243,7 @@ function ProviderSettingsRow({
   };
 
   return (
-    <article aria-busy={updatePending} className={[providerStyles.row, enabled ? "" : providerStyles.isDisabled].filter(Boolean).join(" ")}>
+    <article aria-busy={updatePending} className={cx(providerStyles.row, enabled ? "" : providerStyles.isDisabled)}>
       <header>
         <div className={providerStyles.identity}>
           <OverflowText as="strong" tooltip={provider.display_name}>{provider.display_name}</OverflowText>
@@ -279,7 +280,7 @@ function ProviderSettingsRow({
       {hasConfiguration && (
         <div
           aria-hidden={!expanded}
-          className={[settingsStyles.reveal, expanded ? settingsStyles.isExpanded : ""].filter(Boolean).join(" ")}
+          className={cx(settingsStyles.reveal, expanded ? settingsStyles.isExpanded : "")}
           {...(!expanded ? { inert: "" } : {})}
         >
           <div className={settingsStyles.revealContent}>

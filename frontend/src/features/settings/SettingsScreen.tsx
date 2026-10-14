@@ -9,6 +9,7 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { InfoSettings } from "./InfoSettings";
 import { ProviderSettings } from "./ProviderSettings";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 
 const AdminUsersPanel = lazy(() => import("./admin/AdminUsers"));
@@ -36,7 +37,7 @@ export function SettingsScreen({
   user: User;
 }) {
   return (
-    <section className={["pageScreen", "utilityPage", "utilityScreen", settingsStyles.page].filter(Boolean).join(" ")}>
+    <section className={cx("pageScreen", "utilityPage", "utilityScreen", settingsStyles.page)}>
       <PageHeading title="설정" />
       <div className={settingsStyles.layout}>
         <nav aria-label="설정 분류" className={settingsStyles.tabs}>

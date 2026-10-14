@@ -190,7 +190,7 @@ export function PosterCard({
         label={`${title}${summaryText ? `: ${summaryText}` : ""}${nextReleaseText ? `, 다음 일정 ${nextReleaseText}` : ""}`}
       >
           {nextReleaseText ? (
-            <span className={[posterStyles.statusMetadata, posterStyles.nextRelease].filter(Boolean).join(" ")}>
+            <span className={cx(posterStyles.statusMetadata, posterStyles.nextRelease)}>
               <Tooltip announce={false} content={nextReleaseSchedule?.exact ?? nextReleaseTime}>
                 {(triggerProps) => (
                   <time {...triggerProps} dateTime={nextReleaseTime}>{nextReleaseText}</time>
@@ -200,7 +200,7 @@ export function PosterCard({
           ) : (showStatusIcon || showDateMetadata && posterDate) && (
             <span className={posterStyles.statusMetadata}>
               {showStatusIcon && (
-                <span className={[posterStyles.statusIcon, posterStyles[`status-${item.status}`] || `status-${item.status}`].filter(Boolean).join(" ")} title={getStatusLabel(item.status)}>
+                <span className={cx(posterStyles.statusIcon, posterStyles[`status-${item.status}`] || `status-${item.status}`)} title={getStatusLabel(item.status)}>
                   <FontAwesomeIcon className={posterStyles.statusGlyph} icon={getStatusIcon(item.status)} />
                 </span>
               )}
@@ -216,7 +216,7 @@ export function PosterCard({
       {(showQuickProgress || summaryText) && (
         <div
           aria-label={showQuickProgress ? `${title} 진행량 빠른 변경` : undefined}
-          className={[posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : ""].filter(Boolean).join(" ")}
+          className={cx(posterStyles.metaRow, showQuickProgress ? posterStyles.hasQuickProgress : "")}
           role={showQuickProgress ? "group" : undefined}
         >
           {showQuickProgress && (

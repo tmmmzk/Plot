@@ -19,6 +19,7 @@ import type { HomeSectionPreference } from "../../types/preferences";
 import { ActionButton, IconButton, Notice } from "../../components/ui";
 import { SmartListMark } from "../lists/SmartListMark";
 import { canAddHomeSection, homeSectionId, isListSection, listSectionId, MAX_HOME_SECTIONS, newHomeSection, sameHomeSections } from "./homeSections";
+import { cx } from "../../lib/cx";
 import dialogStyles from "./home-dialog.module.css";
 
 export type HomeBackgroundUpdate =
@@ -212,7 +213,7 @@ export default function HomeLayoutDialog({
           </section>
           {error && <Notice state="error">{error}</Notice>}
           <div className={dialogStyles.layoutActions}>
-            <ActionButton variant="primary" className={["saveButton", dialogStyles.layoutSave].filter(Boolean).join(" ")} disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
+            <ActionButton variant="primary" className={cx("saveButton", dialogStyles.layoutSave)} disabled={busy || !changed} loading={pending} loadingLabel="저장 중" onClick={() => onSave({ background: backgroundUpdate, sections })} type="button">저장</ActionButton>
           </div>
         </>
       )}
@@ -238,7 +239,7 @@ function SortableHomeSection({
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({ id: homeSectionId(section), disabled });
   return (
     <article
-      className={[dialogStyles.layoutRow, isDragging ? dialogStyles.dragging : ""].filter(Boolean).join(" ")}
+      className={cx(dialogStyles.layoutRow, isDragging ? dialogStyles.dragging : "")}
       ref={setNodeRef}
       style={{ transform: DndCss.Transform.toString(transform), transition }}
     >

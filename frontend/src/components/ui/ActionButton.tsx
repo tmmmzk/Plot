@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 
 import { LoadingSpinner } from "./LoadingSpinner";
+import { cx } from "../../lib/cx";
 
 type ActionButtonSize = "default" | "compact" | "large";
 
@@ -28,7 +29,7 @@ export function ActionButton({
   type = "button",
   ...props
 }: ActionButtonProps) {
-  const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
+  const classes = cx("actionButton", sizeClassNames[size], className);
   return (
     <button aria-busy={loading || undefined} className={classes} data-variant={variant} data-loading={loading || undefined} disabled={disabled || loading} type={type} {...props}>
       {loading && <LoadingSpinner className="actionButtonLoadingSpinner" />}
@@ -45,7 +46,7 @@ export function ActionLink({
   variant = "secondary",
   ...props
 }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; size?: ActionButtonSize; variant?: ActionButtonProps["variant"] }) {
-  const classes = ["actionButton", sizeClassNames[size], className].filter(Boolean).join(" ");
+  const classes = cx("actionButton", sizeClassNames[size], className);
   return (
     <a className={classes} data-variant={variant} rel="noreferrer" target="_blank" {...props}>
       <span className="actionButtonContent">{children}</span>

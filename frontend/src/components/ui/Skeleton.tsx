@@ -1,5 +1,7 @@
+import { cx } from "../../lib/cx";
+
 export function SkeletonBlock({ className = "" }: { className?: string }) {
-  return <span aria-hidden="true" className={["skeletonBlock", className].filter(Boolean).join(" ")} />;
+  return <span aria-hidden="true" className={cx("skeletonBlock", className)} />;
 }
 
 export function LoadingAnnouncement({ children }: { children: string }) {

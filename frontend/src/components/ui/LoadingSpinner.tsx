@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { faCircleNotch } from "@fortawesome/free-solid-svg-icons";
+import { cx } from "../../lib/cx";
 
 export function LoadingSpinner({
   className = "",
@@ -10,7 +11,7 @@ export function LoadingSpinner({
   delayed?: boolean;
   label?: string;
 }) {
-  const classes = ["loadingSpinner", delayed ? "loadingSpinnerDelayed" : "", className].filter(Boolean).join(" ");
+  const classes = cx("loadingSpinner", delayed ? "loadingSpinnerDelayed" : "", className);
   return (
     <span aria-hidden={label ? undefined : true} aria-label={label} className={classes} role={label ? "status" : undefined}>
       <FontAwesomeIcon aria-hidden="true" icon={faCircleNotch} spin />

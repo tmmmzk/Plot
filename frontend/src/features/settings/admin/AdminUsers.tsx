@@ -16,6 +16,7 @@ import { useToast } from "../../../components/feedback/Toast";
 import type { ManagedUser, ManagedUserCreate, ManagedUserRole, ManagedUserUpdate, User } from "../../../types/auth";
 import { ActionButton, FormField, Notice, OverflowText, SettingsSection, Switch } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
+import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
 const managedUserRoleLabels: Record<ManagedUserRole, string> = {
@@ -127,13 +128,13 @@ export default function AdminUsersPanel({ currentUser }: { currentUser: User }) 
               const manageable = canManageUser(currentUser, target);
               const isCurrent = target.id === currentUser.id;
               return (
-                <li className={[settingsStyles.managedUserRow, target.is_active ? "" : settingsStyles.isInactive].filter(Boolean).join(" ")} key={target.id}>
+                <li className={cx(settingsStyles.managedUserRow, target.is_active ? "" : settingsStyles.isInactive)} key={target.id}>
                   <ManagedUserAvatar target={target} />
                   <div className={settingsStyles.managedUserIdentity}>
                     <div className={settingsStyles.managedUserNameLine}>
                       <OverflowText as="strong" tooltip={target.username}>{target.username}</OverflowText>
-                      <span className={[settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`]].filter(Boolean).join(" ")}>{managedUserRoleLabels[target.role]}</span>
-                      {!target.is_active && <span className={[settingsStyles.managedUserBadge, settingsStyles["state-inactive"]].filter(Boolean).join(" ")}>비활성</span>}
+                      <span className={cx(settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`])}>{managedUserRoleLabels[target.role]}</span>
+                      {!target.is_active && <span className={cx(settingsStyles.managedUserBadge, settingsStyles["state-inactive"])}>비활성</span>}
                     </div>
                     <OverflowText tooltip={target.email}>{target.email}</OverflowText>
                     <OverflowText as="small" tooltip={`최근 로그인 · ${formatManagedUserTime(target.last_login)}`}>최근 로그인 · {formatManagedUserTime(target.last_login)}</OverflowText>
@@ -416,8 +417,8 @@ function ManagedUserEditForm({
           <OverflowText tooltip={target.email}>{target.email}</OverflowText>
         </div>
         <div className={settingsStyles.managedUserDialogBadges}>
-          <span className={[settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`]].filter(Boolean).join(" ")}>{managedUserRoleLabels[target.role]}</span>
-          <span className={[settingsStyles.managedUserBadge, settingsStyles[target.is_active ? "state-active" : "state-inactive"]].filter(Boolean).join(" ")}>{target.is_active ? "활성" : "비활성"}</span>
+          <span className={cx(settingsStyles.managedUserBadge, settingsStyles[`role-${target.role}`])}>{managedUserRoleLabels[target.role]}</span>
+          <span className={cx(settingsStyles.managedUserBadge, settingsStyles[target.is_active ? "state-active" : "state-inactive"])}>{target.is_active ? "활성" : "비활성"}</span>
         </div>
       </div>
 
@@ -425,7 +426,7 @@ function ManagedUserEditForm({
         {currentUser.is_superuser && (
           <div className={settingsStyles.managedUserSettingRow}>
             <div><strong>역할</strong></div>
-            <select aria-label="역할" className={["formControl", settingsStyles.managedUserRoleSelect].filter(Boolean).join(" ")} onChange={(event) => {
+            <select aria-label="역할" className={cx("formControl", settingsStyles.managedUserRoleSelect)} onChange={(event) => {
               const nextRole = event.target.value as "user" | "admin";
               setAccount((current) => ({ ...current, role: nextRole }));
             }} value={role}>
@@ -509,7 +510,7 @@ function ManagedUserPasswordForm({
       {newPassword && newPasswordConfirmation && !passwordsMatch && <Notice state="error">새 비밀번호가 일치하지 않습니다</Notice>}
       {error && <Notice state="error">{error}</Notice>}
 
-      <div className={[settingsStyles.managedUserDialogActions, settingsStyles.managedUserPasswordActions].filter(Boolean).join(" ")}>
+      <div className={cx(settingsStyles.managedUserDialogActions, settingsStyles.managedUserPasswordActions)}>
         <ActionButton data-dialog-close type="button">취소</ActionButton>
         <ActionButton variant="primary" disabled={!passwordsMatch || !currentPassword} loading={pending} type="submit">
           {pending ? "재설정하는 중" : resetSecurity ? "비밀번호 및 인증 수단 재설정" : "비밀번호 재설정"}

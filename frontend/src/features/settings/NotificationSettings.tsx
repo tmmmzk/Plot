@@ -10,6 +10,7 @@ import { channelDestinationIdentifier, NotificationScheduleDialog } from "./Noti
 import { channelDraftIsComplete, channelPayload, emptyChannelDraft, type ChannelDraft } from "./notificationConfig";
 import { leadOptions } from "./notificationSchedule";
 import { useNotificationSettings } from "./useNotificationSettings";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
@@ -46,7 +47,7 @@ export default function NotificationSettings() {
   const selectedChannel = channelsQuery.data?.find((channel) => channel.id === selectedChannelId) ?? null;
   const selectedRule = rulesQuery.data?.find((rule) => rule.channel_id === selectedChannelId);
 
-  return <div className={[settingsStyles.tabPanel, notificationStyles.settings].filter(Boolean).join(" ")}>
+  return <div className={cx(settingsStyles.tabPanel, notificationStyles.settings)}>
     <SettingsSection
       headingActions={<ActionButton variant="primary" onClick={openCreate} size="compact"><FontAwesomeIcon icon={faPlus} />알림 추가</ActionButton>}
       title="알림"
@@ -109,7 +110,7 @@ function ruleTimingLabel(rule?: NotificationRule) {
 
 function NotificationChannelListItem({ channel, onManage, rule }: { channel: NotificationChannel; onManage: () => void; rule?: NotificationRule }) {
   const enabled = channel.enabled && (rule?.enabled ?? true);
-  return <li className={[notificationStyles.channelRow, enabled ? "" : notificationStyles.isInactive].filter(Boolean).join(" ")}>
+  return <li className={cx(notificationStyles.channelRow, enabled ? "" : notificationStyles.isInactive)}>
     <div className={notificationStyles.channelIdentity}>
       <div className={notificationStyles.channelTitle}>
         <OverflowText as="strong" tooltip={channel.name}>{channel.name}</OverflowText>

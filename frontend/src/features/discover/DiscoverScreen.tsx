@@ -11,6 +11,7 @@ import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../l
 import { queryKeys } from "../../lib/queryKeys";
 import { getSearchResultSummary } from "../library/searchResultSummary";
 import type { DiscoverMediaType, DiscoverSection, SearchResult } from "../../types/media";
+import { cx } from "../../lib/cx";
 import discoverStyles from "./discover.module.css";
 
 const discoverCacheTtlMs = 30 * 60 * 1000;
@@ -54,7 +55,7 @@ export function DiscoverScreen({
       </div>
       <select
         aria-label="둘러볼 미디어 종류"
-        className={[discoverStyles.typeSelect, "formControl"].filter(Boolean).join(" ")}
+        className={cx(discoverStyles.typeSelect, "formControl")}
         value={mediaType}
         onChange={(event) => onMediaTypeChange(event.target.value as DiscoverMediaType)}
       >
@@ -147,7 +148,7 @@ function DiscoverSkeleton() {
       {Array.from({ length: 3 }, (_, sectionIndex) => (
         <PosterShelfFrame key={sectionIndex}>
           <DragScrollRailSkeleton
-            heading={<span aria-hidden="true" className={[discoverStyles.skeletonHeading, "skeletonBlock"].filter(Boolean).join(" ")} />}
+            heading={<span aria-hidden="true" className={cx(discoverStyles.skeletonHeading, "skeletonBlock")} />}
             locked
             reserveControlSpace
             variant="poster"

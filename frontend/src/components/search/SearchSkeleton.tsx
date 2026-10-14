@@ -1,4 +1,5 @@
 import { LoadingAnnouncement, SkeletonBlock } from "../ui/Skeleton";
+import { cx } from "../../lib/cx";
 import searchStyles from "./search.module.css";
 
 export function SearchResultCardSkeleton({
@@ -11,8 +12,8 @@ export function SearchResultCardSkeleton({
   titleLines?: 1 | 2;
 }) {
   return (
-    <div className={[searchStyles.card, "searchSkeletonCard", layout === "rail" && searchStyles["is-rail"]].filter(Boolean).join(" ")}>
-      <SkeletonBlock className={[searchStyles.poster, "searchSkeletonPoster"].filter(Boolean).join(" ")} />
+    <div className={cx(searchStyles.card, "searchSkeletonCard", layout === "rail" && searchStyles["is-rail"])}>
+      <SkeletonBlock className={cx(searchStyles.poster, "searchSkeletonPoster")} />
       <div className="searchSkeletonTitleGroup" data-search-title-lines={titleLines}>
         <SkeletonBlock className="searchSkeletonTitle" />
         {titleLines === 2 && <SkeletonBlock className="searchSkeletonTitle searchSkeletonTitleSecondary" />}
@@ -28,7 +29,7 @@ export function SearchResultCardSkeleton({
 
 export function SearchResultsSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div aria-busy="true" className={[searchStyles.grid, "searchSkeletonGrid", "skeletonRegion"].filter(Boolean).join(" ")}>
+    <div aria-busy="true" className={cx(searchStyles.grid, "searchSkeletonGrid", "skeletonRegion")}>
       <LoadingAnnouncement>검색 결과를 불러오는 중입니다</LoadingAnnouncement>
       {Array.from({ length: count }, (_, index) => (
         <SearchResultCardSkeleton key={index} />

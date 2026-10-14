@@ -7,6 +7,7 @@ import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { ActionButton, IconButton, LoadingSpinner, Notice } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { cropImageFile, useObjectUrl } from "../../components/artwork/imageProcessing";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 
 const CROP_OUTPUT_SIZE = 512;
@@ -91,7 +92,7 @@ export function AvatarCropDialog({
       onClose={onClose}
       title="프로필 사진 조정"
     >
-      <div className={[settingsStyles.avatarCropViewport, interacting ? settingsStyles.isDragging : "", busy ? settingsStyles.isBusy : ""].filter(Boolean).join(" ")}>
+      <div className={cx(settingsStyles.avatarCropViewport, interacting ? settingsStyles.isDragging : "", busy ? settingsStyles.isBusy : "")}>
         {!imageLoaded && !cropError && <LoadingSpinner label="사진을 불러오는 중입니다" />}
         {imageUrl && (
           <Cropper

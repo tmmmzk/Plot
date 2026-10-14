@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "../ui/FontAwesomeIcon";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { IconButton } from "../ui";
+import { cx } from "../../lib/cx";
 import styles from "./Toast.module.css";
 
 type ToastTone = "success" | "error";
@@ -53,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div aria-label="알림" className={styles.viewport}>
         {toasts.map((toast) => (
           <div
-            className={[styles.toast, toast.tone === "error" && styles.isError, toast.closing && styles.isClosing].filter(Boolean).join(" ")}
+            className={cx(styles.toast, toast.tone === "error" && styles.isError, toast.closing && styles.isClosing)}
             key={toast.id}
             role={toast.tone === "error" ? "alert" : "status"}
             onAnimationEnd={() => { if (toast.closing) removeToast(toast.id); }}

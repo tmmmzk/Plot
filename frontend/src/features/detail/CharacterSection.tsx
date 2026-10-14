@@ -31,7 +31,7 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
   const sourceKey = source.kind === "library" ? `library:${source.mediaId}` : `catalog:${source.result.source.provider}:${source.result.source.id}:${source.result.media_type}`;
   useEffect(() => setOpening(null), [sourceKey]);
   const work = source.kind === "library" ? source.work : source.result.source;
-  return <section className={[detailStyles.charactersSection, "detailSection"].filter(Boolean).join(" ")}>
+  return <section className={cx(detailStyles.charactersSection, "detailSection")}>
     {(["character", "person"] as const).map((kind) => {
       const group = cards.filter((card) => card.kind === kind);
       if (!group.length) return null;
@@ -60,11 +60,11 @@ export function CharacterSection({ credits, onOpenRelated, preferences, source }
       >
         {group.map((card, index) => <CreditCardItem card={card} key={index} preferences={preferences} onOpen={(opened) => setOpening({ kind, list: false, card: opened })} />)}
         {externalUrl
-          ? <a className={[characterStyles.item, characterStyles.moreItem].filter(Boolean).join(" ")} href={externalUrl} rel="noreferrer" target="_blank">
+          ? <a className={cx(characterStyles.item, characterStyles.moreItem)} href={externalUrl} rel="noreferrer" target="_blank">
             <strong>전체 보기<FontAwesomeIcon icon={faArrowUpRightFromSquare} /></strong>
             <span>AniList</span>
           </a>
-          : opensList && <button aria-haspopup="dialog" className={[characterStyles.item, characterStyles.moreItem].filter(Boolean).join(" ")} onClick={openList} type="button">
+          : opensList && <button aria-haspopup="dialog" className={cx(characterStyles.item, characterStyles.moreItem)} onClick={openList} type="button">
             <strong>전체 보기</strong>
             {count && <span>{count}</span>}
           </button>}

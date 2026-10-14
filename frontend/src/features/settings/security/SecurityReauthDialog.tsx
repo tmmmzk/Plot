@@ -6,6 +6,7 @@ import { enterSecuritySudo, enterSecuritySudoWithPasskey, getSecurityStatus } fr
 import type { SecurityStatus } from "../../../types/auth";
 import { ActionButton, FormField, Notice, SegmentedControl } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryKeys";
+import { cx } from "../../../lib/cx";
 import settingsStyles from "../settings.module.css";
 
 type ReauthMethod = "credentials" | "passkey";
@@ -49,7 +50,7 @@ export function SecurityReauthDialog({
   };
 
   return (
-    <DialogFrame className={[settingsStyles.securityDialog, "securityReauthDialog"].filter(Boolean).join(" ")} onClose={onClose} title="보안 인증">
+    <DialogFrame className={cx(settingsStyles.securityDialog, "securityReauthDialog")} onClose={onClose} title="보안 인증">
       <div className="securityDialogStage">
         {securityQuery.isPending ? (
           <Notice state="loading">보안 설정을 불러오는 중입니다</Notice>

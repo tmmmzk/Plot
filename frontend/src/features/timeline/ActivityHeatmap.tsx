@@ -6,6 +6,7 @@ import type { StatsActivity } from "../../types/activity";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
+import { cx } from "../../lib/cx";
 import styles from "./timeline.module.css";
 
 const DAY_MILLISECONDS = 86_400_000;
@@ -147,7 +148,7 @@ export function ActivityGraph({
                   const level = activityLevel(cell.count, activity.max_count);
                   return (
                     <span
-                      className={[styles.activityCell, level > 0 && styles[`level${level}`], !cell.visible && styles.isOutside].filter(Boolean).join(" ")}
+                      className={cx(styles.activityCell, level > 0 && styles[`level${level}`], !cell.visible && styles.isOutside)}
                       data-activity-cell=""
                       data-activity-level={level}
                       key={cell.dateKey}
@@ -163,7 +164,7 @@ export function ActivityGraph({
       <footer className={styles.activityFooter}>
         <span className={styles.activityLegend}>
           적음
-          {[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={[styles.activityCell, level > 0 && styles[`level${level}`]].filter(Boolean).join(" ")} data-activity-cell="" data-activity-level={level} key={level} />)}
+          {[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" className={cx(styles.activityCell, level > 0 && styles[`level${level}`])} data-activity-cell="" data-activity-level={level} key={level} />)}
           많음
         </span>
       </footer>

@@ -12,6 +12,7 @@ import type { StatsSummary } from "../../types/activity";
 import type { LibraryRecord } from "../../types/library";
 import type { UserPreferences } from "../../types/preferences";
 import { LoadingSpinner, Notice, PageHeading } from "../../components/ui";
+import { cx } from "../../lib/cx";
 import statsStyles from "./stats.module.css";
 
 const StatsCharts = lazy(() => import("./StatsCharts"));
@@ -60,7 +61,7 @@ export function StatsScreen({ entriesById, onOpenReplay, preferences }: {
   );
 
   return (
-    <section className={["pageScreen", "utilityPage", "statsScreen", statsStyles.page].filter(Boolean).join(" ")}>
+    <section className={cx("pageScreen", "utilityPage", "statsScreen", statsStyles.page)}>
       <PageHeading title="통계" />
       {/* Replay's way in: a long box over Plot's dithered colors turning into the panel color on the right, named as the
       Replay screen's title. */}

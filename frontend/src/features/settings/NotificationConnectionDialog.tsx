@@ -12,6 +12,7 @@ import {
   providerOptions,
   type ChannelDraft
 } from "./notificationConfig";
+import { cx } from "../../lib/cx";
 import settingsStyles from "./settings.module.css";
 import notificationStyles from "./notifications.module.css";
 
@@ -25,7 +26,7 @@ function ConnectionFields({ draft, provider, setDraft }: {
     const value = event.target.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
-  const rowClassName = (length: number) => [notificationStyles.connectionFields, length === 1 ? notificationStyles.singleField : length === 3 ? notificationStyles.threeFields : ""].filter(Boolean).join(" ");
+  const rowClassName = (length: number) => cx(notificationStyles.connectionFields, length === 1 ? notificationStyles.singleField : length === 3 ? notificationStyles.threeFields : "");
   return <div className={notificationStyles.emailFields}>
     {configuration.rows.map((row, rowIndex) => <div className={rowClassName(row.length)} key={rowIndex}>
       {row.map((field) => <FormField label={field.label} key={field.key}>{(controlId) => field.options
@@ -74,7 +75,7 @@ export function NotificationConnectionDialog({ draft, error, onChangeProvider, o
       </select>}</FormField>
       <ConnectionFields draft={draft} provider={provider} setDraft={setDraft} />
       {error && <Notice state="error">{error}</Notice>}
-      <div className={[notificationStyles.dialogActions, notificationStyles["is-end"]].filter(Boolean).join(" ")}>
+      <div className={cx(notificationStyles.dialogActions, notificationStyles["is-end"])}>
         <ActionButton variant="primary" disabled={!channelDraftIsComplete(provider, draft)} loading={pending} loadingLabel="추가 중" type="submit">
           <FontAwesomeIcon icon={faPlus} />추가
         </ActionButton>

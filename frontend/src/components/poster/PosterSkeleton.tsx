@@ -22,26 +22,26 @@ export function PosterShelfSkeleton({
   title?: string;
 }) {
   return (
-    <section aria-busy={announce || undefined} className={[posterStyles.shelf, "skeletonRegion"].filter(Boolean).join(" ")} data-poster-shelf="">
+    <section aria-busy={announce || undefined} className={cx(posterStyles.shelf, "skeletonRegion")} data-poster-shelf="">
       {title && <h2>{title}</h2>}
       {announce && <LoadingAnnouncement>작품 목록을 불러오는 중입니다</LoadingAnnouncement>}
       <div className={cx("posterSkeletonCollection", layout === "grid" ? posterStyles.grid : posterStyles.skeletonRail, `is-${layout}`)}>
         {Array.from({ length: count }, (_, index) => (
           <div className={cx(posterStyles.cardSlot, layout === "rail" && posterStyles.inRail, "posterSkeletonCard")} key={index} data-poster-card-slot="">
-            <div className={[posterStyles.artwork, "posterSkeletonArtwork", "skeletonBlock"].filter(Boolean).join(" ")} data-poster-artwork="">
+            <div className={cx(posterStyles.artwork, "posterSkeletonArtwork", "skeletonBlock")} data-poster-artwork="">
               {showStatusMetadata && (
-                <span className={[posterStyles.statusMetadata, "posterSkeletonStatusMetadata"].filter(Boolean).join(" ")}>
+                <span className={cx(posterStyles.statusMetadata, "posterSkeletonStatusMetadata")}>
                   <SkeletonBlock className="posterSkeletonStatusIcon" />
                   <SkeletonBlock className="posterSkeletonDate" />
                 </span>
               )}
             </div>
-            <div className={[posterStyles.cardTitle, "posterSkeletonTitleRow"].filter(Boolean).join(" ")}>
+            <div className={cx(posterStyles.cardTitle, "posterSkeletonTitleRow")}>
               <SkeletonBlock className="posterSkeletonTitle" />
               {seasonBadge && <SkeletonBlock className="posterSkeletonBadge" />}
             </div>
             {quickProgress ? (
-              <div className={[posterStyles.metaRow, posterStyles.hasQuickProgress, "posterSkeletonQuickMeta"].filter(Boolean).join(" ")}>
+              <div className={cx(posterStyles.metaRow, posterStyles.hasQuickProgress, "posterSkeletonQuickMeta")}>
                 <SkeletonBlock className="posterSkeletonQuickButton" />
                 <SkeletonBlock className="posterSkeletonMeta" />
                 <SkeletonBlock className="posterSkeletonQuickButton" />

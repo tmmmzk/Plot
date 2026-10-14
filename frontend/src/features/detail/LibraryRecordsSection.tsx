@@ -59,7 +59,7 @@ export function LibraryRecordsSection({
   const label = getRecordSectionLabel(item.media_type);
 
   return (
-    <section className={[detailStyles.recordsSection, "detailSection"].filter(Boolean).join(" ")}>
+    <section className={cx(detailStyles.recordsSection, "detailSection")}>
       <DragScrollRail
         actions={
           <div className={detailStyles.headingActions}>
@@ -82,7 +82,7 @@ export function LibraryRecordsSection({
       >
         {records.map((entry) =>
           isGame ? (
-            <article className={[detailStyles.recordCard, detailStyles.gameRecordCard].filter(Boolean).join(" ")} key={entry.id}>
+            <article className={cx(detailStyles.recordCard, detailStyles.gameRecordCard)} key={entry.id}>
               <button
                 aria-label={`${label} 수정`}
                 className={detailStyles.recordCardEditTarget}
@@ -90,7 +90,7 @@ export function LibraryRecordsSection({
                 type="button"
               />
               <header>
-                <span className={[detailStyles.recordStatusBadge, `status-${entry.status}`].filter(Boolean).join(" ")}>{getStatusLabel(entry.status)}</span>
+                <span className={cx(detailStyles.recordStatusBadge, `status-${entry.status}`)}>{getStatusLabel(entry.status)}</span>
               </header>
               <div className={detailStyles.gameRecordMetric}>
                 <p className={detailStyles.gamePlaytimeValue}>

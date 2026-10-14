@@ -23,6 +23,7 @@ import { DialogPresence } from "../../components/dialog/DialogPresence";
 import { AddToListDialog } from "../lists/AddToListDialog";
 import { createCatalogDetailModel } from "./detailModels";
 import { useCatalogDetailData } from "./useDetailData";
+import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
@@ -74,7 +75,7 @@ export function CatalogDetailScreen({
   }
 
   return (
-    <section className={[detailStyles.screen, "catalogDetailScreen"].filter(Boolean).join(" ")}>
+    <section className={cx(detailStyles.screen, "catalogDetailScreen")}>
       <MediaHero
         actions={(
           <>
@@ -109,9 +110,9 @@ export function CatalogDetailScreen({
           <Notice state="error">{detailQuery.error.message}</Notice>
         </div>
       )}
-      <div className={[detailStyles.body, detailStyles.catalogDetailBody, hasOverviewContent ? detailStyles.hasOverviewContent : ""].filter(Boolean).join(" ")}>
+      <div className={cx(detailStyles.body, detailStyles.catalogDetailBody, hasOverviewContent ? detailStyles.hasOverviewContent : "")}>
         {hasOverviewContent && (
-          <div className={[detailStyles.primary, detailStyles.catalogDetailPrimary].filter(Boolean).join(" ")}>
+          <div className={cx(detailStyles.primary, detailStyles.catalogDetailPrimary)}>
             {hasTimeToBeat && <GameTimeToBeatSection game={game} />}
             {hasCredits(credits) && (
               <CharacterSection
@@ -124,7 +125,7 @@ export function CatalogDetailScreen({
           </div>
         )}
         <div className={detailStyles.aside}>
-          <section className={[detailStyles.factsSection, "detailSection"].filter(Boolean).join(" ")}>
+          <section className={cx(detailStyles.factsSection, "detailSection")}>
             <h2>작품 정보</h2>
             <dl className={detailStyles.factList}>
               {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -202,7 +203,7 @@ function CatalogStructureSection({
   if (season === undefined && !showGroups && !visibleItems.length && !structure.related.length && !error) return null;
 
   return (
-    <section className={[structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`].filter(Boolean).join(" ")}>
+    <section className={cx(structureStyles.section, structureStyles[`structure-${structure.kind}`] || `structure-${structure.kind}`)}>
       {showGroups && (
         <SeasonRail groups={structure.groups} posterUrl={posterUrl} preferences={preferences} onOpen={onOpenSeason} />
       )}

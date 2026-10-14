@@ -10,6 +10,7 @@ import { useTheme } from "../../lib/theme";
 import { invalidateTrackingQueries } from "../../lib/trackingCache";
 import type { UserPreferences } from "../../types/preferences";
 import { ProviderSettings } from "../settings/ProviderSettings";
+import { cx } from "../../lib/cx";
 import styles from "./SetupScreen.module.css";
 
 type Step = "welcome" | "import" | "basics" | "providers" | "complete";
@@ -132,8 +133,8 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
   );
 
   return (
-    <main className={[styles.screen, floatingActions ? styles.screenHasFloatingActions : ""].filter(Boolean).join(" ")}>
-      <div className={[styles.layout, step === "providers" ? styles.layoutWide : ""].filter(Boolean).join(" ")}>
+    <main className={cx(styles.screen, floatingActions ? styles.screenHasFloatingActions : "")}>
+      <div className={cx(styles.layout, step === "providers" ? styles.layoutWide : "")}>
         <section className={styles.panel} key={step} aria-labelledby="setup-title">
           <div className={styles.heading}>
             <h1 id="setup-title" ref={headingRef} tabIndex={-1}>{titles[step]}</h1>
@@ -162,7 +163,7 @@ export function SetupScreen({ isStaff, preferences, onFinish }: {
             </div>
           )}
           {step === "basics" && (
-            <div className={["settingsRows", styles.basicSettings].filter(Boolean).join(" ")}>
+            <div className={cx("settingsRows", styles.basicSettings)}>
               {basicOptions.map(({ key, label, options }) => (
                 <label className="settingsRow" key={key}>
                   <strong>{label}</strong>

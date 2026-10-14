@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { cx } from "../../lib/cx";
 
 type SettingsSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   description?: ReactNode;
@@ -7,8 +8,8 @@ type SettingsSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
 };
 
 export function SettingsSection({ children, className = "", description, headingActions, title, ...props }: SettingsSectionProps) {
-  const classes = ["settingsSection", className].filter(Boolean).join(" ");
-  const headingClasses = ["settingsSectionHeading", description ? "hasDescription" : ""].filter(Boolean).join(" ");
+  const classes = cx("settingsSection", className);
+  const headingClasses = cx("settingsSectionHeading", description ? "hasDescription" : "");
   return (
     <section className={classes} {...props}>
       {title && (

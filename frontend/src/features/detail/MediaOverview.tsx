@@ -12,6 +12,7 @@ import type { GameDetails, ItemSummary, RelatedMedia } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
 import { IconButton, OverflowText, Tooltip } from "../../components/ui";
 import { artworkFocusCoordinate } from "../../lib/artwork";
+import { cx } from "../../lib/cx";
 import heroStyles from "./detail-hero.module.css";
 import detailStyles from "./detail.module.css";
 import structureStyles from "./detail-structure.module.css";
@@ -55,7 +56,7 @@ export function MediaHero({
   const visibleGenres = genres.slice(0, 5);
   const hiddenGenreCount = genres.length - visibleGenres.length;
   return (
-    <header className={[heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop].filter(Boolean).join(" ")}>
+    <header className={cx(heroStyles.hero, hasBackdrop ? heroStyles.hasBackdrop : heroStyles.noBackdrop)}>
       {hasBackdrop && (
         <div className={heroStyles.media} aria-hidden="true">
           <img alt="" src={backdrop.url} style={{ objectPosition: backdropPosition }} />
@@ -65,7 +66,7 @@ export function MediaHero({
         {posterUrl ? (
           <button
             aria-label={`${title} 이미지 크게 보기`}
-            data-hero-poster="" className={[heroStyles.poster, galleryStyles.trigger].filter(Boolean).join(" ")}
+            data-hero-poster="" className={cx(heroStyles.poster, galleryStyles.trigger)}
             onClick={() => setGalleryOpen(true)}
             type="button"
           >
@@ -79,7 +80,7 @@ export function MediaHero({
             {originalTitle && <p className={heroStyles.originalTitle}>{originalTitle}</p>}
           </div>
           {!!genres.length && (
-            <div className={[heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : ""].filter(Boolean).join(" ")} style={genreStyle}>
+            <div className={cx(heroStyles.genreList, genreStyle ? heroStyles.hasPointColor : "")} style={genreStyle}>
               {visibleGenres.map((genre) => <span className={heroStyles.genreBadge} key={genre}>{genre}</span>)}
               {hiddenGenreCount > 0 && (
                 <Tooltip announce={false} content={genres.slice(5).join(", ")} toggleOnTouch>
@@ -87,7 +88,7 @@ export function MediaHero({
                     <button
                       {...triggerProps}
                       aria-label={`장르 ${hiddenGenreCount}개 더 보기: ${genres.slice(5).join(", ")}`}
-                      className={[heroStyles.genreBadge, heroStyles.genreOverflow].filter(Boolean).join(" ")}
+                      className={cx(heroStyles.genreBadge, heroStyles.genreOverflow)}
                       type="button"
                     >+{hiddenGenreCount}</button>
                   )}
@@ -173,10 +174,10 @@ function MediaGalleryDialog({
         <img alt={activeSlide.alt} src={activeSlide.url} />
         {hasMultipleSlides && (
           <>
-            <IconButton className={[galleryStyles.arrow, galleryStyles.isPrevious].filter(Boolean).join(" ")} label="이전 이미지" onClick={() => move(-1)}>
+            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isPrevious)} label="이전 이미지" onClick={() => move(-1)}>
               <FontAwesomeIcon icon={faChevronLeft} />
             </IconButton>
-            <IconButton className={[galleryStyles.arrow, galleryStyles.isNext].filter(Boolean).join(" ")} label="다음 이미지" onClick={() => move(1)}>
+            <IconButton className={cx(galleryStyles.arrow, galleryStyles.isNext)} label="다음 이미지" onClick={() => move(1)}>
               <FontAwesomeIcon icon={faChevronRight} />
             </IconButton>
           </>
@@ -224,14 +225,14 @@ export function GameTimeToBeatSection({ game }: { game: GameDetails | null | und
   if (!availableMetrics.length) return null;
 
   return (
-    <section className={[detailStyles.timeToBeatSection, "detailSection"].filter(Boolean).join(" ")}>
+    <section className={cx(detailStyles.timeToBeatSection, "detailSection")}>
       <div className={detailStyles.sectionHeading}>
         <h2>예상 플레이타임</h2>
         <span className={detailStyles.timeToBeatSource}>
           IGDB{times.sample_count !== null ? ` · ${times.sample_count.toLocaleString("ko-KR")}개 기록` : ""}
         </span>
       </div>
-      <div className={[detailStyles.timeToBeatGrid, detailStyles[`metricCount${availableMetrics.length}`]].filter(Boolean).join(" ")}>
+      <div className={cx(detailStyles.timeToBeatGrid, detailStyles[`metricCount${availableMetrics.length}`])}>
         {availableMetrics.map(([label, hours]) => (
           <article className={detailStyles.timeToBeatCard} key={label}>
             <span>{label}</span>
@@ -301,12 +302,12 @@ export function HeroScoreSummary({
         </span>
       )}
       {onPersonalScoreClick ? (
-        <button className={[heroStyles.scoreCard, heroStyles.personal].filter(Boolean).join(" ")} onClick={onPersonalScoreClick} type="button">
+        <button className={cx(heroStyles.scoreCard, heroStyles.personal)} onClick={onPersonalScoreClick} type="button">
           <em>내 평점</em>
           <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
         </button>
       ) : (
-        <span className={[heroStyles.scoreCard, heroStyles.personal].filter(Boolean).join(" ")}>
+        <span className={cx(heroStyles.scoreCard, heroStyles.personal)}>
           <em>내 평점</em>
           <span className={heroStyles.scoreValue}><FontAwesomeIcon icon={faStar} /><strong>{personalScore === null ? "-" : personalScore.toFixed(1)}</strong><small>/ 10</small></span>
         </span>
