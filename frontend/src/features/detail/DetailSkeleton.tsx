@@ -119,7 +119,7 @@ function CompactPosterRailSkeleton({
         className={cx(detailStyles.relatedMediaRail, detailStyles.relatedMediaSkeletonRail)}
       >
             {Array.from({ length: count }, (_, index) => (
-              <div aria-hidden="true" data-related-media-card="" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
+              <div aria-hidden="true" className={cx(detailStyles.relatedMediaCard, detailStyles.relatedMediaSkeletonCard)} key={index}>
                 <span className="relatedMediaSkeletonPoster skeletonBlock" />
                 <strong><SkeletonBlock className={detailStyles.relatedMediaSkeletonTitle} /></strong>
                 <em><SkeletonBlock className={detailStyles.relatedMediaSkeletonMeta} /></em>

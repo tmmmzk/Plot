@@ -455,14 +455,6 @@
   font-weight: 400;
 }
 
-.detailSection h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
 @media (max-width: 720px) {
   .searchBar {
     top: 10px;

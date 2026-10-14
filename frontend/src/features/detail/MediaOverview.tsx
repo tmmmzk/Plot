@@ -264,14 +264,14 @@ export function RelatedMediaRail({
     <div className={structureStyles.block}>
       <DragScrollRail className={detailStyles.relatedMediaRail} heading={<h2>추천 및 연관 작품</h2>} headingClassName={structureStyles.heading} itemCount={related.length} label="추천 및 연관 작품">
         {related.map((item) => preferences.related_link_behavior === "external" ? (
-          <a data-related-media-card="" className={detailStyles.relatedMediaCard} href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+          <a className={detailStyles.relatedMediaCard} href={item.source.url || undefined} key={`${item.media_type}:${item.source.id}`} rel="noreferrer" target="_blank">
+            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </a>
         ) : (
-          <button data-related-media-card="" className={detailStyles.relatedMediaCard} key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
-            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className="posterPlaceholder">{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
+          <button className={detailStyles.relatedMediaCard} key={`${item.media_type}:${item.source.id}`} onClick={() => onOpenRelated(item)} type="button">
+            <span>{item.images.poster.url ? <img alt="" loading="lazy" src={item.images.poster.url} /> : <span className={detailStyles.relatedMediaPlaceholder}>{getMediaTypeLabel(item.media_type).slice(0, 2)}</span>}</span>
             <OverflowText as="strong" focusParent tooltip={item.title}>{item.title}</OverflowText>
             <OverflowText as="em" tooltip={[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}>{[getRelationLabel(item.relation), item.release_year].filter(Boolean).join(" · ")}</OverflowText>
           </button>
