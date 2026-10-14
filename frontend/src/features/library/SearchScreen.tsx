@@ -1,10 +1,10 @@
-import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 
 import { searchMedia } from "../../api/catalog";
+import { SearchGrid, SearchResultAction } from "../../components/search/SearchLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultsSkeleton } from "../../components/ui";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";
@@ -87,7 +87,6 @@ export function SearchScreen({
               <SearchResultCard
                 action={(
                   <SearchResultAction variant="primary"
-
                     onClick={() => {
                       if (existing) {
                         onOpenDetail(existing.id, existing);

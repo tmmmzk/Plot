@@ -1,6 +1,6 @@
-import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { faCalendarDays, faHourglassHalf, faPlus, faStar } from "@fortawesome/free-solid-svg-icons";
 
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { DragScrollRail } from "../../components/scroll/DragScrollRail";
 import { IconButton, Notice, OverflowText } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";

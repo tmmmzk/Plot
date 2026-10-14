@@ -73,7 +73,7 @@ export function DragScrollRail({
   return (
     <div className={scrollStyles.group}>
       {(heading || actions || scrollable) && (
-        <div className={[scrollStyles.header, headingClassName ? ` ${headingClassName}` : ""].filter(Boolean).join(" ")} data-drag-rail-heading="">
+        <div className={[scrollStyles.header, headingClassName].filter(Boolean).join(" ")} data-drag-rail-heading="">
           {heading && <div className={scrollStyles.heading}>{heading}</div>}
           <div className={scrollStyles.headerActions}>
             {actions}

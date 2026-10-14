@@ -1,5 +1,3 @@
-import { SearchResultAction } from "../../components/search/SearchLayout";
-import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
 import { faCheck, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
@@ -12,6 +10,8 @@ import { searchMedia } from "../../api/catalog";
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { TopSearchBar } from "../../components/layout/AppChrome";
 import { PosterButton } from "../../components/poster/PosterCards";
+import { PosterGridFrame, PosterCardSlot, PosterMetaRow, PosterSummary } from "../../components/poster/PosterLayout";
+import { SearchResultAction } from "../../components/search/SearchLayout";
 import { ActionButton, IconButton, LoadingSpinner, Notice, PosterShelfSkeleton, SegmentedControl } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { CLIENT_CACHE_TTL_MS } from "../../lib/cache";

@@ -1,7 +1,7 @@
-import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { faArrowLeft, faFilter, faListCheck, faPen, faPlus, faShareNodes, faTrashCan, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import { PosterButton } from "../../components/poster/PosterCards";
+import { PosterCardSlot, PosterMetaRow, PosterSummary, PosterGridFrame } from "../../components/poster/PosterLayout";
 import { ActionButton, Notice, OverflowText, PageHeading } from "../../components/ui";
 import { FontAwesomeIcon } from "../../components/ui/FontAwesomeIcon";
 import { getMediaTypeLabel } from "../../lib/mediaDefinitions";

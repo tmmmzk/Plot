@@ -22,7 +22,7 @@ import homeStyles from "./home.module.css";
 
 const HomeLayoutDialog = lazy(() => import("./HomeLayoutDialog"));
 
-// How far down the workspace the home background stays dark enough for white words (`.homeBackground` shades its top
+// How far down the workspace the home background stays dark enough for white words (`HomeBackground` shades its top
 // 360px and fades the picture out below): a section starting above this line is over the picture.
 const BACKGROUND_TEXT_LINE = 300;
 

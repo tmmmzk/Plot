@@ -1,9 +1,9 @@
-import { HomeBackground } from "../artwork/HomeBackground";
 import { type ReactNode, useState } from "react";
 
 import type { Navigate, Screen } from "../../app/routing";
 import type { MediaType } from "../../types/media";
 import type { UserPreferences } from "../../types/preferences";
+import { HomeBackground } from "../artwork/HomeBackground";
 import { BackgroundRefreshIndicator } from "../ui";
 import { DesktopSidebar, TopSearchBar } from "./AppChrome";
 import { MobileChrome } from "./MobileChrome";

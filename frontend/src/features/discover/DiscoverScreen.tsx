@@ -1,8 +1,8 @@
-import { PosterRailSkeleton, PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getDiscover } from "../../api/catalog";
+import { PosterRailSkeleton, PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { SearchResultCard } from "../../components/search/SearchResultCard";
 import { ActionButton, Notice, PageHeading, SearchResultCardSkeleton, SegmentedControl } from "../../components/ui";
 import { getMediaTypeLabel, getProviderName, mediaTypes, workKey } from "../../lib/mediaDefinitions";
@@ -104,7 +104,6 @@ function DiscoverRail({
   return (
     <PosterShelfFrame>
       <PosterRail
-
         heading={<h2>{section.title}</h2>}
         itemCount={section.items.length}
         label={section.title}

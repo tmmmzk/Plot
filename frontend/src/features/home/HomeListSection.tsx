@@ -1,8 +1,8 @@
-import { PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/client";
 import { getMediaList } from "../../api/lists";
+import { PosterShelfFrame, PosterRail } from "../../components/poster/PosterLayout";
 import { Notice, PosterShelfSkeleton } from "../../components/ui";
 import { queryKeys } from "../../lib/queryKeys";
 import type { ListHomeSection } from "../../types/preferences";

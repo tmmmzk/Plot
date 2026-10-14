@@ -1,8 +1,8 @@
-import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { useId, useMemo, useState } from "react";
 
 import { DialogFrame } from "../../components/dialog/DialogFrame";
 import { DialogPresence } from "../../components/dialog/DialogPresence";
+import { PosterSeasonBadge } from "../../components/poster/PosterLayout";
 import { OverflowText } from "../../components/ui";
 import { getTrackingNumber } from "../../lib/librarySelectors";
 import { getMediaTypeLabel, mediaTypeLabels } from "../../lib/mediaDefinitions";
